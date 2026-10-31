@@ -60,7 +60,7 @@ class Copies(unittest.TestCase):
         """src, remote.git and installed made for real; returns v1.0.0's commit."""
         home = self.box.home
         clone.tree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png",
-                                                                 "dist"))
+                                                                 "dist", "target"))   # target: cargo's, 28 GB
         self.git(self.src, "init", "-q")
         v1 = self.commit("v1", V100, tag="v1.0.0")
         self.git(home, "clone", "-q", "--bare", self.src, self.remote)
@@ -381,7 +381,7 @@ class AutoUpdate(Copies):
         self.box.edit_config(lambda c: c.update(auto_update=True))
         line = ('reapplied(reapply.reapply(config, updates.skill_names(old), updates.skill_names(new), '
                 'commits=(old, new)))')
-        during = os.path.join(self.box.state, "status.during")
+        during = os.path.join(self.box.home, "status.during")   # not the state folder: no rule lists it
         self.break_code(self.src, line,
                         f"json.dump(updates.status(host, updatetop, config), open({during!r}, 'w')); " + line)
         self.commit("v3", V120, V110, V100, tag="v1.2.0", push=True)
@@ -559,7 +559,7 @@ class AutoUpdate(Copies):
 
         def reapply():
             done = self.box.run(["/usr/bin/python3", os.path.join(self.installed, "bin", "update.py"), "reapply",
-                                 self.v1, self.v11], cwd=self.installed)
+                                 self.v1, self.v11], cwd=self.installed, env={"CARGO": FAKE_CARGO})
             return json.loads(done.stdout)["steps"]
         self.assertIn("Desktop app rebuilt", reapply())
         with open(os.path.join(app, "Contents", "Info.plist"), "rb") as source:
@@ -589,9 +589,9 @@ class AutoUpdate(Copies):
         with open(self.box.config) as source:
             repo = json.load(source)["repos"][0]
             self.assertEqual(repo.get("auto_review"), False, "an update never changes a switch you set")
-        [line] = self.box.state_file("settings.log").splitlines()
-        self.assertTrue(line.endswith(" config changed: session_list: false → true (update: the old hook adopted)"),
-                        line)
+        lines = self.box.state_file("settings.log").splitlines()   # the switches' move has its own line
+        self.assertTrue(any(line.endswith(" config changed: session_list: false → true (update: the old hook adopted)")
+                            for line in lines), lines)
         self.assertIn(f"{os.path.realpath(clone)}: pr-watch's hook taken out of settings.local.json; 1 backup removed", steps)
         self.assertEqual(os.listdir(claude), ["settings.local.json"])
         with open(os.path.join(claude, "settings.local.json")) as source:
@@ -1843,9 +1843,10 @@ class Release(Copies):
                                            "### And more\n- **Added** The second of them.\n")
         [uploaded] = self.uploaded()                      # the desktop app, built from the release commit
         self.assertEqual(uploaded["args"][:3], ["release", "upload", "v1.1.0"])
-        self.assertEqual(sorted(uploaded["files"]), ["PR-Watch-v1.1.0.dmg", "PR-Watch-v1.1.0.dmg.sha256", "prw-v1.1.0",
+        self.assertEqual(sorted(uploaded["files"]), ["PR-Watch-v1.1.0.dmg", "PR-Watch-v1.1.0.dmg.sha256",
+                                                     "PR-Watch-v1.1.0.zip", "PR-Watch-v1.1.0.zip.sha256", "prw-v1.1.0",
                                                      "prw-v1.1.0.sha256"])
-        self.assertIn("attached PR-Watch-v1.1.0.dmg, prw-v1.1.0 and their .sha256", result.stdout)
+        self.assertIn("attached PR-Watch-v1.1.0.dmg, PR-Watch-v1.1.0.zip, prw-v1.1.0 and their .sha256", result.stdout)
         self.assertEqual([(entry["path"], entry["args"][3:]) for entry in self.box.mutations()
                           if entry["path"].startswith("release ")],
                          [("release create v1.1.0", created["args"][3:]), ("release upload v1.1.0", uploaded["args"][3:]),
@@ -2048,8 +2049,8 @@ class Release(Copies):
         self.assertNotEqual(built.returncode, 0, built.stdout)
         self.assertIn("hdiutil: verify failed - corrupt image", built.stderr)
         self.assertIn("✗ the DMG is broken (hdiutil verify, the lines above): no app could open it", built.stderr)
-        self.assertEqual(sorted(os.listdir(out)), ["PR Watch.app", "prw-v1.1.0", "prw-v1.1.0.sha256"],
-                         "no DMG and no .sha256 to upload")
+        self.assertEqual(sorted(os.listdir(out)), ["PR Watch.app", "PR-Watch-v1.1.0.zip", "PR-Watch-v1.1.0.zip.sha256",
+                                                   "prw-v1.1.0", "prw-v1.1.0.sha256"], "no DMG and no .sha256 to upload")
         self.nothing_released(self.release("v1.1.0", **broken), "the desktop app did not build")
         [record] = map(json.loads, self.box.state_file("errors.log").splitlines())
         self.assertIn("the DMG is broken", record["detail"])

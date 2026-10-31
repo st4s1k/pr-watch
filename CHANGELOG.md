@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The app finds its updates again
+
+- **Added** Check for updates finds the newest release again and installs it. Each release now carries the app archive
+  `PR-Watch-vX.zip` and its `.sha256`, the files the updater looks for.
+- **Changed** `bin/release.sh` refuses a build that lacks the zip, its `.sha256` or the DMG, so a release no updater
+  can take is never cut.
+
 ## v1.274.2 · 2026-11-01
 
 ### The Rust tests pass on Linux

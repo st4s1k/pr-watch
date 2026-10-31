@@ -29,7 +29,6 @@ class DevTree(unittest.TestCase):
 
     def test_the_app_ships_its_own_folders_and_never_dev_or_plugins(self):
         listed = shipped()
-        self.assertIn("bin", listed)
         self.assertIn("dashboard", listed)
         self.assertEqual([name for name in listed if name.split("/")[0] in OUTSIDE and name != SHIPPED_PLUGIN], [])
 

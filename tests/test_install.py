@@ -118,7 +118,8 @@ class Installer(unittest.TestCase):
             box.git(box.home, "init", "-q", hook_dir)
             before = sorted(os.path.relpath(os.path.join(top, name), hook_dir)
                             for top, dirs, files in os.walk(hook_dir) if "/.git" not in top + "/" for name in files)
-            result = box.run(["./install.sh", "--session-list", "--skills"], timeout=180)
+            result = box.run(["./install.sh", "--session-list", "--skills"], timeout=180,
+                             env={"CARGO": os.path.join(TESTS, "fake-gh", "fake-cargo")})   # the sandbox's HOME has no cargo
             out = result.stdout
             self.assertEqual(result.returncode, 0, out + result.stderr)
             self.assertIn("first check OK: 2 repos, 8 open PRs", out)

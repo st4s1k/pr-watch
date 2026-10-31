@@ -116,6 +116,10 @@ build() {    # the desktop app of this copy as it is now, into $DIST: prints the
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
     return 1
   }
+  local f                                          # a release no updater can take is never cut
+  for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" "prw-$VERSION"; do
+    [ -s "$DIST/$f" ] || { echo "the build made no $f, which the updater looks for" >&2; return 1; }
+  done
   ls "$DIST"/*.dmg
 }
 
@@ -220,7 +224,7 @@ create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
 gh release create "$VERSION" "${create[@]}" || {
   attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
-  gh release upload $VERSION $dmg $dmg.sha256 $prw $prw.sha256"
+  gh release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $prw $prw.sha256"
   [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
   report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
@@ -228,14 +232,14 @@ its DMG"), and so do git checkouts that read the release list. Make it by hand w
   gh release create $VERSION --notes-file <its section of CHANGELOG.md>$beta$attach"
 }
 if [ $DMG = 1 ]; then
-  gh release upload "$VERSION" "$dmg" "$dmg.sha256" "$prw" "$prw.sha256" || {
+  gh release upload "$VERSION" "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" || {
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  bin/build-app.sh --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/prw-$VERSION dist/prw-$VERSION.sha256
+  bin/build-app.sh --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/prw-$VERSION dist/prw-$VERSION.sha256
   gh release edit $VERSION --draft=false"
   }
-  say "attached $(basename "$dmg"), $(basename "$prw") and their .sha256"
+  say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$prw") and their .sha256"
   gh release edit "$VERSION" --draft=false > /dev/null || {
     report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
     fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"

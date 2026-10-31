@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""A stub cargo for the tests: records the call in $HOME/.fake-gh/cargo.log and, for `build`, writes a small script
-at <$CARGO_TARGET_DIR or target>/[<triple>/]release/prw in place of PR Watch's own command (bin/build-app.sh
-and bin/release.sh build it with cargo).
+"""A stub cargo for the tests: records the call in $HOME/.fake-gh/cargo.log and, for `build`, writes two small scripts
+at <$CARGO_TARGET_DIR or target>/[<triple>/]release/: prw and pr-watch-session, in place of PR Watch's own programs
+(bin/build-app.sh and bin/release.sh build them with cargo).
 It is named fake-cargo, not cargo: tests/fake-gh is first on the sandbox PATH, and bin/updates/prwbinary.py would then
 build with it in every install. A test passes it as CARGO=<this file>.
 tests/test_app.py and tests/test_libfile.py build with the real cargo."""
@@ -22,7 +22,8 @@ if args[:1] == ["build"]:
         folder = os.path.join(folder, args[args.index("--target") + 1])
     folder = os.path.join(folder, "release")
     os.makedirs(folder, exist_ok=True)
-    target = os.path.join(folder, "prw")
-    with open(target, "w") as out:
-        out.write("#!/bin/sh\necho prw\n")
-    os.chmod(target, 0o755)
+    for name in ("prw", "pr-watch-session"):        # the two programs bin/build-app.sh takes from the build
+        target = os.path.join(folder, name)
+        with open(target, "w") as out:
+            out.write(f"#!/bin/sh\necho {name}\n")
+        os.chmod(target, 0o755)

@@ -542,8 +542,8 @@ class Built(unittest.TestCase, App):
 
         dmg = os.path.join(self.dist, "PR-Watch-v1.0.0.dmg")
         self.assertEqual(run("hdiutil", "verify", dmg).returncode, 0)
-        self.assertLessEqual(os.path.getsize(dmg), 5 * 2 ** 20, "the download stays light: 5 MB at most (1.4 MB "
-                             "on 2026-10-03; an Electron app's is about 100 MB)")
+        self.assertLessEqual(os.path.getsize(dmg), 12 * 2 ** 20, "the download stays light: 12 MB at most (1.4 MB on "
+                             "2026-10-03, 8.6 MB on 2026-11-01 with prw and the host for both CPUs; an Electron app's is about 100 MB)")
         with open(dmg + ".sha256") as saved:
             self.assertEqual(saved.read(), f"{sha256(dmg)}  PR-Watch-v1.0.0.dmg\n")
         self.assertEqual(self.built.strip().splitlines()[-1], sha256(dmg), "the last line is the SHA-256")

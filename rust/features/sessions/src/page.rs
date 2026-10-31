@@ -1,0 +1,229 @@
+//! The sessions as the page draws them: the Sessions sheet's rows (live first, what each row can do, the hosts nothing
+//! owns in red) and, on a card, the line of the session working on its PR (`live`) and its review session once it has
+//! closed (`past`). What a session is stays in the records; this only words it.
+use std::collections::HashMap;
+use std::path::Path;
+
+use prw_core::session::client;
+use prw_core::store::Connection;
+use prw_core::{clock, paths};
+use serde_json::{json, Value};
+
+use crate::record::{self, Record};
+
+/// Rows on a page of the sheet.
+pub const PER_PAGE: usize = 50;
+
+/// Per kind of session: its word in the sheet, and the name its line on a card begins with.
+const WORDS: [(&str, &str, &str); 8] = [
+    ("review", "review", "Review"),
+    ("fix", "fix session", "Fixing"),
+    ("conflict", "conflict pass", "Solving the conflict"),
+    ("check", "check session", "Fixing the check"),
+    ("plan", "plan session", "Planning"),
+    ("build", "build session", "Implementing"),
+    ("chat", "chat", "Chat"),
+    (crate::mine::KIND, "your session", "Yours"),
+];
+
+/// `(job, role)` of a kind; a kind nobody listed names itself.
+fn words(kind: &str) -> (&str, &str) {
+    WORDS
+        .iter()
+        .find(|(name, ..)| *name == kind)
+        .map_or((kind, kind), |(_, job, role)| (job, role))
+}
+
+/// `(repo, number)` of `<repo>#<number>`; none for a job with no PR yet.
+fn split(pr: &str) -> (Value, Value) {
+    match pr.split_once('#') {
+        Some((repo, number)) => (json!(repo), json!(number.parse::<u64>().ok())),
+        None => (Value::Null, Value::Null),
+    }
+}
+
+fn stamp(at: i64) -> Value {
+    if at > 0 {
+        json!(clock::stamp(at))
+    } else {
+        Value::Null
+    }
+}
+
+/// What the session says it does and its newest tool call, on one line.
+fn doing(record: &Record) -> String {
+    [record.now.as_str(), record.tool.as_str()]
+        .iter()
+        .filter(|part| !part.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// A session's row. `live`: its host answers and its record has not ended.
+fn of_record(record: &Record, live: bool) -> Value {
+    let (repo, number) = split(&record.pr);
+    let state = match (live, record.state.as_str()) {
+        (false, _) => "ended",
+        (true, "idle") => "open",
+        (true, _) => "running",
+    };
+    let closed = (state == "open")
+        .then(|| crate::closes_at(&record.state, record.event_at.max(record.began)))
+        .flatten();
+    let ended = state == "ended" && record.event == "end";
+    let has_pr = !record.pr.is_empty();
+    json!({
+        "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
+        "repo": repo, "pr": number, "job": words(&record.kind).0, "head": null, "key": record.key,
+        "startedAt": clock::stamp(record.since), "endedAt": if ended { stamp(record.event_at) } else { Value::Null },
+        "why": "", "detail": doing(record), "state": state, "until": closed.map_or(Value::Null, stamp), "owes": false,
+        "rogue": "", "own": "", "model": null, "actions": null, "units": null,
+        "can": {
+            "term": live && has_pr,
+            "end": match (live && record.kind == "review", state) {
+                (true, "running") => "review-stop",
+                (true, _) => "review-close",
+                (false, _) => "",
+            },
+            "export": has_pr, "endIt": false,
+        },
+    })
+}
+
+/// The row of a host no live record knows: red, and End it is the only thing it can do.
+fn of_rogue(host: &Value) -> Value {
+    let id = host["id"].as_str().unwrap_or_default();
+    let (repo, number) = split(host["pr"].as_str().unwrap_or_default());
+    json!({
+        "id": id, "tmux": id, "pid": null, "session": null, "kind": host["job"], "repo": repo, "pr": number,
+        "job": words(host["job"].as_str().unwrap_or_default()).0, "head": null, "key": host["ticket"],
+        "startedAt": host["since"], "endedAt": null, "why": "", "detail": "", "state": "running", "until": null,
+        "owes": false, "rogue": "no session of PR Watch owns it", "own": "", "model": null, "actions": null,
+        "units": null, "can": {"term": false, "end": "", "export": false, "endIt": true},
+    })
+}
+
+/// Live ones first (a red row too), then the ended ones; each newest first.
+fn order(rows: &mut [Value]) {
+    let ended = |row: &Value| row["state"] == "ended";
+    let time = |row: &Value| {
+        row["endedAt"]
+            .as_str()
+            .or(row["startedAt"].as_str())
+            .map(String::from)
+    };
+    rows.sort_by(|a, b| ended(a).cmp(&ended(b)).then_with(|| time(b).cmp(&time(a))));
+}
+
+/// `GET /api/sessions`: one page of rows, with the counts of the whole sheet.
+pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, String> {
+    let hosts = client::list(state_dir);
+    let records = record::all(conn)?;
+    let mut rows: Vec<Value> = records
+        .iter()
+        .map(|record| {
+            let held = hosts.iter().any(|host| host["id"] == record.host);
+            of_record(record, held && record.state != "ended")
+        })
+        .collect();
+    rows.extend(
+        hosts
+            .iter()
+            .filter(|host| {
+                !records
+                    .iter()
+                    .any(|record| record.state != "ended" && host["id"] == record.host)
+            })
+            .map(of_rogue),
+    );
+    order(&mut rows);
+    let total = rows.len();
+    let pages = total.div_ceil(PER_PAGE).max(1);
+    let page = page.clamp(1, pages);
+    let live = rows.iter().filter(|row| row["state"] != "ended").count();
+    let rogue = rows.iter().filter(|row| row["rogue"] != "").count();
+    let shown: Vec<Value> = rows
+        .into_iter()
+        .skip((page - 1) * PER_PAGE)
+        .take(PER_PAGE)
+        .collect();
+    Ok(json!({
+        "rows": shown, "page": page, "pages": pages, "total": total, "live": live, "rogue": rogue,
+        "path": paths::db(state_dir).display().to_string(),
+    }))
+}
+
+/// The line on a card of the session working on its PR: a fix session's is `fix`; a session of yours has none.
+fn line(record: &Record) -> Value {
+    let role = words(&record.kind).1;
+    let busy = ["starting", "working"].contains(&record.state.as_str());
+    let state = if busy { "working" } else { "idle" };
+    let said = [role, state, record.now.as_str()]
+        .iter()
+        .filter(|part| !part.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" · ");
+    json!({
+        "fix": record.kind != "review", "who": record.id, "name": role, "doing": record.now, "waits": "", "on": "",
+        "busy": busy, "now": record.tool, "nowSince": stamp(record.tool_at), "text": said, "title": doing(record),
+    })
+}
+
+/// The review session of a PR once it has closed: when it ran and its Claude session, to open it again.
+fn closed(record: &Record) -> Value {
+    json!({
+        "at": stamp(if record.event == "end" { record.event_at } else { record.since }),
+        "startedAt": stamp(record.since), "queuedAt": null, "head": null, "session": record.claude, "open": false,
+        "why": null, "ended": null, "reviewed": null,
+    })
+}
+
+/// Puts `live` and `past` on every card of the status: the lines of the sessions that work on a PR, and the review
+/// session of one that has none now.
+pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
+    let mut lines: HashMap<String, Vec<Value>> = HashMap::new();
+    let mut past: HashMap<String, Value> = HashMap::new();
+    for record in record::all(conn)? {
+        if record.pr.is_empty() || ["chat", crate::mine::KIND].contains(&record.kind.as_str()) {
+            continue;
+        }
+        if record.state != "ended" {
+            lines
+                .entry(record.pr.clone())
+                .or_default()
+                .push(line(&record));
+        } else if record.kind == "review" {
+            past.entry(record.pr.clone())
+                .or_insert_with(|| closed(&record));
+        }
+    }
+    let put = |card: &mut Value| {
+        let key = format!(
+            "{}#{}",
+            card["repo"].as_str().unwrap_or_default(),
+            card["number"]
+        );
+        let held = lines.get(&key).cloned().unwrap_or_default();
+        card["past"] = past
+            .get(&key)
+            .filter(|_| held.iter().all(|one| one["fix"] == true))
+            .cloned()
+            .unwrap_or(Value::Null);
+        card["live"] = json!(held);
+    };
+    for list in state["repos"].as_array_mut().into_iter().flatten() {
+        list["prs"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .for_each(put);
+    }
+    state["myPrs"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .for_each(put);
+    Ok(())
+}

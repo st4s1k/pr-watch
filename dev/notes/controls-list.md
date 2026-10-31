@@ -119,7 +119,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue
 - Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue
 - Every worker is busy: how? (button) · `POST /api/action review-busy` · rust-reviews · test: reviews_queue
-- Held pass, Open in my session (button) · POST /api/usage/mine, not served yet: see Missing · rust-reviews · test: controls
+- Held pass, Open in my session (button) · `POST /api/usage/mine` · rust-switch · test: usage
 - page only: Copy as prompt of a held pass, the fold of Next.
 
 ### Repos
@@ -215,10 +215,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
 - PRs › Approve again: drawn when pr.approvalDropped is set (a pass whose lock took your approval at that head out of GitHub's count) · prw sends none: the picture does not say whose approval it was · rust-reviews
 - My PRs › Switch session, Stop and Start telling (thread-tell): pr.thread.tell (name, session, state) and pr.thread.owners · prw sends tell null and owners [] · rust-pr-actions
-- PRs, My PRs › Reopen terminal, Export, End session of a finished review: pr.past (at, open, session, why) and pr.live · prw sends null and [] · rust-sessions
-- PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw sends session rows without them and ignores at · rust-sessions
-- Sessions › the whole sheet (rows, Open terminal, Stop, End session, Export, End it): {rows, page, pages, live, rogue}, a can per row, and End it sends pid or tmux · prw sends {sessions: [...]} and reads id · rust-sessions
-- Review queue › Open in my session of a held pass (`POST /api/usage/mine`, body {key}): your own session opened in your folder of the repo with queued.usageWait.prompt · prw serves no such address and has no kind of session for yours · rust-reviews, rust-sessions
+- PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw's runs are session records: no pass keeps its steps and rows (`steps`, `did`), and `at` is ignored · rust-sessions, rust-reviews
 - Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
 - Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
 
@@ -230,6 +227,10 @@ Built by the switch item:
 - take-watcher: Run it from here on the banner (header)
 - thread-autopush: a PR's own Auto-push switch (My PRs)
 - check-rerun: Re-run on a failing check's row (My PRs, PRs), with ci.failing as rows {name, required, url, at, run}
+Built by part 4 (`prw/tests/status_sessions.rs`, `usage.rs`):
+- Sessions: the whole sheet as `{rows, page, pages, total, live, rogue, path}`, a `can` per row (Open terminal, Stop or End session by the kind and state, Export, End it), live rows first, a host nothing owns in red; End it sends the row's `tmux` (its host's name)
+- PRs, My PRs: `pr.live` (the line of the session working on the PR: fix, who, doing, now, busy, text) and `pr.past` (a closed review session: at, startedAt, session, open), so Reopen terminal, Export and End session show
+- Review queue: Open in my session of a held pass (`POST /api/usage/mine`): your own session in your folder of the repo, no guard, started with `queued.usageWait.prompt`
 Built by part 3 (`prw/tests/status_reviews.rs`, `usage.rs`, `pr_push.rs`):
 - PRs, My PRs: `status.background` (active, why, running, runs by queue, atOnce, atOnceMost, raiseQuiet), so Review now, Go first and the workers' steppers are drawn
 - Review queue: a paused pass is `background.phase` reviewing with `paused` (and `resume` when it goes on first), so Resume and Stop show; `queued` carries `placed`, `order`, `asked` and `place` in its own queue, so Reset to automatic order and the Queued label show; `queued.why` is hours while the working hours hold it

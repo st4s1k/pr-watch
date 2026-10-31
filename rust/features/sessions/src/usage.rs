@@ -9,11 +9,12 @@ use prw_usage::Pass;
 
 use crate::record;
 
-/// Every session PR Watch started, live or ended.
+/// Every session PR Watch started, live or ended (one of yours is not its pass).
 pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
     let all = record::all(conn).map_err(prw_core::wire::usage)?;
     Ok(all
         .into_iter()
+        .filter(|session| session.kind != crate::mine::KIND)
         .map(|session| Pass {
             kind: session.kind,
             claude: session.claude,

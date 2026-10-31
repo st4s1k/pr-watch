@@ -1,0 +1,462 @@
+// Sessions and the Log, read by the window (the read in Rust, part 4): what each session cost so far from Claude's own
+// logs (each reply once, weighed, read on from where the last read stopped), the runners' sessions with where they run
+// and on which model, yours and the others on this Mac, Clean up, and the log's last lines. Real files in a temp tools
+// folder and a temp Claude folder, a ps sample for the process table. No real state, no window, no tmux session.
+mod common;
+use board_window::reader::loglines;
+use board_window::reader::models::ModelRow;
+use board_window::reader::procs::ps_lines;
+use board_window::reader::sessions::{self, Cost, Dirs, On, Sessions};
+use board_window::reader::transcripts::{self, Place, Places};
+use board_window::reader::Kept;
+use board_window::{saved, Board};
+use common::{drawn_from, fold, Tools, WIDE};
+use egui_kittest::kittest::Queryable;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// A tools folder with a Claude folder, a home and the clone and work folders beside it
+struct World {
+    t: Tools,
+    claude: PathBuf,
+    home: PathBuf,
+    clone: PathBuf,
+    work: PathBuf,
+}
+
+impl World {
+    fn new(name: &str) -> World {
+        let t = Tools::new(name);
+        let base = t.path().parent().unwrap().to_path_buf(); // gone with the tools folder
+        let (clone, work) = (base.join("pr-watch"), base.join("pr-watch-work"));
+        let (claude, home) = (base.join("claude"), base.join("home"));
+        for dir in [&clone, &claude, &home, &work] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        World { t, claude, home, clone, work }
+    }
+
+    fn dirs(&self) -> Dirs {
+        Dirs {
+            tools: self.t.path().to_path_buf(),
+            claude: self.claude.clone(),
+            home: self.home.clone(),
+            clone: self.clone.clone(),
+            work: self.work.clone(),
+        }
+    }
+
+    /// Claude Code's record of a live session: <claude>/sessions/<pid>.json
+    fn record(&self, pid: &str, sid: &str, cwd: &Path, more: Value) {
+        let mut r = json!({"pid": pid.parse::<u64>().unwrap(), "sessionId": sid, "cwd": cwd, "startedAt": 1_000_000_u64,
+            "kind": "interactive", "status": "idle"});
+        for (k, v) in more.as_object().unwrap() {
+            r[k] = v.clone();
+        }
+        self.claude_file(&format!("sessions/{pid}.json"), &r.to_string());
+    }
+
+    fn claude_file(&self, rel: &str, text: &str) {
+        let at = self.claude.join(rel);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    }
+
+    /// A transcript: <claude>/projects/<cwd with dashes>/<sid>.jsonl
+    fn log(&self, cwd: &Path, sid: &str, lines: &[Value]) -> PathBuf {
+        let folder: String = cwd.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        self.claude_file(&format!("projects/{folder}/{sid}.jsonl"), &text);
+        self.claude.join(format!("projects/{folder}/{sid}.jsonl"))
+    }
+
+    /// A runner session's answer file in tools/sessions/ with its pid and the files beside it
+    fn answer(&self, name: &str, pid: &str, beside: &[(&str, &str)]) {
+        self.t.file(&format!("sessions/{name}.pid"), &format!("{pid}\n"));
+        for (ext, text) in beside {
+            self.t.file(&format!("sessions/{name}{ext}"), text);
+        }
+    }
+}
+
+const SONNET_5_5: &str = "claude-sonnet-5-5";
+
+/// A reply of the model with these tokens: its message id, its request id, its usage
+fn reply(id: &str, model: &str, out: u64) -> Value {
+    json!({"type": "assistant", "timestamp": "2026-10-31T00:10:00.000Z", "requestId": format!("req-{id}"),
+        "message": {"id": id, "model": model, "usage": {"input_tokens": 0, "output_tokens": out}}})
+}
+
+fn rows() -> Vec<ModelRow> {
+    vec![ModelRow { alias: "sonnet".into(), version: "Sonnet 5.5".into(), line: String::new() }]
+}
+
+fn zone() -> TimeZone {
+    TimeZone::get("Europe/Chisinau").unwrap()
+}
+
+fn at(text: &str) -> Timestamp {
+    text.parse().unwrap()
+}
+
+/// The sessions seen at a fixed moment (a record's startedAt is 1_000_000 ms: the epoch's first 17 minutes)
+fn seen(w: &World, table: &str, now: Timestamp) -> Sessions {
+    sessions::read(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(table)), &rows(), now)
+}
+
+/// One runner session of the process table: live (102) and its claude (103) under one shell (101)
+fn runner_table(answer: &str, command: &str) -> String {
+    format!(
+        "  101     1    10:00 bash\n  102   101    10:00 node --no-warnings /t/runner/ts/cli.mjs live {answer} build\n  103   101    10:00 {command}\n"
+    )
+}
+
+// ---- what a session cost so far
+
+#[test]
+fn two_replies_with_the_same_message_id_count_once() {
+    let w = World::new("sessions-once");
+    let cwd = w.clone.join("dev");
+    w.record("103", "sid-a", &cwd, json!({}));
+    // a streamed reply is written twice (the same message id and request id); a third has its own
+    w.log(&cwd, "sid-a", &[reply("m1", "claude-opus-5-5", 1_000_000), reply("m1", "claude-opus-5-5", 1_000_000), reply("m2", "claude-opus-5-5", 200_000)]);
+    let got = transcripts::cost(&w.claude, "103", &mut Places::default());
+    assert_eq!(got, Ok(6.0), "5 M units and 1 M units, the first reply once");
+}
+
+#[test]
+fn output_cache_and_sonnet_weights_add_up() {
+    let usage = json!({"input_tokens": 1000, "output_tokens": 100, "cache_creation_input_tokens": 2000,
+        "cache_creation": {"ephemeral_5m_input_tokens": 1000, "ephemeral_1h_input_tokens": 1000}, "cache_read_input_tokens": 10000});
+    // 1000 + 1.25 * 1000 + 2 * 1000 + 0.1 * 10000 + 5 * 100
+    assert_eq!(transcripts::units(&usage, "claude-opus-5-5"), 5750.0);
+    assert_eq!(transcripts::units(&usage, "claude-fable-5-1"), 5750.0);
+    assert_eq!(transcripts::units(&usage, "claude-sonnet-5-5"), 3450.0);
+    assert_eq!(transcripts::units(&usage, "claude-haiku-5-5"), 1150.0);
+    assert_eq!(transcripts::units(&usage, "some-other-model"), 5750.0);
+}
+
+#[test]
+fn a_log_read_twice_reads_only_what_grew() {
+    let w = World::new("sessions-grew");
+    let cwd = w.clone.join("dev");
+    let path = w.log(&cwd, "sid-b", &[reply("m1", "claude-opus-5-5", 100)]);
+    let mut place = Place::default();
+    transcripts::read_on(&path, &mut place);
+    assert_eq!((place.at, place.units), (fs::metadata(&path).unwrap().len(), 500.0));
+    // the same reply written again is not counted; a new one adds only itself
+    let more = format!("{}\n{}\n", reply("m1", "claude-opus-5-5", 100), reply("m2", "claude-opus-5-5", 20));
+    let mut text = fs::read_to_string(&path).unwrap();
+    text.push_str(&more);
+    fs::write(&path, &text).unwrap();
+    transcripts::read_on(&path, &mut place);
+    assert_eq!((place.at, place.units), (text.len() as u64, 600.0));
+    // a line still being written waits for its end; a file that shrank starts over
+    fs::write(&path, format!("{text}{{\"type\":\"assist")).unwrap();
+    transcripts::read_on(&path, &mut place);
+    assert_eq!(place.at, text.len() as u64);
+    fs::write(&path, format!("{}\n", reply("m9", "claude-opus-5-5", 10))).unwrap();
+    transcripts::read_on(&path, &mut place);
+    assert_eq!(place.units, 50.0);
+    // the places kept in state/ go on after a restart: a new Places reads them
+    let file = w.t.path().join("state/.progress-board-costs.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut first = Places::open(&file);
+    w.record("103", "sid-b", &cwd, json!({}));
+    assert_eq!(transcripts::cost(&w.claude, "103", &mut first), Ok(0.0));
+    first.save();
+    let mut next = Places::open(&file);
+    let kept: Place = next.get(&path);
+    assert_eq!(kept.at, fs::metadata(&path).unwrap().len(), "the second run starts where the first stopped");
+    assert_eq!(kept.units, 50.0);
+}
+
+#[test]
+fn a_session_with_no_log_says_cost_unknown_in_red() {
+    let w = World::new("sessions-nolog");
+    w.record("103", "sid-c", &w.clone.join("dev"), json!({}));
+    w.answer("20261031-100000-build.txt", "103", &[(".source", r#"{"source":"claude","model":"sonnet","effort":"high","out_till":0}"#)]);
+    let table = runner_table(&w.t.path().join("sessions/20261031-100000-build.txt").to_string_lossy(), "claude -p # Who does what");
+    let got = seen(&w, &table, at("2026-10-31T00:55:00+02:00"));
+    let row = &got.runner[0];
+    assert!(row.cost.is_err(), "no transcript: not 0, an error");
+    let (_, more, hover, red) = sessions::runner_words(row, at("2026-10-31T00:55:00+02:00"), &zone());
+    assert!(red && more.contains("cost unknown") && hover.contains("no log"), "{more} / {hover}");
+    assert!(got.unread().iter().any(|l| l.starts_with("Sessions: ") && l.contains("build")), "{:?}", got.unread());
+}
+
+#[test]
+fn the_agents_logs_count_and_a_log_in_another_project_is_found() {
+    let w = World::new("sessions-agents");
+    let cwd = w.clone.join("dev");
+    w.record("103", "sid-t", &cwd, json!({}));
+    let main = w.log(&cwd, "sid-t", &[reply("m1", "claude-opus-5-5", 1_000_000)]);
+    let agents = main.with_extension("").join("subagents");
+    fs::create_dir_all(&agents).unwrap();
+    fs::write(agents.join("agent-1.jsonl"), format!("{}\n", reply("a1", "claude-opus-5-5", 1_000_000))).unwrap();
+    assert_eq!(transcripts::cost(&w.claude, "103", &mut Places::default()), Ok(10.0), "the transcript and its agent's log");
+    // the record's folder is not the project the transcript is in: it is found by its session id
+    w.record("104", "sid-u", &w.clone.join("elsewhere"), json!({}));
+    w.log(&w.clone.join("moved"), "sid-u", &[reply("m1", "claude-opus-5-5", 200_000)]);
+    assert_eq!(transcripts::cost(&w.claude, "104", &mut Places::default()), Ok(1.0));
+}
+
+#[test]
+fn a_line_longer_than_a_chunk_is_gone_past_and_the_reply_after_it_counts() {
+    let w = World::new("sessions-long");
+    let path = w.log(&w.clone.join("dev"), "sid-v", &[]);
+    let text = format!("{}\n{}\n", "x".repeat(5 * 1024 * 1024), reply("m1", "claude-opus-5-5", 100));
+    fs::write(&path, &text).unwrap();
+    let mut place = Place::default();
+    transcripts::read_on(&path, &mut place);
+    assert_eq!((place.at, place.units), (text.len() as u64, 500.0));
+}
+
+// ---- yours and the others
+
+#[test]
+fn a_record_whose_pid_runs_no_claude_is_not_listed() {
+    let w = World::new("sessions-nopid");
+    let cwd = w.clone.join("dev");
+    w.record("700", "sid-d", &cwd, json!({"name": "mine", "nameSource": "user"}));
+    w.record("701", "sid-e", &cwd, json!({"name": "other program", "nameSource": "user"})); // its pid runs vim now
+    w.record("702", "sid-f", &cwd, json!({"name": "later claude", "nameSource": "user", "startedAt": 100_000_u64})); // a crashed one's record
+    // the process must start no later than its record's startedAt + 60 s (1_000_000 ms is 1000 s past the epoch)
+    let now = Timestamp::from_second(1_000 + 120).unwrap();
+    let table = "  700     1    02:00 /usr/local/bin/claude --resume\n  701     1    02:00 vim notes\n  702     1    02:00 claude\n";
+    let got = seen(&w, table, now);
+    let names: Vec<&str> = got.yours.iter().chain(&got.others).map(|s| s.name.as_str()).collect();
+    assert_eq!(names, vec!["mine"], "701 runs vim; 702 is a later claude than its record");
+    assert!(got.bad.is_empty());
+}
+
+#[test]
+fn a_record_not_json_is_a_red_line() {
+    let w = World::new("sessions-notjson");
+    w.claude_file("sessions/800.json", "{oops");
+    let got = seen(&w, "  800     1    02:00 claude\n", Timestamp::from_second(1_100).unwrap());
+    assert_eq!(got.bad.len(), 1);
+    assert!(got.bad[0].starts_with("Sessions: ") && got.bad[0].contains("800.json"), "{:?}", got.bad);
+    assert_eq!(got.unread(), got.bad);
+}
+
+#[test]
+fn a_derived_name_shows_the_first_words_of_the_first_request() {
+    let w = World::new("sessions-ask");
+    let cwd = w.clone.join("dev");
+    w.record("700", "sid-g", &cwd, json!({"name": "pr-watch-e0", "nameSource": "derived"}));
+    w.log(&cwd, "sid-g", &[
+        json!({"type": "user", "isMeta": true, "message": {"content": "meta, not a request"}}),
+        json!({"type": "user", "message": {"content": "<command-name>/clear</command-name>"}}),
+        json!({"type": "user", "message": {"content": "Caveat: the messages below"}}),
+        json!({"type": "user", "message": {"content": [{"type": "text", "text": "Fix the   board\nplease"}, {"type": "text", "text": "now"}]}}),
+        json!({"type": "user", "message": {"content": "a second request"}}),
+    ]);
+    let got = seen(&w, "  700     1    02:00 claude\n", Timestamp::from_second(1_100).unwrap());
+    assert_eq!(got.yours[0].name, "Fix the board please now");
+    // a name given by hand stays, and a long request is cut at 100 characters with an ellipsis
+    w.record("701", "sid-h", &cwd, json!({"name": "hand", "nameSource": "user"}));
+    w.record("702", "sid-i", &cwd, json!({"name": "pr-watch-x1", "nameSource": "derived"}));
+    w.log(&cwd, "sid-i", &[json!({"type": "user", "message": {"content": "w".repeat(150)}})]);
+    let table = "  700     1    02:00 claude\n  701     1    02:00 claude\n  702     1    02:00 claude\n";
+    let got = seen(&w, table, Timestamp::from_second(1_100).unwrap());
+    let name = |pid: &str| got.yours.iter().find(|s| s.pid == pid).unwrap().name.clone();
+    assert_eq!(name("701"), "hand");
+    assert_eq!(name("702"), format!("{}…", "w".repeat(99)));
+}
+
+#[test]
+fn a_folder_under_the_clone_is_yours_and_one_outside_is_other() {
+    let w = World::new("sessions-yours");
+    w.record("700", "s1", &w.clone.join("dev"), json!({"name": "a", "nameSource": "user"}));
+    w.record("701", "s2", &w.work.join("tools"), json!({"name": "b", "nameSource": "user"}));
+    w.record("702", "s3", &w.home.join("code/service-orders"), json!({"name": "c", "nameSource": "user"}));
+    let table = "  700     1    02:00 claude\n  701     1    02:00 claude\n  702     1    02:00 claude\n";
+    let got = seen(&w, table, Timestamp::from_second(1_100).unwrap());
+    let yours: Vec<&str> = got.yours.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(yours, vec!["a", "b"]);
+    assert_eq!(got.others.len(), 1);
+    assert_eq!(got.others[0].folder, "~/code/service-orders", "home is shown as ~");
+    assert_eq!((got.others[0].minutes, got.others[0].state.as_str()), (1, "idle"));
+}
+
+#[test]
+fn an_idle_session_named_by_hand_is_not_in_clean_up() {
+    let w = World::new("sessions-cleanup");
+    let cwd = w.clone.join("dev");
+    w.record("700", "s1", &cwd, json!({"name": "pr-watch-f9", "nameSource": "derived"})); // idle, made up: cleaned
+    w.record("701", "s2", &cwd, json!({"name": "mine", "nameSource": "user"})); // by hand
+    w.record("702", "s3", &cwd, json!({"name": "pr-watch-dev", "nameSource": "user"})); // the board's own
+    w.record("703", "s4", &cwd, json!({"name": "pr-watch-g1", "nameSource": "derived", "status": "busy"})); // busy
+    w.record("704", "s5", &w.home, json!({"name": "pr-watch-h2", "nameSource": "derived"})); // not yours
+    let table = (700..705).map(|p| format!("  {p}     1    02:00 claude\n")).collect::<String>();
+    let got = seen(&w, &table, Timestamp::from_second(1_100).unwrap());
+    let ended: Vec<(&str, &str)> = got.cleanup.iter().map(|s| (s.name.as_str(), s.pid.as_str())).collect();
+    assert_eq!(ended, vec![("pr-watch-f9", "700")]);
+    assert_eq!(got.cleanup[0].sid, "s1");
+}
+
+// ---- the Log
+
+#[test]
+fn the_log_shows_30_lines_newest_first_cut_at_240() {
+    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Chisinau]".parse().unwrap();
+    let mut lines: Vec<String> = (0..40).map(|i| format!("2026-10-31 08:{:02} line {i}", i)).collect();
+    lines.insert(5, "no stamp on this one".into());
+    lines.push(format!("2026-10-30 23:50 {}", "x".repeat(300)));
+    let got = loglines::read(&lines, true, &now).unwrap();
+    assert_eq!(got.len(), 30);
+    assert_eq!(got[0].chars().count(), "yesterday 23:50 ".len() + 223, "the text after the stamp is cut at character 240 of the line");
+    assert!(got[0].starts_with("yesterday 23:50 xxx"), "{}", got[0]);
+    assert_eq!(got[1], "08:39 line 39");
+    assert_eq!(got[29], "08:11 line 11");
+}
+
+#[test]
+fn a_gone_queue_log_is_red() {
+    let now: Zoned = "2026-10-31T09:00:00+02:00[Europe/Chisinau]".parse().unwrap();
+    let got = loglines::read(&[], false, &now);
+    assert!(got.unwrap_err().contains("queue.log"));
+    assert_eq!(loglines::read(&[], true, &now), Ok(vec![]), "a log with no lines is empty, not red");
+}
+
+// ---- where a runner's session runs, and its model
+
+const NOW: &str = "2026-10-31T00:55:00+02:00";
+
+#[test]
+fn an_antigravity_session_says_antigravity_sonnet_high() {
+    let w = World::new("sessions-agy");
+    let name = "20261031-100000-build.txt";
+    w.answer(name, "103", &[(".source", r#"{"source":"antigravity","model":"claude-sonnet-5-5","effort":"high","out_till":0}"#), (".tokens", "28638\n")]);
+    let table = runner_table(&w.t.path().join("sessions").join(name).to_string_lossy(), "agy -p # Who does what");
+    let got = seen(&w, &table, at(NOW));
+    let row = &got.runner[0];
+    assert_eq!((row.label.as_str(), row.pid.as_str(), row.minutes), ("build", "103", 10));
+    assert_eq!(row.cost, Ok(Cost::Tokens(28638)));
+    let on = row.runs_on.as_ref().unwrap();
+    assert_eq!((on.on, on.model.as_str(), on.effort.as_str(), on.out_till), (On::Antigravity, "Sonnet 5.5", "high", None));
+    assert_eq!(on.words(at(NOW), &zone()), "Antigravity · Sonnet 5.5 high");
+    let (state, more, _, red) = sessions::runner_words(row, at(NOW), &zone());
+    assert_eq!((state.as_str(), more.as_str(), red), ("busy 10 min", "Antigravity · Sonnet 5.5 high · 28.6k tokens so far", false));
+    // Gemini Flash on the Gemini pool says so in words
+    w.answer(name, "103", &[(".source", r#"{"source":"antigravity","model":"gemini-3.8-flash","effort":"medium","out_till":0}"#)]);
+    let on = seen(&w, &table, at(NOW)).runner[0].runs_on.clone().unwrap();
+    assert_eq!(on.words(at(NOW), &zone()), "Antigravity · Gemini 3.8 Flash medium");
+}
+
+#[test]
+fn a_default_model_is_the_one_live_saw_and_an_antigravity_run_does_not_take_a_claude_runs() {
+    let w = World::new("sessions-live-model");
+    let name = "20261031-100000-build.txt";
+    let table = runner_table(&w.t.path().join("sessions").join(name).to_string_lossy(), "agy -p # Who does what");
+    // "default": the lane names no model, Claude Code started on Opus 5.5 with a 1M window
+    w.answer(name, "103", &[(".source", r#"{"source":"claude","model":"","effort":"","out_till":0}"#), (".model", "claude-opus-5-5[1m]\n"), (".effort", "xhigh\n"), (".tokens", "junk\n")]);
+    let on = seen(&w, &runner_table(&w.t.path().join("sessions").join(name).to_string_lossy(), "claude -p # x"), at(NOW)).runner[0].runs_on.clone().unwrap();
+    assert_eq!(on.words(at(NOW), &zone()), "Claude · Opus 5.5 xhigh");
+    // the same answer file goes on in Antigravity (a cut run does): live's Claude model is not its model
+    w.answer(name, "103", &[(".source", r#"{"source":"antigravity","model":"claude-sonnet-5-5","effort":"high","out_till":0}"#)]);
+    let row = seen(&w, &table, at(NOW)).runner[0].clone();
+    assert_eq!(row.runs_on.unwrap().words(at(NOW), &zone()), "Antigravity · Sonnet 5.5 high");
+    assert!(row.cost.unwrap_err().contains("not a number"), "a .tokens file with junk is an error, not 0");
+}
+
+#[test]
+fn the_newer_answer_wins_when_a_pid_is_used_twice() {
+    let w = World::new("sessions-pid-twice");
+    let (old, new) = ("20261020-100000-build.txt", "20261031-100000-build.txt");
+    w.answer(old, "103", &[(".source", r#"{"source":"antigravity","model":"claude-opus-5-5","effort":"low","out_till":0}"#), (".tokens", "5\n")]);
+    w.answer(new, "103", &[(".source", r#"{"source":"antigravity","model":"claude-sonnet-5-5","effort":"high","out_till":0}"#), (".tokens", "9000\n")]);
+    let table = runner_table(&w.t.path().join("sessions").join(new).to_string_lossy(), "agy -p # x");
+    let row = seen(&w, &table, at(NOW)).runner[0].clone();
+    assert_eq!((row.cost, row.runs_on.unwrap().effort), (Ok(Cost::Tokens(9000)), "high".to_string()));
+}
+
+/// A Claude runner session of pid 103 with a log, its source written by the runner after a refusal that lasts until `until`
+fn claude_after_refusal(name: &str, until: i64) -> (World, String) {
+    let w = World::new(name);
+    let cwd = w.clone.join("dev");
+    w.record("103", "sid-r", &cwd, json!({}));
+    w.log(&cwd, "sid-r", &[reply("m1", SONNET_5_5, 1_000_000)]); // 3 M units of Sonnet
+    let file = "20261031-100000-build.txt";
+    let source = json!({"source": "claude", "model": "sonnet", "effort": "high", "out_till": until});
+    w.answer(file, "103", &[(".source", &source.to_string())]);
+    let table = runner_table(&w.t.path().join("sessions").join(file).to_string_lossy(), "claude -p # Who does what");
+    (w, table)
+}
+
+#[test]
+fn a_claude_session_after_a_refusal_says_out_till_04_41() {
+    let (w, table) = claude_after_refusal("sessions-out-today", at("2026-10-31T04:41:00+02:00").as_second());
+    let got = seen(&w, &table, at(NOW));
+    let on = got.runner[0].runs_on.as_ref().unwrap();
+    assert_eq!(on.words(at(NOW), &zone()), "Claude · Sonnet 5.5 high (Antigravity out till 04:41)");
+    let (_, more, _, red) = sessions::runner_words(&got.runner[0], at(NOW), &zone());
+    assert_eq!((more.as_str(), red), ("Claude · Sonnet 5.5 high (Antigravity out till 04:41) · 3.00 M units so far", false));
+    // the wait is over: the note is gone
+    assert_eq!(on.words(at("2026-10-31T05:00:00+02:00"), &zone()), "Claude · Sonnet 5.5 high");
+}
+
+#[test]
+fn one_on_another_date_says_fri_6_nov_18_41() {
+    let (w, table) = claude_after_refusal("sessions-out-week", at("2026-11-06T18:41:42+02:00").as_second());
+    let got = seen(&w, &table, at(NOW));
+    let on = got.runner[0].runs_on.as_ref().unwrap();
+    assert_eq!(on.words(at(NOW), &zone()), "Claude · Sonnet 5.5 high (Antigravity out till Fri 6 Nov 18:41)");
+}
+
+#[test]
+fn the_pid_is_in_the_hover_not_the_row() {
+    let (w, table) = claude_after_refusal("sessions-hover", 0);
+    let got = seen(&w, &table, at(NOW));
+    let (state, more, hover, red) = sessions::runner_words(&got.runner[0], at(NOW), &zone());
+    assert!(!state.contains("103") && !more.contains("103"), "{state} · {more}");
+    assert!(hover.contains("pid 103"), "{hover}");
+    assert!(!red);
+}
+
+#[test]
+fn no_source_written_says_source_unknown_in_red() {
+    let w = World::new("sessions-nosource");
+    let cwd = w.clone.join("dev");
+    w.record("103", "sid-s", &cwd, json!({}));
+    w.log(&cwd, "sid-s", &[reply("m1", SONNET_5_5, 100)]);
+    let name = "20261031-100000-build.txt";
+    w.answer(name, "103", &[]); // a session that began before the runner wrote .source
+    let table = runner_table(&w.t.path().join("sessions").join(name).to_string_lossy(), "claude -p # Who does what");
+    let got = seen(&w, &table, at(NOW));
+    let row = &got.runner[0];
+    assert!(row.runs_on.as_ref().unwrap_err().starts_with("source unknown"), "{:?}", row.runs_on);
+    let (_, more, hover, red) = sessions::runner_words(row, at(NOW), &zone());
+    assert!(red && more.starts_with("source unknown"), "{more}");
+    assert!(hover.contains("pid 103") && hover.contains(".source"), "{hover}");
+    assert!(got.unread().iter().any(|l| l.contains("source unknown")), "{:?}", got.unread());
+    // a source the runner wrote that is not one it knows is unknown too, and a ps that cannot run is red, not an empty list
+    w.answer(name, "103", &[(".source", r#"{"source":"mars","model":"x","effort":"low","out_till":0}"#)]);
+    assert!(seen(&w, &table, at(NOW)).runner[0].runs_on.is_err());
+    let none = sessions::read(&mut Kept::default(), &w.dirs(), &Err("ps: exit 1".into()), &rows(), at(NOW));
+    assert_eq!((none.runner.len(), none.bad.clone()), (0, vec!["Sessions: ps: exit 1".to_string()]));
+}
+
+#[test]
+fn the_row_and_in_flight_say_where_the_session_runs_and_red_when_they_cannot() {
+    let mut r = saved();
+    r["sessions"]["runner"][0]["runs_on"] = json!({"Ok": {"on": "Antigravity", "model": "Sonnet 5.5", "effort": "high", "out_till": null}});
+    let mut h = drawn_from(Board::new(r.clone()), WIDE);
+    fold(&mut h, "Sessions");
+    fold(&mut h, "Tools"); // folded at first
+    h.get_by_label("Runs on");
+    h.get_by_label("Antigravity · Sonnet 5.5 high"); // the lane's In flight
+    h.get_by_label_contains("Antigravity · Sonnet 5.5 high · 0.15 M units so far"); // the Sessions row
+    // a source the read could not tell: "source unknown" in both, and nothing says a model
+    r["sessions"]["runner"][0]["runs_on"] = json!({"Err": "source unknown: 1-build.txt.source is not there"});
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Sessions");
+    fold(&mut h, "Tools");
+    h.get_by_label("source unknown");
+    h.get_by_label_contains("source unknown · 0.15 M units so far");
+    assert!(h.query_by_label_contains("Sonnet 5.5").is_none());
+}

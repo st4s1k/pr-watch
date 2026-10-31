@@ -6,6 +6,7 @@ use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
 use crate::reader::settings::{Settings, Source};
+use crate::reader::when;
 use crate::run::{cmd, Cmd};
 use crate::settings::{owner, red_pick};
 use crate::theme::{RED, TEXT2, TEXT3};
@@ -24,21 +25,7 @@ pub const SOURCES: [(Source, &str, &str); 3] = [
 /// worded for the foot ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
 /// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
 pub fn back(s: &Settings, at: &str) -> Option<String> {
-    when(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
-}
-
-/// `back` for the moment `until`, seen at `now` in `zone`; the date in the form week.rs uses
-pub(crate) fn when(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String> {
-    if until <= now.as_second() {
-        return None;
-    }
-    let end = Timestamp::from_second(until).ok()?.to_zoned(zone.clone());
-    let time = end.strftime("%H:%M");
-    if end.date() == now.to_zoned(zone.clone()).date() {
-        Some(format!("{at}{time}"))
-    } else {
-        Some(format!("{} {time}", end.strftime("%a %-d %b")))
-    }
+    when::back(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
 }
 
 /// Antigravity can run: its master switch is on and no refusal wait is ahead
@@ -182,26 +169,6 @@ mod tests {
             source_hover(&read(true, week), "tools"),
             Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))
         );
-    }
-
-    #[test]
-    fn a_time_of_today_has_no_date_and_one_of_another_day_has_its_date() {
-        let zone = TimeZone::get("Europe/Chisinau").unwrap();
-        let now: Timestamp = "2026-10-31T00:55:00+02:00".parse().unwrap();
-        let until = |at: &str| at.parse::<Timestamp>().unwrap().as_second();
-        // today's date: the time alone, after "at" in the foot and after nothing in the hover
-        let today = until("2026-10-31T18:41:00+02:00");
-        assert_eq!(when(today, now, &zone, "at ").as_deref(), Some("at 18:41"));
-        assert_eq!(when(today, now, &zone, "").as_deref(), Some("18:41"));
-        // another date: the date and the time, the same in both
-        let week = until("2026-11-06T18:41:42+02:00");
-        assert_eq!(when(week, now, &zone, "at ").as_deref(), Some("Fri 6 Nov 18:41"));
-        assert_eq!(when(week, now, &zone, "").as_deref(), Some("Fri 6 Nov 18:41"));
-        // tomorrow is another date, however near
-        let near = until("2026-11-01T00:10:00+02:00");
-        assert_eq!(when(near, now, &zone, "at ").as_deref(), Some("Sun 1 Nov 00:10"));
-        // a time gone says nothing
-        assert_eq!(when(until("2026-10-30T18:41:00+02:00"), now, &zone, "at "), None);
     }
 
     #[test]

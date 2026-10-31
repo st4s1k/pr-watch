@@ -110,7 +110,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const trees = { bugs: tree, testfix: testTree, tools: await treeOf(io, table, 'pr-watch-tools-runner'), rust: rustTree }
   const others = new Set([...trees.tools, ...testTree, ...rustTree])       // the feature runner's own: none of the other runners'
   const queueTree = await treeOf(io, table, 'pr-watch-queue')
-  const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0, away: [] }
+  const people = opts.json ? await sessions(io, f, table, trees, spent) : { own: [] }
   const test = await testing(io, mine, durations)
   const build = await building(io, items, table, people.own, tree, false, others)
   const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
@@ -150,11 +150,10 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.testfix = testfix
   data.rust = rust
   if (opts.json) {
-    data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere, away: people.away }
+    data.sessions = { runner: people.own }
     const app = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
     data.releases = [...app, ...(await boardReleases(io))].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 10)   // newest first
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
-    data.log = log.filter((l) => stamp(l)).slice(-30).reverse().map((l) => when(stamp(l)!, io.now) + ' ' + l.slice(17, 240))
   }
   ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
   data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner

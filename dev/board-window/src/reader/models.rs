@@ -4,7 +4,8 @@
 //   2. before any: Claude Code's own cache of /model's rows, additionalModelOptionsCache in .claude.json under the
 //      config folder or the home ("Fable 5.1 · Most capable ..." in its description: the version, then the line)
 //   3. neither: no row
-// A model in words: claude-opus-5-5 → "Opus 5.5", claude-haiku-4-5-20251001 → "Haiku 4.5", opus → "Opus", [1m] → " 1M".
+// A model in words: claude-opus-5-5 → "Opus 5.5", claude-haiku-4-5-20251001 → "Haiku 4.5", gemini-3.8-flash → "Gemini 3.8
+// Flash", opus → "Opus", [1m] → " 1M".
 use super::Kept;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -71,6 +72,16 @@ fn id_in_words(id: &str) -> Option<String> {
     Some(format!("{} {major}{}", capital(word), minor.map_or(String::new(), |m| format!(".{m}"))))
 }
 
+/// "gemini-3.8-flash": each part between hyphens a word, a number kept as it is
+fn gemini_in_words(id: &str) -> Option<String> {
+    let parts: Vec<&str> = id.strip_prefix("gemini-")?.split('-').collect();
+    if parts.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')) {
+        return None;
+    }
+    let words = parts.iter().map(|p| if p.starts_with(|c: char| c.is_ascii_digit()) { (*p).to_string() } else { capital(p) });
+    Some(std::iter::once("Gemini".to_string()).chain(words).collect::<Vec<_>>().join(" "))
+}
+
 /// A model id or alias in words; "" for none
 pub fn name(model: &str) -> String {
     let text = model.trim();
@@ -78,7 +89,7 @@ pub fn name(model: &str) -> String {
     let big = bracket
         .and_then(|b| b.strip_suffix(['m', 'M']))
         .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
-    let words = match id_in_words(rest) {
+    let words = match id_in_words(rest).or_else(|| gemini_in_words(rest)) {
         Some(w) => w,
         None if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphabetic()) => capital(rest),
         None => rest.to_string(),
@@ -98,7 +109,7 @@ fn ran_first(text: &str) -> String {
 }
 
 /// `words` less a closing " 1M"
-fn without_big(words: &str) -> &str {
+pub(crate) fn without_big(words: &str) -> &str {
     match words.rsplit_once(' ') {
         Some((rest, n)) if n.strip_suffix('M').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())) => rest,
         _ => words,

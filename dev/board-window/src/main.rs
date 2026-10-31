@@ -1,9 +1,10 @@
 // board-window <tools folder>: the dev board's window (`run-queue.sh board-window` starts it). It reads the board with
 // `run-queue.sh progress --peek --json --kept` (live.rs; git fetch and the usage call run beside it, slow.rs), runs
-// every button as a run-queue.sh command (run.rs), and keeps its pid in state/board-window.pid while it runs, so a
-// second /devboard knows it is open. The optional second argument is the place "x,y,w,h" an old window hands over when it
-// restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
-use board_window::{live, restart, slow, Board, Shell};
+// every button as a run-queue.sh command (run.rs), and keeps its pid in state/board-window.pid while it runs, for
+// board-window.mjs. The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
+// start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
+// hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
+use board_window::{live, once, restart, slow, Board, Shell};
 use eframe::egui::ViewportCommand;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,6 +15,14 @@ fn main() -> eframe::Result {
         std::process::exit(2);
     };
     let place = restart::handed(std::env::args().nth(2).as_deref());
+    // a restart's new window (it has a second argument: the place, or the word "restart") waits for the old one to let go
+    let lock = match once::start(&tools, std::env::args().nth(2).is_some()) {
+        once::Start::Open(file) => file,
+        once::Start::Front => {
+            println!("{}", once::ALREADY);
+            return Ok(());
+        }
+    };
     let pid_file = tools.join("state").join("board-window.pid");
     let _ = std::fs::create_dir_all(tools.join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
@@ -33,6 +42,7 @@ fn main() -> eframe::Result {
                 cc.egui_ctx.send_viewport_cmd(ViewportCommand::OuterPosition(at));
                 cc.egui_ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
             }
+            once::watch_front(&tools, cc.egui_ctx.clone());
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
@@ -46,5 +56,6 @@ fn main() -> eframe::Result {
         }),
     );
     restart::let_go(&pid_file, std::process::id());
+    drop(lock);
     result
 }

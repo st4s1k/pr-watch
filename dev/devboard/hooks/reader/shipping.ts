@@ -1,5 +1,5 @@
-// The item handed to its check, from the items' lines in queue.log: its check (that its scripts parse, and test_docs
-// when it changed the docs; before 2026-10-06 the full suite), push and release; what builds, pushes and releases
+// The item handed to its check, from the items' lines in queue.log: its check (that its scripts parse, cargo and the
+// changed files' tests pass, and test_docs when it changed the docs; before 2026-10-06 the full suite), push and release; what builds, pushes and releases
 // usually take; the item built and not shipped yet; and an item's size and kind from its item file.
 import type { Ship } from '../model.ts'
 import { median, round, secondsBetween, stamp } from './clock.ts'
@@ -44,11 +44,18 @@ export type ShipRun = { sha: string; secs: number }   // a ship that runs (node 
 // A line written before <start>, to the minute (the log's times are whole minutes)
 const before = (line: string, start: number) => (stamp(line)?.getTime() ?? 0) < Math.floor(start / 60000) * 60000
 
+// The step a running check is on, from the last of its step lines: cargo, the changed files' tests, or between steps
+function stepOf(rest: string[], sha: string): string {
+  const line = [...rest].reverse().find((l) => new RegExp(`  ${sha} (?:runs|passes|fails|parses)`).test(l))
+  if (!line) return ''
+  return line.includes(' runs cargo') ? 'cargo' : line.includes("runs its changed files' tests") ? 'tests' : ''
+}
+
 // A ship that runs and wrote no line yet: its Check runs since it started (the last check in the log is an older one's)
 async function checking(io: Io, run: ShipRun): Promise<Ship> {
   const subject = await out(io, 'git', '-C', filesOf(io).repo, 'log', '-1', '--format=%s', run.sha)
   return { commit: run.sha.slice(0, 7), title: title(subject), check: 'running', push: 'waits', release: 'waits', version: '',
-    checked: '', checked_at: '', running_secs: run.secs }
+    checked: '', checked_at: '', running_secs: run.secs, step: 'scripts' }
 }
 
 // The item handed to its check last: its check, push and release, each waits, running, done or failed. <log>: the
@@ -82,8 +89,10 @@ export async function shipping(io: Io, log: string[], tested: string, releaseNow
     check: tested ? 'running' : 'waits', push: 'waits', release: 'waits', version: '',
     checked: line !== undefined ? line.slice(17).trim() : '', checked_at: line !== undefined ? line.slice(11, 16) : '' }
   if (!tested) {
-    if (has(new RegExp(`  (${sha} (?:parses|passes test_docs)|suite ${sha}: ALL CHECKS PASSED|quick checks ${sha}: ALL CHECKS PASSED|quick checks ${sha} \\(text)|  flaky: |  rerun passed`))) state.check = 'done'
-    else if (has(new RegExp(`  (${sha} (?:does not parse|fails test_docs)|suite ${sha}|quick checks ${sha})`))) state.check = 'failed'
+    if (has(new RegExp(`  (${sha} (?:${run ? "" : "passes test_docs|"}passes its changed files' tests)|suite ${sha}: ALL CHECKS PASSED|quick checks ${sha}: ALL CHECKS PASSED|quick checks ${sha} \\(text)|  flaky: |  rerun passed`))) state.check = 'done'
+    else if (has(new RegExp(`  (${sha} (?:does not parse|fails test_docs|fails cargo|fails its changed files' tests)|suite ${sha}|quick checks ${sha})`))) state.check = 'failed'
+    else if (has(new RegExp(`  ${sha} (?:parses|passes test_docs)`))) state.check = run ? 'running' : 'done'   // no ship runs: it stopped short of a push
+    if (state.check === 'running') state.step = stepOf(rest, sha)
   }
   if (has(PUSHED)) [state.push, state.check] = ['done', 'done']
   else if (has(/  push failed \(GitHub/)) state.push = 'running'

@@ -212,17 +212,13 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
 
 ## Missing
-- My PRs › the Push step's line (fixes staged, what waits): fixPush.line {ids, others, needs, text} · prw sends fixPush {on, holding, says} · rust-pr-actions
 - Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
-- PRs, My PRs › Review now, Go first, workers minus and plus: drawn only when status.background.active is set (also atOnce, atOnceMost, runs) · prw sends no background: Review now is hidden on PRs and disabled on My PRs, workers show 1 with no limit · rust-reviews
-- Review queue › Resume and Stop of a paused pass: background phase reviewing with a paused time · prw sends phase paused, so the row leaves the queue · rust-reviews
-- Review queue › Reset to automatic order, Go first, the Queued label: queued.placed, asked, front · prw sends why, place, at, held only; Reset never shows and Review now stays pressable after a press · rust-reviews
-- PRs › Approve, Approve again: drawn when pr.turn is ready (or approvalDropped is set) · prw sends turn me, author or done only · rust-reviews
+- PRs › Approve again: drawn when pr.approvalDropped is set (a pass whose lock took your approval at that head out of GitHub's count) · prw sends none: the picture does not say whose approval it was · rust-reviews
 - My PRs › Switch session, Stop and Start telling (thread-tell): pr.thread.tell (name, session, state) and pr.thread.owners · prw sends tell null and owners [] · rust-pr-actions
 - PRs, My PRs › Reopen terminal, Export, End session of a finished review: pr.past (at, open, session, why) and pr.live · prw sends null and [] · rust-sessions
 - PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw sends session rows without them and ignores at · rust-sessions
 - Sessions › the whole sheet (rows, Open terminal, Stop, End session, Export, End it): {rows, page, pages, live, rogue}, a can per row, and End it sends pid or tmux · prw sends {sessions: [...]} and reads id · rust-sessions
-- Review queue › Copy as prompt and Open in my session (`POST /api/usage/mine`) of a held pass: queued.usageWait {limit, until, prompt}, and a session of yours opened on the PR · prw sends held and holds, the page reads usageWait and planUntil, so the hold's words and both buttons are not drawn · rust-reviews
+- Review queue › Open in my session of a held pass (`POST /api/usage/mine`, body {key}): your own session opened in your folder of the repo with queued.usageWait.prompt · prw serves no such address and has no kind of session for yours · rust-reviews, rust-sessions
 - Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
 - Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
 
@@ -234,6 +230,12 @@ Built by the switch item:
 - take-watcher: Run it from here on the banner (header)
 - thread-autopush: a PR's own Auto-push switch (My PRs)
 - check-rerun: Re-run on a failing check's row (My PRs, PRs), with ci.failing as rows {name, required, url, at, run}
+Built by part 3 (`prw/tests/status_reviews.rs`, `usage.rs`, `pr_push.rs`):
+- PRs, My PRs: `status.background` (active, why, running, runs by queue, atOnce, atOnceMost, raiseQuiet), so Review now, Go first and the workers' steppers are drawn
+- Review queue: a paused pass is `background.phase` reviewing with `paused` (and `resume` when it goes on first), so Resume and Stop show; `queued` carries `placed`, `order`, `asked` and `place` in its own queue, so Reset to automatic order and the Queued label show; `queued.why` is hours while the working hours hold it
+- PRs: `turn` is reviewing, queued, ready, me, author or done; Approve is drawn at ready (`review-offered` is the head a pass offered)
+- Review queue: Copy as prompt of a held pass (`queued.usageWait` {limit, until, prompt}, `place` left out while a hold is in force)
+- My PRs: the Push step's line, `fixPush.line` {text, needs, sha, ids, others}: the push made at this head, or why the fixes wait (Auto-push off)
 Built by part 2 (`prw/tests/status_header.rs`):
 - header: `status.watcher` (Check now, the interval picker, Power, Notifications, the chip and its steps), `status.health`, and every press answered with the whole status
 - header: `status.autoReview` (the switch, the limits, today's count, the working hours with `afterEvery`)

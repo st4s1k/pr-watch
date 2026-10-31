@@ -1,5 +1,7 @@
-//! What a card says of its review: Queued with its place and what holds it, Reviewing, Paused, or why no pass was
-//! started. Written by the owner of the passes (here) and read by the cards, one note per PR.
+//! What a card says of its review, in the words the page reads: Queued with its place in its own queue, your order and
+//! what holds it, Reviewing (a pause is the same phase with the time it paused), or why no pass was started. Written by
+//! the owner of the passes (here) and read by the cards, one note per PR; the passes that run, by queue, are one note of
+//! their own, which `background` turns into the status's part.
 use std::path::Path;
 
 use prw_core::wire::Failure;
@@ -8,46 +10,132 @@ use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
 use crate::act::NOT_STARTED;
-use crate::{holds, pass, queue, rules};
+use crate::holds::Hold;
+use crate::queue::Entry;
+use crate::rules::{self, QUEUES};
+use crate::start::{queue_of, MINE};
+use crate::{holds, pass, queue};
 
 /// The note the cards read (key: the PR).
 pub const CARD: &str = "reviewcard";
+/// The passes that run, by queue (key: `all`).
+const RUNNING: &str = "reviewrunning";
+/// The line a session of yours runs for a pass a limit holds.
+const PROMPT: &str = "Use the pr-review skill on {repo} PR {number}";
+const PRIVATE_PROMPT: &str =
+    "Use the pr-review skill in private mode on my own PR {repo} PR {number}";
+
+/// A queued entry as the page reads it: `place` only while nothing holds it (it counts in its own queue), `why` hours
+/// while the working hours do, `usageWait` while a limit of Settings › Usage does.
+fn queued(
+    key: &str,
+    entry: &Entry,
+    held: &[Hold],
+    mine: bool,
+    place: Option<usize>,
+    order: Option<usize>,
+) -> Value {
+    let (winner, all) = holds::card(held);
+    let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+    let by_hours = entry.asked.is_none() && held.iter().any(|hold| hold.reason == "hours");
+    let mut card = json!({
+        "why": if by_hours { "hours" } else { "auto" }, "at": clock::stamp(entry.at), "held": winner, "holds": all,
+    });
+    let fields = card.as_object_mut().expect("an object");
+    if let Some(place) = place {
+        fields.insert("place".into(), json!(place));
+    }
+    if entry.asked.is_some() {
+        fields.insert("asked".into(), json!(true));
+    }
+    if entry.placed.is_some() {
+        fields.insert("placed".into(), json!(true));
+    }
+    if let Some(order) = order {
+        fields.insert("order".into(), json!(order));
+    }
+    if mine {
+        fields.insert("private".into(), json!(true));
+    }
+    if let Some(hold) = held.iter().find(|hold| hold.reason == "usage") {
+        let prompt = if mine { PRIVATE_PROMPT } else { PROMPT };
+        fields.insert(
+            "usageWait".into(),
+            json!({
+                "limit": hold.limit, "until": hold.until.map(clock::stamp),
+                "prompt": prompt.replace("{repo}", repo).replace("{number}", number),
+            }),
+        );
+    }
+    card
+}
 
 pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
-    let queued = pass::keys_in(ctx, "queued")?;
+    let waiting = pass::keys_in(ctx, "queued")?;
     let entries: Vec<_> = queue::all(ctx.conn)?
         .into_iter()
-        .filter(|(key, _)| queued.contains(key))
+        .filter(|(key, _)| waiting.contains(key))
         .collect();
     let order = queue::in_order(entries.clone(), ctx.now, rules::read(state_dir).max_wait);
+    let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
+    let mut places = std::collections::HashMap::<&str, usize>::new();
     let mut cards: Vec<(String, Value)> = Vec::new();
-    for (place, key) in order.iter().enumerate() {
+    for (index, key) in order.iter().enumerate() {
         let Some((_, entry)) = entries.iter().find(|(name, _)| name == key) else {
             continue;
         };
-        let (held, all) = holds::card(&holds::kept(ctx.conn, key)?);
-        cards.push((
-            key.clone(),
-            json!({"queued": {
-                "why": if entry.asked.is_some() { "asked" } else { "auto" }, "place": place + 1,
-                "at": clock::stamp(entry.at), "held": held, "holds": all,
-            }}),
-        ));
+        let held = holds::kept(ctx.conn, key)?;
+        let queue = queue_of(ctx, key);
+        let place = held.is_empty().then(|| {
+            let count = places.entry(queue).or_default();
+            *count += 1;
+            *count
+        });
+        let note = queued(
+            key,
+            entry,
+            &held,
+            queue == MINE,
+            place,
+            ordered.then_some(index),
+        );
+        cards.push((key.clone(), json!({"queued": note})));
     }
-    for (state, phase) in [("running", "reviewing"), ("paused", "paused")] {
+    let mut running: Vec<String> = Vec::new();
+    for (state, paused) in [("running", false), ("paused", true)] {
         for key in pass::keys_in(ctx, state)? {
-            let since = door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
+            let since =
+                clock::stamp(door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since));
             let (held, all) = holds::card(&holds::kept(ctx.conn, &key)?);
-            cards.push((
-                key.clone(),
-                json!({"background": {
-                    "phase": phase, "session": pass::session(ctx, &key)?, "since": clock::stamp(since),
-                    "byHand": pass::by_hand(ctx, &key)?, "goesOnNext": pass::goes_on_next(ctx, &key)?,
-                    "held": held, "holds": all,
-                }}),
-            ));
+            let mut phase = json!({
+                "phase": "reviewing", "name": pass::session(ctx, &key)?, "session": pass::session(ctx, &key)?,
+                "startedAt": since, "since": since, "byHand": pass::by_hand(ctx, &key)?,
+                "goesOnNext": pass::goes_on_next(ctx, &key)?, "held": held, "holds": all,
+            });
+            if paused {
+                phase["paused"] = json!(since);
+                phase["resume"] = phase["goesOnNext"].clone();
+            } else {
+                running.push(key.clone());
+            }
+            cards.push((key, json!({"background": phase})));
         }
     }
+    running.sort();
+    let mut runs = serde_json::Map::new();
+    for (name, _) in QUEUES {
+        let keys: Vec<&String> = running
+            .iter()
+            .filter(|key| queue_of(ctx, key) == name)
+            .collect();
+        runs.insert(name.into(), json!(keys));
+    }
+    keep::note_put(
+        ctx.conn,
+        RUNNING,
+        "all",
+        &json!({"running": running, "runs": runs}).to_string(),
+    )?;
     for (key, why) in keep::notes(ctx.conn, NOT_STARTED)? {
         if !cards.iter().any(|(name, _)| *name == key) {
             cards.push((key, json!({"notStarted": why})));
@@ -62,4 +150,27 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         keep::note_put(ctx.conn, CARD, &key, &card.to_string())?;
     }
     Ok(())
+}
+
+/// The status's `background`: whether reviews start by themselves, the passes that run (and by queue), and how many of
+/// each queue run at once and at most. The workers are read from the settings, so a press shows at once.
+pub fn background(conn: &prw_core::store::Connection, state_dir: &Path) -> Value {
+    let kept: Value = keep::note_get(conn, RUNNING, "all")
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}));
+    let rules = rules::read(state_dir);
+    let wanted = rules.on || rules::mine_on(state_dir);
+    let at_once: serde_json::Map<String, Value> = QUEUES
+        .iter()
+        .map(|(name, _)| ((*name).into(), json!(rules::at_once(state_dir, name))))
+        .collect();
+    json!({
+        "active": wanted, "asks": true, "wanted": wanted, "failing": null, "held": {},
+        "why": if wanted { Value::Null } else { json!("automatic review is off") },
+        "running": kept.get("running").cloned().unwrap_or_else(|| json!([])),
+        "runs": kept.get("runs").cloned().unwrap_or_else(|| json!({"prs": [], "mine": []})),
+        "atOnce": at_once, "atOnceMost": rules::MOST, "raiseQuiet": null,
+    })
 }

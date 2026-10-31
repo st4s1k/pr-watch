@@ -8,29 +8,7 @@ use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
-use crate::{merged, mergeline, ready, steps, team};
-
-/// Whose turn a PR of someone else is: `me` (it waits for your review), `author`, or `done` (a draft, held).
-fn turn(card: &Card) -> &'static str {
-    match card.state.as_str() {
-        "in_review" => "me",
-        "draft" | "held" => "done",
-        _ => "author",
-    }
-}
-
-fn reason(card: &Card) -> String {
-    let who = if card.pic.author.is_empty() {
-        "the author"
-    } else {
-        card.pic.author.as_str()
-    };
-    match turn(card) {
-        "me" => format!("Needs your review · {who}"),
-        "done" => card.word.clone(),
-        _ => card.say(),
-    }
-}
+use crate::{merged, mergeline, ready, steps, team, turn};
 
 fn config(state_dir: &Path) -> Value {
     std::fs::read_to_string(paths::config(state_dir))
@@ -71,13 +49,25 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
     })
 }
 
-/// The card's Auto-push switch, and when the fixes wait for your push: the card says Auto-push is off.
+/// The card's Auto-push switch, and its Push step's line: the push made at this head (its sha and the items it fixed),
+/// else why nothing is pushed, when the fixes wait for your push.
 fn fix_push(card: &Card) -> Value {
+    let mut push = json!({"on": card.auto_push});
     if card.state == "staged" {
-        json!({"on": card.auto_push, "holding": true, "says": "Fixes staged, waiting for you: Auto-push is off"})
-    } else {
-        json!({"on": card.auto_push})
+        let says = "Fixes staged, waiting for you: Auto-push is off";
+        push["holding"] = json!(true);
+        push["says"] = json!(says);
+        push["line"] = json!({"text": says, "needs": true});
+    } else if let Some(sha) = card.pushed["sha"]
+        .as_str()
+        .filter(|sha| *sha == card.pic.head)
+    {
+        push["line"] = json!({
+            "text": format!("pushed {}", sha.chars().take(7).collect::<String>()), "needs": false, "sha": sha,
+            "ids": card.pushed["ids"], "others": [],
+        });
     }
+    push
 }
 
 /// One finding as the card lists it: what the private review wrote, and your mark in the box's words.
@@ -117,7 +107,8 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
 /// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
 fn to_review(card: &Card, host: &str, repo: &str) -> Value {
     let mut card_json = facts(card, host, repo);
-    let extra = json!({"turn": turn(card), "reason": reason(card), "waitingForReview": turn(card) == "me", "lock": null, "level": null});
+    let turn = turn::of(card);
+    let extra = json!({"turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null, "level": null});
     card_json
         .as_object_mut()
         .into_iter()
@@ -234,7 +225,7 @@ pub fn summary(
     let open = cards.iter().filter(|card| card.open());
     let your_turn = open
         .clone()
-        .filter(|card| !card.pic.mine && turn(card) == "me")
+        .filter(|card| !card.pic.mine && turn::base(card) == "me")
         .count();
     let needs = open
         .filter(|card| {

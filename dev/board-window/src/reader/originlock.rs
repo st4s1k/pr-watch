@@ -1,0 +1,47 @@
+// The build lock on origin, from state/origin-lock.json (the read in Rust, part 13; runner/ts/originlock.ts writes it): one Mac
+// builds at a time, the one that holds the lock. No file is none held, a lock not renewed for 30 min is free, and a file made
+// offline (it has renewed 0) is read before that age. A file that is no JSON is an error, shown red: never "none held". Node's
+// own `origin_lock` sentence could not tell "Here" from none, so nothing uses it any more.
+use super::Kept;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// Seconds after which a lock that is not renewed is free (runner/ts/originlock.ts has the same)
+const FREE: f64 = 1800.0;
+
+/// The file as the runner writes it: who holds the lock and since when (UTC), whether it is this Mac's, whether the last take or
+/// renewal did not reach origin, and when it was renewed (seconds since 1970)
+#[derive(Deserialize)]
+struct LockFile {
+    host: String,
+    since: String,
+    mine: bool,
+    offline: bool,
+    renewed: f64,
+}
+
+/// Which Mac builds
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub enum BuildLock {
+    /// No file, or a lock nobody renewed for 30 min
+    NoneHeld,
+    /// This Mac holds it, since (UTC)
+    Here { since: String },
+    /// Another Mac does: its name and since when (UTC)
+    Other { host: String, since: String },
+    /// This Mac cannot reach origin: it cannot take the lock, or (when `mine`) cannot renew the one it holds
+    NoNetwork { mine: bool },
+}
+
+/// The lock as of `now` (seconds since 1970)
+pub fn read(kept: &mut Kept, state: &Path, now: i64) -> Result<BuildLock, String> {
+    let Some(text) = kept.read(&state.join("origin-lock.json")) else { return Ok(BuildLock::NoneHeld) };
+    let file: Option<LockFile> = serde_json::from_str(&text).map_err(|e| format!("state/origin-lock.json does not parse: {e}"))?;
+    Ok(match file {
+        None => BuildLock::NoneHeld,
+        Some(f) if f.offline => BuildLock::NoNetwork { mine: f.mine },
+        Some(f) if now as f64 - f.renewed >= FREE => BuildLock::NoneHeld,
+        Some(f) if f.mine => BuildLock::Here { since: f.since },
+        Some(f) => BuildLock::Other { host: f.host, since: f.since },
+    })
+}

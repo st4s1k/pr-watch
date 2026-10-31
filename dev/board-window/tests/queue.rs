@@ -241,9 +241,9 @@ fn an_xxl_file_is_a_red_row_counted_in_the_header() {
     let mut r = saved();
     r["queues"]["queue"] = made["queues"]["queue"].clone();
     r["unread"] = json!(unread.iter().filter(|l| l.as_str().unwrap().contains("Queue")).collect::<Vec<_>>());
-    let h = common::drawn_from(Board::new(r), WIDE);
+    let mut h = common::drawn_from(Board::new(r), WIDE);
     assert!(h.query_all_by_label_contains("app/x.json").count() > 0, "the broken file's line is not drawn");
-    assert!(h.query_all_by_label("1 not read").count() >= 1, "the header does not count it");
+    assert_eq!(common::read_row(&mut h), "1 read problem", "Status does not count it");
 }
 
 #[test]

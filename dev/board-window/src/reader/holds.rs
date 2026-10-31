@@ -70,6 +70,10 @@ pub struct Holds {
     /// What it could not read in holds.json (not JSON, or a paused value that is no text)
     #[serde(default)]
     pub bad: Vec<String>,
+    /// The lanes (by id: app, bugs, tests, tools, rust, suite, errors, health) and the watchdog (`watchdog`) you switched off
+    /// (`run-queue.sh stop-tests`, `stop-errors`, `unwatch`): the watchdog leaves them be
+    #[serde(default)]
+    pub off: Vec<String>,
 }
 
 impl Holds {
@@ -242,6 +246,35 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
     })
 }
 
+/// What `run-queue.sh` writes to holds.json's "waiting" when you switch a lane or the watchdog off
+const OFF_WHY: &str = "switched off: start turns it on";
+
+/// The old marks of a lane or the watchdog switched off: `.off-<tmux session>`, still read for one release
+const OFF_FILES: [(&str, &str); 9] = [
+    ("app", "pr-watch-queue"),
+    ("bugs", "pr-watch-bugs"),
+    ("tests", "pr-watch-testfix"),
+    ("tools", "pr-watch-tools-runner"),
+    ("rust", "pr-watch-rust"),
+    ("suite", "pr-watch-tests"),
+    ("errors", "pr-watch-errors"),
+    ("health", "pr-watch-health"),
+    ("watchdog", "pr-watch-watchdog"),
+];
+
+/// What you switched off: holds.json's "waiting" with the off words, and the old `.off-` files
+fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
+    let json = kept.json(&state.join("holds.json"));
+    let mut out: Vec<String> = record(json.as_ref().and_then(|j| j.get("waiting"))).into_iter().filter(|(_, why)| why.as_str() == Some(OFF_WHY)).map(|(id, _)| id).collect();
+    for (id, tmux) in OFF_FILES {
+        if !out.iter().any(|o| o == id) && kept.read(&state.join(format!(".off-{tmux}"))).is_some() {
+            out.push(id.to_string());
+        }
+    }
+    out.sort();
+    out
+}
+
 /// Every hold, from the files in `state`
 pub fn read(kept: &mut Kept, state: &Path) -> Holds {
     let moved = kept.read(&state.join(".lane-ids")).is_some();
@@ -251,5 +284,5 @@ pub fn read(kept: &mut Kept, state: &Path) -> Holds {
         .iter()
         .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?))))
         .collect();
-    Holds { pause: pause(kept, state, &held), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad }
+    Holds { pause: pause(kept, state, &held), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
 }

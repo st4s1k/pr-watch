@@ -2,7 +2,7 @@
 // the tests job itself in Rust", part 9; it ran `progress --suite` through node before), and the header's count of what the
 // window could not read, with the log's reason when it cannot be shown.
 use crate::reader::suitelog;
-use crate::{stuck, Board};
+use crate::{read, Board};
 
 impl Board {
     /// Reads the suite log of the release `tag` on a thread of its own (a log is up to 4000 lines); its answer is opened under the
@@ -23,7 +23,7 @@ impl Board {
 
     /// What the reader could not read, one line each: the read's, and the reason the open suite log cannot be shown
     pub fn unread(&self) -> Vec<String> {
-        let mut lines = stuck::unread(&self.read);
+        let mut lines = read::unread(&self.read);
         lines.extend(self.suite.as_ref().and_then(|s| s.as_ref().err()).map(|why| format!("Suite log: {why}")));
         lines
     }

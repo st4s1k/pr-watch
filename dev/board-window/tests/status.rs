@@ -1,0 +1,227 @@
+// Status in the header bar, in the place "Nothing stuck" had, left of the load (the maintainer, 2026-10-30): one small button, green
+// with "Status", amber or red with "Status N", and a popup with a row each for Stuck, Watchdog, Builds and Read. Before the
+// first read it is a plain "Status". Right to left the header reads Live, the load, Status; the load reads "Load 3.2 · 10 cores"
+// and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
+mod common;
+use board_window::header::fit;
+use board_window::loadmeter::Meter;
+use board_window::reader::stuck::{StuckRow, Tone as Row};
+use board_window::theme::{Tone, AMBER, RED, TEXT};
+use board_window::{saved, summary, Board};
+use common::{card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots, watchdog, Text, H};
+use common::{hold, runner, set_stop, WIDE};
+use eframe::egui::{Id, Rect};
+use egui_kittest::kittest::Queryable;
+use serde_json::{json, Value};
+use std::time::Instant;
+
+fn row(key: &str, tone: Row, what: &str) -> StuckRow {
+    StuckRow { key: key.into(), tone, what: what.into(), since: String::new() }
+}
+
+fn three(r: &mut Value) {
+    set_stuck(r, &[row("a", Row::Error, "First thing"), row("b", Row::Error, "Second thing"), row("c", Row::Warning, "Third thing")]);
+}
+
+/// A calm load in the header: the real one is read from the system, and a busy Mac shows a wide number
+fn calm_load(h: &mut H) {
+    let calm = Meter { load: 3.2, cores: 10, limit: 20.0 };
+    h.ctx.data_mut(|d| d.insert_temp(Id::unique("load-meter"), (Instant::now(), Some(calm))));
+    settle(h);
+}
+
+fn drawn(r: Value, width: f32) -> H {
+    let mut h = drawn_from(Board::new(r), width);
+    calm_load(&mut h);
+    h
+}
+
+/// The texts above the Runners card: the header bar's
+fn header(h: &H) -> Vec<Text> {
+    let top = card(h, "RUNNERS").frame.min.y;
+    texts_and_dots(h).0.into_iter().filter(|t| t.rect.max.y <= top).collect()
+}
+
+fn find<'a>(all: &'a [Text], words: &str) -> Option<&'a Text> {
+    all.iter().find(|t| t.words.contains(words))
+}
+
+#[test]
+fn a_calm_read_is_a_plain_status_and_two_unread_lines_are_amber_with_a_count() {
+    let h = drawn(saved(), WIDE);
+    assert_eq!(status(&h), "Status");
+    assert_eq!(summary(&Board::new(saved())), (0, Tone::Good));
+    let word = find(&header(&h), "Status").expect("no Status in the header").colour;
+    assert_eq!(word, TEXT, "all fine: plain words");
+    assert_eq!(texts_and_dots(&h).0.iter().filter(|t| t.words.contains("Nothing stuck")).count(), 0, "the old words are gone");
+    let mut r = saved();
+    set_unread(&mut r, &["Source: antigravity is unknown", "Usage: week_unit is missing"]);
+    let h = drawn(r.clone(), WIDE);
+    assert_eq!(status(&h), "Status 2");
+    assert_eq!(summary(&Board::new(r)), (2, Tone::Warn));
+    assert_eq!(find(&header(&h), "Status").unwrap().colour, AMBER);
+}
+
+#[test]
+fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
+    let mut r = saved();
+    watchdog(&mut r, |w| w.running = Ok(false));
+    let mut h = drawn(r.clone(), WIDE);
+    assert_eq!(status(&h), "Status 1");
+    assert_eq!(summary(&Board::new(r.clone())), (1, Tone::Bad));
+    assert_eq!(find(&header(&h), "Status").unwrap().colour, RED);
+    open_status(&mut h);
+    h.get_by_label_contains("Off: nothing finds stuck items");
+    // the Stop ends the watchdog first: no alarm, plain and not counted
+    set_stop(&mut r, board_window::reader::holds::How::Now);
+    let h = drawn(r.clone(), WIDE);
+    assert_eq!(status(&h), "Status");
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    // switched off by you (unwatch): the same
+    let mut r = saved();
+    watchdog(&mut r, |w| w.running = Ok(false));
+    hold(&mut r, |h| h.off = vec!["watchdog".into()]);
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    // and nothing runs for it to watch: the same
+    let mut r = saved();
+    watchdog(&mut r, |w| w.running = Ok(false));
+    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+        runner(&mut r, lane, |x| x.running = false);
+    }
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    // ps that could not say: the reason in red, not counted (the Read row counts it)
+    let mut r = saved();
+    watchdog(&mut r, |w| w.running = Err("ps: exit 1".into()));
+    set_unread(&mut r, &["Watchdog: ps: exit 1"]);
+    let mut h = drawn(r, WIDE);
+    assert_eq!(status(&h), "Status 1");
+    open_status(&mut h);
+    assert!(h.query_all_by_label_contains("ps: exit 1").count() >= 1, "the reason is not shown");
+}
+
+#[test]
+fn a_node_row_shows_its_words_in_the_popup() {
+    let mut r = saved();
+    r["stuck"] = json!([{"key": "bugs-stopped:06:40:x", "tone": "error", "what": "bug runner stopped: x", "since": "06:40", "minutes": null}]);
+    let mut h = drawn(r, WIDE);
+    assert_eq!(status(&h), "Status 1");
+    assert_eq!(texts_and_dots(&h).0.iter().filter(|t| t.words.contains("bug runner stopped: x")).count(), 0, "the sentence shows before the click");
+    open_status(&mut h);
+    h.get_by_label_contains("1 stuck");
+    h.get_by_label_contains("bug runner stopped: x");
+    // each stuck row's words, one line each
+    let mut r = saved();
+    three(&mut r);
+    let mut h = drawn(r, WIDE);
+    assert_eq!(status(&h), "Status 3");
+    open_status(&mut h);
+    for s in ["First thing", "Second thing", "Third thing"] {
+        assert_eq!(h.query_all_by_label_contains(s).count(), 1, "{s} is not listed once");
+    }
+}
+
+#[test]
+fn before_the_first_read_it_is_a_plain_status_never_a_red_one() {
+    let b = Board::new(Value::Null);
+    assert_eq!(summary(&b), (0, Tone::Good));
+    let h = drawn_from(b, WIDE);
+    assert_eq!(status(&h), "Status");
+}
+
+#[test]
+fn the_watchdog_row_says_what_the_watchdog_is_on_hover() {
+    let mut h = drawn(saved(), WIDE);
+    open_status(&mut h);
+    h.get_by_label_contains("On \u{b7} 1 of 3 doctors in 12 h");
+    let at = h.get_by_label("Watchdog").rect();
+    h.hover_at(at.center());
+    for _ in 0..6 {
+        settle(&mut h);
+    }
+    h.get_by_label_contains("The watchdog starts a doctor, a Claude session that fixes things");
+}
+
+#[test]
+fn the_watchdog_row_left_the_runners_card() {
+    let h = drawn(saved(), WIDE);
+    let runners = card(&h, "RUNNERS").frame;
+    let in_card = texts_and_dots(&h).0.into_iter().filter(|t| runners.contains(t.rect.center()) && t.words == "Watchdog").count();
+    assert_eq!(in_card, 0);
+}
+
+#[test]
+fn the_read_row_counts_the_unread_lines() {
+    let mut r = saved();
+    set_unread(&mut r, &["Done: a", "Runners: b", "Log: c"]);
+    let mut h = drawn(r, WIDE);
+    assert_eq!(read_row(&mut h), "3 read problems");
+    h.get_by_label_contains("Runners: b");
+    let mut h = drawn(saved(), WIDE);
+    assert_eq!(read_row(&mut h), "Read whole");
+}
+
+#[test]
+fn right_to_left_the_header_reads_live_the_load_then_status() {
+    let h = drawn(saved(), WIDE);
+    let head = header(&h);
+    let (status, load, live) = (find(&head, "Status").unwrap(), find(&head, "Load").unwrap(), find(&head, "Live").unwrap());
+    assert!(status.rect.max.x <= load.rect.min.x, "Status is not left of the load");
+    assert!(load.rect.min.x <= live.rect.min.x, "the load is not left of Live");
+    // the load reads left to right: Load, the number, the cores, the cells
+    let number = find(&head, "3.2").expect("the number");
+    let cores = find(&head, "10 cores").expect("the cores");
+    assert!(load.rect.max.x <= number.rect.min.x, "the number is left of Load");
+    assert!(number.rect.max.x <= cores.rect.min.x, "the cores are left of the number");
+    let cells = common::painted(&h).0.into_iter().filter(|(r, filled, _)| *filled && r.width() == 3.0 && r.height() == 10.0);
+    let first = cells.map(|(r, ..)| r.min.x).fold(f32::INFINITY, f32::min);
+    assert!(first >= cores.rect.max.x, "the cells are left of the cores");
+}
+
+#[test]
+fn the_header_drops_its_parts_in_order() {
+    // keep order: time, cores, subtitle, follows changes; the last goes first
+    let mut before = [true; 4];
+    for w in [1100.0, 700.0, 520.0, 420.0] {
+        let mut r = saved();
+        three(&mut r);
+        let h = drawn(r, w);
+        let head = header(&h);
+        for words in ["pr-watch dev", "Status", "Load", "Live"] {
+            assert!(find(&head, words).is_some(), "{words} is missing at {w}");
+        }
+        assert_eq!(status(&h), "Status 3");
+        for t in &head {
+            assert!(t.rect.min.x >= 0.0 && t.rect.max.x <= w, "{} is outside the window at {w}", t.words);
+        }
+        for (i, a) in head.iter().enumerate() {
+            for b in &head[i + 1..] {
+                let both = Rect::intersect(a.rect.shrink(0.5), b.rect.shrink(0.5));
+                assert!(both.width() <= 0.0 || both.height() <= 0.0, "{} and {} overlap at {w}", a.words, b.words);
+            }
+        }
+        let now = [
+            find(&head, "05:58").is_some(),
+            find(&head, "cores").is_some(),
+            find(&head, "What the development flow runs").is_some(),
+            find(&head, "follows changes").is_some(),
+        ];
+        assert!(now.iter().skip_while(|k| **k).all(|k| !*k), "{now:?} at {w} is not a prefix of the keep order");
+        for i in 0..4 {
+            assert!(!now[i] || before[i], "part {i} is back at {w}");
+        }
+        if w == 1100.0 {
+            assert_eq!(now, [true; 4], "a wide window drops something");
+        }
+        before = now;
+    }
+}
+
+#[test]
+fn fit_drops_follows_first_then_subtitle_cores_time() {
+    let parts = [40.0, 50.0, 200.0, 100.0]; // time, cores, subtitle, follows
+    let all = 300.0 + 390.0 + 4.0 * 8.0; // fixed + parts + their spacing
+    assert_eq!(fit(all, 300.0, parts), [true; 4]);
+    assert_eq!(fit(all - 1.0, 300.0, parts), [true, true, true, false]);
+    assert_eq!(fit(all - 100.0 - 8.0 - 1.0, 300.0, parts), [true, true, false, false]);
+    assert_eq!(fit(100.0, 300.0, parts), [false; 4]);
+}

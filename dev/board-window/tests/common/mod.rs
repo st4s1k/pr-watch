@@ -93,13 +93,37 @@ pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
     settle(h);
 }
 
-/// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released
+/// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released,
+/// no build at twice its usual cost (the Tests lane's, which the saved read carries)
 pub fn quiet() -> Value {
     let mut r = saved();
     tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
     errors(&mut r, |e| e.counts.came_back = 0);
     released(&mut r, |x| x.rows.clear());
+    item(&mut r, "testfix", |f| f.usual = None);
     r
+}
+
+/// The Status button's words in the header: "Status", or "Status 2" when two things want a look
+pub fn status(h: &H) -> String {
+    let button = h.query_all_by_label_contains("Status").find(|n| n.accesskit_node().role() == Role::Button);
+    button.expect("no Status button").accesskit_node().label().unwrap_or_default()
+}
+
+/// Status pressed: its popup open under it
+pub fn open_status(h: &mut H) {
+    let button = h.query_all_by_label_contains("Status").find(|n| n.accesskit_node().role() == Role::Button);
+    button.expect("no Status button").click();
+    settle(h);
+    settle(h);
+}
+
+/// Status opened and the words of its Read row: "5 read problems", "Read whole"
+pub fn read_row(h: &mut H) -> String {
+    open_status(h);
+    let row = h.query_all_by_label_contains("read problem").next().or_else(|| h.query_all_by_label_contains("Read whole").next());
+    let node = row.expect("no Read row").accesskit_node();
+    node.value().or_else(|| node.label()).unwrap_or_default() // a text is a Label whose words are its value
 }
 
 /// The window as tall as its cards, so a picture holds the whole board

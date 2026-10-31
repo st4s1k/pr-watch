@@ -67,8 +67,8 @@ fn a_groom_json_that_is_no_json_is_red() {
     t.file("state/groom.json", "{ not json");
     let w = waiting_in(&t);
     assert!(w.groom.as_ref().unwrap_err().starts_with("state/groom.json does not parse"), "{:?}", w.groom);
-    let h = drawn(&t);
-    h.get_by_label("2 not read");
+    let mut h = drawn(&t);
+    assert_eq!(common::read_row(&mut h), "2 read problems");
 }
 
 #[test]

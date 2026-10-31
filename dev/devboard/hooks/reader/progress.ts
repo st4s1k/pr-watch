@@ -6,7 +6,6 @@
 // fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
 import type { BoardData, Bugs } from '../model.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
-import { cloneWait } from './clonewait.ts'
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
 import { heldOf } from './holdsread.ts'
@@ -15,13 +14,11 @@ import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
 import { minutesOf, price } from './expected.ts'
 import { flight } from './flight.ts'
-import { gaveUp, unstuck } from './hang.ts'
-import { originLock } from './originlock.ts'
+import { gaveUp } from './hang.ts'
 import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
-import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX } from './lanes.ts'
+import { failing, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX } from './lanes.ts'
 import { lanePark } from './lanepark.ts'
-import { lockWait } from './lockwait.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
@@ -33,7 +30,7 @@ import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
 import { notes, SLEEP_FILE } from './sleep.ts'
 import { stuck } from './stuck.ts'
-import { parse, suiteMinutes } from './testsjob.ts'
+import { parse } from './testsjob.ts'
 import { tools } from './tools.ts'
 import { MOST } from './tries.ts'
 import { held, lanePauses, pauseAts, usage } from './usage.ts'
@@ -116,15 +113,14 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     settled: items.filter((l) => stamp(l) && after_(l) && /  (parked "|flaky: )/.test(l)).map((l) => l.slice(16).trim()),
     testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree, false, testTree), building: build,
     waiting: builtWaiting(items, build, tested), inbox: await inbox(io, f.inbox),
-    runner: { running: running || restarting, last: last.slice(11), paused: paused(items), holds: holds(items),
-      restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items),
+    runner: { running: running || restarting, last: last.slice(11), paused: paused(items),
+      restarting, stopped: running || restarting ? null : await stopped(io, items),
       bugs_wait: Number(await io.read(f.at('.queue-bugs-wait'))) || 0 },
     failing: failing(items), not_applied: notApplied(log, io.now),
     tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     api_credit: await exists(io, f.at('api-key.on')),
     antigravity_on: await exists(io, f.at('antigravity.on')), antigravity_until: Number(await io.read(f.at('antigravity-until'))) || null,
-    clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }
@@ -151,7 +147,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.parked = await lanePark(io, f, queued)   // each lane's Parked part
   data.stop = await stop(io, f.stopped)                     // the board's Stop: how, since when, what it waits for
   if (data.stop) quiet(data)                                // stopped by you: no runner's stop is an alarm
-  data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds
   const set = await readSettings(io, f.sessions)            // each runner's sessions: model, effort, workflows
   data.settings = set
   const built = opts.json ? await builds(io, f) : []        // the builds that finished: cost, minutes, size and kind
@@ -161,7 +156,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   }
   const bugBuild = bugs.building
   if (bugBuild) bugBuild.expected = minutesOf(built, bugBuild.size || '', bugBuild.kind || '') ?? bugBuild.expected
-  data.suite_minutes = suiteMinutes(log)
   data.ship = await shipping(io, items, test ? test.commit : '', data.releasing ?? null, shipRun(table, queueTree))
   const watch = { held: !!data.pause, watched: data.watchdog.running,   // a stuck stage's words (reader/stuckstage.ts),
     asleep: notes((await io.read(f.at(SLEEP_FILE))) ?? '') }   // the Mac's sleep not counted
@@ -186,10 +180,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   delete testfix.releasing
   delete rust.releasing
   await down(io, f, data, table, log, watch.asleep)        // each lane out of doctors: stopped or stuck now
-  data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
-  bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
-  testfix.runner.unstuck = unstuck(log, 'the tests runner', io.now)
-  rust.runner.unstuck = unstuck(log, 'the Rust runner', io.now)
   if (opts.json) {
     data.stuck = stuck(data)
     price(data, built)                                     // what each queued item is expected to cost, for the fade

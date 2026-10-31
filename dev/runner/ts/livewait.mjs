@@ -1,6 +1,6 @@
 // Why the clone cannot take main, state/live-wait.json {why, behind, since, told}: written at each pass while it waits
-// (its `since` kept while it waits), removed once the clone has main. The board shows it (devboard/hooks/reader/
-// clonewait.ts); `told` is the why pr-watch-dev heard, so a new why is told once.
+// (its `since` kept while it waits), removed once the clone has main. Nothing shows it on a board any more; `told` is the
+// why pr-watch-dev heard, so a new why is told once.
 import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readText } from './world.mjs'

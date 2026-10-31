@@ -151,12 +151,12 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     }
     let all: Vec<(&'static str, Result<runner::Runner, String>)> = LANES.iter().map(|l| (*l, Err(why.to_string()))).collect();
     r["unread"] = json!(runner::unread(&all));
-    let h = rows(r, WIDE);
+    let mut h = rows(r, WIDE);
     for name in NAMES {
         says(&h, name, why, red);
     }
     assert!(h.query_by_label("Not running").is_none(), "not five 'Not running'");
-    h.get_by_label("5 not read");
+    assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
     // one runner unread, the others fine
     let mut r = read();
     r["runners"]["rust"] = json!({ "Err": "state/queue.log is not there" });

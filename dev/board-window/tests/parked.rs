@@ -113,10 +113,10 @@ fn a_size_xxl_file_is_a_red_row_counted_in_the_header() {
     r["parked"] = made["parked"].clone();
     r["unread"] = json!(made["unread"].as_array().unwrap().iter().filter(|x| x.as_str().unwrap().contains("Parked")).collect::<Vec<_>>());
     let mut h = drawn_from(Board::new(r), WIDE);
-    h.get_by_label("1 not read");
     fold(&mut h, "Tools");
     h.get_by_label_contains("parked/tools/x.json");
     h.get_by_label_contains("XXL");
+    assert_eq!(common::read_row(&mut h), "1 read problem");
 }
 
 #[test]

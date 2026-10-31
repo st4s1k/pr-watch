@@ -55,7 +55,7 @@ impl Lanes {
     }
 
     /// The log's lines (the times are minutes of 2026-10-30; a line with no time is written as it is), written to state/queue.log
-    fn log(&self, said: &[&str]) -> Vec<String> {
+    pub fn log(&self, said: &[&str]) -> Vec<String> {
         let lines: Vec<String> = said.iter().map(|l| if l.starts_with(|c: char| c.is_ascii_digit()) { format!("2026-10-30 {l}") } else { l.to_string() }).collect();
         self.t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
         lines

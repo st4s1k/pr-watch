@@ -7,7 +7,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { lockWait } from '../hooks/reader/lockwait.ts'
-import { BUGS_IDLE, BUGS_STOPPED, GATED, LOCK, LOCK_WAITS, RUNNING, TOOLS_HELD } from './fixtures.ts'
+import { BUGS_IDLE, BUGS_STOPPED, GATED, LOCK, RUNNING, TOOLS_HELD } from './fixtures.ts'
 const IDLE: BoardData = { ...RUNNING, flight: null }
 const runner = (more: Partial<BoardData['runner']>): BoardData => ({ ...IDLE, runner: { ...IDLE.runner, ...more } })
 // The tools runner in `state`, nothing in flight

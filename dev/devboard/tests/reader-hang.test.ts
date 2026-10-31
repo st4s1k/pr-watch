@@ -7,7 +7,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
-import { gaveUp, hoursMinutes, shipStage, stuck, unstuck, usually, usuals } from '../hooks/reader/hang.ts'
+import { gaveUp, hoursMinutes, shipStage, stuck, usually, usuals } from '../hooks/reader/hang.ts'
 import { lookOf, stuckIn } from '../hooks/reader/lanehang.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
 import { LANES } from '../hooks/reader/watchlanes.ts'
@@ -119,11 +119,7 @@ test('a build past three times its usual time is stuck, not while the sessions a
   expect((await flight(io(), longer, input({ building: b, asleep })))?.stages[0]).toMatchObject({ stuck: true, unit: '2 h 20 min' })
 })
 
-test("the watchdog's unstuck line, for an hour; times in hours and minutes", () => {
-  const log = [at('11:31', 'watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check')]
-  expect(unstuck(log, 'the bug runner', NOW)).toBe('unstuck at 11:31 (Check ran 4 h)')
-  expect(unstuck(log, 'the runner', NOW)).toBe('')
-  expect(unstuck(log, 'the bug runner', new Date(2026, 9, 7, 12, 40))).toBe('')
+test('times in hours and minutes', () => {
   expect([hoursMinutes(232), hoursMinutes(240), hoursMinutes(9.6), usually(0.4), usually(4)])
     .toEqual(['3 h 52 min', '4 h', '9 min', 'usually under 1 min', 'usually 4 min'])
 })

@@ -6,7 +6,7 @@ import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
 import { exists, linesOf, out, readJson, type Io } from './io.ts'
 import { heldOf } from './holdsread.ts'
-import { holds, paused, startItem, stopped } from './lanes.ts'
+import { paused, startItem, stopped } from './lanes.ts'
 import type { LaneId } from './lanetable.ts'
 import { lockWait } from './lockwait.ts'
 import { filesOf, type Files } from './paths.ts'
@@ -140,8 +140,8 @@ export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: S
   else if (waits) state = 'running'                       // at the ship lock: not waiting for an item
   else state = last.includes(lane.empty) || (await exists(io, f.at(lane.idle))) ? 'waiting' : 'running'
   const block: Bugs & { releasing: Releasing | null } = {
-    runner: { running: alive, state, last: last.slice(11), stopped: stop, paused: paused(lines), holds: holds(lines),
-      stopping: state === 'stopping', waits },
+    runner: { running: alive, state, last: last.slice(11), stopped: stop, paused: paused(lines),
+      stopping: state === 'stopping' },
     building: b, ship, releasing: rel, waiting: builtWaiting(lines, b), inbox: await inbox(io, lane.inbox(f)),
   }
   return block

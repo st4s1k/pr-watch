@@ -62,6 +62,7 @@ fn holds_of(want: &Value) -> Holds {
         lanes: map(&want["lane_pauses"]).into_iter().map(|(k, v)| (k, Ok(text(&v)))).collect(),
         here: map(&want["pause_at"]).into_iter().map(|(k, v)| (k, text(&v))).collect(),
         bad: vec![],
+        off: vec![], // node does not make them for the window
         stops: BTreeMap::new(), // node does not make them for the window
         stop: want["stop"].as_object().map(|s| Stop {
             how: if s["how"] == "after" { How::After } else { How::Now },

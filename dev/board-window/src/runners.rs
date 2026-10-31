@@ -1,18 +1,16 @@
-// The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, the
-// watchdog, then Settings: settings.rs), and the callout that says builds wait. A runner's Pause and
-// Session are icons at its row's start, Session greyed while nothing builds (the maintainer, 2026-10-29, quiz "Two
-// columns": the row is short enough for Usage beside it). Words as the terminal board's (Runners.tsx, Now.tsx,
-// Banner.tsx). The header bar is header.rs.
-use crate::cards::{part, section, split, Head};
+// The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, then
+// Settings: settings.rs), and the callout that says builds wait. The watchdog is a row of the header's Status (status.rs).
+// A runner's Pause and Session are icons at its row's start, Session greyed while nothing builds (the maintainer,
+// 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's
+// (Runners.tsx, Now.tsx, Banner.tsx). The header bar is header.rs.
+use crate::cards::{part, section, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::rowstate;
-use crate::parts::{callout, fact, facts, grid, row};
-use crate::read::{holds, runner as runner_of, runner_session, shares as shares_of, usage as usage_of, watchdog as watchdog_of};
-use crate::reader::doctors::MOST;
+use crate::parts::callout;
+use crate::read::{holds, runner as runner_of, runner_session, shares as shares_of, usage as usage_of};
 use crate::reader::lanes::GatePause;
 use crate::reader::shares::Shares;
-use crate::reader::watchdog::Watchdog;
 use crate::run::cmd;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
@@ -64,8 +62,6 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         },
         |ui, b| {
             now(ui, b);
-            split(ui);
-            watchdog(ui, b);
             part(
                 ui,
                 b,
@@ -223,28 +219,6 @@ fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
             Share { words, bar: x as f32, why: None }
         }
     }
-}
-
-/// The watchdog row's mark, tone and words: On, Off, or the reason ps could not say (never "Off" for that)
-pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
-    match &w.running {
-        Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
-        Ok(false) => (Icon::Alert, Tone::Bad, "Off".into()),
-        Err(why) => (Icon::Alert, Tone::Bad, why.clone()),
-    }
-}
-
-fn watchdog(ui: &mut Ui, b: &mut Board) {
-    let w = watchdog_of(&b.read);
-    let doctors = fact(format!("{} of {MOST}", w.doctors), "doctors in 12 h", Tone::Plain);
-    let (icon, tone, words) = watchdog_words(&w);
-    grid(ui, "watchdog", 2, |ui| {
-        row(ui, "Watchdog", |ui| {
-            ui.add(icon.image(16.0, tone.colour()));
-            ui.label(RichText::new(words).color(tone.colour()));
-            facts(ui, &[doctors]);
-        });
-    });
 }
 
 /// What the band says while the gate holds the builds: when the room comes and when the gate looks again; none while the

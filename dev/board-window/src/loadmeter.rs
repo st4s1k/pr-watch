@@ -114,13 +114,20 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) {
         };
         let tip = m.tip();
         let text = |s: String, f, c| RichText::new(s).font(f).color(c);
-        ui.label(text("Load".into(), regular(BODY), TEXT3)).on_hover_text(&tip);
         let number = if m.load > m.cores as f32 { m.colour() } else { TEXT2 };
-        ui.label(text(format!("{:.1}", m.load), semibold(BODY), number)).on_hover_text(&tip);
-        if cores {
-            ui.label(text(cores_words(m.cores), regular(BODY), TEXT3)).on_hover_text(&tip);
+        // the header lays its right side out from the right, and a row inside it follows: the parts come last to first
+        // there, so the meter still reads "Load 3.2 · 10 cores" and its cells left to right
+        let order = if ui.layout().prefer_right_to_left() { [3, 2, 1, 0] } else { [0, 1, 2, 3] };
+        for part in order {
+            let res = match part {
+                0 => ui.label(text("Load".into(), regular(BODY), TEXT3)),
+                1 => ui.label(text(format!("{:.1}", m.load), semibold(BODY), number)),
+                2 if cores => ui.label(text(cores_words(m.cores), regular(BODY), TEXT3)),
+                3 => cells(ui, &m),
+                _ => continue,
+            };
+            res.on_hover_text(&tip);
         }
-        cells(ui, &m).on_hover_text(&tip);
     });
 }
 

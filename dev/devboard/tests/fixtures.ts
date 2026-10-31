@@ -207,11 +207,8 @@ export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD
 export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
   testfix: null, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }
 
-// Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's
-// release, the bug runner for the runner's queue change
+// A runner waits at the ship lock (reader/lockwait.ts): the runner for the bug runner's release
 export const LOCK = { holder: "the bug runner's release v1.154.3", then: 'pushes the queue change', since: '13:25' }
-export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RUNNING.runner, waits: LOCK },
-  bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, state: 'running', waits: { ...LOCK, holder: "the runner's queue change" } } } }
 
 // The builds' own budget: the maintainer's week on 2026-10-14 at 12:59 as mockups/usage-builds-budget drew it, 67 % used, the
 // builds 36.2 %, their budget 60 %: the builds wait
@@ -242,7 +239,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  WITH_SHARES, LOCK_WAITS, BUDGET, ...CHOICES,
+  WITH_SHARES, BUDGET, ...CHOICES,
   { ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, { ...RUNNING, tests_job: JOB_CHANGED }, { ...RUNNING, tests_job: JOB_NIGHTLY },
   { ...FAILING, tests_job: { ...JOB_FAILED, kind: 'changed', tests: 212 } }]
 

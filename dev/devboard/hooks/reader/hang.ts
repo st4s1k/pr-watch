@@ -170,15 +170,3 @@ export function gaveUp(log: string[], name: string) {
   }
   return false
 }
-
-// The watchdog's line once a stuck stage of that lane ran again, in the last hour: "unstuck at 02:31 (Check ran
-// 4 h)"; '' when none. <name>: the lane as the watchdog names it ("the bug runner")
-export function unstuck(log: string[], name: string, now: Date) {
-  for (let i = log.length - 1; i >= 0; i--) {
-    const m = new RegExp(`watchdog: ${name} (\\w+) unstuck \\(it ran ([^)]+)\\)`).exec(log[i]!)
-    const at = stamp(log[i]!)
-    if (!m || !at) continue
-    return secondsBetween(at, now) <= 3600 ? `unstuck at ${log[i]!.slice(11, 16)} (${m[1]} ran ${m[2]})` : ''
-  }
-  return ''
-}

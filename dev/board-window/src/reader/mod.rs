@@ -25,7 +25,9 @@
 // and parts.rs: its words), tools.rs the Tools lane's, queue and flight, from the record whoever builds writes (part 7 and 8).
 // testsjob.rs makes the tests job (jobs.rs: its runs in queue.log) and suitelog.rs a release's suite log (part 9).
 // errors.rs (with landed.rs) makes the Errors card, releases.rs (with boards.rs) the Released card and systems.rs the red
-// systems of the daily run (parts 10 and 11). Later parts take the rest until the window starts no node. A field node also
+// systems of the daily run (parts 10 and 11). stuck.rs makes the stuck rows (doctors.rs says which lane out of doctors is
+// down), originlock.rs the build lock, and the overlay the time of the header (part 13). Later parts take the rest until the
+// window starts no node. A field node also
 // makes (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
 // same board data); the others have no twin any more: node does not make them for the window.
 pub mod building;
@@ -50,6 +52,7 @@ pub mod later;
 pub mod log;
 pub mod loglines;
 pub mod order;
+pub mod originlock;
 pub mod parked;
 pub mod parts;
 pub mod procs;
@@ -68,6 +71,7 @@ pub mod series;
 pub mod shares;
 mod sizes;
 pub mod stages;
+pub mod stuck;
 mod stuckstage;
 pub mod suitelog;
 pub mod systems;
@@ -131,7 +135,7 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let table = procs::ps();
     let zoned = jiff::Zoned::now();
     let now = zoned.timestamp();
-    let dog = watchdog::read(kept, &state, &log, &table, now.as_second());
+    let mut dog = watchdog::read(kept, &state, &log, &table, now.as_second());
     let people = sessions::read(kept, &sessions::Dirs::of(tools, claude), &table, &set.models, now);
     let lines = loglines::read(&log, state.join("queue.log").is_file(), &zoned);
     let quota = quota::read(kept, &state);
@@ -152,6 +156,8 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let record = tools::record(kept, &state);
     let mut flights = flight::read(kept, &with, now);
     flights.push(("tools", tools::read(kept, tools, &record, &people, &built, now)));
+    let gone = doctors::Down { runners: &runners, flights: &flights, held: &held, table: &table, panes: &panes, state: &state, now };
+    doctors::down(&mut dog.full, &gone);
     let job = testsjob::read(kept, &state, &log, &table);
     let found = errors::read(kept, tools, &log, state.join("queue.log").is_file(), &zoned);
     let released = releases::read(kept, tools, &log, &zoned);
@@ -169,6 +175,11 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let tools_ran = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build").map(|s| s.minutes);
     let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran };
     let queues = queue::read(kept, tools, &runners, &record, &prices, now);
+    let queued: Vec<(&str, usize)> = queues.iter().map(|(key, l)| (*key, l.rows.len())).collect();
+    let own = apart.iter().find(|(key, _)| *key == "queue").map_or(&[][..], |(_, l)| l.as_slice());
+    let failed = stuck::own_failed(tools, &test_dir, still);
+    let rows = stuck::rows(&stuck::Seen { runners: &runners, queued: &queued, lines: own, own_failed: &failed, dog: &dog, stop: held.stop.is_some() });
+    let lock = originlock::read(kept, &state, now.as_second());
     let made = done::read(kept, tools);
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
@@ -196,6 +207,7 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     unread.extend(items::unread("Parked", &parked));
     unread.extend(items::unread("Later", &later));
     unread.extend(waiting.unread());
+    unread.extend(lock.as_ref().err().map(|why| format!("Builds: {why}")));
     read.insert("runners".into(), by_key(&runners));
     read.insert("flights".into(), by_key(&flights));
     read.insert("tests_job".into(), json!(job));
@@ -210,6 +222,9 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     read.insert("parked".into(), by_key(&parked));
     read.insert("later".into(), by_key(&later));
     read.insert("waiting".into(), json!(waiting));
+    read.insert("now".into(), json!(zoned.strftime("%H:%M").to_string()));
+    read.insert("stuck".into(), json!(rows));
+    read.insert("build_lock".into(), json!(lock));
     read.insert("unread".into(), json!(unread));
 }
 

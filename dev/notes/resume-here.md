@@ -17,6 +17,7 @@
 - Night log:
   - 05:05 checked: week 84 %, about 1 point an hour, so 100 % about 21:00 Sat (the morning is safe, no move to Gemini). Tools, Bugs, Rust moving. Newest tag v1.269.10 at 04:22; the watchdog runs.
   - 05:05 the tools pause mark matches no item (it needs the exact title), so nothing waits: looks builds now, the VIP comes next. Step d is only a clean-up.
+  - 05:32 SHIPPED devboard looks (24e544c). 05:33 board-follow's first real run: main fast-forwarded, the devboard built and restarted in its place (992,33,736,1084), one window. Bugs pushed 7f0e773 at 05:14 (test_architecture and test_layers part 1).
 - Errors card: two "not queued" lines are mine (04:39 unknown key "folded", 04:50 size "XL"), both causes fixed.
 - Lanes: Bugs builds "Main passes test_architecture and test_layers again" (plan 04:48); Rust builds part 4 of first-run/install; Tools as above. Features, the tests runner and the tests job stay paused by the maintainer. Queued at 04:40: rust prw-one-instance and rust sandbox-server-ends.
 - Usage gate "whole" (builds never wait) until Mon 07:00; the week's 100 % still stops them. Week 82.5 % at 03:40. Antigravity's Claude pool is out until Fri 6 Nov 18:41, so every runner is on the subscription; grooms and the docs sweep run on Gemini (5ef1c30).

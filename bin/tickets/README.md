@@ -139,7 +139,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
-  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt}`: a new step clears the question. Your
+  `skills/pr-implement`). `session.json`, `{step, stepAt, question, askedAt, prSeen, reviewersAsked}`: a new step clears the question. Your
   answer on the card takes the question's place, `asked` (the question), `answer`, `answeredAt` and, while Claude
   Code holds it for your approval, `answerHeld`, until the next step or question. A ticket that left you before the
   push adds `stopped` (why) and `stoppedAt`, until a next step. A move to the repo your user named
@@ -167,7 +167,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   `over`: why its ticket is over ("ABC-11: its PR #201 merged"), kept
   while the next one may not start yet, so GitHub is asked once. `auto`: `plan` when the flow's Plan started it,
   not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put there,
-  which get `auto` when they start. `prSeen`: when its PR was first seen; `reviewersAsked`: whom Ask for reviewers asked. `subtasks`: a
+  which get `auto` when they start. `subtasks`: a
   story built as itself, its subtasks' keys its guard took at the launch; their steps and questions are its session's
   too. `from`: while a start moves the session to the repo your user named, the old session's `{repo, tmux, where,
   session}`, which that start ends.
@@ -360,9 +360,9 @@ set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log
   usual", and one Errors record per ticket says why; it goes when the build starts. A check outside the hours drops
   the count.
 - **Ask for reviewers** (`ask_reviewers`, `reviewers.py`, Settings › Automation, on by default): the session's PR opens
-  ready for review, so GitHub has asked its code owners by the check after it is first seen (the start keeps
+  ready for review, so GitHub has asked its code owners by the check after it is first seen (the ticket's `session.json` keeps
   `prSeen`). Then it asks one recent reviewer of the repo when GitHub requested nobody (`bin/reviewask/`): once, the
-  start keeps `reviewersAsked`. Never on a ticket you claimed or whose session you stopped. A draft of the session's is
+  ticket's `session.json` keeps `reviewersAsked`, so it holds after the story's session moved on to its next subtask. Never on a ticket you claimed or whose session you stopped. A draft of the session's is
   marked ready (`gh pr ready`) at the check, whatever this switch says, and asked at a later one. One GitHub refuses goes to the Errors panel, and the next check tries again.
 - The session's first prompt says the Plan switch started it; its message for Build says the switch said yes. Each
   start and build is one line in actions.log ("Plan by itself", "Build by itself").

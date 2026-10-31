@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ask for reviewers also asks on a ticket whose story moved on to its next subtask
+- **Fixed** A subtask's PR now gets its reviewer even when the story's session has already started the next subtask.
+  Before, only the story's last subtask was asked, and the others got nobody until you asked by hand.
+- **Changed** Nothing else changes for you. `prSeen` and `reviewersAsked` are kept in the ticket's `session.json`, not
+  in the story's start.
+
 ## v1.269.6 · 2026-10-31
 
 ### A question about a repo move gets an answer, not a move

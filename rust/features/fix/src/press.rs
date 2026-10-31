@@ -1,8 +1,9 @@
-//! The card's presses on a PR of yours, as the page sends them: Send to my session, the Auto-fix switch and Tell.
+//! The card's presses on a PR of yours, as the page sends them: Send to my session, the Auto-fix and Auto-push switches
+//! and Tell.
 //! Each answers `(ok, message)` in the toast's words.
 use std::path::Path;
 
-use prw_core::keep;
+use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_push::key_of;
@@ -13,6 +14,9 @@ use crate::message::{self, Open};
 use crate::{act, autofix, comments, tell};
 
 pub type Said = (bool, String);
+
+/// The card's own Auto-push switch (`auto_push`).
+const PUSH_SWITCH: &str = "auto_push";
 
 /// The press's PR: a watched repo's open PR of yours. (key, repo, number, how the toast names it)
 fn pr_of(
@@ -133,6 +137,35 @@ pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         (
             true,
             format!("{toast}: Auto-fix off: nothing goes to a session by itself"),
+        )
+    }
+}
+
+/// The PR's own Auto-push switch (`on`), beside its Auto-fix: it needs both that and the global Auto-push.
+pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
+    let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
+        Ok(found) => found,
+        Err(why) => return (false, why),
+    };
+    if !settings::auto_push(state_dir) {
+        return (false, format!("{toast}: Auto-push is off in Settings"));
+    }
+    if !autofix::on(ctx.conn, state_dir, &key).unwrap_or(false) {
+        return (
+            false,
+            format!("{toast}: its Auto-fix is off: nothing is pushed by itself"),
+        );
+    }
+    let on = request["on"].as_bool() == Some(true);
+    if let Err(why) = keep::put_switch(ctx.conn, &key, PUSH_SWITCH, on) {
+        return (false, format!("{toast}: not kept: {}", why.line));
+    }
+    if on {
+        (true, format!("{toast}: Auto-push on: PR Watch pushes at its next turn once every finding is settled and your session said its fixes are staged"))
+    } else {
+        (
+            true,
+            format!("{toast}: Auto-push off: the settled fixes stay staged for your push"),
         )
     }
 }

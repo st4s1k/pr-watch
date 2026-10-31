@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
+use prw_pr::picture::Picture;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
@@ -38,6 +39,15 @@ fn config(state_dir: &Path) -> Value {
         .unwrap_or_default()
 }
 
+/// The failing required checks as the card lists them: the name, GitHub's page, when it ended and the Actions run.
+fn failing(pic: &Picture) -> Vec<Value> {
+    pic.checks
+        .rows
+        .iter()
+        .map(|row| json!({"name": row.name, "required": true, "url": row.url, "at": row.at, "run": row.run()}))
+        .collect()
+}
+
 /// A card's facts as the cards read them, and the owner's words.
 fn facts(card: &Card, host: &str, repo: &str) -> Value {
     let pic = &card.pic;
@@ -51,7 +61,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
         "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-        "ci": {"state": ci, "failing": pic.checks.failing, "pending": pic.checks.pending},
+        "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
         "behindMain": (pic.behind_main || pic.conflicts).then(|| json!({"branch": pic.branch, "main": pic.base, "conflicts": pic.conflicts})),
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
@@ -61,12 +71,12 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
     })
 }
 
-/// The fixes wait for your push: the card says Auto-push is off.
+/// The card's Auto-push switch, and when the fixes wait for your push: the card says Auto-push is off.
 fn fix_push(card: &Card) -> Value {
     if card.state == "staged" {
-        json!({"holding": true, "says": "Fixes staged, waiting for you: Auto-push is off"})
+        json!({"on": card.auto_push, "holding": true, "says": "Fixes staged, waiting for you: Auto-push is off"})
     } else {
-        Value::Null
+        json!({"on": card.auto_push})
     }
 }
 

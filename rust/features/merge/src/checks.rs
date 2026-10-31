@@ -13,6 +13,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
+use serde_json::Value;
 
 use crate::gh;
 
@@ -118,6 +119,61 @@ pub fn rerun(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         keep::note_put(ctx.conn, RERUN, &key, &picture.head)?;
     }
     Ok(())
+}
+
+/// Re-run on a failing check's row (`repo`, `pr`, `check`): `gh run rerun <run> --failed` for the check's Actions run,
+/// on a PR of yours. `(ok, message)` in the toast's words.
+pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, String) {
+    let (name, number) = (
+        request["repo"].as_str().unwrap_or_default(),
+        request["pr"].as_u64().unwrap_or_default(),
+    );
+    let key = prw_push::key_of(name, number);
+    let (toast, check) = (
+        format!("{name} #{number}"),
+        request["check"].as_str().unwrap_or_default(),
+    );
+    let picture = match ctx.picture(&key) {
+        Ok(picture) if picture.mine && red(&picture) => picture,
+        _ => {
+            return (
+                false,
+                format!("{toast} is not one of your PRs with a red check"),
+            )
+        }
+    };
+    let Some(row) = picture.checks.rows.iter().find(|row| row.name == check) else {
+        return (
+            false,
+            format!(
+                "{toast}: {} does not fail now",
+                if check.is_empty() {
+                    "which check?"
+                } else {
+                    check
+                }
+            ),
+        );
+    };
+    let Some(run) = row.run() else {
+        return (
+            false,
+            format!("{toast}: {check} is not a GitHub Actions run: re-run it where it runs"),
+        );
+    };
+    let Some(repo) = repo_of(state_dir, &key) else {
+        return (false, format!("{toast}: which repo?"));
+    };
+    match gh::call(&repo, &["run", "rerun", run, "-R", &repo.repo, "--failed"]) {
+        Ok(_) => {
+            log::action(&format!("{key}: run {run} of {check} runs again, by you"));
+            (true, format!("{toast}: {check}'s failed jobs run again"))
+        }
+        Err(why) => (
+            false,
+            format!("{toast}: {check} not re-run: {}", gh::said(&why)),
+        ),
+    }
 }
 
 fn brief(key: &str) -> String {

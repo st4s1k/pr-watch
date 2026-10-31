@@ -1,5 +1,5 @@
-//! What the page's buttons say to POST /api/action about Settings: a check interval, What's new and a repo's Automatic
-//! review switch, and the switches by their ids. Each answers `(ok, message)`.
+//! What the page's buttons say to POST /api/action about Settings: a check interval, the working hours, What's new and
+//! a repo's Automatic review switch, and the switches by their ids. Each answers `(ok, message)`.
 use std::path::Path;
 
 use serde_json::{json, Value};
@@ -67,6 +67,19 @@ fn whole_of(value: &Value) -> Option<i64> {
     whole(value)
 }
 
+/// The working hours' picker and switch: `from`, `to` (a time left out keeps the saved one) and `on` (left out keeps it).
+fn hours(state_dir: &Path, request: &Value, who: &str) -> Result<String, String> {
+    need_config(state_dir)?;
+    let time = |end: &str| request[end].as_str().unwrap_or_default();
+    switches::put_hours(
+        state_dir,
+        (time("from"), time("to")),
+        request["on"].as_bool(),
+        who,
+    )
+    .map_err(|why| format!("Not saved: {why}"))
+}
+
 /// What's new's "Don't show this after updates" and Settings' switch: `update_show_whats_new`.
 fn whats_new(state_dir: &Path, request: &Value) -> Result<String, String> {
     let on = request["on"].as_bool().ok_or("on: true or false")?;
@@ -92,6 +105,7 @@ pub fn run(state_dir: &Path, word: &str, request: &Value) -> Option<(bool, Strin
         .map_or_else(|| set::by(word), String::from);
     let said = match word {
         "interval" => interval(state_dir, request),
+        "hours" => hours(state_dir, request, &by),
         "whats-new" => whats_new(state_dir, request),
         _ => {
             let (id, on, repo) = if let Some(rest) = word.strip_prefix("repo-") {

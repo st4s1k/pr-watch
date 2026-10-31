@@ -1,6 +1,7 @@
-//! What a PR needs to merge, on the page: the wait marks (`POST /api/waits/set`, `/clear`, `/after/clear`) and the
-//! merged lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`). Each answers `{"ok", "message"}`; the
-//! code is the press's own (400 a wrong request, 404 not a merged PR, 409 GitHub would close a PR, 502 GitHub said no).
+//! What a PR needs to merge, on the page: the wait marks (`POST /api/waits/set`, `/clear`, `/after/clear`), the merged
+//! lines (`POST /api/merged/remove`, `/branch`, `/clear`, `/branches`) and a failing check's Re-run (`POST /api/action
+//! check-rerun`). Each answers `{"ok", "message"}`; the code is the press's own (400 a wrong request, 404 not a merged
+//! PR, 409 GitHub would close a PR, 502 GitHub said no).
 use std::path::Path;
 
 use axum::extract::State;
@@ -9,9 +10,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::{clock, settings};
-use prw_merge::{branch, waits};
+use prw_merge::{branch, checks, waits};
 use prw_pr::engine::Ctx;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::app::App;
 
@@ -57,6 +58,21 @@ pub fn routes() -> Router<App> {
             ),
         )
     })
+}
+
+/// Re-run on a failing check's row (`POST /api/action check-rerun`): 400 when it did not run it again.
+pub fn rerun(app: &App, request: &Value) -> Response {
+    run(
+        app,
+        |ctx, dir, request| {
+            let (ok, message) = checks::press(ctx, dir, request);
+            (
+                if ok { 200 } else { 400 },
+                json!({"ok": ok, "message": message}),
+            )
+        },
+        request,
+    )
 }
 
 fn run(app: &App, press: Press, request: &Value) -> Response {

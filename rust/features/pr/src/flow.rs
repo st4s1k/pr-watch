@@ -304,6 +304,7 @@ mod tests {
             checks: Checks {
                 failing: 1,
                 pending: 0,
+                ..Checks::default()
             },
             findings: 1,
             approvals: 1,

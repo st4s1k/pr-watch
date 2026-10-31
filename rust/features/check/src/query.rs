@@ -12,8 +12,8 @@ fn part(number: u64) -> String {
          reviewThreads(first: 100) {{ nodes {{ id isResolved isOutdated path line comments(first: 1) {{ nodes {{ \
          author {{ login ... on User {{ name }} }} body url createdAt }} }} }} }} \
          commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename \
-         ... on CheckRun {{ status conclusion isRequired(pullRequestNumber: {number}) }} \
-         ... on StatusContext {{ state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} }} "
+         ... on CheckRun {{ name detailsUrl completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \
+         ... on StatusContext {{ context targetUrl createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} }} "
     )
 }
 

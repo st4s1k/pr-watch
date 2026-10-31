@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review queue's parts of the page, in prw
+
+- **Added** Nothing changes for you yet. The new app `prw` now sends what the review queue, the Approve button and a card's Push step read.
+- **Added** `/api/status` holds `background`: whether reviews start by themselves, which ones run, and how many workers each queue has. Review now, Go first and the workers' buttons are drawn from it.
+- **Added** A PR whose review runs, waits, is paused or offers its approval has the turn `reviewing`, `queued` or `ready`. A queued review has its place in its own queue and your order.
+- **Added** A review held by a usage limit names the limit, and the line a session of yours can run. A card's Push step says what was pushed, or why the fixes wait.
+
 ## v1.270.0 · 2026-10-31
 
 ### The header's parts of the page, in prw

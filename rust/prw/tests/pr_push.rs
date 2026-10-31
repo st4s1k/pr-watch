@@ -103,6 +103,11 @@ fn what_prw_does_to_a_pr_part_one() {
         card["fixPush"]["says"],
         "Fixes staged, waiting for you: Auto-push is off"
     );
+    assert_eq!(
+        card["fixPush"]["line"],
+        json!({"text": "Fixes staged, waiting for you: Auto-push is off", "needs": true}),
+        "the Push step's line says why nothing is pushed"
+    );
     let text = s.prw(&["fixes-staged", "orders", "167"]);
     assert_eq!(
         text.code, 1,
@@ -124,6 +129,19 @@ fn what_prw_does_to_a_pr_part_one() {
     assert_eq!(remote.file(&s, "fix.txt"), "the fix");
     assert_eq!(kept(&s, "orders#167")["state"], "in_review");
     assert_eq!(posted(&s), 1);
+
+    // the push is the Push step's line once GitHub shows the new head: its sha, the items it fixed and nothing held
+    let pushed = remote.branch_head(&s);
+    github(&s, &remote, json!({"headRefOid": pushed}));
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    let line = s.prw(&["cards", "--json"]).json()["cards"][0]["fixPush"]["line"].clone();
+    assert_eq!(line["sha"], pushed.as_str(), "{line}");
+    assert_eq!(line["text"], format!("pushed {}", &pushed[..7]));
+    assert_eq!(line["needs"], false);
+    assert!(
+        line["ids"].is_array() && line["others"].is_array(),
+        "{line}"
+    );
 
     // merged: the worktree is gone at the next check
     assert!(checkout_dir(&s).exists());

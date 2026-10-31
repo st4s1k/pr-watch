@@ -9,21 +9,29 @@
 // watchdog.rs takes what the watchdog said, from queue.log (part 3).
 // doctors.rs takes the doctors the lanes used in 12 h, from the lanes' files (part 3).
 // done.rs reads every lane's Done from the queue branch's done and part commits (donegit.rs: its git calls), typed.
+// items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checks it; parked.rs and later.rs make
+// every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom and docs sweep; when.rs says a time.
 // Later parts take the rest (processes, queue, sessions ...) until the window starts no node. Each field is the twin of
-// one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data).
+// one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the same board data); the Done,
+// Parked, Later and Waiting rows have no twin any more: node does not make them.
 pub mod doctors;
 pub mod done;
 mod donegit;
 pub(crate) mod holds;
+pub mod items;
 mod kept;
+pub mod later;
 pub mod log;
+pub mod parked;
 pub mod procs;
 pub mod runners;
 mod settings;
 pub mod ship;
 mod usage;
 mod usageline;
+pub mod waiting;
 pub mod watchdog;
+pub mod when;
 
 pub use kept::Kept;
 use serde_json::{json, Map, Value};
@@ -46,6 +54,11 @@ pub(crate) fn number(n: f64) -> Value {
 /// A plain object, or an empty one for anything else
 pub(crate) fn record(v: Option<&Value>) -> Map<String, Value> {
     v.and_then(Value::as_object).cloned().unwrap_or_default()
+}
+
+/// The lanes' rows as an object keyed as the read keys its lanes
+fn by_key<T: serde::Serialize>(lanes: &[(&'static str, items::Listed<T>)]) -> Value {
+    Value::Object(lanes.iter().map(|(key, l)| ((*key).to_string(), json!(l))).collect())
 }
 
 /// The fields of `read` that files alone give, made from the files in `tools`/state
@@ -87,5 +100,13 @@ pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
     let made = done::read(kept, tools);
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
-    read.insert("unread".into(), json!(done::unread(&made)));
+    let (parked, later, waiting) = (parked::read(kept, tools), later::read(kept, tools), waiting::read(kept, tools));
+    let mut unread = done::unread(&made);
+    unread.extend(items::unread("Parked", &parked));
+    unread.extend(items::unread("Later", &later));
+    unread.extend(waiting.unread());
+    read.insert("parked".into(), by_key(&parked));
+    read.insert("later".into(), by_key(&later));
+    read.insert("waiting".into(), json!(waiting));
+    read.insert("unread".into(), json!(unread));
 }

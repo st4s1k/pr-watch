@@ -95,7 +95,7 @@ fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
         rec.calls(),
         [format!("vip queue {full}"), format!("queuedir parkinbox {full} parked by you")]
     );
-    let parked = &r["parked"]["queue"][0];
+    let parked = &r["parked"]["queue"]["rows"][0];
     hover(&mut h, &first(parked));
     click(&mut h, "Unpark", 0);
     wait_for(&mut h, &rec, 3);
@@ -325,7 +325,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
 fn a_later_row_is_queued_again_by_its_id() {
     let rec = Recorder::new();
     let mut r = read();
-    r["later"] = json!({"tools": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept for a reason", "id": "later-card"}]});
+    r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept for a reason", "id": "later-card"}]}});
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);

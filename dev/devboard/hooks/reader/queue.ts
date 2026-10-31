@@ -2,14 +2,12 @@
 // maintainer: the item being built "not highlighted" while Next up read main, which lags behind both runners): the
 // item it builds first, marked, then the items of the lane's folder dev/queue/<lane>/ (reader/queuefolder.ts) in the groom's order. And what waits
 // for the maintainer (dev/queue/parked/<lane>/: reader/lanepark.ts), the flaky tests of the last 7 days, the groom
-// (run-queue.sh groom: state/groom.json), its asks only while their item is still queued or parked, and the daily
-// docs sweep (reader/docsweep.ts).
+// (run-queue.sh groom: state/groom.json), its asks only while their item is still queued or parked.
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
 import { asRecord, pastLogLines, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
-import { docsSweep } from './docsweep.ts'
 import { vipTitles, withVips } from './vip.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
@@ -61,7 +59,7 @@ async function asked(io: Io, f: Files, titles: string[]) {
   return stillAsked(record, [...titles, ...kept])
 }
 
-// The three runners' lists, the flaky tests of the last 7 days, the groom and the docs sweep
+// The three runners' lists, the flaky tests of the last 7 days and the groom
 export async function queue(io: Io, f: Files, item: string | null, bug: string | null, test: string | null = null,
   rust: string | null = null): Promise<Lists> {
   const { list: items, titles } = await laneList(io, f, 'app', item)
@@ -70,6 +68,5 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const { list: rustList, titles: rustTitles } = await laneList(io, f, 'rust', rust)
   const flaky = recentFlaky((await pastLogLines(io, f.flaky)).join('\n'), io.now)
   return { next: items, count: items.length, bugs, testfix, rust: rustList,
-    groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]), flaky,
-    docs: await docsSweep(io, f) }
+    groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]), flaky }
 }

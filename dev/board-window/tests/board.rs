@@ -696,7 +696,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
     })));
     states.push(("the tests job off", with(&|r| r["tests_job"]["state"] = json!("off"))));
     states.push(("later items in every lane", with(&|r| {
-        let one = json!([{"title": "A later item", "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]);
+        let one = json!({"rows": [{"title": "A later item", "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]});
         r["later"] = json!({"queue": one, "bugs": one, "testfix": one, "tools": one, "rust": one});
     })));
     states.push(("no session, no cleanup, no chart", with(&|r| {

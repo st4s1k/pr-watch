@@ -1,12 +1,12 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
 import type { Versions } from './models.ts'
-import type { LaterRows, ParkRows } from './reader/lanepark.ts'
+import type { ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
-import type { DocsSweep, Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
+import type { Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
-export type { DocsSweep, Flaky, Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
+export type { Flaky, Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
@@ -293,7 +293,6 @@ export type BoardData = {
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
   parked?: ParkRows                              // each lane's Parked part (reader/lanepark.ts)
-  later?: LaterRows                              // and its later items (the board window's Later table)
   settings?: Partial<Settings> | null
   default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
   default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet

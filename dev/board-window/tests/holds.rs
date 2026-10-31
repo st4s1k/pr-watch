@@ -1,0 +1,103 @@
+// The pauses and the Stop, read by the window from real files in a made-up tools folder: a paused entry that is no time is
+// red, a health.json older than 5 min pauses nothing, a PAUSED file and holds.json naming Bugs pause it once, the Stop's
+// lines, and what a pause, a resume and a "pause here" show at once.
+mod common;
+use board_window::reader::holds::{self, By, Holds, How};
+use board_window::reader::Kept;
+use common::Tools;
+use serde_json::json;
+
+fn read_in(t: &Tools) -> Holds {
+    holds::read(&mut Kept::default(), &t.path().join("state"))
+}
+
+fn at(stamp: &str) -> String {
+    stamp.to_string()
+}
+
+#[test]
+fn a_paused_entry_that_is_no_time_is_red() {
+    let t = Tools::new("holds-bad");
+    t.file("state/holds.json", r#"{"paused": {"bugs": "yesterday-ish", "tools": "2026-10-30T05:30:00"}}"#);
+    let h = read_in(&t);
+    let why = h.lanes["bugs"].clone().unwrap_err();
+    assert!(why.starts_with("state/holds.json"), "{why}");
+    assert!(why.contains("\"yesterday-ish\""), "{why}");
+    assert_eq!(h.lanes["tools"], Ok(at("05:30")));
+    t.file("state/PAUSED-testfix", "later\n");
+    let why = read_in(&t).lanes["testfix"].clone().unwrap_err();
+    assert!(why.starts_with("state/PAUSED-testfix"), "{why}");
+}
+
+#[test]
+fn a_holds_json_that_is_no_json_is_red_not_nothing_paused() {
+    let t = Tools::new("holds-nojson");
+    t.file("state/holds.json", "{ bad");
+    let h = read_in(&t);
+    assert!(h.lanes.is_empty() && h.bad[0].starts_with("state/holds.json does not parse"), "{:?}", h.bad);
+    assert!(h.unread()[0].starts_with("Runners: state/holds.json"));
+    t.file("state/holds.json", r#"{"paused": {"bugs": 5}}"#);
+    assert!(read_in(&t).bad[0].contains("bugs 5"));
+}
+
+#[test]
+fn a_health_json_older_than_5_min_pauses_nothing() {
+    let t = Tools::new("holds-health");
+    let stamp = |ago: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(ago);
+        at.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string()
+    };
+    let red = |ago| json!({"green": false, "at": stamp(ago), "failing": ["GitHub"], "red_since": "2026-10-30T06:10:00"}).to_string();
+    t.file("state/health.json", &red(900));
+    assert_eq!(read_in(&t).pause, None);
+    t.file("state/health.json", &red(10));
+    let pause = read_in(&t).pause.expect("a red check pauses");
+    assert_eq!((pause.by, pause.since, pause.waiting_for), (By::Network, Ok(at("06:10")), vec!["GitHub".to_string()]));
+}
+
+#[test]
+fn a_paused_file_and_holds_json_pause_bugs_once() {
+    let t = Tools::new("holds-once");
+    t.file("state/holds.json", r#"{"paused": {"bugs": "2026-10-30T05:30:00"}}"#);
+    t.file("state/PAUSED-bugs", "2026-10-30T05:45:00\n");
+    t.file("state/PAUSED-tests", "");
+    let h = read_in(&t);
+    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "tests"]);
+    assert_eq!(h.lanes["bugs"], Ok(at("05:30")), "holds.json first");
+    assert!(h.lanes["tests"].as_ref().is_ok_and(|s| s.len() == 5), "an empty file is now");
+}
+
+#[test]
+fn the_stop_reads_its_first_waits_and_ended_lines() {
+    let t = Tools::new("holds-stop");
+    assert_eq!(read_in(&t).stop, None);
+    t.file("state/STOPPED", "2026-10-30T06:17 after\nwaits: bugs\nwaits: the tests job\n");
+    let stop = read_in(&t).stop.unwrap();
+    assert_eq!((stop.how, stop.since.as_str(), stop.waits.as_str(), stop.ended.as_str()), (How::After, "06:17", "the tests job", ""));
+    t.file("state/STOPPED", "2026-10-30T06:17 now\nended 2026-10-30T06:30\n");
+    let stop = read_in(&t).stop.unwrap();
+    assert_eq!((stop.how, stop.waits.as_str(), stop.ended.as_str()), (How::Now, "", "06:30"));
+}
+
+#[test]
+fn pause_resume_and_pause_here_show_at_once() {
+    use board_window::{cmd, Board, Recorder};
+    use std::sync::Arc;
+    let mut r = board_window::saved();
+    let mut held = Holds::default();
+    held.lanes.insert("tools".into(), Ok(at("08:15")));
+    held.pause = Some(holds::Pause { by: By::You, since: Ok(at("09:00")), waiting_for: vec![] });
+    r["holds"] = json!(held);
+    let rec = Recorder::new();
+    let mut b = Board::running(r, Arc::new(rec.clone()));
+    let lanes = |b: &Board| serde_json::from_value::<Holds>(b.read["holds"].clone()).unwrap();
+    b.press("resume tools", cmd(&["resume", "tools"]));
+    let h = lanes(&b);
+    assert!(h.pause.is_none(), "the top Pause ends");
+    assert!(!h.lanes.contains_key("tools"), "tools runs again");
+    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "queue", "rust", "testfix"], "the other four keep the top Pause's time");
+    b.press("pause-at", cmd(&["pause-at", "bugs", "A title"]));
+    assert_eq!(lanes(&b).here["bugs"], "A title");
+    b.press("unpause-at", cmd(&["pause-at", "bugs"]));
+    assert!(!lanes(&b).here.contains_key("bugs"));
+}

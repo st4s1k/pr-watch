@@ -1,0 +1,171 @@
+// The runners' Settings, read by the window from real files in a made-up tools folder: a value it does not know is an
+// error (drawn red, counted in the header), never a default; a missing one is the runner's own default; the model rows
+// come from the newest session that ran on an alias, else Claude Code's own cache.
+mod common;
+use board_window::reader::settings::{self, Settings, Source};
+use board_window::reader::{overlay, Kept};
+use board_window::{saved, Board};
+use common::{drawn_from, fold, texts_and_dots, Tools, WIDE};
+use egui_kittest::kittest::{NodeT, Queryable};
+use serde_json::json;
+
+fn read_in(t: &Tools) -> Settings {
+    let home = t.path().join("home");
+    settings::read(&mut Kept::default(), &t.path().join("state"), &t.path().join("sessions"), &home)
+}
+
+fn put(t: &Tools, sessions: serde_json::Value) {
+    t.file("state/sessions.json", &sessions.to_string());
+}
+
+#[test]
+fn antigravity_source_shows_antigravity() {
+    let t = Tools::new("set-agy");
+    put(&t, json!({"tools": {"source": "antigravity"}}));
+    assert_eq!(read_in(&t).lanes["tools"].source, Ok(Source::Antigravity));
+    t.file("state/antigravity.on", "");
+    let mut r = saved();
+    r["settings"] = json!(read_in(&t));
+    r["waiting"] = json!(null);
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Settings");
+    assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Antigravity"));
+}
+
+#[test]
+fn an_unknown_source_is_red_not_api_credit() {
+    let t = Tools::new("set-banana");
+    put(&t, json!({"tools": {"source": "banana"}}));
+    let why = read_in(&t).lanes["tools"].source.clone().unwrap_err();
+    assert!(why.starts_with("state/sessions.json"), "{why}");
+    assert!(why.contains("\"banana\""), "{why}");
+    let mut made = json!({});
+    overlay(&mut Kept::default(), t.path(), &mut made);
+    let unread = made["unread"].as_array().unwrap();
+    assert!(unread.iter().any(|x| x.as_str().unwrap().starts_with("Settings: ") && x.as_str().unwrap().contains("banana")), "{unread:?}");
+    // the face shows the value it does not know, in red, with the why on hover
+    let mut r = saved();
+    r["settings"] = made["settings"].clone();
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Settings");
+    let (texts, _) = texts_and_dots(&h);
+    let face = texts.iter().find(|t| t.words == "banana").expect("the face says banana");
+    assert_eq!(face.colour, board_window::theme::RED);
+    assert_eq!(h.get_by_label("source tools").accesskit_node().description().is_some_and(|d| d.contains("banana")), true);
+}
+
+#[test]
+fn a_bad_model_and_effort_are_red() {
+    let t = Tools::new("set-bad");
+    put(&t, json!({"tools": {"build": {"model": "bad model", "effort": "x"}, "plan": {"model": "opus", "effort": "max"}},
+        "bySize": {"M": "x"}}));
+    let s = read_in(&t);
+    let tools = &s.lanes["tools"];
+    assert_eq!(tools.plan.model, Ok("opus".to_string()));
+    assert_eq!(tools.plan.effort, Ok("max".to_string()));
+    let model = tools.build.model.clone().unwrap_err();
+    assert!(model.contains("tools build model \"bad model\""), "{model}");
+    let effort = tools.build.effort.clone().unwrap_err();
+    assert!(effort.contains("tools build effort \"x\""), "{effort}");
+    let size = s.by_size["M"].clone().unwrap_err();
+    assert!(size.contains("\"x\""), "{size}");
+    assert_eq!(s.by_size["S"], Ok("medium".to_string()));
+}
+
+#[test]
+fn a_missing_value_is_the_runners_default() {
+    let t = Tools::new("set-missing");
+    let s = read_in(&t);
+    assert_eq!(s.lanes.len(), 5);
+    for lane in s.lanes.values() {
+        assert_eq!((lane.plan.model.as_deref(), lane.plan.effort.as_deref()), (Ok("opus"), Ok("by-size")));
+        assert_eq!((lane.build.model.as_deref(), lane.build.effort.as_deref()), (Ok("sonnet"), Ok("by-size")));
+        assert_eq!((lane.workflows, lane.source.clone()), (false, Ok(Source::Api)));
+    }
+    let sizes: Vec<_> = s.by_size.values().cloned().collect();
+    assert_eq!(sizes.len(), 4);
+    assert_eq!(s.by_size["XL"], Ok("high".to_string()));
+    assert_eq!((s.api_credit, s.antigravity_on, s.antigravity_until, s.used_up), (false, false, Ok(None), Ok(None)));
+}
+
+#[test]
+fn a_sessions_json_that_is_no_json_is_red() {
+    let t = Tools::new("set-nojson");
+    t.file("state/sessions.json", "{ not json");
+    let s = read_in(&t);
+    for lane in s.lanes.values() {
+        for bad in [&lane.plan.model, &lane.plan.effort, &lane.build.model, &lane.build.effort] {
+            assert!(bad.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
+        }
+        assert!(lane.source.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
+    }
+}
+
+#[test]
+fn the_switches_until_and_used_up_read() {
+    let t = Tools::new("set-switches");
+    t.file("state/antigravity.on", "");
+    t.file("state/api-key.on", "");
+    t.file("state/antigravity-until", "1793386606\n");
+    t.file("state/api-credit.json", r#"{"spent": 1, "used_up_at": "2026-10-25T09:23:28.286Z"}"#);
+    let s = read_in(&t);
+    assert_eq!((s.api_credit, s.antigravity_on, s.antigravity_until), (true, true, Ok(Some(1793386606))));
+    assert!(s.used_up.as_ref().unwrap().as_ref().is_some_and(|hm| hm.len() == 5 && hm.as_bytes()[2] == b':'));
+    t.file("state/antigravity-until", "0\n");
+    assert_eq!(read_in(&t).antigravity_until, Ok(None));
+    t.file("state/antigravity-until", "x\n");
+    let s = read_in(&t);
+    assert!(s.antigravity_until.unwrap_err().contains("\"x\""));
+    t.file("state/api-credit.json", r#"{"used_up_at": "tuesday"}"#);
+    assert!(read_in(&t).used_up.unwrap_err().contains("\"tuesday\""));
+}
+
+/// A session's three files: its answer's .how (the stage first), and the .model the init event kept
+fn session(t: &Tools, name: &str, how: &str, model: &str) {
+    t.file(&format!("sessions/{name}.how"), &format!("{how}\nbugs\n"));
+    t.file(&format!("sessions/{name}.model"), model);
+}
+
+#[test]
+fn the_newest_sessions_model_decides_the_version() {
+    let t = Tools::new("set-models");
+    session(&t, "2026-10-29-a", "build · opus · high", "claude-opus-5-4");
+    session(&t, "2026-10-30-b", "plan · opus · high", "claude-opus-5-5[1m]");
+    session(&t, "2026-10-30-c", "build · sonnet · high", "claude-sonnet-4-5-20250929");
+    t.file("home/.claude.json", &json!({"additionalModelOptionsCache": [
+        {"label": "Opus", "description": "Opus 5.5 · Most capable"},
+        {"label": "Fable", "description": "Fable 5.1 · Hardest tasks · and longest"},
+        {"label": "Haiku", "description": "Haiku 4.5 · Fastest"},
+    ]}).to_string());
+    let rows: Vec<_> = read_in(&t).models.iter().map(|m| (m.alias.clone(), m.version.clone(), m.line.clone())).collect();
+    assert_eq!(rows, [
+        ("opus".to_string(), "Opus 5.5".to_string(), "Most capable".to_string()),
+        ("fable".to_string(), "Fable 5.1".to_string(), "Hardest tasks · and longest".to_string()),
+        ("sonnet".to_string(), "Sonnet 4.5".to_string(), String::new()),
+        ("haiku".to_string(), "Haiku 4.5".to_string(), "Fastest".to_string()),
+    ]);
+}
+
+#[test]
+fn with_no_session_the_claude_json_cache_does() {
+    let t = Tools::new("set-cache");
+    t.file("home/.claude.json", &json!({"additionalModelOptionsCache": [{"label": "Sonnet", "description": "Sonnet 5.5"}]}).to_string());
+    let rows = read_in(&t).models;
+    assert_eq!(rows.len(), 1);
+    assert_eq!((rows[0].alias.as_str(), rows[0].version.as_str(), rows[0].line.as_str()), ("sonnet", "Sonnet 5.5", ""));
+    let none = Tools::new("set-nocache");
+    assert!(read_in(&none).models.is_empty());
+}
+
+#[test]
+fn a_model_id_in_words() {
+    use board_window::reader::models::name;
+    assert_eq!(name("claude-opus-5-5"), "Opus 5.5");
+    assert_eq!(name("claude-haiku-4-5-20251001"), "Haiku 4.5");
+    assert_eq!(name("claude-sonnet-4-20250514"), "Sonnet 4");
+    assert_eq!(name("us.anthropic.claude-opus-4-1-20250805-v1:0"), "Opus 4.1");
+    assert_eq!(name("claude-opus-5-5[1m]"), "Opus 5.5 1M");
+    assert_eq!(name("opus"), "Opus");
+    assert_eq!(name("some model"), "some model");
+    assert_eq!(name(""), "");
+}

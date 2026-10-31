@@ -1,6 +1,5 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
-import type { Versions } from './models.ts'
 import type { ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
 import type { Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
@@ -181,7 +180,6 @@ export type RunStage = 'plan' | 'build'
 export type Source = 'subscription' | 'api' | 'antigravity'
 export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; rust: SessionSetting }
-export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string; rust?: string }   // which model or effort "default" is, a lane each
 
 // A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
@@ -247,17 +245,12 @@ export type RedSystem = { system: string; sha: string; time: string }
 // The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
 export type CloneWait = { why: string; behind: number; since: string }
 
-// state/api-credit.json as read: the dollars spent on the key, when it ran out (HH:MM, or ''), each keyed session's time
-// (ms) and cost of the last 8 days (the Usage card's $ bars); no balance, no limit, no end date
-export type ApiCredit = { spent: number; used_up: string; sessions: { at: number; usd: number }[] }
-
 export type BoardData = {
   now: string
   runner: Runner
   watchdog: Watchdog
   clone_wait?: CloneWait | null  // the clone waits for main (reader/clonewait.ts); none when it has main
   api_credit?: boolean          // the runners' sessions run on the API credit (state/api-key.on), not on the subscription
-  credit?: ApiCredit            // its dollars (state/api-credit.json), for the Settings card's switch
   antigravity_on?: boolean      // the Antigravity master switch (state/antigravity.on)
   antigravity_until?: number | null   // seconds since 1970 Antigravity rests until after a refusal (state/antigravity-until)
   inbox: string[]
@@ -296,7 +289,4 @@ export type BoardData = {
   tools?: Tools | null
   parked?: ParkRows                              // each lane's Parked part (reader/lanepark.ts)
   settings?: Partial<Settings> | null
-  default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
-  default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet
-  model_versions?: Versions | null   // each alias's version and line, known not guessed (reader/defaultmodel.ts)
 }

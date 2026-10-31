@@ -2,11 +2,24 @@
 // used all 3. Twin of doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down comes with the lanes.
 use super::Kept;
 use jiff::Timestamp;
-use serde_json::{json, Value};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::Path;
 
 const HOURS_12: i64 = 43200;
-const MOST: usize = 3; // doctor sessions per lane in 12 h
+/// Doctor sessions per lane in 12 h
+pub const MOST: usize = 3;
+
+/// A lane that used all its doctors: its key, its name, how many it used, when one is free again ("HH:MM"), and whether
+/// it is down (that comes with the lanes)
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Full {
+    pub lane: String,
+    pub name: String,
+    pub used: usize,
+    pub free: String,
+    pub down: bool,
+}
 
 /// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label
 const LANES: [(&str, &str, &str, &str); 8] = [
@@ -45,7 +58,7 @@ fn hm(secs: i64) -> String {
 }
 
 /// The watchdog's `doctors` and `full` as of `now` (seconds since 1970)
-pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Value>) {
+pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>) {
     let moved = kept.read(&state.join(".lane-ids")).is_some(); // the files are named by the ids
     let mut names: Vec<String> = std::fs::read_dir(state)
         .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
@@ -71,10 +84,13 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Value>) {
             continue;
         }
         let name = lane.map_or(key, |l| l.3.strip_prefix("the ").unwrap_or(l.3));
-        full.push(json!({
-            "lane": key, "name": name, "used": times.len(),
-            "free": hm(times[times.len() - MOST] + HOURS_12), "down": false,
-        }));
+        full.push(Full {
+            lane: key.to_string(),
+            name: name.to_string(),
+            used: times.len(),
+            free: hm(times[times.len() - MOST] + HOURS_12),
+            down: false,
+        });
     }
     (most, full)
 }

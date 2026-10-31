@@ -1,0 +1,36 @@
+// The watchdog row, read by the window: running when its command is in the process table, red (never "Off") when ps
+// could not run, the doctors it used and its last line.
+mod common;
+use board_window::reader::procs::{ps_by, ps_lines};
+use board_window::reader::watchdog;
+use board_window::reader::Kept;
+use common::Tools;
+
+#[test]
+fn a_ps_that_exits_1_is_red_not_off() {
+    let table = ps_by("/usr/bin/false");
+    let why = table.as_ref().unwrap_err();
+    assert!(why.starts_with("ps: exit 1"), "{why}");
+    let t = Tools::new("watchdog-ps");
+    let w = watchdog::read(&mut Kept::default(), &t.path().join("state"), &[], &table, 0);
+    assert_eq!(w.running.as_ref().unwrap_err(), why);
+    // the window words it red, with the reason, and never says Off
+    let (_, tone, words) = board_window::watchdog_words(&w);
+    assert_eq!(tone, board_window::theme::Tone::Bad);
+    assert!(words.starts_with("ps: exit 1") && !words.contains("Off"), "{words}");
+    assert!(ps_by("/no/such/ps").unwrap_err().starts_with("ps: "));
+}
+
+#[test]
+fn the_watchdog_runs_when_its_command_is_in_the_table() {
+    let t = Tools::new("watchdog-runs");
+    let state = t.path().join("state");
+    let on = Ok(ps_lines("  10     1    01:00:05 bash run-queue.sh watch\n  11    10       00:30 sleep 5\n"));
+    let off = Ok(ps_lines("  11    10       00:30 sleep 5\n"));
+    let log = ["2026-10-30 06:40 watchdog: the bug runner stuck at Check".to_string()];
+    let w = watchdog::read(&mut Kept::default(), &state, &log, &on, 0);
+    assert_eq!(w.running, Ok(true));
+    assert_eq!(w.last, "06:40 the bug runner stuck at Check");
+    assert_eq!((w.doctors, w.full.len()), (0, 0));
+    assert_eq!(watchdog::read(&mut Kept::default(), &state, &[], &off, 0).running, Ok(false));
+}

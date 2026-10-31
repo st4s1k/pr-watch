@@ -1,10 +1,46 @@
-// What the watchdog said, from queue.log (part 3 of the item): its last line, and its lines since the last look.
-// Twin of the log-only part of watchdog() in devboard/hooks/reader/progress.ts. The doctors it used come with the lanes.
+// The watchdog as one typed value (the read in Rust, part 3): whether it runs (its command in the process table; red when
+// ps could not say, never "Off"), the doctors it used in 12 h, the lanes that used all of them, and what it said last,
+// from queue.log. Twin of watchdog() in devboard/hooks/reader/progress.ts.
+use super::doctors::{self, Full};
+use super::procs::Proc;
 use super::{hm_of, Kept};
 use jiff::civil::DateTime;
 use jiff::ToSpan;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
+
+/// The watchdog's command in the process table
+const COMMAND: &str = "run-queue.sh watch";
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Watchdog {
+    pub running: Result<bool, String>,
+    pub doctors: usize,
+    pub full: Vec<Full>,
+    pub last: String,
+}
+
+/// Before it is read: not known, said so
+impl Default for Watchdog {
+    fn default() -> Self {
+        Watchdog { running: Err("not read".into()), doctors: 0, full: vec![], last: String::new() }
+    }
+}
+
+impl Watchdog {
+    /// The line for the header's "N not read": ps could not say whether it runs
+    pub fn unread(&self) -> Vec<String> {
+        self.running.as_ref().err().map(|why| format!("Watchdog: {why}")).into_iter().collect()
+    }
+}
+
+/// The watchdog as of `now` (seconds since 1970): `log` is queue.log's lines, `table` the process table or why it is none
+pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>, now: i64) -> Watchdog {
+    let (doctors, full) = doctors::read(kept, state, now);
+    let running = table.as_ref().map(|t| t.iter().any(|p| p.command.contains(COMMAND))).map_err(Clone::clone);
+    Watchdog { running, doctors, full, last: lines(log, "").0 }
+}
 
 /// The text after the first `sep`, "" when it is not there
 fn after<'a>(s: &'a str, sep: &str) -> &'a str {

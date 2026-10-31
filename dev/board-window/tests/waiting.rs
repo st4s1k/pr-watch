@@ -2,7 +2,8 @@
 // groom's asks whose item is still there, the docs sweep (and "No sweep yet"), a groom.json that is no JSON in red, and
 // a time said as pr-watch says it.
 mod common;
-use board_window::reader::waiting::{self, Docs, Waiting};
+use board_window::reader::parked;
+use board_window::reader::waiting::{self, Docs, Need, Waiting};
 use board_window::reader::when::said;
 use board_window::reader::{overlay, Kept};
 use board_window::{saved, Board};
@@ -11,7 +12,9 @@ use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
 fn waiting_in(t: &Tools) -> Waiting {
-    waiting::read(&mut Kept::default(), t.path())
+    let mut kept = Kept::default();
+    let parked = parked::read(&mut kept, t.path());
+    waiting::read(&mut kept, t.path(), &parked)
 }
 
 /// The saved read with the Waiting card and the header's count made from `t`'s files
@@ -34,7 +37,9 @@ fn a_groom_ask_whose_item_is_gone_is_not_shown() {
         {"list": "tools", "title": "Gone item", "why": "w"},
     ]});
     t.file("state/groom.json", &asks.to_string());
-    assert_eq!(waiting_in(&t).groom, Ok(vec!["Title of kept".to_string()]));
+    let asks = waiting_in(&t).groom.unwrap();
+    assert_eq!(asks.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(), ["Title of kept"]);
+    assert_eq!((asks[0].list.as_str(), asks[0].why.as_str()), ("tools", "w"));
 }
 
 #[test]
@@ -63,7 +68,7 @@ fn a_groom_json_that_is_no_json_is_red() {
     let w = waiting_in(&t);
     assert!(w.groom.as_ref().unwrap_err().starts_with("state/groom.json does not parse"), "{:?}", w.groom);
     let h = drawn(&t);
-    h.get_by_label("1 not read");
+    h.get_by_label("2 not read");
 }
 
 #[test]
@@ -126,4 +131,115 @@ fn the_queued_time_is_never_cut() {
     let font = board_window::theme::regular(board_window::theme::BODY);
     let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(note.words.clone(), font, note.colour).size().x);
     assert!(note.rect.width() < whole, "a note with no time is cut as today");
+}
+
+/// A parked item of `lane` (its queue folder) whose why is `why`, with `extra` fields over it
+fn parked_item(t: &Tools, lane: &str, id: &str, at: &str, why: &str) {
+    t.item(&format!("parked/{lane}"), id, json!({"parked": {"at": at, "why": why}}));
+}
+
+/// What `needs` lists: (is an ask, lane, title)
+fn needs_of(t: &Tools) -> Vec<(bool, String, String)> {
+    let list = waiting_in(t).needs.unwrap();
+    list.into_iter().map(|Need { ask, lane, title, .. }| (ask, lane, title)).collect()
+}
+
+fn rows_of(t: &Tools, key: &str) -> Vec<String> {
+    let all = parked::read(&mut Kept::default(), t.path());
+    all.iter().find(|(k, _)| *k == key).unwrap().1.rows.iter().map(|r| r.title.clone()).collect()
+}
+
+#[test]
+fn switch_and_item_waits_are_parked_only() {
+    let t = Tools::new("needs-switch");
+    let whys = [
+        ("a", "after the switch: a page look"),
+        ("b", "After the switch: a capital"),
+        ("c", "waits for tools/rust-lane"),
+        ("d", "waits for the app's Rust switch (rust-switch done): the page"),
+    ];
+    for (id, why) in whys {
+        parked_item(&t, "tools", id, "2026-10-30 10:00", why);
+    }
+    assert_eq!(rows_of(&t, "tools").len(), 4, "all four stay under Parked, with their why");
+    assert_eq!(needs_of(&t), vec![], "none waits on you");
+}
+
+#[test]
+fn the_maintainer_and_nobody_waits_are_in_needs() {
+    let t = Tools::new("needs-yours");
+    parked_item(&t, "tools", "a", "2026-10-30 10:00", "waits for the maintainer: a look");
+    parked_item(&t, "tools", "b", "2026-10-30 11:00", "with the session's exact environment docker reaches the daemon");
+    let got = needs_of(&t);
+    assert_eq!(got.iter().map(|n| n.2.as_str()).collect::<Vec<_>>(), ["Title of b", "Title of a"], "newest first");
+    assert!(got.iter().all(|n| !n.0 && n.1 == "tools"));
+    assert_eq!(rows_of(&t, "tools").len(), 2);
+}
+
+#[test]
+fn a_groom_ask_comes_first_and_its_item_once() {
+    let t = Tools::new("needs-groom");
+    parked_item(&t, "tools", "asked", "2026-10-30 10:00", "someday");
+    parked_item(&t, "tools", "other", "2026-10-30 09:00", "waits for the maintainer: x");
+    t.item("tools", "queued", json!({"title": "Queued thing and more."}));
+    t.file("state/groom.json", &json!({"at": "2026-10-31T01:12:49", "asks": [
+        {"list": "tools", "title": "Queued thing", "why": "old"},
+        {"list": "tools", "title": "Title of asked", "why": "dead"},
+    ]}).to_string());
+    let got = needs_of(&t);
+    assert_eq!(got, vec![
+        (true, "tools".to_string(), "Queued thing".to_string()),
+        (true, "tools".to_string(), "Title of asked".to_string()),
+        (false, "tools".to_string(), "Title of other".to_string()),
+    ], "the asks first, its parked item only once, as its ask");
+    // an ask on the other list does not hide a tools row
+    t.file("state/groom.json", &json!({"at": "2026-10-31T01:12:49", "asks": [{"list": "waiting", "title": "Title of asked", "why": "w"}]}).to_string());
+    assert!(needs_of(&t).iter().any(|n| !n.0 && n.2 == "Title of asked"));
+}
+
+#[test]
+fn a_cut_item_is_not_in_needs() {
+    let t = Tools::new("needs-cut");
+    t.item("parked/tools", "gone", json!({"cut": {"at": "2026-10-30 10:00", "why": "not wanted"}}));
+    assert_eq!(rows_of(&t, "tools"), ["Title of gone"], "it stays under Parked, as cut");
+    assert_eq!(needs_of(&t), vec![]);
+}
+
+#[test]
+fn a_waits_tail_is_judged_on_the_start() {
+    let t = Tools::new("needs-tail");
+    // the tail "waits: state machine step 3" is no "waits for"; the start decides
+    t.item("parked/tools", "a", json!({"parked": {"at": "2026-10-30 10:00", "why": "waits for tools/rust-lane"}, "waits": ["state machine step 3"]}));
+    t.item("parked/tools", "b", json!({"parked": {"at": "2026-10-30 09:00", "why": "a question for you"}, "waits": ["state machine step 3"]}));
+    t.item("parked/tools", "c", json!({"parked": {"at": "2026-10-30 08:00", "why": "after the switch"}, "waits": ["somewhere else"]}));
+    let got: Vec<_> = needs_of(&t).into_iter().map(|n| n.2).collect();
+    assert_eq!(got, ["Title of b"]);
+    assert_eq!(rows_of(&t, "tools").len(), 3);
+    assert!(parked::waits_on_you("a question for you · waits: state machine step 3"));
+    assert!(!parked::waits_on_you("after the switch · can't check 'x'"));
+    assert!(parked::waits_on_you("waits for the maintainer"));
+}
+
+#[test]
+fn lanes_in_order_newest_first() {
+    let t = Tools::new("needs-order");
+    parked_item(&t, "rust", "r", "2026-10-30 10:00", "q");
+    parked_item(&t, "tools", "t1", "2026-10-30 09:00", "q");
+    parked_item(&t, "tools", "t2", "2026-10-30 12:00", "q");
+    parked_item(&t, "bugs", "b", "2026-10-29 10:00", "q");
+    parked_item(&t, "app", "a", "2026-10-28 10:00", "q");
+    parked_item(&t, "tests", "x", "2026-10-27 10:00", "q");
+    let got: Vec<_> = needs_of(&t).into_iter().map(|n| (n.1, n.2)).collect();
+    let want = [("queue", "a"), ("bugs", "b"), ("testfix", "x"), ("tools", "t2"), ("tools", "t1"), ("rust", "r")];
+    assert_eq!(got, want.map(|(l, id)| (l.to_string(), format!("Title of {id}"))));
+}
+
+#[test]
+fn a_groom_json_that_is_no_json_makes_needs_red() {
+    let t = Tools::new("needs-badgroom");
+    t.file("state/groom.json", "{ not json");
+    let w = waiting_in(&t);
+    assert!(w.needs.as_ref().unwrap_err().starts_with("state/groom.json does not parse"), "{:?}", w.needs);
+    assert_eq!(w.needs.as_ref().unwrap_err(), w.groom.as_ref().unwrap_err());
+    assert!(w.unread().iter().any(|l| l.starts_with("Waiting's Needs: ")));
 }

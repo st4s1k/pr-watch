@@ -683,10 +683,10 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
         r
     };
     states.push(("everything paused by you", with(&|r| {
-        r["pause"] = json!({"by": "you", "since": "09:00", "waiting_for": []});
-        r["lane_pauses"] = json!({"queue": "09:00", "bugs": "09:00", "testfix": "09:00", "tools": "09:00", "rust": "09:00", "tests": "09:00"});
+        common::set_top_pause(r, "09:00");
+        common::set_lane_pauses(r, &[("queue", "09:00"), ("bugs", "09:00"), ("testfix", "09:00"), ("tools", "09:00"), ("rust", "09:00"), ("tests", "09:00")]);
     })));
-    states.push(("stopped", with(&|r| r["stop"] = json!({"how": "after", "since": "09:00", "waits": "", "ended": ""}))));
+    states.push(("stopped", with(&|r| common::set_stop(r, board_window::reader::holds::How::After))));
     states.push(("no runner runs", with(&|r| {
         for k in ["bugs", "testfix", "tools", "rust"] {
             r[k]["runner"]["running"] = json!(false);
@@ -827,7 +827,7 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     let mut h = running(read.clone(), &rec, WIDE);
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
-    assert!(h.state().read["pause_at"]["queue"].is_string(), "the mark shows before the answer");
+    assert!(common::holds_of(&h.state().read).here.contains_key("queue"), "the mark shows before the answer");
     fold(&mut h, "Errors");
     tall(&mut h);
     hover(&mut h, &id);
@@ -841,6 +841,6 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
-    assert!(!h.state().read["pause_at"]["queue"].is_string(), "the row is back");
+    assert!(!common::holds_of(&h.state().read).here.contains_key("queue"), "the row is back");
     assert!(h.state().failed.iter().any(|f| f.starts_with("Pause here") && f.ends_with("failed: it broke")), "{:?}", h.state().failed);
 }

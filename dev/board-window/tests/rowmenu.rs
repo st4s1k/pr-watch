@@ -64,7 +64,8 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
 #[test]
 fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     let mut r = read();
-    r["pause_at"] = json!({"queue": r["queue"]["next"][2]["title"]});
+    let third = common::title(&r["queue"]["next"][2]["title"]);
+    common::set_here(&mut r, "queue", &third);
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     let queue = common::card(&h, "FEATURES QUEUE").frame;

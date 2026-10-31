@@ -2,8 +2,13 @@
 // their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
 // recorder keeps, joined by a space.
 mod common;
+use board_window::reader::holds::How;
+use board_window::reader::settings::Source;
 use board_window::Recorder;
-use common::{choose, click, click_in, first, fold, hover, right_click, running, settle, tall, texts_and_dots, title, wait_for, READ, WIDE};
+use common::{
+    choose, click, click_in, first, fold, hover, right_click, running, set, set_here, set_lane_pauses, set_stop, set_top_pause,
+    settle, tall, texts_and_dots, title, wait_for, READ, WIDE,
+};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::{json, Value};
@@ -34,8 +39,8 @@ fn the_runners_card_stops_pauses_and_resumes() {
 fn the_card_resumes_what_you_paused_and_starts_what_you_stopped() {
     let rec = Recorder::new();
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "09:00", "waiting_for": []});
-    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    set_top_pause(&mut r, "09:00");
+    set_stop(&mut r, How::Now);
     let mut h = running(r, &rec, WIDE);
     click(&mut h, "Resume all", 0);
     click(&mut h, "Start all", 0);
@@ -47,7 +52,7 @@ fn the_card_resumes_what_you_paused_and_starts_what_you_stopped() {
 fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     let rec = Recorder::new();
     let mut r = read();
-    r["lane_pauses"] = json!({"bugs": "09:00"});
+    set_lane_pauses(&mut r, &[("bugs", "09:00")]);
     r["bugs"]["runner"]["running"] = json!(false);
     let mut h = running(r, &rec, WIDE);
     // the rows: runner, bugs, tests, tools, rust
@@ -262,9 +267,11 @@ fn when_in(ahead: i64) -> (i64, String, String) {
 
 fn on_antigravity(on: bool, until: i64) -> Value {
     let mut r = read();
-    r["settings"]["tools"]["source"] = json!("antigravity");
-    r["antigravity_on"] = json!(on);
-    r["antigravity_until"] = json!(until);
+    set(&mut r, |s| {
+        s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
+        s.antigravity_on = on;
+        s.antigravity_until = Ok(Some(until).filter(|u| *u != 0));
+    });
     r
 }
 
@@ -344,7 +351,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     wait_for(&mut h, &rec, 2);
     assert_eq!(rec.calls()[1], "pause tests");
     let mut r = read();
-    r["lane_pauses"] = json!({"tests": "09:00"});
+    set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
     click_in(&mut h, "TESTS", "Resume");
     r["tests_job"]["state"] = json!("off");
@@ -816,7 +823,7 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     assert_eq!(rec.calls(), [format!("pause-at tools {}", title(&queued["title"]))]);
 
     let mut r = read();
-    r["pause_at"] = json!({"tools": queued["title"]});
+    set_here(&mut r, "tools", &title(&queued["title"]));
     let rec = Recorder::new();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Tools");
@@ -893,14 +900,14 @@ fn a_size_pick_saves_its_effort() {
 #[test]
 fn the_by_size_hover_says_the_saved_values() {
     let mut r = read();
-    r["settings"]["tools"]["build"]["effort"] = json!("by-size");
+    set(&mut r, |s| s.lanes.get_mut("tools").unwrap().build.effort = Ok("by-size".into()));
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
         Some("By size: medium effort for an S item, high for M, L and XL. Set it under the table.")
     );
-    r["by_size"] = json!({"S": "high", "M": "high", "L": "high", "XL": "high"});
+    set(&mut r, |s| s.by_size.values_mut().for_each(|e| *e = Ok("high".into())));
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     let said = hover_of(&h, "tools build effort").unwrap();
@@ -949,7 +956,7 @@ fn vague_buttons_say_what_they_do() {
     right_click(&mut h, &first(&r["queue"]["next"][0]));
     says(&mut h, None, "VIP", "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it.");
     says(&mut h, None, "Pause here", "The runner stops before this item; the items above it still build.");
-    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    set_stop(&mut r, How::Now);
     let mut h = running(r, &Recorder::new(), WIDE);
     says(&mut h, None, "Start all", "Starts every loop that does not run: the five runners, the tests job, the watchdog, and the health and errors loops.");
 }

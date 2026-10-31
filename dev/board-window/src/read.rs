@@ -1,10 +1,14 @@
 // What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
+use crate::reader::holds::Holds;
 use crate::reader::items::Listed;
 use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
+use crate::reader::quota::Quota;
+use crate::reader::settings::Settings;
 use crate::reader::waiting::Waiting;
+use crate::reader::watchdog::Watchdog;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -75,8 +79,42 @@ pub fn waiting(r: &Value) -> Waiting {
         Value::Null => Waiting::default(),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             let why = format!("waiting: {e}");
-            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), docs: Err(why) }
+            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), needs: Err(why.clone()), docs: Err(why) }
         }),
+    }
+}
+
+/// What the reader made under `key` (reader/mod.rs); the type's default before it is made
+fn typed<T: DeserializeOwned + Default>(r: &Value, key: &str) -> T {
+    match &r[key] {
+        Value::Null => T::default(),
+        v => serde_json::from_value(v.clone()).unwrap_or_default(),
+    }
+}
+
+/// The pauses, each runner's "pause here" and the Stop (reader/holds.rs): nothing held before they are made
+pub fn holds(r: &Value) -> Holds {
+    typed(r, "holds")
+}
+
+/// The runners' settings, the switches and the model rows (reader/settings.rs): the runners' own defaults before they are made
+pub fn settings(r: &Value) -> Settings {
+    typed(r, "settings")
+}
+
+/// The watchdog (reader/watchdog.rs): not read before it is made, and one that is odd says so
+pub fn watchdog(r: &Value) -> Watchdog {
+    match &r["watchdog"] {
+        Value::Null => Watchdog::default(),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Watchdog { running: Err(format!("watchdog: {e}")), ..Watchdog::default() }),
+    }
+}
+
+/// Antigravity's quota as the last run of agy gave it (reader/quota.rs): None before the first
+pub fn quota(r: &Value) -> Option<Result<Quota, String>> {
+    match &r["quota"] {
+        Value::Null => None,
+        v => Some(serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("quota: {e}")))),
     }
 }
 

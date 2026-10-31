@@ -11,7 +11,7 @@ use crate::status;
 use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
 use crate::widths::width;
 use crate::Board;
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
 
 const FOLLOWS: &str = "follows changes";
 const SUBTITLE: &str = "What the development flow runs";
@@ -42,6 +42,7 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
         + 8.0 // the dot
         + restart::width(&ctx, b)
         + loadmeter::width(&ctx)
+        + width(&ctx, "Week 100.0 %", semibold(BODY)) + 28.0
         + status::width(ui, b)
         + SIDES;
     let parts = [
@@ -72,6 +73,8 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
         restart::button(ui, b); // left of Live
         loadmeter::show(ui, cores); // and left of that: the Mac's load
         ui.add_space(12.0);
+        week(ui, b); // and left of that: the week's use (the maintainer, 2026-10-31: "weekly usage in the status bar")
+        ui.add_space(12.0);
         status::show(ui, b); // and left of that: Status
         // the title takes what is left
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -82,4 +85,26 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
             }
         });
     }));
+}
+
+/// "Week 98.6 %" in the week's tone, as the Usage card colours it; "Week -" while it is not read. A click opens the
+/// Usage card's four rows (the maintainer, 2026-10-31: "you can add some extra info on click", "all this info can fit
+/// in a popup"): the same function draws both
+fn week(ui: &mut Ui, b: &Board) {
+    let u = crate::read::usage(&b.read);
+    let (figure, colour) = match u.used() {
+        Some(used) => (format!("{used:.1} %"), crate::usage::tone(&u).colour()),
+        None => ("-".into(), TEXT3),
+    };
+    let mut atoms = egui::Atoms::new(RichText::new("Week").font(regular(BODY)).color(TEXT2));
+    atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
+    let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));
+    egui::Popup::from_toggle_button_response(&r)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .gap(3.0)
+        .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
+        .show(|ui| {
+            ui.set_max_width(420.0); // under 700: the card's four rows in one column
+            crate::usage::figures(ui, &u, &crate::read::next_build(&b.read));
+        });
 }

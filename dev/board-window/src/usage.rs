@@ -121,7 +121,7 @@ type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
 /// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one. With no
 /// usage line the reason is said in red and no figure is drawn: a number it cannot read is never 0
-fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
+pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     let Some(line) = u.line() else {
         if let Err(why) = &u.line {
             ui.label(RichText::new(why).color(RED));

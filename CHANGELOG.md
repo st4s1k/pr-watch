@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the check failing to read three repos
+
+- **Fixed** The check reads every repo again, and "Last check failed" goes away. Its GitHub query closed one brace
+  too many since the switch to `prw serve`, so GitHub refused it.
+- **Fixed** A new test counts the braces of the query and checks that each PR sits inside the repository.
+
 ## v1.274.0 · 2026-10-31
 
 ### The first update after the switch deletes the old app's files

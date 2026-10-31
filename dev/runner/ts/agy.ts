@@ -11,10 +11,10 @@ const REST = 5 * 3600                               // seconds of rest when the 
 // A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\'s state, then go on.'
 
-// Antigravity's two quota pools (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"): the grooms and the docs
-// sweep use the Gemini pool, everything else the Claude one; each has its own refusal wait
+// Antigravity's two quota pools, each with its own refusal wait; since 2026-11-01 every session uses the Claude one
+// (Gemini 3.8 Flash high scores as Sonnet medium and spends more per task)
 export type Pool = 'claude' | 'gemini'
-export const poolOf = (label: string): Pool => label === 'groom' || label === 'docsweep' ? 'gemini' : 'claude'
+export const poolOf = (_label: string): Pool => 'claude'   // every session on Claude (the maintainer, 2026-11-01: "keep all claude")
 export const FLASH = 'gemini-3.8-flash'
 
 // agy's model: Gemini Flash for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,

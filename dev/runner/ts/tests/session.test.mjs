@@ -490,7 +490,7 @@ test('each run writes where it runs: Antigravity with its model and effort; the 
   const groom = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY groom\n' }] })
   await session(groom, 'Do it.', 'groom')
   assert.deepEqual(JSON.parse(groom.files.get(ANSWER.replace('build', 'groom') + '.source')),
-    { source: 'antigravity', model: 'gemini-3.8-flash', effort: 'medium', out_till: 0 })
+    { source: 'antigravity', model: 'claude-opus-5-5', effort: 'medium', out_till: 0 })
   const plain = world({ said: 'default default off' })                      // "default": Claude Code's own, the board reads it from live
   await session(plain, 'Do it.', 'fix')
   assert.deepEqual(JSON.parse(plain.files.get(ANSWER.replace('build', 'fix') + '.source')), { source: 'claude', model: '', effort: '', out_till: 0 })
@@ -531,22 +531,8 @@ test("Claude's own end words are not read from an Antigravity run: its credit or
   assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])
 })
 
-test('a groom on Antigravity starts agy with Gemini Flash, a build there with the Claude model', async () => {
+test('a groom on Antigravity starts agy with the Claude model, as a build does', async () => {
   const groom = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY groom\n', tokens: 100 }] })
   await session(groom, 'Groom.', 'groom')
-  assert.deepEqual([groom.calls[0].bin, groom.calls[0].args.at(-1)], ['agy', 'gemini-3.8-flash-medium'])
-  assert.match(groom.said[0], /Antigravity 100 tokens · plan · gemini-3\.8-flash · medium/)
-  const build = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY abc1234 build\n', tokens: 100 }] })
-  await session(build, 'Build.', 'build')
-  assert.equal(build.calls[0].args.at(-1), 'claude-opus-5-5-medium')
-})
-
-test('a Gemini refusal holds only the Gemini pool: the pool is named, and each pool is asked for its own source', async () => {
-  const asks = []
-  const source = (pool) => (asks.push(pool), 'antigravity')
-  const w = world({ source, runs: [{ answer: '', err: QUOTA }, { answer: 'READY groom\n' }] })
-  await session(w, 'Groom.', 'groom')
-  assert.deepEqual([w.refusals[0][2], asks, w.calls.map((c) => c.bin)], ['gemini', ['gemini'], ['agy', 'claude']])
-  await session(world({ source }), 'Build.', 'build')
-  assert.equal(asks.at(-1), 'claude')
+  assert.deepEqual([groom.calls[0].bin, groom.calls[0].args.at(-1)], ['agy', 'claude-opus-5-5-medium'])
 })

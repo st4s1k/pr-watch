@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The controls list of the page, and the controls prw lacked
+
+- **Added** Nothing changes for you yet. The new app `prw` now answers the working hours picker, Solve on a conflict, a card's Auto-push switch and Re-run on a failing check.
+- **Added** A card lists its failing required checks, each with its link to GitHub. Re-run runs a check's failed jobs again, once.
+- **Added** The working hours picker saves its times and its switch. A wrong time saves nothing.
+- **Added** Solve on a conflict starts the conflict session now, even when Solve conflicts by itself is off. A card's Auto-push switch works when its Auto-fix is on.
+- **Added** `dev/notes/controls-list.md` lists each control of the page with the request it sends and the test that covers it. A test fails when the page sends something the list lacks.
+
 ### The shipped skills in prw's words
 
 - **Added** Nothing changes for you yet. The new app brings its own copy of each shipped skill in `skills-prw/`, which names only commands `prw` has. The old app keeps `skills/`.

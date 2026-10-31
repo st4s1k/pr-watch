@@ -40,6 +40,7 @@ pub struct Card {
     pub ended: bool,
     /// The card's own Auto-fix switch (on until its owner flips it).
     pub auto_fix: bool,
+    pub auto_push: bool,
     /// The card's own Auto-merge switch (on until its owner flips it).
     pub auto_merge: bool,
     /// Why its merge is held by a wait mark or another PR it merges after.
@@ -125,6 +126,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             pic,
             items: rows.collect(),
             auto_fix: keep::switch(conn, &kept_key, "auto_fix")?.unwrap_or(true),
+            auto_push: keep::switch(conn, &kept_key, "auto_push")?.unwrap_or(true),
             auto_merge: keep::switch(conn, &kept_key, "auto_merge")?.unwrap_or(true),
             held,
             refused: keep::note_get(conn, "refused", &kept_key)?.unwrap_or_default(),

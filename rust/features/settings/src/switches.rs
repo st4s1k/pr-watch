@@ -141,22 +141,35 @@ pub fn flip(
 
 /// `auto-review-hours <from> <to>` or `on` or `off`: the working hours, local time, 24 h.
 pub fn hours(state_dir: &Path, args: &[&str], who: &str) -> Result<String, String> {
+    match args {
+        ["on"] | ["off"] => put_hours(state_dir, ("", ""), Some(args[0] == "on"), who),
+        [from, to] => put_hours(state_dir, (from, to), Some(true), who),
+        _ => Err("usage: auto-review-hours <from> <to> | on | off   (local time, 24 h, e.g. 08:00 19:00)".into()),
+    }
+}
+
+/// The working hours as the page's picker says them (`from`, `to`, `on`): an empty time keeps the saved one, a switch
+/// left out (`None`) keeps the switch. A wrong time saves nothing.
+pub fn put_hours(
+    state_dir: &Path,
+    (from, to): (&str, &str),
+    on: Option<bool>,
+    who: &str,
+) -> Result<String, String> {
     let raw = read_raw(state_dir)?.unwrap_or_else(|| json!({}));
     let saved = hours_of(&raw);
-    let time = |end: &str, default: &str| {
-        saved[end]
-            .as_str()
-            .and_then(pattern::hhmm)
-            .unwrap_or_else(|| default.to_string())
+    let time = |given: &str, end: &str, default: &str| {
+        if given.trim().is_empty() {
+            Ok(saved[end]
+                .as_str()
+                .and_then(pattern::hhmm)
+                .unwrap_or_else(|| default.to_string()))
+        } else {
+            pattern::hhmm(given).ok_or("a time of day, 24 h (HH:MM, e.g. 08:00)".to_string())
+        }
     };
-    let (from, to, on) = match args {
-        ["on"] | ["off"] => (time("from", "08:00"), time("to", "19:00"), args[0] == "on"),
-        [from, to] => match (pattern::hhmm(from), pattern::hhmm(to)) {
-            (Some(from), Some(to)) => (from, to, true),
-            _ => return Err("a time of day, 24 h (HH:MM, e.g. 08:00)".into()),
-        },
-        _ => return Err("usage: auto-review-hours <from> <to> | on | off   (local time, 24 h, e.g. 08:00 19:00)".into()),
-    };
+    let (from, to) = (time(from, "from", "08:00")?, time(to, "to", "19:00")?);
+    let on = on.unwrap_or_else(|| hours_on(&raw));
     set::key(
         state_dir,
         &["working_hours"],

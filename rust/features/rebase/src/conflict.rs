@@ -92,6 +92,20 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     }
 }
 
+/// Solve on a conflict's row: a PR of yours in Conflicts with main gets its conflict session now, though the switch
+/// that starts it by itself is off. `(ok, message)` in the toast's words.
+pub fn press(ctx: &mut Ctx, state_dir: &Path, repo: &str, number: u64) -> (bool, String) {
+    let key = prw_push::key_of(repo, number);
+    let toast = format!("{repo} #{number}");
+    if !ctx.picture(&key).is_ok_and(|picture| picture.mine) {
+        return (false, format!("{toast} is not one of your open PRs"));
+    }
+    match start(ctx, state_dir, &key) {
+        Ok(said) => (true, format!("{toast}: {said}")),
+        Err(why) => (false, format!("{toast}: {why}")),
+    }
+}
+
 /// `prw conflicts-solved <repo> <pr>`: the session solved and staged the files. The app continues the rebase and
 /// pushes with a lease. One line: pushed, the files still in conflict, or why nothing was pushed.
 pub fn solved(

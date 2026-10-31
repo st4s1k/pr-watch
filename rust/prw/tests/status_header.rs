@@ -14,6 +14,12 @@ const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "after_hours_interval"
     "auto_review": {"max_lines": 400, "max_per_day": 5, "mine": {"on": false}}, "auto_rebase": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing", "auto_review": false}]}"#;
 
+/// A time inside the working hours, so a Manual interval stays Manual whatever the hour the test runs at.
+const WORKING: [(&str, &str); 2] = [
+    ("PRW_NOW", "2026-11-02T12:00:00Z"),
+    ("PRW_ZONE_OFFSET_MINUTES", "0"),
+];
+
 fn status(server: &Server) -> Value {
     let said = server.api("GET", "/api/status", &json!({}));
     assert_eq!(said.code, 200, "{}", said.body);
@@ -29,7 +35,7 @@ fn press(server: &Server, body: Value) -> Value {
 #[test]
 fn the_status_carries_the_header_s_parts() {
     let w = World::new(CONFIG);
-    let server = Server::start(&w.s, &[]);
+    let server = Server::start(&w.s, &WORKING);
     let state = status(&server);
     reads(&state, "status");
 
@@ -66,7 +72,7 @@ fn the_status_carries_the_header_s_parts() {
 #[test]
 fn the_badges_the_look_and_whats_new_follow_what_prw_keeps() {
     let w = World::new(CONFIG);
-    let server = Server::start(&w.s, &[]);
+    let server = Server::start(&w.s, &WORKING);
     let state = status(&server);
     assert_eq!(state["errors"], json!({"open": 0, "worst": null}));
     assert_eq!(state["sessions"], json!({"live": 0, "rogue": 0}));
@@ -106,7 +112,7 @@ fn the_badges_the_look_and_whats_new_follow_what_prw_keeps() {
 #[test]
 fn every_press_is_answered_with_the_whole_status() {
     let w = World::new(CONFIG);
-    let server = Server::start(&w.s, &[]);
+    let server = Server::start(&w.s, &WORKING);
 
     let off = press(&server, json!({"action": "shutdown"}));
     reads(&off["status"], "status");

@@ -40,13 +40,15 @@ impl Span {
     }
 }
 
-/// One session of PR Watch's: its kind, Claude Code's session id (the log's name), when it began, whether it runs.
+/// One session of PR Watch's: its kind, Claude Code's session id (the log's name), when it began, whether it runs and
+/// when it ended (None while it runs, or when it was stopped).
 #[derive(Clone, Debug)]
 pub struct Pass {
     pub kind: String,
     pub claude: String,
     pub began: i64,
     pub live: bool,
+    pub ended: Option<i64>,
 }
 
 /// The kinds Settings lists, in its order, with their words; any other kind counts as "Other".
@@ -141,6 +143,19 @@ impl Passes {
         self.used(since).map(|(_, units)| units).sum()
     }
 
+    /// How long a pass took, in minutes: the mean of those that ended from `since` on; None with none.
+    pub fn average_minutes(&self, since: i64) -> Option<f64> {
+        let spans: Vec<f64> = self
+            .0
+            .iter()
+            .filter_map(|(pass, _)| {
+                let ended = pass.ended.filter(|ended| *ended >= since)?;
+                Some((ended - pass.began) as f64 / 60.0)
+            })
+            .collect();
+        (!spans.is_empty()).then(|| spans.iter().sum::<f64>() / spans.len() as f64)
+    }
+
     /// The units a pass has used from its start on.
     pub fn units_of(&self, pass: &Pass) -> f64 {
         self.0
@@ -223,5 +238,33 @@ pub fn kind_key(kind: &str) -> &str {
         kind
     } else {
         OTHER
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pass(began: i64, ended: Option<i64>) -> (Pass, PathBuf) {
+        let pass = Pass {
+            kind: "review".into(),
+            claude: String::new(),
+            began,
+            live: ended.is_none(),
+            ended,
+        };
+        (pass, PathBuf::new())
+    }
+
+    #[test]
+    fn a_pass_takes_the_mean_of_the_ones_that_ended_since() {
+        let passes = Passes(vec![
+            pass(0, Some(600)),     // 10 min, too old
+            pass(1000, Some(1600)), // 10 min
+            pass(2000, Some(3800)), // 30 min
+            pass(4000, None),       // still runs
+        ]);
+        assert_eq!(passes.average_minutes(1000), Some(20.0));
+        assert_eq!(passes.average_minutes(9000), None);
     }
 }

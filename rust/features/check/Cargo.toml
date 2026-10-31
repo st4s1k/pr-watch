@@ -15,5 +15,6 @@ prw-pr.workspace = true
 prw-reviews.workspace = true
 prw-push.workspace = true
 prw-rebase.workspace = true
+prw-sessions.workspace = true
 prw-tickets.workspace = true
 serde_json.workspace = true

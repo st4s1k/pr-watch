@@ -191,6 +191,19 @@ fn the_list_has_a_line_for_every_control_the_page_sends() {
 }
 
 #[test]
+fn nothing_the_page_needs_is_missing() {
+    let missing: Vec<String> = section(&list(), "Missing")
+        .lines()
+        .filter(|line| line.starts_with("- "))
+        .map(String::from)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "the switch does not ship while Missing holds a line: {missing:#?}"
+    );
+}
+
+#[test]
 fn each_line_names_a_test_that_exists() {
     let text = list();
     let tests = repo().join("rust/prw/tests");

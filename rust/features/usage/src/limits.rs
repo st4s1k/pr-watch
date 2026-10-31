@@ -52,10 +52,15 @@ fn calendar(start: i64, reset: i64, at: i64) -> f64 {
     (at - start) as f64 / (reset - start) as f64 * 100.0
 }
 
-/// The budget line at `at`, in % of the week: `budget` % of the week, spread over it.
-pub fn budget_at(budget: f64, start: i64, reset: i64, at: i64) -> f64 {
-    let cal = calendar(start, reset, at).clamp(0.0, 100.0);
+/// The budget line where the calendar is at `cal` % of the week, in % of the week: `budget` % of it, spread over it.
+pub fn line_at(budget: f64, cal: f64) -> f64 {
+    let cal = cal.clamp(0.0, 100.0);
     budget / 100.0 * softmin(2.0 * cal, cal + HEAD_START, CORNER).clamp(0.0, 100.0)
+}
+
+/// The budget line at `at`.
+pub fn budget_at(budget: f64, start: i64, reset: i64, at: i64) -> f64 {
+    line_at(budget, calendar(start, reset, at))
 }
 
 /// The resume row's gap under the line when none is set: the line's climb in about 8 hours, to 0.1 (1.0 at 20 %).

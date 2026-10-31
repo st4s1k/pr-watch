@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's comment after your PR merged makes the session ask you first
+
+- **Fixed** A teammate's comment that comes after your PR merged, inside its ticket, now makes the session ask you
+  first: "New PR on <KEY>" or "New ticket". Before, it asked for a ticket and replied "follow-up ticket" in each thread.
+- **Changed** The message for such a comment says the PR is merged. `pr-fix` and `pr-implement` tell the session to
+  change nothing and reply in no thread until you answer.
+
+### A teammate's comment after your PR merged makes the session ask you first
+
+- **Fixed** A teammate's comment that comes after your PR merged, inside its ticket, now makes the session ask you
+  first: "New PR on <KEY>" or "New ticket". Before, it asked for a ticket and replied "follow-up ticket" in each thread.
+- **Changed** The message for such a comment says the PR is merged. `pr-fix` and `pr-implement` tell the session to
+  change nothing and reply in no thread until you answer.
+
 ## v1.269.7 · 2026-10-31
 
 ### Ask for reviewers also asks on a ticket whose story moved on to its next subtask

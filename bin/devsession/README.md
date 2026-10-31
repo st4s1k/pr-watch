@@ -18,6 +18,13 @@ top uses its modules.
   the merge and a change handed over.
 - `ticketnames.py`: whether a session's name, branch or title names a ticket, or another one.
 - `tiekey.py`: a ticket in a repo: the key its session is kept under.
+- `top.py`: the shape of what `stale.py` takes of the top (below).
+
+## What it takes
+
+From the top, as a `Top` (`top.py`; the app's is `DEV_TOP` in `bin/devend.py`), `stale.py`'s `due(top, config, now, found)`
+takes `starts` (the sessions Auto-fix started), `close` (a session ends), `watched` (the repo's entry) and `state` (the
+PR's merged or closed word).
 
 The top reaches a module by its name through `api.py` (`from devsession.api import devsession`; `bin/core/moved.py`)
 until the api narrows to the few names they give.

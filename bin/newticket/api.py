@@ -18,3 +18,8 @@ routes = addresses.table                               # routes(host, acts, afte
 # a ticket's session says a ticket is needed or takes it back (bin/newticket/neededctl.py); the top tells it the key once made
 ask, take_tell, told, untold, withdraw = needed.ask, needed.take_tell, needed.told, needed.untold, needed.withdraw
 KEY, clean_notes = draft.KEY, clean.clean              # a ticket key's pattern; notes with a pasted secret cut: (text, what was cut)
+
+# ---------- the module moved in whole (core/moved.py): `from newticket.api import neededctl` ----------
+from core import moved  # noqa: E402
+MODULES = ("neededctl",)
+__getattr__ = moved.reach(__name__, MODULES)

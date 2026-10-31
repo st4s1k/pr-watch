@@ -18,6 +18,9 @@ and keeps the fixes staged, each PR's own kept for when it is on again.
 
 - From core: `core.files` (written whole, one writer at a time), `core.clock` (stamps). From the thread feature's
   api: `key_of` (one key per PR, as talk.json's).
+- From the top, as a `Top` (`top.py`; the app's is `FIX_TOP` in `bin/pushfixes.py`): `SENT`, `LOCALLY`, `ctl`,
+  `network_failure`, `clear_wait`, `settled`, `unanswered`, `mark_done`, `record_path` and `read`, for `netfail.py` and
+  `nopush.py`.
 - Nothing from the host: it hooks nothing. The top calls its api: the push and its checks (`bin/pushfixes.py`:
   the checkout's look; `bin/apppush/`: the push itself; `bin/pushready.py`: what it waits for), the push seen
   (`bin/pushseen.py`, from `bin/localreview.py`'s landed()), the replies (`bin/postreplies.py`), the threads' turn
@@ -52,5 +55,6 @@ holds the branch; "others" (the items of `foreign`'s ids) moves into "pushed" wi
 | `api.py` | the names others may use, the switch, the card's line |
 | `record.py` | fixpush.json: the switch, the offer, the push seen and why your session was not told |
 | `words.py` | what it says: the offer, the replies, the card's lines |
-| `netfail.py` | a step of your session that failed on the network (`net-failed`): the pause begins, and once the health check is green the session is told once to finish it (replies, description), its wait mark on you cleared |
+| `netfail.py` | a step of your session that failed on the network (`net-failed`, whose command line runs in `bin/pushfixes.py`): the pause begins, and once the health check is green the session is told once to finish it (replies, description), its wait mark on you cleared |
 | `nopush.py` | a fix sent as a diff of files outside the repo (a description, a reply): done at once, the session told there is nothing to push |
+| `top.py` | the shape of what `netfail.py` and `nopush.py` take of the top |

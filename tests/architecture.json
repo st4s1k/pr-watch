@@ -6,7 +6,7 @@
   "lines": {
     "app/PRWatch.swift": 979,
     "bin/background.py": 920,
-    "bin/devstart.py": 414,
+    "bin/devstart.py": 412,
     "bin/pr-watchd.py": 647,
     "bin/prwatch.py": 1690,
     "bin/setup.py": 1391,

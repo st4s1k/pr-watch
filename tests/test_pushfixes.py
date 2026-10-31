@@ -433,6 +433,15 @@ class ThePush(Base):
         self.assertEqual(len(asked), 11, "SENT and the ten functions")
         self.assertEqual([name for name in sorted(asked) if not hasattr(pushfixes.PUSH_TOP, name)], [])
 
+    def test_the_fix_top_has_every_name_fixpush_asks_of_the_top(self):
+        """fixpush reaches the top only through its Top (bin/fixpush/top.py): a name dropped from FixTop would fail at
+        the first live use."""
+        from fixpush.top import Top
+        asked = set(Top.__annotations__) | {name for name, one in vars(Top).items()
+                                            if callable(one) and not name.startswith("_")}
+        self.assertEqual(len(asked), 10, "SENT, LOCALLY and the eight functions")
+        self.assertEqual([name for name in sorted(asked) if not hasattr(pushfixes.FIX_TOP, name)], [])
+
     def test_the_old_push_fixes_command_is_gone(self):
         """It wrote nothing for one release (v1.109.0), then went: the control script has no word left for it
         (pushfixes.py's main() is fixes-staged's command line)."""
@@ -1177,8 +1186,8 @@ class AppPush(Staging, Base):
         git(self.clone, "stash", "pop", "-q")
         git(self.clone, "add", "src")
         new, main = git(self.clone, "rev-parse", "HEAD"), git(self.clone, "rev-parse", "main")
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, new, main, "main",
-                                        lambda file, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, new, main,
+                                        "main", lambda file, line: line))
         return {"state": "rebased", "head": self.head, "newHead": new, "main": main, "base": "main", "patches": False}
 
     def test_a_pr_watch_rebase_between_the_read_and_the_push_still_pushes(self):

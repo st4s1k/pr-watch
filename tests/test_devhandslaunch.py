@@ -153,7 +153,7 @@ class Launch(unittest.TestCase):
         first live start (core/sessiontop.py: the shape both features take)."""
         asked = set(Top.__annotations__) | {name for name, one in vars(Top).items()
                                             if callable(one) and not name.startswith("_")}
-        self.assertEqual(len(asked), 12, "host, push, Refused and the nine functions")
+        self.assertEqual(len(asked), 13, "host, push, Refused and the ten functions")
         self.assertEqual([name for name in sorted(asked) if not hasattr(devhands.SESSION_TOP, name)], [])
 
 

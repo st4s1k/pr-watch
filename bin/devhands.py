@@ -36,6 +36,7 @@ from guard import api as guard  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
+import selfreview  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
@@ -282,6 +283,7 @@ class SessionTop(Hands):
     """What the check and conflict sessions take of the top (core/sessiontop.py): Hands' ready, worktree and launch and
     the rest by module at call time, so a test's patch reaches them."""
     Refused = Refused
+    after_rebase = selfreview.after_rebase
 
     @property
     def host(self):
@@ -302,7 +304,6 @@ class SessionTop(Hands):
         return branch_of(review)
 
     def review(self, config, repo_name, number):
-        import selfreview
         return selfreview.read(config, repo_name, number) or {}
 
     def ticket_key(self, config, repo_name, number, review):

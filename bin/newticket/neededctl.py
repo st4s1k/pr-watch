@@ -1,4 +1,3 @@
-#!/usr/bin/python3
 """A ticket's session says a ticket is needed (pr-watch-ctl.sh ticket-needed), for My tickets (bin/newticket/needed.py):
 
     pr-watch-ctl.sh ticket-needed <KEY> --what "<one line>" --why "<one line>"
@@ -20,11 +19,9 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import caller, clock  # noqa: E402
+from core import caller, clock, log  # noqa: E402
 from health import api as health  # noqa: E402
 from newticket import api as newticket  # noqa: E402
-import prwatch  # noqa: E402
-import ticketchatmirror  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 USAGE = 'usage: pr-watch-ctl.sh ticket-needed <KEY> --what "<one line>" --why "<one line>"'
@@ -60,12 +57,12 @@ def done(state_dir: str, args: list, by: str, at: str, show) -> tuple:
         newticket.withdraw(state_dir, ask_id, story, why, by, at)
     except ValueError as wrong:
         return 2, f"{wrong}\n{waiting(state_dir, story)}"
-    prwatch.log_action(state_dir, f"{key} took back its ticket ask ({ask_id}) by {by}: {why}")
+    log.log_action(state_dir, f"{key} took back its ticket ask ({ask_id}) by {by}: {why}")
     show(state_dir, key, "status", f"It took back its ask for a ticket: {why}", who="app")
     return 0, f"{key}: ask {ask_id} closed; it left My tickets."
 
 
-def run(state_dir: str, args: list, environ, at: str, show=ticketchatmirror.show, by: str = "a terminal") -> tuple:
+def run(state_dir: str, args: list, environ, at: str, show, by: str = "a terminal") -> tuple:
     """(exit code, what to print) for `<KEY> --what <line> --why <line>`, or `done <KEY> <id> --why <line>`; `show` puts
     the ask in the ticket's chat too."""
     if args[:1] == ["done"]:
@@ -79,18 +76,16 @@ def run(state_dir: str, args: list, environ, at: str, show=ticketchatmirror.show
                                             environ.get("CLAUDE_CODE_SESSION_ID", ""), notes_of(state_dir, key), at)
     except ValueError as wrong:
         return 2, f"{wrong}\n{USAGE}"
-    prwatch.log_action(state_dir, f"{key} says a ticket is needed ({found['id']}){' again' if again else ''}")
+    log.log_action(state_dir, f"{key} says a ticket is needed ({found['id']}){' again' if again else ''}")
     if not again:
         show(state_dir, key, "ticket-needed", f"What: {found['what']}\nWhy: {found['why']}", label="A ticket is needed", id=found["id"])
     return 0, SAID.format(key=key, id=found["id"]) + (" (asked again)" if again else "")
 
 
-def main():
+def main(state_dir: str, argv: list, show) -> int:
+    """The command line (bin/ticketdraftctl.py needed): what run() says is printed, to stderr on a bad call; `show` is
+    the top's (bin/ticketchatmirror.py). Returns the exit code."""
     by = (caller.who(health) or {}).get("name") or "a terminal"
-    code, said = run(prwatch.load()["state_dir"], sys.argv[1:], os.environ, clock.clock().strftime(clock.STAMP), by=by)
+    code, said = run(state_dir, argv, os.environ, clock.clock().strftime(clock.STAMP), show, by=by)
     print(said, file=sys.stderr if code else sys.stdout)
-    sys.exit(code)
-
-
-if __name__ == "__main__":
-    main()
+    return code

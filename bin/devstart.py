@@ -49,16 +49,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from myprs import api as myprs  # noqa: E402
-from devsession.api import claimwait  # noqa: E402
+from devsession.api import claimwait, fixhold, stale, tiekey  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
-from devsession.api import fixhold  # noqa: E402
 import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
 import ticketsession  # noqa: E402
-from devsession.api import tiekey  # noqa: E402
 from core import checkround, files, tmux, usagewait  # noqa: E402
 from health import api as health  # noqa: E402
 from sessions import api as sessions  # noqa: E402
@@ -158,9 +156,9 @@ def due(config, now, found, look=None, start=None):
     process of its own (start(repo, pr), else spawn()); a call that no longer stands goes. found(): Claude Code's
     session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is a warning."""
     import devend                                         # here: it imports this module
-    from devsession.api import stale                      # here: it imports devend
     try:
-        return devend.due(config, now, found) + stale.due(config, now, found) + starts(config, now, found, look, start)
+        return devend.due(config, now, found) + stale.due(devend.DEV_TOP, config, now, found) \
+            + starts(config, now, found, look, start)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", "Auto-fix could not start the dev sessions it owes: "
                        + prwatch.one_line(failure, 200), detail=traceback.format_exc(), state_dir=config["state_dir"])

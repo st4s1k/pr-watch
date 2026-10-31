@@ -39,6 +39,12 @@ class Top(Protocol):
         """The ticket key in the session's name; None when the PR has none."""
         ...
 
+    def after_rebase(self, config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dict[str, Any],
+                     moved: Any) -> Optional[str]:
+        """The PR's private review after a push of a rebase (`result`: bin/rebase/'s; moved(path, line): where main's
+        changes put a line): "carried", "rebased", or None when there was none of the head the rebase read."""
+        ...
+
     def rules(self, skill: str, words: Iterable[str], bash: Iterable[str], where: str,
               starts: Sequence[str]) -> Sequence[str]:
         """The session's permission flags, one list fixed at its launch: reads and searches, its `skill`, the `bash`

@@ -688,8 +688,8 @@ class ThePush(Base):
         self.assertEqual(localreview.news(self.config, self.repo, 199, git(self.clone, "rev-parse", "HEAD")), "pushed")
 
     def test_auto_rebase_keeps_the_read_and_the_fixed_locally_marks(self):
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
-                                        lambda path, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, "d" * 40,
+                                        "e" * 40, "main", lambda path, line: line))
         record = self.record()
         self.assertEqual((self.finding("f1")["mark"], record["head"], record["local"]["head"]),
                          (selfreview.LOCALLY, "d" * 40, "d" * 40), "the staged fixes are still read")
@@ -700,8 +700,8 @@ class ThePush(Base):
         record = self.record()
         record.pop("local")
         prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
-                                        lambda path, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, "d" * 40,
+                                        "e" * 40, "main", lambda path, line: line))
         self.assertEqual((self.finding("f1")["mark"], self.record()["head"]), ("", "d" * 40), "to be read again")
         self.assertNotIn("local", self.record())
 
@@ -710,8 +710,8 @@ class ThePush(Base):
         record["findings"] = [item for item in record["findings"] if item["id"] == "f1"]
         prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
         new = "d" * 40
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, new, "e" * 40, "main",
-                                        lambda path, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, new,
+                                        "e" * 40, "main", lambda path, line: line))
         facts = dict(mergefacts.of({"head": new, "number": 199}, self.record(), [], {}, False, None),
                      current=True, callIds=[], questions={})
         self.assertEqual((facts["local"], facts["findings"]), (1, 0))
@@ -727,8 +727,8 @@ class ThePush(Base):
                                "mark": selfreview.LOCALLY, "why": "the new body"}]
         record["local"] = {"folder": localreview.SENT, "head": self.head, "patch": "abc", "at": "2026-10-22T09:50:00Z"}
         prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
-                                        lambda path, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, "d" * 40,
+                                        "e" * 40, "main", lambda path, line: line))
         self.assertEqual(self.finding("f2")["mark"], selfreview.LOCALLY)
         self.assertEqual(self.record()["local"]["head"], "d" * 40)
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], ["f2"])
@@ -737,8 +737,8 @@ class ThePush(Base):
         record = self.record()
         record["local"] = {"folder": localreview.SENT, "head": self.head, "patch": "abc", "at": "2026-10-22T09:50:00Z"}
         prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
-        self.assertTrue(selfcarry.carry(self.config, self.repo, 199, self.head, "d" * 40, "e" * 40, "main",
-                                        lambda path, line: line))
+        self.assertTrue(selfcarry.carry(selfreview.MINE_TOP, self.config, self.repo, 199, self.head, "d" * 40,
+                                        "e" * 40, "main", lambda path, line: line))
         self.assertEqual(self.finding("f1")["mark"], "", "the diff may not apply on the new head: read again")
         self.assertNotIn("local", self.record())
 

@@ -55,7 +55,7 @@ from thread import api as thread  # noqa: E402
 DIFF, git, has, patch_id, tip = localgit.DIFF, localgit.git, localgit.has, localgit.patch_id, localgit.tip
 SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_push()'s words
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
-SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply
+SENT = selfcarry.SENT                                  # the record's "folder" of work read from your session's reply
 REVIEWED = "the head reviewed"                         # check()'s name for the head a fix is on, in its refusals
 UNNAMED = "no reply of your session since the review names where its fix is"
 ASK = "Ask your session, in your reply, to say where its fix is: --folder <its worktree> or --diff <file>"
@@ -373,7 +373,7 @@ def record_at(config, repo, number, head, record, fetch=False):
 def news(config, repo, number, head, text=None):
     """selfnews.news() for the watcher, after landed() and selfcarry.carried(): a push of the work the review read
     before it, or a rebase that changed no patch, is no news."""
-    if landed(config, repo, number, head) or selfcarry.carried(config, repo, number, head):
+    if landed(config, repo, number, head) or selfcarry.carried(selfreview.MINE_TOP, config, repo, number, head):
         return None
     before = selfreview.read(config, repo["name"], number) or {}
     what = selfnews.news(config, repo, number, head, text)

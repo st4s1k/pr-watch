@@ -19,7 +19,6 @@ from branchhold import api as branchhold  # noqa: E402
 from conflictsession import record  # noqa: E402
 from core.clock import STAMP, clock  # noqa: E402
 from core.log import log_action  # noqa: E402
-from myprs.api import selfcarry  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
 JOB = "conflict"
@@ -51,7 +50,7 @@ def solved(top, config, repo, number, session, now=None):
     main, head = kept["key"].split("@")
     pr = {"number": int(number), "head": head, "branch": kept["branch"]}
     files, result = rebase.conflict_solved(top.host, config, repo, pr, rebase.default_branch(top.host, repo),
-                                           selfcarry.review_after_rebase)
+                                           top.after_rebase)
     if result is None:
         return 1, AGAIN.format(files=", ".join(files))
     if result["state"] == "rebased":

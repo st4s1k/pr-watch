@@ -224,3 +224,24 @@ def close(config, ticket, kept, why, now):
     for repo_name, number in {thread.pr_of(kept["pr"]), *((one, pr) for one, pr, _ in takeover.prs_of(config, ticket))}:
         devtell.refuse(config, repo_name, number, target, now, why, [], "unclaimed")
     return f"{kept['pr']}: the session Auto-fix started for {kept['ticket']} ended: {why}"
+
+
+class DevTop:
+    """What the end of a session no record knows takes from the top (bin/devsession/top.py): each part goes through its
+    module at call time, so a test's patch reaches it."""
+
+    def starts(self, config):
+        return devstart.read(config)
+
+    def close(self, config, ticket, kept, why, now):
+        return close(config, ticket, kept, why, now)
+
+    def watched(self, config, repo_name):
+        return devhands.watched(config, repo_name)
+
+    def state(self, repo, number):
+        import closedpr
+        return closedpr.state(repo, number)
+
+
+DEV_TOP = DevTop()

@@ -30,8 +30,9 @@ def still_paused(config, now=None):
             os.remove(pressed)
         return True
     import netpasses                                   # here: it loads the review sessions' parts
-    from fixpush.api import netfail                    # here: it loads the threads' parts
+    import pushfixes                                   # here: it loads the threads' parts
+    from fixpush.api import netfail
     netpasses.go_on(config, now)                       # the reviews it paused go on, also in Manual
-    netfail.go_on(config, now)                         # a fix session's step that failed on the network: told again
+    netfail.go_on(pushfixes.FIX_TOP, config, now)      # a fix session's step that failed on the network: told again
     prwatch.ask_check(config)
     return False

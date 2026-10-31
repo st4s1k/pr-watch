@@ -47,10 +47,15 @@ const LATER: [(&str, &str, &str); 4] = [
 /// The first check: the check loop checks once, waits for it, and answers `{ok, message, steps}`.
 pub type FirstCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Value> + Send>> + Send + Sync>;
 
+/// Uninstall, as the Settings button asks it: `true` keeps your settings; answers `{lines, left}` and then the server stops.
+pub type Uninstall =
+    Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = Result<Value, String>> + Send>> + Send + Sync>;
+
 /// What the first run needs from the server around it.
 #[derive(Clone)]
 pub struct Setup {
     pub first_check: FirstCheck,
+    pub uninstall: Uninstall,
     /// `default-presets.json` of the install.
     pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.

@@ -1,0 +1,120 @@
+// Settings' own script, a small island: the Rules rows (a drag within the rule's kind, Alt+Up and Alt+Down, add, remove,
+// what an answer hides) and the fold a link or the tour opens. The checks, the saves and the folds' memory are htmx's.
+(() => {
+  const box = () => document.getElementById("rules-box");
+  const rows = () => [...document.querySelectorAll("#rules-box .ruleline")];
+  const edited = () => document.querySelector("main form")?.dispatchEvent(new Event("change", { bubbles: true }));
+  const VERBS = { none: "are", ask: "are reviewed" };
+
+  // a row's place in the form is its number: what the check answers for it is swapped in under that number
+  const number = () => rows().forEach((row, at) => {
+    row.querySelector(".rr-found").id = `rf-${at}`;
+    row.querySelector(".rr-err").id = `re-${at}`;
+  });
+
+  // what the answer shows: its verb, and the switches only where a review can use them
+  const shape = (row) => {
+    const level = row.querySelector('[name="rules.review_level"]').value;
+    row.querySelector(".rr-verb").textContent = VERBS[level] || "get";
+    row.querySelectorAll(".rr-opt").forEach((opt) => {
+      opt.hidden = level === "none" || (opt.dataset.opt === "auto_approve" && level === "comments");
+    });
+  };
+
+  document.addEventListener("change", (event) => {
+    const row = event.target.closest?.("#rules-box .ruleline");
+    if (row) shape(row);
+  });
+  document.addEventListener("click", (event) => {
+    const root = box();
+    if (!root) return;
+    if (event.target.closest(".rr-add")) {
+      const row = root.querySelector("#rule-blank").content.cloneNode(true);
+      root.querySelector(".rr-new").append(row);
+      number();
+      root.querySelector(".rr-new .ruleline:last-child [name='rules.who']").focus();
+    }
+    const drop = event.target.closest("[data-drop]");
+    if (drop) {
+      drop.closest(".ruleline").remove();
+      number();
+      edited();
+    }
+  });
+
+  // a rule moves only among the rules of its own kind (its zone); over another kind it is refused, with the reason
+  let drag = null;
+  const refuse = (text, at) => {
+    const { line } = drag;
+    line.classList.toggle("lifted", !!text);
+    let note = line.querySelector(":scope > .rr-note-drag");
+    if (text && !note) note = line.appendChild(Object.assign(document.createElement("div"), { className: "rr-err err rr-note-drag" }));
+    if (note) { note.textContent = text || ""; note.hidden = !text; }
+    document.querySelectorAll(".rr-drop").forEach((mark) => mark.remove());
+    if (text && at) at.insertAdjacentHTML("beforebegin", '<div class="rr-drop" aria-hidden="true">can\'t drop here</div>');
+  };
+  const zoneAt = (x, y, line) => {
+    const under = document.elementFromPoint(x, y);
+    const zone = under && box().contains(under) ? under.closest(".rr-zone") : null;
+    return zone && zone !== line.parentElement ? zone : null;
+  };
+  const over = (event) => {
+    if (!drag) return;
+    const { line } = drag;
+    const other = zoneAt(event.clientX, event.clientY, line);
+    if (other) {
+      refuse(JSON.parse(box().dataset.refused)[`${drag.rank}>${other.dataset.rank}`] || "", other);
+      return;
+    }
+    refuse("");
+    const own = line.parentElement;
+    const next = [...own.children].find((sib) => sib !== line && sib.classList.contains("ruleline") && event.clientY < sib.getBoundingClientRect().top + sib.offsetHeight / 2);
+    if (next !== line.nextElementSibling) { own.insertBefore(line, next || null); drag.moved = true; }
+  };
+  const end = () => {
+    if (!drag) return;
+    const { line, moved } = drag;
+    refuse("");
+    line.classList.remove("moving");
+    line.querySelector(":scope > .rr-note-drag")?.remove();
+    drag = null;
+    document.removeEventListener("pointermove", over);
+    if (moved) { number(); edited(); }
+  };
+  document.addEventListener("pointerdown", (event) => {
+    const line = event.target.closest?.(".rr-grip")?.closest(".ruleline");
+    if (!line || event.button !== 0 || line.parentElement.classList.contains("rr-new")) return;
+    event.preventDefault();
+    end();
+    drag = { line, rank: Number(line.parentElement.dataset.rank), moved: false };
+    line.classList.add("moving");
+    document.addEventListener("pointermove", over);
+    document.addEventListener("pointerup", end, { once: true });
+    document.addEventListener("pointercancel", end, { once: true });
+  });
+  document.addEventListener("keydown", (event) => {
+    const grip = event.target.closest?.(".rr-grip");
+    const line = grip?.closest(".ruleline");
+    if (!line || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const to = event.key === "ArrowUp" ? line.previousElementSibling : line.nextElementSibling;
+    if (!to?.classList.contains("ruleline")) return;
+    to.insertAdjacentElement(event.key === "ArrowUp" ? "beforebegin" : "afterend", line);
+    grip.focus();
+    number();
+    edited();
+  });
+
+  // a link that names a setting (/settings/<section>#<setting>), the tour and Search open the fold the setting sits in
+  const reveal = (id) => {
+    const target = id ? document.getElementById(id) : null;
+    const fold = target?.closest("details.advanced");
+    if (fold && !fold.open) fold.open = true;
+    target?.scrollIntoView?.({ block: "center" });
+    return !!target;
+  };
+  window.prwatchReveal = reveal;
+  addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
+  rows().forEach(shape);
+  reveal(decodeURIComponent(location.hash.slice(1)));
+})();

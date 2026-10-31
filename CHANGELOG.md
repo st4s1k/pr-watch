@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings' tools in prw: Rules, Effective settings, Team presets and Uninstall
+
+- **Added** Nothing changes for you yet: the old Settings stays until the switch. `prw serve` now draws Rules,
+  Effective settings, Team presets, Start in my session and Uninstall in `/settings/repos`, `/settings/tickets` and the frame.
+- **Added** A rule is a row: a repo, a login or a group, how its PRs are reviewed and three switches. Drag a row inside its kind.
+  Alt and an arrow on its grip move it too. A move across kinds is refused with the reason.
+- **Added** Effective settings shows what each repo and author gets. Hover a cell to see the rule that decided it.
+  The check under a rule says when it never applies, changes nothing or disagrees with another.
+- **Added** Team presets: Use adds the preset's repos, sets their switches and saves. Undo last save puts it back.
+  With an unsaved change in the form, it asks you to save first.
+- **Added** Start in my session keeps its skill at once. Uninstall in the frame keeps your settings unless you untick Keep my settings.
+- **Changed** A link to `/settings/<section>#<setting>` and the tour open the Advanced fold that holds the setting.
+  `POST /api/rules/check` now answers the findings and the grid.
+
 ## v1.269.11 · 2026-10-31
 
 ### Settings' fields in prw, as htmx pages

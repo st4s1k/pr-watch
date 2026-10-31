@@ -411,6 +411,13 @@ class Looks(unittest.TestCase):
                          [".tkrow.x:hover", ".tkrow:focus-visible:hover", ".s2.open"])
         self.assertEqual(rawlooks.corners(".a { border-top-left-radius: 7px } .b { border-radius: 0px }"), 1)
 
+    def test_a_planted_fold_cut_is_named(self):
+        planted = ".fold { mask-image: linear-gradient(black, transparent) } [data-fold].fold { max-height: 9em; overflow: hidden }"
+        self.assertEqual(rawlooks.cuts(planted), [".fold"])
+
+    def test_only_a_fold_box_is_cut_or_masked(self):
+        self.assertEqual(rawlooks.cuts(read("dashboard/ui/fold/fold.css")), [], "key the cut and fade on [data-fold].fold")
+
     def test_a_planted_button_look_is_named(self):
         planted = ".x button.small { padding: 2px } .y button { margin: 0 } .z .linkbtn:hover { color: var(--blue) } " \
                   ".w .cht-btn { height: 3px }"

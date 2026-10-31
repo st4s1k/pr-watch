@@ -21,6 +21,11 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** The addresses `/api/setup/state`, `fix`, `login`, `readable`, `jira`, `install`, `progress` and `import` are gone in prw.
   `/api/setup/uninstall` and `/api/setup/rules` stay.
 
+### Ask › and the My tickets fold headings are no longer faded
+
+- **Fixed** "Ask ›" and the fold headings of My tickets, such as Done, no longer look faded. A mask meant for cut text
+  boxes also covered them. It now takes only a cut text box, which still fades its last lines.
+
 ## v1.269.9 · 2026-10-31
 
 ### Ask again also asks a teammate who only commented

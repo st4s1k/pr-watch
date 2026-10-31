@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### prw checks for new releases and updates itself
+
+- **Added** Nothing changes for you yet. The old app still updates itself until the switch. `prw` now has its own
+  update: `prw update check`, `prw update apply` and `prw update auto`.
+- **Added** The update reads the releases with the `gh` login. A release counts once a `.zip` of the app and its
+  `.sha256` are attached. A beta counts only with Beta updates on.
+- **Added** Update checks the SHA-256 of the download. On a Mac it also checks the signature. It swaps the app between
+  two checks. A step that fails changes nothing and goes to Errors.
+- **Added** A git checkout moves forward to the newest release tag. Local changes, or commits that are not in the tag,
+  stop it with the reason.
+- **Added** A session at work holds the update. Update asks first. The automatic update waits and tries again. You can
+  also finish, so the session goes on, or stop it first.
+- **Added** The installed skills merge with the new release. A file you changed on the same lines stays yours. The
+  release's text waits beside it as `<file>.new`, said once in Errors.
+- **Added** `GET /api/whatsnew` lists the sections of `CHANGELOG.md`. Each update is one line in `actions.log`.
+
 ## v1.269.13 · 2026-10-31
 
 ### Settings › Jira and Claude Code in prw

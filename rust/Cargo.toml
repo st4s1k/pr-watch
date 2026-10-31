@@ -27,6 +27,7 @@ members = [
     "features/settings",
     "features/sessions",
     "features/tickets",
+    "features/updates",
     "features/usage",
     "prw",
     "testkit",
@@ -58,6 +59,7 @@ qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+sha2 = "0.11.1"
 tower-livereload = "0.10.3"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
 tracing = "0.1.44"
@@ -94,6 +96,7 @@ prw-serve = { path = "features/serve" }
 prw-settings = { path = "features/settings" }
 prw-sessions = { path = "features/sessions" }
 prw-tickets = { path = "features/tickets" }
+prw-updates = { path = "features/updates" }
 prw-usage = { path = "features/usage" }
 
 [profile.release]

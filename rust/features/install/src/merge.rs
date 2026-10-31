@@ -76,8 +76,8 @@ pub fn update(state_dir: &Path, release_dir: &Path) -> Result<Merged, String> {
         }
         let mut list = Vec::new();
         files(&new, &new, &mut list);
-        for rel in list {
-            let (mine, was, now) = (copy.join(&rel), base.join(&rel), new.join(&rel));
+        for rel in &list {
+            let (mine, was, now) = (copy.join(rel), base.join(rel), new.join(rel));
             let release_text = fs::read(&now).map_err(|why| format!("{}: {why}", now.display()))?;
             let (yours, before) = (fs::read(&mine).ok(), fs::read(&was).ok());
             if before.as_deref() == Some(release_text.as_slice()) {
@@ -115,10 +115,26 @@ pub fn update(state_dir: &Path, release_dir: &Path) -> Result<Merged, String> {
                 });
             }
         }
+        done.merged += drop_helpers(&copy, &base, &list);
         fs::remove_dir_all(&base).map_err(|why| format!("{}: {why}", base.display()))?;
         copy_base(&new, &base)?;
     }
     Ok(done)
+}
+
+/// The files the release no longer ships (an old helper script): the copy's file goes when you never changed it, and
+/// stays when you did. How many went.
+fn drop_helpers(copy: &Path, base: &Path, shipped: &[PathBuf]) -> usize {
+    let mut was = Vec::new();
+    files(base, base, &mut was);
+    was.iter()
+        .filter(|rel| !shipped.contains(rel))
+        .filter(|rel| {
+            let (mine, before) = (fs::read(copy.join(rel)), fs::read(base.join(rel)));
+            mine.is_ok() && mine.ok() == before.ok()
+        })
+        .filter(|rel| fs::remove_file(copy.join(rel)).is_ok())
+        .count()
 }
 
 /// The release's files as the new merge base.

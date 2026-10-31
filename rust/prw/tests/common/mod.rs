@@ -9,6 +9,7 @@ pub mod pages;
 pub mod reviewsworld;
 pub mod server;
 pub mod shape;
+pub mod switchworld;
 pub mod ticketworld;
 
 use std::path::PathBuf;

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The switch's install, in prw
+
+- **Added** Nothing changes for you yet. `prw install --switch` now takes over from the old app, and `prw serve` runs it once at its first start.
+- **Added** It boots out the old LaunchAgent `local.pr-watch`, removes its plist and ends the old tmux server once no session works. It puts the release's skills over your old copies and keeps your edits. The hook and the permission rules in Claude's settings name `prw`.
+- **Added** It copies what you set per PR once: wait marks, Auto-fix, Auto-push and your final marks on findings. The old files stay where they are, and a second run changes nothing.
+- **Changed** An update now removes a skill's helper script that the release no longer ships, when you never edited it.
+
 ### The old Settings dialog's last controls, in prw's Settings
 
 - **Added** Nothing changes for you yet. The new app `prw` now has four controls of the old Settings dialog that its Settings page lacked. They are Team presets, Reference repos, Usage numbers and Jira statuses.

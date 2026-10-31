@@ -26,3 +26,10 @@ pub use whatsnew::answer as whatsnew;
 pub fn swapped_app() -> bool {
     here::Here::find().is_ok_and(|here| here.app.is_some())
 }
+
+/// The release this copy is: the app's `VERSION`, or the newest release tag of a checkout; "unknown" when neither.
+pub fn running_version() -> String {
+    here::Here::find()
+        .map(|here| here.version(here.git().ok().as_ref()))
+        .unwrap_or_else(|_| "unknown".into())
+}

@@ -28,6 +28,18 @@ fn load_average() -> f64 {
     0.0
 }
 
+/// The user's id on this system: launchd's domain for the user is `gui/<id>`. 0 where the system has none.
+#[cfg(unix)]
+pub fn user_id() -> u32 {
+    // SAFETY: getuid takes no argument and cannot fail.
+    unsafe { libc::getuid() }
+}
+
+#[cfg(not(unix))]
+pub fn user_id() -> u32 {
+    0
+}
+
 pub fn cores() -> usize {
     std::thread::available_parallelism().map_or(1, usize::from)
 }

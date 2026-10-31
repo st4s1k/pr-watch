@@ -6122,3 +6122,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 - **The devboard's Sessions card is one column (2026-10-30).** Runners, then Your pr-watch sessions, then the other
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).
+- **The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address
+  without the token (2026-10-31).** The pages live in `rust/features/pages` (templates, the packed copy, the live reload,
+  the vendored htmx at `/vendor/htmx.js`); prw-serve only merges its routes. A fold's summary posts `open=1` or `open=0`
+  (the state a click gives it) and the answer is its new summary, so a phone and a Mac that disagree still end
+  with the db saying what the last click did; htmx runs with eval off, same-origin requests only and no history (it keeps
+  nothing in the browser). The pages' CSP is `script-src 'self' 'unsafe-inline'` (htmx is a file of ours). The live
+  reload's stream (`/_tower-livereload/event-stream`) needs no token, the Host and client rules still hold, and it
+  exists only while the templates are read from a folder. Why: rust-install part 1 (the spec's "The page's small
+  memory" and "Templates"), built so the screens of the next parts only add templates.

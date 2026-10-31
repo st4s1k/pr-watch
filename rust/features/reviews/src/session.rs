@@ -86,6 +86,13 @@ pub fn start_pass(
         full,
     )?;
     let level = level::of(state_dir, &repo.name, &facts.author);
+    // the lock is a change request: it takes the place of your approval at this head, and the card offers it back
+    let approved = ctx
+        .picture(&key)
+        .is_ok_and(|pic| pic.approved_by_me() && pic.head == facts.head);
+    if approved && !level.comments_only() {
+        claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
+    }
     let lock = match lock::put_up(
         ctx.conn,
         (repo, number, &key),

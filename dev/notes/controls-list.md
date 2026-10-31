@@ -213,13 +213,14 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 
 ## Missing
 - Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
-- PRs › Approve again: drawn when pr.approvalDropped is set (a pass whose lock took your approval at that head out of GitHub's count) · prw sends none: the picture does not say whose approval it was · rust-reviews
-- My PRs › Switch session, Stop and Start telling (thread-tell): pr.thread.tell (name, session, state) and pr.thread.owners · prw sends tell null and owners [] · rust-pr-actions
 - PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw's runs are session records: no pass keeps its steps and rows (`steps`, `did`), and `at` is ignored · rust-sessions, rust-reviews
 - Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
 - Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
 
 ## Built
+Built by part 5 (`prw/tests/status_threads.rs`):
+- PRs › Approve again: `pr.approvalDropped` is the head at which a pass put its lock over your approval (a Full review), until GitHub counts an approval of yours again, a pass offers the approval (Approve) or your change request stands; the press (`POST /api/approve`) takes that head too, and refuses while a review runs on the PR or your change request stands
+- My PRs › Switch session, Stop telling, Tell again, Start a fix session, Give it to a session (thread-tell): `pr.thread.tell` {state (started, telling, stopped, off, none), name, session, ours, ticket, number, branch, ids, told {at, status}, also, menu} and `pr.thread.owners` {item id or check: sent, on it, approval, stuck, waits (with acts and ids on the first of a kind that asks something, comment on a teammate's comment)}; what a session heard of a PR is kept with its time (`toldat`)
 Built by the switch item:
 - conflict-solve: Solve on a conflict's row (My PRs)
 - hours: the working hours in the interval picker (header)

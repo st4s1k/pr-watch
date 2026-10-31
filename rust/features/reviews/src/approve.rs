@@ -24,23 +24,8 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
         );
     };
     let key = key_of(&repo.name, number);
-    match claim::offered(ctx.conn, &key) {
-        Ok(Some(offered)) if offered == head => {}
-        Ok(Some(offered)) => {
-            return said(
-                409,
-                false,
-                format!("{key} was offered for approval at {offered}, not {head}: it changed"),
-            )
-        }
-        Ok(None) => {
-            return said(
-                409,
-                false,
-                format!("{key} has no approval offered: no pass found it ready"),
-            )
-        }
-        Err(why) => return said(500, false, why.line),
+    if let Some(refused) = refusal(ctx, &key, head) {
+        return said(409, false, refused);
     }
     if let Err(line) = github::review(&repo, number, "APPROVE", head, "", &[]) {
         return said(
@@ -49,8 +34,41 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (u16, Value) {
             format!("GitHub did not take the approval: {line}"),
         );
     }
-    match claim::offer(ctx.conn, &key, None) {
+    let kept = claim::offer(ctx.conn, &key, None)
+        .and_then(|()| claim::drop_approval(ctx.conn, &key, None));
+    match kept {
         Ok(()) => said(200, true, format!("Approved {key} at {head}")),
         Err(why) => said(500, false, why.line),
     }
+}
+
+/// Why `head` is not approved now, or None: a pass offered it (Approve) or took your approval at it (Approve again), no
+/// pass runs on the PR, and no change request of yours stands (an approval would lift it).
+fn refusal(ctx: &Ctx, key: &str, head: &str) -> Option<String> {
+    let offered = claim::offered(ctx.conn, key).ok().flatten();
+    let dropped = claim::dropped(ctx.conn, key).ok().flatten();
+    match (offered, dropped) {
+        (Some(offered), _) if offered == head => {}
+        (_, Some(dropped)) if dropped == head => {}
+        (Some(offered), _) => {
+            return Some(format!(
+                "{key} was offered for approval at {offered}, not {head}: it changed"
+            ))
+        }
+        _ => {
+            return Some(format!(
+                "{key} has no approval offered: no pass found it ready"
+            ))
+        }
+    }
+    if claim::lock(ctx.conn, key).ok().flatten().is_some() {
+        return Some(format!("{key}: a review is running on it: not approved"));
+    }
+    ctx.picture(key)
+        .is_ok_and(|pic| pic.asks_changes_by_me())
+        .then(|| {
+            format!(
+                "{key}: your change request stands on it; an approval would lift it: not approved"
+            )
+        })
 }

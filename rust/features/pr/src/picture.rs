@@ -3,6 +3,9 @@
 //! `handed`, `staged_fixes`) or from the outcome of the job that just ended (`reviewed_now`).
 use serde::{Deserialize, Serialize};
 
+/// The states of a review that are a verdict; a comment is none.
+const VERDICTS: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Checks {
@@ -138,6 +141,25 @@ impl Picture {
                 .any(|review| review.mine && review.head == self.head)
                 || (!self.head.is_empty() && self.private_head == self.head)
         })
+    }
+
+    /// Your last verdict on the PR (an approval, a change request or a dismissal) and the head it was given at.
+    pub fn my_verdict(&self) -> Option<&Review> {
+        self.reviews
+            .iter()
+            .rfind(|review| review.mine && VERDICTS.contains(&review.state.as_str()))
+    }
+
+    /// GitHub counts your approval at this head.
+    pub fn approved_by_me(&self) -> bool {
+        self.my_verdict()
+            .is_some_and(|review| review.state == "APPROVED" && review.head == self.head)
+    }
+
+    /// Your change request stands: an approval of yours would lift it.
+    pub fn asks_changes_by_me(&self) -> bool {
+        self.my_verdict()
+            .is_some_and(|review| review.state == "CHANGES_REQUESTED")
     }
 
     /// Approved, every required check green, nothing else it waits for, and no change asked is open.

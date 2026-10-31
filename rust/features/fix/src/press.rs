@@ -99,15 +99,19 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
             .filter(|f| !f.is_empty())
             .map(String::as_str),
     );
+    let ids = open.ids();
     match tell::send(state_dir, &session, &text) {
-        Ok(()) => (
-            true,
-            format!(
-                "{toast}: {} to your session {}",
-                open.ids().replace(',', ", "),
-                session.id
-            ),
-        ),
+        Ok(()) => {
+            let _ = tell::heard(ctx.conn, (&session.id, &key), &ids, ctx.now);
+            (
+                true,
+                format!(
+                    "{toast}: {} to your session {}",
+                    ids.replace(',', ", "),
+                    session.id
+                ),
+            )
+        }
         Err(why) => (
             false,
             format!("{toast}: {} did not take it: {why}", session.id),
@@ -212,8 +216,12 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
                     .filter(|f| !f.is_empty())
                     .map(String::as_str),
             );
+            let ids = open.ids();
             match tell::send(state_dir, &session, &text) {
-                Ok(()) => (true, format!("{toast}: given to {}", session.id)),
+                Ok(()) => {
+                    let _ = tell::heard(ctx.conn, (&session.id, &key), &ids, ctx.now);
+                    (true, format!("{toast}: given to {}", session.id))
+                }
                 Err(why) => (
                     false,
                     format!("{toast}: {} did not take it: {why}", session.id),

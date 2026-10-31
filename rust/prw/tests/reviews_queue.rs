@@ -6,73 +6,11 @@
 //! once, Stop) do the same.
 mod common;
 
-use common::ghworld::{answer, node, world_for};
+use common::reviewsworld::{check, github, prw, CONFIG, T1, T1_10, T1_5, T2, T3};
 use common::server::Server;
 use common::{tag_env, World};
 use serde_json::{json, Value};
 use testkit::Run;
-
-const T1: &str = "2026-11-02T10:00:00Z";
-const T1_5: &str = "2026-11-02T10:05:00Z";
-const T1_10: &str = "2026-11-02T10:10:00Z";
-const T2: &str = "2026-11-02T20:00:00Z";
-const T3: &str = "2026-11-03T07:00:00Z";
-const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
-    "working_hours": {"on": true, "from": "09:00", "to": "17:00"},
-    "auto_review": {"on": true, "max_lines": 100, "max_per_day": 2, "at_once": {"prs": 1, "mine": 1}}}"#;
-
-/// GitHub's world: the PRs of others, as `size` lines each (ann 12, bob 20, cy 500, dee 30).
-fn github(w: &World) {
-    let pr = |number: u32, by: &str, lines: u32| {
-        (
-            number,
-            node(
-                number,
-                by,
-                "Fix a thing",
-                json!({"additions": lines, "deletions": 0}),
-            ),
-        )
-    };
-    let prs = [
-        pr(201, "ann", 12),
-        pr(202, "bob", 20),
-        pr(203, "cy", 500),
-        pr(204, "dee", 30),
-        // reviewed by you at its head: nothing new
-        (
-            205,
-            node(
-                205,
-                "eve",
-                "Fix a thing",
-                json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
-                    {"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "h205"}}]}}),
-            ),
-        ),
-    ];
-    w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n203\n204\n205\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
-}
-
-/// `prw <words>` at `now`, in the zone of UTC, with the files of the fake claude.
-fn prw(w: &World, now: &str, words: &[&str]) -> Run {
-    *w.now.borrow_mut() = now.into();
-    let (args, log) = (w.log("rev-args"), w.log("rev"));
-    let mut env = tag_env(&args, &log).to_vec();
-    env.push(("PRW_ZONE_OFFSET_MINUTES", "0"));
-    w.run(&env, "", words)
-}
-
-fn check(w: &World, now: &str) {
-    let run = prw(w, now, &["check", "--once"]);
-    assert_eq!(run.code, 0, "{}", run.err);
-}
 
 fn one_line(run: &Run) -> String {
     assert_eq!(run.code, 0, "{}", run.err);
@@ -213,7 +151,12 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
     };
     let (code, paused) = press(&server, with("review-pause", json!({})));
     assert_eq!((code, &paused["ok"]), (200, &json!(true)), "{paused}");
-    assert_eq!(card(&w, "orders#202")["background"]["phase"], "paused");
+    let paused = card(&w, "orders#202");
+    assert_eq!(
+        paused["background"]["phase"], "reviewing",
+        "a pause is a reviewing pass that is paused"
+    );
+    assert!(paused["background"]["paused"].is_string(), "{paused}");
     let (code, resumed) = press(&server, with("review-resume", json!({})));
     assert_eq!((code, &resumed["ok"]), (200, &json!(true)), "{resumed}");
     assert_eq!(card(&w, "orders#202")["background"]["phase"], "reviewing");
@@ -254,7 +197,7 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
         json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
     );
     assert_eq!(how["ok"], true, "{how}");
-    assert_eq!(card(&w, "orders#202")["background"]["phase"], "paused");
+    assert!(card(&w, "orders#202")["background"]["paused"].is_string());
     assert_eq!(card(&w, "orders#204")["background"]["phase"], "reviewing");
 
     // Stop from the page; the paused pass goes on first at the next free worker

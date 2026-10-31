@@ -104,5 +104,11 @@
  "sessions.rogue",
  "ui",
  "whatsNewSeen",
- "repos[].autoReview"
+ "repos[].autoReview",
+ "background.active",
+ "background.running",
+ "background.runs",
+ "background.atOnce",
+ "background.atOnceMost",
+ "myPrs[].fixPush.on"
 ]

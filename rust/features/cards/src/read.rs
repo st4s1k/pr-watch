@@ -10,6 +10,8 @@ pub const PR: &str = "pr";
 const ITEM: &str = "item";
 /// The note the passes' owner writes for a card (key: the PR).
 const REVIEW: &str = "reviewcard";
+/// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
+const OFFERED: &str = "review-offered";
 
 /// One item of a PR: a finding, a comment, a handed change or a failing check.
 pub struct Item {
@@ -52,6 +54,10 @@ pub struct Card {
     pub branch_deleted: bool,
     /// What its review says (Queued, Reviewing, Paused, not started), written by the passes' owner.
     pub review: serde_json::Value,
+    /// The head a review pass offered for your approval (Approve), until it is posted or the head changes.
+    pub offered: Option<String>,
+    /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
+    pub pushed: serde_json::Value,
 }
 
 impl Card {
@@ -133,6 +139,10 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             gone: keep::note_get(conn, "merged-gone", &kept_key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", &kept_key)?.is_some(),
             review: keep::note_get(conn, REVIEW, &kept_key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
+            offered: keep::note_get(conn, OFFERED, &kept_key)?,
+            pushed: keep::note_get(conn, "pushed", &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
         });

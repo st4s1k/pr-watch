@@ -160,7 +160,8 @@ pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Resu
             end.line = line;
         }
     }
-    put(ctx, &key, &end)
+    put(ctx, &key, &end)?;
+    crate::view::write(ctx, state_dir)
 }
 
 /// A posting for `key` is on its way.

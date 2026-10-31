@@ -22,6 +22,7 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     answer["watcher"] = watcher;
     let today = prw_reviews::started_today(conn, now).unwrap_or(0);
     answer["autoReview"] = headerview::auto_review(state_dir, today, minutes, timing.after_hours());
+    answer["background"] = prw_reviews::background(conn, state_dir);
     answer["autoRebase"] =
         json!({"on": settings::auto_rebase(state_dir), "running": [], "summary": null});
     if let Ok(records) = prw_errors::list(conn, false) {

@@ -48,6 +48,7 @@ pub fn run(
                 )));
             }
             let git = Git::find().map_err(usage)?;
+            let ids = staged_ids(ctx, key)?;
             let outcome = fold_and_push(&git, &staged, &branch).map_err(|why| {
                 log::action(&format!("{key}: push failed: {why}"));
                 usage(format!(
@@ -58,6 +59,7 @@ pub fn run(
                 let folder = Path::new(&staged.folder);
                 if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
                     lease::moved(ctx, key, &head)?;
+                    record(ctx, key, &head, &ids)?;
                 }
             }
             end(ctx, &repo, key, job, &outcome)?;
@@ -67,6 +69,21 @@ pub fn run(
     };
     let answer = done::apply(ctx, key, outcome.word(), job)?;
     Ok((outcome, answer))
+}
+
+/// The ids of the items the staged fixes are for.
+fn staged_ids(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {
+    Ok(items::list(ctx, key)?
+        .into_iter()
+        .filter(|row| row.state == "staged")
+        .map(|row| row.item)
+        .collect())
+}
+
+/// The push the card's Push step lists: the head it made and the items it fixed (the note `pushed`, key: the PR).
+fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Failure> {
+    let note = serde_json::json!({"sha": head, "ids": ids}).to_string();
+    keep::note_put(ctx.conn, "pushed", key, &note)
 }
 
 /// The staged fixes become the PR's commit, and go up with a lease on the head that was read.

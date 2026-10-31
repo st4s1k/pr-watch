@@ -205,6 +205,25 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         "{card}"
     );
     assert_eq!(held["until"], "2026-11-07T12:00:00Z");
+    // the page reads the same hold as usageWait, with the line a session of yours runs, and no place in the queue
+    let page = api(&server, "/api/status");
+    let waiting = page["repos"][0]["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|pr| pr["number"] == 202)
+        .unwrap()
+        .clone();
+    assert_eq!(
+        waiting["queued"]["usageWait"],
+        json!({"limit": "week budget", "until": "2026-11-07T12:00:00Z", "prompt": "Use the pr-review skill on orders PR 202"}),
+        "{waiting}"
+    );
+    assert_eq!(
+        waiting["queued"].get("place"),
+        None,
+        "a hold takes the place away"
+    );
     assert!(w.session("review-orders-202").is_none(), "nothing started");
     assert_eq!(
         api(&server, "/api/usage")["waits"],

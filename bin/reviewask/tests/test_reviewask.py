@@ -199,6 +199,44 @@ class AfterAPush(unittest.TestCase):
         self.assertEqual(asked(self.kit), ["lena", "lena"], "a PR seen again starts again")
 
 
+def thread(by, answered=True, pushed=HEAD, mine_too=True):
+    """A thread of the card (teamcomments.card()): its opener, whether it is settled, the push that carried its fix."""
+    return {"by": by, "answered": answered, "comments": [{"by": by}] + ([{"by": "me", "mine": True}] if mine_too else []),
+            "said": {"state": "fixed", "pushed": pushed} if pushed else None}
+
+
+class Commented(unittest.TestCase):
+    """A teammate who only commented is asked again once a push carried the fixes of all their comments."""
+
+    def again(self, *prs):
+        kit = Kit(answers={ASK: {}})
+        self.addCleanup(kit.close)
+        api.again(kit, kit.config(), REPO_ENTRY, list(prs))
+        return asked(kit)
+
+    def test_a_commenter_whose_every_comment_is_answered_and_fixed_by_this_push_is_found(self):
+        team = {"threads": [thread("lena"), thread("lena"), thread("ana", answered=False), thread("kai", pushed=OLD),
+                            thread("bob[bot]"), thread("me")]}
+        self.assertEqual(api.commenters(team, HEAD, "me"), ["lena"])
+        self.assertEqual(api.commenters(None, HEAD, "me"), [])
+
+    def test_one_comment_still_open_keeps_the_commenter_out(self):
+        team = {"threads": [thread("lena"), thread("lena", answered=False)]}
+        self.assertEqual(api.commenters(team, HEAD, "me"), [])
+
+    def test_a_commenter_is_requested_once_per_push(self):
+        pr = dict(mine(), commenters=["lena"])
+        self.assertEqual(self.again(pr, pr), ["lena"])
+
+    def test_one_already_requested_or_with_an_open_comment_or_a_draft_is_left_as_is(self):
+        self.assertEqual(self.again(dict(mine(), commenters=["lena"], requested=["lena"])), [])
+        self.assertEqual(self.again(dict(mine(waiting=["lena"]), commenters=["lena"])), [])
+        self.assertEqual(self.again(dict(mine(draft=True), commenters=["lena"])), [])
+
+    def test_one_who_lost_an_approval_too_is_asked_once(self):
+        self.assertEqual(self.again(dict(mine(reviews=[review("lena")]), commenters=["lena"])), ["lena"])
+
+
 class Reviewed(unittest.TestCase):
 
     def test_only_the_reviews_that_would_still_hold_at_an_earlier_head_are_compared(self):

@@ -2,7 +2,8 @@
 or change request on a PR of yours a push lost is asked to review again, once per push, once their comments on it
 are answered. Lost as Merge reads it (automerge's stands()): their review is of an earlier head that the head did
 not only rebase, or GitHub dismissed it at an earlier head. A push that only rebased (git range-diff "=") loses
-nothing, unless GitHub dismissed the approval. Never a draft, never a bot, never you. One GitHub refuses (no
+nothing, unless GitHub dismissed the approval. A teammate who only commented is asked too, once a push carried the
+fixes of all their comments and each has its reply (commenters.py). Never a draft, never a bot, never you. One GitHub refuses (no
 collaborator, an app GitHub knows as a person) counts as asked at that head and the others go on.
 
 A PR's facts, as the top hands them (bin/mergefacts.py asking()): number, head, draft, reviewedBy (reviewed():
@@ -16,7 +17,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
-from reviewask import record, request  # noqa: E402
+from reviewask import commenters, record, request  # noqa: E402
 
 STATES = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # a review a push can lose; DISMISSED: GitHub dropped it
 HOLDS = ("APPROVED", "CHANGES_REQUESTED")                # one that still holds at the commit it was given
@@ -55,12 +56,14 @@ def to_compare(pr):
 
 
 def due(pr, asked):
-    """The logins to ask now: lost, not asked at this head, none of their comments still open. None while the
-    comments read is older than the PR's last update (commentsBehind): theirs may not be in openFrom yet."""
+    """The logins to ask now: lost, or only commented with a push carrying their fixes; not asked at this head, not
+    requested, none of their comments still open. None while the comments read is older than the PR's last update
+    (commentsBehind): theirs may not be in openFrom yet."""
     if pr.get("commentsBehind"):
         return []
-    waiting = {login.lower() for login in pr.get("openFrom") or []}
-    return [login for login in lost(pr) if login not in asked and login.lower() not in waiting]
+    skip = {login.lower() for login in (pr.get("openFrom") or []) + (pr.get("requested") or [])}
+    return [login for login in sorted(set(lost(pr)) | set(pr.get("commenters") or []))
+            if login not in asked and login.lower() not in skip]
 
 
 def run(host, config, repo, prs):

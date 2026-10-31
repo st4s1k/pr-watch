@@ -90,6 +90,12 @@ def open_from(config, repo, pr):
                   - {None})
 
 
+def commenters(config, repo, pr):
+    """The teammates who only commented, to ask again (bin/reviewask/commenters.py)."""
+    return reviewask.commenters(teamcomments.card(config["state_dir"], repo["name"], pr["number"]), pr.get("head"),
+                                repo["me"])
+
+
 def comments_behind(config, repo, pr):
     """True when the teammates' comments were read before the PR's last update (a PR never read is left to the feature being off): a review that came in since may have
     comments not read yet, so openFrom cannot be trusted this check."""
@@ -99,14 +105,14 @@ def comments_behind(config, repo, pr):
 
 def asking(config, repo, pr):
     """Ask again's facts (bin/reviewask/): the card's, with sameAs over each reviewer's commit (a compare only when
-    one is of an earlier head), unsure (those the compare could not tell yet) and openFrom."""
+    one is of an earlier head), unsure (those the compare could not tell yet), openFrom and commenters."""
     if pr.get("draft") or not pr.get("head"):
         return dict(pr, sameAs=[], unsure=[], openFrom=[])   # Ask again passes it: nothing to compare
     commits = reviewask.to_compare(pr)
     same = same_as(config, repo, pr, commits) if commits else []
     unsure = automerge.not_compared(config["state_dir"], f"{repo['name']}#{pr['number']}", pr.get("head"), commits)
     return dict(pr, sameAs=same, unsure=unsure, openFrom=open_from(config, repo, pr),
-                commentsBehind=comments_behind(config, repo, pr))
+                commenters=commenters(config, repo, pr), commentsBehind=comments_behind(config, repo, pr))
 
 
 def read(config, repo, pr, sessions):

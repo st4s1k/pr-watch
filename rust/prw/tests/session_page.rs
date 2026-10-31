@@ -64,8 +64,6 @@ fn the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program() {
         (Some("orders"), Some(121))
     );
     assert_eq!(mine["rogue"], "");
-    let runs = server.get(&format!("/api/runs?repo=orders&pr=121&t={}", server.token));
-    assert_eq!(runs.json()["runs"][0]["id"], ID);
 
     // The terminal streams the host's screen at once; keys and the window's size reach the program.
     let open = json!({"repo": "orders", "pr": 121, "cols": 100, "rows": 30});

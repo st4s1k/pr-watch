@@ -1,6 +1,7 @@
 //! Sessions by job: the state table of a session (starting, working, waiting for an approval, idle, ended), its
 //! record in pr-watch.db and its launch.
 #![deny(clippy::wildcard_enum_match_arm)]
+pub mod did;
 pub mod end;
 pub mod event;
 pub mod launch;

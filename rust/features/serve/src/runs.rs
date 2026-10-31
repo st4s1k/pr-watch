@@ -1,0 +1,60 @@
+//! `GET /api/runs?repo=&pr=`: the passes of a PR, newest first, for the run picker of What it did; with `&at=` (a
+//! pass's end) the whole pass: its steps and every row it did.
+use std::collections::HashMap;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use prw_core::clock;
+use prw_reviews::runs;
+use serde_json::json;
+
+use crate::app::App;
+
+pub fn routes() -> Router<App> {
+    Router::new().route("/api/runs", get(answer))
+}
+
+fn failed(code: StatusCode, message: &str) -> Response {
+    (code, Json(json!({"ok": false, "message": message}))).into_response()
+}
+
+/// A repo's name is a folder's: no slash, and not "." or "..".
+fn is_name(text: &str) -> bool {
+    !text.starts_with('.')
+        && !text.is_empty()
+        && text
+            .chars()
+            .all(|one| one.is_alphanumeric() || "_.-".contains(one))
+}
+
+async fn answer(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
+    let get = |name: &str| ask.get(name).map_or("", String::as_str);
+    let Some(number) = get("pr")
+        .parse::<u64>()
+        .ok()
+        .filter(|_| is_name(get("repo")))
+    else {
+        return failed(StatusCode::BAD_REQUEST, "no such repo or PR");
+    };
+    let key = format!("{}#{number}", get("repo"));
+    let at = get("at");
+    if !at.is_empty() && (at.len() != 20 || clock::parse(at).is_none()) {
+        return failed(StatusCode::BAD_REQUEST, "no such time");
+    }
+    let read = app.shared.reader().and_then(|conn| {
+        if at.is_empty() {
+            runs::list(&conn, &key).map(|listed| Some(json!({"runs": listed})))
+        } else {
+            runs::one(&conn, &key, at).map(|run| run.map(|run| json!({"run": run})))
+        }
+        .map_err(|why| why.line)
+    });
+    match read {
+        Ok(Some(found)) => Json(found).into_response(),
+        Ok(None) => failed(StatusCode::NOT_FOUND, "no such run"),
+        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
+    }
+}

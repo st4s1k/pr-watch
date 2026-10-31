@@ -30,11 +30,11 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post
 - Review now and Go first (button) · `POST /api/action review-now` · rust-reviews · test: reviews_queue
 - Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue
-- End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: controls
+- End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: status_runs
 - Open terminal and Reopen terminal (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
 - Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page
 - Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls
-- What it did, the run picker (link) · `GET /api/runs` · rust-sessions · test: session_page
+- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs
 - Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve
 - page only: Copy as prompt, the folds, the sort.
 
@@ -63,7 +63,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira
 - Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
 - Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve
-- What it did, the run picker (link) · `GET /api/runs` · rust-sessions · test: session_page
+- What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs
 - page only: Copy as prompt, the folds, the fold of Ready.
 
 ### Merged (PRs and My PRs)
@@ -160,7 +160,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Resizing the terminal (read) · `POST /api/terminal/resize` · rust-sessions · test: session_page
 - Close (button) · `POST /api/terminal/close` · rust-sessions · test: session_page
 - Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page
-- End session (button) · `POST /api/action review-close` · rust-reviews · test: controls
+- End session (button) · `POST /api/action review-close` · rust-reviews · test: status_runs
 
 ### Menu-bar panel
 - Quit, Open the dashboard, Settings, Sessions, Logs, Errors (button) · the app and links, no request except the words of the cards above · rust-serve · test: serve
@@ -212,12 +212,14 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
 
 ## Missing
-- Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
-- PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw's runs are session records: no pass keeps its steps and rows (`steps`, `did`), and `at` is ignored · rust-sessions, rust-reviews
+- Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
 - Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
 - Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
 
 ## Built
+Built by part 6 (`prw/tests/status_runs.rs`, a line added to `reviews_private.rs`):
+- PRs, My PRs › What it did, the run picker: `GET /api/runs?repo=&pr=` lists the PR's passes newest first as `{runs: [{at, head, outcome, tone, findings, kind}]}` and `&at=` gives one as `{run: {title, steps, did, startedAt, endedAt, head, outcome, tone, findings, kind}}` (400 for a name that is not one or a time that is not one, 404 for no such run); a pass keeps its steps and rows (the tool calls of its session, a repeat merged, PR Watch's own words as bookkeeping) and is saved at its end, its stop or its release
+- PRs, My PRs: a running card carries its steps in `background.progress` {step, of, name, detail, waiting, actions, steps, did, changedAt}; a finished card whose session closed carries `past.reviewed` {steps, title, did, startedAt, endedAt, head}, left out when the pass was stopped (the card says it stopped early)
 Built by part 5 (`prw/tests/status_threads.rs`):
 - PRs › Approve again: `pr.approvalDropped` is the head at which a pass put its lock over your approval (a Full review), until GitHub counts an approval of yours again, a pass offers the approval (Approve) or your change request stands; the press (`POST /api/approve`) takes that head too, and refuses while a review runs on the PR or your change request stands
 - My PRs › Switch session, Stop telling, Tell again, Start a fix session, Give it to a session (thread-tell): `pr.thread.tell` {state (started, telling, stopped, off, none), name, session, ours, ticket, number, branch, ids, told {at, status}, also, menu} and `pr.thread.owners` {item id or check: sent, on it, approval, stuck, waits (with acts and ids on the first of a kind that asks something, comment on a teammate's comment)}; what a session heard of a PR is kept with its time (`toldat`)

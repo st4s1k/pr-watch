@@ -155,10 +155,14 @@ fn prw_serve_serves_the_page() {
         again.child.wait().unwrap().success(),
         "prw quit ends prw serve"
     );
-    let third = Server::start(&s, &[]);
-    assert_eq!(third.line, line);
-
     // A port still taken after the wait stops serve with one line naming the port.
+    // (something else holds the port while no prw serve runs)
+    let port = line
+        .split(':')
+        .nth(2)
+        .and_then(|rest| rest.split('/').next())
+        .unwrap();
+    let holder = std::net::TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
     let mut taken = s.command(Path::new(PRW));
     let run = taken
         .env("PRW_PORT_WAIT_SECS", "1")
@@ -166,10 +170,11 @@ fn prw_serve_serves_the_page() {
         .output()
         .expect("runs");
     let said = String::from_utf8_lossy(&run.stderr);
-    assert!(
-        !run.status.success() && said.contains(&third.port.to_string()),
-        "{said}"
-    );
+    assert!(!run.status.success() && said.contains(port), "{said}");
+    drop(holder);
+
+    let third = Server::start(&s, &[]);
+    assert_eq!(third.line, line);
 
     // The stream: one small event per change another process makes.
     let event = event_after(&third, || {

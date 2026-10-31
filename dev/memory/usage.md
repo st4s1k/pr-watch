@@ -14,6 +14,7 @@ had broken the gate from a note's old 0; they hadn't. Leave the gate as the main
 the week runs low.
 - Say every usage number in %, never bare "points" or "3 ahead". The maintainer 2026-10-05: "6 ahead is unclear in
   what units, let it say 6% if it is percent ... I hoped we operate with the same units of measure".
+- The plan has no 5-hour limit since 2026-11-01 (the maintainer: "there.s no more 5h session for my sub"; the plans page: Ultra, no 5-hour limit, 10x Pro a week, $200 a month in API credits). Only the week limits work.
 - Report the week only, never the 5-hour window. The maintainer 2026-10-04: "I don't even care about session limits
   anymore, they never get used up, weekly is too low". `run-queue.sh progress` prints only the week.
 - The maintainer's reserve: a share of the week kept for their own work, counted per work day left before the weekly

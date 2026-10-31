@@ -58,7 +58,14 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         for session in hearers(ctx, &key, &picture) {
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
             let text = message::work(ctx, &key, &picture, &open, folder);
-            let told = tell::once(ctx.conn, state_dir, &session, &key, &open.ids(), &text);
+            let told = tell::once(
+                ctx.conn,
+                (state_dir, ctx.now),
+                &session,
+                &key,
+                &open.ids(),
+                &text,
+            );
             if let Err(why) = told {
                 log::action(&format!("{key}: {} was not told: {why}", session.id));
             }
@@ -110,8 +117,7 @@ pub fn start(
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => {
-            keep::note_put(ctx.conn, "told", &format!("{id}/{key}"), &open.ids())
-                .map_err(|why| why.line)?;
+            tell::heard(ctx.conn, (&id, key), &open.ids(), ctx.now).map_err(|why| why.line)?;
             Ok(format!("the fix session {id} started"))
         }
         Started::Has(id) => Ok(format!("{id} holds it already")),
@@ -138,7 +144,15 @@ fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         };
         let text = message::merged(&kept.key, &picture);
-        tell::once(ctx.conn, state_dir, &session, &kept.key, &open.ids(), &text).map_err(usage)?;
+        tell::once(
+            ctx.conn,
+            (state_dir, ctx.now),
+            &session,
+            &kept.key,
+            &open.ids(),
+            &text,
+        )
+        .map_err(usage)?;
     }
     Ok(())
 }

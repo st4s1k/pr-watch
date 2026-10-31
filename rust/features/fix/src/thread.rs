@@ -1,0 +1,191 @@
+//! The session lines of a PR of yours, as the card reads them: `thread.tell` (the session PR Watch tells about the PR and
+//! how it stands) and `thread.owners` (who is on each open item, and since when). Both come from what the sessions and
+//! the notes of `tell` keep; nothing is guessed. A card whose items nobody has heard says "waits".
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use prw_core::clock::stamp;
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_sessions::record::{self, Record};
+use serde_json::{json, Value};
+
+use crate::autofix;
+use crate::message::OPEN;
+use crate::tell::{self, TOLD, TOLD_AT};
+
+/// Seconds a session has to answer what it was told before the card calls it stuck.
+const ANSWER: i64 = 20 * 60;
+/// The kinds of session that are yours to give a PR to.
+const YOURS: [&str; 3] = ["plan", "build", "mine"];
+
+/// One open thing of the card: its id and whether it is a teammate's comment.
+struct Open {
+    id: String,
+    comment: bool,
+}
+
+/// The card's open work: the findings the fix session still answers, then the teammates' comments.
+fn open_work(card: &Value) -> Vec<Open> {
+    let findings = card["review"]["findings"].as_array().into_iter().flatten();
+    let threads = card["fromReviewers"]["threads"]
+        .as_array()
+        .into_iter()
+        .flatten();
+    let work = |list: Vec<&Value>, comment: bool| {
+        list.into_iter()
+            .filter_map(|one| one["id"].as_str())
+            .map(|id| Open {
+                id: id.into(),
+                comment,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut open = work(
+        findings
+            .filter(|one| OPEN.contains(&one["state"].as_str().unwrap_or_default()))
+            .collect(),
+        false,
+    );
+    open.extend(work(threads.collect(), true));
+    open
+}
+
+/// The session the card tells about: the ticket's own, else the one that holds the PR.
+struct Told<'a> {
+    session: &'a Record,
+    heard: Vec<String>,
+    at: Option<i64>,
+    stopped: bool,
+}
+
+fn told<'a>(conn: &Connection, key: &str, session: &'a Record) -> Told<'a> {
+    let note = format!("{}/{key}", session.id);
+    let get = |kind: &str| keep::note_get(conn, kind, &note).ok().flatten();
+    Told {
+        session,
+        heard: get(TOLD)
+            .map(|ids| {
+                ids.split(',')
+                    .filter(|id| !id.is_empty())
+                    .map(String::from)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        at: get(TOLD_AT).and_then(|at| at.parse().ok()),
+        stopped: tell::stopped(conn, key, &session.id),
+    }
+}
+
+/// How the session stands on one open thing.
+fn owner(conn: &Connection, key: &str, now: i64, told: Option<&Told>, one: &Open) -> Value {
+    let waits = json!({"kind": "waits"});
+    let Some(told) = told.filter(|told| !told.stopped) else {
+        return waits;
+    };
+    let who = &told.session.id;
+    let read = keep::note_get(conn, "read", &format!("{key}/{}", one.id))
+        .ok()
+        .flatten()
+        .and_then(|at| at.parse::<i64>().ok());
+    let waiting = told.session.event == "approval";
+    let mut owner = match (read, told.at.filter(|_| told.heard.contains(&one.id))) {
+        (Some(since), _) if waiting => {
+            json!({"kind": "approval", "who": who, "since": stamp(since)})
+        }
+        (Some(since), _) => json!({"kind": "on it", "who": who, "since": stamp(since)}),
+        (None, Some(at)) if waiting => json!({"kind": "approval", "who": who, "since": stamp(at)}),
+        (None, Some(at)) if now - at > ANSWER => {
+            json!({"kind": "stuck", "who": who, "since": stamp(at)})
+        }
+        (None, Some(at)) => json!({"kind": "sent", "who": who, "at": stamp(at)}),
+        (None, None) => waits,
+    };
+    if one.comment {
+        owner["comment"] = json!(true);
+    }
+    owner
+}
+
+/// The first item of a kind that asks something carries its move and the ids it covers (the page draws it there).
+fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
+    for kind in ["approval", "stuck"] {
+        let ids: Vec<&str> = order
+            .iter()
+            .map(|one| one.id.as_str())
+            .filter(|id| owners[*id]["kind"] == kind)
+            .collect();
+        if let Some(first) = ids.first() {
+            if let Some(owner) = owners.get_mut(*first) {
+                owner["acts"] = json!(kind);
+                owner["ids"] = json!(ids);
+            }
+        }
+    }
+}
+
+/// The sessions of yours the PR can go to instead of the one told: those of this repo, not the one told.
+fn menu(live: &[Record], repo: &str, told: Option<&Record>) -> Vec<Value> {
+    live.iter()
+        .filter(|one| YOURS.contains(&one.kind.as_str()) && Some(&one.id) != told.map(|t| &t.id))
+        .filter(|one| {
+            one.pr.starts_with(&format!("{repo}#")) || one.id.ends_with(&format!("-{repo}"))
+        })
+        .map(|one| json!({"session": one.id, "name": one.id}))
+        .collect()
+}
+
+/// `thread` of one card of yours.
+fn thread(
+    conn: &Connection,
+    state_dir: &Path,
+    now: i64,
+    live: &[Record],
+    card: &Value,
+) -> Result<Value, String> {
+    let repo = card["repo"].as_str().unwrap_or_default();
+    let key = format!("{repo}#{}", card["number"]);
+    let ticket = card["ticket"].as_str().unwrap_or_default();
+    let session = tell::yours(conn, &key, ticket);
+    let told = session.as_ref().map(|one| told(conn, &key, one));
+    let auto = autofix::on(conn, state_dir, &key).map_err(|why| why.line)?;
+    let state = match (&told, auto) {
+        (None, true) => "none",
+        (None, false) | (Some(_), false) => "off",
+        (Some(told), true) if told.stopped => "stopped",
+        (Some(told), true) if told.session.kind == "fix" => "started",
+        (Some(_), true) => "telling",
+    };
+    let work = open_work(card);
+    let mut owners: BTreeMap<String, Value> = work
+        .iter()
+        .map(|one| (one.id.clone(), owner(conn, &key, now, told.as_ref(), one)))
+        .collect();
+    moves(&mut owners, &work);
+    let said = told.as_ref().map(|told| {
+        let held = told.session.event == "approval";
+        json!({"at": told.at.map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
+    });
+    let tell = json!({
+        "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
+        "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
+        "branch": card["branch"], "ids": told.as_ref().map(|told| &told.heard),
+        "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
+        "menu": menu(live, repo, session.as_ref()),
+    });
+    Ok(json!({"owners": owners, "tell": tell}))
+}
+
+/// Puts `thread` on every card of yours in the status.
+pub fn on_cards(
+    conn: &Connection,
+    state_dir: &Path,
+    now: i64,
+    status: &mut Value,
+) -> Result<(), String> {
+    let live = record::live(conn)?;
+    for card in status["myPrs"].as_array_mut().into_iter().flatten() {
+        card["thread"] = thread(conn, state_dir, now, &live, card)?;
+    }
+    Ok(())
+}

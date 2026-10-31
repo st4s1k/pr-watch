@@ -108,7 +108,10 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
 fn to_review(card: &Card, host: &str, repo: &str) -> Value {
     let mut card_json = facts(card, host, repo);
     let turn = turn::of(card);
-    let extra = json!({"turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null, "level": null});
+    let dropped = card.dropped.as_ref().filter(|head| {
+        **head == card.pic.head && !card.pic.approved_by_me() && !card.pic.asks_changes_by_me()
+    });
+    let extra = json!({"turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null, "level": null, "approvalDropped": dropped});
     card_json
         .as_object_mut()
         .into_iter()

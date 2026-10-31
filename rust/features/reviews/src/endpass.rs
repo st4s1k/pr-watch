@@ -246,6 +246,9 @@ fn verdict(
     };
     github::review(repo, number, event, head, body, &[])?;
     let offer = (end.verdict == "comment" && !level.comments_only()).then_some(head);
+    if offer.is_some() || event == "APPROVE" {
+        claim::drop_approval(ctx.conn, key, None).map_err(|why| why.line)?;
+    }
     claim::offer(ctx.conn, key, offer).map_err(|why| why.line)
 }
 

@@ -7,7 +7,7 @@ use prw_pr::items;
 use prw_pr::picture::{Picture, Thread};
 
 /// The states of an item that still wait for the fix session.
-const OPEN: [&str; 4] = ["open", "asked", "debating", "agreed"];
+pub(crate) const OPEN: [&str; 4] = ["open", "asked", "debating", "agreed"];
 
 /// The work of a PR that is not done: items by id and kind, and the open comments of teammates.
 pub struct Open {

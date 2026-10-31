@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Approve again and a card's session lines, in prw
+
+- **Added** Nothing changes for you yet. The new app `prw` now sends what Approve again and the session lines of a card of yours read.
+- **Added** A review that took your approval offers it back. The card says the approval was dropped and shows Approve again. It stays until GitHub counts an approval of yours again, a review offers Approve, or your change request stands.
+- **Changed** Approve now waits while a review runs on the PR, and while your own change request stands. Approving over either would lift it.
+- **Added** A card of yours names the session PR Watch tells about it, and what each open finding or comment is doing. An item is sent, on it, waiting at a prompt, stuck after 20 minutes, or waiting for a session. You can switch, stop, tell again or give the PR to a session of yours.
+
 ### The Sessions sheet, a card's session lines and Open in my session, in prw
 
 - **Added** Nothing changes for you yet. The new app `prw` now sends what the Sessions sheet, a card's session line and Open in my session read.

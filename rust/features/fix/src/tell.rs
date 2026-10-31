@@ -37,7 +37,25 @@ pub fn stop(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failu
 /// Tell again: the open work goes to the session at the next check, as if it had heard none of it.
 pub fn again(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failure> {
     keep::note_del(conn, STOPPED, key)?;
-    keep::note_del(conn, "told", &format!("{session}/{key}"))
+    let note = format!("{session}/{key}");
+    keep::note_del(conn, "told", &note)?;
+    keep::note_del(conn, TOLD_AT, &note)
+}
+
+/// The notes of what a session heard of a PR (key: `<session>/<pr>`): the ids of the work, and when.
+pub const TOLD: &str = "told";
+pub const TOLD_AT: &str = "toldat";
+
+/// The session heard the work `ids` of the PR just now.
+pub fn heard(
+    conn: &mut Connection,
+    (session, key): (&str, &str),
+    ids: &str,
+    now: i64,
+) -> Result<(), Failure> {
+    let note = format!("{session}/{key}");
+    keep::note_put(conn, TOLD, &note, ids)?;
+    keep::note_put(conn, TOLD_AT, &note, &now.to_string())
 }
 
 /// Whether you stopped telling this session the PR's work.
@@ -53,7 +71,7 @@ pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String
 /// Tell the session `text` about `heard` (the ids of the work in it) unless it heard just that already. Ok(true): sent.
 pub fn once(
     conn: &mut Connection,
-    state_dir: &Path,
+    (state_dir, now): (&Path, i64),
     session: &Record,
     key: &str,
     heard: &str,
@@ -63,11 +81,11 @@ pub fn once(
         return Ok(false);
     }
     let note = format!("{}/{key}", session.id);
-    let known = keep::note_get(conn, "told", &note).map_err(|why| why.line)?;
+    let known = keep::note_get(conn, TOLD, &note).map_err(|why| why.line)?;
     if known.as_deref() == Some(heard) {
         return Ok(false);
     }
     send(state_dir, session, text)?;
-    keep::note_put(conn, "told", &note, heard).map_err(|why| why.line)?;
+    self::heard(conn, (&session.id, key), heard, now).map_err(|why| why.line)?;
     Ok(true)
 }

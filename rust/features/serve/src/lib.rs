@@ -6,6 +6,7 @@ mod app;
 mod cards;
 mod chatroutes;
 mod files;
+mod firstrun;
 mod fixpress;
 mod guard;
 mod installpress;

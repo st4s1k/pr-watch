@@ -1,0 +1,13 @@
+{% if change %}
+<form class="changebox" hx-post="/setup/signed?t={{ token }}" hx-target="#screen">
+  <label>GitHub host<input type="text" name="host" value="{{ host }}" autocomplete="off"></label>
+  <label>Your login<input type="text" name="login" value="{{ login }}" autocomplete="off"></label>
+  <span class="meta">gh is logged in as {{ login }}</span>
+  {% if refused %}<span class="err">{{ refused }}</span>{% endif %}
+  <button class="primary" type="submit">Use</button>
+</form>
+{% else %}
+<span class="icon green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg></span>
+<span>Signed in to GitHub as <b>{{ login }}</b> <span class="meta">on {{ host }}</span></span>
+<button type="button" class="linkbtn" hx-get="/setup/change?t={{ token }}" hx-vals='{"host": "{{ host }}"}' hx-target="#signed">Change</button>
+{% endif %}

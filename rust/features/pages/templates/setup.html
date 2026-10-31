@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Set up {{ title }}{% endblock %}
+{% block head %}<style>{% include "setup.css" %}</style>{% endblock %}
+{% block body %}
+<div class="wrap" id="page" data-rerun="{{ "1" if rerun else "0" }}" data-token="{{ token }}">
+  <header>
+    <h1>Set up {{ title }}</h1>
+    <span class="spacer"></span>
+    {% if rerun %}<a class="cancel" id="cancel" href="/?t={{ token }}" title="Back to the dashboard, without saving"><span aria-hidden="true">✕</span> Cancel</a>{% endif %}
+  </header>
+  <div id="screen">{% include screen %}</div>
+</div>
+<dialog id="leave">
+  <h2>Leave without saving?</h2>
+  <p class="meta">You changed the repos or the switch, and nothing is saved yet.</p>
+  <div class="nav"><button id="leave-stay">Keep editing</button><button class="primary" id="leave-go">Leave</button></div>
+</dialog>
+<script src="/setup/page.js?t={{ token }}"></script>
+{% endblock %}

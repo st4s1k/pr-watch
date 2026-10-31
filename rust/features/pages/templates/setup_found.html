@@ -1,0 +1,1 @@
+{% if error %}<div class="err none">{{ error }}</div>{% endif %}{% for group in groups %}<div class="owner">{{ group.owner }}</div>{% with rows = group.rows %}{% include "setup_picks.html" %}{% endwith %}{% endfor %}

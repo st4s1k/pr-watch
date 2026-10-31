@@ -20,14 +20,18 @@
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
-  let tickets = null, groupsAt = 0, groupsFor = "", reading = false, missed = {}, hurried = "";   // My PRs' groups: the read, when, for which keys; reads in a row without a story; the jump read at once
+  // My PRs' groups: the read, when, for which keys; reads in a row without a story; the jump read at once
+  let tickets = null, groupsAt = 0, groupsFor = "", reading = false, missed = {}, hurried = "";
   let groupKeys = [];
   let shown = "";                                      // what the box holds: "note" or "card"
-  let wanted = null;                                    // the key whose map the address asks for, until it is opened
-  let landing = null, lit = null;                       // the key a jump asks to land on, until it is shown; {key, until}: the one lit now
+  // the key whose map the address asks for, until it is opened
+  let wanted = null;
+  // the key a jump asks to land on, until it is shown; {key, until}: the one lit now
+  let landing = null, lit = null;
 
   const load = () => later("mytickets");
-  const fresh = what => {                               // the box holds one kind of draw (Preact's card, or a note by hand): a change of kind, or a draw that threw, gets a new box
+  // the box holds one kind of draw (Preact's card, or a note by hand): a change of kind, or a draw that threw, gets a new box
+  const fresh = what => {
     if (shown === what) return;
     const next = Object.assign(document.createElement("div"), {className: "ticketsbox"});
     box.replaceWith(next); box = next; shown = what;
@@ -41,28 +45,34 @@ const ticketTab = (() => {
       return;
     }
     const target = wanted || landing, holder = target && cardOf(target);
-    if (holder) ticketSide.pick(target, target !== holder && target === wanted);   // the target is picked; a subtask's Stages opens from the side column
+    // the target is picked; a subtask's Stages opens from the side column
+    if (holder) ticketSide.pick(target, target !== holder && target === wanted);
     fresh("card");
     try {
       myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
         onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
-    } catch (e) { shown = ""; throw e; }                // half a card may be in the box: the next draw starts a new one
+    // half a card may be in the box: the next draw starts a new one
+    } catch (e) { shown = ""; throw e; }
     const link = wanted && box.querySelector(`[data-map="${stateMap.ticketKey(wanted)}"]`);
-    wanted = null;                                      // one draw for it, found or not: a closed subtask with no map is not opened again
+    // one draw for it, found or not: a closed subtask with no map is not opened again
+    wanted = null;
     if (link) link.click();
     if (landing) land(holder);
   }
-  function land(holder) {                               // a jump from My PRs: the card in the middle, lit a moment; a key not here lights nothing
+  // a jump from My PRs: the card in the middle, lit a moment; a key not here lights nothing
+  function land(holder) {
     landing = null;
     const row = holder && box.querySelector(`.tkrow[data-key="${holder}"]`);
     if (!row) return;
-    scrollHold.moved();                                 // a scroll on purpose inside a redraw: the hold leaves it
+    // a scroll on purpose inside a redraw: the hold leaves it
+    scrollHold.moved();
     row.scrollIntoView({block: "center"});
     lit = {key: holder, until: Date.now() + cardFocus.LIT_MS};
     setTimeout(draw, cardFocus.LIT_MS + 50); draw();
   }
 
-  const cardOf = key => {                               // the key of the row whose card holds `key`: its own, or its story's
+  // the key of the row whose card holds `key`: its own, or its story's
+  const cardOf = key => {
     for (const group of answer.groups) for (const r of group.rows) if (r.key === key || (r.subtasks || []).some(s => s.key === key)) return r.key;
     return null;
   };

@@ -1,0 +1,14 @@
+<main class="card" id="screen-failed">
+  <div class="bigdone"><div class="icon red"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg></div>
+    <div class="what">{{ title }}</div></div>
+  <ul class="steps">{% for line in done %}<li><span class="icon green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg></span><span>{{ line }}</span></li>
+  {% endfor %}{% for line in problems %}<li><span class="icon red"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l8 8M12 4l-8 8"/></svg></span><span class="err">{{ line }}</span></li>
+  {% endfor %}</ul>
+  <form id="first-run" class="nav" hx-post="/setup/back?t={{ token }}" hx-target="#screen">
+    <input type="hidden" name="host" value="{{ host }}">
+    {% for repo in repos %}<input type="hidden" name="repo" value="{{ repo }}">{% endfor %}
+    {% if review %}<input type="hidden" name="review" value="on">{% endif %}
+    {% if preset %}<input type="hidden" name="preset" value="{{ preset }}">{% endif %}
+    <button type="submit">Back</button>
+  </form>
+</main>

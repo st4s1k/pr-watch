@@ -1863,6 +1863,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-firstrun"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-install",
+ "prw-settings",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-fix"
 version = "0.1.0"
 dependencies = [
@@ -1975,8 +1985,11 @@ dependencies = [
  "minijinja-autoreload",
  "minijinja-embed",
  "prw-core",
+ "prw-firstrun",
+ "prw-install",
  "serde",
  "serde_json",
+ "tokio",
  "tower-livereload",
 ]
 

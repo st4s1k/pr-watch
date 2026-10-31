@@ -12,8 +12,9 @@ use crate::app::App;
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// Never from the phone: the setup, the update, Undo, the terminal, the gallery and a merged branch's deletion. A Settings save of a risky key is
 /// in rust-settings (it checks `RISKY` there).
-const LOCAL_ONLY: [&str; 9] = [
+const LOCAL_ONLY: [&str; 10] = [
     "/setup",
+    "/setup/",
     "/api/setup/",
     "/api/update",
     "/api/terminal/",

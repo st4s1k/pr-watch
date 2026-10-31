@@ -6167,3 +6167,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   built in the Rust read, and /progress follows it when it becomes a Rust command. Why: of the 23 lines /progress
   printed, 19 waited for the switch, not for the maintainer; quiz "Yes, only under Parked" (tools item
   needs-answer-only-yours).
+- **The first run is parts under /setup; screen 1 stays screen 1 until Continue (2026-10-31).** Every screen is the
+  path `/setup` or a part htmx swaps in under `/setup/…` (local only, never the phone). Screen 1 polls itself while
+  something blocks and keeps showing, with Continue on, once the last blocker is fixed. Start watching on a run again
+  keeps every other key of config.json and only sets the host, the login, the ticked repos and Automatic review; a first
+  run writes config.json.bak as a copy of the first version. Why: the item rust-install, part 3.

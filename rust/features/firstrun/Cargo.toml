@@ -1,0 +1,13 @@
+[package]
+name = "prw-firstrun"
+description = "The first run: what blocks, the device-code sign-in, the repos you work in, and Start watching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-install.workspace = true
+prw-settings.workspace = true
+serde_json.workspace = true

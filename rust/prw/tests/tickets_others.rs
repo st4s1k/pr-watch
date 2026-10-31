@@ -60,7 +60,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
         &json!({"key": "API-5121", "id": "q1", "text": "No, it is not nullable", "link": LINK}),
     );
     assert_eq!(sent_ok["ok"], true, "{sent_ok}");
-    assert!(common::wait(|| typed().contains("answered question")));
+    assert!(common::wait(|| typed().contains("prw decided API-5121 q1")));
     let told = typed();
     assert!(
         told.contains("No, it is not nullable") && told.contains(LINK),

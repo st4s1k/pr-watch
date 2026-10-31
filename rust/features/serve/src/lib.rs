@@ -13,6 +13,7 @@ mod installpress;
 mod instructroutes;
 mod logacts;
 mod mergepress;
+mod once;
 mod page;
 mod phone;
 mod quit;
@@ -46,6 +47,10 @@ pub use quit::{get, press, url};
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
 pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {
     let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
+    let _lock = match once::take(state_dir)? {
+        Ok(lock) => lock,
+        Err(said) => return Ok(said.into()),
+    };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()

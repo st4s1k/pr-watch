@@ -50,7 +50,7 @@ test('a simple item\'s JSON holds only its needed fields and the queued time, in
 test('a fault is one plain line naming the key or the value', () => {
   const faults = [
     [{ kind: 'kind' }, 'tools/a-b.json: kind "kind" is not one of bug, behaviour, feature, docs, polish'],
-    [{ size: 'XL' }, 'size "XL"'], [{ pinned: false }, 'pinned false'], [{ foo: 1 }, 'tools/a-b.json: unknown key "foo"'],
+    [{ size: 'XXL' }, 'size "XXL"'], [{ pinned: false }, 'pinned false'], [{ foo: 1 }, 'tools/a-b.json: unknown key "foo"'],
     [{ id: 'a' }, 'tools/a-b.json: id "a" is not its file name "a-b"'],
     [{ lane: 'app' }, 'tools/a-b.json: lane "app" but its folder is tools'],
     [{ title: undefined }, 'tools/a-b.json: no title'], [{ title: 'two\nlines' }, 'title'], [{ content: [] }, 'content'],
@@ -217,7 +217,7 @@ test('conversion: a bad tag is refused naming the value; no title is refused', (
   const kind = fromText('a', 'tools', '**T** *(S · kind)* x\n', TITLES)
   assert.ok(isRefused(kind) && kind.refused.includes('kind "kind"'), JSON.stringify(kind))
   const size = fromText('a', 'tools', '**T** *(XL · bug)* x\n', TITLES)
-  assert.ok(isRefused(size) && size.refused.includes('size "XL"'), JSON.stringify(size))
+  assert.ok(!isRefused(size) && size.item.size === 'XL', JSON.stringify(size))
   assert.ok(isRefused(fromText('a', 'tools', 'No bold *(S · bug)*\n', TITLES)))
   assert.ok(isRefused(fromText('A bad id', 'tools', '**T** *(S · bug)*\n', TITLES)))
 })
@@ -229,7 +229,7 @@ test('conversion: a tag later in the text is read and taken out of the .md; no t
     const none = fromText('a', lane, '**A title.** Words.\n', TITLES)
     assert.deepEqual([none.item.size, none.item.kind, none.md, none.notes], ['S', kind, 'Words.\n', [`a: no tag, made S · ${kind}`]], lane)
   }
-  assert.ok(isRefused(fromText('a', 'tools', '**T** x *(XL · bug)*\n', TITLES)))
+  assert.ok(!isRefused(fromText('a', 'tools', '**T** x *(XL · bug)*\n', TITLES)))
   assert.ok(isRefused(fromText('a', 'tools', '*(S · bug)* no title\n', TITLES)))
 })
 
@@ -378,12 +378,12 @@ test('convertAll: queued, parked (a cut too) and done .item files become pairs, 
   assert.deepEqual([all.refused, all.orphans, all.items.length], [[], [], 8])
 })
 
-test('convertAll: one bad file (XL size) writes no pair and leaves every .item', (t) => {
-  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': '**Big.** *(XL · bug)* Words.\n' })
+test('convertAll: one bad file (unknown kind) writes no pair and leaves every .item', (t) => {
+  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': '**Big.** *(S · weird)* Words.\n' })
   const got = convertAll(root)
   assert.equal(got.count, undefined)
   assert.equal(got.faults.length, 1)
-  assert.ok(got.faults[0].includes('size "XL"'), got.faults[0])
+  assert.ok(got.faults[0].includes('kind "weird"'), got.faults[0])
   const files = readdirSync(root, { recursive: true }).filter((n) => statSync(join(root, n)).isFile())
   assert.deepEqual(files.filter((n) => !n.endsWith('.item')), [])
   assert.equal(files.length, 9)

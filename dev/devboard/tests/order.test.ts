@@ -35,7 +35,7 @@ test('an empty size passes its turn to the next', () => {
 
 test("XL takes L's turn", () => {
   const blocks = [item(1, 'XL1', 'XL · feature'), item(2, 'S1', 'S · feature'), item(3, 'L1', 'L · feature'), item(4, 'M1', 'M · feature')]
-  expect(titles(blocks, 4)).toEqual(['M1', 'XL1', 'S1', 'L1'])
+  expect(titles(blocks, 4)).toEqual(['M1', 'L1', 'S1', 'XL1'])
 })
 
 test('in a size the kind decides, then the oldest Queued, the move-outs last', () => {

@@ -8,7 +8,7 @@
 // just move it there, so that if it stays too long our priority algo saves it from starvation"); the rest by turns over
 // size (the maintainer, 2026-10-21: "I want a weighted round robin on the queues, to avoid item starvation"): S S S M M
 // L, round and round, from the lane's saved turn; a size with no item passes its turn to the next (S, M, L, S); XL takes
-// L's turn. In a size: bug, behaviour, feature, docs, polish, then the oldest Queued first, the move-outs last. An item
+// L's turn, after the L's (the maintainer, 2026-10-31: "allow xl"). In a size: bug, behaviour, feature, docs, polish, then the oldest Queued first, the move-outs last. An item
 // whose "Queued: YYYY-MM-DD HH:MM" line is over 3 days old goes right after the pinned ones, oldest first, whatever its
 // size (a Placed last one too). An item is its lines (`blocks[i]`); the answer is the indexes in the new order.
 import { TAG } from './items.ts'
@@ -117,7 +117,7 @@ export function laid(blocks: string[][], idx: number[], turn: number, now: Date)
   const text = (i: number) => blocks[i]!.join('\n')
   const stamp = (i: number) => queued(text(i)) ?? -Infinity      // an item with no stamp is older than any with one
   const jumped = idx.filter((i) => overdue(text(i), now)).sort((a, b) => stamp(a) - stamp(b) || a - b)
-  const key = (i: number) => { const [move, kind] = rank(text(i))!; return [Number(move), kind] }
+  const key = (i: number) => { const [move, kind] = rank(text(i))!; return [Number(TAG.exec(text(i))![1] === 'XL'), Number(move), kind] }   // an XL after the L's
   const sizes: Record<string, number[]> = {}
   for (const s of 'SML') {
     sizes[s] = idx.filter((i) => !jumped.includes(i) && bucket(text(i)) === s)

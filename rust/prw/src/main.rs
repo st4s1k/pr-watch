@@ -7,6 +7,7 @@ mod errorwords;
 mod fixwords;
 mod flowwords;
 mod follow;
+mod help;
 mod installwords;
 mod mergewords;
 mod passwords;
@@ -26,10 +27,6 @@ use std::process::ExitCode;
 use prw_core::table::Registry;
 use prw_core::wire::{finish, split_command, usage, Args, Reply};
 use prw_core::{daily, home, log};
-
-const WORDS: &str =
-    "version, db, paths, tables, state, check, logs rotate, logs open, events, report, errors, errors-ack, health, daily, serve, quit, status, run, shutdown, power-on, reopen, cards, libfile, host, attach, send, \
-     screen, sessions, sessions start, sessions <chat>, chat, ticket-draft, read, sessions tell, event, session-start, guard words, mac-waits, checkout, fixes-staged, reply, switch, conflicts-solved, conflicts-call, open, ack, not-mine, comment, change, change-done, claim, unclaim, now, net-failed, post-replies, review-now, review-mine, review-stop, queue-order, review, wait, unwait, check-staged, check-call, jira, tickets, step, ask, unask, question, decided, repo, ticket-needed, claim-ticket, unclaim-ticket, auto-review-on|off, auto-rebase-on|off, auto-fix-on|off, auto-push-on|off, auto-merge-on|off, mine-review-on|off, ticket-plan|build|full-on|off, notify-on|off, notify-test, auto-review-hours, switches, config, rules, read refs, install, uninstall, setup, update";
 
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args_os()
@@ -64,6 +61,9 @@ fn run(raw: &[String]) -> Reply {
     let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
     log::init(&state_dir);
     let words = args.words();
+    if args.has("--help") {
+        return help::answer(&words);
+    }
     match words.as_slice() {
         ["version"] => Ok(words::version(&args)),
         ["db"] => words::db(&state_dir, &args),
@@ -144,6 +144,7 @@ fn run(raw: &[String]) -> Reply {
             fixwords::run(&state_dir, &registry(), &args, word, rest)
         }
         ["update", rest @ ..] => updatewords::run(&state_dir, &args, rest),
+        ["writing", "check", paths @ ..] => prw_writing::run(paths),
         ["install"] => installwords::install(&state_dir, &args),
         ["uninstall"] => installwords::uninstall(&state_dir, &args),
         ["setup"] => installwords::setup(&state_dir),
@@ -153,9 +154,6 @@ fn run(raw: &[String]) -> Reply {
         }
         ["jira", rest @ ..] => prw_jira::run(&state_dir, &args, rest),
         ["mac-waits"] => prw_guard::mac_waits(&state_dir, &args),
-        _ => Err(usage(format!(
-            "{} is not a word of prw: {WORDS}",
-            words.join(" ")
-        ))),
+        _ => Err(usage(help::unknown(&words))),
     }
 }

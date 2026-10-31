@@ -32,6 +32,7 @@ prw-settings.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
 prw-updates.workspace = true
+prw-writing.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

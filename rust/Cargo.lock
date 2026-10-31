@@ -1772,6 +1772,7 @@ dependencies = [
  "prw-settings",
  "prw-tickets",
  "prw-updates",
+ "prw-writing",
  "rusqlite",
  "serde_json",
  "sha2",
@@ -2144,6 +2145,13 @@ dependencies = [
  "prw-core",
  "prw-errors",
  "serde_json",
+]
+
+[[package]]
+name = "prw-writing"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
 ]
 
 [[package]]

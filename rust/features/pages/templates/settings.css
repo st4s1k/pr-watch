@@ -21,7 +21,7 @@ details.why summary { cursor: default; color: var(--muted); border: 1px solid va
 details.why[open] { flex-basis: 100%; }
 details.why p { color: var(--muted); margin: var(--space-xs) 0 0; max-width: 60ch; }
 .switch { position: relative; display: inline-block; }
-.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.switch input { position: absolute; opacity: 0; inset: 0; margin: 0; z-index: 1; } /* above the track, or a click hits the track and nothing changes */
 .switch .track { display: block; width: 34px; height: 20px; border-radius: 10px; background: var(--track-off); position: relative; }
 .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob-off, #fff); }
 .switch input:checked + .track { background: var(--track-on); }

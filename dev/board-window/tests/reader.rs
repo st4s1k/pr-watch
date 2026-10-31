@@ -4,25 +4,15 @@
 // changes. No real state, no window.
 mod common;
 use board_window::reader::log::past_lines;
-use board_window::reader::{doctors, overlay, watchdog, Kept};
+use board_window::reader::holds::{By, Holds, How, Pause, Stop};
+use board_window::reader::settings::{LaneSet, Source, Stage};
+use board_window::reader::{doctors, overlay, overlay_in, watchdog, Kept};
 use common::World;
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-
-/// The fields of the read that files alone give
-const FIELDS: [&str; 9] = [
-    "pause",
-    "lane_pauses",
-    "pause_at",
-    "stop",
-    "settings",
-    "credit",
-    "api_credit",
-    "antigravity_on",
-    "antigravity_until",
-];
 
 fn put(w: &World, name: &str, text: &str) {
     fs::write(w.path().join("state").join(name), text).unwrap();
@@ -58,17 +48,52 @@ fn node(w: &World) -> Value {
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
+/// Node's pause, lane_pauses, pause_at and stop as the typed Holds
+fn holds_of(want: &Value) -> Holds {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let map = |v: &Value| -> BTreeMap<String, Value> { v.as_object().cloned().unwrap_or_default().into_iter().collect() };
+    Holds {
+        pause: want["pause"].as_object().map(|p| Pause {
+            by: if p["by"] == "you" { By::You } else { By::Network },
+            since: Ok(text(&p["since"])),
+            waiting_for: p["waiting_for"].as_array().into_iter().flatten().map(text).collect(),
+        }),
+        lanes: map(&want["lane_pauses"]).into_iter().map(|(k, v)| (k, Ok(text(&v)))).collect(),
+        here: map(&want["pause_at"]).into_iter().map(|(k, v)| (k, text(&v))).collect(),
+        bad: vec![],
+        stop: want["stop"].as_object().map(|s| Stop {
+            how: if s["how"] == "after" { How::After } else { How::Now },
+            since: text(&s["since"]),
+            waits: text(&s["waits"]),
+            ended: text(&s["ended"]),
+        }),
+    }
+}
+
+/// Node's settings as the typed lanes
+fn lanes_of(want: &Value) -> BTreeMap<String, LaneSet> {
+    let text = |v: &Value| Ok(v.as_str().unwrap_or("").to_string());
+    let stage = |v: &Value| Stage { model: text(&v["model"]), effort: text(&v["effort"]) };
+    let source = |v: &Value| match v.as_str() {
+        Some("subscription") => Ok(Source::Subscription),
+        Some("antigravity") => Ok(Source::Antigravity),
+        _ => Ok(Source::Api),
+    };
+    let lanes = want["settings"].as_object().unwrap();
+    lanes
+        .iter()
+        .map(|(k, v)| (k.clone(), LaneSet { plan: stage(&v["plan"]), build: stage(&v["build"]), workflows: v["workflows"] == true, source: source(&v["source"]) }))
+        .collect()
+}
+
 fn agree(w: &World) -> Value {
     let want = node(w);
     let mut got = json!({"runner": {"state": "stopped"}});
     overlay(&mut Kept::default(), w.path(), &mut got);
-    for f in FIELDS {
-        assert_eq!(
-            got.get(f).unwrap_or(&Value::Null),
-            want.get(f).unwrap_or(&Value::Null),
-            "{f}"
-        );
-    }
+    let holds: Holds = serde_json::from_value(got["holds"].clone()).unwrap();
+    assert_eq!(holds, holds_of(&want), "holds");
+    let settings: board_window::reader::settings::Settings = serde_json::from_value(got["settings"].clone()).unwrap();
+    assert_eq!(settings.lanes, lanes_of(&want), "settings");
     want
 }
 
@@ -83,14 +108,8 @@ fn a_normal_day() {
     put(
         &w,
         "sessions.json",
-        r#"{"": {"model": "sonnet", "effort": "high", "workflows": false}, "tools": {"plan": {"model": "opus", "effort": "max"}, "build": {"model": "bad model", "effort": "x"}, "workflows": true, "cloud": true}, "testfix": {"load": 200}}"#,
+        r#"{"": {"model": "sonnet", "effort": "high", "workflows": false}, "tools": {"plan": {"model": "opus", "effort": "max"}, "build": {"model": "fable", "effort": "high"}, "workflows": true, "cloud": true}, "testfix": {"load": 200}}"#,
     );
-    put(
-        &w,
-        "api-credit.json",
-        r#"{"spent": 137.5, "used_up_at": "2026-10-25T09:23:28.286Z", "sessions": [{"at": "2026-10-25T09:23:28.286Z", "usd": 0.36}, {"at": "2026-10-25T09:25:09.779Z", "usd": 2}, {"at": "nope", "usd": 1}]}"#,
-    );
-    put(&w, "api-key.on", "");
     agree(&w);
 }
 
@@ -104,11 +123,7 @@ fn the_network_red_and_marks_waiting() {
         r#"{"pause-here": "Fix the thing", "seen": "x"}"#,
     );
     put(&w, "PAUSE-AT-tools", "Old mark\n");
-    put(&w, "antigravity.on", "");
-    put(&w, "antigravity-until", "1793386606\n");
-    put(&w, "api-credit.json", r#"{"spent": 0}"#);
     let said = agree(&w);
-    assert_eq!(said["antigravity_until"], 1793386606);
     assert_eq!(said["pause"]["by"], "network");
     assert_eq!(said["pause_at"]["bugs"], "Fix the thing");
 }
@@ -157,18 +172,19 @@ fn a_file_is_read_again_only_when_it_changes() {
     put(&w, "sessions.json", r#"{"bugs": {"workflows": true}}"#);
     let mut kept = Kept::default();
     let mut read = json!({});
-    overlay(&mut kept, w.path(), &mut read);
+    let home = w.path().join("home"); // not the real one: Claude Code may write its .claude.json any time
+    overlay_in(&mut kept, w.path(), &home, &mut read);
     let first = kept.reads;
-    overlay(&mut kept, w.path(), &mut read);
+    overlay_in(&mut kept, w.path(), &home, &mut read);
     assert_eq!(kept.reads, first, "nothing changed: nothing read");
     put(
         &w,
         "sessions.json",
         r#"{"bugs": {"workflows": false, "x": 1}}"#,
     );
-    overlay(&mut kept, w.path(), &mut read);
+    overlay_in(&mut kept, w.path(), &home, &mut read);
     assert_eq!(kept.reads, first + 1);
-    assert_eq!(read["settings"]["bugs"]["workflows"], false);
+    assert_eq!(read["settings"]["lanes"]["bugs"]["workflows"], false);
 }
 
 #[test]
@@ -389,13 +405,18 @@ fn by_size_reads_the_map_each_size_checked() {
     let w = World::new("reader-by-size");
     let size = |w: &World| {
         let mut kept = Kept::default();
-        let mut read = json!({});
-        overlay(&mut kept, w.path(), &mut read);
-        read["by_size"].clone()
+        let state = w.path().join("state");
+        board_window::reader::settings::read(&mut kept, &state, &w.path().join("sessions"), &w.path().join("home")).by_size
     };
-    assert_eq!(size(&w), json!({"S": "medium", "M": "high", "L": "high", "XL": "high"}));
+    let ok = |s: &str| Ok(s.to_string());
+    let all = |s: [Result<String, String>; 4]| ["S", "M", "L", "XL"].into_iter().map(String::from).zip(s).collect::<BTreeMap<_, _>>();
+    assert_eq!(size(&w), all([ok("medium"), ok("high"), ok("high"), ok("high")]));
     put(&w, "sessions.json", r#"{"bySize": {"S": "high", "M": "x"}}"#);
-    assert_eq!(size(&w), json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
+    let got = size(&w);
+    assert_eq!((got["S"].clone(), got["L"].clone()), (ok("high"), ok("high")));
+    assert!(got["M"].clone().unwrap_err().contains("\"x\""), "a bad size is an error, not a default");
     put(&w, "sessions.json", r#"{"bySize": {"XL": "max", "L": "by-size"}}"#);
-    assert_eq!(size(&w), json!({"S": "medium", "M": "high", "L": "high", "XL": "max"}));
+    let got = size(&w);
+    assert_eq!((got["XL"].clone(), got["S"].clone()), (ok("max"), ok("medium")));
+    assert!(got["L"].clone().unwrap_err().contains("\"by-size\""));
 }

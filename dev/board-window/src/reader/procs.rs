@@ -49,11 +49,21 @@ pub fn ps_lines(text: &str) -> Vec<Proc> {
     found
 }
 
-/// Every process now
-pub fn ps() -> Vec<Proc> {
-    let out = Command::new("/bin/ps").args(PS).output();
-    out.map(|o| ps_lines(&String::from_utf8_lossy(&o.stdout)))
-        .unwrap_or_default()
+/// Every process now, or why ps could not say (an empty table would read as "nothing runs")
+pub fn ps() -> Result<Vec<Proc>, String> {
+    ps_by("/bin/ps")
+}
+
+/// The same with `program` as ps: a program that cannot start, or exits with an error, gives "ps: exit 1: <its last line>"
+pub fn ps_by(program: &str) -> Result<Vec<Proc>, String> {
+    let out = Command::new(program).args(PS).output().map_err(|e| format!("ps: {e}"))?;
+    if !out.status.success() {
+        let code = out.status.code().map_or("a signal".to_string(), |c| c.to_string());
+        let err = String::from_utf8_lossy(&out.stderr);
+        let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
+        return Err(format!("ps: exit {code}{last}"));
+    }
+    Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
 /// The processes a runner started: its tmux session's panes and all under them

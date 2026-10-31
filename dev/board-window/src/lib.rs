@@ -47,6 +47,7 @@ mod parts;
 mod paths;
 mod pin;
 mod pause;
+pub mod quota;
 mod read;
 pub mod reader;
 pub mod restart;
@@ -80,6 +81,7 @@ pub use parts::{drawn, Drawn};
 pub use pin::heads;
 pub use tables::hovered_row;
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
+pub use runners::watchdog_words;
 
 use eframe::egui::{self, Ui};
 use run::{Done, Then};

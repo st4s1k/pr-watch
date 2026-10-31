@@ -13,7 +13,6 @@ import { builds } from './buildcosts.ts'
 import { timed } from './buildtime.ts'
 import { heldOf } from './holdsread.ts'
 import { building, inbox, laneRunner, planned, releasing, rerunning, RUST_FILES, suites, TESTS_FILES, testing, testsJob } from './building.ts'
-import { defaults, versions } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
 import { minutesOf, price } from './expected.ts'
@@ -26,7 +25,6 @@ import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { lanePark } from './lanepark.ts'
 import { lockWait } from './lockwait.ts'
-import { readCredit } from './apicredit.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
@@ -133,7 +131,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     api_credit: await exists(io, f.at('api-key.on')),
     antigravity_on: await exists(io, f.at('antigravity.on')), antigravity_until: Number(await io.read(f.at('antigravity-until'))) || null,
-    credit: await readCredit(io, f.at('api-credit.json')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
+    clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.series, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }
@@ -167,10 +165,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.origin_lock = await originLock(io, f.at('origin-lock.json'))   // another Mac runs the builds
   const set = await readSettings(io, f.sessions)            // each runner's sessions: model, effort, workflows
   data.settings = set
-  const which = await defaults(io, f.answers, set)
-  data.default_model = which.model                          // and which model and effort "default" is
-  data.default_effort = which.effort
-  data.model_versions = await versions(io, f.answers)       // each model row's version and line
   const built = opts.json ? await builds(io, f) : []        // the builds that finished: cost, minutes, size and kind
   if (build) {
     ;[build.size, build.kind] = await sizeKind(io, build.item)

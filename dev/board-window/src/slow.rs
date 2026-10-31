@@ -1,13 +1,13 @@
-// The two slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min) and
-// `run-queue.sh usage` (every minute, or at once when state/gate.json changes). Neither holds a read, a draw or a
-// button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage call's second line and its
-// series are kept whole in state/.progress-usage and state/.progress-series, where the read takes them
-// (`progress --kept`), and each run asks for a read. After each fetch the clone's main is checked for newer program code
-// (restart.rs: Restart to update).
+// The three slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min), `run-queue.sh usage`
+// (every minute, or at once when state/gate.json changes) and `agy -p "/usage"`, Antigravity's quota (every 5 min). None
+// holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
+// call's second line and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
+// answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
+// each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
 use notify::{RecursiveMode, Watcher};
 use crate::restart;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -22,14 +22,21 @@ pub const USAGE_EVERY: Duration = Duration::from_secs(60);
 pub const FETCH_LIMIT: Duration = Duration::from_secs(20);
 /// The usage call is stopped after this
 pub const USAGE_LIMIT: Duration = Duration::from_secs(60);
+/// The quota call runs this often
+pub const QUOTA_EVERY: Duration = Duration::from_secs(300);
+/// The quota call is stopped after this
+pub const QUOTA_LIMIT: Duration = Duration::from_secs(30);
 /// A burst of gate.json writes runs the usage call once, after it has been quiet this long
 const QUIET: Duration = Duration::from_millis(150);
 
-/// The three calls, each a command and its arguments, and the check for newer program code that follows each fetch
+/// The calls, each a command and its arguments, the folder the quota call runs in (one of no repo), and the check for
+/// newer program code that follows each fetch
 pub struct Calls {
     pub fetch: Vec<String>,
     pub usage: Vec<String>,
     pub series: Vec<String>,
+    pub quota: Vec<String>,
+    pub quota_dir: PathBuf,
     pub newer: fn(&Path) -> bool,
 }
 
@@ -39,10 +46,15 @@ impl Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
         let run_queue = tools.join("run-queue.sh").display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
+        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let own = home.join(".local/bin/agy");
+        let agy = if own.exists() { own.display().to_string() } else { "agy".to_string() };
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&["bash", &run_queue, "usage"]),
             series: words(&["bash", &run_queue, "usage", "--series"]),
+            quota: words(&[&agy, "-p", "/usage"]),
+            quota_dir: home,
             newer: restart::newer,
         }
     }
@@ -53,37 +65,59 @@ pub struct Slow {
     _watcher: Option<notify::RecommendedWatcher>,
 }
 
-/// What `call` prints, run in the tools folder and stopped after `limit`; nothing when it fails
-fn run(call: &[String], tools: &Path, limit: Duration) -> String {
-    let Some((program, args)) = call.split_first() else {
-        return String::new();
-    };
-    let Ok(mut child) = Command::new(program)
+/// What `call` prints, run in `dir` and stopped after `limit`; nothing when it fails
+fn run(call: &[String], dir: &Path, limit: Duration) -> String {
+    ran(call, dir, limit).unwrap_or_default()
+}
+
+/// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
+/// or did not answer in time
+fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, String> {
+    let (program, args) = call.split_first().ok_or("no command")?;
+    let name = Path::new(program).file_name().map_or(program.clone(), |n| n.to_string_lossy().into_owned());
+    let mut child = Command::new(program)
         .args(args)
-        .current_dir(tools)
+        .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
-    else {
-        return String::new();
+        .map_err(|e| format!("{name}: {e}"))?;
+    let all = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_string(&mut text);
+            }
+            text
+        })
     };
-    let mut out = child.stdout.take().expect("piped");
-    let reader = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = out.read_to_string(&mut text);
-        text
-    });
+    let (out, err) = (all(child.stdout.take().map(|p| Box::new(p) as _)), all(child.stderr.take().map(|p| Box::new(p) as _)));
     let end = Instant::now() + limit;
-    while child.try_wait().is_ok_and(|done| done.is_none()) {
-        if Instant::now() >= end {
-            let _ = child.kill();
-            let _ = child.wait();
-            break;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if Instant::now() >= end => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => break None,
         }
-        std::thread::sleep(Duration::from_millis(50));
+    };
+    // a call stopped at its limit is not waited for: a helper it started may hold its pipes open long after
+    let Some(status) = status else {
+        return Err(format!("{name}: no answer in {} s", limit.as_secs()));
+    };
+    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    match status {
+        s if s.success() => Ok(out),
+        s => {
+            let last = err.lines().rev().find(|l| !l.trim().is_empty()).map_or(String::new(), |l| format!(": {}", l.trim()));
+            Err(format!("{name}: exit {}{last}", s.code().map_or("by a signal".to_string(), |c| c.to_string())))
+        }
     }
-    reader.join().unwrap_or_default()
 }
 
 /// Keeps `text` whole in state/`name` (another process may read it): a temp file, then moved into place
@@ -95,7 +129,17 @@ fn keep(tools: &Path, name: &str, text: &str) {
     }
 }
 
-/// Starts both calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
+/// What the quota call gave, as state/.progress-quota.json keeps it: when, whether it worked, its output, why it failed
+fn quota_json(answer: &Result<String, String>) -> String {
+    let at = jiff::Timestamp::now().as_second();
+    let (ok, out, err) = match answer {
+        Ok(text) => (true, text.as_str(), ""),
+        Err(why) => (false, "", why.as_str()),
+    };
+    serde_json::json!({"at": at, "ok": ok, "out": out, "err": err}).to_string()
+}
+
+/// Starts the calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool>) -> Slow {
     let tools = tools.to_path_buf();
     let (gate_tx, gate_rx) = channel::<()>();
@@ -111,6 +155,15 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
         w
     });
     let (fetch_wake, fetch_in) = (wake.clone(), tools.clone());
+    let (quota_wake, quota_in) = (wake.clone(), tools.clone());
+    let (quota_call, quota_dir) = (calls.quota.clone(), calls.quota_dir.clone());
+    std::thread::spawn(move || loop {
+        keep(&quota_in, ".progress-quota.json", &quota_json(&ran(&quota_call, &quota_dir, QUOTA_LIMIT)));
+        if quota_wake.send(()).is_err() {
+            return;
+        }
+        std::thread::sleep(QUOTA_EVERY);
+    });
     std::thread::spawn(move || loop {
         run(&calls.fetch, &fetch_in, FETCH_LIMIT);
         newer.store((calls.newer)(&fetch_in), Ordering::Relaxed);

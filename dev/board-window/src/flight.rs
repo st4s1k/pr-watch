@@ -8,7 +8,7 @@ use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
-use crate::read::{list, num, runner_session, text, Lane};
+use crate::read::{holds, list, num, runner_session, text, Lane};
 use crate::run::cmd;
 use crate::theme::{regular, semibold, Tone, BODY, GREEN, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -36,7 +36,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
             if !l.flight.is_null() {
                 open(ui, b, Icon::Session, "Session");
             }
-            let held = !text(&b.read["lane_pauses"], l.key).is_empty();
+            let held = holds(&b.read).lanes.contains_key(l.key);
             let (icon, words, verb) = if held {
                 (Icon::Play, "Resume", "resume")
             } else {

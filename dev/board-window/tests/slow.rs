@@ -32,6 +32,8 @@ fn a_read_never_waits_on_fetch_or_usage() {
         fetch: sh("sleep 10; touch fetched"),
         usage: sh("sleep 10; touch used"),
         series: sh("touch serieds"), // runs after the usage call
+        quota: sh("true"),
+        quota_dir: w.path().to_path_buf(),
         newer: |_| false,
     };
     let live = live::start(w.path(), None);
@@ -54,6 +56,8 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
         fetch: sh("sleep 4; touch fetched"), // slow, so only the usage call can wake the read in 3 s
         usage: sh("printf 'head\\nline two\\n'"),
         series: sh("echo '{\"s\":1}'"),
+        quota: sh("true"),
+        quota_dir: w.path().to_path_buf(),
         newer: |_| false,
     };
     let live = live::start(w.path(), None);
@@ -79,6 +83,8 @@ fn a_gate_change_runs_usage_again() {
         fetch: sh("true"),
         usage: sh("echo x >> ran; printf 'a\\nb\\n'"),
         series: sh("true"),
+        quota: sh("true"),
+        quota_dir: w.path().to_path_buf(),
         newer: |_| false,
     };
     let (wake, _woken) = std::sync::mpsc::channel();
@@ -87,4 +93,24 @@ fn a_gate_change_runs_usage_again() {
     std::thread::sleep(Duration::from_millis(300)); // the watcher is up
     w.touch("gate.json");
     assert!(until(2, || lines(&w, "ran") == 2), "a second run within 1.5 s of the change");
+}
+
+#[test]
+fn the_quota_is_kept_with_its_output_or_why_it_failed() {
+    let w = World::new("slow-quota");
+    let calls = |quota: &str| Calls {
+        fetch: sh("true"),
+        usage: sh("true"),
+        series: sh("true"),
+        quota: sh(quota),
+        quota_dir: w.path().to_path_buf(),
+        newer: |_| false,
+    };
+    let kept = || fs::read_to_string(w.path().join("state/.progress-quota.json")).ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    let (wake, _woken) = std::sync::mpsc::channel();
+    let _slow = slow::start(w.path(), calls("printf 'a\\tb\\n'"), wake, Default::default());
+    assert!(until(3, || kept().is_some_and(|k| k["ok"] == true && k["out"] == "a\tb\n" && k["at"].as_i64().unwrap() > 0)));
+    let (wake, _woken) = std::sync::mpsc::channel();
+    let _failing = slow::start(w.path(), calls("echo 'not signed in' >&2; exit 1"), wake, Default::default());
+    assert!(until(3, || kept().is_some_and(|k| k["ok"] == false && k["err"].as_str().unwrap().ends_with("exit 1: not signed in"))), "{:?}", kept());
 }

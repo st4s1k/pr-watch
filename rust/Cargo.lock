@@ -1988,6 +1988,7 @@ dependencies = [
  "prw-firstrun",
  "prw-install",
  "prw-settings",
+ "prw-tickets",
  "serde",
  "serde_json",
  "tokio",

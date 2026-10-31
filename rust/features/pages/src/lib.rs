@@ -2,14 +2,17 @@
 //! developing, packed in a release), the live reload of the open page and the page's small memory.
 mod look;
 mod routes;
+mod rules;
+mod rulesview;
 mod sections;
 mod settings;
 mod setup;
 mod table;
 mod templates;
+mod tools;
 mod values;
 mod view;
 
 pub use routes::{router, LIVE_STREAM};
-pub use setup::{FirstCheck, Setup};
+pub use setup::{FirstCheck, Setup, Uninstall};
 pub use templates::{Source, Templates};

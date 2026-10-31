@@ -1,22 +1,21 @@
 #!/usr/bin/python3
 """pr-watch tells your PR's ticket's Claude session (bin/ticketsession.py) what the PR's threads have for it
-(bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/myprs/), the open findings
-when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
-of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
-to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is
-built here from fixed templates; the messenger sends it (core/messenger.py: one short `claude -p` run).
+(bin/thread/), through Claude Code's session messaging: with the PR's Auto-fix on (bin/myprs/), the open findings when
+it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer of
+the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how to
+answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is built
+here from fixed templates; the messenger sends it (core/messenger.py: one short `claude -p` run).
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
 {"<repo>#<PR>": {stopped: the one you stopped telling (stopped_for(): nothing about the PR goes to it, by itself or by
 a press, until you pick it again), owed: a line owed to it ("stop"), findings: the ids a Send press owes it, told:
 {session, name, pid: the process it went to, at, what, status, notice, log, ids, pressed: it carried a Send press},
-rebase: "<main head>@<PR head>:<state>:<why>" of the last rebase line (bin/rebasetell.py: a line alone asks
-no answer),
-refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go
-(bin/answers.py, bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take
-within DELIVERY s is "not delivered" (settle()). Every message says how to claim the PR and how to answer: ack,
-not-mine or a reply; and, but to PR Watch's own fixer, which may not run them, how to mark the story as waiting for
-someone outside GitHub: wait and unwait (bin/waitmark.py). The card's telling line and its presses: bin/tellcard.py.
+rebase: "<main head>@<PR head>:<state>:<why>" of the last rebase line (bin/rebasetell.py: a line alone asks no answer),
+refused: {session: {name, at, why, ids, word}}: the sessions that said "not mine" or let the PR go (bin/answers.py,
+bin/claims.py): nothing more goes to them}}. A message sent that its session's log did not take within DELIVERY s is
+"not delivered" (settle()). Every message says how to claim the PR and how to answer: ack, not-mine or a reply; and,
+but to PR Watch's own fixer, which may not run them, how to mark the story as waiting for someone outside GitHub: wait
+and unwait (bin/waitmark.py). The card's telling line and its presses: bin/tellcard.py.
 """
 import json
 import os
@@ -72,7 +71,6 @@ COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 NO_LINE = "on no line of the diff"                   # COMMENT's what: a comment in the conversation, a review's text
 
 
-
 def path(config):
     return os.path.join(config["state_dir"], FILE)
 
@@ -94,8 +92,7 @@ def change(config, repo_name, number, changes):
     """One PR's telling updated with `changes` (None removes a field), under its file's lock."""
     with files.locked(path(config)):
         data = read(config)
-        kept = data.setdefault(thread.key_of(repo_name, number), {})
-        kept.update(changes)
+        kept = {**data.get(thread.key_of(repo_name, number), {}), **changes}
         data[thread.key_of(repo_name, number)] = {key: value for key, value in kept.items() if value is not None}
         prwatch.write_json(path(config), data)
 
@@ -112,8 +109,7 @@ def reached(tell, session):
 
 
 def heard(config, repo_name, number, session, now):
-    """The hook told this session at its prompt, the first told about this PR: pr-watch brings the next messages to
-    it, not the findings again."""
+    """The hook told this session at its prompt, the first told about this PR: the next messages go to it."""
     if not of(config, repo_name, number).get("told"):
         change(config, repo_name, number, {"told": {"session": session, "at": now.strftime(prwatch.STAMP),
                                                     "what": "at its prompt", "status": "prompt"}})
@@ -170,14 +166,13 @@ def command(repo_name, number):
 
 
 def change_command(repo_name, number):
-    """The fix session's word that a handed change is done, as it runs it: `<pr-watch-ctl.sh> change-done <repo> <pr>`,
-    then the change's id and what it did (bin/handchange.py)."""
+    """The fix session's word that a handed change is done, as it runs it: `<pr-watch-ctl.sh> change-done <repo> <pr>`
+    (bin/handchange.py)."""
     return ctl("change-done", repo_name, number)
 
 
 def comment_command(repo_name, number):
-    """Your session's word on a teammate's comment, as it runs it: `<pr-watch-ctl.sh> comment <repo> <pr>`, then the
-    comment's label, the word and why (bin/commentreport.py)."""
+    """Your session's word on a teammate's comment: `<pr-watch-ctl.sh> comment <repo> <pr>` (bin/commentreport.py)."""
     return ctl("comment", repo_name, number)
 
 

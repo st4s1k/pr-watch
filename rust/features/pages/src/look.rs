@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
 
+use crate::setup::Setup;
 use crate::templates::Templates;
 
 #[derive(Clone)]
@@ -17,6 +18,8 @@ pub struct Pages {
     pub state_dir: PathBuf,
     /// The page's own `dashboard/` folder: its tokens give these pages the same look.
     pub look_dir: PathBuf,
+    /// What the first run and the Settings tools need from the server around them.
+    pub setup: Setup,
 }
 
 impl Pages {

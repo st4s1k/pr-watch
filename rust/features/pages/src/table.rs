@@ -18,6 +18,10 @@ pub enum Kind {
     Lines(Lines),
     /// A button that posts to this address and shows what it answers; it holds no value.
     Action(&'static str),
+    /// The rules, one row each (`rules.rs`).
+    Rules,
+    /// A tool with a template of its own (`tool_<name>.html`); it holds no value.
+    Tool(&'static str),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -307,8 +311,12 @@ pub static SETTINGS: &[Setting] = &[
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
     one!("Remind after", "tickets", true, "tickets.remind_hours", Kind::Number, "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
+    one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "The row's ⋯ menu on My tickets then opens your own session with this skill on that ticket; you drive it. It has your settings and permissions, in your folder of the repo. PR Watch keeps off the ticket."),
     // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Lines(Lines::Repos), "The repos whose PRs you watch, as owner/name, one per line."),
+    one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, in one go. Using one adds its repos and sets their switches; it never removes a repo."),
+    one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
+    one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover a cell to see the rule that decided it."),
     one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name and its logins, one group per line: team: alice, bob."),
     one!("Reference repos", "repos", true, "reference_repos", Kind::Lines(Lines::Plain), "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed."),
     // Jira

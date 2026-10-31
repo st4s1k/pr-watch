@@ -26,8 +26,8 @@ const SECTIONS: [(&str, usize, usize); 14] = [
     ("reviews", 3, 9),
     ("usage", 3, 1),
     ("mine", 1, 0),
-    ("tickets", 0, 3),
-    ("repos", 2, 1),
+    ("tickets", 0, 4),
+    ("repos", 5, 1),
     ("jira", 2, 1),
     ("updates", 1, 3),
     ("claude", 0, 0),
@@ -104,8 +104,8 @@ fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
     assert_eq!(
-        shown, 29,
-        "39 names less the nine that come with later parts, 38 less those"
+        shown, 32,
+        "39 names less the six that come with later parts (Jira's two and Claude Code's four), 38 less those"
     );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));

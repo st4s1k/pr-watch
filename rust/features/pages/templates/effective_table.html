@@ -1,0 +1,7 @@
+{% if grid.repos %}
+<table class="eg"><tr><th></th>{% for c in grid.columns %}<th{% if c.members | length > 1 %} title="{{ c.members | join(', ') }}"{% endif %}>{{ c.name }}{% if c.count %} <i>{{ c.count }}</i>{% endif %}</th>{% endfor %}</tr>
+{% for repo in grid.repos %}{% set row = grid.cells[loop.index0] %}<tr><th>{{ repo }}</th>{% for cell in row %}<td class="c {{ 'full' if cell.level == 'full' else 'com' if cell.level == 'comments' else 'off' }}" tabindex="0" title="{{ cell.text }} {{ cell.where }}&#10;{{ cell.decided }}{% if cell.over %}&#10;{{ cell.over }}{% endif %}">{{ cell.text }}{% if cell.level == "full" and cell.auto and not grid.approve %} · {{ "auto" if cell.approve else "manual" }} approve{% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+</table>
+<div class="g-key"><span class="k full">Full review</span><span class="k com">Comments only</span><span class="k off">Not reviewed</span>{% if grid.approve %}<span class="k2">approval: {{ grid.approve }} everywhere</span>{% endif %}</div>
+{% else %}<span class="meta">Watch a repo to see what each author gets.</span>{% endif %}

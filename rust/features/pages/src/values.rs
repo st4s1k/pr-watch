@@ -4,6 +4,7 @@ use prw_settings::defaults::{empty, truthy};
 use prw_settings::set::put;
 use serde_json::{json, Map, Value};
 
+use crate::rules;
 use crate::table::{Kind, Lines, Part};
 
 /// config.json as saved, and the look kept in the page's memory.
@@ -72,7 +73,8 @@ fn lines_of(text: &str) -> Vec<String> {
 pub fn shown(doc: &Doc, defaults: &Value, part: &Part) -> String {
     let value = doc.get(part.key);
     match part.kind {
-        Kind::Action(_) => String::new(),
+        Kind::Action(_) | Kind::Tool(_) => String::new(),
+        Kind::Rules => rules::canon(&rules::to_text(&rules::listed(&doc.raw))),
         Kind::Switch => match (part.key, value) {
             ("ui.motion", value) => flag(value == &json!("reduce")),
             (key, value) if empty(value) => flag(truthy(at(defaults, key))),
@@ -112,7 +114,8 @@ fn flag(on: bool) -> String {
 /// What a sent text is, in the form `shown` uses: two texts that mean the same compare equal.
 pub fn canon(part: &Part, sent: &str) -> String {
     match part.kind {
-        Kind::Action(_) => String::new(),
+        Kind::Action(_) | Kind::Tool(_) => String::new(),
+        Kind::Rules => rules::canon(sent),
         Kind::Switch => flag(sent == "1"),
         Kind::Text | Kind::Number | Kind::Pick(_) => sent.trim().to_string(),
         Kind::Lines(Lines::Groups) => groups_of(sent)
@@ -137,7 +140,11 @@ fn loose(text: &str) -> Value {
 /// `sent` put in the document where `part` keeps it.
 pub fn set(doc: &mut Doc, part: &Part, sent: &str) {
     let value = match part.kind {
-        Kind::Action(_) => return,
+        Kind::Action(_) | Kind::Tool(_) => return,
+        Kind::Rules => {
+            let list = rules::config_rules(&rules::from_text(sent), &doc.raw["groups"]);
+            json!(list.into_iter().map(|(rule, _)| rule).collect::<Vec<_>>())
+        }
         Kind::Switch => json!(sent == "1"),
         Kind::Text => json!(sent.trim()),
         Kind::Number => loose(sent),

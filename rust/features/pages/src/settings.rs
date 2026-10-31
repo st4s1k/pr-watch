@@ -12,8 +12,10 @@ use prw_settings::{apply, defaults, file, undo, validate};
 use serde_json::{json, Map, Value};
 
 use crate::look::Pages;
+use crate::rules;
 use crate::sections::{self, Section, SECTIONS};
-use crate::table;
+use crate::table::{self, Kind};
+use crate::tools;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
 
@@ -28,6 +30,7 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/{section}/save", post(save))
         .route("/settings/{section}/undo", post(back))
         .route("/settings/github/access", post(access))
+        .merge(tools::routes())
 }
 
 fn fold_key(section: &Section) -> String {
@@ -51,18 +54,25 @@ fn last(sent: Sent) -> Sent {
     kept
 }
 
-/// The texts sent for this section's parts.
-fn own(section: &Section, sent: Sent) -> Sent {
-    last(sent)
+/// The texts sent for this section's parts. The rows of Rules come one field after another: they become one text.
+pub(crate) fn own(section: &Section, sent: Sent) -> Sent {
+    let (rows, rest): (Sent, Sent) = sent
+        .into_iter()
+        .partition(|(key, _)| key.starts_with("rules."));
+    let mut kept: Sent = last(rest)
         .into_iter()
         .filter(|(key, _)| {
             table::of_section(section.key).any(|s| s.parts.iter().any(|p| p.key == *key))
         })
-        .collect()
+        .collect();
+    if !rows.is_empty() && section.key == "repos" {
+        kept.push(("rules".into(), rules::to_text(&rules::posted(&rows))));
+    }
+    kept
 }
 
 /// The document as saved: Err says why config.json does not read.
-fn read(pages: &Pages) -> Result<Doc, String> {
+pub(crate) fn read(pages: &Pages) -> Result<Doc, String> {
     let raw = file::read_raw(&pages.state_dir)?.map_or_else(|| json!({}), |raw| file::moved(&raw));
     Ok(Doc {
         raw,
@@ -71,14 +81,17 @@ fn read(pages: &Pages) -> Result<Doc, String> {
 }
 
 /// The document with the sent texts put in: and whether any of them differs from what is saved.
-fn patched(doc: &Doc, section: &Section, sent: &Sent) -> (Doc, bool, bool) {
+pub(crate) fn patched(doc: &Doc, section: &Section, sent: &Sent) -> (Doc, bool, bool) {
     let mut next = Doc {
         raw: doc.raw.clone(),
         ui: doc.ui.clone(),
     };
     let defaults = defaults::page();
     let (mut config, mut look) = (false, false);
-    for setting in table::of_section(section.key) {
+    // the rules last: a row is a group's or a login's by the groups as edited
+    let mut settings: Vec<_> = table::of_section(section.key).collect();
+    settings.sort_by_key(|s| s.parts.iter().any(|p| matches!(p.kind, Kind::Rules)));
+    for setting in settings {
         for part in setting.parts {
             let Some((_, text)) = sent.iter().find(|(key, _)| key == part.key) else {
                 continue;
@@ -116,18 +129,20 @@ fn encode(text: &str) -> String {
 }
 
 #[derive(Clone, Copy)]
-struct Page<'a> {
-    section: &'static Section,
-    find: &'a str,
-    sent: &'a Sent,
-    errors: &'a Map<String, Value>,
-    note: &'a str,
+pub(crate) struct Page<'a> {
+    pub section: &'static Section,
+    pub find: &'a str,
+    pub sent: &'a Sent,
+    pub errors: &'a Map<String, Value>,
+    pub note: &'a str,
 }
 
 fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
     let defaults = defaults::page();
     let section = page.section;
     let shown = doc.map(|doc| {
+        let (edited, _, _) = patched(doc, section, page.sent);
+        let listed = tools::data(pages, section);
         let ask = Ask {
             doc,
             defaults: &defaults,
@@ -135,6 +150,8 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
             find: page.find,
             sent: page.sent,
             errors: page.errors,
+            edited: &edited.raw,
+            tools: &listed,
         };
         view::build(section.key, &ask)
     });
@@ -148,6 +165,9 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         ),
         Err(_) => (vec![], vec![], false, false, vec![]),
     };
+    let (rule_rows, grid) = shown.as_ref().map_or((vec![], Value::Null), |view| {
+        (view.rule_rows.clone(), view.grid.clone())
+    });
     let nav: Vec<Value> = SECTIONS
         .iter()
         .map(|s| {
@@ -163,11 +183,11 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         "sections": nav, "find": page.find, "find_q": encode(page.find),
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
-        "strays": strays,
+        "strays": strays, "rule_rows": rule_rows, "grid": grid,
     })
 }
 
-fn render(pages: &Pages, template: &str, page: &Page) -> Response {
+pub(crate) fn render(pages: &Pages, template: &str, page: &Page) -> Response {
     let doc = read(pages);
     let context = context(pages, doc.as_ref().map_err(String::as_str), page);
     pages.html(template, context)
@@ -269,11 +289,13 @@ async fn check(
     pages.html("settings_check.html", all)
 }
 
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
     tokio::task::spawn_blocking(work).await.ok()
 }
 
-fn failed(
+pub(crate) fn failed(
     pages: &Pages,
     section: &'static Section,
     sent: &Sent,

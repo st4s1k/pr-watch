@@ -30,6 +30,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
         token: token.into(),
         state_dir,
         look_dir,
+        setup: first_run.clone(),
     };
     let router = Router::new()
         .route("/vendor/htmx.js", get(htmx))

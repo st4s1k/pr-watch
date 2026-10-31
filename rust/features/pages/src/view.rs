@@ -3,6 +3,8 @@
 use prw_settings::defaults::empty;
 use serde_json::{json, Map, Value};
 
+use crate::rules;
+use crate::rulesview;
 use crate::table::{self, Kind, Lines, Part, Setting};
 use crate::values::{canon, shown, Doc};
 
@@ -14,6 +16,10 @@ pub struct Ask<'a> {
     /// The texts a form sent: they stay in the fields, so a refused save keeps what was typed.
     pub sent: &'a [(String, String)],
     pub errors: &'a Map<String, Value>,
+    /// config.json as the form would make it (the saved one with the sent texts put in): the groups the rules read.
+    pub edited: &'a Value,
+    /// What the tools list: `{presets: [...], mine: {...}}`.
+    pub tools: &'a Value,
 }
 
 pub struct View {
@@ -24,6 +30,9 @@ pub struct View {
     pub changed: bool,
     /// What the checks found that no field of this section shows.
     pub strays: Vec<String>,
+    /// Each Rules row's `{n, found, error}`, and the Effective settings grid: what the check as you type swaps in.
+    pub rule_rows: Vec<Value>,
+    pub grid: Value,
 }
 
 fn matches(setting: &Setting, find: &str) -> bool {
@@ -72,7 +81,7 @@ fn error_of<'a>(errors: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
         .and_then(Value::as_str)
 }
 
-fn part_view(ask: &Ask, part: &Part) -> (Value, bool) {
+fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, bool) {
     let saved = shown(ask.doc, ask.defaults, part);
     let typed = ask
         .sent
@@ -91,6 +100,8 @@ fn part_view(ask: &Ask, part: &Part) -> (Value, bool) {
         Kind::Number => ("number", vec![]),
         Kind::Lines(_) => ("lines", vec![]),
         Kind::Action(_) => ("action", vec![]),
+        Kind::Rules => ("rules", vec![]),
+        Kind::Tool(_) => ("tool", vec![]),
         Kind::Pick(listed) => {
             let mut all: Vec<Value> = listed
                 .iter()
@@ -110,28 +121,43 @@ fn part_view(ask: &Ask, part: &Part) -> (Value, bool) {
         _ => String::new(),
     };
     let on = value == "1";
-    (
-        json!({
-            "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
-            "value": value, "on": on, "choices": choices, "error": error_of(ask.errors, part.key).unwrap_or(""),
-            "placeholder": if matches!(part.kind, Kind::Text | Kind::Number) && !empty(default) { placeholder } else { String::new() },
-            "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Repos | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
-        }),
-        changed,
-    )
+    let mut shown_part = json!({
+        "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
+        "value": value, "on": on, "choices": choices, "error": if matches!(part.kind, Kind::Rules | Kind::Tool(_)) { "" } else { error_of(ask.errors, part.key).unwrap_or("") },
+        "placeholder": if matches!(part.kind, Kind::Text | Kind::Number) && !empty(default) { placeholder } else { String::new() },
+        "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Repos | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
+    });
+    match (part.kind, seen) {
+        (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),
+        (Kind::Tool(tool), seen) => {
+            shown_part["tool"] = json!(tool);
+            shown_part["data"] = match (tool, seen) {
+                ("effective", Some(seen)) => seen.grid.clone(),
+                _ => ask.tools[tool].clone(),
+            };
+        }
+        _ => {}
+    }
+    (shown_part, changed)
 }
 
-fn item(ask: &Ask, setting: &Setting, head: &str) -> (Value, bool, bool) {
+fn item(
+    ask: &Ask,
+    setting: &Setting,
+    head: &str,
+    seen: Option<&rulesview::View>,
+) -> (Value, bool, bool) {
     let parts: Vec<(Value, bool)> = setting
         .parts
         .iter()
-        .map(|part| part_view(ask, part))
+        .map(|part| part_view(ask, part, seen))
         .collect();
     let changed = parts.iter().any(|(_, changed)| *changed);
     let failed = parts.iter().any(|(view, _)| view["error"] != json!(""));
     (
         json!({
             "line": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
+            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Tool(_))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
         }),
         changed,
@@ -143,6 +169,14 @@ pub fn build(section: &str, ask: &Ask) -> View {
     let (mut first, mut advanced) = (vec![], vec![]);
     let (mut changed, mut forced_open, mut line_done) = (false, false, false);
     let mut heads = [String::new(), String::new()];
+    let seen = (section == "repos").then(|| {
+        let typed = ask.sent.iter().rev().find(|(key, _)| key == "rules");
+        let rows = typed.map_or_else(
+            || rules::listed(&ask.doc.raw),
+            |(_, text)| rules::from_text(text),
+        );
+        rulesview::build(ask.edited, &rows, ask.errors)
+    });
     for setting in shown_settings(section, ask.find, ask.connected) {
         let at = usize::from(setting.advanced);
         if setting.jira && !ask.connected {
@@ -163,7 +197,7 @@ pub fn build(section: &str, ask: &Ask) -> View {
         } else {
             ""
         };
-        let (view, edited, failed) = item(ask, setting, head);
+        let (view, edited, failed) = item(ask, setting, head, seen.as_ref());
         changed |= edited;
         forced_open |= setting.advanced && failed;
         if setting.advanced {
@@ -180,6 +214,8 @@ pub fn build(section: &str, ask: &Ask) -> View {
         forced_open,
         changed,
         strays: strays(section, ask),
+        rule_rows: seen.as_ref().map_or_else(Vec::new, rulesview::rows),
+        grid: seen.map_or(Value::Null, |seen| seen.grid),
     }
 }
 

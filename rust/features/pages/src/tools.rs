@@ -1,0 +1,204 @@
+//! Settings' tools beside the fields: Team presets (Use adds a preset's repos and sets their switches), Start in my
+//! session (the skill a ticket's own session starts with, kept at once), the Uninstall button and the page's script.
+use axum::extract::State;
+use axum::http::{header, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
+use prw_settings::{apply, presetapply, presets};
+use serde_json::{json, Map, Value};
+
+use crate::look::Pages;
+use crate::sections::{self, Section};
+use crate::settings::{blocking, failed, own, patched, read, render, Page};
+
+const SCRIPT: &str = include_str!("../static/settings.js");
+type Sent = Vec<(String, String)>;
+
+pub fn routes() -> Router<Pages> {
+    Router::new()
+        .route("/settings/page.js", get(script))
+        .route("/settings/repos/preset", post(use_preset))
+        .route("/settings/tickets/mine", post(pick_skill))
+        .route("/settings/uninstall", post(uninstall))
+}
+
+/// What the tools of a section list: the presets, the skills and the one picked.
+pub fn data(pages: &Pages, section: &Section) -> Value {
+    match section.key {
+        "repos" => {
+            let listed = presets::answer(&pages.state_dir, &pages.setup.presets);
+            let titles: Vec<Value> = listed["presets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| json!({"title": p["title"], "repos": p["repos"].as_array().map_or(0, Vec::len)}))
+                .collect();
+            json!({"presets": titles})
+        }
+        "tickets" => json!({"mine": mine(pages, "")}),
+        _ => json!({}),
+    }
+}
+
+/// The pick of Start in my session: its choices, and why a pick was refused.
+fn mine(pages: &Pages, error: &str) -> Value {
+    let listed = prw_tickets::instructions(&pages.state_dir);
+    let (skill, gone) = (
+        listed["mine"]["skill"].as_str().unwrap_or(""),
+        listed["mine"]["gone"].as_str().unwrap_or(""),
+    );
+    let mut choices = vec![json!({"v": "", "l": "None", "on": skill.is_empty()})];
+    let skills = listed["skills"].as_array().cloned().unwrap_or_default();
+    choices.extend(
+        skills
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|name| json!({"v": name, "l": name, "on": name == skill})),
+    );
+    if !skill.is_empty() && !skills.iter().any(|name| name == skill) {
+        choices.push(json!({"v": skill, "l": format!("{skill} · gone"), "on": true}));
+    }
+    let said = if error.is_empty() && !gone.is_empty() {
+        let mut first = gone.chars();
+        first.next().map_or(String::new(), |c| {
+            c.to_uppercase().collect::<String>() + first.as_str()
+        })
+    } else {
+        error.to_string()
+    };
+    json!({"choices": choices, "error": said})
+}
+
+async fn script() -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        SCRIPT,
+    )
+        .into_response()
+}
+
+fn one<'a>(sent: &'a Sent, name: &str) -> &'a str {
+    sent.iter()
+        .rev()
+        .find(|(key, _)| key == name)
+        .map_or("", |(_, text)| text.trim())
+}
+
+/// A sentence for what a preset changed: "Core: 1 repo added, Check PRs every 1 minute → 2 minutes."
+fn said(title: &str, changes: &Value) -> String {
+    let count = |key: &str| changes[key].as_array().map_or(0, Vec::len);
+    let mut parts = vec![format!("{} added", plural(count("added"), "repo"))];
+    if count("changed") > 0 {
+        parts.push(format!("{} changed", plural(count("changed"), "repo")));
+    }
+    for one in changes["settings"].as_array().into_iter().flatten() {
+        parts.push(format!(
+            "{} {} → {}",
+            one["what"].as_str().unwrap_or(""),
+            one["from"].as_str().unwrap_or(""),
+            one["to"].as_str().unwrap_or("")
+        ));
+    }
+    format!(
+        "{title}: {}. Undo last save puts it back.",
+        parts.join(", ")
+    )
+}
+
+fn plural(n: usize, word: &str) -> String {
+    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
+}
+
+/// Use a team preset: its repos are added and take its switches, then it is saved like any save (Undo last save puts
+/// it back). With an unsaved change in the form it waits, so no typed line is lost.
+async fn use_preset(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let Some(section) = sections::find("repos") else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let title = one(&sent, "preset").to_string();
+    let sent = own(section, sent);
+    let Ok(doc) = read(&pages) else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    let none = Map::new();
+    let mut page = Page {
+        section,
+        find: "",
+        sent: &sent,
+        errors: &none,
+        note: "",
+    };
+    let (_, config, look) = patched(&doc, section, &sent);
+    if config || look {
+        page.note = "Save your changes first, then use a preset.";
+        return render(&pages, "settings_main.html", &page);
+    }
+    let asked = json!({"title": title});
+    let (dir, builtin) = (pages.state_dir.clone(), pages.setup.presets.clone());
+    let preview = presetapply::preview(&dir, &builtin, &asked);
+    if preview["ok"] != json!(true) {
+        let note = preview["message"]
+            .as_str()
+            .unwrap_or("No such preset.")
+            .to_string();
+        page.note = &note;
+        return render(&pages, "settings_main.html", &page);
+    }
+    let (merged, note) = (preview["config"].clone(), said(&title, &preview["changes"]));
+    let done = blocking(move || apply::apply(&dir, &merged, false, false, Some("Settings"))).await;
+    let done =
+        done.unwrap_or_else(|| json!({"ok": false, "errors": {"_": "the save did not finish"}}));
+    if done["ok"] != json!(true) {
+        return failed(
+            &pages,
+            section,
+            &sent,
+            done["errors"].as_object().cloned().unwrap_or_default(),
+        );
+    }
+    page.note = &note;
+    render(&pages, "settings_main.html", &page)
+}
+
+/// Start in my session: a pick is kept at once (never a change for Save); a refused one says why under the box.
+async fn pick_skill(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let asked = json!({"skill": one(&sent, "skill")});
+    let dir = pages.state_dir.clone();
+    let kept = blocking(move || prw_tickets::choose_mine(&dir, &asked)).await;
+    let error = match kept {
+        Some(Err(why)) => why,
+        None => "the pick did not finish".into(),
+        Some(Ok(())) => String::new(),
+    };
+    pages.html("tool_mine.html", json!({"mine": mine(&pages, &error)}))
+}
+
+/// The Uninstall button: what `prw uninstall` does, then what it did and what still runs. This prw serve stops.
+async fn uninstall(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let keep = one(&sent, "keep") == "1";
+    match (pages.setup.uninstall)(keep).await {
+        Ok(done) => {
+            let lines: Vec<String> = done["lines"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l.as_str().map(String::from))
+                .collect();
+            let left: Vec<String> = done["left"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l.as_str().map(String::from))
+                .collect();
+            pages.html(
+                "settings_uninstalled.html",
+                json!({"lines": lines, "left": left}),
+            )
+        }
+        Err(why) => pages.html(
+            "settings_uninstalled.html",
+            json!({"lines": [why], "left": ["the uninstall did not finish"]}),
+        ),
+    }
+}

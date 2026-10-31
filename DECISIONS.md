@@ -6188,3 +6188,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sessions plz", then of the fold "▼ 1 other Claude session on this Mac": "inconsistent spoiler, plz use a chevron and
   not white text"; the sheet dev/mockups/sessions-gap/sheet.png, quiz "A + gap above fold" (tools item
   sessions-gap-chevron).
+- **Settings' tools: rules are rows, a preset saves at once, Uninstall is two presses (2026-10-31).** Rules are rows in
+  the groups Repo + author, Authors and Each repo (a row moves only inside its kind; a drop elsewhere is refused with the
+  reason), Everyone is one line, and the form posts the rows in page order: config.json keeps them lowest first, a new row
+  on top of its kind. The built-in per-repo rows of the old page are not drawn: a repo's switch stays in Repos. Effective
+  settings and the findings under a rule come from `prw_settings::effective`, the one port of the resolution. A team
+  preset's Use saves at once through Settings' checks (Undo last save puts it back) and waits with "Save your changes
+  first" while the form has an unsaved change; Start in my session is kept at once, never a change for Save, as Your
+  instructions are. Uninstall sits in the frame behind a fold: opening it is the first press, the red button the second;
+  it keeps your settings unless "Keep my settings" is unticked. A fold opens for a link or the tour through the page's
+  script (`window.prwatchReveal(id)`, and the address's `#setting`), never through the page's memory. Why: the item
+  rust-install, part 5; the old page's tools, with the least code that keeps every feature.

@@ -18,6 +18,7 @@ fn install_dir(app: &App) -> PathBuf {
 
 pub fn setup(app: &App) -> Setup {
     let (watcher, state_dir) = (app.shared.watcher.clone(), app.shared.state_dir.clone());
+    let shared = app.shared.clone();
     Setup {
         first_check: Arc::new(move || {
             let (watcher, state_dir) = (watcher.clone(), state_dir.clone());
@@ -27,6 +28,18 @@ pub fn setup(app: &App) -> Setup {
                     "ok": said["ok"], "message": said["message"],
                     "steps": prw_loop::check_steps(&state_dir),
                 })
+            })
+        }),
+        uninstall: Arc::new(move |keep| {
+            let ask = prw_install::uninstall::Ask {
+                keep,
+                dry: false,
+                leave_app: false,
+            };
+            let shared = shared.clone();
+            Box::pin(async move {
+                let done = crate::installpress::run(shared, ask).await?;
+                Ok(json!({"lines": done.lines, "left": done.left}))
             })
         }),
         presets: install_dir(app)

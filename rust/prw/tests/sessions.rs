@@ -177,7 +177,8 @@ fn a_session_runs_in_a_host_and_opens_in_a_terminal() {
             .output()
             .unwrap();
         assert!(
-            String::from_utf8_lossy(&name.stdout).contains("pr-watch-session"),
+            // Linux cuts the name to 15 letters.
+            String::from_utf8_lossy(&name.stdout).contains("pr-watch-sessio"),
             "the process is named PR Watch Session"
         );
     }

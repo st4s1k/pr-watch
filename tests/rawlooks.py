@@ -2,7 +2,7 @@
 corners() and tints() count the raw corner sizes and colour mixes a file writes; row_states() names the rules that set a
 list row's hover, picked, lit or opened look, which only ui/rowstate/ may; spaces() names the padding, margin and gap
 values written in raw px; buttons() names the rules that set a
-button's look, which only ui/button/ may."""
+button's look, which only ui/button/ may; cuts() names the rules that cut or mask a box without keying on `[data-fold]`."""
 import re
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
@@ -17,6 +17,7 @@ BUTTON = re.compile(r"^button(?![\w-])|\.[\w-]*btn(?![\w-])")
 BUTTON_LOOK = re.compile(r"(?<![-\w])(?:color|background(?:-[a-z]+)*|border(?:-[a-z]+)*|padding(?:-[a-z]+)*|height|min-height)\s*:")
 SPACING = re.compile(r"(?<![-\w])((?:padding|margin)(?:-[a-z]+)*|(?:row-|column-)?gap)\s*:\s*([^;}\"'`]+)")
 RAW_PX = re.compile(r"(?<![\w.-])0*[1-9]\d*(?:\.\d+)?px|(?<![\w.-])0*\.\d*[1-9]\d*px")
+CUT = re.compile(r"(?<![-\w])(?:max-height|overflow|(?:-webkit-)?mask(?:-[a-z]+)*)\s*:")
 WRAPPERS = re.compile(r":(?:is|where|has)\(")
 
 
@@ -102,6 +103,16 @@ def buttons(css):
             compounds = [part for part in re.split(r"[\s>+~]+", piece) if part]
             if compounds and BUTTON.search(compounds[-1]):
                 found.append(piece)
+    return found
+
+
+def cuts(css):
+    """[selector, …]: each rule of `css` that sets a max-height, overflow or mask and whose selector lacks `[data-fold]`:
+    only a box foldUi.box makes may be cut, never a control that happens to carry the class `fold`."""
+    found = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", strip(css)):
+        if CUT.search(body):
+            found += [piece.strip() for piece in split(selectors) if "[data-fold]" not in piece]
     return found
 
 

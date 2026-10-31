@@ -56,7 +56,7 @@ const readyFold = (() => {
 
   function ask(pr, item) {                              // Ask › on a row: a finding's title and place over its problem, a comment's author and words, else its title
     const [head, words] = item.kind === "finding" ? [`${item.title} · ${item.where}`, item.item.problem] : item.kind === "comment" ? [item.who, item.words] : [item.title, ""];
-    return askRow.html(`${keyOf(pr)} ${item.id}`, head || "", words || "", "fold");
+    return askRow.html(`${keyOf(pr)} ${item.id}`, head || "", words || "");
   }
 
   function who(pr, row, view, ctx) {                    // the right column: a session's name is its menu, You has its move for a tooltip; Ask › before either

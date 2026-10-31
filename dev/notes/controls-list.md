@@ -204,7 +204,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 ### The old setup screen (setup.html), now /setup
 - The checks and Check again (button), now the checks of /setup · /api/setup/state is not served; now GET /setup/before · rust-install · test: first_run
 - Fix, Log in, Add scopes (button), now Fix and Log in on /setup · /api/setup/fix and /api/setup/login are not served; now POST /setup/fix and POST /setup/login · rust-install · test: first_run
-- Import its settings (button), no control on /setup · /api/setup/import is not served; prw install --switch copies the old state once · rust-install · test: first_run
+- Import its settings (button), no control on /setup · /api/setup/import is not served; `prw install --switch`, which prw serve runs at its first start, takes what you set per PR from the old state once (config.json, presets and the rest are read in place) · rust-switch · test: switch
 - The repo list, search and Add by name (input), now the repo picker of /setup · /api/setup/repos and /api/setup/readable are not served; now GET /setup/repos, GET /setup/search and POST /setup/add · rust-install · test: first_run
 - Your team, Use it and Undo (button), now Your team on /setup · `GET /api/presets` `POST /api/presets/preview` · rust-settings · test: settings
 - The options: name, limits, hours, skills, sessions, Jira (input), now Settings after the first run · /api/setup/jira and /api/setup/skill are not served; now /settings · rust-install · test: settings_page
@@ -213,10 +213,11 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
 
 ## Missing
-- Replaced › Import its settings: no control on /setup; `prw install --switch` takes the old state once, but that word is part 8's · rust-install
 - Replaced › Usage chart (Week and Day: the use against the budget): prw sends `chart: null` and /settings Usage draws the numbers only; the chart needs its data in prw-usage first · rust-settings
 
 ## Built
+Built by part 8 (`prw/tests/switch.rs`, `prw/tests/act_switch.rs`):
+- Replaced › Import its settings: `prw install --switch` takes the old state once, at prw serve's first start or by hand: the LaunchAgent booted out and its plist removed, the old tmux server ended once no session works, the release's skills over the old copies (your edits stay), the hook and the permission rules in prw's words, wait marks, merge-after marks, each PR's Auto-fix and Auto-push and your final marks on findings copied into pr-watch.db (the lock, the timer and the Mac marks are not); `switch-version` and `switch-time` are kept in the memory table
 Built by part 7 (`prw/tests/settings_screens.rs`, `prw/tests/controls_own.rs`):
 - Settings › Repos & rules › Team presets: New preset, New from your config, Edit, Duplicate, Delete (Hide for a built-in one), Restore built-ins (N) and the editor (title, host, Jira team, working hours, check interval, a line per repo `owner/name | short name | host | off | why`, an error under its field, a change made in another tab told before it is lost); `GET /settings/repos/presets`, `POST /settings/repos/presets/save`, `/delete`, `/restore`
 - Settings › Repos & rules › Reference repos: each repo with when it was fetched and what it reads, and Fetch now (`POST /settings/repos/refs/fetch`)

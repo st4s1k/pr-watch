@@ -29,3 +29,11 @@ path = "src/bin/fake-docker.rs"
 [[bin]]
 name = "fake-installer"
 path = "src/bin/fake-installer.rs"
+
+[[bin]]
+name = "fake-launchctl"
+path = "src/bin/fake-launchctl.rs"
+
+[[bin]]
+name = "fake-tmux"
+path = "src/bin/fake-tmux.rs"

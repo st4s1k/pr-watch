@@ -65,6 +65,7 @@ mod spin;
 pub mod slow;
 pub mod stamp;
 mod stuck;
+mod suite;
 mod tables;
 mod tablesort;
 mod rowmenu;
@@ -85,9 +86,11 @@ pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
 pub use runners::{band_words, watchdog_words};
 
 use eframe::egui::{self, Ui};
+use reader::suitelog::SuiteLog;
 use run::{Done, Then};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -110,13 +113,15 @@ pub struct Board {
     pub restart: restart::Restart, // Restart to update: main has newer program code, and the build runs
     pub failed: Vec<String>, // a press that failed, said in Notifications until dismissed
     pub dismissed: HashSet<String>, // the notifications dismissed or marked seen: this window's memory only
-    pub suite: Option<Vec<String>>, // the tests job's log, opened under its card
+    pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
+    pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
     pub left: f32,                   // the top's left column, as wide as dragged and kept
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
     answers: Receiver<Done>,
+    logs: (Sender<Result<SuiteLog, String>>, Receiver<Result<SuiteLog, String>>), // the suite log's answer
     undo: HashMap<String, Value>, // the read before each press that changed it, until the next read or its answer
     holds: hold::Holds,           // the numbers a box press set, kept over a read for a moment
     live: Option<live::Live>,
@@ -183,6 +188,7 @@ impl Board {
             restart: Default::default(),
             failed: vec![],
             dismissed: HashSet::new(),
+            tools: None,
             suite: None,
             later_seen: HashSet::new(),
             read_failed: false,
@@ -190,6 +196,7 @@ impl Board {
             marks: Default::default(),
             jobs,
             answers,
+            logs: channel(),
             undo: HashMap::new(),
             holds: Default::default(),
             live: None,
@@ -246,8 +253,11 @@ impl Board {
         }
     }
 
-    /// What came back since the last frame: new readings, and the answers of commands
+    /// What came back since the last frame: new readings, the suite log, and the answers of commands
     fn take(&mut self) {
+        while let Ok(log) = self.logs.1.try_recv() {
+            self.suite = Some(log);
+        }
         while let Some(reading) = self.live.as_ref().and_then(|l| l.rx.try_recv().ok()) {
             self.reading(reading);
         }
@@ -267,7 +277,6 @@ impl Board {
                     self.holds.failed(&d.what, Arc::make_mut(&mut self.read));
                     self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
                 }
-                (Ok(answer), Then::Suite) => self.suite = Some(run::suite_lines(&answer)),
                 (Ok(_), Then::Nothing | Then::Restart) => {}
             }
         }

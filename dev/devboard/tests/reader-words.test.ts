@@ -28,7 +28,7 @@ const SPEC: BoardData = {
   watchdog: { running: true, doctors: 0, doctors_max: 3, last: '' },
   tests_job: { ...JOB_RUNNING, tag: 'v1.106.2', minutes: 3, expected: 14, ends: '16:20' },
   tools: { queue: { next: [], count: 1 }, runner: { running: true, state: 'building' },
-    flight: { item: 'The groom runs once a day', stages: [], stage: 'build', since: '', note: '', branch: 'b' } },
+    flight: { item: 'The groom runs once a day', stage: 'build', note: '' } },
   bugs: { runner: { running: false, state: 'stopped', stopped: { time: '04:05', why: 'a rebase failed on "test_changed … fails on v1.92.0"' } },
     queue: { next: [], count: 11 }, inbox: Array.from({ length: 9 }, (_, i) => 'Bug ' + i) },
   queue: { next: [], count: 3, groom: { when: 'Wed 03:10', dropped: 0, asks: [

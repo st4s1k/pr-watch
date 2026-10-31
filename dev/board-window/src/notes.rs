@@ -6,7 +6,8 @@ use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
 use crate::run::cmd;
 use crate::parts::{cut, fact};
-use crate::read::{count, list, text};
+use crate::read::{count, list, tests_job, text};
+use crate::reader::testsjob::Outcome;
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, Tone, BODY, TEXT};
@@ -17,17 +18,9 @@ use serde_json::Value;
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<(String, Tone)> {
     let r = &b.read;
-    let t = &r["tests_job"];
     let mut all: Vec<(String, Tone)> = b.failed.iter().map(|f| (f.clone(), Tone::Bad)).collect();
-    if text(t, "result") == "failed" {
-        all.push((
-            format!(
-                "The tests job failed on {}: {} tests",
-                text(t, "tag"),
-                list(&t["failed"]).len()
-            ),
-            Tone::Bad,
-        ));
+    if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(Outcome::Failed)) {
+        all.push((format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
     }
     let back = count(&r["errors_counts"], "came_back");
     if back > 0 {

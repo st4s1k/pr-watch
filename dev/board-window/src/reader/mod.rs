@@ -15,21 +15,27 @@
 // runner.rs makes each runner's state, one enum for all five, from lanes.rs (a runner's own lines of queue.log, with
 // jobs.rs: the tests job's), building.rs (the item it builds and its session) and shipping.rs (the item it ships): part 5.
 // queue.rs makes every lane's Queue rows in the order the runner picks them (order.rs), with what each is expected to
-// cost and take (buildcosts.rs): part 6. The Tools lane's rows are node's until part 8.
+// cost and take (buildcosts.rs): part 6, the Tools lane's too (part 8).
 // done.rs reads every lane's Done from the queue branch's done and part commits (donegit.rs: its git calls), typed.
 // items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checks it; parked.rs and later.rs make
 // every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom, docs sweep and "Needs your
 // answer"; when.rs says a time.
-// Later parts take the rest (In flight, the Tools queue ...) until the window starts no node. A field node also makes
+// flight.rs makes the In flight of the Features, Bugs, Tests and Rust lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs
+// and parts.rs: its words), tools.rs the Tools lane's, queue and flight, from the record whoever builds writes (part 7 and 8).
+// testsjob.rs makes the tests job (jobs.rs: its runs in queue.log) and suitelog.rs a release's suite log (part 9).
+// Later parts take the rest until the window starts no node. A field node also makes
 // (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
 // same board data); the holds, Settings, Done, Parked, Later, Waiting, the runners and the queues have no twin any more: node
 // does not make them for the window.
 pub mod building;
 pub mod buildcosts;
+pub mod buildspan;
 mod claudes;
 pub mod doctors;
 pub mod done;
 mod donegit;
+pub mod flight;
+pub mod hang;
 pub mod holds;
 pub mod items;
 mod jobs;
@@ -40,6 +46,7 @@ pub mod log;
 pub mod loglines;
 pub mod order;
 pub mod parked;
+pub mod parts;
 pub mod procs;
 pub mod queue;
 pub mod runner;
@@ -49,8 +56,14 @@ pub mod quota;
 pub mod sessions;
 pub mod settings;
 pub mod ship;
+mod shipped;
 pub mod shipping;
 mod sizes;
+pub mod stages;
+mod stuckstage;
+pub mod suitelog;
+pub mod testsjob;
+pub mod tools;
 pub mod transcripts;
 mod usage;
 mod usageline;
@@ -74,6 +87,11 @@ pub(crate) fn number(n: f64) -> Value {
     } else {
         json!(n)
     }
+}
+
+/// A field's text, "" when it is missing or no text
+pub(crate) fn text(v: &Value, key: &str) -> String {
+    v[key].as_str().unwrap_or("").to_string()
 }
 
 /// A plain object, or an empty one for anything else
@@ -125,6 +143,14 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
         runner::quiet(&mut runners);
     }
     let built = buildcosts::read(kept, tools, claude);
+    let usual = usual_builds(&apart);
+    let still = table.as_ref().map_or(&[][..], Vec::as_slice); // a ps that failed made every runner an error: no lane to read
+    let test_dir = sessions::work_of(tools).join("test");
+    let with = flight::Inputs { tools, test_dir: &test_dir, runners: &runners, apart: &apart, log: &log, table: still, panes: &panes, sessions: &people, held: &held, built: &built, usual: &usual, watchdog: &dog.running };
+    let record = tools::record(kept, &state);
+    let mut flights = flight::read(kept, &with, now);
+    flights.push(("tools", tools::read(kept, tools, &record, &people, &built, now)));
+    let job = testsjob::read(kept, &state, &log, &table);
     read.insert("holds".into(), json!(held));
     read.insert("settings".into(), json!(set));
     read.insert("watchdog".into(), json!(dog));
@@ -138,11 +164,9 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
         usage::overlay(kept, tools, u);
     }
     let unit = read.get("usage").and_then(|u| u.get("window_unit")).and_then(Value::as_f64);
-    let usual = usual_builds(&apart);
     let tools_ran = people.runner.iter().find(|s| s.lane == "tools" && s.label == "build").map(|s| s.minutes);
     let prices = queue::Prices { built: &built, usual: &usual, unit, tools_ran };
-    let tools_rows = queue::from_node(read.get("tools").and_then(|t| t.pointer("/queue/next")));
-    let queues = queue::read(kept, tools, &runners, tools_rows, &prices, now);
+    let queues = queue::read(kept, tools, &runners, &record, &prices, now);
     let made = done::read(kept, tools);
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
@@ -156,11 +180,15 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     unread.extend(lines.as_ref().err().map(|why| format!("Log: {why}")));
     unread.extend(quota::unread(&quota));
     unread.extend(runner::unread(&runners));
+    unread.extend(flight::unread(&flights));
+    unread.extend(job.as_ref().err().map(|why| format!("Tests job: {why}")));
     unread.extend(items::unread("Queue", &queues));
     unread.extend(items::unread("Parked", &parked));
     unread.extend(items::unread("Later", &later));
     unread.extend(waiting.unread());
     read.insert("runners".into(), by_key(&runners));
+    read.insert("flights".into(), by_key(&flights));
+    read.insert("tests_job".into(), json!(job));
     read.insert("queues".into(), by_key(&queues));
     read.insert("parked".into(), by_key(&parked));
     read.insert("later".into(), by_key(&later));
@@ -170,7 +198,7 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
 
 /// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Rust runners'
 /// own, else the feature runner's; the tools runner's own alone
-fn usual_builds(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
+pub fn usual_builds(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
     let of = |key: &str| apart.iter().find(|(k, _)| *k == key).and_then(|(_, l)| ship::build_minutes(l)).filter(|m| *m != 0.0);
     let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
     vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("rust")]

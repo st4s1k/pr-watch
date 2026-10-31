@@ -45,6 +45,7 @@ fn main() -> eframe::Result {
             once::watch_front(&tools, cc.egui_ctx.clone());
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
+            board.tools = Some(tools.clone());
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
             let newer = board.restart.newer.clone();
             live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone(), newer));

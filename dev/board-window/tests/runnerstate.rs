@@ -17,7 +17,7 @@ use serde_json::json;
 const BOTH: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n  300     1    10:00 /bin/bash /x/run-queue.sh loop\n";
 
 fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
-    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()) }
+    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()), step: String::new() }
 }
 
 /// What a read of the runners is given, besides the folder and the log

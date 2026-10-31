@@ -1,10 +1,12 @@
 // The typed parts of the saved read, changed one at a time: the holds, the settings, each runner and each lane's Queue
 // rows, as the reader makes them (the way the window changes its own copy of the read as a press is made).
+use board_window::reader::flight::{Flight, InFlight};
 use board_window::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
 use board_window::reader::items::Listed;
 use board_window::reader::queue::QueueRow;
 use board_window::reader::runner::Runner;
 use board_window::reader::settings::Settings;
+use board_window::reader::testsjob::TestsJob;
 use serde_json::Value;
 
 /// The read's holds as the reader made them: the pauses, each runner's "pause here" and the Stop
@@ -70,4 +72,36 @@ pub fn set_here(r: &mut Value, lane: &str, title: &str) {
     hold(r, |h| {
         h.here.insert(lane.into(), title.into());
     });
+}
+
+/// The In flight of a lane as the read made it, or why it could not be
+pub fn flight_of(r: &Value, lane: &str) -> Result<InFlight, String> {
+    serde_json::from_value(r["flights"][lane].clone()).unwrap_or_else(|e| Err(e.to_string()))
+}
+
+/// Changes the typed In flight of a lane in a read
+pub fn flight(r: &mut Value, lane: &str, change: impl FnOnce(&mut InFlight)) {
+    let mut now = flight_of(r, lane).expect("an In flight that was read");
+    change(&mut now);
+    r["flights"][lane] = serde_json::json!(Ok::<_, String>(now));
+}
+
+/// Changes the item a lane has in flight in a read
+pub fn item(r: &mut Value, lane: &str, change: impl FnOnce(&mut Flight)) {
+    flight(r, lane, |f| match f {
+        InFlight::Item(item) => change(item),
+        other => panic!("{lane} has no item in flight: {other:?}"),
+    });
+}
+
+/// The tests job of a read as the reader made it, or why it could not be
+pub fn tests_job_of(r: &Value) -> Result<TestsJob, String> {
+    serde_json::from_value(r["tests_job"].clone()).unwrap_or_else(|e| Err(e.to_string()))
+}
+
+/// Changes the typed tests job of a read
+pub fn tests_job(r: &mut Value, change: impl FnOnce(&mut TestsJob)) {
+    let mut now = tests_job_of(r).expect("a tests job that was read");
+    change(&mut now);
+    r["tests_job"] = serde_json::json!(Ok::<_, String>(now));
 }

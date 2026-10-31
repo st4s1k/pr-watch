@@ -1,16 +1,17 @@
 // What the lanes' buttons run (the maintainer, 2026-10-29: every button runs a run-queue.sh command): a queue row's
 // Park, VIP and Pause here (its right-click menu), a parked row's Unpark, a Done card's Mark all seen, and the tests
-// job's Start, Pause, Resume and Log with the suite log opened under its card.
+// job's Start, Pause, Resume and Log with the suite log opened under its card (read by the window itself, no command).
 use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
-use crate::parts::cut;
-use crate::read::{folder, holds, text, Lane};
+use crate::parts::{cut, quiet};
+use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::queue::QueueRow;
+use crate::reader::testsjob::{JobState, Outcome};
 use crate::room::plain;
-use crate::run::{cmd, now_iso, or_else, Cmd, Then};
+use crate::run::{cmd, now_iso, or_else, Cmd};
 use crate::tables::{PauseMark, Row};
-use crate::theme::{regular, SMALL, TEXT3};
+use crate::theme::{regular, semibold, BODY, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
 use eframe::egui::Ui;
 use serde_json::Value;
@@ -18,15 +19,13 @@ use serde_json::Value;
 /// The tests job's buttons (LaneGroup.tsx testsButtons): Start while the job is off, else Pause (Resume once you paused it);
 /// Log on a last run that failed, its suite log opened under the card
 pub fn tests_job(ui: &mut Ui, b: &mut Board) {
-    let job = &b.read["tests_job"];
-    let (off, failed, tag) = (
-        text(job, "state") == "off",
-        text(job, "result") == "failed",
-        text(job, "tag").to_string(),
-    );
+    let (off, failed, tag) = match job_of(&b.read) {
+        Ok(job) => (job.state == JobState::Off, job.result == Some(Outcome::Failed), job.tag),
+        Err(_) => (false, false, String::new()), // not known: the card says why, and Pause stays
+    };
     let held = holds(&b.read).lanes.contains_key("tests");
     if failed && action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
-        b.run("Log tests job", cmd(&["progress", "--suite", &tag]), Then::Suite);
+        b.read_suite(&tag);
     }
     match (off, held) {
         (true, _) => action(ui, b, Icon::Play, "Start", "tests job", Kind::Plain, cmd(&["start-tests"])),
@@ -35,9 +34,10 @@ pub fn tests_job(ui: &mut Ui, b: &mut Board) {
     };
 }
 
-/// The suite log opened by Log, its lines in place under the card until Close
+/// The suite log opened by Log, in place under the card until Close: what failed first (each failed test or check and the lines
+/// that say why), then the log's last lines and how many earlier ones are not shown; the reason in red when it cannot be read
 pub fn suite_log(ui: &mut Ui, b: &mut Board) {
-    let Some(lines) = b.suite.clone() else {
+    let Some(log) = b.suite.clone() else {
         return;
     };
     part(
@@ -50,9 +50,17 @@ pub fn suite_log(ui: &mut Ui, b: &mut Board) {
                 b.suite = None;
             }
         },
-        |ui, _| {
-            for line in lines {
-                cut(ui, &line, regular(SMALL), TEXT3);
+        |ui, _| match &log {
+            Err(why) => quiet(ui, why.as_str(), RED),
+            Ok(log) => {
+                for failure in &log.failed {
+                    cut(ui, &failure.name, semibold(BODY), TEXT);
+                    failure.lines.iter().for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+                }
+                if log.cut > 0 {
+                    quiet(ui, format!("{} earlier lines not shown", log.cut), TEXT3);
+                }
+                log.log.iter().for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
             }
         },
     );

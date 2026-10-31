@@ -2,7 +2,6 @@
 // restart. Twin of devboard/hooks/reader/building.ts's releasing, rerunning and planned.
 use super::procs::Proc;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
@@ -40,8 +39,15 @@ fn release_version(command: &str) -> Option<&str> {
     digit.then_some(word)
 }
 
+/// A test rerun: what it runs (a class, or "N tests" by name) and how long it has run
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Rerun {
+    pub what: String,
+    pub minutes: u64,
+}
+
 /// A test rerun: a class, or the failed tests by name (`tests/run.sh test_a test_b`)
-pub fn rerunning(table: &[Proc]) -> Option<Value> {
+pub fn rerunning(table: &[Proc]) -> Option<Rerun> {
     let (p, names) = table
         .iter()
         .find_map(|p| Some((p, rerun_names(&p.command)?)))?;
@@ -51,7 +57,7 @@ pub fn rerunning(table: &[Proc]) -> Option<Value> {
     } else {
         names.join(" ")
     };
-    Some(json!({ "what": what, "minutes": p.secs / 60 }))
+    Some(Rerun { what, minutes: p.secs / 60 })
 }
 
 /// The test names at the end of a command: `tests/run.sh` and one or more `test_x.y` words, nothing after
@@ -77,4 +83,9 @@ pub fn planned(state: &Path, session: &str, now: SystemTime) -> bool {
     };
     now.duration_since(mark)
         .is_ok_and(|age| age < Duration::from_secs(3 * 3600))
+}
+
+/// An item's own full suite: `tests/run.sh` with no test named (the runner before 2026-10-06 checked with it)
+pub fn own_suite(table: &[Proc]) -> Option<&Proc> {
+    table.iter().find(|p| p.command.trim_end().ends_with("tests/run.sh"))
 }

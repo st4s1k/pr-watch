@@ -114,6 +114,15 @@ fn paused(kept: &mut Kept, state: &Path, moved: bool, bad: &mut Vec<String>) -> 
     paused
 }
 
+/// When the tools runner's build was paused: the top Pause or its own, the earlier, as the runners wrote it; none when neither
+/// holds. A stage that is paused stops counting there (the maintainer, 2026-10-17: "build is paused why does it show 1178 min
+/// building?")
+pub(crate) fn tools_paused_at(kept: &mut Kept, state: &Path) -> Option<jiff::Timestamp> {
+    let moved = kept.read(&state.join(".lane-ids")).is_some();
+    let held = paused(kept, state, moved, &mut vec![]);
+    [ALL, "tools"].iter().filter_map(|id| iso(&held.get(*id)?.0)).min()
+}
+
 /// "HH:MM" of this Mac's time now
 pub(crate) fn now_hm() -> String {
     jiff::Zoned::now().strftime("%H:%M").to_string()

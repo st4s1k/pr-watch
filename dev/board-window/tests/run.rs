@@ -339,26 +339,36 @@ fn the_gates_picker_sets_its_mode() {
 
 #[test]
 fn the_tests_job_logs_pauses_resumes_and_starts() {
+    // Log: the window reads the suite log of the tag's commit itself, on a thread of its own: no call to run-queue.sh
+    let t = common::Tools::new("joblog");
+    let sha = common::commit_files(&t, "First", &[("a.txt", "x")]);
+    common::tag_head(&t, "v1.265.9");
+    t.file(&format!("sessions/suite-{}.log", &sha[..7]), "one\ntwo\n");
     let rec = Recorder::new();
-    rec.answers(Ok(r#"{"tag":"v1.265.9","path":"p","failed":["FAIL test_a"],"log":["one","two"],"cut":0}"#));
-    let mut h = running(read(), &rec, WIDE);
+    let mut board = board_window::Board::running(read(), std::sync::Arc::new(rec.clone()));
+    board.tools = Some(t.path().to_path_buf());
+    let mut h = common::drawn_from(board, WIDE);
     click_in(&mut h, "TESTS", "Log");
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["progress --suite v1.265.9"]);
-    h.get_by_label("FAIL test_a"); // the log's lines open in place under the card
+    let end = std::time::Instant::now() + Duration::from_secs(3);
+    while h.state().suite.is_none() && std::time::Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(20));
+        settle(&mut h);
+    }
+    assert!(rec.calls().is_empty(), "the window reads the log itself: {:?}", rec.calls());
+    h.get_by_label("one"); // the log's lines open in place under the card
     h.get_by_label("two");
     click_in(&mut h, "TESTS", "Pause");
-    wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls()[1], "pause tests");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["pause tests"]);
     let mut r = read();
     set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
     click_in(&mut h, "TESTS", "Resume");
-    r["tests_job"]["state"] = json!("off");
+    common::tests_job(&mut r, |j| j.state = board_window::reader::testsjob::JobState::Off);
     let mut h = running(r, &rec, WIDE);
     click_in(&mut h, "TESTS", "Start");
-    wait_for(&mut h, &rec, 4);
-    assert_eq!(&rec.calls()[2..], ["resume tests", "start-tests"]);
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(&rec.calls()[1..], ["resume tests", "start-tests"]);
 }
 
 #[test]
@@ -866,8 +876,7 @@ fn each_link_opens_its_page() {
     let web = title(&r["web"]);
     let sha = title(&r["releases"][0]["sha"]);
     r["releases"][2]["kind"] = json!(null); // a release of PR Watch: its tag's page
-    r["tools"]["flight"]["pushed"] = json!("abc1234");
-    r["tools"]["flight"]["commit"] = json!("abc1234");
+    common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
     common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
     let queued = first(&r["tools"]["queue"]["next"][1]);
     let mut h = common::drawn_from(board_window::Board::new(r.clone()), WIDE);

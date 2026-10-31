@@ -328,9 +328,9 @@ fn a_release_a_rerun_and_a_planned_restart() {
     assert_eq!((bug.version.as_str(), bug.minutes, bug.seconds), ("v1.2.3", 3, 185));
     assert_eq!(releasing(&table, &tree, false, &none).unwrap().version, "v2.0.0");
     assert!(releasing(&table, &tree, true, &tree).is_none());
-    assert_eq!(rerunning(&table).unwrap()["what"], "2 tests");
+    assert_eq!(rerunning(&table).unwrap().what, "2 tests");
     assert_eq!(
-        rerunning(&ps_lines("1 0 5 bash tests/run.sh test_x\n")).unwrap()["what"],
+        rerunning(&ps_lines("1 0 5 bash tests/run.sh test_x\n")).unwrap().what,
         "test_x"
     );
     assert!(rerunning(&ps_lines("1 0 5 bash tests/run.sh\n")).is_none());

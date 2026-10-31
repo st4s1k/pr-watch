@@ -11,7 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { AGY_GOES_ON, agyArgs, refusalLine, refused, refusalUntil, tokensLine } from './agy.ts'
+import { AGY_GOES_ON, FLASH, agyArgs, poolOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -40,11 +40,11 @@ export type SessionWorld = WaitsWorld & {
   claude(answer: string, label: string, args: string[], bin?: string): Promise<void>   // claude <args> (bin: agy) in its
   // folder, until it ends; its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid, a
   // conversation id for agy), its pid in <answer>.pid
-  source(): string                                  // what this lane's sessions run on now (settings --source), read each run
+  source(pool: Pool): string                        // what this lane's sessions run on now (settings --source), read each run
   agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
-  agyRefused(words: string, until: number): void    // Antigravity refused: it rests until then (seconds since 1970), said once
-  agyMissed(): number                               // a session on it ended with no result and no refusal: how many in a row
-  agyOk(): void                                     // a session on it answered
+  agyRefused(words: string, until: number, pool: Pool): void   // a pool of Antigravity refused: it rests until then (seconds since 1970), said once
+  agyMissed(pool: Pool): number                     // a session on it ended with no result and no refusal: how many in a row
+  agyOk(pool: Pool): void                           // a session on it answered
   creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
   commitOf(sha: string): string                     // the full sha of that commit in the session's folder: itself when it
   // is one, the folder's HEAD when only that starts with it, '' when it is no commit
@@ -227,6 +227,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   let agyOk = true                                  // Antigravity is tried until one of its sessions fails: Claude then
   let cuts = 0
   let onAgy = false
+  const pool = poolOf(label)                        // grooms and the docs sweep use Antigravity's Gemini pool
   const goOnAtOnce = (next: string, nextSid: string) => {   // the credit's end and Antigravity's: no cut counted, no wait
     prompt = next
     sid = nextSid
@@ -237,7 +238,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
       w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
-    onAgy = agyOk && w.source() === 'antigravity'
+    onAgy = agyOk && w.source(pool) === 'antigravity'
     if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
       sid = ''
       prompt = AGY_GOES_ON + '\n\n' + base
@@ -246,14 +247,14 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
-    if (onAgy) await w.claude(answer, label, agyArgs(sid ? prompt : prompt + '\n\n' + w.agyNote, sid, s), 'agy')
+    if (onAgy) await w.claude(answer, label, agyArgs(sid ? prompt : prompt + '\n\n' + w.agyNote, sid, s, pool), 'agy')
     else await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label), w.mcp))
     const sidText = w.read(answer + '.sid')
     const own = sidText.split('\n')[0] ?? ''
     if (own && !onAgy && !sids.includes(own)) sids.push(own)
     result = sureOf(w, resultOf(w.read(answer)), label)
     if (result) {
-      if (onAgy) w.agyOk()
+      if (onAgy) w.agyOk(pool)
       break
     }
     if (!onAgy && onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
@@ -279,9 +280,9 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     }
     if (!onAgy) break
     const err = w.read(answer + '.err')             // Antigravity ended with no result: Claude takes the task at once
-    if (refused(err) || w.agyMissed() >= 2) {       // a refusal, or two ends in a row with none: it rests
+    if (refused(err) || w.agyMissed(pool) >= 2) {       // a refusal, or two ends in a row with none: it rests
       const line = refusalLine(err) || 'two sessions in a row ended with no result'
-      w.agyRefused(line, refusalUntil(line, w.now()))
+      w.agyRefused(line, refusalUntil(line, w.now()), pool)
     }
     w.say(`  ${label} session: Antigravity stopped partway: it goes on at once as a Claude session`)
     agyOk = false
@@ -289,7 +290,8 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     cuts = 0                                        // Claude's cut-offs are counted from none
   }
   const used = onAgy ? tokensLine(Number(w.read(answer + '.tokens')) || 0) : w.usage(sids)
-  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? ran : how}`)
+  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', FLASH) : ran   // the log names the model that ran
+  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? shown : `${stage} · ${shown}`}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
     credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),

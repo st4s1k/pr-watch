@@ -88,15 +88,16 @@ export function sessionWorld(given, dir, got) {
     write: (path, text) => writeFileSync(path, text),
     read: readText,
     claude: (answer, label, args, bin) => runClaude(f, dir, answer, label, args, bin),
-    source: () => settingsAt(f.t, [f.lane, '--source']),
+    source: (pool) => settingsAt(f.t, [f.lane, '--source'], pool),
     agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
-    agyRefused: (words, until) => {                 // it rests until then, every runner; said once, by the one that began it
-      const first = rest(f.s, until)
-      sayer(f)(`  Antigravity refused: ${words} \u00b7 back at ${hm(new Date(until * 1000))}`)
-      if (first) tellSession('pr-watch-dev', `Antigravity refused: back to it at ${hm(new Date(until * 1000))}`, f.s)
+    agyRefused: (words, until, pool) => {           // its pool rests until then, every runner; said once, by the one that began it
+      const first = rest(f.s, until, new Date(), pool)
+      const name = pool === 'gemini' ? 'Antigravity Gemini' : 'Antigravity'
+      sayer(f)(`  ${name} refused: ${words} \u00b7 back at ${hm(new Date(until * 1000))}`)
+      if (first) tellSession('pr-watch-dev', `${name} refused: back to it at ${hm(new Date(until * 1000))}`, f.s)
     },
-    agyMissed: () => missed(f.s),
-    agyOk: () => noMiss(f.s),
+    agyMissed: (pool) => missed(f.s, pool),
+    agyOk: (pool) => noMiss(f.s, pool),
     creditUsedUp: () => {                           // said once: only the runner that took the flag off tells it
       if (settingsAt(f.t, [f.lane, '--source']) !== 'api' || !creditUsedUp(f.s)) return   // a runner not on the credit leaves it on
       const line = 'API credit used up: back on the subscription'

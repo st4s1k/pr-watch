@@ -32,9 +32,9 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
   const files = new Map()
   const w = {
     charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], oks: 0,
-    source: () => source,
+    source: (pool) => (typeof source === 'function' ? source(pool) : source),
     agyNote: 'AGY NOTE',
-    agyRefused: (words, until) => w.refusals.push([words, until]),
+    agyRefused: (words, until, pool) => w.refusals.push(pool === 'gemini' ? [words, until, pool] : [words, until]),
     agyMissed: () => ++misses,
     agyOk: () => w.oks++,
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
@@ -512,4 +512,24 @@ test("Claude's own end words are not read from an Antigravity run: its credit or
   await session(w, 'Do it.', 'build')
   assert.deepEqual(w.said.filter((l) => l === 'credit flag off'), [])
   assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])
+})
+
+test('a groom on Antigravity starts agy with Gemini Flash, a build there with the Claude model', async () => {
+  const groom = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY groom\n', tokens: 100 }] })
+  await session(groom, 'Groom.', 'groom')
+  assert.deepEqual([groom.calls[0].bin, groom.calls[0].args.at(-1)], ['agy', 'gemini-3.8-flash-medium'])
+  assert.match(groom.said[0], /Antigravity 100 tokens · plan · gemini-3\.8-flash · medium/)
+  const build = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY abc1234 build\n', tokens: 100 }] })
+  await session(build, 'Build.', 'build')
+  assert.equal(build.calls[0].args.at(-1), 'claude-opus-5-5-medium')
+})
+
+test('a Gemini refusal holds only the Gemini pool: the pool is named, and each pool is asked for its own source', async () => {
+  const asks = []
+  const source = (pool) => (asks.push(pool), 'antigravity')
+  const w = world({ source, runs: [{ answer: '', err: QUOTA }, { answer: 'READY groom\n' }] })
+  await session(w, 'Groom.', 'groom')
+  assert.deepEqual([w.refusals[0][2], asks, w.calls.map((c) => c.bin)], ['gemini', ['gemini'], ['agy', 'claude']])
+  await session(world({ source }), 'Build.', 'build')
+  assert.equal(asks.at(-1), 'claude')
 })

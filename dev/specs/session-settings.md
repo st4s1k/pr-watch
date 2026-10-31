@@ -31,6 +31,9 @@ running session runs on.
   each but the subscription has a master switch at the card's foot; README "The API credit" and "Antigravity"). The
   cloud was a source until 2026-10-30 (cloud builds are gone): a stored "cloud", or the older cloud on, reads as the
   subscription.
+- On Antigravity the grooms and the docs sweep run on Gemini 3.8 Flash at their effort, everything else on the Claude
+  model of the settings (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"). Each has its own refusal wait
+  (state/antigravity-until, state/antigravity-gemini-until).
 - The board writes state/sessions.json, press by press, through `run-queue.sh set-setting` (one writer, under a lock) ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps

@@ -11,7 +11,7 @@ from chat import api as chat  # noqa: E402
 from core import fakes, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 from newticket import adf, api, clean, ctl, draft, jiraplan  # noqa: E402
-from guard import api as guard, bashcall  # noqa: E402
+from guard import api as guard  # noqa: E402
 
 SITE = "https://shop.example.test"
 ISSUE = "/rest/api/3/issue"
@@ -351,7 +351,7 @@ class Ticket(unittest.TestCase):
         line = "Intro.\\n\\n## User story\\nAs a user, I want a heading.\\n\\n## Behaviour\\nIt stays."
         self.assertNotIn("\n", line)
         limits = guard.limits([kit.folder], ctl_words=["ticket-draft"])
-        self.assertEqual(bashcall.refusal(f'pr-watch-ctl.sh ticket-draft {record["id"]} body "{line}"', kit.folder, {}, limits), "")
+        self.assertEqual(guard.bashcall.refusal(f'pr-watch-ctl.sh ticket-draft {record["id"]} body "{line}"', kit.folder, {}, limits), "")
         self.assertEqual(self.ctl(kit, record["id"], "body", line)[0], 0)
         self.assertEqual(draft.load(kit.state_dir, record["id"])["body"],
                          "Intro.\n\n## User story\nAs a user, I want a heading.\n\n## Behaviour\nIt stays.")

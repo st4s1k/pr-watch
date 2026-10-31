@@ -23,7 +23,7 @@ the guard refuses `jira-create.py` and `jira-description.py` to it. The page sid
 | none | it plugs into the chat part through its spec (`bin/chatuses.py`), not through a hook point |
 
 `api.py` gives `SPEC` (the chat's spec), `routes(host, acts, after=None)`, `run_ctl` and `created(state_dir)` (the keys of the tickets
-it made; My tickets' flow never plans one by itself).
+it made, kept by `bin/tickets/newkeys.py`; My tickets' flow never plans one by itself).
 
 The session reads with the words of `bin/chatreads/` (`board`, `prs`, `pr-checks`, `code`, `refs`), named in its spec's
 `ctl_words`; the guard allows only those and `ticket-draft`, `chat`.

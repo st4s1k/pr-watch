@@ -26,7 +26,7 @@ import selfreview  # noqa: E402
 from apppush import api as apppush  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
-from fixpush import nopush  # noqa: E402
+from fixpush.api import nopush  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FIX_OFF, PUSH_OFF = "its Auto-fix is off on its My PRs card", "its Auto-push is off on its My PRs card"   # off()

@@ -108,6 +108,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - `<state_dir>/tickets/states.json` also keeps the tables `question` and `jira` (`flowtables.py`: a session's question, a Jira move reached or asked), log-only like the others.
 - `<state_dir>/myprs/states.json`: each PR of yours's state, log-only, `{"pr": {"<repo>#<number>": {state, version, at, ticket, moves}}}`, `moves` its last 20 `{from, to, by, at, why}` (`prkeep.py`, through `core/statemachine.py`); the state map's data.
 - Both files of states also keep, in an entry, `reminded` (the `at` of the stay that was reminded) and `remindedAt` (when): `reminders.py` reminds once, at a check, a state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub, Your call, Held, Merge refused) after `tickets.remind_hours` (4); the state map says "reminded 17:05" beside it.
+- `<state_dir>/newticket/created.json`: the keys of the tickets the New ticket chat created, `{keys: [...]}`, written under its lock (`newkeys.py`; the chat adds a key, Plan never starts one of them)
 - `<state_dir>/instructions/list.json`: your instructions, written whole under its lock: `{items: [{id, where, kind,
   value}]}`; a text's words beside it as `<name>.md`. Each change is a `config changed: your instructions: …` line in
   settings.log.

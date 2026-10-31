@@ -14,6 +14,8 @@ top uses its modules.
 - `stale.py`: a session no record knows, on a closed ticket with its PR merged or closed, idle over an hour: ended.
 - `sessiondoing.py`: what a session does right now, read from its log.
 - `sessionnow.py`: `pr-watch-ctl.sh now`: the line a session sets about itself.
+- `tellwords.py`: the words of PR Watch's message to a ticket's session for a teammate's comment, a comment after
+  the merge and a change handed over.
 - `ticketnames.py`: whether a session's name, branch or title names a ticket, or another one.
 - `tiekey.py`: a ticket in a repo: the key its session is kept under.
 

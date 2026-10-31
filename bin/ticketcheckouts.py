@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cards.api import ticketkey  # noqa: E402
 from core import github  # noqa: E402
 from health import api as health  # noqa: E402
-from tickets import branches  # noqa: E402
+from tickets.api import branches  # noqa: E402
 import devhands  # noqa: E402
 import prwatch  # noqa: E402
 

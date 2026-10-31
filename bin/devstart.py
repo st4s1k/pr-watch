@@ -158,7 +158,7 @@ def due(config, now, found, look=None, start=None):
     process of its own (start(repo, pr), else spawn()); a call that no longer stands goes. found(): Claude Code's
     session list (None: no list on this Mac, nothing starts). Returns what to log; a failure is a warning."""
     import devend                                         # here: it imports this module
-    from devsession import stale                          # here: it imports devend
+    from devsession.api import stale                      # here: it imports devend
     try:
         return devend.due(config, now, found) + stale.due(config, now, found) + starts(config, now, found, look, start)
     except Exception as failure:

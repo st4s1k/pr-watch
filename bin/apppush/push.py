@@ -24,7 +24,7 @@ import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
-from rebase import api as rebase, localbranch, steps  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 COPIES = ".push"                                       # <state_dir>/checkouts/.push/<repo>-<PR>: one push's worktree
@@ -67,7 +67,7 @@ def moved(config, repo, record, new):
         if git.run(folder, "rev-parse", "HEAD")[1] == record["head"]:
             git.run(folder, "reset", "--quiet", "--soft", new)
     elif record.get("branch"):
-        localbranch.follow(repo, record["branch"], record["head"], new)
+        rebase.localbranch.follow(repo, record["branch"], record["head"], new)
 
 
 def note(host, repo, number, staged):
@@ -89,7 +89,7 @@ def work(host, config, repo, number, record, staged, now):
     if not where:
         raise RuntimeError(f"PR Watch's clone does not have {head[:7]}, the head reviewed")
     copy = os.path.join(state_dir, "checkouts", COPIES, f"{name}-{int(number)}")
-    steps.drop(where, copy)
+    rebase.steps.drop(where, copy)
     os.makedirs(os.path.dirname(copy), exist_ok=True)
     try:
         git.must(where, "worktree", "add", "--quiet", "--detach", copy, head)
@@ -99,10 +99,10 @@ def work(host, config, repo, number, record, staged, now):
         if code:
             refused(config, name, number, record, f"the change did not apply ({prwatch.one_line(err or out, 160)})", now)
             return False
-        git.must(copy, "commit", "--quiet", "--amend", "--no-edit", env=steps.committer(copy, repo))
+        git.must(copy, "commit", "--quiet", "--amend", "--no-edit", env=rebase.steps.committer(copy, repo))
         new = git.must(copy, "rev-parse", "HEAD")
         fixpush.change(state_dir, name, number, {"offered": record["local"]["patch"]})   # before: the push may be seen first
-        ok, why = steps.push(copy, record.get("branch") or "", head, repo)
+        ok, why = rebase.steps.push(copy, record.get("branch") or "", head, repo)
         if not ok:
             if why == "lease":
                 refused(config, name, number, record, LEASE, now, needs=False)
@@ -124,7 +124,7 @@ def work(host, config, repo, number, record, staged, now):
         moved(config, repo, record, new)
         return True
     finally:
-        steps.drop(where, copy)
+        rebase.steps.drop(where, copy)
         if os.path.exists(copy + ".diff"):
             os.remove(copy + ".diff")
 

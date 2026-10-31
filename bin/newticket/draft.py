@@ -30,18 +30,6 @@ def path(state_dir: str, chat_id: str) -> str:
     return os.path.join(state_dir, FOLDER, f"{chat_id}.json")
 
 
-def created(state_dir: str) -> set:
-    """The keys of the tickets PR Watch created for you (created.json beside the drafts): My tickets' flow never plans
-    one by itself."""
-    return set(files.read_json(os.path.join(state_dir, FOLDER, "created.json")).get("keys") or [])
-
-
-def remember(state_dir: str, key: str) -> None:
-    where = os.path.join(state_dir, FOLDER, "created.json")
-    with files.locked(where):
-        files.write_json(where, {"keys": sorted(created(state_dir) | {key})})
-
-
 def load(state_dir: str, chat_id: str) -> Optional[Dict[str, Any]]:
     """The chat's draft, None when it has none (not started, or created and dropped)."""
     return files.read_json(path(state_dir, chat_id)) or None

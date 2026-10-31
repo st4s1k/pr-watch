@@ -148,7 +148,7 @@ def left(config, repo_name, number, by):
 
 def dev_records(config):
     import devstart
-    from chat import thread
+    from chat.api import thread
     from tickets import api as tickets
     from health import api as health
     records = [*(one for one in [*devstart.read(config).values(), *thread.chats(config["state_dir"])]

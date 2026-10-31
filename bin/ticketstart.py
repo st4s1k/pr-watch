@@ -42,7 +42,7 @@ import ticketgoon, ticketmine, ticketsession  # noqa: E402,E401
 from devsession.api import tiekey  # noqa: E402
 BUILT, WAIT, base_said, part_said = _ticketprompt.BUILT, _ticketprompt.WAIT, _ticketprompt.base_said, _ticketprompt.part_said
 import sendreport, storystatus  # noqa: E402,E401
-from tickets import api as tickets, startlog  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
 SKILL = "pr-implement"                                 # PR Watch's own skill, the one its session follows
@@ -112,8 +112,8 @@ def spawn(config, story):
     folder = tickets.folder(config["state_dir"], key)
     os.makedirs(folder, exist_ok=True)
     pid = devhands.spawn(os.path.abspath(__file__), config["state_dir"], story,
-                         log=os.path.join(folder, startlog.LOG))
-    startlog.kept(config["state_dir"], key, pid)
+                         log=os.path.join(folder, tickets.startlog.LOG))
+    tickets.startlog.kept(config["state_dir"], key, pid)
 
 
 def run(config, unit, now=None, hands=None):
@@ -232,7 +232,7 @@ def begin(config, story, held, now, hands, part=None):
     """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
     only after every step that can refuse, just before the launch. part: a part's repo (its name says it)."""
     repo = devhands.watched(config, held.get("repo"))
-    startlog.step("checks")
+    tickets.startlog.step("checks")
     hands.ready(config, now, SKILL)
     folder = tickets.folder(config["state_dir"], held["key"])
     os.makedirs(folder, exist_ok=True)
@@ -241,17 +241,17 @@ def begin(config, story, held, now, hands, part=None):
     except tickets.Gone as gone:                          # read fresh at each start: no start without it
         raise devhands.Refused(str(gone)) from None
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
-    startlog.step("worktree")
+    tickets.startlog.step("worktree")
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
     own = story if part else held["key"]                   # a subtask's session is named and placed by its own key
     session = str(uuid.uuid4())
-    startlog.step("guard")
+    tickets.startlog.step("guard")
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
     limits = limits_of(config, story, held, hands, where, session, subtasks)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
-    startlog.step("window")
+    tickets.startlog.step("window")
     prompt = first_prompt(config, story, held, where, extra) + reviews.standing_paragraph(model)   # on Opus: last
     with sessions.reserved(config["state_dir"], "build" if held.get("build") else "plan", repo["name"], ticket=own) as name:
         hands.launch(config, repo, name, where, session, name, prompt, limits, flags, system=system, status=status_of(config, held["key"]))

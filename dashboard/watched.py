@@ -17,12 +17,12 @@ import devtell  # noqa: E402
 import looks  # noqa: E402
 import preparing  # noqa: E402
 from core import checkround, log  # noqa: E402
-from failingchecks import record as failingchecks_record  # noqa: E402
-from myprs import autofix  # noqa: E402
-from rebase import conflictrecord, results as rebase_results  # noqa: E402
-from reviews import api as reviews, privaterecord  # noqa: E402
-from thread import record as thread_record  # noqa: E402
-from updates import state as update_state  # noqa: E402
+from failingchecks.api import record as failingchecks_record  # noqa: E402
+from myprs.api import autofix  # noqa: E402
+from rebase.api import RESULTS_FOLDER, conflictrecord  # noqa: E402
+from reviews import api as reviews  # noqa: E402
+from thread.api import record as thread_record  # noqa: E402
+from updates.api import state as update_state  # noqa: E402
 from merged import api as merged_api  # noqa: E402
 from teamcomments import api as teamcomments_api  # noqa: E402
 from waits import api as waits_api  # noqa: E402
@@ -48,8 +48,8 @@ def state_files():
         (prwatch.AT_ONCE_FILE, "pr"),
         (prwatch.REVIEW_FOLDER, "pr"),                    # the marks of the passes
         (prwatch.CLAIMS_FOLDER, "pr"),
-        (privaterecord.FOLDER, "pr"),
-        (rebase_results.FOLDER, "pr"),
+        (reviews.privaterecord.FOLDER, "pr"),
+        (RESULTS_FOLDER, "pr"),
         (conflictrecord.FOLDER, "pr"),
         (failingchecks_record.FOLDER, "pr"),              # what a failing-check pass found (bin/checkpass.py)
         (merged_api.FOLDER, "pr"),                        # the merged PRs read, a card removed (bin/merged/)

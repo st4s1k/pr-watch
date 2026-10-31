@@ -1,13 +1,13 @@
 // The header bar: the board's name and what it shows, and at the right, from the right: that it is live, Restart to
-// update beside it when main has newer program code (restart.rs), the Mac's load (loadmeter.rs) and what is stuck
-// (stuck.rs). Words as the terminal board's (Header.tsx). A narrow window drops, by measured room, "follows changes",
-// the subtitle, the load's cores and the time, in that order (the maintainer, 2026-10-30: "this could be in the top
-// thingy where Live is").
+// update beside it when main has newer program code (restart.rs), the Mac's load (loadmeter.rs) and Status (status.rs:
+// what is stuck, the watchdog, where the builds run, the read). Words as the terminal board's (Header.tsx). A narrow
+// window drops, by measured room, "follows changes", the subtitle, the load's cores and the time, in that order (the
+// maintainer, 2026-10-30: "this could be in the top thingy where Live is").
 use crate::controls::dot;
 use crate::loadmeter;
 use crate::read::text;
 use crate::restart;
-use crate::stuck;
+use crate::status;
 use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
 use crate::widths::width;
 use crate::Board;
@@ -16,7 +16,7 @@ use eframe::egui::{Align, Label, Layout, RichText, Ui};
 const FOLLOWS: &str = "follows changes";
 const SUBTITLE: &str = "What the development flow runs";
 const GAP: f32 = 8.0; // the room one part keeps beside the next
-const SIDES: f32 = 40.0; // the bar's edges, the spacer between the load and the stuck state, the fixed gaps
+const SIDES: f32 = 40.0; // the bar's edges, the spacer between the load and Status, the fixed gaps
 
 /// Which of the four droppable parts show, in the order they are kept (time, cores, subtitle, follows changes), from
 /// their widths: the last goes first, until the rest and the fixed parts fit in `room`
@@ -37,13 +37,12 @@ pub fn fit(room: f32, fixed: f32, parts: [f32; 4]) -> [bool; 4] {
 pub fn header(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx().clone();
     let now = text(&b.read, "now").to_string();
-    let (n, unread) = (stuck::sentences(&b.read).len(), b.unread().len());
     let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
         + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
         + 8.0 // the dot
         + restart::width(&ctx, b)
         + loadmeter::width(&ctx)
-        + stuck::width(ui, n, unread)
+        + status::width(ui, b)
         + SIDES;
     let parts = [
         width(&ctx, &now, semibold(BODY)),
@@ -73,7 +72,7 @@ pub fn header(ui: &mut Ui, b: &mut Board) {
         restart::button(ui, b); // left of Live
         loadmeter::show(ui, cores); // and left of that: the Mac's load
         ui.add_space(12.0);
-        stuck::show(ui, b); // and left of that: what is stuck
+        status::show(ui, b); // and left of that: Status
         // the title takes what is left
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add_space(4.0);

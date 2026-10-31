@@ -196,12 +196,12 @@ fn a_failed_git_read_shows_red_and_counts() {
     r["done"] = made["done"].clone();
     r["unread"] = json!(unread);
     let mut h = drawn_from(Board::new(r), WIDE);
-    h.get_by_label("5 not read");
     common::fold(&mut h, "Tools"); // folded at first
     for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "RUST"] {
         common::card(&h, &format!("{lane} DONE"));
     }
     let n = h.query_all_by_label_contains("git log of the queue branch failed").count();
     assert_eq!(n, 5, "each lane says why");
+    assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
     let _ = fs::remove_dir_all(&dir);
 }

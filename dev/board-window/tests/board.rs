@@ -157,7 +157,7 @@ fn every_card_is_drawn_in_reading_order() {
         h.query_by_label("Builds wait for room").is_some(),
         "no callout for the gate's hold"
     );
-    assert!(h.query_by_label("Nothing stuck").is_some(), "no Stuck line");
+    assert!(h.query_by_label("Status").is_some(), "no Status button");
     assert!(h.query_by_label("Queues").is_some(), "no Queues title");
     assert!(
         h.query_all_by_label_contains("Builds go on about").count() > 0,

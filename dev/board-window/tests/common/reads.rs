@@ -149,3 +149,30 @@ pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
 pub fn line(r: &mut Value, change: impl FnOnce(&mut board_window::reader::usageline::Line)) {
     usage(r, |u| change(u.line.as_mut().expect("a usage line that was read")));
 }
+
+/// The watchdog of a read as the reader made it (not read before it is made)
+pub fn watchdog_of(r: &Value) -> board_window::reader::watchdog::Watchdog {
+    serde_json::from_value(r["watchdog"].clone()).unwrap_or_default()
+}
+
+/// Changes the typed watchdog of a read
+pub fn watchdog(r: &mut Value, change: impl FnOnce(&mut board_window::reader::watchdog::Watchdog)) {
+    let mut now = watchdog_of(r);
+    change(&mut now);
+    r["watchdog"] = serde_json::json!(now);
+}
+
+/// The build lock of a read, as the reader made it
+pub fn set_build_lock(r: &mut Value, lock: board_window::reader::originlock::BuildLock) {
+    r["build_lock"] = serde_json::json!(Ok::<_, String>(lock));
+}
+
+/// The stuck rows of a read, as the reader made them
+pub fn set_stuck(r: &mut Value, rows: &[board_window::reader::stuck::StuckRow]) {
+    r["stuck"] = serde_json::json!(rows);
+}
+
+/// The saved read with the unread lines given: what the reader could not read, one line each
+pub fn set_unread(r: &mut Value, lines: &[&str]) {
+    r["unread"] = serde_json::json!(lines);
+}

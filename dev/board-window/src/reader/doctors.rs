@@ -1,5 +1,13 @@
 // The watchdog's doctors, from the lanes' files (part 3 of the item): the most any lane used in 12 h, and each lane that
-// used all 3. Twin of doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down comes with the lanes.
+// used all 3. Twin of doctors() in devboard/hooks/reader/doctors.ts. Whether a full lane is down: down() (part 13), the cheap
+// form of node's down(): what the window has read already of the runner (it stopped for a fault, ended with no word, or a stage
+// is stuck), a loop's empty tmux session.
+use super::flight::InFlight;
+use super::holds::{By, Holds};
+use super::lanes::calm;
+use super::procs::{self, Proc};
+use super::runner::{Runner, State};
+use super::runners::planned;
 use super::Kept;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -21,17 +29,19 @@ pub struct Full {
     pub down: bool,
 }
 
-/// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label
-const LANES: [(&str, &str, &str, &str); 8] = [
-    ("app", "queue", "runner", "the runner"),
-    ("bugs", "bugs", "bugs", "the bug runner"),
-    ("tests", "testfix", "testfix", "the tests runner"),
-    ("tools", "tools", "tools", "the tools runner"),
-    ("rust", "rust", "rust", "the Rust runner"),
-    ("suite", "tests", "tests", "the tests job"),
-    ("errors", "errors", "errors", "the errors loop"),
-    ("health", "health", "health", "the health loop"),
+/// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label, tmux session. The first five
+/// are the runners
+const LANES: [(&str, &str, &str, &str, &str); 8] = [
+    ("app", "queue", "runner", "the runner", "pr-watch-queue"),
+    ("bugs", "bugs", "bugs", "the bug runner", "pr-watch-bugs"),
+    ("tests", "testfix", "testfix", "the tests runner", "pr-watch-testfix"),
+    ("tools", "tools", "tools", "the tools runner", "pr-watch-tools-runner"),
+    ("rust", "rust", "rust", "the Rust runner", "pr-watch-rust"),
+    ("suite", "tests", "tests", "the tests job", "pr-watch-tests"),
+    ("errors", "errors", "errors", "the errors loop", "pr-watch-errors"),
+    ("health", "health", "health", "the health loop", "pr-watch-health"),
 ];
+const RUNNERS: usize = 5;
 
 /// The times in a tries mark's text: the numbers in it, in seconds since 1970
 fn tries_in(text: &str) -> Vec<i64> {
@@ -93,4 +103,52 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>) {
         });
     }
     (most, full)
+}
+
+/// What `down` needs besides the lanes: the runners and the lanes' In flight as read, the holds, the process table and tmux panes
+pub struct Down<'a> {
+    pub runners: &'a [(&'static str, Result<Runner, String>)],
+    pub flights: &'a [(&'static str, Result<InFlight, String>)],
+    pub held: &'a Holds,
+    pub table: &'a Result<Vec<Proc>, String>,
+    pub panes: &'a [(String, String)],
+    pub state: &'a Path,
+    pub now: Timestamp,
+}
+
+/// Each lane that used all its doctors is down as the watchdog would see it: a runner stopped for a fault (its stop is no
+/// "queue is empty" and no STOP of yours), ended with no word of its own, or with a stage stuck; a loop whose tmux session has
+/// nothing running. Neither in a planned restart, nor while your Stop is on, nor a runner you paused (the top Pause or its own),
+/// nor a lane you switched off
+pub fn down(full: &mut [Full], d: &Down) {
+    if d.held.stop.is_some() {
+        return;
+    }
+    for x in full.iter_mut() {
+        let Some(at) = LANES.iter().position(|l| l.2 == x.lane) else { continue };
+        let (_, state_name, _, _, tmux) = LANES[at];
+        let top = at < RUNNERS && d.held.pause.as_ref().is_some_and(|p| p.by == By::You);
+        let off = d.held.off.iter().any(|o| o == LANES[at].0);
+        if planned(d.state, tmux, d.now.into()) || top || off || d.held.lanes.contains_key(state_name) {
+            continue;
+        }
+        x.down = if at < RUNNERS { runner_down(d, state_name) } else { loop_down(d, tmux) };
+    }
+}
+
+fn runner_down(d: &Down, key: &str) -> bool {
+    let gone = |r: &Runner| match &r.stopped {
+        Some(s) => !calm(s),
+        None => r.state == State::Off, // not running, and no stop line of its own: it ended without a word
+    };
+    let stopped = d.runners.iter().find(|(k, _)| *k == key).and_then(|(_, r)| r.as_ref().ok()).is_some_and(gone);
+    let flight = d.flights.iter().find(|(k, _)| *k == key).and_then(|(_, f)| f.as_ref().ok());
+    stopped || matches!(flight, Some(InFlight::Item(f)) if f.stages.iter().any(|s| s.stuck))
+}
+
+/// A loop is gone when nothing runs under its tmux session; with no process table there is no telling
+fn loop_down(d: &Down, tmux: &str) -> bool {
+    let Ok(table) = d.table else { return false };
+    let tree = &procs::trees_in(table, d.panes, &[tmux])[0];
+    tree.is_empty()
 }

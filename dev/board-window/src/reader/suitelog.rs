@@ -49,13 +49,13 @@ pub struct SuiteLog {
 }
 
 /// A line that is the error itself: at the left, no traceback head
-fn is_error(line: &str) -> bool {
+pub(crate) fn is_error(line: &str) -> bool {
     !line.trim().is_empty() && !line.starts_with(char::is_whitespace) && !NOT_THE_ERROR.iter().any(|n| line.starts_with(n))
 }
 
 /// Each failed test once, in the log's order, with the last frame of its traceback and the error's first lines; `root` is the
 /// test checkout's path, which is cut out of the lines
-fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
+pub(crate) fn failures(lines: &[&str], root: &str) -> Vec<Failure> {
     let (mut found, mut seen, mut i) = (vec![], HashSet::new(), 0);
     while i < lines.len() {
         let Some(m) = HEAD.captures(lines[i]) else {

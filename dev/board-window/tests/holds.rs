@@ -101,3 +101,13 @@ fn pause_resume_and_pause_here_show_at_once() {
     b.press("unpause-at", cmd(&["pause-at", "bugs"]));
     assert!(!lanes(&b).here.contains_key("bugs"));
 }
+
+#[test]
+fn a_lane_or_the_watchdog_you_switched_off_is_in_off_by_holds_json_or_the_old_mark() {
+    let t = Tools::new("holds-off");
+    t.file("state/holds.json", r#"{"waiting": {"suite": "switched off: start turns it on", "bugs": "Build waits for room", "watchdog": "switched off: start turns it on"}}"#);
+    t.file("state/.off-pr-watch-errors", "");
+    assert_eq!(read_in(&t).off, ["errors", "suite", "watchdog"], "another wait is no switch");
+    let none = Tools::new("holds-off-none");
+    assert!(read_in(&none).off.is_empty());
+}

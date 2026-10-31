@@ -3,7 +3,6 @@
 // this Mac may build.
 import { originLockFile, type OriginLockFile } from '../statefiles.ts'
 import { when } from './clock.ts'
-import type { Io } from './io.ts'
 
 // origin-lock.json's text as read: null when there is none or it is no JSON
 export function lockOf(text: string): OriginLockFile | null {
@@ -31,6 +30,3 @@ export function lockWords(l: OriginLockFile | null, now: Date): string {
 // run-queue.sh status's line: the words above, or who holds it here
 export const lockStatus = (l: OriginLockFile | null, now: Date) => lockWords(l, now)
   || (l?.mine ? `lock on origin: this Mac's (${l.host})${since(l, now)}` : 'lock on origin: none held')
-
-// The words for the board's top line
-export const originLock = async (io: Io, path: string) => lockWords(lockOf((await io.read(path)) ?? ''), io.now)

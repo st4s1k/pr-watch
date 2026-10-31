@@ -235,11 +235,8 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     }
     if changed {
         store.retain(|n, _| names.contains(n));
-        let (file, tmp) = (state.join(".board-build-costs.json"), state.join(".board-build-costs.json.tmp"));
-        let text = serde_json::to_string(&store).unwrap_or_default();
-        if fs::write(&tmp, text).is_ok() {
-            let _ = fs::rename(&tmp, &file);
-        }
+        // the window, /progress and the runners' reads all write it: each through a temp file of its own
+        super::kept::save(&state.join(".board-build-costs.json"), &serde_json::to_string(&store).unwrap_or_default());
     }
     let built = |e: &Entry| Some(Built { units: e.units?, size: e.size.clone(), kind: e.kind.clone(), minutes: e.minutes, lane: e.lane.clone(), ready: e.ready.clone() });
     names.iter().filter_map(|n| store.get(n)).filter_map(built).collect()

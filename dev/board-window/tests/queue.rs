@@ -43,7 +43,7 @@ fn ids(l: &Listed<QueueRow>) -> Vec<&str> {
 
 /// A runner that builds `item`, `ran` minutes so far
 fn builds(item: &str, ran: u64, spent: f64) -> Runner {
-    let b = Building { item: item.into(), minutes: 3, seconds: 190, ran, stage: Session::Build, label: "build".into(), pid: "1".into(), cost: Ok(Cost::Units(spent)) };
+    let b = Building { item: item.into(), minutes: 3, seconds: 190, ran, stage: Session::Build, label: "build".into(), pid: "1".into(), cost: Ok(Cost::Units(spent)), note: String::new() };
     Runner { running: true, state: State::Building, paused: None, stopped: None, bugs_wait: 0, building: Some(b), ship: None }
 }
 

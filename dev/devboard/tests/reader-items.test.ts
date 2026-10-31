@@ -6,10 +6,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { inboxTitle } from '../hooks/reader/asks.ts'
 import { inboxItem } from '../hooks/reader/items.ts'
-import { partsIn } from '../hooks/reader/parts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
-import { queue } from '../hooks/reader/queue.ts'
-import { tools } from '../hooks/reader/tools.ts'
 import { RUNNING } from './fixtures.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
@@ -24,39 +21,9 @@ test("an item whose title wraps is read with its whole title on one line, its si
   expect(rows([inboxItem(WRAPPED)!, inboxItem(TAGGED_LATE)!])).toEqual([[LONG, 'S', 'bug'], ['A title that wraps right before its tag', 'S', 'polish']])
 })
 
-test("the tools' queue lists it, and counts it", async () => {
-  const files = { [QUEUE + 'tools/a-wrapped.item']: WRAPPED, [QUEUE + 'tools/b-short.item']: '**A short one.** *(M · feature)* Text.\n',
-    [QUEUE + 'tools/c-late.item']: TAGGED_LATE }
-  const io = fakeIo({ files })
-  const q = (await tools(io, filesOf(io), [], [])).queue
-  expect(q.next.map((i) => [i.n, i.title, i.size])).toEqual([[1, LONG, 'S'],
-    [2, 'A title that wraps right before its tag', 'S'], [3, 'A short one', 'M']])
-  expect(q.count).toBe(3)
-})
-
 test('an item with no tag is read too, as the runner builds it; one whose title never closes is not', () => {
   expect(inboxItem('**No tag yet.** Text.\n')).toEqual({ title: 'No tag yet', size: '', kind: '' })
   expect(inboxItem('**Never closes. Text.\n')).toBeNull()
-})
-
-test("the Queue and the Bugs list a wrapped item too, and the groom's ask about it stays", async () => {
-  const asks = [{ list: 'queue', title: 'An item whose title runs onto its next line', why: 'drop it?' }]
-  const io = fakeIo({
-    files: { [QUEUE + 'app/a.item']: WRAPPED, [QUEUE + 'app/b.item']: '**An item whose title runs onto\nits next line.**\n*(M · behaviour)* Text with **bold** words.\n',
-      [QUEUE + 'bugs/a.item']: '**A bug whose title runs onto\n   its next line.** *(S · bug)* Text.\n',
-      [STATE + '/groom.json']: JSON.stringify({ at: '2026-10-13T03:10:00', dropped: [], asks }) },
-  })
-  const q = await queue(io, filesOf(io), null, null)
-  expect(rows(q.next)).toEqual([[LONG, 'S', 'bug'], ['An item whose title runs onto its next line', 'M', 'behaviour']])
-  expect(q.count).toBe(2)
-  expect(rows(q.bugs)).toEqual([['A bug whose title runs onto its next line', 'S', 'bug']])
-  expect(q.groom?.asks.map((a) => a.title)).toEqual(['An item whose title runs onto its next line'])   // still asked
-})
-
-test("an item file is read as the runner puts it in a list: its bold title first, no number", () => {
-  expect(inboxItem('**Its title.** *(S · bug)* Text.\n')).toEqual({ title: 'Its title', size: 'S', kind: 'bug' })
-  expect(inboxItem('1. **Numbered.** *(S · bug)*\n')).toBeNull()
-  expect(inboxItem('- **As a queue line.** *(S · bug)*\n')).toEqual({ title: 'As a queue line', size: 'S', kind: 'bug' })
 })
 
 // 2026-10-15: the title 'begins with "- **" is queued' was cut at its own "- **", on the board as in the runner
@@ -66,7 +33,3 @@ test('a title holding "- **" after a space is read whole', () => {
   expect(inboxTitle(`**${name}.** *(S · bug)* x\n`)).toBe(name)
 })
 
-test("a wrapped item's own text is found by its title: its parts", () => {
-  const text = '**A big item whose title runs onto\n   its next line.** *(L · feature)* Built in 3 parts.\n'
-  expect(partsIn(text, 'A big item whose title runs onto its next line')?.total).toBe(3)
-})

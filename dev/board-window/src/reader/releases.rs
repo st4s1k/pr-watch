@@ -129,6 +129,29 @@ fn app(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned, bad: &mut Vec
     out
 }
 
+/// Every release of PR Watch's the log names from `from` on (a line at `from` itself counts when `inclusive`), oldest first; what
+/// each shipped only for the last three, the others have no titles (the lines /progress prints name no more). What git could
+/// not say is in the second part
+pub fn since(tools: &Path, log: &[String], from: jiff::Timestamp, inclusive: bool, now: &Zoned) -> (Vec<Release>, Vec<String>) {
+    let lines: Vec<(i64, String)> = log
+        .iter()
+        .filter_map(|l| Some((stamp_at(l)?.as_second(), l.split_once(" released ")?.1.split_whitespace().next()?.to_string())))
+        .filter(|(at, tag)| tag.starts_with('v') && if inclusive { *at >= from.as_second() } else { *at > from.as_second() })
+        .collect();
+    let file = tools.join("state/.progress-releases-2.json");
+    let held = std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+    let mut subjects = Subjects { repo: tools.parent().unwrap_or(tools), file, kept: held, tags: None, changed: false };
+    let (titled, mut bad, mut out) = (lines.len().saturating_sub(3), vec![], vec![]);
+    for (n, (at, tag)) in lines.into_iter().enumerate() {
+        let shipped = if n < titled { vec![] } else { subjects.of(&tag).unwrap_or_else(|why| { bad.push(format!("{tag}: {why}")); vec![] }) };
+        let titles = shipped.iter().filter(|s| !SKIP.iter().any(|p| s.starts_with(p))).map(|s| title(s)).collect();
+        let when = jiff::Timestamp::from_second(at).map_or(String::new(), |t| said(t, now));
+        out.push(Release { made: Made::PrWatch, tag, at, when, titles, sha: String::new() });
+    }
+    subjects.save();
+    (out, bad)
+}
+
 /// The newest 10 releases (PR Watch's and the boards' own, newest first) and how many of all it read came today
 pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Released {
     let mut bad = vec![];

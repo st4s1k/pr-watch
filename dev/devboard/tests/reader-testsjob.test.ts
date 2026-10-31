@@ -3,8 +3,7 @@
 // changed run's own lines and the kind of each run.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { testsJob } from '../hooks/reader/building.ts'
-import { block, kindWords, parse, suiteMinutes, words } from '../hooks/reader/testsjob.ts'
+import { parse, suiteMinutes } from '../hooks/reader/testsjob.ts'
 import { fakeIo, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 6, 2, 10)
@@ -72,16 +71,6 @@ test("the tests job's own Pause ends a run left open; its lines and Resume's are
   expect([...job].map((i) => [...ITEMS, ...paused][i])).toEqual(paused)
 })
 
-test('a failed run has its tests, their errors, what it queued and what was queued already', () => {
-  const { runs, job } = parse([...ITEMS, ...FAILED])
-  const r = runs[runs.length - 1]!
-  expect([r.state, r.rerun, r.minutes]).toEqual(['failed', 'failed', 41])
-  expect(r.queued).toEqual(['test_pages.Pages.test_one'])
-  expect(r.already).toEqual(['test_x.A.test_two'])
-  expect(r.errors['test_pages.Pages.test_one']).toBe('AssertionError: 1 != 0 alone')    // the rerun's words
-  expect(job.size).toBe(FAILED.length)
-})
-
 test('a test queue-add refused, or that broke it, is not queued', () => {
   const refused = ["2026-10-06 02:05   tests v1.77.1: test_pages.Pages.test_one: not queued: its bold title has no closing **",
     '2026-10-06 02:05   tests v1.77.1: test_x.A.test_two: Traceback (most recent call last):',
@@ -100,52 +89,6 @@ test('the last full suite gives the expected minutes', () => {
   expect(suiteMinutes(ITEMS)).toBe(36)
   expect(suiteMinutes([...ITEMS, ...PASSED])).toBe(38)
   expect(suiteMinutes([...ITEMS, ...PASSED, ...FAILED])).toBe(41)
-})
-
-test('running says its minutes of the last full suite and when it ends', () => {
-  const state = { state: 'running', tag: 'v1.77.1', since: iso('01:58'), at: iso('01:58'), failed: [], queued: [] }
-  const b = block(state, [...ITEMS, ...PASSED, FAILED[0]!], NOW, true, { failed: 1 }, 'v1.77.2')
-  expect([b.state, b.tag, b.minutes, b.expected, b.ends, b.failing_now, b.next]).toEqual(['running', 'v1.77.1', 12, 38, '02:36', 1, 'v1.77.2'])
-  expect(Math.abs(b.fraction! - 12 / 38) < 1e-9).toBe(true)
-  expect(words(b)).toEqual(['v1.77.1, full suite · 12 of ~38 min · ends about 02:36', '1 failed so far (rerun at the end)', 'v1.77.2 is next'])
-})
-
-test('passed, and then idle, keep the last result', () => {
-  const state = { state: 'passed', tag: 'v1.77.0', since: iso('00:41'), at: iso('01:19'), minutes: 38, failed: [], queued: [],
-    lastDone: { tag: 'v1.77.0', state: 'passed', at: iso('01:19') } }
-  const b = block(state, [...ITEMS, ...PASSED], NOW, true, {}, 'v1.77.0')
-  expect([b.state, b.result, b.at, b.minutes, b.tests]).toEqual(['passed', 'passed', '01:19', 38, 1190])
-  expect(words(b)).toEqual(['v1.77.0 passed (38 min, 01:19)'])
-  const idle = block({ ...state, state: 'idle', at: iso('02:09') }, [...ITEMS, ...PASSED], NOW, true, {}, 'v1.77.0')
-  expect([idle.state, idle.result, idle.at]).toEqual(['idle', 'passed', '01:19'])
-  expect(words(idle)).toEqual(['waits for the next release', 'last: v1.77.0 passed (38 min, 01:19)'])
-})
-
-test('failed names its tests and which were queued', () => {
-  const state = { state: 'failed', tag: 'v1.77.1', since: iso('01:20'), at: iso('02:05'), minutes: 45,
-    failed: ['test_pages.Pages.test_one', 'test_x.A.test_two'], queued: ['test_pages.Pages.test_one'],
-    lastDone: { tag: 'v1.77.1', state: 'failed', at: iso('02:05') } }
-  const b = block(state, [...ITEMS, ...FAILED], NOW, true, {}, 'v1.77.1')
-  expect(b.failed.map((f) => [f.test, f.queued, f.already, f.error])).toEqual([
-    ['test_pages.Pages.test_one', true, false, 'AssertionError: 1 != 0 alone'], ['test_x.A.test_two', false, true, "KeyError: 'a'"]])
-  expect(words(b)).toEqual(['v1.77.1 failed (45 min, 02:05): test_one, test_two; 1 queued as bug item; 1 already queued'])
-})
-
-test('with no state file the log says it', () => {
-  const b = block(undefined, [...ITEMS, ...FAILED], NOW, true, {}, 'v1.77.1')
-  expect([b.state, b.tag, b.result, b.minutes, b.queued]).toEqual(['failed', 'v1.77.1', 'failed', 41, 1])
-  expect(block(undefined, ITEMS, NOW, true, {}, 'v1.77.1').state).toBe('idle')
-})
-
-test('not running is off, with its last result or where it stopped', () => {
-  const state = { state: 'idle', tag: 'v1.77.0', minutes: 38, lastDone: { tag: 'v1.77.0', state: 'passed', at: iso('01:19') } }
-  const b = block(state, [...ITEMS, ...PASSED], NOW, false, {}, 'v1.77.1')
-  expect([b.state, b.result, b.next]).toEqual(['off', 'passed', 'v1.77.1'])
-  expect(words(b)).toEqual(['not running: new releases go untested (the watchdog starts it again)', 'last: v1.77.0 passed (38 min, 01:19)',
-    'v1.77.1 is next'])
-  const mid = block({ state: 'running', tag: 'v1.77.1', since: iso('01:20') }, ITEMS, NOW, false, {}, 'v1.77.1')
-  expect([mid.state, mid.stopped]).toEqual(['off', true])
-  expect(words(mid)).toContain('it stopped during v1.77.1')
 })
 
 const CHANGED = [
@@ -172,39 +115,6 @@ test("a changed run is the job's, with its count; only full suites give the expe
   expect([none.state, none.tests]).toEqual(['passed', 0])
 })
 
-test('the kind of run: "changed: 212 tests" and "nightly: full suite", in the words and the result', () => {
-  const state = { state: 'passed', tag: 'v1.77.2', kind: 'changed', since: iso('02:00'), at: iso('02:04'), minutes: 4,
-    lastDone: { tag: 'v1.77.2', state: 'passed', at: iso('02:04'), kind: 'changed' } }
-  const b = block(state, [...ITEMS, ...PASSED, ...CHANGED], NOW, true, {}, 'v1.77.2')
-  expect([b.kind, b.tests, kindWords(b)]).toEqual(['changed', 212, 'changed: 212 tests'])
-  expect(words(b)).toEqual(['v1.77.2 passed (changed: 212 tests, 4 min, 02:04)'])
-  const running = block({ state: 'running', tag: 'v1.77.3', kind: 'changed', since: iso('02:08') }, [...PASSED, ...CHANGED], NOW, true)
-  expect([running.expected, running.fraction, running.ends, running.tests, kindWords(running)])
-    .toEqual([null, null, '', null, "changed files' tests"])
-  expect(words(running)[0]).toBe("v1.77.3, changed files' tests · 2 min")
-  const night = block({ ...state, kind: 'nightly', state: 'running', since: iso('02:01') }, [...PASSED, ...CHANGED], NOW, true)
-  expect([night.expected, kindWords(night), words(night)[0]]).toEqual([38, 'nightly: full suite', 'v1.77.2, nightly: full suite · 9 of ~38 min · ends about 02:39'])
-  const idle = block({ ...state, state: 'idle', kind: 'nightly' }, [...PASSED, ...CHANGED], NOW, true)   // a nightly cut off
-  expect(idle.kind).toBe('changed')                 // the last one done
-  expect(kindWords({ ...b, tests: 0 })).toBe('changed: no test covers them')
-  expect(kindWords({ ...b, kind: '' })).toBe('the full suite')   // a file from before the kinds
-})
-
-test("the live read of a changed run: its tests failed so far until its suite line, then the rerun's count", async () => {
-  const sha = '6a7b8c9'
-  const suiteLog = ['== tests', '='.repeat(70), 'FAIL: test_three (tests.test_x.A)', '-'.repeat(70), 'AssertionError: never true', '']
-  const io = fakeIo({ now: NOW, runs: (argv) => (argv.includes('rev-parse') ? sha : undefined),
-    files: { [TOOLS + '/sessions/suite-' + sha + '.log']: suiteLog.join('\n'), [TOOLS + '/state/tests-job.json']:
-      JSON.stringify({ state: 'running', tag: 'v1.77.2', kind: 'changed', since: iso('02:00') }) } })
-  const table = [{ pid: '1', ppid: '0', secs: 600, command: '/bin/bash /x/run-queue.sh tests' }]
-  const run = (command: string) => [{ pid: '2', secs: 60, command }]
-  const own = await testsJob(io, [CHANGED_FAILED[0]!], table, run('/bin/bash tests/run.sh test_x test_y'), TOOLS + '/state/tests-job.json')
-  expect([own.failing_now, own.rerunning]).toEqual([1, null])
-  const rerun = await testsJob(io, CHANGED_FAILED.slice(0, 3), table, run('/bin/bash tests/run.sh test_x.A.test_three'),
-    TOOLS + '/state/tests-job.json')
-  expect([rerun.failing_now, rerun.rerunning]).toEqual([0, 1])
-})
-
 test('a suite a ticket session stopped ends the run idle: its lines are the job\'s, the same release runs again', () => {
   const yielded = ['2026-10-21 14:00 tests v1.220.1: the full suite, the night\'s run, beside the builds',
     '2026-10-21 14:03 tests v1.220.1: yielded: ABC-101 waits for the Mac; this release runs again after',
@@ -214,3 +124,4 @@ test('a suite a ticket session stopped ends the run idle: its lines are the job\
   expect(runs.map((r) => [r.tag, r.state, r.open, r.end?.getMinutes()])).toEqual([['v1.220.1', 'idle', false, 3], ['v1.220.1', 'running', true, undefined]])
   expect(job.size).toBe(yielded.length)
 })
+

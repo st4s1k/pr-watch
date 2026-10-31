@@ -203,5 +203,6 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
         stages: all,
         since: began,
         by: Some(r.by),
+        release_eta: String::new(),
     }))
 }

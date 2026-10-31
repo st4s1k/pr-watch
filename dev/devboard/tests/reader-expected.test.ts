@@ -3,7 +3,7 @@
 // How long it is expected to take: the same middle of their minutes, never of all (its runner's usual build then).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import type { Built } from '../hooks/reader/buildcosts.ts'
+import type { Built } from '../hooks/reader/expected.ts'
 import { expected, minutesOf, price } from '../hooks/reader/expected.ts'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 

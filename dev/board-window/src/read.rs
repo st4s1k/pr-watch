@@ -1,4 +1,4 @@
-// What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
+// What the cards say, picked from the read (reader/, made by the window itself; /progress prints it too, progress/): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
 use crate::reader::errors::Errors;

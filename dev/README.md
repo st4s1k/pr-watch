@@ -66,11 +66,12 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
   help), `tools/` (one file per tool, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
-- `devboard/`: the Claude Code plugin that holds only `/devboard` (it names the session and opens the window), and
-  the board's read (`specs/devboard.md`); `hooks/reader/` is the read, shared with the runner's state files
-  (`hooks/statefiles.ts`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check,
-  the Python left and its tests, the runner's tests, the window's tests, the strings.
-- `board-window/`: the dev board's window, a Rust crate (egui), never shipped; `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`.
+- `devboard/`: the Claude Code plugin that holds only `/devboard` (it names the session and opens the window); `hooks/reader/`
+  keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
+  them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
+  Python left and its tests, the runner's tests, the window's tests, the strings.
+- `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
+  also `/progress`, `run-queue.sh progress` (`board-window progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use.
 - `hooks/`: the dev session's hooks (`session-size-reminder` on each prompt, `resume-after-clear` after /clear).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files

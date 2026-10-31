@@ -3,7 +3,6 @@
 // draws in every state, its toasts, its status line, its questions and /progress; and the sentence check itself.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { text } from '../hooks/reader/words.ts'
 import { BY_YOU, EVERY, GATED, LONG, NO_NET, RUNNING, STUCK, WATCHED, WITH_ERRORS } from './fixtures.ts'
 import { MOST, sentences, tooLong, words } from './sentences.ts'
 
@@ -22,3 +21,4 @@ test('the check: a 26-word sentence is too long, a 25-word one is not; a colon o
   expect(words('41 min · 11:46 – 12:00 → done')).toBe(5)
   expect(tooLong('See "' + of(30) + '" and `' + of(30) + '` at https://example.test/' + 'a/'.repeat(30) + ' now.')).toEqual([])
 })
+

@@ -1,0 +1,53 @@
+{
+ "queue": {
+  "args": [
+   "--cost",
+   "0.643",
+   "--running",
+   "0.429"
+  ],
+  "claim": {
+   "title": "The Log card lists every day newest on top",
+   "cost": 0.9
+  }
+ },
+ "bugs": {
+  "args": [
+   "--cost",
+   "0.643",
+   "--running",
+   "0"
+  ],
+  "claim": {
+   "title": "the Settings box loses its focus on a save",
+   "cost": 0.9
+  }
+ },
+ "testfix": {
+  "args": [
+   "--cost",
+   "0",
+   "--running",
+   "0.429"
+  ],
+  "claim": null
+ },
+ "tools": {
+  "args": [
+   "--cost",
+   "0",
+   "--running",
+   "0.429"
+  ],
+  "claim": null
+ },
+ "rust": {
+  "args": [
+   "--cost",
+   "0",
+   "--running",
+   "0.429"
+  ],
+  "claim": null
+ }
+}

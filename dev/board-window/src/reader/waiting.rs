@@ -119,16 +119,21 @@ fn needs(groom: &Result<Vec<Ask>, String>, parked: &[(&str, Listed<ParkedRow>)])
 }
 
 /// The docs sweep: None before the first
-fn docs(kept: &mut Kept, tools: &Path) -> Result<Option<Docs>, String> {
+fn docs(kept: &mut Kept, tools: &Path, now: &jiff::Zoned) -> Result<Option<Docs>, String> {
     let Some(json) = state(kept, tools, "docsweep.json")? else { return Ok(None) };
     let Some(at) = json["at"].as_str() else { return Ok(None) };
     let Some(at) = iso(at) else { return Err(format!("state/docsweep.json: at \"{at}\" is not a time")) };
     let queued = json["queued"].as_array().map_or(0, Vec::len);
-    Ok(Some(Docs { queued, when: said(at, &jiff::Zoned::now()) }))
+    Ok(Some(Docs { queued, when: said(at, now) }))
 }
 
 /// The Waiting card's rows; `parked` is every lane's Parked rows (parked::read)
 pub fn read(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)]) -> Waiting {
+    read_at(kept, tools, parked, &jiff::Zoned::now())
+}
+
+/// The same as of `now`
+pub fn read_at(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)], now: &jiff::Zoned) -> Waiting {
     let groom = groom(kept, tools);
-    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom, docs: docs(kept, tools) }
+    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom, docs: docs(kept, tools, now) }
 }

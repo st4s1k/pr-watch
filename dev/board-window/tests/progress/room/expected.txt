@@ -1,0 +1,19 @@
+PR Watch dev · 14:20
+
+Released today: 3 (v1.105.9 to v1.106.1):
+  11:40  v1.106.1  Settings: clear Check and Undo
+  09:40  v1.106.0  The logs are one sheet: Events, Activity and Errors
+  07:30  v1.105.9  Settings keeps its Uninstall at the foot
+
+Running now
+  Build   waits for room · about 18:40
+          2 in its list, 1 more in the inbox
+  Tests   v1.106.1 passed (changed: 40 tests, 4 min, 13:44)
+  Tools   not running (start it with run-queue.sh start)
+  Bugs    Fix the stage line's circles · 9 of ~12 min · The circles are drawn before the line; movi…
+  Fixes   waiting for a test (it looks at main every 5 min)
+  Rust    waiting for a Rust item (it looks at main every 5 min)
+
+Usage
+  52.4 % of the week · calendar 40.0 % · 12 points ahead
+  builds pause past 5 points ahead, builds go on about Sun 02:10, no pause from Sun 20:00

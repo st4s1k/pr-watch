@@ -4,7 +4,6 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
-import { sessions } from '../hooks/reader/sessions.ts'
 import { readSettings } from '../hooks/reader/sessionsettings.ts'
 import { DEFAULT } from '../hooks/settings.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
@@ -43,13 +42,3 @@ test('a lane from before the split (one model, one effort) reads as a plan on Op
   expect((await readSettings(fakeIo({ files: { [FILE]: bad } }), FILE))['']).toEqual({ ...DEFAULT, workflows: true })
 })
 
-test('a running session is found by its pid and says what it runs on', async () => {
-  const io = fakeIo({ files: { [ANSWER + '.pid']: '4242\n', [ANSWER + '.how']: 'opus · max · workflows on\n',
-    [ANSWER + '.live']: '01:00 run    x\n01:01 edit   y\n' } })
-  const live = (ppid: string) => ({ pid: ppid + '1', ppid, secs: 60, command: `/opt/homebrew/bin/node --no-warnings ${TOOLS}/runner/ts/cli.mjs live ${ANSWER} build` })
-  const table = [live('100'), { pid: '4242', ppid: '100', secs: 60, command: 'claude -p Do the task.' },
-    live('200'), { pid: '1', ppid: '200', secs: 60, command: 'claude -p Another task.' }]           // no answer has its pid
-  const { own } = await sessions(io, filesOf(io), table, { bugs: new Set(), testfix: new Set(), tools: new Set(), rust: new Set() }, { store: {}, read: new Set() })
-  expect(own.map((s) => [s.pid, s.how, s.steps])).toEqual([['4242', 'opus · max · workflows on', ['01:00 run    x', '01:01 edit   y']],
-    ['1', '', []]])
-})

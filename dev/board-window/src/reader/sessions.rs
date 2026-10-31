@@ -159,12 +159,17 @@ pub fn runner_words(s: &RunnerSession, now: Timestamp, zone: &TimeZone) -> (Stri
 
 /// The sessions as of `now`; `table` is the process table or why there is none, `models` the model rows of Settings
 pub fn read(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, models: &[ModelRow], now: Timestamp) -> Sessions {
+    read_in(kept, dirs, table, &procs::panes(), models, now)
+}
+
+/// The same with the tmux panes given (`procs::panes()`'s), so a read names its own
+pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, panes: &[(String, String)], models: &[ModelRow], now: Timestamp) -> Sessions {
     let table = match table {
         Ok(t) => t,
         Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ..Sessions::default() },
     };
     kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
-    let runner = runner_sessions(kept, dirs, table, models);
+    let runner = runner_sessions(kept, dirs, table, panes, models);
     let runner_pids: HashSet<&str> = runner.iter().map(|s| s.pid.as_str()).collect();
     let mut made = claudes::read(kept, dirs, table, now, &runner_pids);
     made.runner = runner;
@@ -178,14 +183,14 @@ fn is_session(command: &str) -> bool {
 }
 
 /// The runners' sessions in the process table
-fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], models: &[ModelRow]) -> Vec<RunnerSession> {
+fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(String, String)], models: &[ModelRow]) -> Vec<RunnerSession> {
     let labels = procs::labels(table);
     let found: Vec<(&Proc, &String)> = table.iter().filter(|p| is_session(&p.command)).filter_map(|p| Some((p, labels.get(&p.ppid)?))).collect();
     if found.is_empty() {
         return vec![];
     }
     let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("rust", "pr-watch-rust")];
-    let trees = procs::trees_of(table, &lanes.map(|(_, tmux)| tmux));
+    let trees = procs::trees_in(table, panes, &lanes.map(|(_, tmux)| tmux));
     let answers = answers(&dirs.tools.join("sessions"));
     found
         .into_iter()

@@ -192,9 +192,8 @@ fn unit(cal: &Value, key: &str) -> Option<f64> {
 }
 
 /// gate.json: its rule, and why when it is not JSON
-fn gate(kept: &mut Kept, tools: &Path) -> Gate {
-    let path = tools.join("state/gate.json");
-    let Some(text) = kept.read(&path) else {
+fn gate(kept: &mut Kept, path: &Path) -> Gate {
+    let Some(text) = kept.read(path) else {
         let mut gate = Gate::default();
         if path.exists() {
             gate.bad.insert("gate.json".into(), "state/gate.json cannot be read".into());
@@ -213,11 +212,16 @@ fn gate(kept: &mut Kept, tools: &Path) -> Gate {
 
 /// The usage of the files in `tools`/state and `tools`/usage, at `now`
 pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned) -> Usage {
+    read_at(kept, tools, now, &tools.join("state/gate.json"))
+}
+
+/// The same with the gate's rule in the file `gate` (a check of a state)
+pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> Usage {
     let line = match kept.read(&tools.join("state/.progress-usage")) {
         Some(text) => usageline::line(&text),
         None => Err("no usage line yet: run-queue.sh usage has not answered".into()),
     };
-    let gate = gate(kept, tools);
+    let gate = gate(kept, gate_file);
     let tz = now.time_zone();
     let held = kept.json(&tools.join("state/gate-held.json")).and_then(|h| moment(&h["week_reset"])).is_some_and(|reset| reset > now.timestamp().as_second());
     let cal = kept.json(&tools.join("usage/usage-calibration.json")).unwrap_or(Value::Null);

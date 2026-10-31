@@ -4,7 +4,8 @@
 // devboard/hooks/reader/testsjob.ts, which /progress and the runner's watchdog still use (the job's log patterns live twice, and a
 // change goes in both). A run's start, its end, its suite line and the failing tests that follow, a rerun and its flaky tests are
 // the job's; the builds' own lines interleave with them.
-use super::lanes::{stamped, text};
+use super::lanes::{stamp_at, stamped, text};
+use jiff::Timestamp;
 use regex::Regex;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
@@ -25,6 +26,8 @@ static SUITE: LazyLock<Regex> = LazyLock::new(|| re(r"^  (suite|quick checks|cha
 static NONE: LazyLock<Regex> = LazyLock::new(|| re(r": no test covers"));
 static FAIL: LazyLock<Regex> = LazyLock::new(|| re(r"^    (FAIL|ERROR) ([\w.]+): (.*)"));
 static FLAKY: LazyLock<Regex> = LazyLock::new(|| re(r"^  flaky \S+: "));
+static TOOK: LazyLock<Regex> = LazyLock::new(|| re(r"· (\d+) min$|\((\d+) min\)"));
+static RAN: LazyLock<Regex> = LazyLock::new(|| re(r"Ran (\d+) tests"));
 static ADDED: LazyLock<Regex> = LazyLock::new(|| re(r"^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d")); // queue-add took it
 
 /// Where a run stands: its suite runs, it stopped with no word of its own (a job killed mid-suite, a pause), it passed or failed
@@ -45,19 +48,49 @@ pub struct Run {
     pub queued: Vec<String>,
     pub already: Vec<String>,
     pub errors: BTreeMap<String, String>,
+    /// When it began and ended, as the log stamps them; how long its suite took (minutes) and how many tests it ran
+    pub start: Option<Timestamp>,
+    pub end: Option<Timestamp>,
+    pub minutes: Option<u64>,
+    pub tests: Option<u64>,
+    /// How many tests passed on the rerun after failing in the suite
+    pub flaky: usize,
     open: bool,
     suite: bool,
     rerun_passed: bool,
 }
 
 impl Run {
-    fn begun(tag: &str) -> Run {
-        Run { tag: tag.into(), state: Ran::Running, queued: vec![], already: vec![], errors: BTreeMap::new(), open: true, suite: false, rerun_passed: false }
+    /// Its suite has said its line and the run goes on: the failed tests run again
+    pub fn rerunning(&self) -> bool {
+        self.open && self.suite
     }
 
-    /// The run ended: `state` (a run that stopped while running is idle), no longer open
-    fn ends(&mut self, state: Option<Ran>) {
+    fn begun(tag: &str, start: Option<Timestamp>) -> Run {
+        Run {
+            tag: tag.into(),
+            state: Ran::Running,
+            queued: vec![],
+            already: vec![],
+            errors: BTreeMap::new(),
+            start,
+            end: None,
+            minutes: None,
+            tests: None,
+            flaky: 0,
+            open: true,
+            suite: false,
+            rerun_passed: false,
+        }
+    }
+
+    /// The run ended at `at`: `state` (a run that stopped while running is idle), no longer open. A run that has an end keeps
+    /// it unless `again` (a failure line moves it)
+    fn ends(&mut self, state: Option<Ran>, at: Option<Timestamp>, again: bool) {
         self.state = state.unwrap_or(if self.state == Ran::Running { Ran::Idle } else { self.state });
+        if again || self.end.is_none() {
+            self.end = at;
+        }
         self.open = false;
     }
 }
@@ -69,24 +102,26 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
     for (i, l) in log.iter().enumerate() {
         let words = if stamped(l) { text(l) } else { l.as_str() };
         // the run whose release this line names ends with it; a line of another release ends nothing
-        let ended = |runs: &mut Vec<Run>, tag: &str, state: Ran| runs.last_mut().filter(|r| r.tag == tag).map(|r| r.ends(Some(state))).is_some();
+        let at = if stamped(l) { stamp_at(l) } else { None };
+        // `again`: the line moves the run's end even when it has one (a failure line does, a "passed" line always did)
+        let ended = |runs: &mut Vec<Run>, tag: &str, state: Ran, again: bool| runs.last_mut().filter(|r| r.tag == tag).map(|r| r.ends(Some(state), at, again)).is_some();
         if let Some(c) = START.captures(words) {
-            runs.push(Run::begun(&c[1]));
+            runs.push(Run::begun(&c[1], at));
             job.insert(i);
         } else if let Some(c) = PASSED.captures(words) {
             job.insert(i);
-            ended(&mut runs, &c[1], Ran::Passed);
+            ended(&mut runs, &c[1], Ran::Passed, true);
         } else if let Some(c) = FAILED.captures(words) {
             job.insert(i);
-            ended(&mut runs, &c[1], Ran::Failed);
+            ended(&mut runs, &c[1], Ran::Failed, false);
         } else if NO_CHECKOUT.is_match(words) || PAUSED.is_match(words) || YIELDED.is_match(words) {
             job.insert(i);
-            runs.last_mut().filter(|r| r.open).iter_mut().for_each(|r| r.ends(None));
+            runs.last_mut().filter(|r| r.open).iter_mut().for_each(|r| r.ends(None, at, false));
         } else if OWN.is_match(words) {
             job.insert(i);
         } else if let Some(c) = BUG.captures(words) {
             job.insert(i);
-            if ended(&mut runs, &c[1], Ran::Failed) {
+            if ended(&mut runs, &c[1], Ran::Failed, true) {
                 let (run, what) = (runs.last_mut().expect("the run just ended"), &c[2]);
                 if let Some(name) = what.strip_suffix(" already queued") {
                     run.already.push(name.to_string());
@@ -98,8 +133,10 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
             if SUITE.is_match(words) && !r.suite && r.state == Ran::Running {
                 job.insert(i);
                 r.suite = true;
+                r.minutes = TOOK.captures(words).and_then(|c| c.get(1).or_else(|| c.get(2))).and_then(|m| m.as_str().parse().ok());
+                r.tests = RAN.captures(words).and_then(|c| c[1].parse().ok()).or_else(|| NONE.is_match(words).then_some(0));
                 if !words.contains("ALL CHECKS PASSED") && !words.contains("rerunning") && !NONE.is_match(words) {
-                    r.state = Ran::Failed;
+                    (r.state, r.end) = (Ran::Failed, at);
                 }
             } else if r.suite {
                 // after its suite line: the failing tests, the rerun and the flaky tests it passed
@@ -111,9 +148,10 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
                     r.rerun_passed = true;
                 } else if words.starts_with("  rerun failed too") {
                     job.insert(i);
-                    (r.rerun_passed, r.state) = (false, Ran::Failed);
+                    (r.rerun_passed, r.state, r.end) = (false, Ran::Failed, at);
                 } else if r.rerun_passed && FLAKY.is_match(words) {
                     job.insert(i);
+                    r.flaky += 1;
                 }
             }
         }
@@ -124,4 +162,33 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
 /// The indexes of the log's lines that are the tests job's
 pub fn job_lines(log: &[String]) -> HashSet<usize> {
     walk(log).1
+}
+
+static FULL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  suite \w{7}(?:: ALL CHECKS PASSED.*· (\d+) min$| \((\d+) min\): failed)").expect("a fixed pattern"));
+static RAN_ALL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"  suite \w{7}: ALL CHECKS PASSED \(Ran (\d+) tests").expect("a fixed pattern"));
+
+/// The last full suite's minutes (passed, or failed before its rerun), from any run, the items' old ones too
+pub(super) fn suite_minutes(log: &[String]) -> Option<u64> {
+    log.iter().rev().find_map(|l| FULL.captures(l).and_then(|c| c.get(1).or_else(|| c.get(2))).and_then(|m| m.as_str().parse().ok()))
+}
+
+/// How many tests the last full suite ran
+pub(super) fn tests_run(log: &[String]) -> Option<u64> {
+    RAN_ALL.captures_iter(&log.join("\n")).last().and_then(|c| c[1].parse().ok())
+}
+
+/// Whether release tag `a` comes after `b` (the first three numbers of each)
+pub(super) fn newer(a: &str, b: &str) -> bool {
+    let key = |t: &str| t.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()).take(3).map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    if a.is_empty() || b.is_empty() {
+        return false;
+    }
+    let (x, y) = (key(a), key(b));
+    for i in 0..x.len().max(y.len()) {
+        let (p, q) = (x.get(i).map(|n| *n as i64).unwrap_or(-1), y.get(i).map(|n| *n as i64).unwrap_or(-1));
+        if p != q {
+            return p > q;
+        }
+    }
+    false
 }

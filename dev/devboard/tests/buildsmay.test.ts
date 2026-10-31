@@ -5,7 +5,6 @@
 // the red line where builds stop.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { gateJson, gateNow, gateOf, keepLine, withGate } from '../hooks/gate.ts'
 import type { GateMode, Usage } from '../hooks/model.ts'
 import { dayStart, modeOf, workdayNames, workdaysLeft } from '../hooks/reader/gatemode.ts'
 import { CHOICE_LINE, CHOICES } from './fixtures.ts'
@@ -30,14 +29,3 @@ test('the work days: today and each work day before the reset date; the day star
     .toEqual(['budget', 'calendar', 'share', 'whole', 'rate'])
 })
 
-test("gate.json and the board's value one for the other: every choice, every number", () => {
-  for (const d of CHOICES) {
-    const u = d.usage!
-    const value = gateNow(u)
-    expect(JSON.parse(gateJson(value))).toEqual({ mode: u.gate_mode, points: 40, ...NUMBERS })
-    expect(gateNow(withGate(d, { ...value, keep: 33, rate: 7 })!.usage)).toEqual({ ...value, keep: 33, rate: 7 })
-  }
-  expect(gateJson({ ...gateNow(WHOLE!.usage), gap: 8 })).toBe(JSON.stringify({ mode: 'whole', points: 40, gap: 8, ...NUMBERS }))
-  expect(JSON.parse(gateJson(gateNow({ ...CALENDAR!.usage!, gate_resume: false })))).not.toHaveProperty('resume')   // the box has no switch for it: a write puts it back on
-  expect(withGate(CALENDAR!, gateNow({ ...CALENDAR!.usage!, gate_resume: false }))!.usage!.gate_resume).toBe(true)
-})

@@ -1,5 +1,5 @@
 // What the reader reads with: the files, the folders, the processes and the time. The board makes one from `$`
-// (register.tsx ioOf), /progress's node entry from node itself (devboard/progress.mjs), the tests a fake. A read asks each
+// (register.tsx ioOf), the runner's own from node itself, the tests a fake. A read asks each
 // command once: the same command a second time in one read gets the first answer (memo).
 
 import { ymd } from './clock.ts'
@@ -53,7 +53,7 @@ export async function readJson(io: Io, path: string): Promise<unknown> {
 export const exists = async (io: Io, path: string) => (await io.stat(path)) !== null
 
 // A file written whole: a temp file beside it, then moved over it, so a reader in another session (the board in
-// each session, /progress, progress.mjs) never reads half of it
+// each session) never reads half of it
 export async function replace(io: Io, path: string, text: string) {
   const temp = path + '.' + io.now.getTime() + '-' + Math.random().toString(36).slice(2) + '.tmp'
   await io.write(temp, text)

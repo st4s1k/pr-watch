@@ -72,7 +72,7 @@ fn run(call: &[String], dir: &Path, limit: Duration) -> String {
 
 /// What `call` prints when it succeeds; else why not: "agy: exit 1: <its last line of errors>", or that it did not start
 /// or did not answer in time
-fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, String> {
+pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, String> {
     let (program, args) = call.split_first().ok_or("no command")?;
     let name = Path::new(program).file_name().map_or(program.clone(), |n| n.to_string_lossy().into_owned());
     let mut child = Command::new(program)
@@ -121,7 +121,7 @@ fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, String> {
 }
 
 /// Keeps `text` whole in state/`name` (another process may read it): a temp file, then moved into place
-fn keep(tools: &Path, name: &str, text: &str) {
+pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
     let state = tools.join("state");
     let temp = state.join(format!("{name}.{}.tmp", std::process::id()));
     if std::fs::write(&temp, text).is_ok() {

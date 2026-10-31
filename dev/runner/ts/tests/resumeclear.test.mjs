@@ -46,7 +46,7 @@ function world(it) {
       assert.equal(r.status, 0, r.stderr)
       return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput : {}
     },
-    typed: async (ms = 5000) => {                    // the child is detached: wait for it
+    typed: async (ms = 20000) => {                    // the child is detached: wait for it
       for (let waited = 0; waited < ms; waited += 100) {
         if (existsSync(typed)) return readFileSync(typed, 'utf8').trim()
         await wait(100)

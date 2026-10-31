@@ -27,9 +27,9 @@
 // errors.rs (with landed.rs) makes the Errors card, releases.rs (with boards.rs) the Released card and systems.rs the red
 // systems of the daily run (parts 10 and 11). stuck.rs makes the stuck rows (doctors.rs says which lane out of doctors is
 // down), originlock.rs the build lock, and the overlay the time of the header (part 13). Later parts take the rest until the
-// window starts no node. A field node also
-// makes (the usage ones) is the twin of one in devboard/hooks/reader/ (the agreement test, tests/reader.rs, holds both to the
-// same board data); the others have no twin any more: node does not make them for the window.
+// window starts no node (done, part 15). moment.rs is the moment a read is made at: the clock, the process table, the tmux
+// panes and the paths of the files a check of a state names; a test reads a saved state folder at a made-up time with it.
+// progress/ prints the same read as /progress's lines and, with --json, the names the runner's gate reads.
 pub mod building;
 pub mod buildcosts;
 pub mod buildspan;
@@ -61,6 +61,7 @@ pub mod releases;
 pub mod runner;
 pub mod runners;
 pub mod models;
+pub mod moment;
 pub mod quota;
 pub mod sessions;
 pub mod settings;
@@ -85,8 +86,9 @@ pub mod watchdog;
 pub mod when;
 
 pub use kept::Kept;
+pub use moment::Moment;
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// "HH:MM" of a stamp's characters 11 to 16, as JavaScript's slice(11, 16) cuts it
 pub(crate) fn hm_of(stamp: &str) -> String {
@@ -109,59 +111,68 @@ fn by_key<T: serde::Serialize>(lanes: &[(&'static str, T)]) -> Value {
 }
 
 /// queue.log's lines with its archive days, for the watchdog's last line
-fn queue_log(kept: &mut Kept, state: &Path) -> Vec<String> {
-    log::past_lines(kept, &state.join("queue.log"), &jiff::Zoned::now().strftime("%Y-%m-%d").to_string())
+fn queue_log(kept: &mut Kept, file: &Path, now: &jiff::Zoned) -> Vec<String> {
+    log::past_lines(kept, file, &now.strftime("%Y-%m-%d").to_string())
 }
 
-/// The fields of `read` that files alone give, made from the files in `tools`/state and Claude Code's config folder
+/// The fields of `read` that files alone give, made from the files in `tools`/state and Claude Code's config folder, now
 pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
-    let env = |name| std::env::var_os(name).map(PathBuf::from);
-    let user = env("HOME").unwrap_or_default();
-    let claude = env("CLAUDE_CONFIG_DIR");
-    // the model rows' cache (.claude.json) is in the config folder, or in the home
-    overlay_in(kept, tools, claude.as_deref().unwrap_or(&user), &claude.clone().unwrap_or_else(|| user.join(".claude")), read);
+    overlay_at(kept, tools, &Moment::now(tools), read);
 }
 
 /// The same with Claude Code's config folder given twice: `home`, where the model rows' cache is, and `claude`, where its
 /// session records and logs are
 pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, read: &mut Value) {
+    let at = Moment { home: home.to_path_buf(), claude: claude.to_path_buf(), ..Moment::now(tools) };
+    overlay_at(kept, tools, &at, read);
+}
+
+/// The same at the moment `at` (its clock, its process table, its panes, its files)
+pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) {
     let Some(read) = read.as_object_mut() else {
         return;
     };
     let state = tools.join("state");
-    let held = holds::read(kept, &state);
-    let set = settings::read(kept, &state, &tools.join("sessions"), home);
-    let log = queue_log(kept, &state);
-    let table = procs::ps();
-    let zoned = jiff::Zoned::now();
+    let (zoned, table, panes, claude) = (&at.zoned, &at.table, &at.panes[..], &at.claude);
+    let held = holds::read_at(kept, &state, zoned);
+    let set = settings::read(kept, &state, &tools.join("sessions"), &at.home);
+    let log = queue_log(kept, &at.log, zoned);
     let now = zoned.timestamp();
-    let mut dog = watchdog::read(kept, &state, &log, &table, now.as_second());
-    let people = sessions::read(kept, &sessions::Dirs::of(tools, claude), &table, &set.models, now);
-    let lines = loglines::read(&log, state.join("queue.log").is_file(), &zoned);
+    let mut dog = watchdog::read(kept, &state, &log, table, now.as_second());
+    let people = sessions::read_in(kept, &sessions::Dirs::of(tools, claude), table, panes, &set.models, now);
+    let lines = loglines::read(&log, at.log.is_file(), zoned);
     let quota = quota::read(kept, &state);
     let apart = lanes::split(&log);
-    let used = usage::read(kept, tools, &zoned);
+    let used = usage::read_at(kept, tools, zoned, &at.gate);
     let whole = used.gate.mode == gaterule::Mode::Whole;
-    let panes = procs::panes();
-    let seen = runner::Inputs { table: &table, panes: &panes, sessions: &people, held: &held, whole, now };
-    let mut runners = runner::read(kept, tools, &apart, &seen);
+    let seen = runner::Inputs { table, panes, sessions: &people, held: &held, whole, now };
+    let mut runners = runner::read_when(kept, tools, &apart, &seen, at.log.is_file());
     if held.stop.is_some() {
         runner::quiet(&mut runners);
     }
-    let built = buildcosts::read(kept, tools, claude);
+    // each build's last words (/progress prints them): its own transcript's, else the live log's when one session writes it
+    let builders = people.runner.iter().filter(|s| matches!(s.label.as_str(), "build" | "plan")).count();
+    for (_, r) in runners.iter_mut() {
+        if let Some(b) = r.as_mut().ok().and_then(|r| r.building.as_mut()) {
+            b.note = transcripts::note_of(claude, &b.pid).unwrap_or_else(|| if builders == 1 { building::live_note(&state) } else { String::new() });
+        }
+    }
+    let built = buildcosts::read_at(kept, tools, claude, now);
     let usual = usual_builds(&apart);
     let still = table.as_ref().map_or(&[][..], Vec::as_slice); // a ps that failed made every runner an error: no lane to read
     let test_dir = sessions::work_of(tools).join("test");
-    let with = flight::Inputs { tools, test_dir: &test_dir, runners: &runners, apart: &apart, log: &log, table: still, panes: &panes, sessions: &people, held: &held, built: &built, usual: &usual, watchdog: &dog.running };
+    let with = flight::Inputs { tools, test_dir: &test_dir, runners: &runners, apart: &apart, log: &log, table: still, panes, sessions: &people, held: &held, built: &built, usual: &usual, watchdog: &dog.running };
     let record = tools::record(kept, &state);
     let mut flights = flight::read(kept, &with, now);
     flights.push(("tools", tools::read(kept, tools, &record, &people, &built, now)));
-    let gone = doctors::Down { runners: &runners, flights: &flights, held: &held, table: &table, panes: &panes, state: &state, now };
+    let gone = doctors::Down { runners: &runners, flights: &flights, held: &held, table, panes, state: &state, now };
     doctors::down(&mut dog.full, &gone);
-    let job = testsjob::read(kept, &state, &log, &table);
-    let found = errors::read(kept, tools, &log, state.join("queue.log").is_file(), &zoned);
-    let released = releases::read(kept, tools, &log, &zoned);
-    let red = systems::read(&log, &zoned);
+    let job = table.as_ref().map_err(Clone::clone).and_then(|t| testsjob::live(tools, &test_dir, t, &log)).and_then(|(failing_now, rerunning)| {
+        testsjob::read_at(kept, &at.tests_job, &log, table, &testsjob::Around { now, latest: at.latest.as_deref().unwrap_or(""), failing_now, rerunning })
+    });
+    let found = errors::read(kept, tools, &log, at.log.is_file(), zoned);
+    let released = releases::read(kept, tools, &log, zoned);
+    let red = systems::read(&log, zoned);
     read.insert("holds".into(), json!(held));
     read.insert("settings".into(), json!(set));
     read.insert("watchdog".into(), json!(dog));
@@ -184,8 +195,8 @@ pub fn overlay_in(kept: &mut Kept, tools: &Path, home: &Path, claude: &Path, rea
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
-    let waiting = waiting::read(kept, tools, &parked);
-    let shares = match &table {
+    let waiting = waiting::read_at(kept, tools, &parked, zoned);
+    let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),
         Err(why) => Err(format!("the sessions that run are not known: {why}")),
     };

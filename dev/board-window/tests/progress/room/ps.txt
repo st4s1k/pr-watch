@@ -1,0 +1,10 @@
+    1     0 20-00:00:00 /sbin/launchd
+  100     1     05:10:00 bash /w/dev/run-queue.sh loop
+  200     1     05:10:00 bash /w/dev/run-queue.sh loop
+  201   200        09:20 bash /w/dev/runner/ts/session.sh build
+  202   201        09:20 node /w/dev/runner/ts/cli.mjs live /w/dev/sessions/20261031-141100-build.txt build
+  203   201        09:20 claude -p You are a fresh pr-watch build session
+  300     1     05:10:00 bash /w/dev/run-queue.sh loop
+  500     1     05:10:00 bash /w/dev/run-queue.sh loop
+  600     1     06:00:00 bash /w/dev/run-queue.sh tests
+  700     1     06:00:00 bash /w/dev/run-queue.sh watch

@@ -222,6 +222,33 @@ fn agents_in(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+/// How much of the end of a transcript the last words are looked for in
+const TAIL: u64 = 400_000;
+
+/// The last words of the Claude session `pid`: its latest text, in single spaces, from the end of its own transcript. None
+/// when it has no record or no transcript; "" when no reply at the end has a text
+pub fn note_of(claude: &Path, pid: &str) -> Option<String> {
+    let (sid, cwd) = record_of(claude, pid).ok()?;
+    let path = logs_of(claude, &sid, &cwd).into_iter().next()?;
+    let mut file = File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    file.seek(SeekFrom::Start(size.saturating_sub(TAIL))).ok()?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).ok()?;
+    for line in String::from_utf8_lossy(&bytes).lines().rev() {
+        let Ok(row) = serde_json::from_str::<Value>(line) else { continue };
+        if row["type"] != "assistant" {
+            continue;
+        }
+        let blocks = row["message"]["content"].as_array().into_iter().flatten();
+        let texts: Vec<&str> = blocks.filter(|b| b["type"] == "text").filter_map(|b| b["text"].as_str()).filter(|t| !t.trim().is_empty()).collect();
+        if let Some(last) = texts.last() {
+            return Some(last.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+    }
+    Some(String::new())
+}
+
 /// What the Claude session `pid` cost so far in M units (two decimals), or why it cannot be said
 pub fn cost(claude: &Path, pid: &str, places: &mut Places) -> Result<f64, String> {
     let (sid, cwd) = record_of(claude, pid)?;

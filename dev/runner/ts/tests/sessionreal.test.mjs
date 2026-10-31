@@ -22,7 +22,9 @@ function extra() {
     readFileSync(join(sessions, n), 'utf8').trim() === String(process.pid))
   let beside = []
   for (let i = 0; i < 300; i++) {   // under load live may not have started yet: look again for up to 30 s
-    const table = spawnSync('ps', ['-ax', '-o', 'ppid=,command='], { encoding: 'utf8' }).stdout.split('\\n')
+    // the whole table: the Mac's can pass node's 1 MB default, cutting the newest processes, live among them
+    const table = spawnSync('ps', ['-ax', '-o', 'ppid=,command='], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+      .stdout.split('\\n')
     beside = table.map((l) => l.trim()).filter((l) => l.split(/\\s+/)[0] === String(process.ppid))
       .map((l) => l.replace(/^\\d+\\s+/, ''))
     if (beside.some((c) => / live \\S+ \\S+$/.test(c))) break

@@ -9,7 +9,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from handed import store  # noqa: E402
-from reviews.localgit import tip  # noqa: E402
+from reviews.api import localgit  # noqa: E402
 
 ASKS = re.compile(r"\brebase\b", re.I)                 # a change that asks for a rebase ("rebase on main, fix the conflicts")
 
@@ -17,7 +17,7 @@ ASKS = re.compile(r"\brebase\b", re.I)                 # a change that asks for 
 def local_sha(what, folder, head):
     """The sha of the rebase the fix session made in `folder` for a change that asks for one, "" when it asks for none,
     names no folder or has not moved off the PR's head."""
-    sha = tip(folder, "HEAD") if folder and ASKS.search(what or "") else ""
+    sha = localgit.tip(folder, "HEAD") if folder and ASKS.search(what or "") else ""
     return "" if sha == head else sha
 
 

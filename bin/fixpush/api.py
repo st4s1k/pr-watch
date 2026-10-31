@@ -6,7 +6,11 @@ file it owns). It hooks nothing: the push (bin/pushfixes.py, bin/apppush/), the 
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import moved  # noqa: E402
 from fixpush import others, record, words  # noqa: E402
+
+MODULES = ("netfail", "nopush")                        # loaded at first use (core/moved.py): they reach the threads
+__getattr__ = moved.reach(__name__, MODULES)
 
 read, of, change, claim_staged, on, stamp, drop = (record.read, record.of, record.change, record.claim_staged,
                                                    record.on, record.stamp, record.drop)

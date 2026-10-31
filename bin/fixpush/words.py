@@ -4,6 +4,10 @@ replies of the comments it fixed, then settle the threads by your session's own 
 findings ("pushed 4a1b2c3", the page naming what it fixed in words, or why your session was not told). ONE_COMMIT
 and THREADS are said wherever a message speaks of a push or of a teammate's thread (bin/myprs/findingwords.py,
 bin/devtell.py): pr-watch itself never commits, pushes or resolves a thread."""
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import reviewbody  # noqa: E402
 
 ONE_COMMIT = ("PR Watch folds the staged fixes into the PR's one commit and force-pushes it with a lease on the old head, "
               "not as a second commit.")
@@ -19,9 +23,7 @@ NET_BACK = "GitHub answers again. What failed on the network was not done: "
 NET_RETRY = {"replies": NET_BACK + "your replies. Post them with {command}.",
              "description": NET_BACK + "the edit of the PR's description. Make it again, then post your replies with "
                                        "{command}."}   # bin/fixpush/netfail.py: what a fix session said failed
-# the first line of a fix session's push note (skills/pr-fix, step 5): PR Watch's own mark, so core/reviewbody.is_own()
-# knows the note and a teammate's comment before it is not read as answered by it
-PUSH_NOTE = "<!-- pr-watch:push-note -->"
+PUSH_NOTE = reviewbody.PUSH_NOTE                       # the first line of a fix session's push note (core/reviewbody.py)
 WORDS = 72                                             # a fix's few words in the message, at most
 READY = "all agreed · PR Watch pushes it"              # the card's first line, instead of "ready to push"
 

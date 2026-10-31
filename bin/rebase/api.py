@@ -18,6 +18,7 @@ from rebase import held, localbranch, rangediff, samepatches, stack, stackstates
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 # a push PR Watch's own fix session made on Auto-push's word, kept so the PRs built on it follow (bin/pushseen.py)
 from rebase.results import fix_pushed  # noqa: E402,F401
+from rebase.results import FOLDER as RESULTS_FOLDER  # noqa: E402,F401   (the folder of those results in the state folder)
 
 # Auto-rebase: its switch, one repo's turn at the watcher's check, the PRs a private review runs on now; the turn of
 # the rebases on this Mac (held, or None while one runs: a clone's tidy-up, bin/clonetidy.py, waits for none)

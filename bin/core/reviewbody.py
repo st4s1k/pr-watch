@@ -66,6 +66,9 @@ def verdict(opened, full):
 # "Rebased on main 1a2b3c4: new head …", "#12 merged; rebased on main `1a2b3c4`.", "Rebased on #12 `1a2b3c4`, which
 # is now on …", "Rebased on #12's new head `1a2b3c4`.").
 MARKED = re.compile(r"<!-- pr-watch:")
+# the first line of a fix session's push note (skills/pr-fix, step 5): PR Watch's own mark, so is_own() knows the note
+# and a teammate's comment before it is not read as answered by it
+PUSH_NOTE = "<!-- pr-watch:push-note -->"
 NOTE = re.compile(r"\s*\*\*Triage\b")
 REBASED = re.compile(r"(?:Rebased on \S+ [0-9a-f]{7}(?: after [^\n]*)?: new head [0-9a-f]{7} \(was [0-9a-f]{7}\)\."
                      r"|#\d+ merged; rebased on \S+ `[0-9a-f]{7}`\.|Rebased on #\d+ `[0-9a-f]{7}`, which is now on "

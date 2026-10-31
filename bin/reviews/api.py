@@ -169,5 +169,5 @@ ASK_MINUTES = turn.ASK_MINUTES
 
 # ---------- the modules moved in whole (core/moved.py): `from reviews.api import commentfooter` ----------
 from core import moved  # noqa: E402
-MODULES = ("commentfooter", "fullreview", "passverdict", "reviewmarks", "reviewqueues", "reviewthreads", "triagenote")
+MODULES = ("commentfooter", "fullreview", "held", "localgit", "passverdict", "reviewmarks", "reviewqueues", "reviewthreads", "triagenote")
 __getattr__ = moved.reach(__name__, MODULES)

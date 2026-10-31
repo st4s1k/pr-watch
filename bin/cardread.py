@@ -128,42 +128,7 @@ def checks_of(repo, numbers):
     return {number: prs.get(f"pr{number}") or {} for number in numbers}
 
 
-def contexts(pr):
-    """The checks of a PR as one part of CHECKS answers them: its head commit's statusCheckRollup contexts."""
-    nodes = ((pr or {}).get("commits") or {}).get("nodes")
-    rollup = (nodes or [{}])[0].get("commit", {}).get("statusCheckRollup") or {}
-    return (rollup.get("contexts") or {}).get("nodes") or []
-
-
-def ci_of(contexts):
-    """The checks of a PR head (contexts() of its part of checks_of): "failing", one entry per failing check {name, required, url
-    (its Details on GitHub), at}, required first; "state": red (a check GitHub requires fails: the author must fix it),
-    running, amber (only checks it does not require fail), green or none; "running": how many still run;
-    "runningChecks": each one that runs {name, required, url, since (its start)}, the oldest first, one not started
-    last; "passed": how many
-    passed. The repo's Stale main check is left out: it shows on its own (prwatch.stale_main_of)."""
-    newest = {}                                           # a run again (a new event, a re-run) leaves the old one
-    for item in contexts or []:                           # listed: the newest per workflow and name counts
-        name = str(item.get("context") or item.get("name") or "").strip()
-        if not name or name.lower() == prwatch.STALE_MAIN:
-            continue
-        workflow = (((item.get("checkSuite") or {}).get("workflowRun") or {}).get("workflow") or {}).get("name")
-        started = item.get("startedAt") or item.get("createdAt") or ""
-        if (workflow, name) in newest and newest[(workflow, name)][0] > started:
-            continue
-        newest[(workflow, name)] = (started, {
-            "name": name, "state": checkstate.of(item), "required": bool(item.get("isRequired")),
-            "url": item.get("detailsUrl") or item.get("targetUrl"), "since": started or None,
-            "at": item.get("completedAt") or item.get("startedAt") or item.get("createdAt")})
-    checks = [check for _, check in newest.values()]
-    failing = sorted((dict(name=c["name"], required=c["required"], url=c["url"], at=c["at"])
-                      for c in checks if c["state"] == "red"), key=lambda c: not c["required"])
-    runs = sorted((dict(name=c["name"], required=c["required"], url=c["url"], since=c["since"])
-                   for c in checks if c["state"] == "running"), key=lambda c: (not c["since"], c["since"] or ""))
-    required = [c for c in failing if c["required"]]
-    state = "none" if not checks else "red" if required else "running" if runs else "amber" if failing else "green"
-    return {"state": state, "failing": failing, "running": len(runs), "runningChecks": runs,
-            "passed": sum(c["state"] == "green" for c in checks), "redAt": required[0]["at"] if required else None}
+contexts, ci_of = checkstate.contexts, checkstate.ci_of   # a PR's checks and their summary (core/checkstate.py)
 
 
 def parse_lock(body):

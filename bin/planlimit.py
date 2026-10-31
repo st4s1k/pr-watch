@@ -25,7 +25,7 @@ import limitsaid  # noqa: E402
 import passstop  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402
-from reviews import api as reviews, held  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 REASON = "limit"
 MESSAGE = "Your Claude plan's limit is reached: reviews wait for its reset"   # one key for every reset (no time in it)
@@ -73,7 +73,7 @@ def shared(until, now):
 def hold(config, until, now):
     """Every start held until `until`, or the hold's own end when that is later. Returns (True when no hold ran: the
     first pass that met the limit, the end of the hold now)."""
-    before = held.hold(config, held.EVERY, REASON, stamp(until), now, longest=True)
+    before = reviews.held.hold(config, reviews.held.EVERY, REASON, stamp(until), now, longest=True)
     if before and before["until"] >= stamp(until):
         return False, prwatch.parse_stamp(before["until"])
     return not before, until
@@ -82,13 +82,13 @@ def hold(config, until, now):
 def holds(config, now):
     """True while the plan's limit holds every start. Once its reset came the hold ends: its record in Errors is
     marked recovered, one line in actions.log."""
-    if held.get(config, held.EVERY, REASON) is None:
+    if reviews.held.get(config, reviews.held.EVERY, REASON) is None:
         return False
-    if held.end(config, held.EVERY, REASON, now) is None:   # not over, or another start step ended it meanwhile
-        return held.get(config, held.EVERY, REASON) is not None
+    if reviews.held.end(config, reviews.held.EVERY, REASON, now) is None:   # not over, or another step ended it
+        return reviews.held.get(config, reviews.held.EVERY, REASON) is not None
     pausepass.bg().mended(config, MESSAGE)
     prwatch.log_action(config["state_dir"], "Your Claude plan's limit reset: reviews start again")
     return False
 
 
-stamp = held.stamp
+stamp = reviews.held.stamp

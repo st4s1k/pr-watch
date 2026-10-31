@@ -14,6 +14,9 @@ from base64 import b64encode
 FILE = os.path.join(os.path.expanduser("~"), ".config", "jira", "credentials")
 OWN = os.path.join(os.path.dirname(FILE), "own-comments")   # "<KEY> <id>" per line: comments PR Watch's sessions posted
 ME = "/rest/api/3/myself"
+SEARCH = "/rest/api/3/search/jql"
+PAGE = 100                                             # issues per page: Jira's most
+PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
 TIMEOUT = 20                                           # s for one answer
 
 
@@ -103,3 +106,18 @@ def me(site, source=None, login=None):
         kept.clear()
         kept[key] = source.call(site, ME)
     return kept[key]
+
+
+def pages(source, site, jql, wanted):
+    """Every issue of `jql` with the fields `wanted`, page by page, cut at PAGES pages: the one search every reader of
+    Jira's issues goes through (My tickets, the ticket-change check). source: what asks (call(): the host's jira).
+    Raises Failed."""
+    found, token = [], None
+    for _ in range(PAGES):
+        body = dict({"jql": jql, "fields": wanted, "maxResults": PAGE}, **({"nextPageToken": token} if token else {}))
+        page = source.call(site, SEARCH, body)
+        found += page.get("issues") or []
+        token = page.get("nextPageToken")
+        if page.get("isLast") or not token:
+            break
+    return found

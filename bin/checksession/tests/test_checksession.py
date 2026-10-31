@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import devhands  # noqa: E402
 import owners  # noqa: E402
-from apppush import staged as appstaged  # noqa: E402
+from apppush.api import staged as appstaged  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from checksession import api, due, record, staged, start, tools  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402

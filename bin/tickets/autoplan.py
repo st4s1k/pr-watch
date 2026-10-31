@@ -24,8 +24,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import checkround, clock  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.words import ordinal  # noqa: E402
-from newticket import api as newticket  # noqa: E402
-from tickets import family, flow, read, search, start, starts, storystart, who, work  # noqa: E402
+from tickets import family, flow, newkeys, read, search, start, starts, storystart, who, work  # noqa: E402
 
 AUTO = start.BY_PLAN                                   # its starts' "auto" (start.STARTED)
 QUEUED = "PR Watch plans it when a session is free (Sessions at once: {most})"   # a queued row's hover
@@ -83,7 +82,7 @@ def candidates(state_dir: str, kept: dict, found: dict) -> list:
     who.facts(). waits: a story PR Watch's session holds (its tickets take no session). A ticket the New ticket chat
     created is left to you: it shows as new and Start is yours."""
     rows, held = search.not_done(kept.get("rows") or []), starts.kept(state_dir)
-    left, rank = taken(state_dir, held) | newticket.created(state_dir), {row["key"]: at for at, row in enumerate(rows)}
+    left, rank = taken(state_dir, held) | newkeys.of(state_dir), {row["key"]: at for at, row in enumerate(rows)}
     listed = []
     for head, subs in family.opened(kept):
         story, kin = head["key"], {row["key"] for row in subs}

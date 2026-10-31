@@ -6,8 +6,8 @@ Asking reviewers on GitHub, so a PR of yours never waits for an approval nobody 
 session's PR on a ticket is first seen (`bin/tickets/reviewers.py`), GitHub has requested its code owners. When it
 requested nobody and no person reviewed the PR yet, one person who reviewed the repo's PRs merged in the last 30
 days is requested. They take turns by login, so the next PR asks the next one. Never a bot (GitHub's Bot type, or a
-login ending "[bot]"), never you, never a PR's author for replies on their own PR. Once per PR: the ticket's start
-keeps `reviewersAsked`.
+login ending "[bot]"), never you, never a PR's author for replies on their own PR. Once per PR: the ticket's
+`session.json` keeps `reviewersAsked`.
 
 **Ask again after fixes** (Settings › Automation, `ask_again.on`, on by default): at each check, inside the working
 hours, a person whose approval or change request on a PR of yours a push lost is requested again, once per push,

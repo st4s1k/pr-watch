@@ -113,11 +113,17 @@ def stop(state_dir: str, key: str, why: str, at: datetime) -> dict:
     return _write(state_dir, key, {"stopped": why, "stoppedAt": at.strftime(clock.STAMP)}) or {}
 
 
+def mark(state_dir: str, key: str, **marks) -> dict:
+    """Marks of the ticket's own, kept beside its step: "prSeen" and "reviewersAsked" (reviewers.py), until its session
+    moves to another repo (moved())."""
+    return _write(state_dir, key, marks) or {}
+
+
 def moved(state_dir: str, key: str) -> None:
     """Its session moves to another repo: plan.md goes (it was for the old repo), and so do its step, question, answer
     and stop. Its notes and your instructions stay."""
     _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "askedAt", "stopped", "stoppedAt",
-                                                    *ANSWERED)})
+                                                    "prSeen", "reviewersAsked", *ANSWERED)})
     try:
         os.remove(os.path.join(folder(state_dir, key), plan.FILE))
     except FileNotFoundError:
@@ -125,7 +131,8 @@ def moved(state_dir: str, key: str) -> None:
 
 
 def record(state_dir: str, key: str) -> dict:
-    """{"step", "stepAt", "question", "askedAt", your answer (ANSWERED), "stopped", "stoppedAt"} as kept ({} before
+    """{"step", "stepAt", "question", "askedAt", your answer (ANSWERED), "stopped", "stoppedAt", "prSeen",
+    "reviewersAsked"} as kept ({} before
     the first), and "plan": plan.read() of plan.md."""
     where = folder(state_dir, key)
     try:

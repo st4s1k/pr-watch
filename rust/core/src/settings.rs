@@ -15,6 +15,8 @@ pub struct Repo {
     pub name: String,
     pub host: String,
     pub me: String,
+    /// Your own clone of it (the repo's `folder`); empty: none set.
+    pub folder: String,
 }
 
 /// The repos prw watches and who you are on each (the repo's own `me`, else the config's), read only.
@@ -45,6 +47,7 @@ pub fn watched(state_dir: &Path) -> Vec<Repo> {
                 me: Some(text(entry, "me"))
                     .filter(|m| !m.is_empty())
                     .unwrap_or_else(|| me.clone()),
+                folder: text(entry, "folder"),
                 repo,
             }
         })
@@ -52,6 +55,20 @@ pub fn watched(state_dir: &Path) -> Vec<Repo> {
 }
 
 impl Repo {
+    /// Your folder of it: the one set with the repo (`~` is your home), else `~/Workspace/<name>`; none when it is not
+    /// there.
+    pub fn your_folder(&self) -> Option<std::path::PathBuf> {
+        let home = crate::home::user_dir()?;
+        let folder = match self.folder.strip_prefix("~/") {
+            _ if self.folder.is_empty() => home
+                .join("Workspace")
+                .join(self.repo.rsplit('/').next().unwrap_or("")),
+            Some(rest) => home.join(rest),
+            None => std::path::PathBuf::from(&self.folder),
+        };
+        folder.is_dir().then_some(folder)
+    }
+
     /// The GitHub host: the repo's own, else github.com.
     pub fn host_or_default(&self) -> &str {
         if self.host.is_empty() {

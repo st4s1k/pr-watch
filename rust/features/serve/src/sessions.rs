@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::session::client;
-use prw_sessions::{end, record, view};
+use prw_sessions::{end, page, record, view};
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
@@ -28,13 +28,18 @@ fn failed(code: StatusCode, message: &str) -> Response {
     (code, Json(json!({"ok": false, "message": message}))).into_response()
 }
 
-async fn list(State(app): State<App>) -> Response {
+/// `GET /api/sessions?page=`: one page of the Sessions sheet, as the page draws it.
+async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
+    let page = ask
+        .get("page")
+        .and_then(|page| page.parse().ok())
+        .unwrap_or(1);
     let read = app
         .shared
         .reader()
-        .and_then(|conn| view::sheet(&app.shared.state_dir, &conn));
+        .and_then(|conn| page::sheet(&app.shared.state_dir, &conn, page));
     match read {
-        Ok(sessions) => Json(json!({"sessions": sessions})).into_response(),
+        Ok(sheet) => Json(sheet).into_response(),
         Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
     }
 }
@@ -59,10 +64,13 @@ async fn runs(State(app): State<App>, Query(ask): Query<HashMap<String, String>>
     }
 }
 
-/// `POST /api/action {"action": "end-rogue", "id"}`: ends a host no live record knows. A host with a live record is
-/// never called rogue.
+/// `POST /api/action {"action": "end-rogue", "tmux"}` (the page's End it names the row's window; `id` is the same):
+/// ends a host no live record knows. A host with a live record is never called rogue.
 pub async fn end_rogue(app: &App, request: &Value) -> Response {
-    let id = request["id"].as_str().unwrap_or_default();
+    let id = request["tmux"]
+        .as_str()
+        .or(request["id"].as_str())
+        .unwrap_or_default();
     let sheet = app
         .shared
         .reader()

@@ -110,5 +110,9 @@
  "background.runs",
  "background.atOnce",
  "background.atOnceMost",
- "myPrs[].fixPush.on"
+ "myPrs[].fixPush.on",
+ "repos[].prs[].live",
+ "repos[].prs[].past",
+ "myPrs[].live",
+ "myPrs[].past"
 ]

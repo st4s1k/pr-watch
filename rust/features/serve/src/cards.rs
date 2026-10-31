@@ -60,6 +60,7 @@ pub async fn state(app: &App) -> Result<Value, String> {
             prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
                 .map_err(|why| why.line)?;
         header::add(&shared, &conn, &mut answer);
+        prw_sessions::page::on_cards(&conn, &mut answer)?;
         Ok::<Value, String>(answer)
     })
     .await

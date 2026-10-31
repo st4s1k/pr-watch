@@ -132,7 +132,7 @@ fn the_read_list_answers_every_address_and_github_and_jira_with_secrets_cut() {
     }
     let sessions = w.s.prw(&["read", "/api/sessions"]);
     assert_eq!(sessions.code, 0, "{}", sessions.err);
-    assert!(sessions.json()["sessions"].is_array(), "{}", sessions.out);
+    assert!(sessions.json()["rows"].is_array(), "{}", sessions.out);
     let raw = server.api("GET", "/api/config", &json!({})).body;
     assert!(
         raw.contains("shh-secret-value"),

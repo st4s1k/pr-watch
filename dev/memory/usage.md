@@ -38,6 +38,8 @@ themselves, so the numbers are for their own budgeting.
 
 ## API credit for the runners
 
+**The $200 is the Ultra plan's monthly API credit (Console invoice "API credit (Ultra)", 22 Oct, expiring 25 Nov); the next one most likely comes about 22 Nov.** **Used up (seen 2026-11-01 00:45, the Console billing page: -$0.23 unpaid), while this Mac's count in dev/state/api-credit.json said $137 of $200 spent: the local count misses spend (other sessions, other Macs). Only the Console page is the balance.**
+
 A $200 Console API credit (granted 2026-10-22, expires 2026-11-25 UTC) pays the runners while each runner's API
 credit switch is on (dev board; DECISIONS "Each runner picks one source"). When it really runs out, the
 runners fall back to the subscription by themselves (dev/README.md, "The API credit"). The spend is counted by this Mac

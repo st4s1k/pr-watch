@@ -4908,6 +4908,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   really adaptive, text doesn't wrap", "in an open item". Not reproduced in the test window: the opened Done row
   wrapped at every width; the one live-only suspect, a height change dropped when no pass is left, now asks for a
   repaint. Built as `board-text-in-card`.
+  Then (2026-10-31): a time or a date is never cut; the words before it give way first, or the line wraps (tools item
+  times-never-cut). Why: the maintainer's screenshots, "Resets Mon 07:…" on the Usage card and "Sat / 11: / 20" in the
+  week hover.
 
 - **The Rust plan's choices (2026-10-29).** dev/specs/rust-migration.md holds the order of every piece and its
   "Decided" list: only prw opens pr-watch.db; prw is required; logs through tracing (not tracing-appender); the bugs
@@ -6159,3 +6162,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   side, accepted: nothing shows at rest; you open Status to learn why nothing builds. Why: the maintainer, choosing from
   what the old board lost, "Another Mac's builds" and "Costly build"; of the Flaky row and the failed-test notice, "why
   not 3 and 4", then "Drop both"; quiz "Build as drawn" (dev/mockups/old-board-back/sheet.png).
+- **Needs your answer lists only what waits on you (2026-10-31).** Items parked until the switch or until another item
+  show only under Parked, with their why; the groom's questions and the parked items that wait for an answer stay. It is
+  built in the Rust read, and /progress follows it when it becomes a Rust command. Why: of the 23 lines /progress
+  printed, 19 waited for the switch, not for the maintainer; quiz "Yes, only under Parked" (tools item
+  needs-answer-only-yours).

@@ -12,6 +12,8 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from myprs import api as myprs  # noqa: E402
+import closedpr  # noqa: E402
+import devhands  # noqa: E402
 import devtell  # noqa: E402
 import selfreview  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -46,9 +48,11 @@ def due(config, now, ready):
         repo_name, number = thread.pr_of(key)
         if repo_name is None or not myprs.auto_fix_on(config, repo_name, number, fixing):
             continue
+        gone = []                                          # GitHub's word on the PR, read once, at its first comment
         for found in teamcomments.take(config["state_dir"], repo_name, number,
                                        lambda: ready(repo_name, number)):
-            who, text = devtell.comment(found)
+            gone = gone or [closedpr.state(devhands.watched(config, repo_name), number)]
+            who, text = devtell.comment(found, gone[0])
             thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [], text, now,
                        kind=thread.COMMENT, who=who)
             said += 1

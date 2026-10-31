@@ -109,6 +109,12 @@ something, it should be rare, because most of the cases it asks can be robust go
   naming that ticket.
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
   description.
+- **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
+  thread yet. Run `$CTL question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
+  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `$CTL step <KEY> done` after that
+  PR's merge. New ticket: `$CTL ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
+  Why: the maintainer, 2026-10-29, API-5121: 8 comments came after #169 merged and the session asked for a ticket at
+  once.
 - **A harmless style ask:** followed, even where you would write it otherwise.
 - **An optional comment on an approved PR:** one that says "nit", "optional", "could" or "consider" is done when
   it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,

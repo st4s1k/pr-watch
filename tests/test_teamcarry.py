@@ -38,6 +38,9 @@ class TeamCarry(unittest.TestCase):
         patched = mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")})
         patched.start()
         self.addCleanup(patched.stop)
+        state = mock.patch.object(teamcarry.closedpr, "state", return_value=None)   # GitHub: the PR is open
+        state.start()
+        self.addCleanup(state.stop)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [], "auto_review": {},
                        "auto_fix": {"on": True}, "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
         os.makedirs(os.path.dirname(selfreview.record_path(self.config, "api", 199)), exist_ok=True)
@@ -98,6 +101,22 @@ class TeamCarry(unittest.TestCase):
         self.assertEqual(len(self.sent), 2)
         self.assertIn("src/db.py:42 · a reply in its thread", self.sent[1][1])
         self.assertNotIn("Wrap it", self.sent[1][1], "only what is new")
+
+    def test_a_comment_on_a_merged_pr_names_the_pr_as_merged_and_says_to_ask_first(self):
+        """API-5121, 2026-10-29: 8 comments came after the PR merged and the session asked for a ticket at once."""
+        merged = {"word": "merged", "branch": BRANCH, "title": "Retry"}
+        with mock.patch.object(teamcarry.closedpr, "state", return_value=merged):
+            self.turn()
+        text = self.sent[0][1]
+        self.assertIn(f"{BRANCH} is merged", text)
+        self.assertIn("this comment came after the merge", text)
+        self.assertIn('`$CTL question <KEY>`', text)
+        self.assertIn('"New PR on <KEY>" and "New ticket"', text)
+
+    def test_a_comment_on_an_open_pr_says_nothing_of_a_merge(self):
+        with mock.patch.object(teamcarry.closedpr, "state", return_value=None):
+            self.turn()
+        self.assertNotIn("is merged", self.sent[0][1])
 
     def test_a_comment_in_the_conversation_is_told_once_as_on_no_line(self):
         """Item: "A teammate's comment in your PR's conversation, and a review's own text, show under From reviewers

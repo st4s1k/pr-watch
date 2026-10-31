@@ -133,6 +133,12 @@ something, it should be rare, because most of the cases it asks can be robust go
   an unused import, an unclear local name, a second copy made one helper, a long method split. Behaviour the same, in
   the same commit, one line in the PR's description. Past about one method, or in files the change does not touch: a
   line in the description for its own ticket instead (the maintainer, 2026-10-19).
+- **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
+  thread yet. Run `$CTL question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
+  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `$CTL step <KEY> done` after that
+  PR's merge. New ticket: `$CTL ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
+  Why: the maintainer, 2026-10-29, API-5121: 8 comments came after #169 merged and the session asked for a ticket at
+  once.
 - **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
   naming that ticket.
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's

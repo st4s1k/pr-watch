@@ -1,0 +1,344 @@
+//! Settings' fields as one table: each setting's name, section, fold, help and the config.json keys it sets (DECISIONS
+//! "The first run is one screen, two when something blocks, and Settings holds the rest"). The checks are
+//! prw-settings'; this table only says what the page draws. A name in the Claude Code section and the Jira section's
+//! email and token come with the next part.
+use prw_settings::fields::{LEVELS, METHODS, WHEN_BUSY};
+
+pub type Choices = &'static [(&'static str, &'static str)];
+
+/// How one key is drawn and read back.
+#[derive(Clone, Copy)]
+pub enum Kind {
+    Switch,
+    Text,
+    Number,
+    /// A list of values (numbers when they read as one); the first of its kind is what the key takes when left empty.
+    Pick(Choices),
+    /// One entry per line: plain, the repos (`owner/name`, the rest of a repo's keys kept) or the groups (`name: logins`).
+    Lines(Lines),
+    /// A button that posts to this address and shows what it answers; it holds no value.
+    Action(&'static str),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Lines {
+    Plain,
+    Repos,
+    Groups,
+}
+
+/// One config.json key of a setting.
+pub struct Part {
+    pub label: &'static str,
+    pub key: &'static str,
+    pub kind: Kind,
+}
+
+pub struct Setting {
+    pub name: &'static str,
+    pub section: &'static str,
+    /// Under the section's Advanced fold, closed at first.
+    pub advanced: bool,
+    /// A heading over this setting and the ones after it, until the next heading.
+    pub group: &'static str,
+    /// Needs Jira: one line with a Jira button stands in for it until Jira is connected.
+    pub jira: bool,
+    pub help: &'static str,
+    pub parts: &'static [Part],
+}
+
+const fn part(label: &'static str, key: &'static str, kind: Kind) -> Part {
+    Part { label, key, kind }
+}
+
+/// A setting of one key, with no label of its own.
+macro_rules! one {
+    ($name:expr, $section:expr, $advanced:expr, $key:expr, $kind:expr, $help:expr) => {
+        Setting {
+            name: $name,
+            section: $section,
+            advanced: $advanced,
+            group: "",
+            jira: false,
+            help: $help,
+            parts: &[Part {
+                label: "",
+                key: $key,
+                kind: $kind,
+            }],
+        }
+    };
+}
+
+macro_rules! switch {
+    ($name:expr, $section:expr, $advanced:expr, $key:expr, $help:expr) => {
+        one!($name, $section, $advanced, $key, Kind::Switch, $help)
+    };
+}
+
+const fn grouped(setting: Setting, group: &'static str, jira: bool) -> Setting {
+    Setting {
+        group,
+        jira,
+        ..setting
+    }
+}
+
+const CHECK: Choices = &[
+    ("0", "Manual"),
+    ("30", "30 seconds"),
+    ("60", "1 minute"),
+    ("120", "2 minutes"),
+    ("300", "5 minutes"),
+    ("600", "10 minutes"),
+    ("1800", "30 minutes"),
+    ("3600", "1 hour"),
+];
+const AFTER: Choices = &[
+    ("0", "Manual"),
+    ("60", "1 minute"),
+    ("600", "10 minutes"),
+    ("1800", "30 minutes"),
+    ("3600", "1 hour"),
+    ("7200", "2 hours"),
+];
+const WAIT: Choices = &[
+    ("0", "Off"),
+    ("300", "5 minutes"),
+    ("600", "10 minutes"),
+    ("900", "15 minutes"),
+    ("1800", "30 minutes"),
+    ("3600", "1 hour"),
+];
+const MERGED: Choices = &[
+    ("0", "Off"),
+    ("3600", "1 hour"),
+    ("21600", "6 hours"),
+    ("86400", "1 day"),
+    ("259200", "3 days"),
+    ("604800", "7 days"),
+];
+const UPDATES: Choices = &[
+    ("0", "Off"),
+    ("3600", "1 hour"),
+    ("21600", "6 hours"),
+    ("43200", "12 hours"),
+    ("86400", "1 day"),
+];
+const SHARES: Choices = &[
+    ("", "No limit"),
+    ("5", "5 %"),
+    ("10", "10 %"),
+    ("20", "20 %"),
+    ("30", "30 %"),
+    ("50", "50 %"),
+];
+const STOPS: Choices = &[("", "Off"), ("70", "70 %"), ("80", "80 %"), ("90", "90 %")];
+const THEMES: Choices = &[
+    ("light", "Light"),
+    ("dark", "Dark"),
+    ("auto", "Auto"),
+    ("githublight", "GitHub Light"),
+    ("githubdark", "GitHub Dark"),
+    ("githubauto", "GitHub Auto"),
+    ("spring", "Spring"),
+    ("springnight", "Spring Night"),
+    ("springauto", "Spring Auto"),
+    ("ocean", "Ocean Breeze"),
+    ("cosmic", "Cosmic"),
+    ("steampunk", "Steampunk"),
+];
+const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
+
+macro_rules! jira_moves {
+    ($($when:literal $label:literal),*) => {
+        &[$(
+            part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Text),
+            part(concat!($label, " · how"), concat!("tickets.jira_moves.", $when, ".how"), Kind::Pick(HOW)),
+        )*]
+    };
+}
+
+pub static SETTINGS: &[Setting] = &[
+    // General
+    Setting {
+        name: "Theme",
+        section: "general",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "How this page looks. Kept on this Mac and on your phone.",
+        parts: &[part("", "ui.theme", Kind::Pick(THEMES))],
+    },
+    Setting {
+        name: "Reduce animations",
+        section: "general",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "Off by default. Turns the moving parts of the page still.",
+        parts: &[part("", "ui.motion", Kind::Switch)],
+    },
+    one!("Title", "general", true, "title", Kind::Text, "The name on this page, in notifications and in the Desktop app."),
+    one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Pick(MERGED), "A PR that merged stays on the page this long. Off: it goes at once."),
+    one!("Keep logs for", "general", true, "keep_logs_days", Kind::Number, "Days. Each log holds today; older days are kept packed this long. 1 to 90."),
+    // GitHub
+    one!("Host", "github", false, "github_host", Kind::Text, "github.com, or your Enterprise host."),
+    one!("Your login", "github", false, "me", Kind::Text, "The account gh is signed in as. A wrong one would post reviews under another name."),
+    Setting {
+        name: "Check GitHub access",
+        section: "github",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "Asks GitHub who you are and whether every repo reads.",
+        parts: &[part("Check", "github.access", Kind::Action("/settings/github/access"))],
+    },
+    // Checking
+    one!("Check PRs every", "checking", false, "check_interval", Kind::Pick(CHECK), "How often the watcher looks at your PRs. Manual: only when you press Check now."),
+    switch!("Notifications", "checking", false, "notifications.on", "A notification for each new PR event and for an error."),
+    Setting {
+        name: "Working hours",
+        section: "checking",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "On: checks slow down and reviews wait outside these hours. Local time, 24 h (HH:MM). A window across midnight works.",
+        parts: &[
+            part("On", "working_hours.on", Kind::Switch),
+            part("From", "working_hours.from", Kind::Text),
+            part("To", "working_hours.to", Kind::Text),
+        ],
+    },
+    one!("Outside the hours", "checking", true, "after_hours_interval", Kind::Pick(AFTER), "Time between checks outside the hours. No notifications then. Manual: none by itself."),
+    one!("Still failing after", "checking", true, "errors.still_failing_minutes", Kind::Number, "Minutes. An error that goes on notifies again after this long. 0: only the first time."),
+    // Automation
+    grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
+    grouped(switch!("Build by itself", "automation", false, "tickets.auto_build", "A ready plan is built, with a test per criterion and a PR."), "", true),
+    grouped(switch!("Fully automatic", "automation", false, "tickets.auto_full", "PRs of started tickets get Auto-fix and Auto-push at once."), "", true),
+    grouped(switch!("Private review", "automation", false, "auto_review.mine.on", "Each new PR and push of yours gets a private review."), "Your PRs", false),
+    switch!("Auto-fix", "automation", false, "auto_fix.on", "Findings, comments and failing checks go to the PR's session to fix."),
+    switch!("Auto-push", "automation", false, "auto_push.on", "The fixes go up once the review has read them."),
+    switch!("Auto-rebase", "automation", false, "auto_rebase.on", "A PR that falls behind main is rebased and pushed."),
+    switch!("Auto-merge", "automation", false, "auto_merge.on", "An approved PR with green checks and nothing open is merged."),
+    grouped(switch!("Automatic review", "automation", false, "auto_review.on", "Claude reviews new PRs and pushes of teammates by itself, with your Claude plan. It comments in your name and never approves."), "Teammates' PRs", false),
+    switch!("Approve when clear", "automation", false, "auto_approve.on", "A review with nothing open approves the PR."),
+    grouped(switch!("Finish in Jira", "automation", true, "tickets.finish_in_jira", "A merged PR moves its ticket on in Jira."), "Your tickets", true),
+    switch!("Ask for reviewers", "automation", true, "tickets.ask_reviewers", "Asks you who should review a new PR of your ticket."),
+    switch!("Post every reply", "automation", true, "post_every_reply.on", "Each reply to a teammate's comment is posted, not held for you."),
+    switch!("Ask again after fixes", "automation", true, "ask_again.on", "Asks a teammate again once a push carries the fixes of their comments."),
+    switch!("Solve conflicts by itself", "automation", true, "solve_conflicts.on", "A conflict with main goes to the PR's session to solve."),
+    switch!("Suggest conflict fixes", "automation", true, "suggest_conflicts.on", "A review suggests how to solve a conflict of a teammate's PR."),
+    switch!("Look into failing checks", "automation", true, "investigate_checks.on", "A review looks into a check that stays red."),
+    // Reviews
+    one!("What a review may do", "reviews", false, "review_level", Kind::Pick(LEVELS), "Comments only: comments and a lock while it runs, never an approval or a change request. Full review: also its verdict."),
+    one!("Auto review up to (lines)", "reviews", false, "auto_review.max_lines", Kind::Number, "Bigger PRs only notify you. Empty: no limit."),
+    one!("Auto reviews per day", "reviews", false, "auto_review.max_per_day", Kind::Number, "After this many in a day, events only notify you until tomorrow. Empty: no limit."),
+    one!("Wait while the author answers", "reviews", true, "auto_review.quiet_minutes", Kind::Number, "Minutes. A background review waits while the author works through your comments, so their changes get one review."),
+    one!("Goes first after waiting", "reviews", true, "auto_review.max_wait", Kind::Pick(WAIT), "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting."),
+    one!("PR review workers", "reviews", true, "auto_review.at_once.prs", Kind::Number, "How many of other people's PRs are reviewed side by side, 1 to 8. Each uses usage at the same time."),
+    one!("My PRs workers", "reviews", true, "auto_review.at_once.mine", Kind::Number, "How many private reviews of your own PRs run side by side, 1 to 8, in a queue of their own."),
+    one!("When every worker is busy", "reviews", true, "auto_review.when_busy", Kind::Pick(WHEN_BUSY), "What a Review now or Resume does while every worker of that queue is busy."),
+    switch!("Review in the background", "reviews", true, "auto_review.background", "The watcher starts a Claude Code session for each PR to review, one per worker."),
+    one!("Time limit per pass", "reviews", true, "auto_review.session_minutes", Kind::Number, "Minutes. A background review still running after this is stopped and its lock comes off."),
+    one!("Open for questions", "reviews", true, "auto_review.stay_open_minutes", Kind::Number, "Minutes. After its pass a review session stays open this long for your questions. 0: it closes at once."),
+    Setting {
+        name: "Model per review",
+        section: "reviews",
+        advanced: true,
+        group: "",
+        jira: false,
+        help: "The model and effort a review session starts with. Empty: Claude Code's own.",
+        parts: &[
+            part("Model", "auto_review.model", Kind::Text),
+            part("Effort", "auto_review.effort", Kind::Text),
+        ],
+    },
+    // Usage
+    switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else."),
+    Setting {
+        name: "PR Watch may use",
+        section: "usage",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "PR Watch's own share of your plan. The week's share is spread over the week.",
+        parts: &[
+            part("5-hour window", "usage.window", Kind::Pick(SHARES)),
+            part("Week", "usage.week", Kind::Pick(SHARES)),
+        ],
+    },
+    Setting {
+        name: "Stop PR Watch when I'm at",
+        section: "usage",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "Counts everything: your sessions, the web, the phone. A pass starts only if it fits under each.",
+        parts: &[
+            part("5-hour window", "usage.stop_window", Kind::Pick(STOPS)),
+            part("Week", "usage.stop_week", Kind::Pick(STOPS)),
+        ],
+    },
+    Setting {
+        name: "Resume and its gap",
+        section: "usage",
+        advanced: true,
+        group: "",
+        jira: false,
+        help: "Resume what a stop held back by itself, after this gap.",
+        parts: &[
+            part("Resume", "usage.resume", Kind::Switch),
+            part("Gap", "usage.gap", Kind::Number),
+        ],
+    },
+    // My PRs
+    one!("Merge my PRs with", "mine", false, "auto_merge.method", Kind::Pick(METHODS), "How Merge puts a PR of yours into main once it is approved and green."),
+    // Tickets
+    Setting {
+        name: "Jira moves",
+        section: "tickets",
+        advanced: false,
+        group: "",
+        jira: true,
+        help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you.",
+        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"),
+    },
+    one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),
+    one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
+    one!("Remind after", "tickets", true, "tickets.remind_hours", Kind::Number, "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
+    // Repos & rules
+    one!("Repos", "repos", false, "repos", Kind::Lines(Lines::Repos), "The repos whose PRs you watch, as owner/name, one per line."),
+    one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name and its logins, one group per line: team: alice, bob."),
+    one!("Reference repos", "repos", true, "reference_repos", Kind::Lines(Lines::Plain), "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed."),
+    // Jira
+    one!("Site", "jira", false, "jira_site", Kind::Text, "For the review skills, e.g. https://acme.atlassian.net."),
+    one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in the ticket's Team field. Optional."),
+    one!("Tickets folder", "jira", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
+    // Updates
+    switch!("Install updates automatically", "updates", false, "auto_update", "Installs a new release by itself when it is safe, and tells you what changed."),
+    switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),
+    switch!("Show What's new", "updates", true, "update_show_whats_new", "Opens the list of changes once after each update."),
+    one!("Look for updates every", "updates", true, "update_check_interval", Kind::Pick(UPDATES), "How often the watcher looks for a new release. Off: only Check for updates."),
+    // Phone
+    switch!("Open on your phone", "phone", false, "phone_access", "See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet."),
+    // Advanced
+    one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Change it only to install releases from another branch, e.g. main or origin/main. Empty: the branch this copy tracks."),
+];
+
+pub fn of_section(section: &str) -> impl Iterator<Item = &'static Setting> + '_ {
+    SETTINGS.iter().filter(move |s| s.section == section)
+}
+
+/// The id a setting is linked by (`/settings/reviews#goes-first-after-waiting`) and the tour stops at.
+pub fn slug(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') && !out.is_empty() {
+            out.push('-');
+        }
+    }
+    out.trim_end_matches('-').to_string()
+}

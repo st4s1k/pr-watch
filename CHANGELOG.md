@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings' fields in prw, as htmx pages
+
+- **Added** Nothing changes for you yet: the old Settings stays until the switch. `prw serve` now draws the fields of
+  29 settings at `/settings/<section>`, a section at a time.
+- **Added** Each field is checked as you type with the rules Save applies. Save appears only after a change, and Undo
+  last save puts the version before it back.
+- **Added** A save that fails opens its Advanced fold and shows the error under the field. It writes nothing.
+- **Added** `?find=` keeps the matching settings, opens the fold they sit in and counts the matches per section.
+- **Added** Until Jira is connected, Your tickets and Jira moves are one line with a Jira button.
+
 ## v1.269.10 · 2026-10-31
 
 ### First run in prw, part 3: the setup page at /setup

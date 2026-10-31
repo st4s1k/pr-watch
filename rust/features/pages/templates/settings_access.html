@@ -1,0 +1,1 @@
+{% if ok %}<span class="note">GitHub access is fine: you are signed in and every repo reads.</span>{% else %}<span class="err">{% for line in lines %}<div>{{ line }}</div>{% endfor %}</span>{% endif %}

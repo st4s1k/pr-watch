@@ -80,10 +80,13 @@ fn a_changed_file_shows_within_half_a_second() {
     t.file("panes.txt", "");
     std::env::set_var("PRW_PS", t.path().join("ps.txt"));
     std::env::set_var("PRW_PANES", t.path().join("panes.txt"));
+    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude")); // nor this Mac's Claude Code records
+    let started = Instant::now();
     let live = live::start(t.path(), None);
     let first = live.rx.recv_timeout(Duration::from_secs(10)).expect("a first read").unwrap();
     assert!(first["log"]["Ok"].to_string().contains("The item"), "the real read: {}", first["log"]);
-    std::thread::sleep(PAUSE);
+    // an idle window is timed: the gap after the first read (twice what it took, at most twice this) has passed
+    std::thread::sleep(PAUSE.max(started.elapsed() * 2));
     let wrote = Instant::now();
     let mut log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     log.push_str("2026-10-31 09:05 [bugs] start: A bug\n");

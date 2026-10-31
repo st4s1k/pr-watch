@@ -152,6 +152,14 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// The line a session of yours runs for the pass a limit of Settings › Usage holds on `key`; none when no limit holds it.
+pub fn held_prompt(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
+    let card: Value = serde_json::from_str(&keep::note_get(conn, CARD, key).ok()??).ok()?;
+    card["queued"]["usageWait"]["prompt"]
+        .as_str()
+        .map(String::from)
+}
+
 /// The status's `background`: whether reviews start by themselves, the passes that run (and by queue), and how many of
 /// each queue run at once and at most. The workers are read from the settings, so a press shows at once.
 pub fn background(conn: &prw_core::store::Connection, state_dir: &Path) -> Value {

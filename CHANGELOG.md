@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Sessions sheet, a card's session lines and Open in my session, in prw
+
+- **Added** Nothing changes for you yet. The new app `prw` now sends what the Sessions sheet, a card's session line and Open in my session read.
+- **Added** The Sessions sheet has a row for each session, live ones first, with a page of 50. A row shows what it is and which buttons apply. A session nothing owns shows red, with End it.
+- **Added** A card shows the line of the session working on its PR. Once its review session has closed, the card shows that too, with Open terminal, Export and End session.
+- **Added** A review that a usage limit holds can be opened in your own session. It starts in your folder of the repo with the line the review would run. The limit does not hold it, and the review stays in line.
+
 ### The review queue's parts of the page, in prw
 
 - **Added** Nothing changes for you yet. The new app `prw` now sends what the review queue, the Approve button and a card's Push step read.

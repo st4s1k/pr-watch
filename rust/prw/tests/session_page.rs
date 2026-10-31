@@ -17,11 +17,11 @@ const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "sessio
 fn sessions(server: &Server) -> Vec<Value> {
     let answer = server.get(&format!("/api/sessions?t={}", server.token));
     assert_eq!(answer.code, 200, "{}", answer.body);
-    answer.json()["sessions"].as_array().unwrap().clone()
+    answer.json()["rows"].as_array().unwrap().clone()
 }
 
 fn one(server: &Server, id: &str) -> Option<Value> {
-    sessions(server).into_iter().find(|one| one["id"] == id)
+    sessions(server).into_iter().find(|one| one["tmux"] == id)
 }
 
 fn action(server: &Server, what: &str, id: &str) -> u16 {
@@ -55,9 +55,15 @@ fn the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program() {
     ];
     let server = Server::start(&w.s, &env);
     let mine = one(&server, ID).expect("the session is listed");
-    assert_eq!(mine["state"], "waits_for_approval");
-    assert_eq!(mine["pr"], "orders#121");
-    assert_eq!(mine["rogue"], false);
+    assert_eq!(
+        mine["state"], "running",
+        "it waits for an approval, and its row runs"
+    );
+    assert_eq!(
+        (mine["repo"].as_str(), mine["pr"].as_u64()),
+        (Some("orders"), Some(121))
+    );
+    assert_eq!(mine["rogue"], "");
     let runs = server.get(&format!("/api/runs?repo=orders&pr=121&t={}", server.token));
     assert_eq!(runs.json()["runs"][0]["id"], ID);
 
@@ -87,15 +93,15 @@ fn the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program() {
     // Closing the terminal detaches; the program goes on. A closed terminal takes no more keys.
     let close = server.api("POST", "/api/terminal/close", &json!({"id": id}));
     assert_eq!(close.json()["ok"], true);
-    assert!(wait(
-        || one(&server, ID).is_some_and(|one| one["attached"] == false)
-    ));
+    assert!(wait(|| w
+        .session(ID)
+        .is_some_and(|one| one["attached"] == false)));
     assert_eq!(input("late\r").code, 404);
 
     // A host no record knows is rogue; End it ends it. A host with a live record is never called rogue.
     assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
-    assert_eq!(one(&server, "rogue1").unwrap()["rogue"], true);
-    assert_eq!(one(&server, ID).unwrap()["rogue"], false);
+    assert_ne!(one(&server, "rogue1").unwrap()["rogue"], "");
+    assert_eq!(one(&server, ID).unwrap()["rogue"], "");
     assert_eq!(action(&server, "end-rogue", ID), 409);
     assert_eq!(action(&server, "end-rogue", "rogue1"), 200);
     assert!(wait(|| one(&server, "rogue1").is_none()), "ended");

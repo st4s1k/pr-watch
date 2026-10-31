@@ -4,7 +4,9 @@
 pub mod end;
 pub mod event;
 pub mod launch;
+pub mod mine;
 pub mod options;
+pub mod page;
 pub mod record;
 pub mod usage;
 pub mod view;
@@ -86,6 +88,17 @@ pub fn overdue(state: &str, since: i64, now: i64) -> bool {
         .iter()
         .map(|session| def(*session))
         .any(|known| known.id == state && known.overdue(since, now))
+}
+
+/// When a session in `state` since `since` is closed for lasting too long; none for a state that waits as long as it
+/// takes (or one nobody knows).
+pub fn closes_at(state: &str, since: i64) -> Option<i64> {
+    Session::ALL
+        .iter()
+        .map(|session| def(*session))
+        .find(|known| known.id == state)
+        .and_then(|known| known.limit)
+        .map(|minutes| since + i64::from(minutes) * 60)
 }
 
 pub fn register(registry: &mut Registry) {

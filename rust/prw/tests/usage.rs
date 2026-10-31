@@ -70,13 +70,15 @@ fn api(server: &Server, path: &str) -> Value {
 
 fn usage_server(w: &World, now: &str, address: &str) -> Server {
     let notify = w.log("notified");
-    let env = [
+    let (args, log) = (w.log("yours-args"), w.log("yours"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.extend([
         ("PRW_NOW", now),
         ("PRW_PLAN_ADDRESS", address),
         ("PRW_PLAN_TOKEN", "token"),
         ("PRW_ZONE_OFFSET_MINUTES", "0"),
         ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
-    ];
+    ]);
     Server::start(&w.s, &env)
 }
 
@@ -255,6 +257,57 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         refused.err.contains("PR Watch waits for its week budget"),
         "{}",
         refused.err
+    );
+
+    // Open in my session: your own session on the held PR, in your folder of the repo, started with the line a pass
+    // would run; the limit does not hold it, and the PR's pass stays in line
+    let yours = w.folder("orders-yours");
+    let config = w.s.state().join("config.json");
+    let mut kept: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+    kept["repos"][0]["folder"] = json!(yours.to_str().unwrap());
+    fs::write(&config, kept.to_string()).unwrap();
+    let press = |key: &str| server.api("POST", "/api/usage/mine", &json!({ "key": key }));
+    assert_eq!(press("orders").code, 400, "no PR named");
+    let free = press("orders#203");
+    assert_eq!(free.code, 409, "no limit holds it: {}", free.body);
+    assert!(free.json()["message"]
+        .as_str()
+        .unwrap()
+        .contains("no limit holds it"));
+    let opened = press("orders#202");
+    assert_eq!(opened.code, 200, "{}", opened.body);
+    assert_eq!(
+        opened.json()["message"],
+        "Your session on orders #202 is open"
+    );
+    let launched = w.launches("yours", 1).remove(0);
+    let args = launched["args"].as_array().unwrap();
+    let line = "Use the pr-review skill on orders PR 202";
+    assert!(
+        args.iter().any(|arg| arg.as_str() == Some(line)),
+        "its first prompt is the held line: {args:?}"
+    );
+    assert!(
+        !args
+            .iter()
+            .any(|arg| arg.as_str().is_some_and(|arg| arg.contains("settings"))),
+        "no guard: a session of yours: {args:?}"
+    );
+    let session = w
+        .session("mine-orders-202")
+        .expect("a session of yours is up");
+    assert_eq!(session["pr"], "orders#202");
+    assert_eq!(session["folder"], yours.to_str().unwrap());
+    let again = press("orders#202");
+    assert_eq!(again.code, 409, "it runs already: {}", again.body);
+    assert!(again.json()["message"]
+        .as_str()
+        .unwrap()
+        .contains("runs already"));
+    assert_eq!(
+        api(&server, "/api/status")["repos"][0]["prs"][0]["queued"]["usageWait"]["limit"],
+        "week budget",
+        "the PR stays in line"
     );
     server.stop();
 

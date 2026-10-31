@@ -165,3 +165,44 @@ test('a plan session reads as the Build stage running with "planning", in both l
   const build = [...table.slice(0, 2), { ...table[2]!, command: 'node cli.mjs live /x/a.txt build' }]
   expect((await building(io(), ['2026-10-22 02:59 start: A feature.'], build, [], new Set(['9001', '9002', '9003']), true))?.stage).toBe('build')
 })
+
+test('a ship that runs after the parse: Check runs, naming its step (cargo, the tests) until both pass', async () => {
+  const run = { sha: 'abc1234def', secs: 1800 }
+  const at = async (...more: string[]) => {
+    const log = [...BUILT, CHECKED, ...more]
+    const s = await shipping(io(), log, '', null, run)
+    return { s, f: await flight(io(), log, input({ ship: s })) }
+  }
+  const cargo = await at('2026-10-07 11:41   abc1234 runs cargo')
+  expect(cargo.s).toMatchObject({ check: 'running', step: 'cargo' })
+  expect(cargo.f?.stages[1]).toMatchObject({ name: 'Check', state: 'running', step: 'cargo', detail: expect.stringContaining('cargo runs') })
+  const tests = await at('2026-10-07 11:41   abc1234 runs cargo', '2026-10-07 11:42   abc1234 passes cargo', "2026-10-07 11:42   abc1234 runs its changed files' tests: a b")
+  expect(tests.f?.stages[1]).toMatchObject({ state: 'running', step: 'tests', detail: expect.stringContaining("the changed files' tests run") })
+  const between = await at('2026-10-07 11:41   abc1234 runs cargo', '2026-10-07 11:42   abc1234 passes cargo')
+  expect(between.f?.stages[1]).toMatchObject({ state: 'running', step: '', detail: expect.stringContaining('checking') })
+  const passed = await at('2026-10-07 11:41   abc1234 runs cargo', '2026-10-07 11:42   abc1234 passes cargo',
+    "2026-10-07 11:43   abc1234 passes its changed files' tests (a b)")
+  expect(passed.s?.check).toBe('done')
+  expect(passed.f?.stages[1]).toMatchObject({ state: 'done' })
+})
+
+test('a ship that runs and wrote no line yet: Check names its scripts; a release being cut names its version', async () => {
+  const s = await shipping(io(), BUILT, '', null, { sha: 'abc1234def', secs: 60 })
+  const f = await flight(io(), BUILT, input({ ship: s }))
+  expect(f?.stages[1]).toMatchObject({ state: 'running', step: 'scripts', detail: expect.stringContaining('scripts being parsed') })
+  const log = [...BUILT, CHECKED, PUSHED]
+  const rel = await shipping(io(), log, '', { version: 'v1.80.0' })
+  const g = await flight(io(), log, input({ ship: rel, releasing: { version: 'v1.80.0', minutes: 1, seconds: 60 } }))
+  expect(g?.stages[3]).toMatchObject({ state: 'running', step: 'v1.80.0' })
+})
+
+test('a ship that runs: test_docs passing does not end Check; a failed cargo is the Check failing', async () => {
+  const run = { sha: 'abc1234def', secs: 1800 }
+  const docs = [...BUILT, CHECKED, '2026-10-07 11:41   abc1234 passes test_docs', "2026-10-07 11:42   abc1234 runs its changed files' tests: a"]
+  expect((await shipping(io(), docs, '', null, run))).toMatchObject({ check: 'running', step: 'tests' })
+  expect((await shipping(io(), docs, '', null))?.check).toBe('done')          // no ship runs: it stopped short of a push
+  const bad = [...BUILT, CHECKED, '2026-10-07 11:41   abc1234 runs cargo', '2026-10-07 11:42   abc1234 fails cargo: fmt']
+  expect((await shipping(io(), bad, '', null, run))?.check).toBe('failed')
+  const tests = [...BUILT, CHECKED, "2026-10-07 11:42   abc1234 fails its changed files' tests: a"]
+  expect((await shipping(io(), tests, '', null, run))?.check).toBe('failed')
+})

@@ -38,6 +38,7 @@ export function cargoCheck(w: CargoWorld, sha: string): { bad: string[]; log: st
     return null
   }
   const log = w.cargoLog(sha)
+  w.say(`  ${short(sha)} runs cargo`)                      // the board names the step Check is on
   const bad = w.cargo(sha, log)
   if (bad[0] === CARGO_MISSING) {                   // no fix session can mend that: the ship stops, the watchdog's doctor looks
     w.say(`  cargo is not installed for ${short(sha)}: stopping`)

@@ -2,10 +2,10 @@
 // already", nothing starts. Else cargo builds, then the program starts, in one detached shell. Stand-ins record the
 // start; no window opens and no cargo runs.
 import assert from 'node:assert/strict'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { main, open, restart } from '../tools/board-window.mjs'
+import { ALREADY, main, open, restart } from '../tools/board-window.mjs'
 import { tempDir } from './tempdir.mjs'
 
 // A start that only records, and gives a child that can be let go of
@@ -25,9 +25,11 @@ const world = (it, { pid, program } = {}) => {
   return tools
 }
 
-test('a pid file naming a live process: open already, nothing starts', (it) => {
+test('a pid file naming a live process: the open one is brought forward, nothing starts', (it) => {
   const { starts, start } = recorder()
-  assert.equal(open(world(it, { pid: process.pid, program: true }), start, '/home'), 'open already')
+  const tools = world(it, { pid: process.pid, program: true })
+  assert.equal(open(tools, start, '/home'), ALREADY)
+  assert.ok(existsSync(join(tools, 'state', 'board-window.front')), 'the open window was not asked to come forward')
   assert.deepEqual(starts, [])
 })
 
@@ -50,7 +52,7 @@ test('the pid is written at the start, so a second /devboard during a build open
   const start = (program, argv, how) => (starts.push(program), { pid: process.pid, unref() {} })
   assert.equal(open(tools, start, '/home'), 'opening')
   assert.equal(readFileSync(join(tools, 'state', 'board-window.pid'), 'utf8'), String(process.pid))
-  assert.equal(open(tools, start, '/home'), 'open already')
+  assert.equal(open(tools, start, '/home'), ALREADY)
   assert.equal(starts.length, 1)
 })
 
@@ -87,4 +89,12 @@ test('a failed build starts nothing, says its last error line and main returns 1
   }
   assert.deepEqual(order.map((o) => o[0]), ['build', 'build'])
   assert.deepEqual(errors, ['error: could not compile `board-window`'])
+})
+
+test('restart with no place still tells the new window it is a restart, so it waits for the old one', (it) => {
+  const tools = world(it, { pid: process.pid, program: true })
+  const order = []
+  const start = (program, argv, how) => (order.push(argv), { pid: 4243, unref() {} })
+  restart(tools, undefined, start, builder([]), '/home/me')
+  assert.deepEqual(order[0], [tools, 'restart'])
 })

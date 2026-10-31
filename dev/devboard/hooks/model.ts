@@ -24,6 +24,7 @@ export type Stage = {
   weight?: number
   fraction?: number
   failed?: number               // tests failed so far, on a running check
+  step?: string                  // the step a running stage is on: Check: scripts, cargo, tests; Release: its version
   stuck?: boolean                // running far past its usual time (reader/hang.ts): amber, the watchdog's
 }
 
@@ -65,6 +66,7 @@ export type Ship = {
   nothing?: boolean; shipped_in?: string           // the build changed nothing to ship (WORK.md only); the version it already shipped in
   running_secs?: number                            // its ship runs (node cli.mjs ship): for how long
   pushed?: string                                  // the hash it went to main as, once pushed
+  step?: string                                    // what a running check is on: scripts, cargo or tests (empty: between steps)
 }
 
 // An item's own full suite (the runner before 2026-10-06), a rerun of failed tests alone, a release being cut

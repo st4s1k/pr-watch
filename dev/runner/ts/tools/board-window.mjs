@@ -1,7 +1,9 @@
 // run-queue.sh board-window: the dev board's window opens (/devboard runs it, with no Claude turn). The window is the
 // Rust crate board-window/ (DECISIONS "The dev board is a window of its own"). One window at a time: its pid file in
-// state/ says it runs. Cargo builds it first (a no-op when nothing changed), then it starts. It runs on its own, apart from the
-// session that opened it; what it says goes to state/board-window.log. `restart [x,y,w,h]` (the window's own button,
+// state/ says it runs (the window itself holds state/board-window.lock, once.rs); a second start writes
+// state/board-window.front, which the open window sees and comes to the front. Cargo builds it first (a no-op when
+// nothing changed), then it starts. It runs on its own, apart from the session that opened it; what it says goes to
+// state/board-window.log. `restart [x,y,w,h]` (the window's own button,
 // "Restart to update"): builds first and starts only after a good build, at the old window's place, though a window runs
 // (the old one closes itself after the answer).
 import { spawn, spawnSync } from 'node:child_process'
@@ -14,6 +16,9 @@ export const USAGE = {
   args: '[restart] [place]',
   help: "the dev board's window opens (/devboard): one at a time, built first (nothing is built when nothing changed). restart [x,y,w,h]: builds, then opens a new one at that place although one runs (the window's Restart to update).",
 }
+
+// What a second start says (the same words as the window's own, once.rs)
+export const ALREADY = 'The devboard is already open: brought it to the front.'
 
 const alive = (pid) => {
   try {
@@ -39,7 +44,10 @@ function runs(pidFile) {
 // so a second /devboard during a build opens nothing more (the window writes it again, the same pid, as the shell execs it). <start>: how a program starts apart from this one (spawn's shape; a test's stand-in)
 export function open(tools, start = spawn, home = process.env.HOME || homedir()) {
   const state = join(tools, 'state')
-  if (runs(join(state, 'board-window.pid'))) return 'open already'
+  if (runs(join(state, 'board-window.pid'))) {
+    writeFileSync(join(state, 'board-window.front'), String(Date.now())) // the open window watches this file and comes to the front
+    return ALREADY
+  }
   const crate = join(tools, 'board-window')
   const program = join(crate, 'target', 'release', 'board-window')
   mkdirSync(state, { recursive: true })
@@ -61,7 +69,8 @@ const lastError = (said) => {
 }
 
 // Builds, then starts the program apart from this one, at <place> ("x,y,w,h", the old window's) when it is given,
-// whatever the pid file says. A failed build starts nothing. <start>, <build>: spawn's and spawnSync's shapes (a test's stand-ins)
+// whatever the pid file says (no place: the word "restart" stands for it, so the new window still waits for the old
+// one's lock). A failed build starts nothing. <start>, <build>: spawn's and spawnSync's shapes (a test's stand-ins)
 export function restart(tools, place, start = spawn, build = spawnSync, home = process.env.HOME || homedir()) {
   const state = join(tools, 'state')
   const crate = join(tools, 'board-window')
@@ -70,7 +79,7 @@ export function restart(tools, place, start = spawn, build = spawnSync, home = p
   if (built.status !== 0) return { failed: lastError(built.stderr) }
   mkdirSync(state, { recursive: true })
   const log = openSync(join(state, 'board-window.log'), 'a') // the child writes to the log, never to a pipe: the caller does not wait for it
-  const child = start(join(crate, 'target', 'release', 'board-window'), place ? [tools, place] : [tools], { detached: true, stdio: ['ignore', log, log], cwd: tools })
+  const child = start(join(crate, 'target', 'release', 'board-window'), [tools, place || 'restart'], { detached: true, stdio: ['ignore', log, log], cwd: tools })
   if (child.pid) writeFileSync(join(state, 'board-window.pid'), String(child.pid))
   child.unref()
   closeSync(log)

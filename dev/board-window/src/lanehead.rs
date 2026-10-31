@@ -5,6 +5,7 @@ use crate::icons::Icon;
 use crate::parts::{fact, Fact};
 use crate::read::{count, gate_wait, text, Lane};
 use crate::theme::Tone;
+use serde_json::Value;
 
 /// A lane's icon, from the board's own set (Lucide). No colour per lane: colour is for state. The features lane is the
 /// app's, so a window
@@ -48,11 +49,31 @@ pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
         .tree(true)
 }
 
-/// The header's state: building (and since when), what it waits for, or idle; and whether it builds
+/// The step the lane is on, from its flight's first running stage: "Building · since 04:04", "Checking · cargo",
+/// "Pushing", "Releasing v1.270.0"; none when no stage runs
+pub fn step(flight: &Value) -> Option<String> {
+    let stage = flight["stages"].as_array()?.iter().find(|s| text(s, "state") == "running")?;
+    let on = text(stage, "step");
+    Some(match text(stage, "name") {
+        "Build" => match text(flight, "since").split(" · ").next().unwrap_or("") {
+            "" => "Building".into(),
+            since => format!("Building · since {since}"),
+        },
+        "Check" if on.is_empty() => "Checking".into(),
+        "Check" => format!("Checking · {on}"),
+        "Push" => "Pushing".into(),
+        "Merge" => "Merging".into(),
+        "Release" if on.is_empty() => "Releasing".into(),
+        "Release" => format!("Releasing {on}"),
+        "Live" => "Going live".into(),
+        other => other.to_string(),
+    })
+}
+
+/// The header's state: the step it is on, what it waits for, or idle; and whether it builds
 fn state(l: &Lane) -> (String, Tone, bool) {
-    let since = text(l.flight, "since");
-    if !since.is_empty() {
-        return (format!("Building since {since}"), Tone::Good, true);
+    if let Some(words) = step(l.flight) {
+        return (words, Tone::Good, true);
     }
     if !l.flight.is_null() || text(l.runner, "state") == "building" {
         return ("Building".into(), Tone::Good, true);

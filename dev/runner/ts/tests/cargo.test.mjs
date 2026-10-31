@@ -37,6 +37,7 @@ test('a rust/ file changed and all pass: no step named, the log kept', () => {
   assert.deepEqual(cargoCheck(w, SHA), { bad: [], log: '' })
   assert.deepEqual(w.ran, [[SHA, '/t/sessions/cargo-abcdef1.log']])
   assert.ok(w.said.some((l) => l.includes('abcdef1 passes cargo')))
+  assert.ok(w.said.some((l) => l.includes('abcdef1 runs cargo')))
 })
 
 test('fmt fails: the step is named with the log', () => {

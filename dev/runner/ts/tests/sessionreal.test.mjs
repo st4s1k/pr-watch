@@ -20,9 +20,14 @@ function extra() {
   const sessions = join(env.TOOLS, 'sessions')
   const named = readdirSync(sessions).filter((n) => n.endsWith('.pid') &&
     readFileSync(join(sessions, n), 'utf8').trim() === String(process.pid))
-  const table = spawnSync('ps', ['-ax', '-o', 'ppid=,command='], { encoding: 'utf8' }).stdout.split('\\n')
-  const beside = table.map((l) => l.trim()).filter((l) => l.split(/\\s+/)[0] === String(process.ppid))
-    .map((l) => l.replace(/^\\d+\\s+/, ''))
+  let beside = []
+  for (let i = 0; i < 100; i++) {   // under load live may not have started yet: look again for up to 10 s
+    const table = spawnSync('ps', ['-ax', '-o', 'ppid=,command='], { encoding: 'utf8' }).stdout.split('\\n')
+    beside = table.map((l) => l.trim()).filter((l) => l.split(/\\s+/)[0] === String(process.ppid))
+      .map((l) => l.replace(/^\\d+\\s+/, ''))
+    if (beside.some((c) => / live \\S+ \\S+$/.test(c))) break
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)
+  }
   return { pidfiles: named, beside }
 }
 const sid = env.SID ?? 's1'

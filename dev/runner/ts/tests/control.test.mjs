@@ -92,6 +92,24 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, testfix, tools, rust or tests', ['PAUSED-tools']])
 })
 
+test('resume ends a runner\'s old loop when its restart waits; one with no restart, or still paused, stays', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'],
+    files: { '.restart-pr-watch-bugs': '', '.restart-pr-watch-tools-runner': '' } })
+  pause(w)
+  resume(w, 'bugs')
+  assert.deepEqual(w.killed, ['pr-watch-bugs'])     // under the top Pause the others stay paused on their own: tools stays
+  const own = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'],
+    files: { '.restart-pr-watch-bugs': '', '.restart-pr-watch-tools-runner': '' } })
+  pause(own, 'bugs')
+  pause(own, 'tools')
+  resume(own, 'bugs')
+  assert.deepEqual(own.killed, ['pr-watch-bugs'])   // the restart wait starts it again on the new code
+  const plain = controlWorld({ alive: ['pr-watch-bugs'] })
+  pause(plain, 'bugs')
+  resume(plain, 'bugs')
+  assert.deepEqual(plain.killed, [])                // no restart waits: it resumes in place
+})
+
 test('under the top Pause a runner\'s Resume ends it and pauses the others on their own; the top Pause again keeps them', () => {
   const w = controlWorld({ files: { PAUSED: '2026-10-07T17:00:00\n', 'PAUSED-rust': '2026-10-07T17:10:00\n' } })
   assert.equal(resume(w, 'bugs'), 0)

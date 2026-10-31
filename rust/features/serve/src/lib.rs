@@ -8,6 +8,7 @@ mod chatroutes;
 mod files;
 mod fixpress;
 mod guard;
+mod installpress;
 mod instructroutes;
 mod logacts;
 mod mergepress;
@@ -39,7 +40,7 @@ use app::{App, Shared};
 use prw_loop::Watcher;
 
 pub use quit::run as quit;
-pub use quit::{get, press};
+pub use quit::{get, press, url};
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
 pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {

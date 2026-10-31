@@ -74,6 +74,7 @@ pub fn router(app: App) -> Router {
         .merge(crate::cards::routes())
         .merge(crate::chatroutes::routes())
         .merge(crate::fixpress::routes())
+        .merge(crate::installpress::routes())
         .merge(crate::mergepress::routes())
         .merge(crate::reports::routes())
         .merge(crate::sessions::routes())

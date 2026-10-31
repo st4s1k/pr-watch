@@ -165,9 +165,12 @@ pub fn event(state_dir: &Path, id: &str, word: &str) -> Reply {
 /// `prw session-start [--watched-only] | --install`: the hook of a Claude you open yourself.
 pub fn session_start(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
     if args.has("--install") {
-        let prw = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
-        let file = yours::install(&prw).map_err(usage)?;
-        return Ok(format!("session-start is in {}\n", file.display()));
+        let done = prw_install::hook::change(state_dir, false, false).map_err(usage)?;
+        return Ok(format!(
+            "session-start: {} in {}\n",
+            done.status,
+            done.path.display()
+        ));
     }
     Ok(yours::hook(state_dir, registry, &hook_input()))
 }

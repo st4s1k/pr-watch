@@ -1,0 +1,137 @@
+//! "Show waiting PRs when you start Claude": one hook entry per event in `~/.claude/settings.json`, added after a
+//! backup or taken out again; the rest of the file stays as it was. The hook finds the repo by the session folder's
+//! git origin, so nothing is written in a repo.
+use std::path::{Path, PathBuf};
+
+use prw_core::{claude, home};
+use serde_json::{json, Value};
+
+/// The events whose hook this is: a session's start, and each prompt (its PR's findings, once).
+const EVENTS: [&str; 2] = ["SessionStart", "UserPromptSubmit"];
+const MARK: &str = "session-start";
+
+/// What `add` or `remove` did.
+pub struct Done {
+    pub status: String,
+    pub path: PathBuf,
+    pub backup: Option<PathBuf>,
+}
+
+fn command(state_dir: &Path) -> Result<String, String> {
+    let exe =
+        std::env::current_exe().map_err(|why| format!("prw's own place is not known: {why}"))?;
+    let own = home::user_dir().map(|dir| dir.join(home::FOLDER));
+    let folder = if own.as_deref() == Some(state_dir) {
+        String::new()
+    } else {
+        format!(" --state-dir \"{}\"", state_dir.display())
+    };
+    Ok(format!(
+        "\"{}\" {MARK} --watched-only{folder}",
+        exe.display()
+    ))
+}
+
+/// True for a hook entry PR Watch wrote (this prw, an older path, or the old script).
+fn ours(hook: &Value) -> bool {
+    let line = hook["command"].as_str().unwrap_or("").to_lowercase();
+    line.contains(MARK)
+        && (line.contains("prw") || line.contains("pr-watch") || line.contains("pr watch"))
+}
+
+fn found(settings: &Value, event: &str) -> Vec<Value> {
+    settings["hooks"][event]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["hooks"].as_array().cloned().unwrap_or_default())
+        .filter(ours)
+        .collect()
+}
+
+/// Take our entries out of `settings`, and the groups and lists that leaves empty.
+fn drop_ours(settings: &mut Value) {
+    for event in EVENTS {
+        let Some(groups) = settings["hooks"][event].as_array_mut() else {
+            continue;
+        };
+        for group in groups.iter_mut() {
+            if let Some(inner) = group["hooks"].as_array_mut() {
+                inner.retain(|hook| !ours(hook));
+            }
+        }
+        groups.retain(|group| {
+            group["hooks"]
+                .as_array()
+                .is_none_or(|inner| !inner.is_empty())
+        });
+        if groups.is_empty() {
+            if let Some(hooks) = settings["hooks"].as_object_mut() {
+                hooks.remove(event);
+            }
+        }
+    }
+    if settings["hooks"]
+        .as_object()
+        .is_some_and(|hooks| hooks.is_empty())
+    {
+        settings.as_object_mut().map(|map| map.remove("hooks"));
+    }
+}
+
+/// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
+/// remove; Err says why the file was left alone.
+pub fn change(state_dir: &Path, remove: bool, dry: bool) -> Result<Done, String> {
+    let path = claude::settings_path().ok_or("your home folder is not known")?;
+    let mut settings = claude::read_settings(&path)?;
+    let shaped = settings["hooks"].is_null()
+        || settings["hooks"].as_object().is_some_and(|hooks| {
+            EVENTS
+                .iter()
+                .all(|event| hooks.get(*event).is_none_or(Value::is_array))
+        });
+    if !shaped {
+        return Err(format!(
+            "{} has hooks that are not shaped as Claude Code's settings",
+            path.display()
+        ));
+    }
+    let done = |status: &str, backup| Done {
+        status: status.into(),
+        path: path.clone(),
+        backup,
+    };
+    let wanted = command(state_dir)?;
+    let mine: Vec<Vec<Value>> = EVENTS.iter().map(|event| found(&settings, event)).collect();
+    if remove {
+        if mine.iter().all(Vec::is_empty) {
+            return Ok(done("absent", None));
+        }
+        if dry {
+            return Ok(done("would remove", None));
+        }
+        drop_ours(&mut settings);
+    } else {
+        if mine
+            .iter()
+            .all(|hooks| hooks.len() == 1 && hooks[0]["command"] == json!(wanted))
+        {
+            return Ok(done("present", None));
+        }
+        if dry {
+            return Ok(done("would add", None));
+        }
+        drop_ours(&mut settings);
+        for event in EVENTS {
+            let groups = &mut settings["hooks"][event];
+            if !groups.is_array() {
+                *groups = json!([]);
+            }
+            groups.as_array_mut().into_iter().for_each(|list| {
+                list.push(json!({"hooks": [{"type": "command", "command": wanted}]}))
+            });
+        }
+    }
+    let backup = claude::write_settings(state_dir, &path, &settings)?;
+    Ok(done(if remove { "removed" } else { "added" }, backup))
+}

@@ -8,7 +8,7 @@ mod checkparts;
 pub mod defaults;
 mod fields;
 pub mod file;
-mod github;
+pub mod github;
 pub mod pattern;
 pub mod permissions;
 pub mod presetapply;

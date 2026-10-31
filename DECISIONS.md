@@ -6131,3 +6131,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   reload's stream (`/_tower-livereload/event-stream`) needs no token, the Host and client rules still hold, and it
   exists only while the templates are read from a folder. Why: rust-install part 1 (the spec's "The page's small
   memory" and "Templates"), built so the screens of the next parts only add templates.
+- **Claude's own files have one writer in prw: `prw_core::claude` (2026-10-31).** `~/.claude/settings.json` changes only
+  through it, whole at once, after a copy in the state folder's `backups/` (a linked file stays a link): the permission
+  rules, the waiting-PRs hook and their removal at Uninstall. `prw install` finds a tool with the programs adapter and
+  fixes a missing one with the system's installer (brew, winget, the distro's), else shows the download link; the
+  release's skills and marketplace are found from prw, or `PRW_RELEASE_DIR`. Not carried from install.sh: the
+  LaunchAgent, the Desktop app and the clean-up of repos (prw never wrote there). Why: the item
+  rust-install, part 2, from the spec's "Shell scripts" and "What differs per system".

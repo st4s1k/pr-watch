@@ -1,4 +1,5 @@
-//! `prw serve` runs once per settings folder: a second start opens the running one's page and says so.
+//! `prw serve` runs once per settings folder: a second start prints the running one's address (the app takes it) and,
+//! from a terminal, opens its page.
 mod common;
 
 use std::fs;
@@ -7,21 +8,23 @@ use common::server::Server;
 use common::PRW;
 use testkit::Sandbox;
 
-const SAID: &str = "PR Watch is already running: opened it.";
-
 #[test]
-fn a_second_serve_on_the_same_folder_opens_the_running_one() {
+fn a_second_serve_started_by_the_app_hands_it_the_running_ones_address() {
+    // the maintainer, 2026-10-31: the menu-bar panel stayed on "Starting…" and the page opened in the browser: the app
+    // started prw serve again, the second one opened a tab and ended, and the app never learnt the address
     let s = Sandbox::new(PRW);
     let first = Server::start(&s, &[]);
     let log = s.root().join("opened.log");
     let second = s.prw_with(&[("PRW_OPEN_LOG", log.to_str().unwrap())], "", &["serve"]);
     assert_eq!(second.code, 0, "{}{}", second.out, second.err);
-    assert!(second.out.contains(SAID), "{}", second.out);
-    let opened = fs::read_to_string(&log).expect("the running page was opened");
-    assert!(
-        opened.contains(&format!("127.0.0.1:{}/?t={}", first.port, first.token)),
-        "{opened}"
+    let address = format!("http://127.0.0.1:{}/?t={}", first.port, first.token);
+    assert_eq!(
+        second.out.lines().next(),
+        Some(address.as_str()),
+        "{}",
+        second.out
     );
+    assert!(!log.exists(), "a pipe, not a terminal: no browser tab");
     assert_eq!(
         first.get("/fonts/ubuntu-sans-latin-variable.woff2").code,
         200

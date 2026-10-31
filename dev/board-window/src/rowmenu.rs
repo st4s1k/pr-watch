@@ -12,6 +12,25 @@ use eframe::egui::{self, Response, Ui};
 pub const TIP: &str = "Right-click: Park, VIP, Pause here";
 pub const STOPS: &str = "Builds stop before this item";
 
+/// One hover text at a time on a row (the maintainer, 2026-10-31: "there are two conflicting tooltips in queues"): the
+/// row's tip shows only where nothing under the pointer has a text of its own. A part that has one says so here, while
+/// its row is drawn; `menu` reads it after the row's cells
+fn taken_id() -> egui::Id {
+    egui::Id::unique("board-window-row-tip-taken")
+}
+
+/// A new row begins: nothing on it has a text yet
+pub fn new_row(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.insert_temp(taken_id(), false));
+}
+
+/// `part` has a hover text of its own, or is a control: the row's tip stays away while the pointer is on it
+pub fn own_tip(part: &Response) {
+    if part.hovered() {
+        part.ctx.data_mut(|d| d.insert_temp(taken_id(), true));
+    }
+}
+
 type Act<'a> = dyn Fn(&str, &Row) -> Cmd + 'a;
 
 /// Whether a row has an action to show: not the row being built, and one with a command
@@ -20,19 +39,19 @@ pub fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
 }
 
 /// A row's actions; a VIP row's VIP takes it back, in the terminal board's word (the maintainer, 2026-10-27;
-/// 2026-10-29: "VIP item has a VIP button?"), and the paused row's Pause here takes the pause away
+/// 2026-10-29: "VIP item has a VIP button?"), and the paused row's Pause here takes the pause away (Unpause)
 pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
     for &(icon, orig) in list.iter().filter(|(_, w)| !act(w, r).is_empty()) {
         let (icon, words) = match orig {
             "VIP" if r.vip => (Icon::Unvip, "un-VIP"),
-            "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Remove pause"),
+            "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Unpause"),
             _ => (icon, orig),
         };
         row_action(ui, b, icon, words, &r.title, act(orig, r));
     }
 }
 
-/// The right-click menu of a row: its table's `menu` entries; the row being built has none, but for the Remove pause
+/// The right-click menu of a row: its table's `menu` entries; the row being built has none, but for the Unpause
 /// of your pause on it. The menu is of the item that was right-clicked: if a read moves another item into its place,
 /// it closes
 pub fn menu(res: Response, b: &mut Board, t: &Table, r: &Row) {
@@ -45,7 +64,9 @@ pub fn menu(res: Response, b: &mut Board, t: &Table, r: &Row) {
         res.ctx.data_mut(|d| d.insert_temp(id, r.title.clone()));
     }
     let list: Vec<(Icon, &str)> = t.menu.iter().filter(|(_, w)| !r.building || *w == "Pause here").copied().collect();
-    res.clone().on_hover_text(TIP).context_menu(|ui| {
+    let taken = res.ctx.data(|d| d.get_temp::<bool>(taken_id())).unwrap_or(false);
+    let res = if taken || res.context_menu_opened() { res.clone() } else { res.clone().on_hover_text(TIP) };
+    res.context_menu(|ui| {
         if res.ctx.data(|d| d.get_temp::<String>(id)).is_some_and(|title| title == r.title) {
             actions(ui, b, &list, t.act, r);
         } else {

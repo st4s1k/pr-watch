@@ -82,7 +82,7 @@ impl<'a> Head<'a> {
 }
 
 /// The fold mark: a chevron that turns from right to down as the part opens
-fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
+pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> bool {
     let (rect, res) = ui.allocate_exact_size(vec2(size + 4.0, size + 4.0), Sense::click());
     res.widget_info(|| {
         egui::WidgetInfo::labeled(

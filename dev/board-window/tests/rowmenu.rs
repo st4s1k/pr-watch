@@ -3,11 +3,14 @@
 mod common;
 use board_window::Recorder;
 use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
+use eframe::egui::{self, pos2};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
 use serde_json::{json, Value};
 
 const TIP: &str = "Right-click: Park, VIP, Pause here";
+/// A window narrow enough to cut the queue's first title
+const CUT_AT: f32 = 700.0;
 const STOPS: &str = "Builds stop before this item";
 
 fn read() -> Value {
@@ -77,7 +80,7 @@ fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     assert_eq!(h.query_all_by_label_contains("Builds pause here").count(), 0);
     assert_eq!(h.query_all_by_label_contains("Paused here by you").count(), 0);
     right_click(&mut h, &first(&r["queue"]["next"][2]));
-    h.get_by_label("Remove pause").click();
+    h.get_by_label("Unpause").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["pause-at queue"]);
@@ -117,4 +120,115 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     settle(&mut h2);
     wait_for(&mut h2, &rec, 2);
     assert_eq!(rec.calls(), [format!("pause-at queue {full0}"), format!("unvip queue {full1}")]);
+}
+
+/// How many hover texts are shown now: the tooltips the last frame kept open
+fn tips_shown(h: &common::H) -> usize {
+    h.ctx
+        .memory(|m| m.areas().visible_layer_ids().into_iter().filter(|l| l.order == egui::Order::Tooltip).count())
+}
+
+/// How many times `words` is painted now: a hover text is painted as a label of its own
+fn painted(h: &common::H, words: &str) -> usize {
+    common::texts_and_dots(h).0.iter().filter(|t| t.words == words).count()
+}
+
+/// Hovers the middle of the node called `name` of `role`, the `nth` of them
+fn hover_node(h: &mut common::H, name: &str, role: Role, nth: usize) {
+    let at = h.query_all(By::new().label(name).role(role)).nth(nth).unwrap_or_else(|| panic!("no {name}")).rect().center();
+    h.hover_at(at);
+    h.run_steps(8);
+}
+
+/// One hover text at a time on a row (the maintainer, 2026-10-31: "there are two conflicting tooltips in queues, vip,
+/// park, pause and the full text"): over a cut title only the full title, not the row's tip too
+#[test]
+fn a_cut_title_shows_only_the_full_title() {
+    let r = read();
+    let mut h = board(CUT_AT);
+    let full = title(&r["queue"]["next"][0]["title"]);
+    assert_eq!(painted(&h, &full), 1, "the title itself is painted once");
+    hover(&mut h, &first(&r["queue"]["next"][0]));
+    h.run_steps(8);
+    assert_eq!(tips_shown(&h), 1, "more than one hover text over a cut title");
+    assert_eq!(painted(&h, &full), 2, "the full title is the text shown, beside the title itself");
+    assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
+}
+
+/// ... over the pause mark only its own text
+#[test]
+fn the_pause_mark_shows_only_its_own_text() {
+    let mut h = board(WIDE);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    let mark = h
+        .query_all_by_label(STOPS)
+        .chain(h.query_all_by_label_contains("Builds go on about"))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("a pause mark on the features queue")
+        .rect()
+        .center();
+    h.hover_at(mark);
+    h.run_steps(8);
+    assert_eq!(tips_shown(&h), 1, "more than one hover text over the pause mark");
+    assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
+}
+
+/// ... where nothing under the pointer has a text of its own, the row's tip alone
+#[test]
+fn the_size_cell_shows_the_row_tip() {
+    let r = read();
+    let mut h = board(WIDE);
+    let row = h.get_by_label_contains(&first(&r["queue"]["next"][0])).rect().center().y;
+    let size = h
+        .query_all(By::new().label("M").role(Role::Label))
+        .find(|n| (n.rect().center().y - row).abs() < 3.0)
+        .expect("the row's size")
+        .rect()
+        .center();
+    h.hover_at(pos2(size.x, size.y));
+    h.run_steps(8);
+    assert_eq!(tips_shown(&h), 1, "not one hover text over the size cell");
+    assert_eq!(painted(&h, TIP), 1, "the row's tip is the one");
+}
+
+/// ... over a row's own control (Unpark, Queue it, Clear) only its own text, never the row's tip
+#[test]
+fn a_row_control_shows_no_title_or_row_tip() {
+    let mut r = read();
+    r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
+    r["errors"][0]["done"] = json!(true);
+    let parked = first(&r["parked"]["queue"]["rows"][0]);
+    let error = first(&json!({"title": r["errors"][0]["message"]}));
+    let mut h = common::running(r, &Recorder::new(), WIDE);
+    fold(&mut h, "Tools");
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    fold(&mut h, "Later");
+    tall(&mut h);
+    for (row, control, text) in [
+        (parked.as_str(), "Unpark", None),
+        ("A later card", "Queue it", Some("Back into its lane's queue, as newly queued.")),
+        (error.as_str(), "Clear", None),
+    ] {
+        hover(&mut h, row);
+        hover_node(&mut h, control, Role::Button, 0);
+        assert_eq!(tips_shown(&h), usize::from(text.is_some()), "{control}: hover texts shown");
+        if let Some(text) = text {
+            assert_eq!(painted(&h, text), 1, "{control}: its own text");
+        }
+        assert_eq!(painted(&h, TIP), 0, "{control}: the row's tip is shown too");
+    }
+}
+
+/// ... with the menu open, an entry shows only its own text
+#[test]
+fn an_open_menu_shows_only_its_entrys_text() {
+    let r = read();
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    hover_node(&mut h, "VIP", Role::Button, 0);
+    assert_eq!(tips_shown(&h), 1, "more than one hover text over VIP");
+    assert_eq!(painted(&h, "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it."), 1);
+    assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }

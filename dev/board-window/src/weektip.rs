@@ -8,7 +8,7 @@ use crate::theme::{
 use crate::usage::{swatch, tone, Swatch};
 use crate::week::when;
 use crate::weekchart::day_name;
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Label, RichText, Ui};
 use serde_json::Value;
 
 fn series(u: &Value, key: &str) -> Vec<[f64; 2]> {
@@ -28,11 +28,11 @@ pub fn hover(ui: &mut Ui, u: &Value, x: f64, day: Option<&Value>) {
             .min_by(|a, b| (a[0] - x).abs().total_cmp(&(b[0] - x).abs()))
     };
     let Some(p) = at("points").filter(|p| (p[0] - x).abs() < 1.0) else {
-        ui.label(RichText::new(when(x)).font(semibold(SMALL)).color(TEXT));
+        ui.add(Label::new(RichText::new(when(x)).font(semibold(SMALL)).color(TEXT)).extend()); // one line
         return;
     };
     let y = |k| at(k).map(|q| q[1]).unwrap_or(0.0);
-    ui.label(RichText::new(when(p[0])).font(semibold(SMALL)).color(TEXT));
+    ui.add(Label::new(RichText::new(when(p[0])).font(semibold(SMALL)).color(TEXT)).extend());
     egui::Grid::new("chart point")
         .num_columns(2)
         .spacing([12.0, 2.0])

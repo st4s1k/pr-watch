@@ -31,10 +31,10 @@ fn world() -> Value {
 }
 
 fn sessions_open(read: Value, width: f32) -> H {
+    let away = read["sessions"]["away"].as_array().unwrap().len();
     let mut h = drawn_from(Board::new(read), width);
     fold(&mut h, "Sessions");
-    h.get_by_label_contains("other Claude sessions on this Mac").click();
-    settle(&mut h);
+    fold(&mut h, &format!("{away} other Claude sessions on this Mac"));
     h
 }
 

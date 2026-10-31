@@ -3,13 +3,13 @@
 // click opened it in place) shows its whole title, wrapped, and what the read has about it under that; its other cells
 // stay on its first line, as a closed row has them.
 use crate::icons::Icon;
-use crate::parts::pill;
-use crate::rowmenu::STOPS;
+use crate::parts::{cut, pill};
+use crate::rowmenu::{own_tip, STOPS};
 use crate::tables::{Cell, PauseMark, Row};
 use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, Label, Layout, Rect, RichText, Ui, UiBuilder,
+    self, accesskit::Role, vec2, Align, Color32, FontId, Label, Layout, Rect, RichText, Ui, UiBuilder,
     WidgetInfo,
 };
 
@@ -46,12 +46,21 @@ fn marks(ui: &mut Ui, r: &Row) {
         };
         let mark = ui.add(Icon::Pause.image(14.0, AMBER)).on_hover_text(&hover);
         mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
+        own_tip(&mark);
     }
     if r.vip {
         pill(ui, "VIP", Tone::Vip, false);
     }
     if r.building {
         pill(ui, "Building", Tone::Good, false);
+    }
+}
+
+/// A cell's words cut to the cell; when they are cut, their full text is the one hover text there (not the row's tip too)
+fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) {
+    let (res, was_cut) = cut(ui, words, font, colour);
+    if was_cut {
+        own_tip(&res);
     }
 }
 
@@ -65,7 +74,7 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
         Cell::Title => {
             marks(ui, r);
             if r.under.is_empty() {
-                ui.add(Label::new(RichText::new(words).color(fade(TEXT, faded))).truncate());
+                cut_here(ui, words, regular(BODY), fade(TEXT, faded));
                 return;
             }
             // the title over its line, the two centred in the row as one block
@@ -79,14 +88,8 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
                 Layout::top_down(Align::Min),
                 |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.add(
-                        Label::new(RichText::new(words).font(top).color(fade(TEXT, faded)))
-                            .truncate(),
-                    );
-                    ui.add(
-                        Label::new(RichText::new(&r.under).font(low).color(fade(TEXT3, faded)))
-                            .truncate(),
-                    );
+                    cut_here(ui, words, top, fade(TEXT, faded));
+                    cut_here(ui, &r.under, low, fade(TEXT3, faded));
                 },
             );
         }
@@ -95,7 +98,7 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
         }
         Cell::Pill => {}
         Cell::Quiet => {
-            ui.add(Label::new(RichText::new(words).color(fade(TEXT2, faded))).truncate());
+            cut_here(ui, words, regular(BODY), fade(TEXT2, faded));
         }
         Cell::Time => {
             ui.add(Label::new(RichText::new(words).color(fade(TEXT3, faded))).truncate());

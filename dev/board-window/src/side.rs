@@ -1,18 +1,21 @@
 // The cards between Usage and the lanes: Waiting on the side (a name, its count, what it waits on), Sessions (the
 // runners' and yours side by side; its Log opens the log under it), Released (a table of the releases), as the
 // terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
-use crate::cards::{section, Head};
+use crate::cards::{chevron, section, Head};
+use crate::cells::ROW_HIGH;
 use crate::controls::{action, menu_action, Kind};
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
-use crate::parts::{fact, fill, grid};
+use crate::parts::{cut, fact, fill, grid};
 use crate::read::{count, list, num, text, waiting as waiting_of};
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{self, Label, RichText, Ui};
+use eframe::egui::{
+    self, collapsing_header::CollapsingState, vec2, Align, Label, Layout, RichText, Sense, Ui, UiBuilder,
+};
 
 pub fn waiting(ui: &mut Ui, b: &mut Board) {
     let (w, mine) = (&b.read["watchdog"], waiting_of(&b.read));
@@ -51,13 +54,23 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        ui.add(Label::new(RichText::new(words).color(if red { RED } else { TEXT3 })).truncate());
+                        cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 });
                     });
                     ui.end_row();
                 }
             });
         },
     );
+}
+
+/// The air above each subheading of the Sessions card, over the 3 pt between its rows (the maintainer, 2026-10-31: "a
+/// little bit of space above runners and your pr-watch sessions"): a subheading then stands with the rows under it, not as
+/// the last line of the group above
+const SUBHEAD_GAP: f32 = 6.0;
+
+fn subhead(ui: &mut Ui, words: &str) {
+    ui.add_space(SUBHEAD_GAP);
+    ui.label(RichText::new(words).font(semibold(BODY)).color(TEXT2));
 }
 
 pub fn sessions(ui: &mut Ui, b: &mut Board) {
@@ -99,7 +112,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             }
         },
         |ui, b| {
-            ui.label(RichText::new("Runners").font(semibold(BODY)).color(TEXT2));
+            subhead(ui, "Runners");
             for x in &runner {
                 let name = format!("{} {}", text(x, "lane"), text(x, "label"));
                 let end = cmd(&["endsession", text(x, "pid"), "runner"]);
@@ -119,11 +132,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                     },
                 );
             }
-            ui.label(
-                RichText::new("Your pr-watch sessions")
-                    .font(semibold(BODY))
-                    .color(TEXT2),
-            );
+            subhead(ui, "Your pr-watch sessions");
             for x in &other {
                 let state = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
                 session_row(
@@ -153,14 +162,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             |_, _| {},
             |ui, b| {
                 for x in list(&b.read["log"]) {
-                    ui.add(
-                        Label::new(
-                            RichText::new(x.as_str().unwrap_or(""))
-                                .font(regular(SMALL))
-                                .color(TEXT3),
-                        )
-                        .truncate(),
-                    );
+                    cut(ui, x.as_str().unwrap_or(""), regular(SMALL), TEXT3);
                 }
             },
         );
@@ -168,38 +170,47 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
 }
 
 /// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
-/// six rows show, the rest scroll
+/// six rows show, the rest scroll. The fold is the card headers' own (their chevron, `cards::chevron`), its words in the
+/// subheadings' grey (the maintainer, 2026-10-31: "inconsistent spoiler, plz use a chevron and not white text")
 fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
     let n = away.len();
     let words = format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" });
-    egui::CollapsingHeader::new(RichText::new(words).font(regular(BODY)))
-        .id_salt("away")
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .max_height(6.0 * 22.0)
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
-                    ui.spacing_mut().button_padding.y = 2.0;
-                    for x in away {
-                        let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
-                        let way = format!("End {}", text(x, "name"));
-                        session_row(
-                            ui,
-                            b,
-                            SessionRow {
-                                dot: None,
-                                name: text(x, "name"),
-                                owner: text(x, "name"),
-                                state: format!("{}, {}", text(x, "state"), age(count(x, "minutes"))),
-                                more: String::new(),
-                                path: text(x, "folder"),
-                                open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
-                                end: End::Menu(way.as_str(), end),
-                            },
-                        );
-                    }
-                });
-        });
+    let mut fold = CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("away"), false);
+    ui.add_space(SUBHEAD_GAP);
+    let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HIGH), Sense::click());
+    let mut line = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
+    line.spacing_mut().item_spacing.x = 4.0;
+    let flip = chevron(&mut line, fold.openness(ui.ctx()), 12.0, &words);
+    line.add(Label::new(RichText::new(&words).font(regular(BODY)).color(TEXT2)).truncate());
+    if flip || row.clicked() {
+        fold.toggle(ui);
+    }
+    fold.show_body_indented(&row, ui, |ui| {
+        egui::ScrollArea::vertical()
+            .max_height(6.0 * 22.0)
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
+                ui.spacing_mut().button_padding.y = 2.0;
+                for x in away {
+                    let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
+                    let way = format!("End {}", text(x, "name"));
+                    session_row(
+                        ui,
+                        b,
+                        SessionRow {
+                            dot: None,
+                            name: text(x, "name"),
+                            owner: text(x, "name"),
+                            state: format!("{}, {}", text(x, "state"), age(count(x, "minutes"))),
+                            more: String::new(),
+                            path: text(x, "folder"),
+                            open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                            end: End::Menu(way.as_str(), end),
+                        },
+                    );
+                }
+            });
+    });
 }
 
 fn age(min: i64) -> String {

@@ -4,7 +4,7 @@
   1. tools S bug "lane-pill-names-the-step": the lane pill names its step ("Building · since 04:04", "Checking · cargo", "Pushing", "Releasing v1.270.0"); Check stays running until cargo and the changed files' tests pass (shipping.ts:85 sets done at "parses"; lanehead.rs state()). Also edit items/in-flight-in-rust.md (part 7): same rule; its test "Check done 'scripts parse'" changes. Confirmed: "Yes, as proposed".
   2. tools S behaviour "devboard-one-instance": the window itself (main.rs writes the pid file blindly) holds a lock; a second start opens nothing, brings the open one to the front, says "The devboard is already open: brought it to the front."; Restart to update still swaps windows. Confirmed: "Bring it to the front".
   3. rust lane S: prw runs once per settings folder (~/.pr-watch or PR_WATCH_CONFIG, DECISIONS allows a second copy that way); a second start opens the running one and says "PR Watch is already running: opened it." Confirmed: "pr-watch app should also allow only one instance to be running" (same answer as 2).
-  4. rust lane S bug: rust/testkit/src/sandbox.rs tests leave `prw serve` running after they end (five orphans from 04:16, ports 556xx, HOME prw-sandbox-*; auto mode refused my kill: ask the maintainer to `kill` them or leave for a reboot). The test's server ends with the test.
+  4. rust lane S bug: rust/testkit/src/sandbox.rs tests leave `prw serve` running after they end (five orphans from 04:16, HOME prw-sandbox-*; the maintainer killed them at 04:38). The test's server ends with the test.
 - Devboard: never start or restart it myself (memory devboard-restart-is-theirs; a waiter of mine on 10-30 opened a second window).
 - htmx example opened for the maintainer: rust/features/pages/templates/setup_repos.html.
 

@@ -12,4 +12,5 @@ config.json.bak
 *.bak
 dist/
 /bin/prw
+/bin/pr-watch-session
 /rust/target/

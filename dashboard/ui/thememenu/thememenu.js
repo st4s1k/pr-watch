@@ -2,7 +2,7 @@
 // Only the modes a family has. A mode is a menu item (role menuitemradio, data-theme-pick: its theme): the menu stays
 // open on a pick, the picked one keeps the focus, and the keys work as in a menu: ← → along the items, ↑ ↓ to the row
 // above or below (the same mode when it has it), Home and End. The swatch is the family's: split Light | Dark when it
-// has both (themeTiles shows it too).
+// has both.
 const themeMenu = (() => {
   const {html, render} = htmPreact;
 

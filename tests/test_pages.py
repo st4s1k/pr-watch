@@ -1,11 +1,10 @@
 """The pages themselves. Every theme's colours are checked from ui/tokens.css (no browser). The rest runs the dashboard
-and the setup page in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
+in headless Chrome (tests/browser.py) against a sandbox server: the check presets (through the
 fake launchctl), the header's chip and watch owner, the automatic-review hours, Buy me a coffee, Recent's pages,
-Settings with an older config, its Save after a change and its fields that break a rule, the team presets (the
-setup page's Your team box, Settings' Apply a team preset… and Team presets…), the setup page's Cancel, the Errors
-panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
+the Errors panel with its Health section and toasts, the Activity panel, the themes, the header and the controls row on one
 line (the links in the tabs row), the update dialog and What's new, the page with browser storage off, and the README
-pictures (docs/development/make-screenshots.sh, once for real). Without Google Chrome those are skipped. An error
+pictures (docs/development/make-screenshots.sh, once for real). Settings and the setup are pages of the Rust server,
+tested there. Without Google Chrome those are skipped. An error
 this process reports itself is announced to a file in its own temp folder, never on the screen."""
 import base64
 import contextlib
@@ -387,119 +386,6 @@ class Pages(unittest.TestCase):
         with open(os.path.join(self.box.home, "Library", "LaunchAgents", f"test.pr-watch.{self.box.id}.plist"), "rb") as source:
             return plistlib.load(source)
 
-    def test_your_instructions_are_a_plain_list_at_the_top_of_tickets_and_each_change_acts_at_once(self):
-        """Item "Your instructions: your own rules and skills on top of PR Watch's skill", part 1 (specs/mytickets.md
-        part 4; mockups/mytickets2's Settings › Tickets): at the top of Tickets its line, the list, Add a file, Add a
-        skill and Add text, then the guard's line. Add text keeps it at once, as a file of its own, and Save never
-        shows; a file that is not there is refused under the editor (Enter keeps, never the form's Save; Escape drops);
-        Edit opens it in place with its words; × takes it off, its file with it. Escape on the closed Where list drops
-        the editor, never Settings."""
-        page = self.page(self.url + "#settings/tickets", ready="!!document.querySelector('#instrField[data-loaded]')")
-        field = "#instrField"
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} > .help')].map(h => h.textContent)"), [
-            "PR Watch's own skill (pr-implement) always runs. These come on top and win over it, the repo's own after every repo's, so the repo's win.",
-            "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands."])
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} [data-iadd]')].map(b => b.textContent)"),
-                         ["Add a file", "Add a skill", "Add text"])
-        key = "(k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true})))"
-        page.click(f'{field} [data-iadd="text"]')
-        page.wait(f"!!document.activeElement && document.activeElement.matches('{field} .iedit textarea')")
-        page.js("document.activeElement.value = 'Use AssertJ, never Hamcrest.'; 0")
-        page.click(f"{field} [data-isave]")
-        page.wait(f"document.querySelectorAll('{field} .irow').length === 1 && !document.querySelector('{field} .iedit')")
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .irow > span')].map(s => s.textContent)"),
-                         ["Every repo", "Text", "Use AssertJ, never Hamcrest."])
-        text = os.path.join(self.box.state, "instructions", "use-assertj-never-hamcrest.md")
-        self.assertTrue(os.path.exists(text), "a text is a file of its own")
-        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "it acted at once: nothing for Save")
-        page.click(f'{field} [data-iadd="file"]')
-        page.wait(f"!!document.activeElement && document.activeElement.matches('{field} .iedit input')")
-        page.js(f"document.activeElement.value = '~/Notes/none.md'; {key}('Enter'); 0")
-        page.wait(f"(e => !!e && e.textContent === 'No file at ~/Notes/none.md')(document.querySelector('{field} .iedit .err'))")
-        self.assertEqual(page.js(f"document.querySelectorAll('{field} .irow').length"), 1, "refused: nothing kept")
-        page.js(f"document.querySelector('{field} .iedit [data-ifield=\"where\"]').focus(); {key}('Escape'); 0")
-        page.wait(f"!document.querySelector('{field} .iedit')")
-        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"), "Escape left Settings open")
-        page.click(f"{field} [data-iedit]")
-        page.wait(f"!!document.querySelector('{field} .iedit textarea')")
-        self.assertEqual(page.js(f"document.querySelector('{field} .iedit textarea').value"), "Use AssertJ, never Hamcrest.\n")
-        page.click(f"{field} [data-icancel]")
-        page.wait(f"document.querySelectorAll('{field} .irow').length === 1")
-        page.click(f"{field} [data-iremove]")
-        page.wait(f"document.querySelectorAll('{field} .irow').length === 0")
-        self.assertFalse(os.path.exists(text), "× takes its file with it")
-        self.assertEqual(page.errors(), [])
-
-    def test_start_in_my_session_is_the_last_row_of_tickets_and_its_pick_acts_at_once(self):
-        """Item "Your instructions: your own rules and skills on top of PR Watch's skill", part 2 (specs/mytickets.md
-        part 4; mockups/mytickets2's Settings › Tickets, its last row): Start in my session comes after the two
-        numbers, in their look; its box has None, then the installed skills but PR Watch's own. A pick is kept at once
-        (Save never shows) and is a line in settings.log."""
-        skill = os.path.join(self.box.home, ".claude", "skills", "ticket-workflow", "SKILL.md")
-        os.makedirs(os.path.dirname(skill), exist_ok=True)
-        with open(skill, "w") as out:
-            out.write("---\nname: ticket-workflow\n---\n")
-        mine = os.path.join(self.box.state, "instructions", "mine.json")
-        self.addCleanup(shutil.rmtree, os.path.dirname(skill), True)   # the next tests: no skill, none picked
-        self.addCleanup(lambda: os.path.exists(mine) and os.remove(mine))
-        page = self.page(self.url + "#settings/tickets",
-                         ready="!!document.querySelector('#mySessionField[data-loaded]')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#sec_tickets > .field')].slice(-3)"
-                                 ".map(f => f.querySelector('.name').textContent)"),
-                         ["Testing statuses", "Sessions at once", "Start in my session"])
-        choices = page.js("dropdown.choices(document.getElementById('f_mysession')).map(c => c.label)")
-        self.assertEqual(choices[0], "None")
-        self.assertIn("ticket-workflow", choices)
-        self.assertNotIn("pr-implement", choices, "PR Watch's own skill always runs: never yours to pick")
-        page.js("(c => { c.value = 'ticket-workflow'; for (const type of ['input', 'change'])"   # as the list does
-                " c.dispatchEvent(new Event(type, {bubbles: true})); c.dispatchEvent(new CustomEvent('pick',"
-                " {bubbles: true})); })(document.getElementById('f_mysession')); 0")
-        page.wait("(c => !c.disabled && c.textContent === 'ticket-workflow')(document.getElementById('f_mysession'))")
-        with open(mine) as kept:
-            self.assertEqual(json.load(kept), {"skill": "ticket-workflow"})
-        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "it acted at once: nothing for Save")
-        self.assertIn("config changed: Start in my session: ticket-workflow", self.box.state_file("settings.log"))
-        self.assertEqual(page.errors(), [])
-
-    def test_jira_moves_four_rows_of_our_dropdowns_saved_with_save(self):
-        """Item "Settings › Tickets › Jira moves" (mockups/jira-moves, A): under Your instructions, four rows
-        (Work starts, Its PR opens, Its PR merges, A story's last subtask merges), each two of the app's own lists, a
-        status and How (By itself, Ask me), never the system's select; the new install's defaults; a pick is a change
-        for Save, which writes tickets.jira_moves; Settings' search finds the part by its name and a row's."""
-        page = self.page(self.url + "#settings/tickets", ready="!!document.querySelector('#jiraMovesField[data-loaded]')")
-        field = "#jiraMovesField"
-        self.assertEqual(page.js(f"document.querySelectorAll('{field} select').length"), 0)
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .jhead span')].map(s => s.textContent)"),
-                         ["When", "Jira status", "How"])
-        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .jrow .jw')].map(s => s.firstChild.textContent)"),
-                         ["Work starts", "Its PR opens", "Its PR merges", "A story's last subtask merges"])
-        boxes = f"[...document.querySelectorAll('{field} button.ddbox[data-key]')].map(b => [b.dataset.key, b.textContent])"
-        self.assertEqual(page.js(boxes), [
-            ["tickets.jira_moves.start.status", "In Progress"], ["tickets.jira_moves.start.how", "By itself"],
-            ["tickets.jira_moves.pr.status", "Pending"], ["tickets.jira_moves.pr.how", "By itself"],
-            ["tickets.jira_moves.merge.status", "Closed"], ["tickets.jira_moves.merge.how", "By itself"],
-            ["tickets.jira_moves.story.status", "Ready to Test"], ["tickets.jira_moves.story.how", "Ask me"]])
-        self.assertEqual(page.js("dropdown.choices(document.querySelector('[data-key=\"tickets.jira_moves.pr.status\"]'))"
-                                 ".map(c => c.label)[0]"), "— (no move)")
-        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "nothing changed yet")
-        set_to = ("((key, value) => { const c = document.querySelector(`[data-key=\"${key}\"]`); c.value = value;"
-                  " for (const type of ['input', 'change']) c.dispatchEvent(new Event(type, {bubbles: true})); })")
-        page.js(f"{set_to}('tickets.jira_moves.pr.status', 'In Review'); {set_to}('tickets.jira_moves.pr.how', 'ask');"
-                f" {set_to}('tickets.jira_moves.merge.status', '—'); 0")
-        page.wait("!document.getElementById('cfgSave').hidden")
-        page.click("#cfgSave")
-        moves = lambda: json.loads(self.box.read("config.json")).get("tickets", {}).get("jira_moves")   # noqa: E731
-        self.assertTrue(self.box.wait_for(lambda: moves() is not None), page.js("$('toastText').textContent"))
-        self.assertEqual(moves(), {"start": {"status": "In Progress", "how": "auto"},
-                                   "pr": {"status": "In Review", "how": "ask"}, "merge": {"status": "—", "how": "auto"},
-                                   "story": {"status": "Ready to Test", "how": "ask"}})
-        page.js("document.getElementById('cfgSearch').focus(); 0")
-        for text in ("jira moves", "last subtask"):
-            page.js("document.getElementById('cfgSearch').select(); 0")
-            page.call("Input.insertText", {"text": text})
-            self.assertEqual(page.js(f"!document.querySelector('{field}').classList.contains('nohit')"), True, text)
-        self.assertEqual(page.errors(), [])
-
     def test_my_tickets_row_asks_jira_move_and_move_posts(self):
         """Item "Settings › Tickets › Jira moves" (mockups/jira-moves, C): a row whose move is asked says the question
         as the row's owner line with Move (primary) and Not now at its right; each press posts "jiramove" with the point
@@ -642,7 +528,7 @@ class Pages(unittest.TestCase):
 
     def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):
         """From the error audit: one typo in config.json and the page loaded nothing. It loads with the settings the
-        dashboard had, says what is wrong on its red line, and Settings shows that instead of a form of defaults."""
+        dashboard had, says what is wrong on its red line, and its Open Settings goes to Settings."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -656,22 +542,10 @@ class Pages(unittest.TestCase):
         page = self.page(f"{base}/?t={token}", box=box)
         page.wait("$('banner').classList.contains('show')")
         self.assertRegex(page.js("$('banner').textContent"), r"^config\.json does not parse: line \d+: Expecting "
-                         r"':' delimiter · nothing is checked until it reads again\. Open Settings · Undo last save$")
+                         r"':' delimiter · nothing is checked until it reads again\. Open SettingsUndo last save is there$")
+        page.js("window.opened = []; window.openSettings = (...at) => opened.push(at); 0")    # Settings is the server's page now
         page.click("#badSettings")
-        page.wait("!$('cfgProblems').hidden")
-        self.assertTrue(page.js("$('settings').classList.contains('broken') && $('cfgForm').offsetHeight === 0"),
-                        "no form of the defaults: it would look like your settings were lost")
-        self.assertIn("Undo last save puts back the version before the last save", page.js("$('cfgProblems').textContent"))
-        page.click("#cfgUndo")
-        page.wait("document.getElementById('dialog').classList.contains('open')")
-        rows, _, buttons, focus = self.dialog(page, "Undo the last save?")
-        self.assertEqual((rows, buttons, focus), (["config.json: does not read now → the version before the last save"],
-                                                  ["Cancel", "Undo these changes"], "Cancel"))
-        page.click("#dlgB1")                               # Undo these changes
-        page.wait("$('settings').classList.contains('open') && !$('settings').classList.contains('broken') && !$('banner').classList.contains('show')")
-        self.assertEqual(json.loads(box.read("config.json"))["repos"], json.loads(good)["repos"])
-        page.wait("$('cfgForm').offsetHeight > 0")
-        self.assertFalse(page.js("$('settings').classList.contains('broken')"))
+        self.assertEqual(page.js("opened"), [[]], "Open Settings goes to Settings")
 
     def test_shut_down_greys_the_row_and_power_on_brings_it_back(self):
         """Shut down, last in the header: one dialog of plain rows with only what applies (Running: let it finish
@@ -861,16 +735,6 @@ class Pages(unittest.TestCase):
         page.wait("sent.length === 2")
         self.assertEqual(page.js("sent"), ["auto-review-off", "auto-review-on"])
         self.assertEqual(page.js(repos), {first: [False, False, True, ""], second: [False, False, False, ""]}, "back as they were")
-        page.click("#gearBtn")                            # Settings → Repos & rules: the same while Reviews' switch is off
-        page.wait("cfgDrawn !== '' && !!$('f_auto_review_on')")
-        page.click('#cfgNav [data-sec="repos"]')
-        lines = "[...document.querySelectorAll('#repoRows .rsw .switch')].map(s => [s.classList.contains('dim'), s.querySelector('input').disabled, s.title])"
-        self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")})
-        page.js("$('f_auto_review_on').click(); 0")
-        self.assertEqual({tuple(line) for line in page.js(lines)},
-                         {(True, True, "Automatic review is off for all repos: turn it on in Automation to use this repo's switch")})
-        page.js("$('f_auto_review_on').click(); 0")
-        self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")}, "on again: as they were")
         self.assertEqual(page.errors(), [])
 
     def test_on_a_phone_the_title_then_the_buttons_then_the_status_then_check_now(self):
@@ -1669,39 +1533,6 @@ class Pages(unittest.TestCase):
         page.click("[data-switch=auto-fix] + .track")
         self.assertTrue(box.wait_for(lambda: fixing() == {"on": True}))
         self.assertEqual(box.mutations(), [])
-        self.assertEqual(page.errors(), [])
-
-    def test_the_automation_tab_turns_the_keys_of_the_steppers(self):
-        """Item: "Settings has an Automation tab". Three groups, each head before its first row; a switch of the
-        tab is the same key as its stepper: Merge turned on in My PRs' flow shows on in the tab, and turned off
-        there and saved it is off in the config and in the flow."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.install()
-        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-switch=auto-merge]')")
-        page.click("[data-switch=auto-merge] + .track")
-        merging = lambda: json.loads(box.read("config.json")).get("auto_merge", {}).get("on")   # noqa: E731
-        self.assertTrue(box.wait_for(merging), page.js("$('toastText').textContent"))
-        page.wait("state.autoMerge.on && !locks.size")
-        page.js("location.hash = '#settings/automation'; 0")
-        page.wait("cfgDrawn && !!document.getElementById('f_auto_merge_on')")
-        heads = "[...document.querySelectorAll('#sec_automation .agroup')].map(h => [h.textContent, h.nextElementSibling.querySelector('[data-key]').dataset.key])"
-        self.assertEqual(page.js(heads), [["Your tickets", "tickets.auto_plan"], ["Your PRs", "auto_review.mine.on"],
-                                          ["Teammates' PRs", "auto_review.on"]])
-        self.assertTrue(page.js("document.getElementById('f_auto_merge_on').checked"), "the stepper's flip is in the tab")
-        page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
-        page.call("Input.insertText", {"text": "merge"})
-        self.assertEqual(page.js("[...document.querySelectorAll('#sec_automation .agroup')].filter(h => h.getClientRects().length).length"),
-                         0, "a search shows the matching rows, not the heads of the groups")
-        page.js("document.getElementById('cfgSearch').select()")
-        page.key("Backspace", 8)
-        page.click("#f_auto_merge_on + .track")
-        page.click("#cfgSave")
-        self.assertTrue(box.wait_for(lambda: merging() is False), "saved from the tab")
-        page.click("#cfgClose")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
-        page.wait("!document.querySelector('[data-switch=auto-merge]').checked")
         self.assertEqual(page.errors(), [])
 
     def test_my_tickets_flow_names_the_first_switch_that_is_off(self):
@@ -2607,22 +2438,11 @@ class Pages(unittest.TestCase):
 
     def test_manual_from_the_pill_and_a_hand_in_the_chip(self):
         """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual", at once (no holds to
-        ask about: a Settings save to 0 only asks to reload the watcher). The watcher checks on no schedule (its starts
+        ask about). The watcher checks on no schedule (its starts
         every 5 min only look for updates, which the chip's tooltip says when a look is on); the chip shows a still hand
-        and the last check's result and age ("OK · 14 h ago"), as in every mode, no countdown. The setup page opened in Manual
-        keeps it, and ends its install without waiting for a first check. 1m brings the schedule back."""
+        and the last check's result and age ("OK · 14 h ago"), as in every mode, no countdown. 1m brings the schedule
+        back."""
         page = self.page()
-        every = self.plist()["StartInterval"]
-        page.click("#gearBtn")                            # Settings: a save to 0 asks before it reloads
-        page.wait("cfgDrawn && !!document.getElementById('f_check_interval')")
-        self.choose(page, "f_check_interval", 0)
-        page.click("#cfgSave")
-        page.wait("document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[$('dlgTitle').textContent, !!document.querySelector('#dlgBody .warnbox')]"),
-                         ["Reload the watcher?", False])
-        page.click("#dlgB0")
-        page.js("closeSettings()")
-        self.assertEqual(self.plist()["StartInterval"], every, "Cancel: nothing saved")
         self.pick(page, 0)                               # nothing to ask: no dialog
         self.assertFalse(page.js("document.getElementById('dialog').classList.contains('open')"))
         self.assertEqual(page.wait("document.getElementById('toastText').textContent === 'manual checking'"
@@ -2644,31 +2464,11 @@ class Pages(unittest.TestCase):
                           "Manual: PRs are checked only when you press Check now; the cards are as of the last check"],
                          "update_check_interval 0: no look by itself")
         self.assertEqual(page.js("[$('runBtn').disabled, $('runBtn').className]"), [False, "primary"], "Check now works in Manual")
-        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        said = setup.js("step = 2; render(); [document.querySelector('#interval .tpick').textContent, buildConfig().check_interval]")
-        self.assertEqual(said, ["Manual", 0], "opened in Manual: Save and reinstall keeps it")
-        said = setup.js("step = 4; render(); document.getElementById('step').textContent")
-        self.assertIn("manual checks", said)
-        self.assertIn("(manual: no first check)", said)
-        done = setup.js("post = async () => ({ok: true}); get = async path => path === '/api/setup/progress'"
-                        " ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch', 'manual checking: no check until you"
-                        " press Check now on the dashboard', 'test notification sent (terminal-notifier)']}"
-                        " : Object.assign({}, S, {dryRun: true}); install().then(() =>"
-                        " [document.querySelector('.bigdone .icon').className, document.querySelector('.bigdone .what').textContent,"
-                        " document.querySelector('.bigdone .meta').textContent, document.querySelector('#progress .steps').textContent])")
-        self.assertEqual(done[:3], ["icon green", "Installed", "Opening the dashboard…"], "no first check to wait for")
-        self.assertIn("Manual checking: press Check now on the dashboard", done[3])
-        self.assertIn("Test notification sent", done[3])
-        kept = ("(open => { render_progress([], ['a', 'b']); document.querySelector('#progress details.raw').open = open;"
-                " render_progress([], ['a', 'b', 'c']); return document.querySelector('#progress details.raw').open; })(%s)")
-        self.assertEqual([setup.js(kept % "true"), setup.js(kept % "false")], [True, False],
-                         "each progress read draws it again: All output stays as it was left")
-        self.assertEqual(setup.js("answers.interval = ''; buildConfig().check_interval"), 60, "empty: the default")
         self.pick(page, 60)                               # 1 min brings the schedule back, and a check at once
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min, checking now'")
         self.assertEqual((self.plist()["StartInterval"], self.plist()["RunAtLoad"]), (10, True))
         page.wait("!document.getElementById('chip').classList.contains('manual')")
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_the_chip_says_checking_now_alone_while_a_check_runs(self):
         page = self.page()
@@ -3220,16 +3020,12 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js("$('cover').hidden"))
         self.assertEqual(page.errors(), [])
 
-    def test_whats_new_after_an_update_waits_for_settings_and_never_opens_in_the_panel(self):
-        """It never jumps in front of your work: with Settings open it waits until Settings closes; the menu-bar
-        panel never opens it (and leaves it for the dashboard); with nothing seen and no update since, nothing opens."""
+    def test_whats_new_after_an_update_never_opens_in_the_panel(self):
+        """It never jumps in front of your work: the menu-bar panel never opens it (and leaves it for the dashboard);
+        with nothing seen and no update since, nothing opens."""
         self.seen("v0.0.1")
-        page = self.page(f"{self.url}#settings")
-        page.wait("cfgLoaded && state && state.update")
-        page.js("load().then(() => 0)")
-        self.assertEqual(page.js("[$('dialog').classList.contains('open'), versionNoted]"), [False, False], "waits while Settings is open")
-        self.assertEqual(self.ui()["whatsNewSeen"], "v0.0.1")
-        page.click("#cfgClose")
+        page = self.page()
+        page.wait("state && state.update")
         page.wait(self.WN_OPEN)
         page.js("ask({title: 'Another', buttons: [{label: 'OK', value: 'ok'}], focus: 'ok'}); 0")   # e.g. the app's menu: #update
         self.assertEqual(page.js("$('dlgTitle').textContent"), "Another")
@@ -3319,11 +3115,10 @@ class Pages(unittest.TestCase):
             page.wait("!$('dialog').classList.contains('open')")
         self.assertEqual(page.errors(), [])
 
-    def test_dont_show_after_updates_gives_the_short_note_and_settings_turns_it_back(self):
+    def test_dont_show_after_updates_gives_the_short_note_and_turned_back_on_shows_it_again(self):
         """The opened-by-itself What's new has "Don't show this after updates" left of Close, with a "?" whose
         tooltip says how to turn it back on (hover, Tab, tap). Checked and closed: update_show_whats_new false, and
-        the next update shows the short note. Opened by hand: no box. Settings → Updates turns it back on; Beta
-        updates there, off by default, saves with it."""
+        the next update shows the short note. Opened by hand: no box. Turned back on, the next update shows it."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
@@ -3352,17 +3147,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[!!$('wnOff'), !!$('wnHelp'), $('dlgFoot').querySelector('.left').textContent.startsWith('Last looked') ||"
                                  " $('dlgFoot').querySelector('.left').textContent.startsWith('Not checked')]"), [False, False, True])
         page.click("#dlgB1")
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && !!document.getElementById('f_update_show_whats_new')")
-        self.assertFalse(page.js("$('f_update_show_whats_new').checked"))
-        self.assertFalse(page.js("$('f_update_beta').checked"), "Beta updates: off by default")
-        page.click("#f_update_show_whats_new")
-        page.click("#f_update_beta")
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        with open(box.config) as source:
+        with open(box.config) as source:                   # turned back on (in Settings)
             saved = json.load(source)
-        self.assertEqual((saved["update_show_whats_new"], saved["update_beta"]), (True, True))
+        saved["update_show_whats_new"] = True
+        with open(box.config, "w") as out:
+            json.dump(saved, out)
         self.after_update(page, "v0.0.3", shows=True, box=box)
         page.wait(self.WN_OPEN)
         self.assertEqual(page.errors(), [])
@@ -3575,45 +3364,23 @@ class Pages(unittest.TestCase):
         page.js("load()")
         self.assertEqual(page.js("document.getElementById('pmFrom').value"), "09:")
         page.js("document.getElementById('pmFrom').value = '08:00'; document.activeElement.blur()")
-        page.click("#gearBtn")                            # Settings shows the same hours and saves them the same way
-        page.wait("cfgDrawn && !!document.getElementById('f_working_hours_from')")
-        self.assertEqual(page.js("['f_working_hours_from', 'f_working_hours_to'].map(id => document.getElementById(id).value)"),
-                         ["08:00", "22:00"])
-        self.type_in(page, "f_working_hours_to", "7pm")
-        page.click("#cfgSave")
-        self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
-                         "a time of day, 24 h (HH:MM, e.g. 08:00)")
-        self.type_in(page, "f_working_hours_to", "")   # empty: the default
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
+        type_in("pmTo", "19:00", "Enter")                   # back to the hours of the start
+        toast()
         self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "19:00"})
         page.wait("document.getElementById('pmTo').value === '19:00'")
         self.assertEqual(page.js(shown), ["08:00", "19:00", "waits until tomorrow 08:00"])
-        setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options step shows them too
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = 2; render()")
-        self.assertEqual(setup.js("['hoursFrom', 'hoursTo'].map(id => [document.getElementById(id).value, document.getElementById(id).placeholder])"),
-                         [["08:00", "08:00"], ["19:00", "19:00"]])
-        setup.js("(f => { f.value = '06:00'; f.dispatchEvent(new Event('input')); })(document.getElementById('hoursTo'))")
-        setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursFrom'))")
-        self.assertIn("automatic review 22:00–06:00", setup.js("document.querySelector('.summary').textContent"))
-        self.assertEqual(setup.js("buildConfig().working_hours"), {"on": True, "from": "22:00", "to": "06:00"})
-        setup.js("step = 2; render()")
-        setup.js("(f => { f.value = '22:00'; f.dispatchEvent(new Event('input')); step = 4; render(); })(document.getElementById('hoursTo'))")
-        self.assertIn("automatic review all day", setup.js("document.querySelector('.summary').textContent"),
-                      "the same time twice")
         page.click("#autoReview")                         # off: the hours stay (the whole checker's), the picker its tint
         page.wait("state.autoReview.enabled === false")
         self.assertEqual(page.js(shown), ["08:00", "19:00", ""])
         self.assertTrue(page.js("$('everyBtn').classList.contains('night')"))
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_working_hours_are_optional_and_the_pill_serves_both_intervals(self):
         """Outside the working hours the picker says the after-hours interval ("every 1h", no moon, a night tint
         readable in every theme); its menu has the hours on top, then "During hours" and "After hours" rows, each
         with its own in force lit, and a pick in "After hours" writes after_hours_interval. The menu's switch turns
         the hours off at once: "off: the same at any hour" under it in place of the times (one line on a phone), one
-        "Check every" row; Settings greys the times, which stay; the setup page has the same switch."""
+        "Check every" row."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c.update(working_hours={"from": "08:00", "to": "19:00"}))   # saved before the switch: on
@@ -3679,33 +3446,7 @@ class Pages(unittest.TestCase):
         page.js("$('gearBtn').focus(); 0")
         self.assertTrue(page.js("$('everyMenu').hidden"), "the focus left the menu: closed")
         page.call("Emulation.clearDeviceMetricsOverride", {})
-        page.click("#gearBtn")                            # Settings: the switch off, the times and the after-hours check greyed
-        page.wait("cfgDrawn && !!document.getElementById('f_working_hours_on')")
-        dim = "['f_working_hours_from', 'f_working_hours_to', 'f_after_hours_interval'].map(id => $(id).closest('.field').classList.contains('dim'))"
-        self.assertEqual(page.js("$('f_working_hours_on').checked"), False)
-        self.assertEqual(page.js(dim), [True, True, True])
-        self.assertEqual(page.js("presetFromConfig(cfgLoaded).hours"), {"from": "", "to": ""},
-                         "a preset made from it carries no hours, so applying it leaves theirs")
-        self.assertEqual(page.js("dropdown.choices($('f_after_hours_interval_p')).map(c => c.value)"),
-                         ["0", "60", "300", "900", "1800", "3600"], "the same values as the check interval")
-        page.click("#f_working_hours_on")
-        self.assertEqual(page.js(dim), [False, False, False])
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        self.assertEqual(saved()[0], {"on": True, "from": "08:00", "to": "19:00"})
-        page.wait("state.watcher.afterHours && $('everyBtn').classList.contains('night')")
-        setup = self.page(f"{base}/setup?t={token}", box=box,
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[$('hoursOn').checked, $('hoursPair').hidden]"), [True, False])
-        setup.click("#hoursOn")
-        self.assertEqual(setup.js("[$('hoursPair').hidden, $('hoursHint').textContent.startsWith('Off: always working')]"), [True, True])
-        setup.js("step = 4; render()")
-        self.assertIn("automatic review always", setup.js("document.querySelector('.summary').textContent"))
-        self.assertEqual(setup.js("buildConfig().working_hours"), {"on": False, "from": "08:00", "to": "19:00"})
-        fresh = setup.js("(() => { const c = S.config; S.config = {}; const a = initialAnswers(); S.config = c; return a.hoursOn; })()")
-        self.assertEqual(fresh, False, "a new install: off")
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_recent_shows_five_a_page_newest_first_and_keeps_the_page(self):
         page = self.page()
@@ -3759,14 +3500,7 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)
         page.wait("!document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(page.js("document.activeElement.id"), "coffeeBtn", "the focus goes back")
-        # the setup page's last step has the same line and dialog
-        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = 4; render()")
-        self.assertEqual(setup.js("document.getElementById('coffeeLink').textContent"), support["label"])
-        setup.click("#coffeeLink")
-        self.assertEqual(setup.wait("document.getElementById('coffeePhone') && document.getElementById('coffeePhone').textContent"),
-                         support["phone"])
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_coffee_is_hidden_without_support_json(self):
         box = Sandbox()                                   # its own server: one per sandbox answers
@@ -3781,1545 +3515,9 @@ class Pages(unittest.TestCase):
                 page = self.page(f"{base}/?t={token}", box=box)
                 self.assertEqual(page.js("document.getElementById('coffeeBtn').getClientRects().length"), 0, "not shown")
                 self.assertIsNone(page.js("state.support"))
-                setup = self.page(f"{base}/setup?t={token}", box=box,
-                                  ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-                setup.js("step = 4; render()")
-                self.assertFalse(setup.js("!!document.getElementById('coffeeLink')"))
-                self.assertEqual(page.errors() + setup.errors(), [])
-                page.close(); setup.close()
+                self.assertEqual(page.errors(), [])
+                page.close()
                 box.stop(proc)
-
-    def test_a_settings_save_that_raises_reviews_at_once_asks_first(self):
-        """Settings → Reviews has the two numbers too: a Save that raises one asks first, in the page's dialog;
-        Cancel puts the old number back and saves nothing; its yes saves, and the question stays quiet for a day."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        field = "document.getElementById('f_auto_review_at_once_mine')"
-        raise_it = f"(f => {{ f.value = '2'; f.dispatchEvent(new Event('input', {{bubbles: true}})); }})({field}); 0"
-        dialog = "document.getElementById('dialog').classList.contains('open')"
-
-        def numbers():
-            with open(box.config) as source:
-                return json.load(source)["auto_review"].get("at_once")
-        page.click("#gearBtn")
-        page.wait(f"cfgLoaded && !!{field}")
-        self.assertEqual(page.js(f"[{field}.value, {field}.placeholder]"), ["1", "1"], "missing: 1")
-        page.js(raise_it)
-        page.click("#cfgSave")
-        page.wait(dialog)
-        self.assertEqual(page.js("[$('dlgTitle').textContent, $('dlgSub').textContent]"),
-                         ["Add another My PRs worker?", "2 reviews would run at the same time, each using your Claude usage."])
-        page.click("#dlgB1")                              # Cancel
-        page.wait("$('cfgNote').textContent === 'Not saved: the workers are as they were.'")
-        self.assertEqual((page.js(f"{field}.value"), numbers()), ("", None), "the old number back, nothing saved")
-        page.js(raise_it)
-        page.click("#cfgSave")
-        page.wait(dialog)
-        self.assertEqual(page.js("$('dlgB2').textContent"), "Add a worker")
-        page.click("#dlgB2")                              # its yes
-        self.saved_and_closed(page)
-        self.assertEqual(numbers(), {"prs": 1, "mine": 2})
-        self.assertTrue(box.state_file("at-once.json"), "quiet for a while")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_show_a_missing_key_as_its_default_and_save(self):
-        box = Sandbox()                                   # its own config: an older version wrote it
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: [c.pop(key) for key in ("update_check_interval", "check_interval", "label")]
-                        + [c.update(approval_skip_checks=["Deploy"])])
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        field = "document.getElementById('f_update_check_interval')"
-
-        def saved(*keys):
-            with open(box.config) as source:
-                config = json.load(source)
-            return tuple(config[key] for key in keys)
-        page.click("#gearBtn")
-        page.wait(f"cfgLoaded && !!{field}")
-        self.assertEqual(page.js(f"[{field}.dataset.value, {field}.querySelector('.tpick').textContent, {field}.querySelector('.tnum').value]"),
-                         ["", "6 h", ""], "the value in force: its preset chosen")
-        self.assertFalse(page.js("!!document.getElementById('f_approval_skip_checks')"), "the review waits for no check")
-        page.click("#f_auto_update")
-        page.click("#cfgSave")
-        self.saved_and_closed(page)                                 # the interval and label in force: no "Reload the watcher?"
-        self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label", "approval_skip_checks"),
-                         (True, 21600, 60, "local.pr-watch", ["Deploy"]), "a key with no field stays as it was")
-        page.click("#gearBtn")                            # a typo in a number is an error
-        page.wait(f"cfgDrawn !== '' && cfgLoaded.auto_update === true && !!{field}")
-        self.type_in(page, "f_update_check_interval_n", "90e")
-        page.click("#cfgSave")
-        self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
-                         "at least 5 min, or Off")
-        self.type_in(page, "f_update_check_interval_n", "")
-        page.js("['f_title', 'f_label'].forEach(id => (f => { f.value = ''; f.dispatchEvent(new Event('input', {bubbles: true})); })"
-                "(document.getElementById(id)))")
-        self.assertEqual(page.js("document.getElementById('f_title').placeholder"), "PR watch")
-        page.click("#cfgSave")                            # an emptied field goes back to its default
-        self.saved_and_closed(page)
-        self.assertEqual(saved("update_check_interval", "title", "label"), (21600, "PR watch", "local.pr-watch"))
-        setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .tpick').textContent]"),
-                         ["PR watch", "1 min"])
-        setup.js("step = 4; render()")
-        self.assertIn("checks PRs, 1 min between checks", setup.js("document.querySelector('.summary').textContent"))
-        self.assertEqual(page.errors() + setup.errors(), [])
-
-    def test_time_fields_take_presets_or_minutes_and_hours(self):
-        """Check PRs every and Look for updates every: the header's presets in a compact dropdown (no pill row), or a
-        number in min or h; config.json keeps seconds. A preset value is chosen in the dropdown; another says Other and
-        shows in the unit that makes it whole (7200: 2 h, 90: 1.5 min). Each preset saves its seconds, and the header
-        shows the same one after the save. The setup page's field (first in Options) builds seconds too."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(check_interval=90, update_check_interval=7200))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        shown = ("(id => (f => [f.querySelector('.tpick').textContent, f.querySelector('.tnum').value,"
-                 " f.querySelector('.tunit').textContent])(document.getElementById(id)))")
-        opened = "cfgDrawn && !!document.getElementById('f_check_interval')"
-
-        def saved():
-            with open(box.config) as source:
-                config = json.load(source)
-            return config["check_interval"], config["update_check_interval"]
-        page.click("#gearBtn")
-        page.wait(opened)
-        self.assertEqual(page.js(f"[{shown}('f_check_interval'), {shown}('f_update_check_interval')]"),
-                         [["Other", "1.5", "min"], ["Other", "2", "h"]], "no preset: Other; each in the unit that makes it whole")
-        self.assertEqual(page.js("document.querySelectorAll('#cfgForm .timefield [role=radio], #cfgForm .timefield .presets').length"), 0, "no pill row")
-        look = ("(id => (s => [s.backgroundColor, s.color, s.borderTopColor, s.borderTopWidth, s.borderTopLeftRadius, s.fontSize])"
-                "(getComputedStyle(document.getElementById(id))))")
-        self.assertEqual(page.js(f"[{look}('f_check_interval_p'), {look}('f_check_interval_u')]"),
-                         [page.js(f"{look}('f_check_interval_n')")] * 2, "its lists look like its number: no system white")
-        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "opened as saved: no change")
-        presets = "(id => dropdown.choices(document.getElementById(id)).map(c => c.label + '=' + c.value))"
-        self.assertEqual(page.js(f"{presets}('f_update_check_interval_p')"),
-                         ["Off=0", "5 min=300", "30 min=1800", "1 h=3600", "6 h=21600", "1 day=86400", "Other=other"],
-                         "Other in its list while it is in force")
-        self.assertEqual(page.js(f"{presets}('f_check_interval_p')"),
-                         ["Manual=0", "1 min=60", "5 min=300", "15 min=900", "30 min=1800", "1 h=3600", "Other=other"])
-        for check, update in ((60, 0), (300, 300), (900, 1800), (1800, 3600), (3600, 21600), (60, 86400)):
-            self.choose(page, "f_check_interval", check)
-            self.choose(page, "f_update_check_interval", update)
-            self.assertEqual(page.js("['f_check_interval_n', 'f_update_check_interval_n'].map(id => document.getElementById(id).value)"), ["", ""])
-            page.click("#cfgSave")
-            self.saved_and_closed(page)
-            self.assertEqual(saved(), (check, update))
-            page.wait(f"$('everyBtn').textContent === gapText({check})")   # the picker follows
-            page.click("#gearBtn")
-            page.wait(f"{opened} && cfgLoaded.update_check_interval === {update}")
-            self.assertEqual(page.js(f"[{shown}('f_check_interval')[0], {shown}('f_update_check_interval')[0]]"),
-                             [{0: "Manual", 60: "1 min", 300: "5 min", 900: "15 min", 1800: "30 min", 3600: "1 h"}[check],
-                              {0: "Off", 300: "5 min", 1800: "30 min", 3600: "1 h", 21600: "6 h", 86400: "1 day"}[update]])
-        self.assertEqual(page.js("document.getElementById('f_update_check_interval_u').value"), "60", "a preset: back to min")
-        self.pick_box(page, "f_update_check_interval_u", "3600")   # a unit, then a number: 2 h
-        self.type_in(page, "f_update_check_interval_n", "2")
-        self.type_in(page, "f_check_interval_n", "5")         # 5 min: the 5 min preset is chosen, the number stays
-        self.assertEqual(page.js(f"{shown}('f_check_interval')"), ["5 min", "5", "min"])
-        self.choose(page, "f_check_interval", 900)            # a preset: the number emptied
-        self.assertEqual(page.js("[document.getElementById('f_check_interval').dataset.value, document.getElementById('f_check_interval_n').value]"), ["900", ""])
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        self.assertEqual(saved(), (900, 7200))
-        setup = self.page(f"{base}/setup?t={token}", box=box,
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.querySelector('#step .form label').textContent, document.querySelector('#interval .tpick').textContent]"),
-                         ["Check PRs every", "15 min"], "first in Options, named for what it checks")
-        self.type_in(setup, "interval_n", "0.25")         # 15 s: the rule says so as you type
-        self.assertEqual(setup.js("[document.getElementById('intervalErr').textContent, buildConfig().check_interval]"),
-                         ["at least 30 seconds, or Manual", 15])
-        self.pick_box(setup, "interval_u", "3600")
-        self.type_in(setup, "interval_n", "1.5")
-        self.assertEqual(setup.js("[document.getElementById('intervalErr').hidden, buildConfig().check_interval]"), [True, 5400])
-        self.type_in(setup, "interval_n", "90e")
-        self.assertEqual(setup.js("step = 4; render(); document.querySelector('.summary').textContent.includes('not a number')"), True)
-        setup.js("step = 2; render()")
-        self.assertEqual(setup.js("[document.getElementById('interval').dataset.value, document.getElementById('intervalErr').textContent]"),
-                         ["?", "at least 30 seconds, or Manual"], "still not a number, still red")
-        self.choose(setup, "interval", 0)
-        self.assertEqual(setup.js("[buildConfig().check_interval, manualChecks(), document.getElementById('interval_n').value]"), [0, True, ""])
-        self.assertEqual(page.errors() + setup.errors(), [])
-
-    def test_settings_keep_the_technical_fields_under_advanced(self):
-        """LaunchAgent name and Update from branch sit in Advanced, the last section, apart from the
-        others; one not at its default says what the default is. A Save with a problem there opens Advanced and puts
-        the cursor in the field."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(label="local.web-watch"))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        part = "document.getElementById('sec_advanced')"
-        page.click("#gearBtn")
-        page.wait(f"cfgLoaded && !!{part}")
-        self.assertEqual(page.js(f"[{part}.classList.contains('on'), {part} === document.getElementById('cfgForm').lastElementChild,"
-                                 " document.querySelector('#cfgNav [data-sec=advanced]').previousElementSibling.className]"), [False, True, "apart"])
-        self.assertEqual(page.js(f"[...{part}.querySelectorAll('[data-key]')].map(el => el.dataset.key)"),
-                         ["label", "update_branch"], "no State folder field: ~/.pr-watch (core/home.py)")
-        self.assertFalse(page.js("!!document.getElementById('f_state_dir')"))
-        note = "(n => n.hidden ? '' : n.textContent)(document.getElementById('d_f_label'))"
-        self.assertEqual(page.js(note), "Default: local.pr-watch", "a name not the default says what it is")
-        self.assertEqual(page.js("document.getElementById('d_f_update_branch').hidden"), True, "no default: nothing")
-        self.type_in(page, "f_label", "local.pr-watch")
-        self.assertEqual(page.js(note), "", "typed back to the default")
-        self.type_in(page, "f_label", "web watch!")
-        self.section(page, "general")
-        page.click("#cfgSave")                            # nothing saved: Advanced opens on the field to fix
-        page.wait(f"{part}.classList.contains('on') && document.activeElement.id === 'f_label'")
-        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=advanced] .dot').className"), "dot bad", "its section is marked")
-        self.assertEqual(page.errors(), [])
-
-    @staticmethod
-    def choose(page, field, seconds):
-        """A time field's presets: one picked in its list, as a person picks it."""
-        Pages.pick_box(page, f"{field}_p", seconds)
-
-    @staticmethod
-    def pick_box(page, box, value):
-        """A box of ours (ui/dropdown/): a press opens its list, a press on the row with that value picks it."""
-        page.js(f"(p => {{ if (p.closest('[hidden]')) throw new Error('chose in a hidden field'); p.click();"
-                f" const at = dropdown.choices(p).findIndex(c => c.value === '{value}');"
-                f" if (at < 0) throw new Error('no such choice: {value}'); document.getElementById('ddList-' + at).click(); }})"
-                f"(document.getElementById('{box}')); 0")
-
-    @staticmethod
-    def section(page, field):
-        """Settings: the field's section, as a person opens it from the sidebar (a field id, or a section's id)."""
-        page.js(f"(sec => {{ if (sec && !sec.classList.contains('on')) document.querySelector(`#cfgNav [data-sec=\"${{sec.dataset.sec}}\"]`).click(); }})"
-                f"(document.getElementById('sec_{field}') || (document.getElementById('{field}') || document.body).closest('.cfgsec')); 0")
-
-    @staticmethod
-    def saved_and_closed(page):
-        """A Save keeps Settings open and says "Saved at HH:MM" in its bar: wait for that, then close it as ✕ does."""
-        page.wait("/^Saved at /.test($('cfgNote').textContent)")
-        page.js("closeSettings(); 0")
-
-    def type_in(self, page, field, text):
-        """What a person does: open the field's section, select the field's text and type over it; no text deletes it."""
-        self.section(page, field)
-        page.js(f"document.getElementById('{field}').focus(); document.getElementById('{field}').select()")
-        if text:
-            page.call("Input.insertText", {"text": text})
-        else:
-            page.key("Backspace", 8)
-
-    def test_settings_save_shows_only_after_a_change(self):
-        """Save shows once a field differs from what Settings opened with, and goes when the change is undone; a
-        field emptied to the default of a key the config leaves out is no change, so an older config opens with Save
-        hidden. Enter saves only while Save shows. Close is always there, and asks first only after a change."""
-        box = Sandbox()                                   # its own config: an older version wrote it
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.pop("update_check_interval"))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        shown = "!document.getElementById('cfgSave').hidden"
-        opened = "document.getElementById('settings').classList.contains('open')"
-        asked = "document.getElementById('dialog').classList.contains('open')"
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && !!document.getElementById('f_update_check_interval')")
-        self.assertEqual(page.js(f"[{shown}, !document.getElementById('cfgClose').hidden]"), [False, True], "nothing changed yet")
-        page.js("document.getElementById('f_title').focus()")
-        page.key("Enter", 13)                             # no Save shown: Enter saves nothing
-        self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgNote').textContent]"), [True, ""])
-        steps = [("f_update_check_interval_n", "60", True), ("f_update_check_interval_n", "360", False),   # typed back, in min
-                 ("f_update_check_interval_n", "", False),  # emptied: the default, as the config had no key
-                 ("f_title", "Mine", True), ("f_title", "Test PR watch", False)]
-        for field, text, change in steps:
-            self.type_in(page, field, text)
-            self.assertEqual(page.js(shown), change, (field, text))
-        page.click("#f_auto_update")                      # a switch
-        self.assertTrue(page.js(shown))
-        page.click("#f_auto_update")
-        self.assertFalse(page.js(shown))
-        page.click("#repoRows .rmore")                    # a repo taken out
-        page.click("#repoRows .rstop")
-        self.assertTrue(page.js(shown))
-        page.click("#cfgClose")                           # a change: it asks first
-        page.wait(asked)
-        page.click("#dlgB1")                              # Discard
-        page.wait(f"!{opened}")
-        page.click("#gearBtn")                            # opened again: no change, so Close and Escape ask nothing
-        page.wait("document.querySelectorAll('#repoRows .rline:not(.gone)').length === 2")   # Discard kept both
-        self.assertFalse(page.js(shown))
-        page.click("#cfgClose")
-        self.assertEqual(page.js(f"[{opened}, {asked}]"), [False, False])
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        page.key("Escape", 27)
-        self.assertEqual(page.js(f"[{opened}, {asked}]"), [False, False])
-        with open(box.config) as source:
-            self.assertNotIn("update_check_interval", json.load(source), "nothing saved")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_save_stays_in_reach_and_leaving_offers_it(self):
-        """While there are changes, Save sits in the bar at the bottom of the sheet with their count and their sections,
-        and only the section above it scrolls: in view at any scroll, in every theme and at phone width. Leaving with changes
-        asks Save / Discard / Keep editing (Escape keeps editing): Save saves as the sheet's Save does, and a field
-        with a problem keeps the sheet open with the cursor in it."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        opened = "document.getElementById('settings').classList.contains('open')"
-        asked = "document.getElementById('dialog').classList.contains('open')"
-        row = ("(a => [a.classList.contains('pinned'), document.getElementById('cfgCount').hidden ? '' : "
-               "document.getElementById('cfgCount').textContent])(document.getElementById('cfgActions'))")
-        in_view = """(() => { const b = document.getElementById('cfgSave').getBoundingClientRect();
-            return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight
-              && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === document.getElementById('cfgSave'); })()"""
-        top = "document.getElementById('cfgMain').scrollTop = 0; document.getElementById('cfgMain').scrollTop"
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        self.assertEqual(page.js(row), [False, ""], "nothing to save: no row pinned")
-        self.type_in(page, "f_title", "Mine")
-        self.assertEqual(page.js(row), [True, "1 change · General"])
-        self.type_in(page, "f_update_check_interval_n", "60")
-        self.assertEqual(page.js(row), [True, "2 changes · General, Updates"])
-        shown = "['cfgUndo', 'cfgClose', 'cfgSetup'].map(id => document.getElementById(id).getClientRects().length > 0)"
-        self.assertEqual(page.js(shown), [True, True, True], "pinned: Undo last save, the changes and Save; the sidebar's foot stays")
-        self.section(page, "reviews")                     # a long section: it scrolls, the bar stays
-        self.assertGreater(page.js("(m => m.scrollHeight - m.clientHeight)(document.getElementById('cfgMain'))"), 0, "a section longer than its part")
-        page.js("document.getElementById('cfgMain').scrollTop = 1e6; 0")
-        self.assertTrue(page.js(in_view), "scrolled to the end")
-        self.assertFalse(page.js("document.getElementById('cfgMain').contains(document.getElementById('cfgActions'))"), "the bar does not scroll")
-        for theme in themes():                            # the row covers what scrolls under it, in every theme
-            name = theme.split()[0]
-            page.js(f"document.documentElement.setAttribute('data-theme', {json.dumps(name)}); 0")
-            self.assertEqual(page.js(f"{top}"), 0)
-            self.assertTrue(page.js(in_view), theme)
-            self.assertNotIn(page.js("getComputedStyle(document.getElementById('cfgActions')).backgroundColor"),
-                             ("rgba(0, 0, 0, 0)", "transparent"), theme)
-        page.js("document.documentElement.setAttribute('data-theme', 'auto'); 0")
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 700, "deviceScaleFactor": 1, "mobile": True})
-        page.js(top)
-        self.assertTrue(page.wait(in_view), "phone width")
-        page.call("Emulation.clearDeviceMetricsOverride")
-        page.js("document.getElementById('settings').click()")   # outside the sheet: it asks, with Save
-        self.assertEqual(self.dialog(page, "Save changes?")[2:], [["Keep editing", "Discard", "Save"], "Keep editing"])
-        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Your edits in Settings are not saved.")
-        page.key("Escape", 27)                            # Escape keeps editing
-        page.wait(f"!{asked}")
-        self.assertEqual(page.js(f"[{opened}, document.getElementById('f_title').value]"), [True, "Mine"])
-        self.type_in(page, "f_update_check_interval_n", "0.5")   # a problem: Save from the question saves nothing
-        page.click("#cfgClose")
-        self.dialog(page, "Save changes?")
-        page.click("#dlgB2")
-        page.wait(f"!{asked} && document.activeElement.id === 'f_update_check_interval_n'")
-        self.assertTrue(page.js(opened), "a problem: the sheet stays, at the field")
-        with open(box.config) as source:
-            self.assertNotEqual(json.load(source).get("title"), "Mine", "nothing saved")
-        self.type_in(page, "f_update_check_interval_n", "60")
-        page.key("Escape", 27)                            # Escape asks too; Save saves and closes
-        self.dialog(page, "Save changes?")
-        page.click("#dlgB2")
-        page.wait(f"!{opened}")
-        with open(box.config) as source:
-            saved = json.load(source)
-        self.assertEqual([saved["title"], saved["update_check_interval"]], ["Mine", 3600])
-        page.click("#gearBtn")                            # opened again: as saved, nothing pinned
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        self.assertEqual(page.js(row), [False, ""])
-        self.assertEqual(page.js(shown), [True, True, True])
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_are_in_sections_with_a_sidebar(self):
-        """Settings is in sections, most used first, Advanced apart and last; every field of the sheet and every list
-        of Model per review is in exactly one, and one section shows at a time, picked in the sidebar. Each field has
-        one line of help, the rest behind More, in place. #settings opens General; #settings/<section> and
-        #settings/<field key> open there, the cursor in the field."""
-        page = self.page()
-        opened = "document.getElementById('settings').classList.contains('open')"
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "GitHub", "Checking", "Automation", "Reviews", "Usage", "My PRs", "Tickets", "Repos & rules",
-                          "Jira", "Updates", "Claude Code", "Phone", "Advanced"])
-        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
-                         "1 session at once", "what the section holds (ui/settingssum/)")
-        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"automation\"] .sum').textContent"), "11 of 16 on")
-        self.assertRegex(page.js("document.querySelector('#cfgNav [data-sec=\"reviews\"] .sum').textContent"), r" · 1 \+ 1 workers$")
-        layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
-                         " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
-        self.assertEqual(layout, {
-            "general": ["title", "themeField", "motionField", "merged_keep"],
-            "github": ["github_host", "me", "checkField"],
-            "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
-                         "notifications.on", "errors.still_failing_minutes"],
-            "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.ask_reviewers",
-                           "tickets.finish_in_jira",
-                           "auto_review.mine.on", "auto_fix.on", "auto_push.on", "post_every_reply.on",
-                           "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
-                           "auto_review.on", "auto_approve.on", "suggest_conflicts.on", "investigate_checks.on"],
-            "reviews": ["review_level", "auto_review.max_lines", "auto_review.max_per_day",
-                        "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
-                        "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
-                        "auto_review.session_minutes",
-                        "auto_review.stay_open_minutes", "auto_review.models.full.model"],
-            "usage": ["usage.read", "usage.window"],
-            "mine": ["auto_merge.method"],
-            "tickets": ["instrField", "tickets.jira_moves.start.status", "tickets.testing_statuses", "tickets.at_once",
-                        "mySessionField"],
-            "repos": ["repoField", "reference_repos", "rulesField"],
-            "jira": ["jira_site", "jira_team", "tickets_dir"],
-            "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
-            "claude": ["session_list", "permField"],
-            "phone": ["phoneField"],
-            "advanced": ["label", "update_branch"]})
-        fields = ("(keys => [keys.filter(el => !el.closest('.cfgsec > .field')).length, keys.length, new Set(keys.map(el => el.dataset.key)).size,"
-                  " FIELDS.length, Object.keys(cfgRules).filter(key => key.startsWith('auto_review.models.')).length])"
-                  "([...document.querySelectorAll('#cfgForm [data-key]')])")
-        outside, drawn, distinct, sheet, models = page.js(fields)
-        self.assertTrue(models, "Model per review's lists come with the rules")
-        self.assertEqual([outside, drawn, distinct], [0, sheet + models + 8 + 6, sheet + models + 8 + 6],
-                         "every field once, each in a section: the sheet's, each kind's two lists of Model per review, "
-                         "Jira moves' eight lists and the Usage tab's six limits")
-        shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
-        current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
-        self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
-        page.click('#cfgNav [data-sec="automation"]')
-        self.assertEqual([page.js(shown), page.js(current)], [["automation"], ["automation"]])
-        help_line = "(h => [h.firstChild.textContent.trim(), h.querySelector('.hmore').hidden, h.querySelector('.more').textContent])(document.getElementById('f_auto_review_on').closest('.field').querySelector('.help'))"
-        self.assertEqual(page.js(help_line), ["A new PR or push of a teammate's gets a review by itself.", True, "More"])
-        page.click(".field:has(#f_auto_review_on) .more")
-        self.assertEqual(page.js(help_line)[1:], [False, "Less"], "the rest, in place")
-        self.assertIn("Off: PRs are reviewed only when you ask", page.js("document.getElementById('f_auto_review_on').closest('.field').querySelector('.hmore').textContent"))
-        for link, section, focus in (("#settings/check_interval", "checking", "f_check_interval_n"),
-                                     ("#settings/reviews", "reviews", "cfgTitle"), ("#settings", "general", "f_title")):
-            page.click("#cfgClose")
-            page.wait(f"!{opened}")
-            page.js(f"location.hash = {json.dumps(link)}; 0")
-            page.wait(f"{opened} && cfgDrawn && document.getElementById('sec_{section}').classList.contains('on')")
-            page.wait(f"document.activeElement.id === {json.dumps(focus)}")
-        self.assertEqual(page.errors(), [])
-
-    def test_usage_tab_asks_before_any_read(self):
-        """Settings › Usage: the read of your plan is off on a new install, its consent line is shown, and the tab says
-        only what PR Watch used here, with how to see it in % (the plan is not read)."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        page.click('#cfgNav [data-sec="usage"]')
-        page.wait("!!document.querySelector('#sec_usage .usetab .big')")
-        field = "document.getElementById('f_usage_read')"
-        self.assertFalse(page.js(f"{field}.checked"), "off until you turn it on")
-        self.assertIn("only the numbers kept here", page.js(f"{field}.closest('.field').querySelector('.help').textContent"))
-        self.assertIn("Turn on the read to see your plan", page.js("document.querySelector('#sec_usage .usetab').textContent"))
-        self.assertEqual(page.errors(), [])
-
-    def test_usage_grid_is_greyed_until_the_read_and_two_by_two_at_390(self):
-        """Settings › Usage: PR Watch may use and Stop PR Watch when I'm at, a window and a week each, greyed (kept)
-        while the read is off; turning the read on with no limit set picks week 20 %, both stops 90 %; the resume row
-        keeps a gap with a switch; at 390 px the grid is two rows of two beside their names, with no sideways scroll."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        page.click('#cfgNav [data-sec="usage"]')
-        page.wait("!!document.querySelector('#sec_usage .usetab .big')")
-        boxes = ("[...document.querySelectorAll('#sec_usage .ugrid .ddbox')].map(el => [el.dataset.key, el.textContent, el.disabled])")
-        names = "[...document.querySelectorAll('#sec_usage .ugrid .n, #sec_usage .ugrid .h')].map(el => el.textContent)"
-        self.assertEqual(page.js(names), ["5-hour window", "Week", "PR Watch may use", "Stop PR Watch when I'm at"])
-        self.assertEqual(page.js(boxes), [["usage.window", "No limit", True], ["usage.week", "No limit", True],
-                                          ["usage.stop_window", "Off", True], ["usage.stop_week", "Off", True]])
-        self.assertEqual(page.js("getComputedStyle(document.querySelector('#sec_usage .ulimits')).opacity"), "0.45")
-        self.assertTrue(page.js("document.getElementById('f_usage_gap').classList.contains('ugrey')"), "the gap waits for its switch")
-        page.click("#f_usage_read + .track")
-        self.assertEqual(page.js(boxes), [["usage.window", "No limit", False], ["usage.week", "20 %", False],
-                                          ["usage.stop_window", "90 %", False], ["usage.stop_week", "90 %", False]])
-        self.assertEqual(page.js("getComputedStyle(document.querySelector('#sec_usage .ulimits')).opacity"), "1")
-        self.assertEqual(page.js("document.getElementById('f_usage_gap').placeholder"), "1", "the budget's default gap, 1 % at 20 %")
-        page.click("#f_usage_resume + .track")
-        self.assertFalse(page.js("document.getElementById('f_usage_gap').classList.contains('ugrey')"))
-        page.click("#f_usage_read + .track")             # off again: greyed, what was picked is kept
-        self.assertEqual(page.js(boxes)[1], ["usage.week", "20 %", True])
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
-        page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-        rows = page.js("[...new Set([...document.querySelectorAll('#sec_usage .ugrid .ddbox')].map(el => Math.round(el.getBoundingClientRect().top)))].length")
-        self.assertEqual(rows, 2, "two rows of two")
-        self.assertTrue(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "no sideways scroll")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_search_dots_and_a_problem_in_another_section(self):
-        """The search shows the fields of every section whose name or help has it, under their section's name;
-        Escape clears it and Settings stays. A section with unsaved changes has a dot in the sidebar and the bar
-        names it; Discard puts it all back. A Save with a problem in Reviews, from another section, jumps there with
-        the cursor in the field and a red dot on Reviews; nothing is saved."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        opened = "document.getElementById('settings').classList.contains('open')"
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        found = ("[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s =>"
-                 " [s.querySelector('h3').textContent, [...s.querySelectorAll(':scope > .field')].filter(f => f.getClientRects().length)"
-                 ".map(f => f.querySelector('.name').textContent)])")
-
-        def search(text):
-            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
-            page.call("Input.insertText", {"text": text})
-            return page.js(found)
-        jira = dict(search("Jira"))
-        self.assertEqual(jira["Jira"], ["Jira site", "Jira team", "Tickets folder"], "the Jira section, with the rows that say Jira in others")
-        self.assertEqual(search("Reference repos"), [["Repos & rules", ["Reference repos"]]], "found in Repos & rules")
-        hits = dict(search("notifications"))
-        self.assertIn("Notifications", hits["Checking"], "found under its section's name")
-        self.assertNotIn("Reference repos", sum(hits.values(), []))
-        self.assertEqual([search("no such setting"), page.js("document.getElementById('cfgNone').hidden")], [[], False])
-        self.assertEqual(search("more"), [["Reviews", ["PR review workers", "My PRs workers", "Model per review"]]],
-                         "only the helps that say it, not the More buttons")
-        page.key("Escape", 27)                            # Escape clears the search; Settings stays
-        self.assertEqual(page.js(f"[{opened}, document.getElementById('cfgSearch').value, {found}.map(s => s[0])]"), [True, "", ["General"]])
-
-        dots = "[...document.querySelectorAll('#cfgNav [data-sec]')].filter(b => !b.querySelector('.dot').hidden).map(b => b.dataset.sec + (b.querySelector('.dot.bad') ? '!' : ''))"
-        bar = "document.getElementById('cfgCount').hidden ? '' : document.getElementById('cfgCount').textContent"
-        self.type_in(page, "f_title", "Mine")
-        self.type_in(page, "f_auto_review_max_lines", "50")
-        self.assertEqual([page.js(dots), page.js(bar)], [["general", "reviews"], "2 changes · General, Reviews"])
-        page.click("#cfgDiscard")
-        self.assertEqual([page.js(dots), page.js(bar), page.js("[$('f_title').value, $('cfgSave').hidden, $('cfgDiscard').hidden]")],
-                         [[], "", ["Test PR watch", True, True]])
-        with open(box.config) as source:
-            before = source.read()
-        self.type_in(page, "f_auto_review_session_minutes", "0")
-        self.type_in(page, "f_title", "Mine")             # in General when Save is pressed
-        page.click("#cfgSave")
-        page.wait("document.getElementById('sec_reviews').classList.contains('on') && document.activeElement.id === 'f_auto_review_session_minutes'")
-        self.assertEqual(page.js(dots), ["general", "reviews!"])
-        self.assertIn("Time limit per pass", page.js("document.getElementById('cfgProblems').textContent"))
-        with open(box.config) as source:
-            self.assertEqual(source.read(), before, "nothing saved")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_on_a_phone_list_the_sections_then_one(self):
-        """At phone width Settings is first a list of the sections, each with a line of what it holds and a dot for
-        unsaved changes; a tap opens one section full screen with "‹ Settings" back (the changes stay pending), the
-        switches on the right of their labels; nothing runs off the side."""
-        page = self.page()
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 800, "deviceScaleFactor": 1, "mobile": True})
-        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride"))
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        parts = "['cfgSide', 'cfgMain', 'cfgBack'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none')"
-        sums = "Object.fromEntries([...document.querySelectorAll('#cfgNav [data-sec]')].map(b => [b.dataset.sec, b.querySelector('.sum').textContent]))"
-        sideways = "document.documentElement.scrollWidth <= innerWidth && (m => m.scrollWidth <= m.clientWidth)(document.getElementById('cfgMain'))"
-        self.assertEqual(page.js(parts)[:2], [True, False], "first the list")
-        listed = page.js(sums)
-        self.assertRegex(listed["checking"], r"^\S+ \S+ between checks · ")
-        self.assertRegex(listed["repos"], r"^\d+ repos? · \d+ rules? · \d+ groups?$")
-        self.assertEqual(listed["phone"], "off")
-        page.click('#cfgNav [data-sec="checking"]')
-        self.assertEqual(page.js(parts), [False, True, True], "then one section, with ‹ Settings")
-        self.assertTrue(page.js("(l => document.getElementById('f_notifications_on').closest('.switch').getBoundingClientRect().left"
-                                " > l.getBoundingClientRect().right)(document.querySelector('label[for=f_notifications_on]'))"), "the switch on the right")
-        self.assertTrue(page.js(sideways))
-        self.type_in(page, "f_check_interval_n", "5")
-        page.click("#cfgBack")
-        self.assertEqual(page.js(parts)[:2], [True, False])
-        self.assertEqual([page.js(sums)["checking"].split(" · ")[0], page.js("!document.querySelector('#cfgNav [data-sec=checking] .dot').hidden"),
-                          page.js("document.getElementById('cfgSave').hidden")], ["5 min between checks", True, False], "the change stays pending")
-        page.click('#cfgNav [data-sec="repos"]')
-        self.assertTrue(page.js(sideways), "Repos & rules")
-        page.key("Escape", 27)                            # Escape in a section: back to the list, Settings stays
-        self.assertEqual([page.js(parts)[:2], page.js("document.getElementById('settings').classList.contains('open')")], [[True, False], True])
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_errors_you_cannot_miss(self):
-        """A value that breaks its rule turns its field red with the rule right under it as you type (the rules the
-        server applies on Save), and back once it is right. A Save with two bad fields sends nothing: the cursor goes
-        to the first one, in view, and a line on top of the sheet names both; going up by keyboard, no field hides
-        under it; it goes once they are fixed. Enter in a field saves. What the server refuses (the login check) lands
-        the same way."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-
-        def field(name):                                  # red, its line under it, and what screen readers hear
-            return page.js(f"(f => [f.closest('.field').classList.contains('bad'), document.getElementById('e_' + f.id).hidden ? '' : "
-                           f"document.getElementById('e_' + f.id).textContent, (f.querySelector('.tnum') || f).getAttribute('aria-invalid')])"
-                           f"(document.getElementById('{name}'))")
-        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
-        with open(box.config) as source:
-            before = source.read()
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && !!document.getElementById('f_update_check_interval')")
-        page.js("window.posted = []; const sent = post; post = (path, body) => { posted.push(path); return sent(path, body); }; 0")
-        self.type_in(page, "f_update_check_interval_n", "0.5")    # 30 s: the rule in minutes
-        self.assertEqual(field("f_update_check_interval"), [True, "at least 5 min, or Off", "true"])
-        self.assertTrue(page.js("document.getElementById('e_f_update_check_interval').previousElementSibling"
-                                ".contains(document.getElementById('f_update_check_interval'))"), "right under the field")
-        red = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
-                      " e.remove(); return c; })(document.createElement('i'))")
-        self.assertEqual(page.js("(s => [s.borderTopColor, s.outlineColor])(getComputedStyle(document.getElementById('f_update_check_interval_n')))"),
-                         [red, red], "a red border, and a red ring while it has the cursor")
-        self.type_in(page, "f_working_hours_to", "7pm")
-        self.assertEqual(field("f_working_hours_to"), [True, "a time of day, 24 h (HH:MM, e.g. 08:00)", "true"])
-        self.type_in(page, "f_working_hours_to", "19:00")
-        self.assertEqual(field("f_working_hours_to"), [False, "", "false"], "right again")
-        self.type_in(page, "f_working_hours_to", "25:00")
-        self.assertEqual(page.js(line), "", "no line on top before a Save")
-        page.js("(m => m.scrollTop = m.scrollHeight)(document.getElementById('settings'))")   # down at Save, as a person is
-        page.click("#cfgSave")
-        self.assertEqual(page.js(line), "Not saved: 2 fields need fixing: Working hours to, Look for updates every")
-        self.assertEqual(page.js("[document.activeElement.id, posted.length]"), ["f_working_hours_to", 0],
-                         "the cursor in the first; nothing sent")
-        seen = "(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"
-        self.assertEqual(page.js(f"[{seen}(document.activeElement), {seen}(document.getElementById('cfgProblems'))]"), [True, True],
-                         "the field and the line on top both in view")
-        under = ("(a => { const l = document.getElementById('cfgProblems').getBoundingClientRect();"
-                 " return a.top < l.bottom && a.bottom > l.top; })(document.activeElement.getBoundingClientRect())")
-        for _ in range(10):                               # up by keyboard: each field scrolls in below the line, not under it
-            page.key("Tab", 9, shift=True)
-            self.assertFalse(page.js(under), page.js("document.activeElement.id || document.activeElement.outerHTML"))
-        self.type_in(page, "f_working_hours_to", "18:00")
-        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Look for updates every")
-        self.type_in(page, "f_update_check_interval_n", "5")
-        self.assertEqual(page.js(line), "", "all fixed: the line goes")
-        with open(box.config) as source:
-            self.assertEqual(source.read(), before, "nothing saved")
-        page.key("Enter", 13)                             # Enter in the field saves
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            saved = json.load(source)
-        self.assertEqual((saved["update_check_interval"], saved["working_hours"]["to"]), (300, "18:00"))
-        page.click("#gearBtn")                            # the login check on Save: its answer lands on its field
-        page.wait("cfgDrawn && !!document.getElementById('f_me')")   # drawn anew from what is saved
-        self.type_in(page, "f_me", "someone-else")
-        self.assertEqual(field("f_me"), [False, "", "false"], "a login looks right until GitHub is asked")
-        page.click("#cfgSave")
-        page.wait(f"{line}")
-        self.assertEqual(page.js(f"[{line}, document.activeElement.id]"), ["Not saved: 1 field needs fixing: Your login", "f_me"])
-        self.assertEqual(field("f_me"), [True, "gh is logged in as octo-reviewer, not someone-else", "true"])
-        with open(box.config) as source:
-            self.assertEqual(json.load(source)["me"], "octo-reviewer")
-        self.type_in(page, "f_me", "octo-reviewer")        # typed back: no change, no line, no red
-        self.assertEqual([page.js(line), field("f_me"), page.js("document.getElementById('cfgSave').hidden")], ["", [False, "", "false"], True])
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_rules_and_groups_read_back_as_save_sends_them(self):
-        """Settings → Rules: two new rules on a repo and a group wait under the list, then move to the top of Repo +
-        author once their words name one; the form sends them as config.json keeps them (the higher one later), and
-        the check under the lower one says the higher decides every PR it matches (mia is in both groups)."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        self.assertFalse(page.js("cfgChanged()"), "no rules yet: nothing changed")
-        page.click("#addGroup")
-        page.click("#addGroup")
-        page.click("#addRule")
-        page.click("#addRule")
-        self.assertEqual(page.js("document.querySelectorAll('#ruleRows .rr-new .ruleline').length"), 2, "new: under the list")
-        page.js("""(() => {
-            const set = (el, value) => { el.value = value; el.dispatchEvent(new Event("input", {bubbles: true})); };
-            const enter = el => el.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-            const [one, two] = document.querySelectorAll("#groupRows .gline");
-            set(one.querySelector('[data-g="name"]'), "web team"); set(one.querySelector('[data-g="add"]'), "mia, james");
-            enter(one.querySelector('[data-g="add"]'));
-            set(two.querySelector('[data-g="name"]'), "ops"); set(two.querySelector('[data-g="add"]'), "mia");
-            document.querySelectorAll("#ruleRows .ruleline").forEach((row, i) => {
-                row.querySelector('[data-q="repo"]').value = "api";
-                row.querySelector('[data-q="who"]').value = i ? "ops" : "web team";
-                row.querySelector('[data-q="review_level"]').value = i ? "none" : "full";
-                row.querySelector('[data-q="auto_approve"]').value = i ? "" : "off";
-            });
-            document.querySelector('#ruleRows [data-q="review_level"]').dispatchEvent(new Event("input", {bubbles: true}));
-            return true; })()""")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ruleRows .rr-zone[data-rank=\"4\"] [data-q=who]')].map(w => w.value)"),
-                         ["web team", "ops"], "both in Repo + author, the one placed last on top")
-        self.assertEqual(page.js("(({groups, rules}) => ({groups, rules}))(readForm())"), {
-            "groups": {"web team": ["mia", "james"], "ops": ["mia"]},
-            "rules": [{"repo": "api", "group": "ops", "review_level": "none"},
-                      {"repo": "api", "group": "web team", "review_level": "full", "auto_approve": False}]})
-        lower = "document.querySelector('#ruleRows .rr-zone[data-rank=\"4\"] .ruleline:last-child .rr-w')"
-        page.wait(f"!!{lower}")
-        self.assertEqual(page.js(f"{lower}.textContent.trim()"),
-                         'Never applies: "In api, PRs by web team get Full review · approval manual" decides every PR it matches (mia).')
-        self.assertTrue(page.js("cfgChanged() && !document.getElementById('cfgSave').hidden"))
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_one_mistake_marks_one_row_and_its_red_goes_once_fixed(self):
-        """Item: "when I mess up a field in settings, everything (many fields) become red, and when I fix it, red
-        doesn't go away until I save" (one rule's problem turned every rule and group red until a Save). Now a time
-        field, a rule's group and a repo's name, each broken: exactly those three are red, each with its rule under
-        it; each fixed: its red, the sidebar's dot and the line on top go at once, with no Save. What only Save can
-        check (a folder) is red on its own row, and goes the moment that row changes."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(groups={"web team": ["mia", "james"]}, rules=[
-            {"repo": "api", "group": "web team", "review_level": "none"}, {"author": "lena", "review_level": "comments"}]))
-        with open(box.config) as source:
-            before = source.read()
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        said = "[...document.querySelectorAll('#cfgForm .err:not([hidden])')].map(e => e.textContent).filter(Boolean)"
-        red = ("[...document.querySelectorAll('#cfgForm [aria-invalid=\"true\"]')].map(el => el.closest('.ruleline') ? 'rule ' + el.dataset.q"
-               " : el.closest('.rline') ? el.closest('.rline').dataset.repo + ' ' + el.dataset.r : el.id)")
-        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
-        dots = "['repos', 'updates'].map(id => document.querySelector(`#cfgNav [data-sec=${id}] .dot`).classList.contains('bad'))"
-        who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
-        web = '#repoRows .rline[data-repo="acme/web"]'
-
-        def type_into(selector, text):                    # a row's control: the cursor in it, its text typed over
-            page.js(f"(el => {{ el.focus(); el.select(); }})(document.querySelector({json.dumps(selector)})); 0")
-            page.call("Input.insertText", {"text": text})
-        self.assertEqual([page.js(said), page.js(red)], [[], []], "nothing wrong as it opens")
-        self.section(page, "repos")
-        page.click(f"{web} .rmore")
-        type_into(f'{web} [data-r="name"]', "api")         # the name of the repo above it
-        type_into("#ruleRows .ruleline [data-q=who]", "web tea")   # its group, mistyped
-        self.type_in(page, "f_update_check_interval_n", "0.5")
-        self.assertEqual(page.js(said), ["short name must be unique, letters/digits/dashes", "rule 1: not a GitHub login: web tea",
-                                         "at least 5 min, or Off"], "three mistakes, three lines (web tea, a login: its rule moved"
-                                                                    " to Repo + author, still the first on screen)")
-        self.assertEqual(page.js(red), ["acme/web name", "rule who", "f_update_check_interval_n"], "only the control at fault")
-        self.assertFalse(page.js("document.getElementById('rulesField').classList.contains('bad')"), "never the whole Rules block")
-        colour = "(el => getComputedStyle(el).borderTopColor)"
-        crimson = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
-                          " e.remove(); return c; })(document.createElement('i'))")
-        self.assertEqual(page.js(f"{colour}({who})"), crimson)
-        self.assertNotEqual(page.js(f"{colour}(document.querySelectorAll('#ruleRows [data-q=review_level]')[1])"), crimson,
-                            "the other rule's controls keep their colour")
-        self.assertNotEqual(page.js(f"{colour}(document.querySelector('#groupRows [data-g=name]'))"), crimson, "and the group's")
-        self.assertEqual(page.js(dots), [True, True])
-        page.click("#cfgSave")
-        self.assertEqual(page.js(line), "Not saved: 3 fields need fixing: acme/web, Rule 1, Look for updates every")
-        self.section(page, "repos")
-        type_into(f'{web} [data-r="name"]', "web")
-        self.assertEqual([page.js(line), page.js(red)], ["Not saved: 2 fields need fixing: Rule 1, Look for updates every",
-                                                         ["rule who", "f_update_check_interval_n"]], "fixed: its red goes at once")
-        type_into("#ruleRows .ruleline [data-q=who]", "web team")
-        self.assertEqual([page.js(line), page.js(dots)], ["Not saved: 1 field needs fixing: Look for updates every", [False, True]],
-                         "the section's dot goes with its last red")
-        self.type_in(page, "f_update_check_interval_n", "5")
-        self.assertEqual([page.js(line), page.js(said), page.js(red), page.js(dots)], ["", [], [], [False, False]], "all fixed, no Save")
-        with open(box.config) as source:
-            self.assertEqual(source.read(), before, "nothing saved")
-        self.section(page, "repos")
-        type_into('#ruleRows .rr-zone[data-rank="3"] .ruleline [data-q=who]', "b@d")   # lena's rule
-        page.click("#cfgSave")                            # Save's own answer, on its own row
-        page.wait("!document.getElementById('cfgProblems').hidden")
-        self.assertEqual([page.js(said), page.js(red)], [["rule 2: not a GitHub login: b@d"], ["rule who"]])
-        type_into('#ruleRows .rr-zone[data-rank="3"] .ruleline [data-q=who]', "bob")
-        self.assertEqual([page.js(said), page.js(red), page.js(line), page.js(dots)], [[], [], "", [False, False]],
-                         "fixed after a Save: its red goes at once too")
-        api = '#repoRows .rline[data-repo="acme/api"]'
-        self.section(page, "repos")
-        page.click(f"{api} .rmore")
-        type_into(f'{api} [data-r="folder"]', "/no/such/folder")
-        page.click("#cfgSave")                            # a folder: only Save can check it
-        page.wait("!document.getElementById('cfgProblems').hidden")
-        self.assertEqual([page.js(said), page.js(red)], [["local folder: /no/such/folder is not a git folder"], ["acme/api folder"]],
-                         "on its own row")
-        type_into(f'{api} [data-r="folder"]', "/no/such/folder2")
-        self.assertEqual([page.js(said), page.js(red), page.js(line)], [[], [], ""], "the row changed: its red goes at once")
-        type_into(f'{api} [data-r="folder"]', "/no/such/folder")
-        self.assertEqual(page.js(red), [], "back only from a Save")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_a_repo_renamed_is_renamed_in_its_rules_at_once_and_save_writes_it(self):
-        """Item: "changing the alias of a repo doesn't change it instantly in the list for rules". Typing a repo's new
-        short name renames it in every rule's dropdown at once, the rule on it keeps pointing at it, Save writes the
-        new name and the rule still applies; a repo no longer watched shows in its rule in red until Undo."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "none"},
-                                                  {"repo": "acme/web", "review_level": "comments"}]))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        chosen = ("[...document.querySelectorAll('#ruleRows [data-q=repo]')]"
-                  ".map(s => [s.value, dropdown.chosen(s).label, s.classList.contains('unwatched')])")
-        choices = "dropdown.choices(document.querySelector('#ruleRows [data-q=repo]')).map(c => c.label)"
-        self.assertEqual(page.js(chosen), [["api", "api", False], ["acme/web", "web", False]], "owner/name shows as its repo")
-        self.assertFalse(page.js("cfgChanged()"), "drawn as saved: nothing changed")
-        api, web = '#repoRows .rline[data-repo="acme/api"]', '#repoRows .rline[data-repo="acme/web"]'
-        self.section(page, "repos")
-        page.click(f"{api} .rmore")
-        page.js(f"(el => {{ el.focus(); el.select(); }})(document.querySelector('{api} [data-r=\"name\"]')); 0")
-        page.call("Input.insertText", {"text": "api2"})
-        self.assertEqual(page.js(chosen)[0], ["api2", "api2", False], "the rule follows at once, no Save")
-        self.assertIn("api2", page.js(choices))
-        self.assertNotIn("api", page.js(choices), "the old name is gone from every rule")
-        page.click(f"{web} .rmore")
-        page.click(f"{web} .rstop")                       # Stop watching web: its rule says so, in red
-        self.assertEqual(page.js(chosen)[1], ["acme/web", "acme/web (no longer watched)", True])
-        page.js("$('cfgCheck').click(); 0")               # the form drawn again unsaved: each rule keeps its repo
-        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
-        self.assertEqual(page.js(chosen), [["api2", "api2", False], ["acme/web", "acme/web (no longer watched)", True]])
-        page.click(f"{web} .rundo")
-        self.assertEqual(page.js(chosen)[1], ["acme/web", "web", False], "Undo: back as it was")
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            saved = json.load(source)
-        self.assertEqual([r["repo"] for r in saved["rules"]], ["api2", "acme/web"])
-        entry = next(r for r in saved["repos"] if r["repo"] == "acme/api")
-        self.assertEqual(entry["name"], "api2")
-        repo = {"repo": "acme/api", "name": entry["name"], "host": "github.com"}
-        self.assertEqual(prwatch.pr_settings(saved, repo, "mia")["review_level"], "none", "the rule still applies")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_rule_approval_box_shows_only_where_a_review_can_approve(self):
-        """A rule's approval word reads "default (manual) / auto / manual" and shows only on a Full review or default
-        rule; on Comments only and Not reviewed it hides, and Save drops an old value there."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(rules=[{"repo": "api", "author": "mia", "review_level": "comments", "auto_approve": True},
-                                                  {"author": "james", "auto_approve": False}]))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        shown = "[...document.querySelectorAll('#ruleRows .ruleline')].map(r => !r.querySelector('[data-opt=auto_approve]').hidden)"
-        self.assertEqual(page.js(shown), [False, True])
-        self.assertEqual(page.js("dropdown.choices(document.querySelector('#ruleRows [data-q=auto_approve]')).map(c => c.label)"),
-                         ["default (manual)", "auto", "manual"])
-
-        def level(i, value):
-            page.js(f"(s => {{ s.value = '{value}'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
-                    f"(document.querySelectorAll('#ruleRows [data-q=review_level]')[{i}])")
-        for value, visible in (("full", True), ("none", False), ("", True), ("comments", False)):
-            with self.subTest(level=value):
-                level(1, value)
-                self.assertEqual(page.js(shown)[1], visible)
-        level(1, "")
-        self.assertEqual(page.js("readForm().rules"), [{"repo": "api", "author": "mia", "review_level": "comments"},
-                                                       {"author": "james", "auto_approve": False}],
-                         "the hidden value is not sent")
-        page.js("(s => { s.value = 'on'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelectorAll('#ruleRows [data-q=auto_approve]')[1])")
-        page.click("#cfgSave")                            # saved for another change: the old value goes with it
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            self.assertEqual(json.load(source)["rules"], [{"repo": "api", "author": "mia", "review_level": "comments"},
-                                                          {"author": "james", "auto_approve": True}])
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_rules_drag_within_their_group_and_the_grid_follows_an_edit(self):
-        """Item: rules in four groups. A rule dragged by its grip moves within its group and Save writes the new order
-        (the higher, the later in config.json); held over another group it lifts in red with the reason and a "can't
-        drop here" line, and letting go puts it back. A built-in rule's word flips its switch in Repos, and the
-        switch its word. The effective settings under the rules follow an edit before Save."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(groups={"web team": ["mia"], "ops": ["olga"]}, rules=[
-            {"group": "web team", "review_level": "comments"}, {"group": "ops", "review_level": "none"},
-            {"repo": "api", "review_level": "none"}]))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        self.section(page, "repos")
-        self.assertFalse(page.js("cfgChanged()"), "drawn and read back: the same, in the same order")
-        groups = "[...document.querySelectorAll('#ruleRows .rr-zone[data-rank=\"2\"] [data-q=who]')].map(w => w.value)"
-        self.assertEqual(page.js(groups), ["ops", "web team"], "the later in config.json on top")
-        drag = """((who, to, up) => {
-            const row = name => [...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=who]').value === name
-              || name === 'api' && r.querySelector('[data-q=repo]').value === 'api');
-            const grip = row(who).querySelector('.rr-grip'), target = row(to);
-            target.scrollIntoView({block: 'center'});
-            const x = grip.getBoundingClientRect().left + 4, y = target.getBoundingClientRect().top + 3;
-            const fire = (kind, at) => grip.dispatchEvent(new PointerEvent(kind, {bubbles: true, pointerId: 1, button: 0, clientX: x, clientY: at}));
-            fire('pointerdown', grip.getBoundingClientRect().top + 2); fire('pointermove', y);
-            const held = {lifted: row(who).classList.contains('lifted'), said: (row(who).querySelector('.rr-err') || {}).textContent || '',
-              line: [...document.querySelectorAll('.rr-drop')].map(d => d.textContent)};
-            if (up) fire('pointerup', y);
-            return held; })"""
-        held = page.js(f"{drag}('web team', 'ops', true)")
-        self.assertEqual(held, {"lifted": False, "said": "", "line": []})
-        self.assertEqual(page.js(groups), ["web team", "ops"], "moved up within Authors")
-        self.assertTrue(page.js("cfgChanged()"))
-        held = page.js(f"{drag}('ops', 'api', false)")
-        self.assertEqual(held, {"lifted": True, "line": ["can't drop here"], "said": "An author's rule always wins over a"
-                                " repo's, wherever it sits: it stays in Authors or Repo + author."})
-        page.js("document.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})); 0")
-        self.assertEqual(page.js("[document.querySelectorAll('.rr-drop, .ruleline.lifted, .rr-err').length]"), [0], "let go: back")
-        self.assertEqual(page.js(groups), ["web team", "ops"], "and still in its place")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ruleRows .rr-grp')].map(g => g.lastElementChild.className)"),
-                         ["rr-fixed"] * 4, "the switches: the lowest line of their group")
-        self.assertEqual(page.js("dropdown.choices(document.querySelector('#rulesField [data-dd][data-b=\"level\"]')).map(c => c.value)"),
-                         ["full", "comments", "ask", "none"], "Everyone's one question, four answers")
-        api = "[...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
-        page.js(f"(s => {{ s.value = 'ask'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
-                f"({api}.querySelector('[data-q=review_level]'))")
-        self.assertEqual(page.js(f"[{api}.querySelector('.rr-verb').textContent, {api}.querySelector('[data-q=review_level]')"
-                                 ".closest('.wp').querySelector('.wp-w').textContent]"), ["are reviewed", "only when you ask"])
-        cell = ("(row => row ? row.querySelector('td.c:last-child').textContent : '')([...document.querySelectorAll('#ruleGrid tr')]"
-                ".find(tr => tr.querySelector('th') && tr.querySelector('th').textContent === 'api'))")
-        page.wait(f"{cell} === 'Only when you ask'")    # the rule on api, just set
-        page.js("(s => { s.value = 'comments'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "([...document.querySelectorAll('#ruleRows .ruleline')].find(r => r.querySelector('[data-q=repo]').value === 'api')"
-                ".querySelector('[data-q=review_level]'))")
-        page.wait(f"{cell} === 'Comments only'")          # unsaved: the grid follows
-        switch = "document.querySelector('#repoRows .rline[data-repo=\"acme/api\"] [data-r=auto_review]')"
-        page.js("(s => { s.value = 'off'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/api\"]'))")
-        self.assertFalse(page.js(f"{switch}.checked"), "the built-in rule's word flips the repo's switch")
-        page.wait("[...document.querySelectorAll('#rulesField [data-fixed=repo] .rr-lost')]"
-                  ".some(note => note.textContent === 'the rules above win for every api PR')")   # the rules on api win
-        self.assertEqual(page.js(cell), "Comments only", "a repo's switch is the lowest rule on that repo")
-        web = "document.querySelector('#repoRows .rline[data-repo=\"acme/web\"] [data-r=auto_review]')"
-        page.js(f"(box => {{ box.checked = false; box.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})({web})")
-        self.assertEqual(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').value"), "off",
-                         "and the switch its word")
-        page.js("(s => { s.value = 'comments'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
-        self.assertEqual(page.js("[$('f_review_level').value, $('f_review_level').textContent]"), ["comments", "Comments only"],
-                         "Everyone's answer is what a review may do in Reviews, and its box shows it")
-        page.js("(s => { s.value = 'ask'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
-                "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
-        self.assertFalse(page.js("document.getElementById('f_auto_review_on').checked"),
-                         "Everyone's Only when you ask: the switch in Reviews off")
-        self.assertTrue(page.js("document.querySelector('#rulesField [data-dd][data-b=\"repo:acme/web\"]').disabled"),
-                        "off for all: the repos' words greyed, as their switches")
-        for answer in ("none", "ask"):                  # Not reviewed, then Only when you ask
-            page.js(f"(s => {{ s.value = '{answer}'; s.dispatchEvent(new Event('input', {{bubbles: true}})); return true; }})"
-                    "(document.querySelector('#rulesField [data-dd][data-b=\"level\"]'))")
-        self.assertEqual(page.js("$('f_review_level').value"), "comments",
-                         "a review may then leave comments only: Full review is never picked for you")
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            saved = json.load(source)
-        self.assertEqual(saved["rules"], [{"group": "ops", "review_level": "none"}, {"group": "web team", "review_level": "comments"},
-                                          {"repo": "api", "review_level": "comments"}])
-        self.assertEqual({r["repo"]: r.get("auto_review", True) for r in saved["repos"]}, {"acme/api": False, "acme/web": False})
-        self.assertFalse(saved["auto_review"]["on"])
-        self.assertEqual(saved["review_level"], "comments")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_a_right_hand_cell_of_the_grid_shows_its_tooltip_whole_inside_the_window(self):
-        """Bug: a right-hand cell of the effective settings showed its tooltip cut mid-word at the pane's edge (the
-        maintainer, 2026-10-09: "tooltips get cut"). It sits at the end of the page as the "?" tooltips do
-        (ui/tipplace/): under the cell or above it, 8 px inside the window, on top at its corners. Hover and keyboard
-        focus show it, also on a cell Tab scrolls into view; leaving, a scroll or Escape hides it."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(groups={"web team": ["mia"], "ops": ["olga"]}, rules=[
-            {"group": "web team", "review_level": "comments"}, {"group": "ops", "review_level": "none"},
-            {"repo": "api", "review_level": "ask"}]))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 760, "height": 700, "deviceScaleFactor": 1, "mobile": False})
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRule')")
-        self.section(page, "rulesField")
-        page.wait("document.querySelectorAll('#ruleGrid td.c').length > 3")
-        last = "[...document.querySelectorAll('#ruleGrid tr')][1].querySelector('td.c:last-child')"
-        settled = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
-        page.js(f"{last}.scrollIntoView({{block: 'center'}}); {settled}")   # its scroll is over before the hover
-        tip = "(t => [!!t && !t.hidden, t ? t.parentElement === document.body : false])(document.getElementById('ruleGridTip'))"
-        placed = f"""((t, cell) => {{
-            const r = t.getBoundingClientRect(), c = cell.getBoundingClientRect();
-            t.style.pointerEvents = 'auto';               // elementFromPoint skips a box the mouse goes through
-            const top = [[r.left + 10, r.top + 10], [r.right - 10, r.top + 10], [r.left + 10, r.bottom - 10],
-              [r.right - 10, r.bottom - 10]].every(([x, y]) => t.contains(document.elementFromPoint(x, y)));   // inside its round corners
-            t.style.pointerEvents = '';
-            return {{inside: r.left >= 8 && r.top >= 8 && r.right <= innerWidth - 8 && r.bottom <= innerHeight - 8,
-              onTop: top, offCell: r.top >= c.bottom || r.bottom <= c.top, said: cell.textContent.startsWith(t.querySelector('b').textContent),
-              described: cell.getAttribute('aria-describedby')}}; }})(document.getElementById('ruleGridTip'), {last})"""
-        self.assertGreater(page.js(f"{last}.getBoundingClientRect().left + 330"), 760, "a cell whose old tooltip ran past the pane")
-        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
-        self.assertEqual(page.js(tip), [True, True], "hover shows it, at the end of the page")
-        self.assertEqual(page.js(placed), {"inside": True, "onTop": True, "offCell": True, "said": True, "described": "ruleGridTip"})
-        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseout', {{bubbles: true, relatedTarget: document.body}})); 0")
-        self.assertEqual(page.js(f"[{tip}[0], {last}.hasAttribute('aria-describedby')]"), [False, False], "leaving hides it")
-        scroll = "(m => { m.scrollTop += m.scrollTop > 40 ? -40 : 40; })(document.getElementById('cfgMain')); 0"
-        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
-        page.js(scroll)
-        page.wait(f"!{tip}[0]")                            # a scroll hides it
-
-        away = f"""((m, cell) => {{                         // the cell out of the pane's view, above or below it
-            const out = () => {{ const c = cell.getBoundingClientRect(), p = m.getBoundingClientRect(); return c.bottom < p.top || c.top > p.bottom; }};
-            m.scrollTop -= m.getBoundingClientRect().bottom - cell.getBoundingClientRect().top + 10;
-            if (!out()) m.scrollTop += cell.getBoundingClientRect().bottom - m.getBoundingClientRect().top + 10;
-            return out(); }})(document.getElementById('cfgMain'), {last})"""
-        self.assertTrue(page.js(away), "the right-hand cell scrolled out of view")
-        page.js(f"{last}.previousElementSibling.focus({{preventScroll: true}}); {settled}")
-        page.key("Tab", 9)                                # Tab brings the cell into view and focuses it
-        page.wait(f"{tip}[0]")
-        self.assertEqual(page.js(tip), [True, True], "keyboard focus shows it, after the scroll that brought the cell in")
-        self.assertEqual(page.js(placed), {"inside": True, "onTop": True, "offCell": True, "said": True, "described": "ruleGridTip"})
-        self.assertEqual(page.js("document.activeElement.getAttribute('aria-describedby')"), "ruleGridTip")
-        page.js(scroll)
-        page.wait(f"!{tip}[0]")                            # a scroll hides it, the focused cell's too
-        page.js(f"{last}.dispatchEvent(new MouseEvent('mouseover', {{bubbles: true}})); 0")
-        self.assertTrue(page.js(tip)[0])
-        page.key("Escape", 27)
-        self.assertFalse(page.js(tip)[0], "Escape hides it")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_group_members_are_a_list_with_add_and_remove(self):
-        """A group is one line (its name, its members, Edit, ×); Edit opens its members, one row per login with × on
-        it, and the box under them adds by Enter: a paste with commas or spaces adds several, a login already there or
-        nothing is ignored; Delete on a focused row removes it. Save keeps the list of logins; at phone width nothing
-        runs off."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(groups={"web team": ["mia"]}))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.querySelector('#groupRows .gline')")
-        self.section(page, "repos")
-        members = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.dataset.login)"
-        rows = "[...document.querySelectorAll('#groupRows .members li')].map(li => li.textContent)"
-        self.assertEqual(page.js("[document.querySelector('#groupRows .gwho').textContent, document.querySelector('#groupRows .gedit').hidden]"),
-                         ["mia", True], "one line: its members, the list closed")
-        page.click("#groupRows [data-g=edit]")
-        self.assertEqual(page.js("[document.querySelector('#groupRows [data-g=edit]').textContent, document.querySelector('#groupRows .gwho').textContent]"),
-                         ["Done", "1 person"])
-        self.assertEqual(page.js(rows), ["mia×"])
-        self.assertEqual(page.js("document.querySelectorAll('#groupRows [data-g=logins]').length"), 0, "no comma field")
-        add = "document.querySelector('#groupRows [data-g=add]')"
-        page.js(f"{add}.focus()")
-        page.call("Input.insertText", {"text": "james"})
-        page.key("Enter", 13)                             # Enter adds; it does not save
-        self.assertEqual(page.js(members), ["mia", "james"])
-        self.assertEqual([page.js(f"{add}.value"), page.js(f"document.activeElement === {add}")], ["", True])
-        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"))
-        page.call("Input.insertText", {"text": "ana, @bo  cy"})  # a paste: three; "@bo" is bo
-        page.key("Enter", 13)
-        self.assertEqual(page.js(members), ["mia", "james", "ana", "bo", "cy"])
-        page.call("Input.insertText", {"text": "MIA, ana"})       # already there: nothing
-        page.key("Enter", 13)
-        page.key("Enter", 13)                             # empty: nothing
-        self.assertEqual(page.js(members), ["mia", "james", "ana", "bo", "cy"])
-        page.click("#groupRows .members li[data-login=bo] [data-unmember]")
-        self.assertEqual(page.js(members), ["mia", "james", "ana", "cy"])
-        self.assertEqual(page.js("document.activeElement.dataset.login"), "cy", "the focus moves to the next row")
-        page.js("document.querySelector('#groupRows .members li[data-login=james]').focus()")
-        page.key("Delete", 46)
-        self.assertEqual(page.js(members), ["mia", "ana", "cy"])
-        page.js("document.querySelector('#groupRows .members li[data-login=ana]').focus()")
-        page.key("Backspace", 8)
-        self.assertEqual(page.js(members), ["mia", "cy"])
-        named = page.js("(p => [p.author, p.authorName])(allPrs().find(p => p.authorName && p.authorName !== p.author))")
-        page.js(f"{add}.focus()")
-        page.call("Input.insertText", {"text": named[0]})
-        page.key("Enter", 13)
-        self.assertEqual(page.js(f"document.querySelector('#groupRows .members li[data-login=\"{named[0]}\"]').title"), named[1],
-                         "the name on hover")
-        page.click(f'#groupRows .members li[data-login="{named[0]}"] [data-unmember]')
-        page.js(f"{add}.focus()")
-        page.call("Input.insertText", {"text": "ana"})
-        page.key("Enter", 13)
-        self.assertEqual(page.js(members), ["mia", "cy", "ana"])
-        self.assertEqual(page.js("readForm().groups"), {"web team": ["mia", "cy", "ana"]})
-        for width in (390, 320):
-            page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
-            page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
-                    " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-            with self.subTest(width=width):
-                right = page.js("Math.max(...[...document.querySelectorAll('#groupRows .gline *')].map(e => e.getBoundingClientRect().right))")
-                self.assertLessEqual(right, width)
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            self.assertEqual(json.load(source)["groups"], {"web team": ["mia", "cy", "ana"]})
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_group_names_show_whole_in_one_column(self):
-        """The maintainer saw "…-dotnet" as "…-d": the names were 70 px wide. Now they take one column as wide as the
-        longest name (70 px at least, a third of the row at most), set from the names, and it follows a rename as you
-        type; past a third a name ends in an ellipsis, the whole name on hover. The member line and the opened member
-        list start at that column."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c.update(groups={"backend-dotnet": ["mia"], "qa": ["bo"]}))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.querySelector('#groupRows .gline')")
-        self.section(page, "repos")
-        names = "[...document.querySelectorAll('#groupRows .gname')]"
-        whole = f"{names}.map(n => n.scrollWidth <= n.clientWidth)"
-        widths = f"{names}.map(n => Math.round(n.getBoundingClientRect().width))"
-        row = "document.querySelector('#groupRows .gline').clientWidth"
-        self.assertEqual(page.js(whole), [True, True], "a 14-letter name shows whole")
-        first, second = page.js(widths)
-        self.assertEqual(first, second, "the longest name sets the column for all")
-        self.assertGreater(first, 70)
-        page.click("#groupRows .gline:nth-child(2) [data-g=edit]")
-        start = "(r => Math.round(r.querySelector('{}').getBoundingClientRect().left - r.getBoundingClientRect().left))"
-        self.assertEqual(page.js(f"[...document.querySelectorAll('#groupRows .gline')].map({start.format('.gwho')})"),
-                         [first + 12] * 2, "the member lines start at the column (2 px padding, 10 px gap)")
-        self.assertEqual(page.js(f"{start.format('.members')}(document.querySelector('#groupRows .gline:nth-child(2)'))"),
-                         first + 12, "and the opened member list")
-        rename = "document.querySelector('#groupRows .gline:nth-child(2) .gname')"
-        page.js(f"{rename}.focus(); {rename}.select()")
-        page.call("Input.insertText", {"text": "qa-and-release-team"})
-        wider = page.js(widths)
-        self.assertGreater(wider[0], first, "a long rename widens it as you type")
-        self.assertEqual(wider[0], wider[1])
-        self.assertEqual(page.js(whole), [True, True])
-        long = "everyone-who-reviews-the-mobile-apps-each-week"
-        page.js(f"{rename}.select()")
-        page.call("Input.insertText", {"text": long})
-        page.js(f"{rename}.blur()")
-        third = page.js(f"{row} / 3")
-        self.assertLessEqual(page.js(widths)[1], third + 1, "a third of the row at most")
-        self.assertEqual(page.js(whole), [True, False])
-        self.assertEqual(page.js(f"getComputedStyle({rename}).textOverflow"), "ellipsis")
-        hover = "(n => { n.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); return n.title; })"
-        self.assertEqual(page.js(f"{hover}({rename})"), long, "the whole name on hover")
-        self.assertEqual(page.js(f"{hover}(document.querySelector('#groupRows .gname'))"), "", "a whole one has none")
-        drop = "document.querySelector('#groupRows .gline:nth-child(2) [data-drop]')"
-        self.assertEqual(page.js(f"[{drop}.textContent, {drop}.classList.contains('danger')]"), ["Remove", True],
-                         "a red Remove, never an × that reads as closing Edit")
-        page.click("#groupRows .gline:nth-child(2) [data-drop]")
-        self.assertEqual(page.js(widths), [first], "a removed group's name no longer sets it")
-        self.assertEqual(page.errors(), [])
-
-    def test_a_rules_words_open_our_own_list_as_wide_as_its_widest_choice(self):
-        """The maintainer: "how about we create a plugin or component whatever for the dropdown ... this way we have more
-        control and don't rely on macos": the app's WebKit drew the author's datalist as wide as its field ("bayv",
-        "Dani"). Now a rule's words and a group's "+ add a GitHub login" open one list of ours (ui/dropdown/): as wide as
-        its widest choice, never past the window, under its word or above it where there is no room, about 10 rows
-        before it scrolls; ↑ ↓ Enter Esc, typing narrows it, Tab goes on; a listbox for a screen reader, the field keeping
-        the focus. No select and no datalist is left in Rules. On a phone a rule's settings wrap inside its row, and a
-        name wider than the row scrolls inside its word (the typed word used to follow its text past the row); a rule's
-        problem goes on a line under its sentence."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        name, long = "backend-release-owners", "everyone-who-reviews-the-mobile-apps-each-week"   # a group's, as a login's
-        box.edit_config(lambda c: c.update(groups={name: ["mia"], long: ["bo"]},
-                                           rules=[{"author": "mia", "review_level": "comments"}]))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.querySelector('#ruleRows .ruleline [data-q=who]')")
-        self.section(page, "repos")
-        self.assertEqual(page.js("document.querySelectorAll('#rulesField select, #rulesField datalist, #rulesField [list]').length"),
-                         0, "no list of the system's is left in Rules")
-        who = "document.querySelector('#ruleRows .ruleline [data-q=who]')"
-        level = "document.querySelector('#ruleRows .ruleline [data-q=review_level]')"
-        shown, lit, opened, rect, laid = self.DD_SHOWN, self.DD_LIT, self.DD_OPENED, self.DD_RECT, self.DD_LAID
-        settings = "document.getElementById('settings').classList.contains('open')"
-
-        page.js(f"{who}.scrollIntoView({{block: 'center'}}); new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # room under it: the list opens under its word; its scroll event has passed
-        page.js(f"(el => {{ el.focus(); el.select(); }})({who}); 0")
-        self.assertFalse(page.js(opened), "the focus alone opens nothing")
-        page.call("Input.insertText", {"text": "e"})        # typed: the list under it, narrowed to what the field holds
-        names = page.js(shown)
-        self.assertIn(name, names)
-        self.assertIn(long, names)
-        self.assertTrue(all("e" in n.lower() for n in names), names)
-        self.assertEqual(page.js(f"[document.getElementById('ddList').getAttribute('role'), {who}.getAttribute('aria-expanded'),"
-                                 f" {who}.getAttribute('aria-controls'), document.activeElement === {who}]"),
-                         ["listbox", "true", "ddList", True], "a listbox; the field keeps the focus")
-        self.assertIsNone(page.js(lit), "nothing lit until ↓: Enter stays the field's own")
-        listed = page.js(f"{rect}(document.getElementById('ddList'))")
-        self.assertGreaterEqual(listed[4] + 1, page.js(f"{laid}({json.dumps(long)})") + 16, "the widest name shows whole")
-        word = page.js(f"{rect}({who}.closest('.wp'))")
-        self.assertLess(word[4], page.js(f"{laid}({json.dumps(name)})"), "the word keeps its own width")
-        self.assertGreaterEqual(listed[1], word[3], "under its word")
-        self.assertEqual(listed[0], word[0])
-        page.call("Input.insertText", {"text": "very"})     # "every…": one left
-        self.assertEqual(page.js(shown), [long])
-        page.key("ArrowDown", 40)
-        self.assertEqual(page.js(lit), long)
-        self.assertEqual(page.js(f"{who}.getAttribute('aria-activedescendant')"), page.js("document.querySelector('#ddList .at').id"))
-        page.key("Enter", 13)
-        self.assertEqual(page.js(f"[{who}.value, {opened}, {settings}]"), [long, False, True],
-                         "Enter picks it, and neither saves nor closes Settings")
-        page.key("Tab", 9)
-        self.assertTrue(page.js(f"document.activeElement === {level}"), "Tab reaches the next word")
-        page.js("new Promise(done => { let timer; const quiet = () => { clearTimeout(timer); timer = setTimeout(() => { seen.disconnect(); done(0); }, 400); };"
-                " const seen = new MutationObserver(quiet); seen.observe(document.getElementById('ruleRows'), {childList: true, subtree: true,"
-                " attributes: true}); quiet(); })")       # the pick's save drew the rules again: a list opened before that closes with it
-
-        page.click("#ruleRows .ruleline [data-q=review_level]")
-        labels, choices = page.js(f"[{shown}, dropdown.choices({level}).map(c => c.label)]")
-        self.assertEqual(labels, choices, "a click opens the word's list, every choice in it")
-        self.assertEqual(page.js(lit), page.js(f"dropdown.chosen({level}).label"), "the one in force lit")
-        self.assertEqual(page.js(f"[{level}.getAttribute('role'), {level}.getAttribute('aria-expanded')]"), ["combobox", "true"])
-        page.key("ArrowDown", 40)
-        self.assertEqual(page.js(lit), labels[(labels.index(page.js(f"dropdown.chosen({level}).label")) + 1) % len(labels)])
-        page.key("Escape", 27)
-        self.assertEqual(page.js(f"[{opened}, {settings}, {level}.value]"), [False, True, "comments"],
-                         "Esc closes the list, not Settings, and picks nothing")
-        page.key("ArrowDown", 40)                            # the keyboard opens it too
-        self.assertTrue(page.js(opened))
-        for letter, code in (("n", 78), ("o", 79), ("t", 84)):   # typing narrows it, the first match lit
-            page.key(letter, code)
-        self.assertEqual(page.js(shown), [label for label in labels if "not" in label.lower()])
-        page.key("Enter", 13)
-        self.assertEqual(page.js(f"[{level}.value, {opened}, document.activeElement === {level}]"), ["none", False, True])
-        self.assertEqual(page.js(f"{level}.textContent"), page.js(f"(c => c.word || c.label)(dropdown.chosen({level}))"),
-                         "the word shows the pick")
-        second = page.js(f"dropdown.choices({level})[1].value")
-        page.click("#ruleRows .ruleline [data-q=review_level]")
-        page.js("document.querySelectorAll('#ddList [role=option]')[1].click(); 0")   # a press on a row picks it
-        self.assertEqual(page.js(f"[{level}.value, {opened}]"), [second, False])
-        page.js(f"{level}.focus(); 0")
-        for key, code in (("Enter", 13), (" ", 32)):      # a closed word: the key opens it once, its click never shuts it
-            page.key(key, code)
-            self.assertTrue(page.js(opened), key)
-            page.key("Escape", 27)
-        every = ("[...document.querySelectorAll('#rulesField [data-dd]:not(:disabled)')].map(w => { w.click();"
-                 " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent); dropOpen.close();"
-                 " return [w.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(w).map(c => c.label))]; })")
-        words = page.js(every)
-        self.assertGreaterEqual(len(words), 10, "the rule's repo, answer and switches, and the built-in rules' words")
-        self.assertEqual([word for word in words if not word[1]], [], "every word opens its list, every choice in it")
-
-        page.click("#groupRows .gline [data-g=edit]")      # a group's "+ add a GitHub login": the same list
-        add = "document.querySelector('#groupRows .gline [data-g=add]')"
-        page.js(f"{add}.focus(); 0")
-        page.key("ArrowDown", 40)
-        picked = page.js(lit)
-        self.assertIsNotNone(picked, "↓ opens the logins on the page, the first lit")
-        page.key("Enter", 13)
-        self.assertIn(picked, page.js("[...document.querySelectorAll('#groupRows .gline .members li')].map(li => li.dataset.login)"),
-                      "a pick adds the login")
-        self.assertEqual(page.js(f"[{add}.value, {opened}, {settings}]"), ["", False, True])
-
-        logins = json.dumps([f"login-{i}" for i in range(30)])   # more than 10: it scrolls
-        page.js(f"dropdown.list('ruleAuthors', {logins}); {who}.focus(); dropOpen.show({who}, 'login', -1); 0")
-        self.assertEqual(page.js("(l => [l.scrollHeight > l.clientHeight, Math.round(l.clientHeight"
-                                 " / l.querySelector('[role=option]').offsetHeight)])(document.getElementById('ddList'))"), [True, 10])
-        page.js("dropOpen.close(); 0")
-        low = ("(() => { const b = document.createElement('button'); b.id = 'lowWord'; b.setAttribute('aria-label', 'Low');"
-               " b.dataset.dd = ''; b.dataset.choices = JSON.stringify(['one', 'two', 'three'].map(v => ({value: v, label: v})));"
-               " b.value = 'one'; b.style.cssText = 'position: fixed; left: 40px; bottom: 4px'; document.body.append(b);"
-               " dropOpen.show(b); return true; })()")
-        page.js(low)                                         # no room under its word: it opens upward
-        self.assertLessEqual(page.js(f"{rect}(document.getElementById('ddList'))")[3], page.js(f"{rect}($('lowWord'))")[1])
-        page.js("dropOpen.close(); $('lowWord').remove(); 0")
-
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 320, "height": 900, "deviceScaleFactor": 1, "mobile": False})
-        page.js("new Promise(done => { const wait = () => innerWidth === 320"
-                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-        inside = ("[...document.querySelectorAll('.rulesf .rr-row')].every(row => [...row.querySelectorAll('.rr-s *')]"
-                  ".every(e => e.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1))")
-        self.assertTrue(page.js(inside), "on a phone, every rule's settings wrap inside its row")
-        self.assertEqual(page.js(f"[{who}.value, {who}.scrollWidth > {who}.clientWidth]"), [long, True],
-                         "a name wider than the row keeps whole and scrolls inside its word")
-        page.js(f"dropdown.list('ruleAuthors', [{json.dumps(long)}]); {who}.focus(); dropOpen.show({who}, '', -1); 0")
-        listed = page.js(f"{rect}(document.getElementById('ddList'))")
-        self.assertGreaterEqual(listed[0], 8, "the window caps it")
-        self.assertLessEqual(listed[2], 312)
-        self.assertTrue(page.js("(o => o.scrollWidth <= o.clientWidth)(document.querySelector('#ddList [role=option]'))"),
-                        "a name wider than a phone wraps, never cut")
-        page.js(f"dropOpen.close(); (el => {{ el.focus(); el.select(); }})({who}); 0")
-        page.call("Input.insertText", {"text": "b@d"})
-        self.assertEqual(page.js(f"(row => [!row.querySelector(':scope > .err').hidden, row.querySelector(':scope > .err')"
-                                 f".getBoundingClientRect().top >= row.querySelector('.rr-s').getBoundingClientRect().bottom,"
-                                 f" {who}.clientWidth > 0])({who}.closest('.ruleline'))"), [True, True, True],
-                         "a rule's problem goes on a line under it, the sentence keeps its width")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_check_as_you_type_says_what_save_says(self):
-        """The page checks as you type with its own few lines, Save with the server's; both read the same rules, and
-        the same value must get the same answer. Each value goes into its field, then the form goes to the server as
-        Save sends it (check only): a wrong one breaks its rule on both sides, one at its edge passes both, and the
-        near ones (300.5, 3e2, -0, " 7:05 ", https://) get one answer."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
-        rules = page.js("cfgRules")
-        lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
-        self.assertEqual(lists, sorted(["review_level", "auto_merge.method", "auto_review.when_busy"] + [
-            f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
-                                                              "description", "conflict", "checks", "channel",
-                                                              "planning", "building")
-            for field in ("model", "effort")]))
-        rules = {key: rule for key, rule in rules.items() if key not in lists}
-        both = """(async values => {
-            drawConfig(cfgLoaded, {});
-            Object.entries(values).forEach(([key, value]) => {
-              const f = document.querySelector(`#cfgForm [data-key="${key}"]`);
-              if (f.classList.contains('timefield')) f.dataset.value = value; else f.value = value;   // a time field: its seconds
-              f.dispatchEvent(new Event('input', {bubbles: true}));
-            });
-            const typing = {};
-            document.querySelectorAll('#cfgForm [aria-invalid="true"]').forEach(n => { const f = n.closest('[data-key]');
-              typing[f.dataset.key] = document.getElementById('e_' + f.id).textContent; });
-            return [typing, (await post('/api/config', {config: readForm(), check: true})).errors];
-          })(VALUES)"""
-        wrong = {"github_host": "git hub", "me": "", "label": "a label", "check_interval": "29",
-                 "errors.still_failing_minutes": "-1", "jira_site": "acme.atlassian.net", "auto_review.max_lines": "-1",
-                 "auto_review.max_per_day": "2.5", "working_hours.from": "24:00", "working_hours.to": "7pm",
-                 "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
-                 "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
-                 "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "9",
-                 "auto_review.at_once.mine": "0", "merged_keep": "59", "tickets.at_once": "5"}
-        self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
-        edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
-                "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
-                "working_hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
-                "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
-                "auto_review.quiet_minutes": "0", "after_hours_interval": "60", "auto_review.max_wait": "60",
-                "merged_keep": "60", "tickets.at_once": "4"}
-        off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0",
-               "auto_review.max_wait": "0", "merged_keep": "0"}
-        near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
-                "auto_review.max_lines": "1.0", "auto_review.max_per_day": "-1", "working_hours.from": " 7:05 ",
-                "working_hours.to": "07:5", "auto_review.session_minutes": "0.9", "auto_review.stay_open_minutes": "1e1",
-                "github_host": "ghe.acme.io:8443", "jira_site": "https://"}
-        for name, values, wanted in (("wrong", wrong, {key: rule["rule"] for key, rule in rules.items()}), ("edge", edge, {}),
-                                     ("off", off, {}), ("near", near, {key: rules[key]["rule"] for key in (
-                                         "check_interval", "auto_review.max_per_day", "working_hours.to",
-                                         "auto_review.session_minutes", "jira_site")})):
-            typing, saving = page.js(both.replace("VALUES", json.dumps(values)))
-            self.assertEqual(typing, saving, f"{name}: as you type and on Save")
-            self.assertEqual(typing, wanted, name)
-        page.js("closeSettings()")
-        self.assertEqual(page.errors(), [])
-
-    def test_model_per_review_a_row_per_kind_a_hand_written_value_red_on_its_row_and_no_trial_line(self):
-        """Settings → Reviews, Model per review: a row per kind, its model and effort lists with the value in force
-        (Default, Claude Code's own, for every kind; no row has a trial line); a value config.json has by hand that is
-        none of the choices shows, red under its own row only, and Save refuses it; a choice fixes it and Save keeps
-        every kind's two values. Each Default choice says what it is: Claude Code's effort from its settings.json, its
-        model from a session that ran on it (bin/reviews/claudedefaults.py); the effort's, what the row's model gets
-        (its own modelSettings entry), as the model list changes."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: c["auto_review"].update(model="", effort="", models={"conflict": {"model": "gpt"}}))
-        claude = os.path.join(box.home, ".claude")
-        os.makedirs(os.path.join(claude, "projects", "-code"), exist_ok=True)
-        with open(os.path.join(claude, "settings.json"), "w") as out:   # the sandbox's own Claude Code
-            json.dump({"effortLevel": "high", "modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}}, out)
-        for session, model, ran_on in (("s1", "default", "claude-opus-5-5"), ("s2", "sonnet", "claude-sonnet-5-5")):
-            with open(os.path.join(claude, "projects", "-code", session + ".jsonl"), "w") as out:
-                out.write(json.dumps({"type": "assistant", "message": {"model": ran_on}}) + "\n")
-            with open(os.path.join(box.state, "sessions.log"), "a") as out:
-                out.write(json.dumps({"at": prwatch.clock().strftime(prwatch.STAMP), "event": "start",
-                                      "tmux": "pr-watch-" + session, "session": session, "model": model}) + "\n")
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_models_full_model')")
-        rows = page.js("[...document.querySelectorAll('#modelField .mrow')].map(r => [r.querySelector('.name').textContent,"
-                       " ...[...r.querySelectorAll('[data-dd]')].map(s => s.value)])")
-        self.assertEqual(rows, [["Full review of others' PRs", "default", "default"], ["Recheck of others' PRs", "default", "default"],
-                                ["Your first private review", "default", "default"], ["Your private recheck", "default", "default"],
-                                ["Description-only pass", "default", "default"], ["Conflict pass", "gpt", "default"],
-                                ["Failing-check pass", "default", "default"], ["Answering your session", "default", "default"],
-                                ["Planning a ticket", "default", "default"], ["Building a ticket", "default", "default"]])
-        self.assertEqual(page.js("$('f_auto_review_models_full_model').textContent"), "Default (recommended)",
-                         "the box says the name only, as /model does")
-        self.assertEqual(page.js("document.querySelectorAll('#modelField .mtrial').length"), 0, "no row says trial")
-        self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
-                         ["default=Default (recommended)", "opus=Opus", "fable=Fable", "sonnet=Sonnet", "haiku=Haiku"])
-        page.js("location.hash = '#settings/auto_review.models.full.model'; 0")   # its section, Reviews, shows
-        page.wait("document.activeElement.id === 'f_auto_review_models_full_model'")
-        page.js("$('f_auto_review_models_full_model').click(); 0")
-        self.assertEqual(page.js("[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"),
-                         ["Default (recommended) · Opus 5.5 · Best for everyday, complex tasks",
-                          "Opus · Opus 5.5 · Best for everyday, complex tasks",
-                          "Fable · Fable 5.1 · Most capable for your hardest and longest-running tasks",
-                          "Sonnet · Sonnet 5.5 · Efficient for routine tasks", "Haiku · Haiku 5.5 · Fastest for quick answers"],
-                         "the open list adds each model's version and line (a session's, the cache's, else the table's)")
-        page.key("Escape", 27)                            # closes the list, not Settings
-        page.wait("!document.getElementById('ddList')")
-        for word in ("haiku", "fable"):
-            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
-            page.call("Input.insertText", {"text": word})
-            self.assertTrue(page.js("document.getElementById('modelField').getClientRects().length > 0"),
-                            f"Settings' search for {word} finds Model per review")
-        page.key("Escape", 27)
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        efforts = "dropdown.choices($('f_auto_review_models_KIND_effort')).map(o => o.label)"
-        self.assertEqual(page.js(efforts.replace("KIND", "full")),
-                         ["Default (Extra high)", "Low", "Medium", "High", "Extra high", "Max"],
-                         "Opus, Claude Code's own model here: its own modelSettings entry, not the top effortLevel")
-        pick = ("(() => { const f = document.getElementById('f_auto_review_models_mine_recheck_model'); f.value = 'MODEL';"
-                " ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); })()")
-        page.js(pick.replace("MODEL", "sonnet"))
-        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)",
-                         "Sonnet 5.5 has no entry of its own")
-        page.js(pick.replace("MODEL", "opus"))
-        self.assertEqual([page.js(efforts.replace("KIND", "mine_recheck"))[0],
-                          page.js("$('f_auto_review_models_mine_recheck_effort').textContent")],
-                         ["Default (Extra high)"] * 2, "the list and its box follow the row's model")
-        page.js(pick.replace("MODEL", "sonnet"))
-        self.assertEqual(page.js(efforts.replace("KIND", "mine_recheck"))[0], "Default (High)", "and back")
-        self.assertEqual(page.js("dropdown.choices($('f_review_level'))[0].label"), "Default (Comments only)",
-                         "a list of the sheet's own says its default too")
-        self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
-                                 " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),
-                         [["Conflict pass · model"], "default, opus, fable, sonnet or haiku"], "only the list at fault")
-        page.js("(() => { const f = document.getElementById('f_auto_review_models_conflict_effort'); f.value = 'low';"
-                " f.dispatchEvent(new Event('input', {bubbles: true})); })()")
-        self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm .field.bad')].length"), 1,
-                         "a change of the other list leaves the wrong one red")
-        self.assertEqual(page.js("(async () => (await post('/api/config', {config: readForm(), check: true})).errors)()"),
-                         {"auto_review.models.conflict.model": "default, opus, fable, sonnet or haiku"})
-        page.js("(() => { for (const [id, v] of [['f_auto_review_models_conflict_model', 'sonnet'], ['f_auto_review_models_mine_recheck_model', 'opus']]) {"
-                " const f = document.getElementById(id); f.value = v; ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); } })()")
-        self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden,"
-                                 " document.getElementById('cfgCount').textContent]"), [0, False, "3 changes · Reviews"])
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        models = json.loads(open(box.config).read())["auto_review"]["models"]
-        self.assertEqual((models["conflict"], models["mine_recheck"], models["full"]),
-                         ({"model": "sonnet", "effort": "low"}, {"model": "opus", "effort": "default"},
-                          {"model": "default", "effort": "default"}))
-        back = json.loads(open(box.config).read())       # Undo last save names a Default as its row says it
-        back["auto_review"]["models"]["conflict"]["effort"] = "default"
-        with open(box.config + ".bak", "w") as out:
-            json.dump(back, out)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn !== '' && !$('cfgUndo').disabled")
-        page.click("#cfgUndo")
-        rows = self.dialog(page, "Undo the last save?")[0]
-        effort = [row for row in rows if row.endswith(" auto_review.models.conflict.effort")]
-        self.assertEqual(len(effort), 1, rows)
-        self.assertTrue(effort[0].endswith("Conflict pass · effort: Low → Default (High) auto_review.models.conflict.effort"),
-                        "the row is on Sonnet: not Claude Code's own model's Extra high")
-        page.click("#dlgB0")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_repos_one_line_each(self):
-        """Settings → Repos: a line per repo, its short name and the whole owner/name, its switch with its label
-        lined up down the list; ⋯ opens its short name, host, local folder and Stop watching in place (Escape
-        closes them before the sheet). Stop watching greys the line with Undo, and Save takes the repo out. Adding
-        searches your repos, or takes an owner/name as typed. At phone width nothing runs off the side."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: (c["repos"][1].update(repo="acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off"),
-                                   c["repos"][0].update(auto_rebase={"check": "make test", "on": False})))   # an earlier version's
-        os.makedirs(os.path.join(box.home, "code", "api", ".git"))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('repoRows')")
-        self.section(page, "repos")
-        lines = page.js("[...document.querySelectorAll('#repoRows .rline')].map(l => [l.querySelector('.rname').textContent,"
-                        " l.querySelector('.rfull').textContent, l.querySelector('.rfull').scrollWidth <= l.querySelector('.rfull').clientWidth,"
-                        " [...l.querySelectorAll('.rsw label')].map(s => s.textContent.trim()),"
-                        " Math.round(l.querySelector('[data-r=auto_review]').getBoundingClientRect().x)])")
-        self.assertEqual([line[:4] for line in lines],
-                         [["api", "acme/api", True, ["Auto review"]],
-                          ["web", "acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", True, ["Auto review"]]],
-                         "Auto-rebase has one switch, in Reviews and next to My PRs: none per repo")
-        self.assertEqual(len({line[4] for line in lines}), 1, "the switches line up")
-        self.assertEqual(page.js("document.getElementById('repoCount').textContent"), "2 watched")
-
-        more = "document.querySelector('#repoRows .rmore')"
-        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.querySelector('#repoRows .rdetails').offsetHeight]"),
-                         ["false", 0])
-        page.js(f"{more}.focus()")
-        page.key("Enter", 13)                             # ⋯ opens the details; they follow it in Tab order
-        details = page.js("[...document.querySelector('#repoRows .rdetails').querySelectorAll('label, button')].map(e => e.textContent)")
-        self.assertEqual(details, ["Short name", "Host", "Local folder", "Auto-rebase check", "Stop watching api"])
-        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.querySelector('#repoRows .rdetails').offsetHeight > 0]"),
-                         ["true", True])
-        page.key("Tab", 9)
-        self.assertEqual(page.js("document.activeElement.dataset.r"), "name")
-        page.key("Escape", 27)                            # the details close first, the sheet stays
-        self.assertEqual(page.js(f"[{more}.getAttribute('aria-expanded'), document.activeElement === {more},"
-                                 " document.getElementById('settings').classList.contains('open')]"), ["false", True, True])
-
-        page.click("#repoRows .rmore")                    # edited in the details: the line says it at once
-        page.js("document.querySelector('#repoRows [data-r=name]').focus(); document.querySelector('#repoRows [data-r=name]').select()")
-        page.call("Input.insertText", {"text": "core"})
-        page.js("document.querySelector('#repoRows [data-r=folder]').focus()")
-        page.call("Input.insertText", {"text": "~/code/api"})
-        self.assertEqual(page.js("(l => [l.querySelector('.rname').textContent, l.querySelector('.rtag').hidden])"
-                                 "(document.querySelector('#repoRows .rline'))"), ["core", False])
-
-        second = "document.querySelectorAll('#repoRows .rline')[1]"
-        page.js(f"{second}.querySelector('.rmore').click(); {second}.querySelector('.rstop').click()")
-        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('.rundo').hidden,"
-                                 f" document.activeElement === {second}.querySelector('.rundo'), document.getElementById('repoCount').textContent]"),
-                         [True, False, True, "1 watched"])
-        page.js(f"{second}.querySelector('.rundo').click()")   # Undo: back as it was
-        self.assertEqual(page.js(f"[{second}.classList.contains('gone'), {second}.querySelector('[data-r=auto_review]').disabled]"), [False, False])
-
-        page.js("document.getElementById('addRepoName').focus()")   # typed by hand: a bad one says so, a good one is added
-        page.call("Input.insertText", {"text": "nope"})
-        page.click("#addRepo")
-        self.assertEqual(page.js("document.getElementById('addRepoErr').textContent"), "owner/name, e.g. acme/api")
-        page.js("document.getElementById('addRepoName').value = ''")
-        page.call("Input.insertText", {"text": "acme/api"})
-        page.key("Enter", 13)
-        self.assertEqual(page.js("document.getElementById('addRepoErr').textContent"), "acme/api is watched already")
-        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"), "Enter there adds, never saves")
-        page.js(f"{second}.querySelector('.rstop').click()")   # web out, then back from the search of your repos
-        page.js("document.getElementById('addRepoName').value = ''")
-        page.call("Input.insertText", {"text": "cut-off"})
-        self.assertEqual(page.js("document.getElementById('repoChoices').hidden"), False)
-        page.js("document.getElementById('addRepoName').value = ''")
-        page.call("Input.insertText", {"text": "acme/"})
-        choices = page.wait("(b => b.hidden || b.querySelector('.meta') && /Loading/.test(b.textContent) ? null"
-                            " : [...b.querySelectorAll('[data-add]')].map(x => x.textContent))(document.getElementById('repoChoices'))")
-        self.assertIn("acme/web", choices)
-        self.assertNotIn("acme/api", choices, "one watched is not offered")
-        page.click('#repoChoices [data-add="acme/web"]')
-        added = page.js("(l => [l.querySelector('.rname').textContent, !!l.querySelector('[data-r=blocker]'),"
-                        " l.querySelector('[data-r=auto_review]').checked])(document.querySelector('#repoRows .rline:last-child'))")
-        self.assertEqual(added, ["web", False, True])
-        self.assertEqual(page.js("document.getElementById('repoChoices').offsetHeight"), 0)
-
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
-        page.click("#repoRows .rmore")
-        self.assertTrue(page.js("(m => m.scrollWidth <= m.clientWidth)(document.getElementById('settings'))"
-                                " && document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "no sideways scroll")
-        self.assertTrue(page.js("(l => l.querySelector('.rsw').getBoundingClientRect().top >= l.querySelector('.rid').getBoundingClientRect().bottom - 1)"
-                                "(document.querySelector('#repoRows .rline'))"), "the switches wrap under the names")
-        page.call("Emulation.clearDeviceMetricsOverride", {})
-
-        page.js("$('cfgCheck').click(); 0")               # Check draws the form again: the stopped repo stays, with Undo
-        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
-        self.assertEqual(page.js("[...document.querySelectorAll('#repoRows .rline.gone')].map(l => [l.dataset.repo, l.querySelector('.rundo').hidden])"),
-                         [["acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", False]])
-        page.click("#cfgSave")                            # the long-named repo stopped, web added, api renamed
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            saved = json.load(source)["repos"]
-        self.assertEqual([(r["repo"], r["name"], r.get("folder"), r.get("auto_rebase")) for r in saved],
-                         [("acme/api", "core", "~/code/api", {"check": "make test"}), ("acme/web", "web", None, None)],
-                         "an old Auto-rebase switch per repo is dropped on Save, its check kept")
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_open_with_what_is_already_wrong_marked(self):
-        """A value config.json already has wrong (by hand, or from an older version) is red when Settings opens, with
-        what Save would say under it: the Errors panel's Config line sends you there. Save still waits for a change,
-        and the line on top for a Save. The server's "add at least one repo" goes once a repo is typed in."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.edit_config(lambda c: (c.update(update_check_interval=30), c["repos"][0].update(folder="/nonexistent/api")))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        red = ("[...document.querySelectorAll('#cfgForm .field.bad, #cfgForm .rline.bad')]"
-               ".map(b => b.querySelector(':scope > .err:not([hidden])').textContent)")
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
-        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder", "at least 5 min, or Off"])
-        self.assertEqual(page.js("['cfgSave', 'cfgProblems'].map(id => document.getElementById(id).hidden)"), [True, True])
-        self.type_in(page, "f_title", "Mine")
-        page.click("#cfgDiscard")                         # Discard: back to what opened, the server's marks too
-        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder", "at least 5 min, or Off"])
-        self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav .dot.bad')].map(d => d.closest('[data-sec]').dataset.sec)"), ["repos", "updates"])
-        self.type_in(page, "f_update_check_interval_n", "60")
-        self.assertEqual(page.js(red), ["local folder: /nonexistent/api is not a git folder"], "fixed: no longer red")
-        self.assertFalse(page.js("document.getElementById('cfgSave').hidden"))
-        line = "(l => l.hidden ? '' : l.textContent)(document.getElementById('cfgProblems'))"
-        self.assertTrue(page.js("!!document.querySelector('#repoRows .rline.bad .rdetails:not([hidden]) [data-r=folder].bad')"),
-                        "a problem in the details: they are open, the field marked")
-        page.js("document.querySelectorAll('#repoRows .rstop').forEach(b => b.click())")   # no repo left: the server's "add at least one repo"
-        page.click("#cfgSave")
-        page.wait(line)
-        self.assertEqual([page.js(line), page.js(red)], ["Not saved: 1 field needs fixing: Repos", ["add at least one repo"]])
-        self.assertEqual(page.js("document.activeElement.id"), "addRepoName", "the cursor goes where a repo is added")
-        page.call("Input.insertText", {"text": "acme/api"})
-        self.assertEqual(page.js(line), "Not saved: 1 field needs fixing: Repos", "typed, not added yet")
-        page.key("Enter", 13)
-        self.assertEqual([page.js(line), page.js(red)], ["", []], "a repo in the list: fixed")
-        self.assertEqual(page.errors(), [])
 
     def test_a_card_has_a_pill_per_failing_check_red_when_required_amber_when_not(self):
         """One pill per failing check, named as on GitHub, its link the check's Details; red when GitHub requires it,
@@ -5392,251 +3590,11 @@ class Pages(unittest.TestCase):
                          "Author must fix: changes requested by anna")
         self.assertEqual(page.errors(), [])
 
-    def test_settings_shows_each_reference_repos_last_fetch_and_fetches_now(self):
-        box = Sandbox()                                   # its own server, with two reference repos
-        self.addCleanup(box.close)
-        arch = box.reference_repo("architecture", {"docs/adr/0001-use-events.md": "Status: proposed\n"})
-        platform = box.reference_repo("platform", {"schemas/account.json": "{}\n"})
-        box.edit_config(lambda c: c.update(reference_repos=[arch, platform]))
-        five_ago = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        box.run(["/usr/bin/python3", "bin/refs.py", "sync"], env={"PR_WATCH_NOW": five_ago})
-        first, kept = (box.git(folder, "rev-parse", "--short=7", "origin/main") for folder in (arch, platform))
-        newer = box.push_to("architecture", {"docs/adr/0001-use-events.md": "Status: accepted\n"})[:7]
-        os.rename(os.path.join(box.home, "remotes", "platform.git"), os.path.join(box.home, "remotes", "moved.git"))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        lines = "[...document.querySelectorAll('#refState > div')].map(line => line.textContent)"
-        page.wait(f"{lines}.length === 2")
-        self.assertEqual(page.js("(f => [f.closest('.cfgsec').dataset.sec, f.previousElementSibling.id, f.nextElementSibling.id,"
-                                 " !!f.querySelector('#refState #refFetch')])(document.getElementById('f_reference_repos').closest('.field'))"),
-                         ["repos", "repoField", "rulesField", True], "in Repos & rules, under the watched repos")
-        shown = page.js(lines)                            # 5 min, or 6 once the page takes over 30 s to get there
-        self.assertRegex(shown[0], rf"^architecture fetched [56] min ago · main at {first}$")
-        self.assertRegex(shown[1], rf"^platform fetched [56] min ago · main at {kept}$")
-        self.assertEqual(page.js("document.getElementById('refFetch').textContent"), "Fetch now")
-        page.click("#refFetch")
-        toast = page.wait("document.querySelector('#toast.show.bad') && document.getElementById('toastText').textContent")
-        self.assertRegex(toast, r"^platform: fetch failed: .*does not appear to be a git repository")
-        after = page.wait(f"!document.getElementById('refFetch').disabled && {lines}")
-        self.assertEqual(after[0], f"architecture fetched just now · main at {newer}")
-        self.assertRegex(after[1], rf"^platform fetch failed: .* · reading main at {kept}, fetched [56] min ago$")
-        red = page.js("(e => { e.style.color = 'var(--red)'; document.body.append(e); const c = getComputedStyle(e).color;"
-                      " e.remove(); return c; })(document.createElement('i'))")
-        self.assertEqual(page.js("getComputedStyle(document.querySelector('#refState .bad')).color"), red)
-        self.assertEqual(json.loads(box.state_file("refs.json"))[arch]["sha"][:7], newer)
-        self.assertEqual(page.errors(), [])
-
-    def test_uninstall_from_settings_and_the_apps_menu(self):
-        """Item: Uninstall in Settings' sidebar and the app's menu (#uninstall): one dialog with Keep my settings,
-        ticked (no holds to release any more); the result says whether anything still runs; in the app
-        the page tells it (the login item goes, then Quit moves it to the Trash); the page reads nothing more."""
-        fake = ("window.sent = []; window.told = []; window.webkit = {messageHandlers: {app: {postMessage: m => told.push(m)}}};"
-                " post = async (path, body) => { sent.push(body); return {ok: true, lines: ['Removed the LaunchAgent.', 'Nothing of PR Watch is running any more.'], left: [], nothingLeft: true}; }; 0")
-        page = self.page()
-        page.click("#gearBtn")
-        self.assertEqual(page.js("[$('cfgOut').hidden, $('cfgUninstall').textContent]"), [False, "Uninstall"])
-        page.js(fake)
-        page.click("#cfgUninstall")
-        rows, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
-        self.assertEqual((rows, buttons, focus), ([
-            "The watcher, the review sessions and the dashboard stop.",
-            "The watcher, the skill links, the session hook and the login item are removed.",
-            "The app moves to the Trash and quits.",
-            "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
-            "Your ticket notes and review records stay."], ["Cancel", "Uninstall"], "Cancel"))
-        self.assertEqual(page.js("[!!$('dlgRelease'), $('dlgKeep').checked]"), [False, True])
-        page.click("#dlgB0")                              # Cancel: nothing runs
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[sent, told, uninstalling]"), [[], [], False])
-        page.js("history.replaceState(null, '', location.pathname + location.search + '#uninstall');"
-                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu loads #uninstall
-        self.dialog(page, "Uninstall PR Watch?")
-        page.click("#dlgKeep")                            # unticked: everything goes
-        page.click("#dlgB1")
-        _, _, buttons, _ = self.dialog(page, "PR Watch is uninstalled")
-        self.assertEqual(page.js("[$('dlgSub').textContent, sent[0], told, uninstalling, location.hash]"),
-                         ["Nothing of PR Watch is running any more.",
-                          {"keep": False, "inApp": True},
-                          ["uninstall-start", "uninstalled-all"], True, ""])
-        self.assertEqual(buttons, ["Quit PR Watch"])
-        page.click("#dlgB0")
-        page.wait("told.length === 3")
-        self.assertEqual(page.js("told[2]"), "uninstall-quit")
-        page.js("window.reads = 0; const real = window.fetch; window.fetch = (...a) => { reads++; return real(...a); }; load(); 0")
-        self.assertEqual(page.js("reads"), 0, "its server stopped: the page reads nothing more")
-
-    def test_settings_bar_keeps_save_s_parts_and_the_sidebar_ends_with_uninstall(self):
-        """Item: Settings: Uninstall at the foot, clear Check and Undo. The bar keeps the status line and Undo last
-        save, then after a change the count, Discard and Save, in that order (Check GitHub access is on the GitHub
-        tab); the sidebar ends with Take
-        the tour, Re-run setup, a line, then Uninstall, the word alone, full width on the theme's red, which asks
-        first: Cancel does nothing. Below 700 px the same three end the list of sections, and go with it when a
-        section opens."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn !== ''")
-        bar = "[...$('cfgActions').querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent)"
-        self.assertEqual(page.js(bar), ["Undo last save"])
-        self.type_in(page, "f_title", "Bar order")
-        self.assertEqual(page.js(bar), ["Undo last save", "Discard", "Save"])
-        order = ("(ids => ids.map(id => $(id).getBoundingClientRect()))(['cfgUndo', 'cfgCount', 'cfgDiscard', 'cfgSave'])"
-                 ".map(r => [r.left, r.top + r.height / 2])")
-        lefts = [x for x, _ in page.js(order)]
-        self.assertEqual(lefts, sorted(lefts), "Undo, the count, Discard, Save from the left")
-        foot = "[...$('cfgFoot').querySelectorAll('button, [role=separator]')].map(e => e.getAttribute('role') || e.textContent)"
-        self.assertEqual(page.js(foot), ["Take the tour", "Re-run setup", "separator", "Uninstall"])
-        red = "(d => { d.style.background = 'var(--red)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })(document.createElement('div'))"
-        placed = ("(() => { const side = $('cfgSide').getBoundingClientRect(), f = $('cfgFoot').getBoundingClientRect(),"
-                  " n = $('cfgNav').getBoundingClientRect(), b = $('cfgUninstall').getBoundingClientRect();"
-                  f" return [Math.abs(f.bottom - side.bottom) < 1, n.bottom <= f.top + 1, b.width >= f.width - 30,"
-                  f" getComputedStyle($('cfgUninstall')).backgroundColor === {red}]; }})()")
-        self.assertEqual(page.js(placed), [True, True, True, True], "at the sidebar's bottom, under the sections, full width, red")
-        page.click("#cfgUninstall")
-        _, _, buttons, focus = self.dialog(page, "Uninstall PR Watch?")
-        self.assertEqual((buttons, focus), (["Cancel", "Uninstall"], "Cancel"))
-        page.click("#dlgB0")
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[uninstalling, $('settings').classList.contains('open')]"), [False, True], "Cancel: nothing done")
-
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
-        page.js("new Promise(done => { const wait = () => innerWidth === 390"
-                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-        page.js("$('settings').classList.remove('picked'); 0")   # the list of sections
-        listed = ("(() => { const last = [...$('cfgNav').querySelectorAll('[data-sec]')].pop().getBoundingClientRect(),"
-                  " f = $('cfgFoot'); return [f.getClientRects().length > 0, f.getBoundingClientRect().top >= last.bottom - 1]; })()")
-        self.assertEqual(page.js(listed), [True, True], "the foot ends the list of sections")
-        page.click('#cfgNav [data-sec="checking"]')
-        self.assertEqual(page.js("$('cfgFoot').getClientRects().length"), 0, "one section open: the list goes, its foot too")
-        middles = [y for _, y in page.js(order)]
-        self.assertLessEqual(max(middles) - min(middles), 2, "on a phone the same order, one row")
-        self.assertEqual([x for x, _ in page.js(order)], sorted(x for x, _ in page.js(order)))
-        page.call("Emulation.clearDeviceMetricsOverride", {})
-        self.assertEqual(page.errors(), [])
-
-    def test_settings_has_a_github_tab_with_the_host_the_login_and_the_check(self):
-        """Item: Settings has a GitHub tab with the host, your login and Check GitHub access. The tab holds the host,
-        the login and the check; General holds none of them; a search for "access", "login" or "host" lands there
-        only; #settings/me and #settings/github_host open it. The check reads the form's repos and answers beside
-        its button, saving nothing."""
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
-                         " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
-        self.assertEqual(layout["github"], ["github_host", "me", "checkField"])
-        self.assertFalse({"github_host", "me", "checkField"} & set(layout["general"]))
-        found = ("[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)")
-        for text in ("access", "login", "host"):
-            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
-            page.call("Input.insertText", {"text": text})
-            self.assertEqual(page.js(found), ["github"], f"a search for {text}")
-        page.key("Escape", 27)
-        for at in ("me", "github_host"):
-            page.js(f"location.hash = '#settings/{at}'; 0")
-            page.wait(f"cfgSection === 'github' && document.activeElement.id === 'f_{at}'")
-        self.assertEqual(page.js("$('cfgCheck').title"), "Can each watched repo and your login be read from GitHub? Saves nothing.")
-        before = self.box.read("config.json")
-        page.click("#cfgCheck")
-        page.wait("/and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
-        self.assertEqual(self.box.read("config.json"), before, "saves nothing")
-        self.assertEqual(page.js("$('cfgNote').textContent"), "", "the answer is beside the button, not in the bar")
-        self.assertEqual(page.errors(), [])
-
-    def test_save_and_undo_last_save_keep_settings_open(self):
-        """Item: Save and Undo last save keep Settings open. After Save the sheet is open with no change counted, and
-        the bar says "Saved at HH:MM" and what applied until the next change; Undo last save leaves it open too, the
-        form redrawn with what it put back."""
-        backup = self.box.config + ".bak"
-        self.addCleanup(lambda: os.path.exists(backup) and os.remove(backup))
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_title')")
-        old = page.js("$('f_title').value")
-        self.type_in(page, "f_title", "Kept open")
-        page.click("#cfgSave")
-        page.wait("/^Saved at /.test($('cfgNote').textContent)")
-        self.assertTrue(page.js("$('settings').classList.contains('open')"))
-        self.assertEqual(page.js("[$('cfgSave').hidden, $('cfgCount').hidden, $('cfgDiscard').hidden, $('f_title').value]"),
-                         [True, True, True, "Kept open"])
-        self.assertRegex(page.js("$('cfgNote').textContent"), r"^Saved at \d\d:\d\d · config\.json saved")
-        self.type_in(page, "f_title", "Kept open again")
-        self.assertEqual(page.js("$('cfgNote').textContent"), "", "the note goes with the next change")
-        page.click("#cfgDiscard")
-        page.wait("!$('cfgUndo').disabled")
-        page.click("#cfgUndo")
-        self.dialog(page, "Undo the last save?")
-        page.click("#dlgB1")
-        page.wait("$('f_title').value !== 'Kept open' && !$('dialog').classList.contains('open')")
-        self.assertEqual(page.js("[$('settings').classList.contains('open'), $('f_title').value, $('cfgCount').hidden]"), [True, old, True])
-        self.assertEqual(page.errors(), [])
-
-    def test_undo_last_save_lists_only_what_it_changes(self):
-        """Item: Undo last save opens a dialog of only the settings it changes back, each as Settings names it (its
-        section and label, the key small), now → back in shown units, a list as + and −, never phone_access; it says
-        which save it undoes; Cancel (focused) changes nothing, Undo these changes (red) sends the preview's mark. No
-        backup: the button is greyed and its hover says why, no dialog."""
-        backup, kept = self.box.config + ".bak", None
-        if os.path.exists(backup):
-            with open(backup) as source:
-                kept = source.read()
-
-        def put_back():
-            if kept is None:
-                with contextlib.suppress(FileNotFoundError):
-                    os.remove(backup)
-            else:
-                with open(backup, "w") as out:
-                    out.write(kept)
-        self.addCleanup(put_back)
-        now = json.loads(self.box.read("config.json"))
-        back = dict(now, title="Undo test title", errors={"still_failing_minutes": 47}, phone_access=True,
-                    auto_review=dict(now.get("auto_review") or {}, max_wait=7200),
-                    repos=now["repos"] + [{"repo": "acme/extra", "name": "extra"}])
-        with open(backup, "w") as out:
-            json.dump(back, out)
-        saved = self.box.read("config.json")
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn !== '' && !$('cfgUndo').disabled")
-        page.click("#cfgUndo")
-        rows, _, buttons, focus = self.dialog(page, "Undo the last save?")
-        self.assertEqual((buttons, focus), (["Cancel", "Undo these changes"], "Cancel"))
-        self.assertEqual(len(rows), 4, rows)
-        self.assertRegex(rows[0], r"^General · Title: .+ → Undo test title title$")
-        self.assertRegex(rows[1], r"^Checking · Still failing after \(min\): \d+ → 47 errors\.still_failing_minutes$")
-        self.assertRegex(rows[2], r"^Reviews · Goes first after waiting: .+ → 2 h auto_review\.max_wait$")
-        self.assertEqual(rows[3], "Repos & rules · Repos: + extra repos")
-        self.assertRegex(page.js("$('dlgSub').textContent"), r"^It undoes the save of \d\d:\d\d(, from .+)?\. Only these change:$")
-        self.assertEqual(page.js("$('dlgB1').classList.contains('danger')"), True, "a destructive action: red")
-        page.click("#dlgB0")                              # Cancel: nothing changes
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual(self.box.read("config.json"), saved)
-
-        mark = page.js("api.get('/api/config/undo').then(p => p.mark)")
-        page.js("window.posted = []; window.realPost = api.post; api.post = async (path, body) => {"
-                " if (path === '/api/rules/check') return realPost(path, body);"   # Settings' own check of its rules, 250 ms after it draws
-                " posted.push([path, body]); return {ok: true, message: 'previous config restored'}; }; 0")
-        page.click("#cfgUndo")
-        self.dialog(page, "Undo the last save?")
-        page.click("#dlgB1")                              # Undo these changes: exactly what the preview showed
-        page.wait("posted.length === 1")
-        self.assertEqual(page.js("posted"), [["/api/config/rollback", {"mark": mark}]])
-
-        os.remove(backup)                                 # nothing to undo: greyed, the hover says why
-        page.js("closeSettings(); 0")
-        page.click("#gearBtn")
-        page.wait("cfgDrawn !== '' && $('cfgUndo').disabled")
-        self.assertEqual(page.js("$('cfgUndo').title"), "No earlier save to go back to.")
-        page.js("$('cfgUndo').click(); 0")
-        self.assertFalse(page.js("$('dialog').classList.contains('open')"), "never a dialog that lists nothing")
-        self.assertEqual(page.errors(), [])
-
     TOUR_NOW = ("[$('tour').hidden, $('tourCount').textContent, $('tourTitle').textContent, $('tourNext').textContent,"
                 " $('tourNextChapter').hidden ? '' : $('tourNextChapter').textContent, $('tourBack').disabled]")
 
-    TOUR_READY = ("(s => (!s.settings || cfgDrawn !== '') && tourPanel.ready(s) && (!s.panel || tourTargets(s).length > 0)"
-                  " && !$('tour').classList.contains('waiting'))(tourSteps[tourAt])")   # Settings drawn, a panel's list read, its stop lit there
+    TOUR_READY = ("(s => tourPanel.ready(s) && (!s.panel || tourTargets(s).length > 0)"
+                  " && !$('tour').classList.contains('waiting'))(tourSteps[tourAt])")   # a panel's list read, its stop lit there
 
     TOUR_LIT = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
                 " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect());"
@@ -5650,8 +3608,8 @@ class Pages(unittest.TestCase):
         element, a card next to it: "Main page · 1 of n". Each card a title of up to 4 words and a line of up to 15.
         A chapter's last card has Next: <the next chapter> and Done; Back from a chapter's first goes to the one
         before. Next, Back, the arrows, Escape and Skip tour; every stop points at an element of the page or its
-        example; a stop whose element is not shown is skipped. #tour (the app's menu) and Settings → Take the tour
-        open the menu of chapters (rows, no pills), each row starting its chapter. The card stays in the window, also
+        example; a stop whose element is not shown is skipped. #tour (the app's menu) opens the menu of chapters
+        (rows, no pills), each row starting its chapter. The card stays in the window, also
         on a phone, and reads 4.5:1 in every theme."""
         page = self.page(self.url + "#tour/main", ready="!document.getElementById('tour').hidden")
         self.assertEqual(page.js("TOUR.map(c => c.name)"), ["Main page", "My PRs", "Panels and menus", "Settings", "Menu-bar panel"])
@@ -5659,7 +3617,7 @@ class Pages(unittest.TestCase):
             with self.subTest(stop=title):                # a tooltip, not a manual
                 self.assertLessEqual(in_title, 4, "a title of up to 4 words")
                 self.assertLessEqual(in_text, 15, "one line of up to 15 words")
-        shown = ("c => c.stops.filter(step => !step.settings).map(step => [step.title, step.panel || step.example ? tourHas(step) && 1"
+        shown = ("c => c.stops.map(step => [step.title, step.panel || step.example ? tourHas(step) && 1"
                  " : tourTargets(step).length])")
         steps = page.js(f"TOUR.map({shown})")
         mine = page.js(f"(yours => {{ chooseTab(MINE_TAB); const there = ({shown})(TOUR[1]); chooseTab(yours); return there; }})(tab)")
@@ -5719,12 +3677,10 @@ class Pages(unittest.TestCase):
         page.wait(self.TOUR_READY)
         self.assertEqual(page.js("[$('tourTitle').textContent, didPanel.shown()]"), ["Earlier runs.", True], "back: open again")
         page.js("tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
-        page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Settings · {s} of {s}", "Save.", "Done", "", False],
+        self.assertEqual(page.js(self.TOUR_NOW), [False, f"Settings · {s} of {s}", "Setup and Uninstall.", "Done", "", False],
                          "the last chapter with a stop: Done only (the menu-bar panel's is not in a browser)")
         page.click("#tourNext")
-        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('everyMenu').hidden, $('page').inert]"),
-                         [True, False, True, False], "Done: Settings the tour opened closes")
+        self.assertEqual(page.js("[$('tour').hidden, $('everyMenu').hidden, $('page').inert]"), [True, True, False], "Done: the tour closes")
 
         page.js("history.replaceState(null, '', location.pathname + location.search + '#tour');"
                 " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu: the menu of chapters
@@ -5756,7 +3712,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.js("[$('tour').classList.contains('picking'), $('tourChapters').children.length]"), [False, 0])
                 self.assertEqual(page.js(lit), [True, True, True])
         page.key("Escape", 27)
-        self.assertEqual(page.js("[$('tour').hidden, $('page').inert, $('settings').classList.contains('open')]"), [True, False, False])
+        self.assertEqual(page.js("[$('tour').hidden, $('page').inert]"), [True, False])
 
         page.js("startTour('main'); 0")
         at, n, after = page.js("tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep(); const after = tourSteps[tourAt + 1].title;"
@@ -5771,12 +3727,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("(was => { state.loading = true; const ready = tourReady(); state.loading = was; return [ready, tourReady()]; })(state.loading)"),
                          [False, True], "a read that runs: the tour waits for the cards")
         page.js("$('bellBtn').style.display = 'none'; 0")   # not shown: skipped
-        page.click("#gearBtn")
-        page.wait("cfgDrawn !== ''")
-        page.click("#cfgTour")
+        page.js("startTour(); 0")
         page.wait("!document.getElementById('tour').hidden")
-        self.assertEqual(page.js("[$('tour').classList.contains('picking'), $('settings').classList.contains('open')]"), [True, False],
-                         "Settings closes first, then the menu of chapters")
+        self.assertTrue(page.js("$('tour').classList.contains('picking')"), "the menu of chapters")
         page.click('#tourChapters [data-chapter="main"]')
         self.assertNotIn("Notifications.", page.js("tourSteps.map(s => s.title)"), "not shown: skipped")
         for theme in THEMES:
@@ -5809,11 +3762,9 @@ class Pages(unittest.TestCase):
         page.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
 
-    TOUR_PLACE = ("(() => { const step = tourSteps[tourAt], main = $('cfgMain'), lit = tourTargets(step).map(e => (r => main.contains(e)"
-                  " ? {left: r.left, right: r.right, top: r.top + main.scrollTop, bottom: r.bottom + main.scrollTop} : r)(e.getBoundingClientRect()));"   # Settings' fields: where in its scrolling part
-                  " const onPage = !step.settings && !step.panel, x = onPage ? scrollX : 0, y = onPage ? scrollY : 0;"
-                  " const section = SECTIONS.some(([id]) => id === step.settings);"   # one section shown at a time: each its own place
-                  " return {title: step.title, place: step.settings ? 'Settings' + (section ? ': ' + step.settings : '') : step.panel ? 'panel: ' + step.panel : 'the page',"
+    TOUR_PLACE = ("(() => { const step = tourSteps[tourAt], lit = tourTargets(step).map(e => e.getBoundingClientRect());"
+                  " const onPage = !step.panel, x = onPage ? scrollX : 0, y = onPage ? scrollY : 0;"
+                  " return {title: step.title, place: step.panel ? 'panel: ' + step.panel : 'the page',"
                   " left: Math.min(...lit.map(r => r.left)) + x, right: Math.max(...lit.map(r => r.right)) + x,"
                   " top: Math.min(...lit.map(r => r.top)) + y, bottom: Math.max(...lit.map(r => r.bottom)) + y,"
                   " exampleTop: (ex => ex ? ex.getBoundingClientRect().top + y : null)(document.querySelector('.tourex')),"
@@ -5843,8 +3794,7 @@ class Pages(unittest.TestCase):
         """Item: "The tour runs in chapters, …". The maintainer: "it jumps around". Inside a chapter each stop's element
         is below the one before, or on its row to the right of it, or in a column to its right; a stop inside a panel
         or a menu the tour opened counts in that one; an example goes when the tour moves on, and what follows may take
-        its place. Settings shows one section at a time, each its own place, where its fields are in its scrolling part;
-        its frame is one more: Search, the sidebar's foot, then the Save bar ("every setting gets a stop")."""
+        its place."""
         self.assertTrue(self.reads_after({"left": 0, "right": 100, "top": 0, "bottom": 30}, {"left": 120, "right": 200, "top": 0, "bottom": 30}))
         self.assertTrue(self.reads_after({"left": 600, "right": 700, "top": 0, "bottom": 30}, {"left": 0, "right": 500, "top": 40, "bottom": 80}))
         self.assertTrue(self.reads_after({"left": 0, "right": 500, "top": 900, "bottom": 940}, {"left": 520, "right": 900, "top": 100, "bottom": 300}))
@@ -6021,11 +3971,6 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.js(back), ["api", "#api", "api", False], "your tab back")
                 page.js("endTour(); 0")
                 self.assertEqual(page.js(back + ".concat(document.querySelectorAll('.tourex').length)"), ["api", "#api", "api", False, 0])
-        page.js("startTour('mine'); history.replaceState(null, '', location.pathname + location.search + '#settings');"
-                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")   # the app's menu opens Settings meanwhile
-        page.wait("$('settings').classList.contains('open')")
-        self.assertEqual(page.js("[tab, location.hash, tourShown()]"), ["api", "#settings", False], "your tab back, the menu's address kept")
-        page.js("closeSettings(); chooseTab('api'); 0")
         page.js("chooseTab(MINE_TAB); 0")                 # started on My PRs: it stays there
         page.js("startTour('mine'); 0")
         page.key("Escape", 27)
@@ -6122,147 +4067,6 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"(s => [s.style.maxHeight, s.scrollHeight === s.clientHeight, s.tabIndex])({tour_words})"), ["", True, -1],
                          "a stop that fits: whole again")
         page.call("Emulation.clearDeviceMetricsOverride", {})
-        self.assertEqual(page.errors(), [])
-
-    TOUR_IN_SETTINGS = ("(() => { const h = $('tourHole').getBoundingClientRect(), c = $('tourCard').getBoundingClientRect();"
-                        " const t = tourTargets(tourSteps[tourAt]).map(e => e.getBoundingClientRect()), m = $('cfgMain').getBoundingClientRect();"
-                        " const shown = [...document.querySelectorAll('#cfgForm .cfgsec')].filter(e => e.getClientRects().length).map(e => e.dataset.sec);"
-                        " return {title: $('tourTitle').textContent, count: $('tourCount').textContent, open: $('settings').classList.contains('open'),"
-                        " shown, picked: $('settings').classList.contains('picked'), lit: t.length > 0 && t.every(r => r.left >= h.left"
-                        " && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom && r.bottom > 0 && r.top < innerHeight),"
-                        " inMain: tourTargets(tourSteps[tourAt]).every(e => !$('cfgMain').contains(e) || (r => r.top >= m.top - 1 && r.bottom <= m.bottom + 1)(e.getBoundingClientRect())),"
-                        " card: c.left >= 0 && c.right <= innerWidth && c.top >= 0 && c.bottom <= innerHeight"
-                        " && (c.bottom <= h.top || c.top >= h.bottom || c.right <= h.left || c.left >= h.right)}; })()")
-
-    def test_the_tour_walks_through_settings(self):
-        """Items: the tour walks through Settings too, its own chapter since the tour runs in chapters, then "The tour's
-        Settings chapter has a stop for every setting." From the ⚙ stop, Next opens Settings and walks each section in
-        the sidebar's order, its heading and then every setting in it, then Search, the sidebar's foot and the Save bar;
-        Back to ⚙ or the tour's end closes it, and nothing is saved. Edits are never dropped: the end asks Save /
-        Discard / Keep editing. On a phone the stops follow the list of sections, then one section; the frame's stops
-        show the list."""
-        page = self.page()
-        saved = self.box.read("config.json")
-        sections = page.js("SECTIONS.map(([id]) => id)")
-        walk = page.js("TOUR.find(c => c.id === 'settings').stops.filter(s => s.settings && !s.phone).map(s => s.settings)")
-        self.assertEqual([at for i, at in enumerate(walk) if not i or walk[i - 1] != at], sections + ["search", "foot", "save"],
-                         "each section once, in the sidebar's order, then Search, the sidebar's foot and the Save bar")
-        page.js("startTour('settings'); 0")
-        self.assertEqual(page.js("$('tourTitle').textContent"), "Settings.", "the chapter starts at ⚙")
-        self.assertFalse(page.js("$('settings').classList.contains('open')"))
-        page.click("#tourNext")
-        page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(walk):
-            now = page.js(self.TOUR_IN_SETTINGS)
-            with self.subTest(stop=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 2} of {len(walk) + 1}")
-                self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
-                if section in sections:
-                    self.assertEqual(now["shown"], [section], "its section is the one shown")
-            if at < len(walk) - 1:
-                page.click("#tourNext")
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", ""], "the last chapter with a stop: no next one")
-        self.assertEqual([self.box.read("config.json"), page.js("cfgChanged()")], [saved, False], "walked through: nothing changed")
-        page.js("tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
-        page.click("#tourBack")
-        self.assertEqual(page.js("[$('tourTitle').textContent, $('settings').classList.contains('open'), $('page').inert]"),
-                         ["Settings.", False, True], "Back to ⚙: Settings closes, the tour goes on")
-        page.click("#tourNext")
-        page.wait("cfgDrawn !== ''")
-        page.key("Escape", 27)
-        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open'), $('page').inert]"), [True, False, False])
-
-        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")   # an edit under the tour
-        page.wait("cfgDrawn !== ''")
-        page.js("$('f_title').value = 'Changed'; $('f_title').dispatchEvent(new Event('input', {bubbles: true})); 0")
-        self.assertTrue(page.js("cfgChanged()"))
-        page.click("#tourBack")
-        self.assertTrue(page.js("$('settings').classList.contains('open')"), "never closed with changes without asking")
-        page.click("#tourSkip")
-        _, _, buttons, _ = self.dialog(page, "Save changes?")
-        self.assertEqual(buttons, ["Keep editing", "Discard", "Save"])
-        page.click("#dlgB1")
-        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, False])
-        self.assertEqual(self.box.read("config.json"), saved, "the tour saved nothing")
-        self.assertEqual(self.box.mutations(), [])
-
-        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings) + 4; showTourStep(); 0")   # the app's menu: Settings
-        page.wait("cfgDrawn !== ''")
-        page.js("history.replaceState(null, '', location.pathname + location.search + '#settings/updates');"
-                " window.dispatchEvent(new HashChangeEvent('hashchange')); 0")
-        page.wait("cfgDrawn !== '' && cfgSection === 'updates'")
-        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, True], "it stays, at what was asked")
-        page.js("closeSettings(); 0")
-
-        page.js("window.realFetch = window.fetch; window.fetch = (url, opts) => /^\\/api\\/config/.test(url)"   # config.json does not read
-                " ? realFetch(url, opts).then(r => r.json()).then(d => new Response(JSON.stringify(Object.assign(d, {broken: 'config.json: a typo'}))))"
-                " : realFetch(url, opts); startTour('settings'); 0")
-        page.click("#tourNext")
-        page.wait("$('tourTitle').textContent === 'Settings.' && !$('settings').classList.contains('open')")
-        self.assertEqual(page.js(self.TOUR_NOW)[1:4], ["Settings · 1 of 1", "Settings.", "Done"], "no stop in it: back at ⚙")
-        page.js("endTour(); window.fetch = (url, opts) => /^\\/api\\/config/.test(url) ? new Promise(() => {})"   # never read
-                " : realFetch(url, opts); startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep();"
-                " for (let i = 0; i < 25; i++) placeTour(); 0")
-        self.assertEqual(page.js("[tourSteps.some(s => s.settings), $('tourTitle').textContent, $('settings').classList.contains('open')]"),
-                         [False, "Settings.", False], "not read in 10 s: no stop in it")
-        page.js("endTour(); window.fetch = realFetch; 0")
-
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 760, "deviceScaleFactor": 1, "mobile": False})
-        page.js("new Promise(done => { const wait = () => innerWidth === 390"
-                " ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
-        page.js("startTour('settings'); tourAt = tourSteps.findIndex(s => s.settings); showTourStep(); 0")
-        page.wait("cfgDrawn !== ''")
-        for at, section in enumerate(["list"] + walk):
-            now = page.js(self.TOUR_IN_SETTINGS)
-            with self.subTest(phone=now["title"]):
-                self.assertEqual(now["count"], f"Settings · {at + 2} of {len(walk) + 2}")
-                self.assertTrue(now["open"] and now["lit"] and now["inMain"] and now["card"], now)
-                self.assertEqual(now["picked"], section in sections, "one section, or the list (with Search, its foot and Save)")
-                if section in sections:
-                    self.assertEqual(now["shown"], [section])
-            if at < len(walk):
-                page.click("#tourNext")
-        page.key("Escape", 27)
-        page.call("Emulation.clearDeviceMetricsOverride", {})
-        self.assertEqual(page.js("[$('tour').hidden, $('settings').classList.contains('open')]"), [True, False])
-        self.assertEqual(self.box.read("config.json"), saved)
-        self.assertEqual(page.errors(), [])
-
-    SETTING_STOPS = """(() => {
-      const stops = TOUR.find(c => c.id === 'settings').stops.filter(s => SECTIONS.some(([id]) => id === s.settings));
-      const found = s => [].concat(s.at).map(sel => document.querySelector(sel)), lit = stops.flatMap(found).filter(Boolean);
-      const name = el => ((el.querySelector('.name') || {}).textContent || el.id || el.className).trim();
-      const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return {
-        astray: stops.flatMap(s => [].concat(s.at).filter(sel => !(el => el && el.closest('#sec_' + s.settings))(document.querySelector(sel)))
-          .map(sel => s.title + ' ' + sel)),
-        unlit: [...document.querySelectorAll('#cfgForm .cfgsec > .field')].filter(f => !lit.some(el => el === f || f.contains(el))).map(name),
-        rules: [...document.querySelectorAll('#rulesField > .rr-head, #ruleRows .rr-grp, #addRule, #ruleGrid, #groupRows')]
-          .filter(part => !lit.includes(part)).map(name),
-        jumps: SECTIONS.flatMap(([id]) => stops.filter(s => s.settings === id).map(s => [s.title, found(s)[0]])).filter(([, el]) => el)
-          .filter(([, el], i, all) => i && all[i - 1][1].closest('.cfgsec') === el.closest('.cfgsec') && !after(all[i - 1][1], el)).map(([title]) => title),
-        heads: SECTIONS.map(([id]) => stops.find(s => s.settings === id)).map(s => s && (found(s)[0] || {}).id),
-      };
-    })()"""
-
-    def test_the_settings_chapter_has_a_stop_for_every_setting(self):
-        """Item: "The tour's Settings chapter has a stop for every setting." The maintainer: "the settings tour doesn't
-        cover everything", then "go, queue them" to "every setting gets a stop, in the order shown on screen". Every
-        field Settings draws is lit by a stop (a new setting without one fails here), and so is each part of the rules:
-        their heading, each group, Add rule, the effective settings and Groups. A section's stops start at its heading
-        and follow it top to bottom; each stop's part is in its own section."""
-        page = self.page()
-        page.js("openSettings(); 0")
-        page.wait("cfgDrawn !== ''")
-        found = page.js(self.SETTING_STOPS)
-        self.assertEqual(found["astray"], [], "each stop's part is drawn, in its section")
-        self.assertEqual(found["unlit"], [], "every setting has its stop")
-        self.assertEqual(found["rules"], [], "each part of the rules has its stop")
-        self.assertEqual(found["jumps"], [], "a section's stops follow it top to bottom")
-        self.assertEqual(found["heads"], [f"sh_{id}" for id in page.js("SECTIONS.map(([id]) => id)")], "each section starts at its heading")
-        page.js("$('sec_advanced').insertAdjacentHTML('beforeend', '<div class=\"field\"><label class=\"name\">A new one</label></div>'); 0")
-        self.assertEqual(page.js(self.SETTING_STOPS)["unlit"], ["A new one"])
-        page.js("closeSettings(); 0")
         self.assertEqual(page.errors(), [])
 
     TOUR_EXAMPLE = ("(() => { const ex = [...document.querySelectorAll('.tourex')], h = $('tourHole').getBoundingClientRect();"
@@ -6489,336 +4293,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("sent"), [], "nothing sent but reads: no check, no update, no setting saved")
         self.assertEqual(page.errors(), [])
 
-    def test_the_first_setup_ends_in_the_tour_and_a_setup_run_again_does_not(self):
-        """Item: the tour starts once after the first setup: its Open the dashboard goes to #tour/main, the tour's
-        first chapter; Save and reinstall goes to the dashboard as before."""
-        for installed in (False, True):
-            setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-            setup.js("S.installed = %s; S.dryRun = false; step = 4; render(); post = async () => ({ok: true}); get = async path =>"
-                     " path === '/api/setup/progress' ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch',"
-                     " 'manual checking: no check until you press Check now on the dashboard']} : Object.assign({}, S,"
-                     " {installed: true}); install().then(() => 0)" % ("true" if installed else "false"))
-            setup.click("#openDash")
-            setup.wait("location.pathname === '/' && document.querySelectorAll('.card').length > 0")
-            with self.subTest(installed=installed):
-                if installed:
-                    self.assertTrue(setup.js("new Promise(done => setTimeout(() => done($('tour').hidden), 600))"))
-                else:
-                    setup.wait("!document.getElementById('tour').hidden")
-                    self.assertRegex(setup.js(self.TOUR_NOW)[1], r"^Main page · 1 of \d+$")
-            self.assertEqual(setup.errors(), [])
-
     def dialog(self, page, title):
         """The open dialog once it has this title: its rows ("li"), the line under them, its buttons, the focus."""
         page.wait(f"document.getElementById('dialog').classList.contains('open') && document.getElementById('dlgTitle').textContent === {json.dumps(title)}")
         return page.js("[[...document.querySelectorAll('#dlgBody li')].map(li => li.textContent),"
                        " (document.querySelector('#dlgBody > p.meta') || {}).textContent || '',"
                        " [...document.querySelectorAll('#dlgFoot button')].map(b => b.textContent), document.activeElement.textContent]")
-
-    def test_the_setup_page_chooses_your_team_in_the_repos_step(self):
-        """No "Your team" step: step 2 has a "Your team (optional)" box. Use it ticks the preset's repos (tagged with
-        its name, its evidence on hover) with their switches and fills its hours, interval and an empty Jira team; your
-        own ticks stay; a second team adds on top; Undo goes back to before the last one; Install sends what was used."""
-        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
-        stepper = "[...document.querySelectorAll('#stepper button')].map(b => b.textContent)"
-        steps = ["1Check", "2You & repos", "3Options", "4Extras", "5Install"]
-        toast = "document.querySelector('#toast.show') && document.getElementById('toastText').textContent.startsWith({}) && document.getElementById('toastText').textContent"
-        line = "(document.getElementById('teamDone') || {}).textContent"
-        pills = "[...document.querySelectorAll('.chosen .pill')].map(p => p.textContent)"
-        plain = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
-        self.assertEqual(plain.js(stepper), steps)
-        plain.js("step = 1; render()")
-        self.assertIsNone(plain.js("document.getElementById('teamBox')"), "no presets: no box")
-        self.assertEqual(plain.js("document.querySelector('#step .lead').textContent"), "Pick the repos whose PRs you review.")
-        box = Sandbox(config=False, seed=False)           # a first setup, with gh logged in on a second host too
-        self.addCleanup(box.close)
-        box.presets()
-        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
-        box.readable_repo("corp/one", "ghe.example.com")
-        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file: the box says why
-            out.write('{"host": "github.com", "presets": "none"}')
-        url = "{}/setup?t={}".format(*box.start_server("--setup")[1:])
-        page = self.page(url, box=box, ready=ready)
-        self.assertEqual(page.js(stepper), steps)
-        page.js("step = 1; render()")
-        self.assertEqual(page.js("document.querySelector('#teamBox #teamsError').textContent"),
-                         "Team presets not shown: presets.json: presets: a list")
-        self.assertIsNone(page.js("document.getElementById('teamUse')"))
-        box.presets()
-        page.open(url)
-        page.wait(ready)
-        self.assertEqual(page.js(stepper), steps, "no Your team step")
-        page.js("step = 1; render()")
-        self.assertIsNone(page.js("document.getElementById('teamsError')"))
-        self.assertEqual(page.js("document.querySelector('#step .lead').textContent"),
-                         "Start from your team, or pick the repos whose PRs you review.")
-        self.assertEqual(page.js("[document.querySelector('#teamBox > b').textContent, document.querySelector('#teamBox .hint').textContent]"),
-                         ["Your team (optional)", "Ticks your team's repos below with their switches, and fills its hours and interval."
-                          " You can still change every repo after."])
-        self.assertTrue(page.js("document.getElementById('teamBox').compareDocumentPosition(document.getElementById('picker'))"
-                                " & Node.DOCUMENT_POSITION_FOLLOWING"), "the box comes before the repo list")
-        self.pick_box(page, "host", "ghe.example.com")
-        page.js("const me = document.getElementById('me'); me.value = 'octo-ghe'; me.dispatchEvent(new Event('input'))")
-        page.wait("!!document.querySelector('[data-pick=\"corp/one\"]')")
-        self.assertEqual(page.js("dropdown.choices(document.getElementById('teamPick')).map(c => c.label)"),
-                         ["Rockets: acme/api, acme/web, acme/jobs · on github.com", "Moons: acme/tools · on github.com"])
-        page.click("#next")                               # no repo yet
-        self.assertEqual(page.wait(toast.format("'Use'")), "Use your team, or choose at least one repo")
-        self.pick_box(page, "teamPick", "1")
-        page.js("{ const b = document.getElementById('teamUse'); b.click(); b.click() }")   # Moons, pressed twice: used once
-        self.assertEqual(page.wait(line), "Moons applied: 1 repo ticked, GitHub host github.com.Undo")   # its host becomes yours
-        self.assertEqual(page.js("teamUsed.length"), 1)
-        self.assertEqual(page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && document.querySelector('.chosen .pill.green')"
-                                   " && [document.getElementById('host').value, document.getElementById('me').value,"
-                                   " !!document.querySelector('[data-pick=\"corp/one\"]'), document.querySelector('.chosen').textContent,"
-                                   " document.querySelector('.chosen .teamtag').title, document.getElementById('teamPick').value]"),
-                         ["github.com", "octo-reviewer", False, "acme/toolsMoons✕", "PRs: 9 of 10 by @acme/moons", "1"])
-        page.click("#teamUndo")                           # back: the host, your login there, no repo
-        self.assertEqual(page.wait("!!document.querySelector('[data-pick=\"corp/one\"]') && !document.getElementById('teamDone')"
-                                   " && [answers.host, answers.me, answers.repos.length, document.querySelectorAll('.teamtag').length]"),
-                         ["ghe.example.com", "octo-ghe", 0, 0])
-        page.click("#teamUse")
-        page.wait("!!document.querySelector('[data-pick=\"acme/api\"]') && answers.repos.length === 1")
-        page.js("document.getElementById('addName').value = 'acme/mine'"); page.click("#addBtn")   # a tick of your own
-        page.js("answers.jiraTeam = 'ACME-Mine'")          # a Jira team already set stays
-        self.pick_box(page, "teamPick", "0")
-        page.click("#teamUse")
-        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Rockets') && {line}"),
-                         "Rockets applied on top of Moons: 3 repos ticked, working hours 09:00–17:00, checks PRs every 5 min.Undo")
-        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobsRockets✕"])
-        self.assertEqual(page.js("[document.querySelector('[data-pick=\"acme/api\"]').checked,"
-                                 " document.querySelector('[data-pick=\"acme/api\"]').parentElement.querySelector('.teamtag').title]"),
-                         [True, "CODEOWNERS: * @acme/rockets"])
-        self.assertEqual(page.js("buildConfig().repos.map(r => [r.name, 'blocker' in r, r.auto_review !== false])"),
-                         [["tools", False, True], ["mine", False, True], ["api", False, True], ["web", False, False], ["jobs", False, True]],
-                         "each repo keeps its own switch; a preset's blocker is ignored")
-        self.assertEqual(page.js("(c => [c.check_interval, c.working_hours, c.jira_team])(buildConfig())"),
-                         [300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Mine"])
-        page.click("#teamUse")                            # again: nothing left to change, nothing stacked
-        self.assertEqual(page.wait(toast.format("'Rockets'")), "Rockets: nothing to change, you watch its repos with these switches already")
-        page.js("answers.notifications = false")           # changed after it: Undo keeps it
-        page.click("#teamUndo")                           # Rockets goes; Moons and your own tick stay
-        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Moons') && {line}"), "Moons applied: 1 repo ticked, GitHub host github.com.Undo")
-        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕"])
-        self.assertEqual(page.js("[answers.interval, answers.hoursFrom, answers.jiraTeam, answers.notifications]"), [60, "08:00", "ACME-Mine", False])
-        page.js("answers.jiraTeam = ''")                  # an empty Jira team: the preset fills it
-        page.click("#teamUse")
-        self.assertEqual(page.wait(f"{line} && {line}.startsWith('Rockets') && {line}"),
-                         "Rockets applied on top of Moons: 3 repos ticked, working hours 09:00–17:00, checks PRs every 5 min, Jira team ACME-Rockets.Undo")
-        page.click('[data-drop="acme/jobs"]')             # unticked and ticked again by hand: yours, no tag
-        page.js("document.getElementById('addName').value = 'acme/jobs'"); page.click("#addBtn")
-        self.assertEqual(page.js(pills), ["acme/toolsMoons✕", "acme/mine✕", "acme/apiRockets✕", "acme/webRockets✕", "acme/jobs✕"])
-        page.js("step = at(stepOptions); render()")
-        self.assertEqual(page.js("[document.getElementById('interval').dataset.value, document.querySelector('#interval .tpick').textContent, document.getElementById('hoursFrom').value]"), ["300", "5 min", "09:00"])
-        page.js("step = at(stepInstall); render()")
-        self.assertEqual(page.js("document.querySelector('#step h2').textContent"), "5 · Install")
-        self.assertIn("acme/tools, acme/mine, acme/api, acme/web, acme/jobs", page.js("document.querySelector('.summary').textContent"))
-        self.assertFalse(os.path.exists(box.config), "nothing saved before Install")
-        page.js("{ window.sent = null; const real = post; post = (path, body) => path === '/api/setup/install'"
-                " ? (window.sent = body, Promise.resolve({ok: false, message: 'stopped by the test'})) : real(path, body) }")
-        page.click("#installBtn")                         # what Install sends: what was applied
-        self.assertEqual(page.wait("window.sent && (c => [c.repos.map(r => r.repo), c.check_interval, c.working_hours, c.jira_team,"
-                                   " c.github_host])(window.sent.config)"),
-                         [["acme/tools", "acme/mine", "acme/api", "acme/web", "acme/jobs"], 300, {"on": True, "from": "09:00", "to": "17:00"},
-                          "ACME-Rockets", "github.com"])
-        self.assertEqual(plain.errors() + page.errors(), [])
-
-    def test_settings_apply_a_team_preset_after_its_changes_through_the_normal_save(self):
-        plain = self.page()                               # no presets at all: only Team presets…, to make one
-        plain.click("#gearBtn")
-        plain.wait("cfgLoaded && !!document.getElementById('teamBox')")
-        self.assertEqual(plain.js("loadTeams().then(() => [...document.querySelectorAll('#teamBox button')].map(b => b.textContent))"),
-                         ["Team presets…"])
-        box = Sandbox()                                   # its own server, with the test presets
-        self.addCleanup(box.close)
-        box.presets()
-        box.edit_config(lambda config: config["repos"].append({"repo": "acme/tools", "name": "tools", "blocker": False}))
-        with open(box.env["PR_WATCH_PRESETS"], "w") as out:   # a wrong presets file first: no Apply, and why
-            out.write('{"host": "github.com", "presets": "none"}')
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        page.click("#gearBtn")
-        self.assertEqual(page.wait("document.querySelector('#teamBox .err') && document.querySelector('#teamBox .err').textContent"),
-                         "presets.json: presets: a list")
-        self.assertIsNone(page.js("document.getElementById('teamBtn')"))
-        box.presets()
-        page.js("closeSettings()")
-        page.click("#gearBtn")
-        page.wait("!!document.getElementById('teamBtn')")
-        page.js("document.getElementById('f_title').value = 'Team watch'")   # an edit not saved yet
-        page.click("#teamBtn")
-        self.dialog(page, "Apply a team preset")
-        self.assertEqual(page.js("[...document.querySelectorAll('#dlgBody .team')].map(t => t.textContent)"),
-                         ["Rockets3 repos: api, web, jobs · you watch 2Choose…", "Moons1 repo: tools · you watch them allChoose…"])
-        page.click('#dlgBody [data-team="0"]')
-        rows, stays, buttons, focused = self.dialog(page, "Apply Rockets?")
-        self.assertEqual(rows, ["jobsacme/jobsCODEOWNERS: * @acme/rockets",
-                                "webautomatic review on → off",
-                                "Working hoursall day → 09:00–17:00", "Check PRs every1 min → 5 min",
-                                "Jira teamnone → ACME-Rockets"])
-        self.assertEqual((stays, buttons, focused),
-                         ("Already watched, no change: api. Not in this preset, kept: tools.", ["Cancel", "Apply"], "Cancel"))
-        self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox').textContent"),
-                         "Your other unsaved changes in Settings are saved too.")
-        before, form = box.read("config.json"), page.js("JSON.stringify(readForm())")
-        page.click("#dlgB0")                              # Cancel: nothing changes
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        self.assertEqual((page.js("JSON.stringify(readForm())"), box.read("config.json")), (form, before))
-        page.click("#teamBtn")
-        self.dialog(page, "Apply a team preset")
-        page.click('#dlgBody [data-team="0"]')
-        self.dialog(page, "Apply Rockets?")
-        page.click("#dlgB1")                              # Apply: the Save of Settings (1 min to 5 min needs no reload)
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            config = json.load(source)
-        self.assertEqual(config["repos"], [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "auto_review": False},
-                                           {"repo": "acme/tools", "name": "tools"}, {"repo": "acme/jobs", "name": "jobs"}],
-                         "an old blocker key goes on Save")
-        self.assertEqual((config["check_interval"], config["working_hours"], config["jira_team"], config["title"]),
-                         (300, {"on": True, "from": "09:00", "to": "17:00"}, "ACME-Rockets", "Team watch"))
-        self.assertEqual(plain.errors() + page.errors(), [])
-
-    def test_the_team_presets_manager_makes_yours_and_only_hides_built_in_ones(self):
-        """⚙ Settings → Team presets…: New from your config, Edit, Duplicate a built-in one, Delete one of yours,
-        Delete (hide) a built-in one, Restore built-ins; an edit another tab saved first is not lost unasked. Yours
-        come first in both choosers; the built-in file never changes."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.presets()
-        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
-        box.readable_repo("corp/one", "ghe.example.com")   # a repo you watch on another host keeps it in a preset
-        box.edit_config(lambda config: config["repos"].append({"repo": "corp/one", "name": "one", "host": "ghe.example.com",
-                                                               "blocker": False}))
-        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
-            built_in = source.read()
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        rows = ("[...document.querySelectorAll('#preBody .prelist .team')].map(t => t.querySelector('.pretitle').textContent"
-                " + ' | ' + [...t.querySelectorAll('button')].map(b => b.textContent).join(' '))")
-        listed = "!document.getElementById('p_title') && !!document.querySelector('#preBody .prelist')"
-        toast = "document.getElementById('toastText').textContent === {}"
-
-        def saved():
-            with open(os.path.join(box.state, "presets.json")) as source:
-                return json.load(source)
-        page.click("#gearBtn")
-        page.wait("!!document.getElementById('presetsBtn') && !!document.getElementById('teamBtn')")
-        self.section(page, "repos")
-        page.js("document.getElementById('presetsBtn').focus()")   # as from the keyboard: Close gives the focus back
-        page.click("#presetsBtn")
-        page.wait(f"document.getElementById('presetsPanel').classList.contains('open') && {listed}")
-        self.assertEqual(page.js(rows), ["Rocketsbuilt-in | Duplicate Delete", "Moonsbuilt-in | Duplicate Delete"])
-        self.assertEqual(page.js("[document.getElementById('preRestore').disabled, document.activeElement.id]"), [True, "preTitle"])
-        page.click("#preFromConfig")                      # the repos you watch with their switches, your hours and interval
-        page.wait("!!document.getElementById('p_title')")
-        self.assertEqual(page.js("readPreset()"), {"title": "", "host": "github.com", "jira_team": "",
-                                                   "hours": {"from": "00:00", "to": "00:00"}, "check_interval": "60", "repos": [
-            {"repo": "acme/api", "name": "api", "host": "", "auto_review": True, "evidence": ""},
-            {"repo": "acme/web", "name": "web", "host": "", "auto_review": True, "evidence": ""},
-            {"repo": "corp/one", "name": "one", "host": "ghe.example.com", "auto_review": True, "evidence": ""}]})
-        page.click("#preSave")                            # no title: said under it, as Settings does, and nothing saved
-        self.assertEqual(page.wait("document.querySelector('#preBody .field.bad .err') && [document.querySelector("
-                                   "'#preBody .field.bad .err').textContent, document.activeElement.id]"), ["no title", "p_title"])
-        self.assertFalse(os.path.exists(os.path.join(box.state, "presets.json")))
-        page.js("document.getElementById('p_title').value = 'Suns'")
-        page.click("#preSave")
-        page.wait(toast.format("'Saved Suns'") + f" && {listed}")
-        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete",
-                                         "Moonsbuilt-in | Duplicate Delete"])
-        page.click('[data-pre-edit="0"]')                 # Edit: an evidence line and the interval
-        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Suns'")
-        page.js("document.querySelector('#preRows [data-r=\"evidence\"]').value = 'CODEOWNERS: * @acme/suns';"
-                "")
-        self.choose(page, "p_check_interval", 300)
-        chosen = "(f => [f.dataset.value, f.querySelector('.tpick').value])(document.getElementById('p_check_interval'))"
-        self.assertEqual(page.js(chosen), ["300", "300"])
-        self.choose(page, "p_check_interval", "")         # no default here: Not set is none chosen (yours stays)
-        self.assertEqual(page.js(chosen), ["", ""])
-        self.choose(page, "p_check_interval", 300)
-        for escape in (False, True):                      # Cancel, then Escape: not saved yet, it asks first; Settings stays
-            if escape:
-                page.key("Escape", 27)
-            else:
-                page.click("#preCancel")
-            self.assertEqual(self.dialog(page, "Save changes?")[2:], [["Keep editing", "Discard", "Save"], "Keep editing"])
-            self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "This preset is not saved.")
-            page.click("#dlgB0")
-            page.wait("!document.getElementById('dialog').classList.contains('open')")
-            self.assertEqual(page.js("['presetsPanel', 'settings'].map(id => document.getElementById(id).classList.contains('open'))"),
-                             [True, True])
-        page.js("document.getElementById('p_title').value = ''")   # Save from the question: a problem keeps the editor, at the field
-        page.click("#preCancel")
-        self.dialog(page, "Save changes?")
-        page.click("#dlgB2")
-        page.wait("document.activeElement.id === 'p_title' && !!document.querySelector('#preBody .field.bad')")
-        self.assertEqual(saved()["presets"][0]["check_interval"], 60, "nothing saved")
-        page.js("document.getElementById('p_title').value = 'Suns'")
-        page.key("Escape", 27)                            # then it saves, and the panel closes
-        self.dialog(page, "Save changes?")
-        page.click("#dlgB2")
-        page.wait("!document.getElementById('presetsPanel').classList.contains('open')")
-        self.assertTrue(page.js("document.getElementById('settings').classList.contains('open')"))
-        page.click("#presetsBtn")
-        page.wait(f"document.getElementById('presetsPanel').classList.contains('open') && {listed}")
-        self.assertEqual([(p["title"], p["check_interval"], p["repos"][0]["evidence"], p["repos"][2]["host"])
-                          for p in saved()["presets"]], [("Suns", 300, "CODEOWNERS: * @acme/suns", "ghe.example.com")])
-        page.click('[data-pre-edit="0"]')                 # another tab saves Suns while it is open here
-        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Suns'")
-        self.assertTrue(page.js("post('/api/presets/save', {title: 'Suns', preset: Object.assign({}, teams.presets[0],"
-                                " {check_interval: 600})}).then(d => d.ok)"))
-        page.js("document.getElementById('p_jira_team').value = 'ACME-Suns'")
-        page.click("#preSave")
-        self.assertEqual(self.dialog(page, "Suns changed in another tab")[2:],
-                         [["Keep editing", "Discard mine", "Save mine over it"], "Keep editing"])
-        self.assertEqual(saved()["presets"][0]["check_interval"], 600, "not saved over unasked")
-        page.click("#dlgB2")
-        page.wait(toast.format("'Saved Suns'") + f" && {listed}")
-        self.assertEqual([(p["jira_team"], p["check_interval"]) for p in saved()["presets"]], [("ACME-Suns", 300)])
-        page.click('[data-pre-dup="1"]')                  # Duplicate a built-in one: yours, with its repos and evidence
-        page.wait("document.getElementById('p_title') && document.getElementById('p_title').value === 'Rockets copy'")
-        self.assertEqual(page.js("(p => [p.hours, p.check_interval, p.repos.map(r => r.evidence)])(readPreset())"),
-                         [{"from": "09:00", "to": "17:00"}, "300", ["CODEOWNERS: * @acme/rockets",
-                          "Jira: 12 of 12 tickets in its PRs are Team = ACME-Rockets", "CODEOWNERS: * @acme/rockets"]])
-        page.click("#preSave")
-        page.wait(toast.format("'Saved Rockets copy'") + f" && {listed}")
-        self.assertEqual(page.js(rows)[:2], ["Suns | Edit Duplicate Delete", "Rockets copy | Edit Duplicate Delete"])
-        page.click('[data-pre-del="1"]')                  # Delete one of yours
-        self.assertEqual(self.dialog(page, "Delete Rockets copy?")[2:], [["Cancel", "Delete"], "Cancel"])
-        page.click("#dlgB1")
-        page.wait(toast.format("'Deleted Rockets copy'"))
-        page.click('[data-pre-del="2"]')                  # Delete a built-in one: only hidden here
-        self.assertEqual(self.dialog(page, "Hide Moons?")[2:], [["Cancel", "Hide"], "Cancel"])
-        page.click("#dlgB1")
-        page.wait(toast.format("'Hid Moons: Restore built-ins brings it back'"))
-        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete"])
-        self.assertEqual(page.js("[document.getElementById('preRestore').textContent, document.getElementById('preRestore').disabled,"
-                                 " document.querySelector('#preBody > p.meta').textContent.endsWith('Hidden: Moons.')]"),
-                         ["Restore built-ins (1)", False, True])
-        self.assertEqual(saved()["hidden"], ["Moons"])
-        page.click("#preClose")                           # back in Settings: the chooser has yours first, not the hidden one
-        page.wait("!document.getElementById('presetsPanel').classList.contains('open') && document.activeElement.id === 'presetsBtn'")
-        page.click("#teamBtn")
-        self.dialog(page, "Apply a team preset")
-        self.assertEqual(page.js("[...document.querySelectorAll('#dlgBody .team')].map(t => t.textContent)"),
-                         ["Suns3 repos: api, web, one · you watch them allChoose…",
-                          "Rockets3 repos: api, web, jobs · you watch 2Choose…"])
-        page.click("#dlgB0")
-        page.wait("!document.getElementById('dialog').classList.contains('open')")
-        page.click("#presetsBtn")
-        page.wait(listed)
-        page.click("#preRestore")
-        page.wait(toast.format("'Back: Moons'"))
-        self.assertEqual(page.js(rows), ["Suns | Edit Duplicate Delete", "Rocketsbuilt-in | Duplicate Delete",
-                                         "Moonsbuilt-in | Duplicate Delete"])
-        setup = self.page(f"{base}/setup?t={token}", box=box,
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = at(stepRepos); render()")
-        self.assertEqual(setup.js("dropdown.choices(document.getElementById('teamPick')).map(c => c.label.split(':')[0])"),
-                         ["Suns", "Rockets", "Moons"])
-        with open(box.env["PR_WATCH_PRESETS"], "rb") as source:
-            self.assertEqual(source.read(), built_in, "the built-in file never changes")
-        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_themes_auto_follows_macos_and_the_choice_is_kept(self):
         page = self.page()
@@ -6849,11 +4329,10 @@ class Pages(unittest.TestCase):
         page.key("Escape", 27)                            # Escape closes it and gives the focus back to the button
         self.assertTrue(page.js("document.getElementById('themeMenu').hidden"))
         self.assertEqual(page.js("document.activeElement.id"), "themeBtn")
-        page.click("#gearBtn")                            # the same choice in Settings: the family's tile, its mode
-        page.wait("document.querySelector('#themeRadios input[name=themefamily][value=\"cosmic\"]').checked")
-        page.click('#themeRadios input[name=themefamily][value="plain"]')   # Cosmic's Dark carries over
-        self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark")
-        page.click('#themeRadios input[name=thememode][value="light"]')
+        page.click("#themeBtn")
+        page.wait("!document.getElementById('themeMenu').hidden")
+        page.click('#themeMenu [data-theme-pick="light"]')
+        page.wait("document.documentElement.dataset.theme === 'light'")
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "light")
         self.assertEqual(page.js("document.querySelector('#themeMenu [aria-checked=\"true\"]').dataset.themePick"), "light")
         page.dark(True)
@@ -6903,30 +4382,6 @@ class Pages(unittest.TestCase):
                          "down keeps the mode where the row has it, else its first; round the ends")
         self.assertEqual(page.js("document.documentElement.dataset.theme"), "dark", "moving picks nothing")
         page.key("Escape", 27)
-        page.click("#gearBtn")                            # Settings: one row of family tiles, one Mode under them
-        page.wait("cfgLoaded && document.querySelector('#themeRadios input[name=themefamily][value=\"plain\"]').checked")
-        tiles = "[[...document.querySelectorAll('#themeRadios .tt-tile')].map(t => t.textContent.trim()), new Set([...document" \
-                ".querySelectorAll('#themeRadios .tt-tile')].map(t => t.getBoundingClientRect().top)).size]"
-        self.assertEqual(page.js(tiles), [["Plain", "GitHub", "Spring", "Ocean Breeze", "Cosmic", "Steampunk"], 1])
-        mode = "[[...document.querySelectorAll('#themeRadios input[name=thememode]')].map(i => [i.value, i.checked, i.disabled])," \
-               " document.getElementById('themeModeNote').textContent]"
-        self.assertEqual(page.js(mode), [[["light", False, False], ["dark", True, False], ["auto", False, False]], ""])
-        page.click('#themeRadios input[name=themefamily][value="cosmic"]')   # a family of one mode: the others greyed, why
-        self.assertEqual(page.js(mode), [[["light", False, True], ["dark", True, False], ["auto", False, True]],
-                                         "Cosmic is dark only"])
-        self.assertEqual(page.js("document.querySelector('#themeRadios input[value=light]').parentElement.title"),
-                         "Cosmic is dark only")
-        page.click('#themeRadios input[name=themefamily][value="spring"]')   # Dark carries over: Spring Night
-        self.assertEqual(page.js("document.documentElement.dataset.theme"), "springnight")
-        page.click('#themeRadios input[name=thememode][value="auto"]')
-        self.assertEqual(page.js(mode), [[["light", False, False], ["dark", False, False], ["auto", True, False]],
-                                         "Auto: Spring by day, Spring Night by night, as macOS"])
-        self.assertEqual(page.js("[themeChoice(), document.querySelector('#themeMenu [aria-checked=true]').dataset.themePick]"),
-                         ["springauto", "springauto"])
-        page.js("document.querySelector('#themeRadios input[name=themefamily][value=\"spring\"]').focus()")
-        page.key("ArrowRight", 39)                        # the arrows go over the tiles: Ocean Breeze has no Auto, so Light
-        page.wait("document.documentElement.dataset.theme === 'ocean'")
-        self.assertEqual(page.js("[document.activeElement.value, themeChoice()]"), ["ocean", "ocean"])
         self.assertEqual(page.errors(), [])
 
     def test_each_family_auto_follows_macos(self):
@@ -6955,16 +4410,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_a_theme_kept_before_the_families_still_loads(self):
-        """ui.json keeps "auto" and the old ids as they are: each shows, and both pickers light it."""
+        """ui.json keeps "auto" and the old ids as they are: each shows, and the picker lights it."""
         for theme in OLD_THEMES:
             with self.subTest(theme=theme):
                 with open(os.path.join(self.box.state, "ui.json"), "w") as out:
                     json.dump({"theme": theme}, out)
                 page = self.page()
                 self.assertEqual(page.js("[themeChoice(), document.documentElement.dataset.theme === themeShown(themeChoice()),"
-                                         " document.querySelector('#themeMenu [aria-checked=true]').dataset.themePick,"
-                                         " document.querySelector('#themeRadios input[name=themefamily]:checked').value]"),
-                                 [theme, True, theme, page.js(f"themeFamilyOf({theme!r}).id")])
+                                         " document.querySelector('#themeMenu [aria-checked=true]').dataset.themePick]"),
+                                 [theme, True, theme])
                 self.assertEqual(page.errors(), [])
                 page.close()
 
@@ -6980,21 +4434,6 @@ class Pages(unittest.TestCase):
                          ".getBoundingClientRect(); return m.left >= r.left && m.right <= r.right; })])"
                          "(document.getElementById('themeMenu').getBoundingClientRect())")
         self.assertEqual(inside, [True, True, True, True])
-        self.assertEqual(page.errors(), [])
-
-    def test_no_theme_tile_name_is_cut_at_600_px(self):
-        page = self.page()
-        page.call("Emulation.setDeviceMetricsOverride", {"width": 600, "height": 900, "deviceScaleFactor": 1, "mobile": True})
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && document.querySelectorAll('#themeRadios .tt-tile').length === 6")
-        page.js("showSection('general', true); 0")
-        names = page.js("[...document.querySelectorAll('#themeRadios .tt-name')].map(n => { const t = n.closest('.tt-tile')"
-                        ".getBoundingClientRect(), r = n.getBoundingClientRect(), line = parseFloat(getComputedStyle(n).lineHeight);"
-                        " return [n.textContent, n.scrollWidth <= n.clientWidth + 1, r.left >= t.left && r.right <= t.right,"
-                        " Math.round(r.height / line) <= n.textContent.split(' ').length]; })")
-        self.assertEqual(names, [[name, True, True, True] for name in
-                                 ("Plain", "GitHub", "Spring", "Ocean Breeze", "Cosmic", "Steampunk")],
-                         "inside its tile, never wider, a line break only between words")
         self.assertEqual(page.errors(), [])
 
     def band_is_readable(self, page):
@@ -7079,13 +4518,7 @@ class Pages(unittest.TestCase):
         owner.js("(() => { const plain = bgLine.line; bgLine.line = (bg, v) => plain(Object.assign({}, bg, {active: true,"
                  " failing: {why: 'not logged in', since: new Date().toISOString()}}), v); renderHeader(); })()")
         self.assertIn("Background reviews not starting", self.band_is_readable(owner)[1])
-        setup = self.page(f"{self.base}/setup?t={self.token}&theme=ocean",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        self.assertIn("linear-gradient", setup.js("getComputedStyle(document.querySelector('header')).borderImageSource"))
-        self.band_reaches_the_window_edges(setup)
-        self.assertEqual(setup.js("getComputedStyle(document.querySelector('header h1')).color"), "rgb(255, 255, 255)")
-        self.assertEqual(self.band_is_readable(setup), ({"H1"}, {"cancel"}))
-        self.assertEqual(page.errors() + owner.errors() + setup.errors(), [])
+        self.assertEqual(page.errors() + owner.errors(), [])
 
     def whites(self, page):
         """What is brighter than Steampunk's text (#e6ecef, its lightest colour) on the page: the text colour or
@@ -7124,22 +4557,10 @@ class Pages(unittest.TestCase):
         page.click("#themeBtn")
         self.assertEqual(self.whites(page), [], "the theme menu")
         page.key("Escape", 27)
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && document.querySelector('#themeRadios input[value=\"steampunk\"]').checked")
-        self.assertEqual(self.whites(page), [], "Settings")
-        page.click("#cfgClose")
         page.click("#powerBtn")                           # "Shut down PR Watch?" asks first
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(self.whites(page), [], "a dialog")
-        setup = self.page(f"{self.base}/setup?t={self.token}&theme=steampunk",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.dark(False)
-        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "steampunk")
-        for step in range(5):                             # every step of the setup page
-            setup.js(f"step = {step}; render()")
-            with self.subTest(setup_step=step):
-                self.assertEqual(self.whites(setup), [])
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def errors_page(self, url_extra="", ready="document.querySelectorAll('.card').length > 0", env=None):
         """Its own sandbox and server, with four errors in errors.log, minutes apart: the updates one acknowledged, the
@@ -7196,7 +4617,7 @@ class Pages(unittest.TestCase):
     def test_the_pages_lists_are_ours_as_wide_as_their_widest_choice(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos", then "one dropdown of our own replaces all 11". The Errors sheet's,
-        the Logs' and Activity's filters and Settings' lists (a field's, Model per review's) are boxes of ours
+        the Logs' and Activity's filters are boxes of ours
         (ui/dropdown/): a click opens our list at the box, every choice in it, the one in force lit, as wide as its widest
         choice; ↓ and Enter pick, the box shows the pick and the page follows; typing narrows the list; Esc closes the
         list, not the sheet."""
@@ -7229,90 +4650,8 @@ class Pages(unittest.TestCase):
             page.key("Escape", 27)
             self.assertEqual(page.js(f"[{opened}, logSheet.shown()]"), [False, True], f"{name}: Esc closes the list, not the Logs")
         page.js("logSheet.close(); 0")
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!$('f_review_level') && !!$('f_auto_review_models_full_model')")
-        for name in ("f_review_level", "f_auto_review_models_full_model", "f_auto_review_models_full_effort"):
-            self.section(page, name)
-            labels = self.opens(page, name)
-            page.key("Escape", 27)
-            self.assertTrue(page.js("$('settings').classList.contains('open')"), f"{name}: Esc closes the list, not Settings")
-        page.key("ArrowDown", 40)                            # the keyboard opens it too; the pick goes into the form
-        page.key("ArrowDown", 40)
-        page.key("Enter", 13)
-        picked = page.js("$('f_auto_review_models_full_effort').value")
-        self.assertEqual(page.js("$('f_auto_review_models_full_effort').textContent"),
-                         labels[[c["value"] for c in page.js("dropdown.choices($('f_auto_review_models_full_effort'))")].index(picked)])
-        self.assertEqual(page.js("getKey(readForm(), 'auto_review.models.full.effort')"), picked)
         self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0, "none of the system's lists")
         self.assertEqual(page.errors(), [])
-
-    def test_the_time_fields_and_the_setup_pages_lists_are_ours(self):
-        """The item's last part (the maintainer, 2026-10-09: "one dropdown of our own replaces all 11"): a time field's
-        presets and its unit, and the setup page's GitHub host and team are boxes of ours (ui/dropdown/), the setup page
-        loading the component. A click opens our list, the one in force lit, as wide as its widest choice; Other is in a
-        time field's list only while it is in force; the keys pick and the seconds follow; Esc closes the list, not Settings or the setup; no list of
-        the system's is left on either page."""
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.presets()
-        box.hosts(lambda hosts: hosts.update({"ghe.example.com": dict(hosts["github.com"], login="octo-ghe", extra_repos=[])}))
-        box.edit_config(lambda c: c.update(check_interval=90))
-        proc, base, token = box.start_server()
-        page = self.page(f"{base}/?t={token}", box=box)
-        lit, opened = self.DD_LIT, self.DD_OPENED
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!$('f_check_interval')")
-        self.section(page, "f_check_interval")
-        self.assertEqual([self.opens(page, "f_check_interval_p"), page.js(lit)],
-                         [["Manual", "1 min", "5 min", "15 min", "30 min", "1 h", "Other"], "Other"], "90 s: Other, in force and lit")
-        page.key("ArrowUp", 38)
-        page.key("Enter", 13)
-        self.assertEqual(page.js(f"[{opened}, $('f_check_interval').dataset.value, $('f_check_interval_p').textContent,"
-                                 " $('f_check_interval_n').value, $('cfgSave').hidden]"), [False, "3600", "1 h", "", False],
-                         "↑ Enter pick a preset: its seconds, the number emptied, a change to save")
-        self.assertEqual([self.opens(page, "f_check_interval_p"), page.js(lit)], [["Manual", "1 min", "5 min", "15 min", "30 min", "1 h"], "1 h"],
-                         "a preset in force: no Other")
-        page.key("Escape", 27)
-        self.assertEqual(page.js(f"[{opened}, $('settings').classList.contains('open')]"), [False, True], "Esc closes the list, not Settings")
-        self.assertEqual([self.opens(page, "f_check_interval_u"), page.js(lit)], [["min", "h"], "min"])
-        page.key("ArrowDown", 40)
-        page.key("Enter", 13)
-        self.assertEqual(page.js("[$('f_check_interval').dataset.value, $('f_check_interval_u').textContent]"), ["3600", "h"],
-                         "a unit with no number: the preset stays")
-        self.type_in(page, "f_check_interval_n", "2")
-        self.assertEqual(page.js("[$('f_check_interval').dataset.value, $('f_check_interval_p').textContent, getKey(readForm(), 'check_interval')]"),
-                         ["7200", "Other", 7200], "then a number: 2 h, no preset")
-        self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0)
-
-        setup = self.page(f"{base}/setup?t={token}", box=box,
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = at(stepRepos); render()")
-        self.assertEqual(setup.js("[getComputedStyle($('host')).paddingRight, getComputedStyle($('host'), '::after').content,"
-                                  " Math.round($('host').getBoundingClientRect().width) === Math.round($('me').getBoundingClientRect().width)]"),
-                         ["26px", '""', True], "the setup page loads the component: its chevron, as wide as the login field")
-        hosts = self.opens(setup, "host")
-        self.assertEqual([hosts[-1], sorted(hosts[:-1]), setup.js(lit)], ["Other…", ["ghe.example.com", "github.com"], "github.com"],
-                         "the hosts gh knows, then Other…; the one in force lit")
-        setup.key("Escape", 27)
-        self.assertEqual(setup.js(f"[{opened}, left, !!$('host')]"), [False, False, True], "Esc closes the list, not the setup")
-        self.pick_box(setup, "host", "ghe.example.com")
-        self.assertEqual(setup.wait("answers.host === 'ghe.example.com' && [$('host').textContent, $('host').value]"),
-                         ["ghe.example.com", "ghe.example.com"], "a pick sets the host; the page draws it again")
-        setup.js("window.prompt = () => 'git.example.org'; 0")
-        self.pick_box(setup, "host", "__other")
-        self.assertEqual(setup.wait("answers.host === 'git.example.org' && $('host').textContent"), "git.example.org", "Other…: a host of your own")
-        self.assertEqual([row.split(":")[0] for row in self.opens(setup, "teamPick")] + [setup.js(lit).split(":")[0]], ["Rockets", "Moons", "Rockets"])
-        setup.key("ArrowDown", 40)
-        setup.key("Enter", 13)
-        self.assertEqual(setup.js("[window.teamChoice, $('teamPick').textContent.split(':')[0]]"), [1, "Moons"])
-        setup.js("step = at(stepOptions); render()")
-        self.opens(setup, "interval_p")
-        self.assertEqual(setup.js(lit), "Other", "90 s")
-        setup.key("ArrowUp", 38)
-        setup.key("Enter", 13)
-        self.assertEqual(setup.js("[buildConfig().check_interval, $('interval_p').textContent]"), [3600, "1 h"])
-        self.assertEqual(setup.js("document.querySelectorAll('select, datalist, [list]').length"), 0)
-        self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_the_errors_panel_lists_filters_acknowledges_and_copies(self):
         page, box = self.errors_page()
@@ -7584,7 +4923,7 @@ class Pages(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(os.path.join(REPO, "dev", "pictures", "contrast.js")), "the dev tools are not here")
     def test_no_text_under_its_limit_in_the_light_themes(self):
-        """The dashboard with an opened My PRs card, Settings and the menu-bar panel show no text under 4.5:1 (3:1 for large)
+        """The dashboard with an opened My PRs card and the menu-bar panel show no text under 4.5:1 (3:1 for large)
         that is not disabled, in the four light themes (dev/pictures/contrast.js, as shoot.py --scan reads it). A step's
         words under the light that sweeps them are painted by their background: the scan cannot read those."""
         with open(os.path.join(REPO, "dev", "pictures", "contrast.js")) as source:
@@ -7605,10 +4944,9 @@ class Pages(unittest.TestCase):
             json.dump(record, out)
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         mine = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard.open')")
-        settings = self.page(self.url + "#settings/automation", ready="!!document.querySelector('#settings .switch')")
         panel = self.panel()
         for theme in self.LIGHT_THEMES:
-            for name, page in (("My PRs", mine), ("Settings", settings), ("the panel", panel)):
+            for name, page in (("My PRs", mine), ("the panel", panel)):
                 page.js(f"applyTheme('{theme}')")
                 hits = [h for h in page.js(scan) if not h["disabled"] and not h["color"].endswith("@0.00")]   # that: the sweep's words
                 with self.subTest(theme=theme, page=name):
@@ -7817,23 +5155,6 @@ class Pages(unittest.TestCase):
                          "Nothing to reopen: Claude Code no longer has its session", "closed: kept in past.json, no End session")
         self.assertEqual(json.loads(box.state_file("background/sessions.json")), {})
 
-        os.makedirs(os.path.join(box.home, "code", "api", ".git"))   # Settings: the repo's folder and the time limit
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('f_auto_review_session_minutes')")
-        self.assertEqual(page.js("['background', 'session_minutes', 'stay_open_minutes'].map(k => { const f = "
-                                 "document.getElementById('f_auto_review_' + k); return f.type === 'checkbox' ? f.checked : f.value; })"),
-                         [True, "30", "30"])
-        self.type_in(page, "f_auto_review_session_minutes", "20")
-        self.section(page, "repos")
-        page.click("#repoRows .rmore")
-        page.js("document.querySelector('#repoRows [data-r=\"folder\"]').focus(); document.querySelector('#repoRows [data-r=\"folder\"]').select()")
-        page.call("Input.insertText", {"text": "~/code/api"})
-        page.click("#cfgSave")
-        self.saved_and_closed(page)
-        with open(box.config) as source:
-            saved = json.load(source)
-        self.assertEqual((saved["auto_review"]["session_minutes"], saved["repos"][0]["folder"]), (20, "~/code/api"))
-        self.assertNotIn("folder", saved["repos"][1])
         with open(os.path.join(box.state, "background", "failing.json"), "w") as out:   # e.g. Claude Code logged out
             json.dump({"": {"why": "Claude Code is not logged in (claude auth login)", "since": at(0)}}, out)
         page.js("load()")                                 # link and title read at once: an older answer may land late
@@ -8262,346 +5583,6 @@ class Pages(unittest.TestCase):
                 self.assertGreaterEqual(contrast(hexed(shown), hexed(under)), 4.5, (theme, colour))
         self.assertEqual(page.errors(), [])
 
-    def test_the_setup_keeps_each_repos_local_folder_and_asks_for_none(self):
-        setup = self.page(f"{self.base}/setup?t={self.token}",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("answers.repos[0].folder = '~/code/api'; step = at(stepExtras); render()")
-        self.assertEqual(setup.js("buildConfig().repos.map(r => r.folder || null)"), ["~/code/api", None],
-                         "a folder set in ⚙ Settings stays")
-        self.assertEqual(setup.js("document.querySelectorAll('#step input[type=text]:not(#jTickets), #step .rules, [data-hookdir], [data-hook]').length"),
-                         0, "no folder field, no per-repo box, no permission rules in the setup")
-        self.assertEqual(setup.errors(), [])
-
-    def test_the_setup_asks_for_the_jira_team_and_the_tickets_folder(self):
-        setup = self.page(f"{self.base}/setup?t={self.token}",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("S.config = Object.assign({}, S.config); delete S.config.tickets_dir; delete S.config.jira_team;"
-                 " delete S.config.jira_site; answers = initialAnswers(); step = at(stepExtras); render()")
-        rows = ("[...document.querySelectorAll('.jirabox > label')].map(l => [l.textContent, document.getElementById(l.htmlFor).placeholder,"
-                " document.getElementById(l.htmlFor).value, (n => n && n.classList.contains('help') ? n.textContent : '')"
-                "(document.getElementById(l.htmlFor).nextElementSibling)])")
-        tickets = ["Tickets folder", "~/tickets", "", "Where Claude keeps its notes on each ticket and its review records."]
-        self.assertEqual(setup.js(rows), [tickets], "Jira off: the tickets folder still (the review records go there)")
-        self.assertEqual(setup.js("[buildConfig().tickets_dir, buildConfig().jira_team]"), ["~/tickets", ""], "empty: the default")
-        setup.click("#oJira")
-        self.assertEqual(setup.js(rows)[-2:], [
-            ["Jira team", "optional", "", "Your team's value in the ticket's Team field, so Claude can tell your team's "
-                                          "tickets from others'."], tickets])
-        for field, value in (("jTeam", " Rockets "), ("jTickets", " ~/notes/tickets ")):
-            setup.js(f"(i => {{ i.value = {json.dumps(value)}; i.dispatchEvent(new Event('input')); }})(document.getElementById('{field}'))")
-        self.assertEqual(setup.js("[buildConfig().jira_team, buildConfig().tickets_dir]"), ["Rockets", "~/notes/tickets"])
-        self.assertTrue(setup.js("changed()"), "a change: Cancel asks first")
-        setup.click("#oJira")                             # off: the team is kept, as a preset's is
-        self.assertEqual(setup.js("[!!document.getElementById('jTeam'), document.getElementById('jTickets').value,"
-                                  " buildConfig().tickets_dir]"), [False, " ~/notes/tickets ", "~/notes/tickets"])
-        setup.js("S.config = Object.assign({}, S.config, {tickets_dir: '~/t', jira_team: 'Owls', jira_site: 'https://acme.atlassian.net'});"
-                 " answers = initialAnswers(); render()")   # a setup run again shows what is saved
-        self.assertEqual(setup.js("[document.getElementById('jTeam').value, document.getElementById('jTickets').value]"), ["Owls", "~/t"])
-        self.assertEqual(setup.js("['tickets_dir', 'jira_team'].map(k => [problemLabel(k), problemStep(k) === at(stepExtras)])"),
-                         [["Tickets folder", True], ["Jira team", True]], "an Install problem with them: Fix in the Extras step")
-        self.assertEqual(setup.errors(), [])
-
-    def test_the_setup_extras_are_five_switches_that_say_what_each_gives(self):
-        setup = self.page(f"{self.base}/setup?t={self.token}",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("step = at(stepExtras); render()")
-        self.assertEqual(setup.js("document.querySelector('#step .lead').textContent"),
-                         "All optional. The defaults work; you can change each one later in ⚙ Settings.")
-        self.assertEqual(setup.js("[...document.querySelectorAll('#step .opt')].map(o => [o.querySelector('input').id, o.querySelector('b').textContent])"),
-                         [["oSkills", "Install the review skills"], ["oTicketWorkflow", "Install the ticket-workflow skill"],
-                          ["oTicketBoard", "Install the ticket board"],
-                          ["oSessions", "Show waiting PRs when you start Claude in one of these repos"], ["oJira", "Jira"]])
-        said = "[...document.querySelectorAll('#step .why, #step .detail')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ')])"
-        self.assertEqual(setup.js(said), [
-            ["why", "What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: "
-                    "an update merges them with the new release."],
-            ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
-            ["why", "Claude takes a Jira ticket from plan to merge in your own session."],
-            ["detail", "Installed like the review skills. Your team's details go in its TEAM.md, which updates never touch. "
-                       "Needs Jira, below."],
-            ["why", "A Claude Code pane with your stories, their PRs and checks. Start runs ticket-workflow on one."],
-            ["detail", "A Claude Code plugin; off removes it. Installs ticket-workflow too."],
-            ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, "
-                    "and on your PR's branch, with that PR's own Auto-fix on, its open findings when it is the ticket's session. "
-                    "Nothing is written in the repo."],
-            ["detail", "Adds one hook to ~/.claude/settings.json, at a session's start and at each prompt; it finds the repo "
-                       "by its GitHub address and the PR by the branch."],
-            ["why", "Lets Claude read the ticket behind a PR. Needs your Jira site and a token."]],
-                         "each option: what it gives first, the paths after")
-        state = setup.js("tilde(S.stateDir)")
-        self.assertEqual(setup.js("document.getElementById('where').textContent"),
-                         f"Where reviews run: in copies pr-watch keeps of your repos ({state}/checkouts/<repo>), so your "
-                         "own clones and branches are never touched. To use your own clone instead: ⚙ Settings → Repos → "
-                         "a repo → Local folder.")
-        detail, why = setup.js("['.detail', '.why'].map(s => parseFloat(getComputedStyle(document.getElementById('oSessions')"
-                               ".closest('.opt').querySelector(s)).fontSize))")
-        self.assertLess(detail, why, "the detail smaller")
-        self.assertEqual(setup.js("[answers.sessionList, buildConfig().session_list, !!document.getElementById('jSite')]"),
-                         [False, False, False], "off by default; Jira's fields only when it is on")
-        setup.click("#oSessions")
-        setup.click("#oJira")
-        self.assertEqual(setup.js("[buildConfig().session_list, !!document.getElementById('jSite')]"), [True, True])
-        setup.js("(i => { i.value = 'https://acme.atlassian.net/'; i.dispatchEvent(new Event('input')); })(document.getElementById('jSite'))")
-        self.assertEqual(setup.js("buildConfig().jira_site"), "https://acme.atlassian.net")
-        setup.js("step = at(stepInstall); render()")      # the summary says it in the same words
-        self.assertTrue(setup.js("document.querySelector('.summary li:last-child').textContent")
-                        .endswith("waiting PRs when you start Claude · Jira"))
-        setup.js("step = at(stepExtras); render()")
-        setup.click("#oJira")                             # off: no Jira site saved
-        self.assertEqual(setup.js("[buildConfig().jira_site, !!document.getElementById('jSite')]"), ["", False])
-        setup.js("S = Object.assign({}, S, {oldHooks: true, config: Object.assign({}, S.config)}); delete S.config.session_list;"
-                 " answers = initialAnswers(); 0")
-        self.assertTrue(setup.js("answers.sessionList"), "an older version hooked a repo's folder: on")
-        setup.js("step = at(stepOptions); render()")     # automatic review names what it needs, and where to get it
-        self.assertEqual(setup.js("document.getElementById('oAuto').closest('.opt').querySelector('.detail').textContent"),
-                         "Needs Claude Code and tmux (step 1) and the review skills (step 4).")
-        self.assertEqual(setup.errors(), [])
-        page = self.page()                                # Settings keeps the folder, and has the one switch
-        page.click("#gearBtn")
-        page.wait("cfgLoaded && !!document.getElementById('repoRows')")
-        folder = "document.querySelector('#repoRows [data-r=folder]')"
-        shown, hint = page.js(f"(i => [i.placeholder, i.closest('div').querySelector('.hint').textContent])({folder})")
-        self.assertRegex(shown, r"^a copy pr-watch keeps in \S.*/checkouts/api$", "empty: its default, in grey")
-        self.assertEqual(hint, "Only if you want reviews to run in your own clone. Nothing is written in it.")
-        self.assertEqual(page.js(f"getComputedStyle({folder}, '::placeholder').color === getComputedStyle({folder}).color"), False)
-        page.js("(i => { i.value = 'core'; i.dispatchEvent(new Event('input', {bubbles: true})); })"
-                "(document.querySelector('#repoRows [data-r=name]'))")   # the short name names the copy
-        self.assertEqual(page.js(f"{folder}.placeholder"),
-                         "a copy pr-watch keeps in ~/state/checkouts/core", "in the state folder (the sandbox's), which is no setting")
-        self.assertFalse(page.js("!!document.getElementById('f_state_dir')"), "Settings has no State folder field")
-        self.assertEqual(page.js("(i => [i.type, i.checked, i.closest('.field').querySelector('.name').textContent])"
-                                 "(document.getElementById('f_session_list'))"),
-                         ["checkbox", False, "Show waiting PRs when you start Claude"])
-        self.assertEqual(page.errors(), [])
-
-    def arrive(self, page, path):
-        """Waits until a navigation the page started lands on `path`: while it goes, asking the old page may fail,
-        and is asked again."""
-        end = time.time() + 30
-        while True:
-            try:
-                if page.js(f"location.pathname === {json.dumps(path)} && document.readyState === 'complete'"):
-                    return
-            except browser.BrowserError:
-                pass
-            if time.time() > end:
-                raise AssertionError(f"never at {path}")
-            time.sleep(0.1)
-
-    def test_cancel_leaves_a_setup_run_again_without_saving(self):
-        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
-        url = f"{self.base}/setup?t={self.token}"
-        asked = "document.getElementById('dialog').classList.contains('open')"
-        with open(self.box.config, "rb") as source:
-            config = source.read()
-        reloads = [call for call in self.box.launchctl() if call[0] in ("bootout", "bootstrap", "kickstart")]
-        page = self.page(url, ready=ready)
-        self.assertEqual(page.js("(b => [b.textContent, b.getClientRects().length > 0, b.title])(document.getElementById('cancel'))"),
-                         ["✕ Cancel", True, "Back to the dashboard, without saving"])
-        page.click("#cancel")                             # nothing changed: straight back
-        self.arrive(page, "/")
-        page.open(url)
-        page.wait(ready)
-        page.js("step = at(stepRepos); render(); const f = document.getElementById('filter'); f.focus(); f.value = 'api';"
-                " f.dispatchEvent(new Event('input')); render()")   # the repos list lands while you type: drawn again
-        self.assertEqual(page.js("[document.activeElement.id, document.activeElement.value]"), ["filter", "api"],
-                         "the search keeps the focus")
-        page.key("Escape", 27)                            # Escape in a search with text only empties it
-        self.assertEqual(page.js(f"[location.pathname, {asked}]"), ["/setup", False])
-        page.js("step = at(stepOptions); render()")
-        page.click("#oNotify")                            # one change
-        page.click("#cancel")
-        self.assertEqual(self.dialog(page, "Discard your changes?")[2:], [["Keep editing", "Discard"], "Keep editing"])
-        self.assertEqual(page.js("document.getElementById('dlgSub').textContent"), "Nothing is saved.")
-        page.click("#dlgB0")                              # Keep editing: still here, with the change
-        page.wait(f"!{asked}")
-        self.assertEqual(page.js("[location.pathname, answers.notifications]"), ["/setup", False])
-        page.key("Escape", 27)                            # Escape asks the same; Escape again keeps editing
-        self.dialog(page, "Discard your changes?")
-        page.key("Escape", 27)
-        page.wait(f"!{asked}")
-        self.assertTrue(page.js("(e => (dispatchEvent(e), e.defaultPrevented))(new Event('beforeunload', {cancelable: true}))"),
-                        "the browser asks before the tab closes")
-        page.click("#oNotify")                            # undone: nothing to discard
-        self.assertFalse(page.js("changed()"))
-        page.js("step = at(stepExtras); render()")
-        flip = "(e => e.type === 'checkbox' ? e.click() : (e.value = e.value ? '' : 'a-token', e.dispatchEvent(new Event('input'))))" \
-               "(document.querySelector({}))"
-        for change in ("#oSkills", "#oSessions", "#oJira"):   # what Install saves besides config.json is a change too
-            page.js(flip.format(json.dumps(change)))
-            page.click("#cancel")
-            self.dialog(page, "Discard your changes?")
-            page.click("#dlgB0")
-            page.wait(f"!{asked}")
-            page.js(flip.format(json.dumps(change)))    # and undone
-            self.assertFalse(page.js("changed()"), change)
-        page.click("#oSkills")                            # a change again, for the rest
-        leaving = f"[document.getElementById('cancel').disabled, location.pathname, {asked}]"
-        page.js("step = at(stepInstall); render(); post = () => new Promise(done => window.answer = done); install(); 0")
-        page.wait("installing")                           # an install runs (its post answers when the test says)
-        page.key("Escape", 27)
-        self.assertEqual(page.js(leaving), [True, "/setup", False], "no Cancel, and Escape does not ask")
-        self.assertEqual(page.js(f"prwatchBeforeClose().then(close => [close, location.pathname, {asked}])"),
-                         [True, "/setup", False], "the window just closes")
-        page.js("answer({ok: false, message: 'Not installed.'}); 0")
-        page.wait("!installing && !document.getElementById('cancel').disabled")
-        page.js("post = async (path, body) => body.preview ? {holds: []} : new Promise(done => window.answer = done); 0")
-        page.click("#uninstall")
-        self.dialog(page, "Uninstall PR Watch?")
-        page.click("#dlgB1")
-        page.wait("uninstalling")                         # an uninstall runs: the same
-        page.key("Escape", 27)
-        self.assertEqual(page.js(leaving), [True, "/setup", False])
-        page.js("answer({ok: false, lines: ['rm: denied']}); 0")
-        self.dialog(page, "Uninstall failed")             # its result is read, then Cancel works again
-        page.click("#dlgB0")
-        page.wait("!uninstalling && !document.getElementById('cancel').disabled")
-        # the desktop app asks prwatchBeforeClose() before it closes the window, quits, or loads Settings or Update
-        # over the page (tests/test_app.py, Source)
-        page.js("window.__first = null; ask({title: 'Another question', buttons: [{label: 'Close', value: 'close'}]})"
-                ".then(choice => window.__first = choice); null")
-        self.dialog(page, "Another question")
-        page.js("window.__close = null; prwatchBeforeClose().then(close => window.__close = close); null")   # not awaited: it asks
-        self.dialog(page, "Discard your changes?")        # the question on screen is answered as Escape does
-        self.assertEqual(page.js("window.__first"), "cancel")
-        page.click("#dlgB0")
-        self.assertEqual(page.wait("window.__close !== null && [window.__close]"), [False], "Keep editing: the window stays")
-        self.assertEqual(page.errors(), [])
-        page.js("addEventListener('beforeunload', e => sessionStorage.setItem('prompted', e.defaultPrevented));"   # after the page's own
-                " prwatchBeforeClose().then(close => sessionStorage.setItem('close', close)); null")
-        self.dialog(page, "Discard your changes?")
-        page.click("#dlgB1")                              # Discard: the window closes, on the dashboard
-        self.arrive(page, "/")
-        self.assertEqual(page.js("[sessionStorage.getItem('close'), sessionStorage.getItem('prompted')]"), ["true", "false"],
-                         "and the browser does not ask a second time")
-        with open(self.box.config, "rb") as source:
-            self.assertEqual(source.read(), config, "nothing saved")
-        self.assertEqual([call for call in self.box.launchctl() if call[0] in ("bootout", "bootstrap", "kickstart")],
-                         reloads, "the watcher not reloaded")
-        box = Sandbox(config=False, seed=False)           # a first setup: no Cancel, and the window just closes
-        self.addCleanup(box.close)
-        first = self.page("{}/setup?t={}".format(*box.start_server("--setup")[1:]), box=box, ready=ready)
-        self.assertEqual(first.js("document.getElementById('cancel').getClientRects().length"), 0)
-        first.js("step = at(stepOptions); render()")
-        first.click("#oNotify")
-        first.key("Escape", 27)
-        self.assertEqual(first.js(f"prwatchBeforeClose().then(close => [close, location.pathname, {asked}])"), [True, "/setup", False])
-        self.assertEqual(page.errors() + first.errors(), [])
-
-    def test_what_the_setup_page_fills_in_itself_is_nothing_to_discard(self):
-        """Settings it imports, answers an install saved: after each, Cancel goes straight back to the dashboard."""
-        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
-        cases = (
-            ("imported settings", "(was => { post = async () => ({ok: true, message: 'imported'});"
-             " get = (real => async path => path === '/api/setup/state'"
-             " ? Object.assign({}, was, {config: Object.assign({}, was.config, {title: 'Imported'})}) : real(path))(get);"
-             " S = Object.assign({}, was, {importFrom: {where: '/elsewhere/pr-watch'}, configured: false}); step = 0; render();"
-             " document.getElementById('importBtn').click(); })(S)", "answers.title === 'Imported' && S.configured"),
-            ("an install", "answers.notifications = !answers.notifications; step = at(stepInstall); render();"
-             " post = async () => ({ok: true}); get = (real => async path => path === '/api/setup/progress'"
-             " ? {done: true, ok: true, lines: ['LaunchAgent: test.pr-watch']}"
-             " : path === '/api/setup/state' ? Object.assign({}, S, {dryRun: false, config: buildConfig()}) : real(path))(get);"
-             " install()", "!installing && !!document.querySelector('.bigdone')"),
-        )
-        for name, script, done in cases:
-            page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
-            page.js(script + "; 0")
-            page.wait(done)
-            self.assertEqual(page.js("[changed(), document.getElementById('dialog').classList.contains('open')]"),
-                             [False, False], name)
-            self.assertEqual(page.errors(), [], name)
-            page.click("#cancel")
-            self.arrive(page, "/")
-
-    def test_the_review_skills_follow_automatic_review_until_switched(self):
-        """Automatic review needs the review skills: their switch is on with it (a line says why) and off without
-        it, until you switch it yourself. Off with automatic review on: a line says what it costs, and the Install
-        step warns, with a button to install them too, but installs as answered."""
-        ready = "typeof S !== 'undefined' && S && document.getElementById('stepper').children.length"
-        page = self.page(f"{self.base}/setup?t={self.token}", ready=ready)
-        self.assertEqual(page.js("[Object.values(S.skills).some(Boolean), answers.autoReview, answers.skills, changed()]"),
-                         [False, True, True, False], "not linked yet, on with automatic review: nothing to discard")
-        extras = ("(step = at(stepExtras), render(), (line => [document.getElementById('oSkills').checked, line.className,"
-                  " line.textContent, line.getClientRects().length > 0])(document.getElementById('because')))")
-        self.assertEqual(page.js(extras), [True, "because hint", "On because automatic review is on (step 3): it reviews with these.", True])
-        automatic = "step = at(stepOptions); render(); document.getElementById('oAuto').click()"
-        page.js(automatic)                                # off: the skills follow
-        self.assertEqual(page.js(extras), [False, "because hint", "", False])
-        page.js(automatic)
-        self.assertEqual(page.js(extras)[0], True)
-        page.click("#oSkills")                            # switched by hand: off, and it says what that costs
-        self.assertEqual(page.js("[document.getElementById('because').className, document.getElementById('because').textContent]"),
-                         ["because err", "Automatic review is on (step 3): without these it cannot review a PR."])
-        page.js(automatic)
-        page.js(automatic)
-        self.assertEqual(page.js("[answers.autoReview, answers.skills]"), [True, False], "it no longer follows")
-        page.js("step = at(stepInstall); render()")
-        warn = "(w => w && w.textContent.trim())(document.getElementById('skillsWarn'))"
-        self.assertEqual(page.js(warn), "Automatic review is on, but the review skills are off: without them Claude cannot "
-                                        "review a PR. Install them too")
-        page.js("post = (path, body) => new Promise(done => { window.sent = body; window.answer = done; }); install(); 0")
-        self.assertEqual(page.wait("window.sent && [installing, document.getElementById('skillsOn').disabled]"), [True, True],
-                         "the install has its answer already")
-        page.js("window.answer({ok: false, message: 'Not installed.'}); 0")
-        self.assertEqual(page.wait("!installing && [window.sent.skills, window.sent.config.auto_review.on,"
-                                   " document.getElementById('skillsOn').disabled]"), [False, True, False], "a warning, not a block")
-        page.click("#skillsOn")
-        self.assertEqual(page.js(f"[answers.skills, {warn}, document.querySelector('.summary li:last-child').textContent]"),
-                         [True, None, "Extrasreview skills"])
-        # some skills linked already: the switch stays on without automatic review
-        page.js("S.skills = Object.fromEntries(Object.keys(S.skills).map((name, i) => [name, i === 0])); answers = initialAnswers(); 0")
-        page.js(automatic)
-        self.assertEqual(page.js(extras), [True, "because hint", "", False])
-        page.js(automatic)
-        self.assertEqual(page.js(extras), [True, "because hint", "On because automatic review is on (step 3): it reviews with these.", True])
-        # all linked: off by hand costs nothing, so no warning here or at Install
-        page.js("S.skills = Object.fromEntries(Object.keys(S.skills).map(name => [name, true])); 0")
-        page.click("#oSkills")
-        self.assertEqual(page.js(extras), [False, "because hint", "", False])
-        page.js("step = at(stepInstall); render()")
-        self.assertEqual(page.js(f"[answers.autoReview, answers.skills, {warn}]"), [True, False, None])
-        self.assertEqual(page.errors(), [])
-        box = Sandbox(config=False, seed=False)           # a first setup installs automatic review with its skills
-        self.addCleanup(box.close)
-        first = self.page("{}/setup?t={}".format(*box.start_server("--setup")[1:]), box=box, ready=ready)
-        self.assertEqual(first.js("answers.repos = [{repo: 'acme/api', name: 'api'}]; step = at(stepInstall); render();"
-                                  " post = async (path, body) => { window.sent = body; return {ok: false}; }; install();"
-                                  " [answers.autoReview, answers.skills, !!document.getElementById('skillsWarn')]"),
-                         [True, True, False])
-        self.assertEqual(first.wait("window.sent && [window.sent.skills]"), [True])
-        self.assertEqual(first.errors(), [])
-
-    def test_add_them_for_me_in_settings_puts_the_rules_in_the_claude_settings_and_says_what_it_added(self):
-        page = self.page()
-        page.click("#gearBtn")
-        page.wait("cfgDrawn && !!document.getElementById('addRules')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#permField .repo-actions button')].map(b => b.textContent)"),
-                         ["Add them for me", "Copy rules"])
-        self.assertTrue(page.js("document.querySelector('#permField .help').textContent").startswith(
-            "Only matter for Claude in auto mode (it acts without asking you)"))
-        settings = os.path.join(self.box.home, ".claude", "settings.json")
-        repo = REPO
-
-        def press():
-            page.js("document.getElementById('rulesResult').textContent = ''; document.getElementById('addRules').click()")
-            return page.wait("(line => line.textContent && !document.getElementById('addRules').disabled"
-                             " && line.textContent !== 'Adding…' && [line.className, line.textContent])(document.getElementById('rulesResult'))")
-        rules = ["Bash(launchctl:*)", "Bash(plutil:*)", f"Edit(~/Library/LaunchAgents/test.pr-watch.{self.box.id}.plist)",
-                 f"Bash({repo}/install.sh:*)", f"Bash({repo}/bin/pr-watch-ctl.sh:*)"]
-        self.assertEqual(page.js("document.getElementById('permRules').textContent"), ",\n".join(f'"{rule}"' for rule in rules),
-                         "shown as written")
-        had = os.path.exists(settings)
-        [kind, said] = press()
-        self.assertEqual(kind, "")
-        self.assertRegex(said, r"^Added 5 rules to ~/\.claude/settings\.json" + (r" \(backup: .+/backups/settings\.json\.\d{14}(-\d+)?\)" if had else "") + r"\.$")
-        self.assertEqual(press(), ["", "Already there: all 5 are in ~/.claude/settings.json. Nothing changed."])
-        with open(settings) as source:
-            self.assertEqual(json.load(source)["permissions"]["allow"][-5:], rules)
-        # a file it refuses (test_server has them): said in red; not here, where errors.log is shared
-        page.js("post = async () => ({ok: false, message: 'Not added: ~/.claude/settings.json is not valid JSON'}); 0")
-        self.assertEqual(press(), ["err", "Not added: ~/.claude/settings.json is not valid JSON"])
-        self.assertEqual(page.errors(), [])
-
     def test_health_sits_on_top_of_the_errors_panel_and_an_announced_error_is_a_toast(self):
         def moved(box, minutes=0):                          # the server's clock (PR_WATCH_NOW), a file the test moves
             clock = os.path.join(box.tmp, "now")
@@ -8724,9 +5705,7 @@ class Pages(unittest.TestCase):
         page.js("load()")                                   # the open panel follows a read of the page
         page.wait("document.querySelectorAll('#actList .item').length === 1")
         self.assertEqual(page.js(self.ACTS), ["Settings changed: title: Test PR watch → Other title (dashboard: Settings)"])
-        page.click("#actList [data-act-open='settings']")   # a change of Settings opens them
-        page.wait("$('settings').classList.contains('open') && !logSheet.shown()")
-        page.js("closeSettings()")
+        page.js("logSheet.close(); 0")
         page.click("#activityBtn")
         page.wait("logSheet.shown() && logSheet.tab() === 'activity'")
         page.key("Escape", 27)
@@ -8763,10 +5742,7 @@ class Pages(unittest.TestCase):
         self.assertFalse(page.js("document.querySelector('#toast.show') !== null"))
         page.click('#pager [data-page="next"]')           # the rest of the page still works
         self.assertEqual(page.js("document.querySelector('#pager [aria-current=\"page\"]').textContent"), "2")
-        setup = self.page(f"{self.base}/setup?t={self.token}", before=STORAGE_OFF,
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        self.assertEqual(setup.js("document.documentElement.dataset.theme"), "dark", "the theme pr-watch keeps")
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     def test_the_theme_kept_by_pr_watch_wins_and_open_pages_follow_it(self):
         """The maintainer: "when I restarted my theme was back to dark". The page's storage belongs to its port; the
@@ -8795,32 +5771,6 @@ class Pages(unittest.TestCase):
                          [False, "spring"], "this page stays on it, not flipped back at the next read")
         self.assertEqual(page.errors() + other.errors(), [])
 
-    def test_reduce_animations_follows_macos_until_set_and_is_kept(self):
-        """The maintainer, 2026-10-22: "let's have a reduce animations toggle for dashboard". Not set, the page follows
-        macOS's Reduce motion (the test browser forces it on); the switch in Settings > General keeps its choice in
-        ui.json beside the theme, over macOS's, and makes no Save."""
-        page = self.page(self.url + "#settings/general", ready="!!document.getElementById('motionField')")
-        self.assertEqual(page.js("document.documentElement.dataset.motion"), "reduce", "not set: macOS's")
-        self.assertEqual(page.js("[document.getElementById('themeField').nextElementSibling.id,"
-                                 " document.getElementById('motionOn').checked]"), ["motionField", True])
-        page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
-        page.wait("document.documentElement.dataset.motion === 'full' && !document.getElementById('motionOn').checked")   # macOS switched
-        page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
-        page.wait("document.documentElement.dataset.motion === 'reduce' && document.getElementById('motionOn').checked")
-        page.click("#motionOn")
-        self.assertEqual(page.js("document.documentElement.dataset.motion"), "full", "Off wins over macOS")
-        self.assertTrue(self.box.wait_for(lambda: self.ui() == {"motion": "full"}, timeout=10), "kept by pr-watch")
-        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "a look: no Save")
-        with open(os.path.join(self.box.state, "ui.json"), "w") as out:   # chosen in another page meanwhile
-            json.dump({"motion": "reduce"}, out)
-        page.js("load(); 0")
-        page.wait("document.documentElement.dataset.motion === 'reduce' && document.getElementById('motionOn').checked")
-        page.js("themeSend = () => Promise.resolve({ok: false}); 0")   # pr-watch could not keep it: said, this page stays on it
-        page.click("#motionOn")
-        self.assertEqual(page.wait("document.querySelector('#toast.show') && $('toastText').textContent"),
-                         "Reduce animations off on this page only: pr-watch could not keep it")
-        self.assertEqual(page.errors(), [])
-
     def test_the_clock_writes_an_age_only_when_it_changed(self):
         page = self.page()
         counts = page.js("['[data-at]', '.age[data-age]'].map(q => document.querySelectorAll(q).length)")
@@ -8847,12 +5797,7 @@ class Pages(unittest.TestCase):
                 ring = page.js("(() => { const s = getComputedStyle(document.activeElement);"
                                " return [s.outlineStyle, s.outlineColor, !!document.activeElement.closest('#dialog')]; })()")
                 self.assertEqual(ring, ["solid", page.js(f"{colour}('--focus')"), True])
-                setup = self.page(f"{self.base}/setup?t={self.token}&theme={theme}",
-                                  ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-                self.assertEqual(setup.js("document.documentElement.dataset.theme"), theme)
-                self.assertEqual(setup.js("getComputedStyle(document.querySelector('.card')).backgroundColor"),
-                                 setup.js(f"{colour}('--panel')"))
-                self.assertEqual(page.errors() + setup.errors(), [])
+                self.assertEqual(page.errors(), [])
 
     def test_red_buttons_look_like_power_in_every_theme(self):
         """Item: "this shut down should have the same style as the power off button". Every button.danger (Shut down,
@@ -8872,10 +5817,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(page.js(f"{look}({made}('danger'))"), power)
                 self.assertEqual(page.js(f"{look}({made}('linkbtn danger'))")[1], "rgba(0, 0, 0, 0)")
                 self.assertEqual(page.js(f"{look}({made}('mi danger', {ask}))")[1], "rgba(0, 0, 0, 0)")
-        setup = self.page(f"{self.base}/setup?t={self.token}&theme={THEMES[-1]}",
-                          ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        self.assertEqual(setup.js(f"{look}({made}('danger'))"), power)   # the setup's dialogs too, in the last theme
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     # ---------- the header with an update waiting ----------
 
@@ -9713,10 +6655,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors(), [])
 
     def test_the_apps_menu_opens_update_and_whats_new_in_an_open_page(self):
-        """The desktop app's menu loads #update or #settings into the page it already shows: #update and #whatsnew
-        open their dialogs then too, and the address loses the hash again. A watcher that runs another copy is named
-        on top, with Run it from here. The setup page offers to import the settings of a copy that runs, and its
-        Install step says it moves the watcher here."""
+        """The desktop app's menu loads #update or #whatsnew into the page it already shows: they open their dialogs
+        then too, and the address loses the hash again. A watcher that runs another copy is named on top, with Run it
+        from here."""
         page = self.page()
         page.js("(plain => { renderVersion = function () { state.update = Object.assign({}, state.update, {"
                 " version: 'v1.0.0', release: 'v1.0.0', newVersion: 'v1.1.0', behind: 1, ahead: 0, dirty: [],"
@@ -9744,22 +6685,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(banner + "({kind: 'down', every: true})")[0], "GitHub down for every repodetails",
                          "every repo alike: one line, not their names")
         self.assertEqual(page.js(banner + "({kind: 'error', every: false})")[0], "GitHub error in api, webdetails")
-        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        setup.js("S.importFrom = {where: '/Users/me/pr-watch'}; S.configured = false; step = 0; render();"
-                 " post = async path => { window.posted = path; return {ok: true, message: 'imported'}; }; 0")
-        self.assertEqual(setup.js("document.querySelector('.warnbox.good').textContent.trim().split('\\n')[0]"),
-                         "PR watch already runs on this Mac, from /Users/me/pr-watch. Import its settings")
-        setup.click("#importBtn")
-        self.assertEqual(setup.wait("window.posted"), "/api/setup/import")
-        found = setup.js("S.watcherElsewhere = {where: '/Users/me/pr-watch'}; step = 4; render();"
-                         " [...document.querySelectorAll('#step .warnbox')].map(e => e.textContent)")
-        self.assertIn("The watcher runs /Users/me/pr-watch now. Install moves it here: that copy stops checking.", found)
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
-    def test_the_desktop_app_updates_from_its_releases_and_the_setup_links_downloads(self):
+    def test_the_desktop_app_updates_from_its_releases(self):
         """The app's update: its release notes and no commits, "Installed" instead of a fast-forward, and a missing
-        gh login sends you to the setup page. The setup page: a fix that is a download page has a Fix button that
-        opens it; the app has no Desktop app to build."""
+        gh login sends you to the setup page."""
         login = "gh is not logged in to github.example.com, where the app's updates are: press Log in next to it on " \
                 "the setup page"
         page = self.page()
@@ -9792,16 +6722,7 @@ class Pages(unittest.TestCase):
                 " renderVersion(); showWhatsNew(); 0")
         page.wait(opened)
         self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox a').textContent"), "Open the setup page")
-        setup = self.page(f"{self.base}/setup?t={self.token}", ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        found = setup.js("S.app = true; S.checks = [{group: 'required', state: 'missing', text: 'GitHub CLI (gh)',"
-                         " fix: 'https://cli.github.com', action: null, key: 'gh'}]; step = 0; render();"
-                         " window.open = url => { window.opened = url; }; document.querySelector('[data-open]').click();"
-                         " [document.querySelector('[data-open]').textContent, document.querySelector('[data-open]').className,"
-                         " document.querySelector('.fix a').getAttribute('href'), window.opened]")
-        self.assertEqual(found, ["Fix", "primary", "https://cli.github.com", "https://cli.github.com"])
-        lead = setup.js("step = 4; render(); document.querySelector('#step .lead').textContent")
-        self.assertNotIn("Desktop app", lead)
-        self.assertEqual(page.errors() + setup.errors(), [])
+        self.assertEqual(page.errors(), [])
 
     LINE = ("(() => { const ago = m => new Date(Date.now() - m * 60000).toISOString();"
             " const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
@@ -10432,11 +7353,9 @@ class Pages(unittest.TestCase):
         page.click('#tourChapters [data-chapter="panel"]')
         self.assertEqual(page.js("[told, $('tour').hidden, $('page').inert]"), [["panel-tour"], True, False], "the app's panel walks it")
         page.js("told.length = 0; startTour('settings'); tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
-        page.wait("cfgDrawn !== ''")
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Save.", "Done", "Next: Menu-bar panel"])
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Setup and Uninstall.", "Done", "Next: Menu-bar panel"])
         page.click("#tourNextChapter")
         self.assertEqual(page.js("[told, $('tour').hidden]"), [["panel-tour"], True])
-        page.wait("!$('settings').classList.contains('open')")
         self.assertEqual(page.errors(), [])
 
         before = ("window.webkit = {messageHandlers: {panel: {postMessage: () => {}}}};"   # the app's panel, never walked
@@ -11015,38 +7934,6 @@ class Pages(unittest.TestCase):
                          "My PRs' sentence")
         self.assertEqual(page.errors(), [])
 
-    def test_usage_chart_draws_week_and_day(self):
-        """Settings › Usage's chart (ui/usagechart/, numbers from bin/planusage/chart.py): the week with its budget line,
-        the use so far with its dot, the zig-zag, a ring where passes pause and the red line with its time where the week
-        runs out; the dropdown's Day shows the hours and its words; two times that would touch go on two rows."""
-        from planusage import chart, times
-        now = datetime(2026, 10, 6, 10, 0, tzinfo=timezone.utc)
-        series = [(times.stamp(now - timedelta(minutes=15 * n)), 2.0 * (4 - n / 4)) for n in range(16, 0, -1)]
-        drawn = chart.build({"week": 20, "resume": False, "gap": None}, {"week_reset": "2026-10-08T08:00:00+00:00"}, series,
-                            now, 8.0, 0.2, 12.0, 0.0, False)
-        page = self.page()
-        page.js(f"window.fixture = {json.dumps(drawn)}; (box => {{ box.id = 'chartBox'; document.body.append(box);"
-                " usageChart.wire(box, fixture); })(document.createElement('div')); 0")
-        count = lambda selector: page.js(f"document.querySelectorAll({json.dumps('#chartBox ' + selector)}).length")  # noqa: E731
-        self.assertEqual(count("svg.uchart"), 1)
-        self.assertEqual(page.js("document.querySelector('#chartBox .ddbox').textContent"), "Week")
-        self.assertEqual(count('polyline[stroke="var(--amber)"]'), 1, "the budget line")
-        self.assertEqual(count("circle[fill='var(--green)']"), 1, "the dot of now")
-        self.assertEqual(count("circle[fill='none']") > 0, True, "a ring where passes pause")
-        self.assertIn("budget", page.js("document.querySelector('#chartBox svg').textContent"))
-        self.assertRegex(page.js("document.querySelector('#chartBox .small.out').textContent"), r"^runs out · .* at its usual pace, 2 % an hour")
-        self.assertEqual(count('line[stroke="var(--red)"]'), 1, "the red line where the week runs out")
-        page.js("(box => { box.value = 'day'; box.dispatchEvent(new Event('input', {bubbles: true})); })(document.querySelector('#chartBox .ddbox'))")
-        self.assertEqual(page.js("[...document.querySelectorAll('#chartBox svg text')].map(t => t.textContent).filter(t => /^\\d\\d$/.test(t))"),
-                         ["00", "03", "06", "09", "12", "15", "18", "21"], "the Day's hours")
-        self.assertIn("next pass", page.js("document.getElementById('chartBox').textContent"))
-        rows = page.js("(() => { const view = {name: 'Week', ymin: 0, ymax: 20, yticks: [0, 20], xticks: [], budget: [], used: [], resume: null,"
-                       " zig: null, now: null, rings: [], out: {x: 50, time: 'Fri 12:50'}, catch: {x: 52, y: 5, time: 'Fri 13:10'}, texts: []};"
-                       " const box = document.createElement('div'); box.innerHTML = usageChart.html({week: view, day: view});"
-                       " return [...box.querySelectorAll('svg text')].filter(t => /^Fri/.test(t.textContent)).map(t => t.getAttribute('y')); })()")
-        self.assertEqual(len(set(rows)), 2, "two times that touch: the later one a row up")
-        self.assertEqual(page.errors(), [])
-
     def test_review_now_waits_for_the_usage_limit_with_copy_as_prompt(self):
         """bin/reviews/usagehold.py: a pass a Usage tab limit holds says which limit and until when, on its card's
         stage line, Review now's answer, its Review queue row and its My PRs sentence; the card and the row offer Copy
@@ -11310,11 +8197,11 @@ class Pages(unittest.TestCase):
 class Pictures(unittest.TestCase):
     def test_the_readme_pictures_are_taken_each_at_its_size(self):
         """docs/development/make-screenshots.sh and docs/development/make-theme-preview.sh, as bin/release.sh runs
-        them: the dashboard's pictures (the whole dashboard, the menu-bar panel and each section of Settings as tall
-        as they are, each part of the dashboard alone, the panel's states on one sheet, the others at their size; the
+        them: the dashboard's pictures (the whole dashboard and the menu-bar panel as tall as they are, each part of
+        the dashboard alone, the panel's states on one sheet, the others at their size; the
         script stops on a page not in Spring Night), and
         themes.png with its shots, each with
-        v9.8.7 in its header (the setup page, the panel and the Settings sections have none: those change only with the
+        v9.8.7 in its header (the panel has none: it changes only with the
         page). A second run gives the same picture again."""
         out = tempfile.mkdtemp(prefix="pictures-")
         self.addCleanup(shutil.rmtree, out, True)
@@ -11350,19 +8237,11 @@ class Pictures(unittest.TestCase):
         for name in ("cards", "my-prs", "review-queue", "repos", "recent"):   # the part alone, as the page draws it
             width, height = taken.pop(f"{name}.png")
             self.assertEqual((300 <= width < 1240, height >= 80), (True, True), (name, width, height))
-        with open(os.path.join(REPO, "dashboard", "ui", "settingssections", "settingssections.js")) as source:
-            listed = source.read().split("const SECTIONS = [", 1)[1].split("];", 1)[0]
-        sections = re.findall(r'^  \["\w+", "([^"]+)", "', listed, flags=re.M)
-        self.assertEqual(len(sections), 14)
-        for name in sections + ["new rule"]:            # each section of Settings, the whole of it: Reviews is long
-            folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
-            width, height = taken.pop(f"settings-{folder}.png")
-            self.assertEqual((width, height >= (1300 if folder == "reviews" else 900)), (1240, True), (folder, height))
         for name, wide in (("my-prs-tickets", 640), ("my-prs-map", 640), ("ticket-needed", 640), ("new-ticket", 340)):
             width, height = taken.pop(f"{name}.png")      # the ticket parts, as tall as they are
             self.assertEqual((width, height >= 150), (wide, True), (name, width, height))
         self.assertEqual(taken, {"dashboard-tab.png": (1240, 760),
-                                 "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
+                                 "dashboard-update.png": (1240, 1000),
                                  "themes.png": (1240, 900), "tour.png": (1240, 900), "errors.png": (1240, 900),
                                  "activity.png": (1240, 900), "logs.png": (1240, 900), "phone.png": (390, 844),
                                  "updates-whats-new.png": (1240, 1000), "update-jobs.png": (600, 336)})

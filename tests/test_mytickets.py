@@ -489,8 +489,9 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelector('.band.tickets > .bandnote span').textContent,"
                                  " document.querySelectorAll('.tkrow').length, !!document.querySelector('.tkflow')]"),
                          ["Connect Jira to see your tickets.", 0, False], "no flow either")
+        page.js("window.opened = []; window.openSettings = (...at) => opened.push(at); 0")   # Settings is the server's page now
         page.click(".band.tickets > .bandnote button")
-        page.wait("location.hash === '#settings/jira'")
+        self.assertEqual(page.js("opened"), [["jira"]], "the button opens Settings at Jira")
         self.assertEqual(StandIn.heard, [], "no login: Jira is never asked")
 
     def test_jira_down_keeps_the_last_read_greyed(self):

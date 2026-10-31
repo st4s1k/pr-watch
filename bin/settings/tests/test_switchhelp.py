@@ -64,12 +64,12 @@ def read(path):
 
 def shipped():
     """{path: text} of the shipped sources (bin/, dashboard/, app/ and the scripts at the top): not the tests, not the
-    table itself, not the setup page (it keeps its own first-run switch texts, before the table is served)."""
+    table itself."""
     paths = [os.path.join(REPO, name) for name in os.listdir(REPO) if name.endswith(".sh")]
     for top in ("bin", "dashboard", "app"):
         for root, folders, names in os.walk(os.path.join(REPO, top)):
             folders[:] = [name for name in folders if name not in SKIPPED]
-            paths += [os.path.join(root, name) for name in names if SOURCE.search(name) and name != "setup.html"]
+            paths += [os.path.join(root, name) for name in names if SOURCE.search(name)]
     table = os.path.join(REPO, "bin", "settings", "switchhelp.py")
     return {os.path.relpath(path, REPO): read(path) for path in paths if path != table}
 
@@ -83,13 +83,6 @@ class OneTable(unittest.TestCase):
             self.assertEqual(ids.count(table_id), 1, action)
         for action, table_id in switches.PAGE_NAMES.items():
             self.assertEqual(ids.count(table_id), 1, action)
-        with open(os.path.join(REPO, "dashboard", "ui", "automation", "automation.js"), encoding="utf-8") as source:
-            listed = re.search(r"const IDS = \[(.*?)\]", source.read(), re.S).group(1)
-        automation = re.findall(r'"(\w+)"', listed)
-        self.assertEqual(len(automation), 17)
-        for table_id in automation:
-            self.assertEqual(ids.count(table_id), 1, table_id)
-            self.assertTrue(switchhelp.row(table_id).key, f"{table_id}: the Automation tab turns a config key")
 
     def test_a_switch_has_the_name_the_card_shows_and_the_step_it_belongs_to(self):
         names = {row.id: (row.name, row.step) for row in switchhelp.SWITCHES}

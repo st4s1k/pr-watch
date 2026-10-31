@@ -116,8 +116,9 @@ class Page(ReadOnly):
         page = self.page(APP)
         self.assertTrue(page.js(f"{menu}(document.querySelector('.card'))"), "no Reload, no Inspect Element")
         self.assertFalse(page.js(f"{menu}(document.querySelector('.card a[href]'))"), "a link: Copy Link")
-        page.click("#gearBtn")
-        self.assertFalse(page.js(f"{menu}($('cfgSearch'))"), "a field: Paste")
+        page.js("logSheet.open('events'); 0")
+        page.wait("logSheet.shown() && !!$('eventsFilter')")
+        self.assertFalse(page.js(f"{menu}($('eventsFilter'))"), "a field: Paste")
         tab = self.page()
         self.assertFalse(tab.js(f"{menu}(document.querySelector('.card'))"), "a browser keeps its own menu")
 
@@ -128,8 +129,9 @@ class Page(ReadOnly):
                          ["default"] * 4)
         self.assertEqual([page.js(f"{style}('{sel}', 'userSelect')") for sel in ("header h1", "#runBtn", ".card .title")],
                          ["none", "none", "text"])
-        page.click("#gearBtn")
-        self.assertEqual(page.js(f"[{style}('#cfgSearch', 'cursor'), {style}('#cfgSearch', 'userSelect')]"), ["text", "text"])
+        page.js("logSheet.open('events'); 0")
+        page.wait("logSheet.shown() && !!$('eventsFilter')")
+        self.assertEqual(page.js(f"[{style}('#eventsFilter', 'cursor'), {style}('#eventsFilter', 'userSelect')]"), ["text", "text"])
 
     def test_the_menu_bar_reaches_the_page_through_one_table(self):
         page = self.page(APP)
@@ -140,8 +142,9 @@ class Page(ReadOnly):
                         "Find in the Logs sheet: its Events filter")
         page.js("logSheet.close()")
         self.assertTrue(page.js("prwatchMenu('updates') && window.looked"))
-        self.assertTrue(page.js("prwatchMenu('find')"), "Find on the dashboard: Settings' search")
-        page.wait("document.activeElement === $('cfgSearch')")
+        page.js("window.opened = []; window.openSettings = (...at) => opened.push(at); 0")   # Settings is the server's page now
+        self.assertTrue(page.js("prwatchMenu('find')"), "Find on the dashboard: Settings, which has the search")
+        self.assertEqual(page.js("opened"), [[]])
         self.assertFalse(page.js("prwatchMenu('reload')"), "nothing to do: the app beeps")
 
     def test_every_control_has_a_name_voiceover_reads(self):
@@ -196,13 +199,12 @@ class Painted(unittest.TestCase):
 
 
 class Served(unittest.TestCase):
-    """The pages as served (dashboard/pages.py: the dashboard with every component's CSS, the setup with the shared
-    CSS), read with no browser."""
+    """The pages as served (dashboard/pages.py: the dashboard with every component's CSS), read with no browser."""
 
     def test_the_hand_is_for_links_only(self):
         """A plain control has the arrow, as in a Mac app: no rule of a page or a component sets the hand (a picker
         row of the channel box did)."""
-        for name in ("index.html", "setup.html"):
+        for name in ("index.html",):
             with self.subTest(page=name):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertEqual([line.strip() for line in served.splitlines() if re.search(r"cursor\s*:\s*pointer", line)],

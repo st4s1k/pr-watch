@@ -32,7 +32,6 @@ PARTS = {                                              # files no import names: 
     "dashboard/ui/": ("test_components",),
     **{f"dashboard/ui/{part}/": ("test_carets",) for part in ("caret", "foldlast", "prrow", "bandfold", "minerow")},   # a fold's caret, a row's button
     "dashboard/index.html": ("test_pages",),
-    "dashboard/setup.html": ("test_pages",),
     "app/": ("test_app",),
     "launchd/": ("test_install",),
     "install.sh": ("test_install",),

@@ -138,9 +138,9 @@ class Components(ReadOnly):
         page.js("const c = document.querySelector('.gstate .repo-line .count'); c.style.color = getComputedStyle(c).backgroundColor"
                 " === 'rgba(0, 0, 0, 0)' ? getComputedStyle(c.closest('.panel')).backgroundColor : 'red'; 0")
         self.assertTrue(any("contrast 1.00" in problem for problem in page.js(PROBLEMS)), "the check sees a bad colour")
-        page.js("document.querySelector('#gallery > [data-part=rules] .gstate .rr-src').style.width = '40px'; 0")
-        self.assertTrue(any(problem.startswith("rules · the mockup's rules: cut: rr-src") for problem in page.js(PROBLEMS)),
-                        "the check sees a cut, its moves off: a note that never wraps, in 40 px")
+        page.js("document.querySelector('#gallery > [data-part=repos] .gstate .repo-line').style.width = '40px'; 0")
+        self.assertTrue(any(": cut: repo-line" in problem for problem in page.js(PROBLEMS)),
+                        "the check sees a cut: a repo's line, in 40 px")
 
     def test_update_shows_only_when_it_can_help(self):
         page = self.page("/gallery?only=updatejobs", "document.querySelectorAll('.gstate').length > 0")
@@ -166,99 +166,6 @@ class Components(ReadOnly):
             urllib.request.urlopen(f"{self.base}/gallery?t=wrong", timeout=30)
         self.assertEqual(refused.exception.code, 403, "the token, as every page")
 
-    def test_the_gallery_draws_rules_as_wide_as_settings_does(self):
-        """In the panel's 340 px every rule line was cut, while Settings draws Rules 694 px wide in a full sheet. The
-        gallery draws it as wide as Settings, so the cut check sees what the page shows."""
-        width = "Math.round(document.querySelector('.rulesf').getBoundingClientRect().width)"
-        settings = self.settings_rules().js(width)
-        self.assertGreater(settings, 340)
-        gallery = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
-        self.assertEqual(gallery.js(width), settings)
-
-    def settings_rules(self, **window):
-        """The dashboard with Settings › Repos & rules open, its fonts loaded."""
-        page = self.dashboard(**window)
-        page.js("openSettings(); 0")
-        page.wait("!!document.querySelector('.rulesf')")
-        page.click('#cfgNav [data-sec="repos"]')
-        page.js("document.fonts.ready.then(() => 0)")
-        return page
-
-    # the Everyone rules shown in Settings: its own, and the gallery's drawn above it
-    EVERYONE = ("[...document.querySelectorAll('.rulesf [data-fixed=everyone] .rr-src')]"
-                ".filter(note => note.getBoundingClientRect().width > 0).length")
-    # where a built-in row's note sits: [under its sentence, its text (not its box) ending at the row's right edge]
-    NOTE_PLACED = ("(row => { const text = document.createRange(); text.selectNodeContents(row.querySelector('.rr-src'));"
-                   " const note = text.getBoundingClientRect(), box = row.getBoundingClientRect();"
-                   " const end = box.right - parseFloat(getComputedStyle(row).paddingRight);"
-                   " return [note.top >= row.querySelector('.rr-s').getBoundingClientRect().bottom - 1,"
-                   " Math.abs(note.right - end) <= 1]; })")
-
-    @staticmethod
-    def draw_gallery_rules(page, state):
-        """One of the gallery's rules states, drawn in Settings just above its own rules, as wide."""
-        page.js("(() => { const mock = document.getElementById('mockRules') || document.createElement('div');"
-                " mock.id = 'mockRules'; document.getElementById('rulesField').before(mock);"
-                f" parts.rules.draw(mock, {json.dumps(state)}); }})(); 0")
-
-    def test_rules_in_settings_in_a_760_px_window_show_no_cut_box(self):
-        """Found on 2026-10-09: in a 760 px window Settings draws Rules 502 px wide, and the Everyone line ran past its
-        box. Settings' own rules, and each of the gallery's rules states drawn in the same place, show no box whose
-        content is wider than it."""
-        page = self.settings_rules(width=760)
-        width = page.js("document.getElementById('rulesField').getBoundingClientRect().width")
-        self.assertTrue(400 < width < 600, f"{width}: drawn, and narrower than in a full sheet (694 px)")
-        cut = f"[...document.querySelectorAll('.rulesf, .rulesf *')].filter({CUT}).map({NAMED})"
-        self.assertEqual(page.js(self.EVERYONE), 1)
-        self.assertEqual(page.js(cut), [], "Settings' own rules")
-        page.js("document.head.appendChild(document.createElement('style')).textContent ="   # as PROBLEMS: a rule held
-                f" '{without_moves('.rulesf')}'; 0")                                     # mid-drag moves on purpose
-        for state in page.js("Object.values(parts.rules.states)"):
-            self.draw_gallery_rules(page, state)
-            self.assertEqual(page.js(self.EVERYONE), 2, state)
-            self.assertEqual(page.js(cut), [], state)
-        self.assertEqual(page.errors(), [])
-
-    def test_on_a_phone_every_part_of_each_rule_row_ends_inside_the_row(self):
-        """Found on 2026-10-09 in a 320 px shot of Settings › Repos & rules: the Everyone rule's note "Automatic review
-        switch · Settings › Reviews" ran off the row's right edge. It goes under the sentence now."""
-        page = self.settings_rules(width=320)
-        outside = ("[...document.querySelectorAll('.rulesf .rr-row')].flatMap(row => [...row.querySelectorAll('*')]"
-                   ".filter(part => part.getBoundingClientRect().width > 0"
-                   " && part.getBoundingClientRect().right > row.getBoundingClientRect().right + 1)"
-                   f".map({NAMED}))")
-        self.assertEqual(page.js(self.EVERYONE), 1, "Rules is drawn")
-        self.assertEqual(page.js(outside), [], "Settings' own rules")
-        self.draw_gallery_rules(page, {"shown": "switches"})
-        self.assertEqual(page.js(self.EVERYONE), 2)
-        self.assertEqual(page.js(outside), [], "the gallery's built-in rules: each repo's and Everyone's")
-
-    def test_the_everyone_rule_puts_its_note_under_its_sentence_when_the_row_has_no_room_for_both(self):
-        """Its note "Automatic review switch · Settings › Reviews" never wraps, so in a field under about 430 px it ran
-        past the row. The row wraps by its own room: the note stays beside the sentence while both fit, and goes under
-        it when they do not, at the right edge both times."""
-        page = self.page("/gallery?only=rules", "document.querySelectorAll('.gstate').length > 0")
-        page.js("document.fonts.ready.then(() => 0)")
-        notes = f"[...document.querySelectorAll('.gstate [data-fixed=everyone] .rr-row')].map({self.NOTE_PLACED})"
-        self.assertEqual(page.js(notes), [[False, True]] * 3, "beside the sentence in a full sheet's 694 px, at the right")
-        page.js("document.querySelectorAll('.gstate').forEach(figure => figure.style.width = '400px'); 0")
-        self.assertEqual([problem for problem in page.js(PROBLEMS) if ": cut: " in problem], [], "nothing cut at 400 px")
-        self.assertEqual(page.js(notes), [[True, True]] * 3, "under the sentence, still at the right")
-
-    def test_in_a_760_px_window_the_everyone_rule_keeps_to_one_line_with_its_note_under_it(self):
-        """Found on 2026-10-09: in a 760 px window Settings draws Rules 502 px wide, and the Everyone rule squeezed into
-        3 lines beside its note "Automatic review switch · Settings › Reviews". Below about 600 px of room the note goes
-        under the rule, at the right, and the rule takes one line. In a full sheet it stays beside (the test above)."""
-        page = self.settings_rules(width=760)
-        row = "document.querySelector('.rulesf [data-fixed=everyone] .rr-row')"
-        one_line = ("(row => { const top = el => el.getBoundingClientRect().top;"
-                    " const words = row.querySelectorAll('.rr-verb, .rr-opt');"   # the first word and the last setting
-                    f" return Math.abs(top(words[0]) - top(words[words.length - 1])) <= 1; }})({row})")
-        self.assertEqual(page.js(self.EVERYONE), 1, "Rules is drawn")
-        self.assertTrue(page.js(one_line), "the rule on one line")
-        self.assertEqual(page.js(f"{self.NOTE_PLACED}({row})"), [True, True], "its note under it, at the right")
-        self.assertEqual(page.errors(), [])
-
     def session_facts(self, *states):
         """The Sessions gallery's states, each as its rows' lines of facts, in order."""
         page = self.page("/gallery?only=sessions", "document.querySelectorAll('.gstate .sfacts').length > 0")
@@ -280,12 +187,12 @@ class Components(ReadOnly):
         self.assertEqual(rogue[1], "rogue: its window is gone · tmux review-api-212 · since 14:41 · Opus · 23 actions"
                                    " · 1.2 M units", "its reason once, not again as its end")
 
-    def test_the_theme_menu_and_settings_mode_have_their_accepted_look(self):
-        """Item: the theme menu and Settings' Mode match their accepted look (specs/themepick-accepted.png and
-        specs/themesettings-accepted.png; the maintainer, on the menu next to its mockup: "there's clearly a
-        difference"). In the gallery, in Spring Night as the pictures: the menu's swatch is 30×22 and a tile's 56×34;
-        each Mode group is one joined box, its modes filling it edge to edge (no padding inside), a full-height divider
-        before each but the first, the one in force in the theme's blue; the mockups' sizes."""
+    def test_the_theme_menu_has_its_accepted_look(self):
+        """Item: the theme menu matches its accepted look (specs/themepick-accepted.png; the maintainer, on the menu
+        next to its mockup: "there's clearly a difference"). In the gallery, in Spring Night as the pictures: the
+        menu's swatch is 30×22; each Mode group is one joined box, its modes filling it edge to edge (no padding
+        inside), a full-height divider before each but the first, the one in force in the theme's blue; the mockup's
+        sizes."""
         look = ("(() => { const css = e => getComputedStyle(e), box = e => e.getBoundingClientRect(), near = (a, b) => Math.abs(a - b) < 0.5;"
                 " const uniq = list => [...new Set(list.map(v => JSON.stringify(v)))].map(v => JSON.parse(v));"
                 " const blue = document.body.appendChild(Object.assign(document.createElement('i'), {style: 'background: var(--blue-bg); color: var(--blue)'}));"
@@ -299,33 +206,14 @@ class Components(ReadOnly):
                 " lit: lit.length > 0 && lit.every(k => css(k).backgroundColor === css(blue).backgroundColor && css(k).color === css(blue).color),"
                 " modes: uniq(items.map(k => [css(k).fontSize, css(k).padding, css(k).borderRadius])),"
                 " text: uniq([...document.querySelectorAll('.gstate .tm-tx')].map(t => [css(t.querySelector('b')).fontSize, css(t.querySelector('.hint')).fontSize]))}; })()")
-        shown = {}
-        for part in ("thememenu", "themetiles"):
-            page = self.page(f"/gallery?only={part}&theme=springnight", "document.querySelectorAll('.gstate').length > 0")
-            shown[part] = page.js(look)
-        self.assertEqual(shown["thememenu"]["swatches"], ["30x22"], "the menu's swatch: wide, its halves side by side")
-        self.assertEqual(shown["themetiles"]["swatches"], ["56x34"], "a tile's swatch")
-        for part, dividers in (("thememenu", ["none 0px, solid 1px, solid 1px", "none 0px"]),
-                               ("themetiles", ["none 0px, solid 1px, solid 1px"])):
-            with self.subTest(part=part):
-                self.assertEqual(sorted(shown[part]["groups"]), sorted([True, d, "0px", "7px"] for d in dividers),
-                                 "one joined box: its modes fill it, a full-height divider before each but the first")
-                self.assertTrue(shown[part]["lit"], "the mode in force: the theme's blue on its blue background")
-        self.assertEqual(shown["thememenu"]["modes"], [["12px", "3px 9px", "10px"]], "rounded inside the group, as the mockup")
-        self.assertEqual(shown["themetiles"]["modes"], [["12.5px", "4px 12px", "10px"]], "Settings' Mode, a little larger")
-        self.assertEqual(shown["thememenu"]["text"], [["13px", "11.5px"]], "a family's name and its hint")
-
-    def test_the_model_rows_follow_their_own_width_not_the_window(self):
-        """Settings' "Model per review" in a narrow box of a wide window (the gallery's frame, a sheet in a window of
-        620 to 800 px): one column, no captions, as on a phone; with room, the label left and the lists in a row under
-        their captions."""
-        page = self.page("/gallery?only=reviewmodels", "document.querySelectorAll('.gstate').length > 0")
-        layout = ("(f => [getComputedStyle(f.querySelector('.mrow')).gridTemplateColumns.split(' ').length,"
-                  " getComputedStyle(f.querySelector('.mhead')).display])(document.querySelector('.gstate .field.models'))")
-        self.assertGreater(page.js("innerWidth"), 620)
-        self.assertEqual(page.js(layout), [1, "none"], "the gallery's 340 px: one column")
-        page.js("document.querySelectorAll('.gstate').forEach(f => f.style.width = '720px'); 0")
-        self.assertEqual(page.js(layout), [2, "flex"], "with room: two columns, the captions")
+        page = self.page("/gallery?only=thememenu&theme=springnight", "document.querySelectorAll('.gstate').length > 0")
+        shown = page.js(look)
+        self.assertEqual(shown["swatches"], ["30x22"], "the menu's swatch: wide, its halves side by side")
+        self.assertEqual(sorted(shown["groups"]), sorted([True, d, "0px", "7px"] for d in ["none 0px, solid 1px, solid 1px", "none 0px"]),
+                         "one joined box: its modes fill it, a full-height divider before each but the first")
+        self.assertTrue(shown["lit"], "the mode in force: the theme's blue on its blue background")
+        self.assertEqual(shown["modes"], [["12px", "3px 9px", "10px"]], "rounded inside the group, as the mockup")
+        self.assertEqual(shown["text"], [["13px", "11.5px"]], "a family's name and its hint")
 
     def test_add_a_decision_closes_with_cancel_and_with_esc_and_keeps_nothing(self):
         """My tickets' "Add a decision" (the gallery's opened one): Cancel and Esc in any field close it, back to the
@@ -688,90 +576,6 @@ class Components(ReadOnly):
                          {"line": "The dashboard stopped", "sub": "Open the app again: this page reconnects by itself.", "log": True})
         self.assertEqual(page.js("facts({fetchedAt: iso(20), update: {installing: {version: 'v9.9.9', app: true}}}, {})"),
                          {"line": "Updating to v9.9.9", "sub": "the app restarts by itself to finish", "spin": True})
-
-    def test_a_settings_row_says_what_save_says_and_only_on_itself(self):
-        """Item: one mistake in a rule or a group turned the whole Rules block red, and the red stayed until a Save.
-        Now each row of Settings' lists is checked as you type by the rule Save applies (ui/rowcheck/, plain
-        functions of the table bin/settings/rows.py sends): each row gets Save's words, Save names the row it is about
-        ("rules.1" or "groups.ops", never "rules"), and the page points at the control at fault."""
-        page = self.page("/gallery?only=repos", "typeof rowCheck === 'object'")
-        page.js("window.both = async (change, mine) => { const got = await api.get('/api/config'), rules = got.rowRules;"
-                " const saved = await api.post('/api/config', {config: Object.assign({}, got.config, change), check: true});"
-                " return [mine(rules), saved.errors]; }; 0")
-        web = {"web": ["mia"]}
-        for name, change, mine, field, said, at in (
-                ("a group's name", {"groups": {"@web": ["mia"]}}, "r => rowCheck.group('@web', ['mia'], r)", "groups.@web",
-                 'group name "@web": 1 to 60 characters, no comma, not starting with @', "name"),
-                ("a group's login", {"groups": dict(web, ops=["b@d"])}, "r => rowCheck.group('ops', ['b@d'], r)", "groups.ops",
-                 "group ops: not a GitHub login: b@d", "add"),
-                ("a group with no login", {"groups": {"ops": []}}, "r => rowCheck.group('ops', [], r)", "groups.ops",
-                 "group ops: add at least one login", "add"),
-                ("a rule's login", {"rules": [{"author": "lena", "review_level": "none"}, {"author": "b@d", "review_level": "none"}]},
-                 "r => rowCheck.rule({author: 'b@d', review_level: 'none'}, 1, {}, r)", "rules.1", "rule 1: not a GitHub login: b@d", "who"),   # on top
-                ("a rule's group", {"rules": [{"group": "nobody", "review_level": "none"}]},
-                 "r => rowCheck.rule({group: 'nobody', review_level: 'none'}, 1, {}, r)", "rules.0", "rule 1: no group named nobody", "who"),
-                ("a login and a group", {"groups": web, "rules": [{"author": "lena", "group": "web", "review_level": "none"}]},
-                 "r => rowCheck.rule({author: 'lena', group: 'web', review_level: 'none'}, 1, {web: ['mia']}, r)", "rules.0",
-                 "rule 1: a login or a group, not both", "who"),
-                ("a rule that sets nothing", {"rules": [{"author": "lena"}]}, "r => rowCheck.rule({author: 'lena'}, 1, {}, r)",
-                 "rules.0", "rule 1: set what it changes (review level, approval or conflicts)", "review_level"),
-                ("a rule on nobody", {"rules": [{"auto_approve": True}]}, "r => rowCheck.rule({auto_approve: true}, 1, {}, r)",
-                 "rules.0", "rule 1: pick a repo, a login or a group (for everyone, use the settings above)", "repo")):
-            with self.subTest(name):
-                mine, saved = page.js(f"both({json.dumps(change)}, {mine})")
-                self.assertEqual(saved, {field: said}, "Save names the row, and only it")
-                self.assertEqual(mine, {"text": said, "at": at}, "the page says what Save says, at its control")
-        self.assertIsNone(page.js("api.get('/api/config').then(({rowRules: r}) => rowCheck.rule({author: 'lena', review_level: 'none'}, 1, {}, r))"))
-        self.assertIsNone(page.js("api.get('/api/config').then(({rowRules: r}) => rowCheck.group('web team', ['mia', 'ci[bot]'], r))"))
-        repos = page.js("api.get('/api/config').then(d => d.config.repos)")
-        twice = [repos[0], dict(repos[-1], name=repos[0].get("name") or repos[0]["repo"].split("/")[-1])]
-        for name, given, wanted in (("a name taken above", repos + twice[1:], [None] * len(repos) + [{"text": "short name must be unique, letters/digits/dashes", "at": "name"}]),
-                                    ("not owner/name", [dict(repos[0], repo="api")], [{"text": "owner/name", "at": ""}]),
-                                    ("its host", [dict(repos[0], host="git hub")], [{"text": "host must be a host name", "at": "host"}])):
-            with self.subTest(name):
-                mine, saved = page.js(f"both({json.dumps({'repos': given})}, r => rowCheck.repos({json.dumps(given)}, r))")
-                self.assertEqual(mine, wanted)
-                self.assertEqual(saved, {f"repos.{i}": problem["text"] for i, problem in enumerate(wanted) if problem},
-                                 "Save says the same, on the same row")
-
-    def test_a_rules_repo_follows_a_rename_and_says_when_it_is_no_longer_watched(self):
-        """Item: "changing the alias of a repo doesn't change it instantly in the list for rules". A rule's repo
-        dropdown (ui/rulerepo/) keeps the repo it means while the repos are edited: a rename shows at once and is what
-        Save writes; an owner/name written by hand stays as written; a repo no longer watched stays, in red, and comes
-        back as it was with Undo, never through a name being typed; a form drawn again unsaved keeps each rule's repo."""
-        page = self.page("/gallery?only=repos", "typeof ruleRepo === 'object'")
-        page.js("window.pick = (given, ...lists) => { const word = document.createElement('button'); word.dataset.dd = '';"
-                " [word.dataset.given, word.dataset.meant] = [].concat(given, '');"
-                " lists.forEach(list => ruleRepo.follow([word], ruleRepo.watched(list, 'github.com')));"
-                " return [word.value, dropdown.chosen(word).label, word.classList.contains('unwatched')]; }; 0")
-        shop, api = "{repo: 'acme/shop', name: 'shop'}", "{repo: 'acme/api'}"
-        renamed, gone = "{repo: 'acme/shop', name: 'shop2'}", "(no longer watched)"
-        for name, given, lists, wanted in (
-                ("a rename", "shop", [f"[{shop}, {api}]", f"[{renamed}, {api}]"], ["shop2", "shop2", False]),
-                ("owner/name by hand", "acme/shop", [f"[{shop}]", f"[{renamed}]"], ["acme/shop", "shop2", False]),
-                ("host/owner/name by hand", "github.com/acme/shop", [f"[{shop}]", f"[{renamed}]"], ["github.com/acme/shop", "shop2", False]),
-                ("any case", "SHOP", [f"[{shop}]"], ["SHOP", "shop", False]),
-                ("a name left empty", "api", [f"[{api}]"], ["api", "api", False]),
-                ("any repo", "", [f"[{shop}]", f"[{renamed}]"], ["", "Any repo", False]),
-                ("stopped", "shop", [f"[{shop}, {api}]", f"[{api}]"], ["shop", f"shop {gone}", True]),
-                ("stopped, then Undo", "shop", [f"[{shop}, {api}]", f"[{api}]", f"[{shop}, {api}]"], ["shop", "shop", False]),
-                ("renamed, then stopped", "shop", [f"[{shop}]", f"[{renamed}]", "[]"], ["shop2", f"shop2 {gone}", True]),
-                ("never watched", "old", [f"[{api}]"], ["old", f"old {gone}", True]),
-                ("stopped, another repo typed through its name", "shop",
-                 [f"[{shop}, {api}]", f"[{api}]", "[{repo: 'acme/api', name: 'shop'}]", "[{repo: 'acme/api', name: 'shop2'}]"],
-                 ["shop", f"shop {gone}", True]),
-                ("never watched, another repo typed to its name", "old", [f"[{api}]", "[{repo: 'acme/api', name: 'old'}]"],
-                 ["old", f"old {gone}", True]),
-                ("never watched, then added", "old", [f"[{api}]", f"[{api}, {{repo: 'acme/old'}}]"], ["old", "old", False]),
-                ("drawn again unsaved, stopped", ["shop2", "acme/shop"], [f"[{api}]"], ["shop2", f"shop2 {gone}", True]),
-                ("drawn again unsaved, then Undo", ["shop2", "acme/shop"], [f"[{api}]", f"[{renamed}, {api}]"], ["shop2", "shop2", False]),
-                ("drawn again unsaved, two of one name", ["web", "acme/web"],
-                 ["[{repo: 'acme/api', name: 'web'}, {repo: 'acme/web'}]", f"[{api}, {{repo: 'acme/web'}}]"], ["web", "web", False])):
-            with self.subTest(name):
-                self.assertEqual(page.js(f"pick({json.dumps(given)}, {', '.join(lists)})"), wanted)
-        self.assertEqual(page.js(f"ruleRepo.options('shop', {{repo: 'acme/shop', value: 'shop'}}, ruleRepo.watched([{renamed}, {api}], 'github.com'))"
-                                 ".map(o => [o.value, o.label])"), [["", "Any repo"], ["shop2", "shop2"], ["api", "api"]],
-                         "the renamed repo once, under its new name")
 
     def test_a_cards_auto_fix_shows_on_every_card_while_enable_auto_fix_is_on(self):
         """Item: "Auto-fix on each My PRs card is a toggle that stays on for that PR"; then (2026-10-20) "your own PRs
@@ -2556,32 +2360,23 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"setParts(), {outside}"), [], "nothing runs past the card")
         self.assertEqual(page.errors(), [])
 
-    def test_settings_and_the_dialogs_are_flat_surfaces_with_look_a_headings(self):
-        """Item: "One look across the app", part 4 (spec point 10: Settings and dialogs take the same surfaces,
-        headings and spacing; mockups/redesign-rows). Settings and a dialog are one flat surface with a section's
-        corners (14 px, no shadow: "3d is too oldschool"), their titles in Ubuntu Sans in the title colour, a
-        Settings section's heading as a section's on the page (15.5 px, 650), its rows split by the faint line, the
+    def test_the_dialogs_and_sheets_are_flat_surfaces_with_look_a_headings(self):
+        """Item: "One look across the app", part 4 (spec point 10: the sheets and dialogs take the same surfaces,
+        headings and spacing; mockups/redesign-rows). A sheet and a dialog are one flat surface with a section's
+        corners (14 px, no shadow: "3d is too oldschool"), their titles in Ubuntu Sans in the title colour, the
         inner edge 18 px."""
         page = self.dashboard()
         colour = lambda token: page.js(f"(d => {{ d.style.color = 'var({token})'; document.body.append(d);"  # noqa: E731
                                        " const c = getComputedStyle(d).color; d.remove(); return c; })(document.createElement('i'))")
         style = lambda sel, *names: page.js(f"(s => [{', '.join(f's.{n}' for n in names)}])"  # noqa: E731
                                             f"(getComputedStyle(document.querySelector({json.dumps(sel)})))")
-        page.js("openSettings(); 0")
-        page.wait("!!document.querySelector('#settings .cfgsec.on > h3') && !!document.querySelector('#settings .cfgsec.on .field')")
-        self.assertEqual(style("#settings .sheet", "borderTopLeftRadius", "boxShadow"), ["14px", "none"], "flat, a section's corners")
-        family, color = style("#cfgTitle", "fontFamily", "color")
-        self.assertEqual([family.split(",")[0], color], ['"Ubuntu Sans"', colour("--title")], "the title's font and colour")
-        self.assertEqual(style("#settings .cfgsec.on > h3", "fontFamily", "fontSize", "fontWeight", "color"),
-                         [family, "15.5px", "650", colour("--title")], "a section's heading, as on the page")
-        self.assertEqual(style("#settings .cfgsec.on .field", "borderTopColor")[0], colour("--hair"), "rows split by the faint line")
-        self.assertEqual(style("#settings .cfgmain", "paddingLeft", "paddingRight"), ["18px", "18px"])
         self.assertEqual(style("#errorsPanel .sheet", "paddingLeft", "borderTopLeftRadius", "boxShadow"), ["18px", "14px", "none"],
-                         "the other sheets the same")
-        page.js("closeSettings(); ask({title: 'Shut down PR Watch?', buttons: [{label: 'Cancel', value: 'cancel'}]}); 0")
+                         "flat, a section's corners")
+        page.js("ask({title: 'Shut down PR Watch?', buttons: [{label: 'Cancel', value: 'cancel'}]}); 0")
         page.wait("document.getElementById('dialog').classList.contains('open')")
         self.assertEqual(style("#dialog .box", "borderTopLeftRadius", "boxShadow"), ["14px", "none"], "the dialog flat too")
-        self.assertEqual(style("#dlgTitle", "fontFamily", "color"), [family, colour("--title")])
+        family, color = style("#dlgTitle", "fontFamily", "color")
+        self.assertEqual([family.split(",")[0], color], ['"Ubuntu Sans"', colour("--title")], "the title's font and colour")
         self.assertEqual(style("#dialog .foot", "borderTopColor", "paddingLeft")[0:2], [colour("--hair"), "18px"])
         self.assertEqual(page.errors(), [])
 
@@ -3376,8 +3171,7 @@ class Components(ReadOnly):
         page.js(over.format(last))
         self.assertEqual(page.js(tip), [True, page.js("switchHelp.text('repo_auto_review')")])
         self.assertTrue(page.js(inside), "kept inside the window at its right edge")
-        self.assertEqual(page.js("[...document.querySelectorAll('.switch')].filter(s => !s.closest('#settings')"
-                                 " && !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["pmHoursOn"],
+        self.assertEqual(page.js("[...document.querySelectorAll('.switch')].filter(s => !s.querySelector('.swhelp')).map(s => s.querySelector('input').id)"), ["pmHoursOn"],
                          "every switch has its ?; Working hours' sits after its name, before it")
         self.assertTrue(page.js("!!document.querySelector('#everyMenu .pm-hours .swhelp')"))
 
@@ -4966,15 +4760,15 @@ class Components(ReadOnly):
     def test_every_box_and_menu_opens_our_own_list(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos", then "one dropdown of our own replaces all 11". A finding's mark, a
-        teammate's comment's mark, the card's moves (a box of the sessions), the session's name on the telling row and
-        Model per review are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
+        teammate's comment's mark, the card's moves (a box of the sessions) and the session's name on the telling row
+        are boxes or menus of ours (ui/dropdown/), none the system's: a click opens our list with every choice, a box's
         choice in force lit; a pick shows on a box, a menu keeps its words, a row that is off is never picked."""
         every = ("[...document.querySelectorAll('.gstate [data-dd]')].map(b => { b.click();"
                  " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent),"
                  " lit = document.querySelector('#ddList .at'), now = document.querySelector('#ddList .now'); dropOpen.close();"
                  " return [b.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(b).map(c => c.line ? c.label + ' · ' + c.line : c.label)),"
                  " dropdown.menu(b) ? !now : !!now && now === lit]; })")
-        for part in ("owner", "teamcomments", "reviewmodels", "minemove", "dropdown"):   # the dropdown gallery last: used below
+        for part in ("owner", "teamcomments", "minemove", "dropdown"):   # the dropdown gallery last: used below
             with self.subTest(part=part):
                 page = self.page(f"/gallery?only={part}", "document.querySelectorAll('.gstate').length > 0")
                 self.assertEqual(page.js("document.querySelectorAll('select, datalist, [list]').length"), 0, "none of the system's")

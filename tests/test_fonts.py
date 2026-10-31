@@ -23,7 +23,7 @@ def read(*path):
 class Fonts(unittest.TestCase):
 
     def test_every_page_names_each_font_file_and_each_is_a_woff2_on_disk(self):
-        for name in ("index.html", "setup.html", "gallery.html"):
+        for name in ("index.html", "gallery.html"):
             with self.subTest(page=name):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertEqual(sorted(set(re.findall(r"url\((/fonts/[^)]+)\)", served))), sorted(fontfiles.PATHS))

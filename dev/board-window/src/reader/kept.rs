@@ -1,8 +1,11 @@
-// Files kept in memory: a file is read again only when its size or time changed (a missing file is kept as missing).
+// Files kept in memory: a file is read again only when its size or time changed (a missing file is kept as missing); with
+// them the places Claude's logs were read to (transcripts.rs) and the first words of the sessions' first requests (claudes.rs).
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+use super::transcripts::Places;
 
 type Mark = Option<(SystemTime, u64)>;
 
@@ -11,6 +14,10 @@ pub struct Kept {
     files: HashMap<PathBuf, (Mark, Option<String>)>,
     /// How many times a file was read from the disk, for the tests
     pub reads: usize,
+    /// Where each of Claude's logs was read to, and what it cost until there
+    pub(crate) places: Places,
+    /// A session's first request, by its session id: it never changes once found
+    pub(crate) asks: HashMap<String, String>,
 }
 
 impl Kept {

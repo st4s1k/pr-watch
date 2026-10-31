@@ -13,7 +13,7 @@
 //
 // An Antigravity stream (agy -p --output-format stream-json: init, step_update and a last result event, told from
 // Claude's by their shape) gives the same: its conversation id in .sid, a step line per tool call, the answer and its
-// total tokens in <file>.tokens.
+// tokens in <file>.tokens (the sum of the steps' so far, the result's total at the end).
 //
 // Pure: what each event says; tools/live.mjs reads the stream and writes the files.
 import { pyJson, pyStr, splitlines, words } from './pyform.ts'

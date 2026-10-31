@@ -1,14 +1,15 @@
 // A session row of the Sessions card (the maintainer, 2026-10-30, quiz ">_ first, End last (Recommended)"): `>_`, the
-// dot, the name, the state, the path, and End in the row's right-click menu. Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
+// dot, the name, the state, the path, and End in the row's right-click menu. A runner's row says its source, model and
+// cost in the tail (red when one is unknown) and keeps its pid, and why anything is unknown, in the hover of its name and state. Nothing leaves the card: the path is cut first (in the middle, down to nothing), then the name; the
 // state and `>_` always stay.
 use crate::cells::ROW_HIGH;
 use crate::controls::{dot, quiet};
 use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::theme::{regular, SMALL, TEXT, TEXT3};
+use crate::theme::{regular, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
 use eframe::egui::{
-    containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText, TextStyle, Ui,
+    self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText, TextStyle, Ui,
 };
 use std::cell::RefCell;
 
@@ -25,6 +26,8 @@ pub struct SessionRow<'a> {
     pub owner: &'a str, // who `>_` was pressed on, for the press's record
     pub state: String,
     pub more: String, // a faint tail after the state ("" for none): on the line when it fits, else under it
+    pub red: bool, // the tail is red: something in it is unknown
+    pub hover: String, // what the name and the state say when hovered ("" for nothing)
     pub path: &'a str, // the folder; "" for none
     pub open: Cmd,
     pub end: End<'a>,
@@ -33,8 +36,14 @@ pub struct SessionRow<'a> {
 /// One session row, 22 pt high; its tail wraps under it only when it does not fit on the line
 pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     let b = RefCell::new(b); // `>_` and End both press; the two sides draw one after the other
-    let SessionRow { dot: mark, name, owner, state, more, path, open, end } = r;
+    let SessionRow { dot: mark, name, owner, state, more, red, hover, path, open, end } = r;
     let tail = format!("\u{b7} {more}");
+    let tail_colour = if red { RED } else { TEXT3 };
+    let tip = |label: egui::Response| {
+        if !hover.is_empty() {
+            label.on_hover_text(&hover);
+        }
+    };
     let scope = ui.scope(|ui| {
         let wrap = Sides::new()
             .height(ROW_HIGH)
@@ -54,15 +63,15 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     if width(ui.ctx(), name, &font) > name_room {
                         let side = Layout::left_to_right(Align::Center);
                         ui.allocate_ui_with_layout(vec2(name_room, ROW_HIGH), side, |ui| {
-                            ui.add(Label::new(words).truncate());
+                            tip(ui.add(Label::new(words).truncate()));
                         });
                     } else {
-                        ui.label(words);
+                        tip(ui.label(words));
                     }
-                    ui.label(RichText::new(&state).color(TEXT3));
+                    tip(ui.label(RichText::new(&state).color(TEXT3)));
                     let wrap = !more.is_empty() && width(ui.ctx(), &tail, &font) > ui.available_width() - gap;
                     if !more.is_empty() && !wrap {
-                        ui.label(RichText::new(&tail).color(TEXT3));
+                        ui.label(RichText::new(&tail).color(tail_colour));
                     }
                     let room = ui.available_width() - gap;
                     let shown = middle(ui.ctx(), path, &font, room);
@@ -80,7 +89,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
         if wrap {
             ui.horizontal(|ui| {
                 ui.add_space(18.0);
-                ui.label(RichText::new(&more).font(regular(SMALL)).color(TEXT3));
+                ui.label(RichText::new(&more).font(regular(SMALL)).color(tail_colour));
             });
         }
     });

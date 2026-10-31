@@ -184,20 +184,8 @@ export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: Sess
 // A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
 
-export type OtherSession = {
-  name: string
-  folder: string
-  kind?: string                 // interactive, or how else Claude Code started it
-  state: string                 // busy, idle, blocked
-  pid: string
-  minutes: number
-  detail?: string
-  sid?: string                  // its session id: End and Clean up end it only while its record still names it
-  byHand?: boolean              // its name was given by hand (/rename, --name): Clean up never ends it
-}
-
-// `elsewhere` counts the Claude sessions outside pr-watch's development folders, `away` lists them
-export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number; away?: OtherSession[] }
+// The runners' sessions; yours, the others on this Mac and the Log are made by the board window itself
+export type Sessions = { runner: RunnerSession[] }
 
 // A release: PR Watch's (no kind: its tag), or a board's or the tools' own (reader/boardreleases.ts: its name and
 // version as its tag, its commit); `at` when it landed, `minutes` how long ago at the read
@@ -280,7 +268,6 @@ export type BoardData = {
   rust?: Bugs | null            // the Rust runner's: the same block, its queue dev/queue/rust/
   queue?: Queue
   sessions?: Sessions
-  log?: string[]
   stuck?: StuckRow[]
   flight?: Flight | null
   tests_job?: TestsJob | null

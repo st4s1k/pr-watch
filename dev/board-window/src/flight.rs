@@ -9,10 +9,12 @@ use crate::links::commit;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{holds, list, num, runner_session, text, Lane};
+use crate::reader::sessions::RunnerSession;
 use crate::run::cmd;
-use crate::theme::{regular, semibold, Tone, BODY, GREEN, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
+use jiff::{tz::TimeZone, Timestamp};
 use serde_json::Value;
 
 pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
@@ -25,8 +27,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
         Head::new(&key, "In flight"),
         |ui, b| {
             // Session opens the runner's session in a window of its own; with none running it says so
-            let session = runner_session(&b.read, l.key)
-                .map(|(pid, label)| cmd(&["session-window", &pid, &label]));
+            let session = runner_session(&b.read, l.key).map(|s| cmd(&["session-window", &s.pid, &s.label]));
             let open = |ui: &mut Ui, b: &mut Board, icon, words| {
                 let go = session.clone().unwrap_or_default();
                 if action(ui, b, icon, words, &owner, Kind::Plain, go) && session.is_none() {
@@ -79,7 +80,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 split(ui);
             }
             if !l.flight.is_null() {
-                item(ui, l.key, l.flight, num(&r["usage"], "week_unit"), text(r, "web"));
+                item(ui, l.key, l.flight, num(&r["usage"], "week_unit"), text(r, "web"), runner_session(r, l.key));
             } else if text(l.ship, "release") == "done" {
                 let v = text(l.ship, "version");
                 let when = list(&r["releases"])
@@ -103,8 +104,9 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
     );
 }
 
-/// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side
-fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str) {
+/// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
+/// `session` is the runner's session that builds it, whose row says where it runs and on which model
+fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str, session: Option<RunnerSession>) {
     ui.add(
         Label::new(
             RichText::new(text(f, "item"))
@@ -131,6 +133,16 @@ fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str) {
                 }
             }
         });
+        if let Some(s) = session {
+            row(ui, "Runs on", |ui| match &s.runs_on {
+                Ok(on) => {
+                    ui.label(RichText::new(on.words(Timestamp::now(), &TimeZone::system())).color(TEXT3));
+                }
+                Err(why) => {
+                    ui.label(RichText::new("source unknown").color(RED)).on_hover_text(why);
+                }
+            });
+        }
         row(ui, "This build", |ui| {
             ui.label(
                 RichText::new(format!("{}, usually {}", cost("units"), cost("usual")))

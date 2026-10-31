@@ -133,33 +133,39 @@ fn session_first_end_last_at_one_edge() {
     }
 }
 
-/// The runner 0 row's name, state and "pid" tail rectangles
+/// The runner 0 row's name, state and tail (where it runs, on which model, what it cost) rectangles
 fn runner_line(h: &H, read: &Value) -> (Rect, Rect, Rect) {
     let x = &read["sessions"]["runner"][0];
     let state = rect_of(h, &format!("busy {} min", x["minutes"]));
     let name = rect_of(h, &format!("{} {}", x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()));
-    let pid = h.get_by_label_contains(&format!("pid {}", x["pid"].as_str().unwrap())).rect();
-    (name, state, pid)
+    let tail = h.get_by_label_contains("M units so far").rect();
+    (name, state, tail)
 }
 
 #[test]
-fn a_runner_row_keeps_pid_on_its_line_when_it_fits() {
-    // the maintainer, 2026-10-30: the runner's pid and units share its line; they wrap only by measured room
+fn a_runner_row_keeps_its_tail_on_its_line_when_it_fits() {
+    // the maintainer, 2026-10-30: the runner's units share its line; they wrap only by measured room. 2026-10-31: the tail
+    // says where it runs and on which model, and the pid is in the hover
     let read = world();
-    let h = sessions_open(read.clone(), 1400.0);
-    let (_, state, pid) = runner_line(&h, &read);
-    assert!((pid.center().y - state.center().y).abs() < 3.0, "pid is not on the state's line: {pid:?} {state:?}");
+    let mut h = sessions_open(read.clone(), 1400.0);
+    let (_, state, tail) = runner_line(&h, &read);
+    assert!((tail.center().y - state.center().y).abs() < 3.0, "the tail is not on the state's line: {tail:?} {state:?}");
+    assert!(h.query_by_label_contains("Claude · Opus 5.5 high · 0.15 M units so far").is_some());
+    assert!(h.query_by_label_contains("pid 84603").is_none(), "the pid is not in the row");
+    h.get_by_label_contains(&format!("busy {} min", read["sessions"]["runner"][0]["minutes"])).hover();
+    h.run_steps(4);
+    assert!(h.query_by_label_contains("pid 84603").is_some(), "the pid shows on hover");
 
     // at 560 a long name leaves no room for the tail: it goes under the row, inside the card
     let mut read = read;
     let label = read["sessions"]["runner"][0]["label"].as_str().unwrap().to_string();
     read["sessions"]["runner"][0]["label"] = json!(format!("{label} {}", "w".repeat(26)));
     let h = sessions_open(read.clone(), 560.0);
-    let (name, state, pid) = runner_line(&h, &read);
-    println!("560: name {name:?} state {state:?} pid {pid:?}");
+    let (name, state, tail) = runner_line(&h, &read);
+    println!("560: name {name:?} state {state:?} tail {tail:?}");
     let frame = card(&h, "SESSIONS").frame;
-    assert!(pid.min.y >= state.max.y - 0.5, "pid is not under the state: {pid:?} {state:?}");
-    assert!(inside(pid, frame, 560.0) && pid.max.y <= frame.max.y, "pid leaves the card: {pid:?} {frame:?}");
+    assert!(tail.min.y >= state.max.y - 0.5, "the tail is not under the state: {tail:?} {state:?}");
+    assert!(inside(tail, frame, 560.0) && tail.max.y <= frame.max.y, "the tail leaves the card: {tail:?} {frame:?}");
 }
 
 #[test]

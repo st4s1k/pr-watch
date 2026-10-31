@@ -8,8 +8,9 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
-use crate::read::{count, list, num, text, waiting as waiting_of, watchdog as watchdog_of};
+use crate::read::{list, log as log_of, sessions as sessions_of, text, waiting as waiting_of, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
+use crate::reader::sessions::{runner_words, Own};
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
@@ -17,6 +18,7 @@ use crate::Board;
 use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Label, Layout, RichText, Sense, Ui, UiBuilder,
 };
+use jiff::{tz::TimeZone, Timestamp};
 
 pub fn waiting(ui: &mut Ui, b: &mut Board) {
     let (w, mine) = (watchdog_of(&b.read), waiting_of(&b.read));
@@ -76,15 +78,10 @@ fn subhead(ui: &mut Ui, words: &str) {
 }
 
 pub fn sessions(ui: &mut Ui, b: &mut Board) {
-    let s = b.read["sessions"].clone();
-    let (runner, other, away) = (
-        list(&s["runner"]).to_vec(),
-        list(&s["other"]).to_vec(),
-        list(&s["away"]).to_vec(),
-    );
+    let s = sessions_of(&b.read);
     let head = Head::new("SESSIONS", "Sessions").facts(vec![
-        fact(runner.len(), "runner", Tone::Plain),
-        fact(other.len(), "yours", Tone::Plain),
+        fact(s.runner.len(), "runner", Tone::Plain),
+        fact(s.yours.len(), "yours", Tone::Plain),
     ]);
     section(
         ui,
@@ -96,63 +93,71 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             if action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
                 b.log = !b.log;
             }
-            // the idle sessions of your own the read picked (cleanup.ts), ended each by its pid and session id
-            let idle = list(&b.read["sessions"]["cleanup"]).to_vec();
+            // your idle sessions the read picked (reader/claudes.rs), ended each by its pid and session id
             let mut ends = vec!["endsession"];
-            for x in &idle {
-                ends.extend([text(x, "pid"), text(x, "sid")]);
+            for x in &s.cleanup {
+                ends.extend([x.pid.as_str(), x.sid.as_str()]);
             }
-            if idle.is_empty() {
+            if s.cleanup.is_empty() {
                 if action(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, vec![]) {
                     b.failed.push("Clean up: no idle session to clean up.".into());
                 }
             } else {
                 // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
-                let names: Vec<&str> = idle.iter().map(|x| text(x, "name")).collect();
-                let way = format!("End {}: {}", idle.len(), names.join(", "));
+                let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();
+                let way = format!("End {}: {}", s.cleanup.len(), names.join(", "));
                 menu_action(ui, b, Icon::CleanUp, "Clean up", Kind::Plain, vec![(way.as_str(), cmd(&ends))]);
             }
         },
         |ui, b| {
             subhead(ui, "Runners");
-            for x in &runner {
-                let name = format!("{} {}", text(x, "lane"), text(x, "label"));
-                let end = cmd(&["endsession", text(x, "pid"), "runner"]);
-                let way = format!("End the {} session", text(x, "label"));
+            // a record or a ps the read could not make sense of, in red where the rows would be
+            for line in &s.bad {
+                cut(ui, line, regular(BODY), RED);
+            }
+            let (now, zone) = (Timestamp::now(), TimeZone::system());
+            for x in &s.runner {
+                let name = format!("{} {}", x.lane, x.label);
+                let end = cmd(&["endsession", &x.pid, "runner"]);
+                let way = format!("End the {} session", x.label);
+                let (state, more, hover, red) = runner_words(x, now, &zone);
                 session_row(
                     ui,
                     b,
                     SessionRow {
                         dot: Some((crate::theme::GREEN, true)),
                         name: &name,
-                        owner: text(x, "label"),
-                        state: format!("busy {} min", count(x, "minutes")),
-                        more: format!("pid {}, {:.2} M units so far", text(x, "pid"), num(x, "cost")),
+                        owner: &x.label,
+                        state,
+                        more,
+                        red,
+                        hover,
                         path: "",
-                        open: cmd(&["session-window", text(x, "pid"), text(x, "label")]),
+                        open: cmd(&["session-window", &x.pid, &x.label]),
                         end: End::Menu(way.as_str(), end),
                     },
                 );
             }
             subhead(ui, "Your pr-watch sessions");
-            for x in &other {
-                let state = format!("{}, {}", text(x, "state"), age(count(x, "minutes")));
+            for x in &s.yours {
                 session_row(
                     ui,
                     b,
                     SessionRow {
-                        dot: Some((crate::theme::ACCENT, text(x, "state") == "busy")),
-                        name: text(x, "name"),
-                        owner: text(x, "name"),
-                        state,
+                        dot: Some((crate::theme::ACCENT, x.state == "busy")),
+                        name: &x.name,
+                        owner: &x.name,
+                        state: format!("{}, {}", x.state, age(x.minutes)),
                         more: String::new(),
+                        red: false,
+                        hover: String::new(),
                         path: "",
-                        open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                        open: cmd(&["session-window", &x.pid, &x.name]),
                         end: End::No,
                     },
                 );
             }
-            away_sessions(ui, b, &away);
+            away_sessions(ui, b, &s.others);
         },
     );
     if b.log {
@@ -162,9 +167,14 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             false,
             Head::new("LOG", "Log"),
             |_, _| {},
-            |ui, b| {
-                for x in list(&b.read["log"]) {
-                    cut(ui, x.as_str().unwrap_or(""), regular(SMALL), TEXT3);
+            |ui, b| match log_of(&b.read) {
+                Ok(lines) => {
+                    for x in &lines {
+                        cut(ui, x, regular(SMALL), TEXT3);
+                    }
+                }
+                Err(why) => {
+                    cut(ui, &format!("Log: {why}"), regular(SMALL), RED);
                 }
             },
         );
@@ -174,7 +184,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
 /// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
 /// six rows show, the rest scroll. The fold is the card headers' own (their chevron, `cards::chevron`), its words in the
 /// subheadings' grey (the maintainer, 2026-10-31: "inconsistent spoiler, plz use a chevron and not white text")
-fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
+fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
     let n = away.len();
     let words = format!("{n} other Claude session{} on this Mac", if n == 1 { "" } else { "s" });
     let mut fold = CollapsingState::load_with_default_open(ui.ctx(), ui.make_persistent_id("away"), false);
@@ -194,19 +204,21 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[serde_json::Value]) {
                 ui.spacing_mut().item_spacing.y = 0.0; // rows of 22 px, no gap
                 ui.spacing_mut().button_padding.y = 2.0;
                 for x in away {
-                    let end = cmd(&["endsession", text(x, "pid"), text(x, "sid")]);
-                    let way = format!("End {}", text(x, "name"));
+                    let end = cmd(&["endsession", &x.pid, &x.sid]);
+                    let way = format!("End {}", x.name);
                     session_row(
                         ui,
                         b,
                         SessionRow {
                             dot: None,
-                            name: text(x, "name"),
-                            owner: text(x, "name"),
-                            state: format!("{}, {}", text(x, "state"), age(count(x, "minutes"))),
+                            name: &x.name,
+                            owner: &x.name,
+                            state: format!("{}, {}", x.state, age(x.minutes)),
                             more: String::new(),
-                            path: text(x, "folder"),
-                            open: cmd(&["session-window", text(x, "pid"), text(x, "name")]),
+                            red: false,
+                            hover: String::new(),
+                            path: &x.folder,
+                            open: cmd(&["session-window", &x.pid, &x.name]),
                             end: End::Menu(way.as_str(), end),
                         },
                     );

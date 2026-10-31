@@ -5,7 +5,7 @@
 // 04:41" (the refill time in local time, a date with it for another day than today's, as sources.rs says a wait).
 // A line agy gave that cannot be read, or an agy that failed, is a red row with its words; before the first run it says so.
 use crate::reader::quota::{Limit, Quota, Span};
-use crate::sources::when;
+use crate::reader::when;
 use crate::theme::{regular, semibold, Tone, BODY, RED, TEXT, TEXT2, TEXT3};
 use eframe::egui::{self, Popup, RichText, Ui};
 use jiff::tz::TimeZone;
@@ -51,7 +51,7 @@ fn family(name: &str) -> String {
 fn cell(limit: &Limit, now: i64, zone: &TimeZone) -> String {
     let left = format!("{} % left", limit.left);
     let Ok(now) = Timestamp::from_second(now) else { return left };
-    match when(limit.refill, now, zone, "") {
+    match when::back(limit.refill, now, zone, "") {
         Some(at) => format!("{left} · {at}"),
         None => left,
     }

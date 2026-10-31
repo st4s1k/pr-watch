@@ -17,13 +17,11 @@ export type Pool = 'claude' | 'gemini'
 export const poolOf = (label: string): Pool => label === 'groom' || label === 'docsweep' ? 'gemini' : 'claude'
 export const FLASH = 'gemini-3.8-flash'
 
-// agy's model id: Gemini Flash for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet,
-// haiku, default) Sonnet 5.5; the effort in the id: low, medium or high (agy has no id above high)
-export function agyModel(s: Settings, pool: Pool = 'claude') {
-  const effort = ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
-  if (pool === 'gemini') return `${FLASH}-${effort}`
-  return `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5-${effort}`
-}
+// agy's model: Gemini Flash for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
+// default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen
+export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? FLASH : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
+export const agyEffort = (s: Settings) => ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
+export const agyModel = (s: Settings, pool: Pool = 'claude') => `${agyName(s, pool)}-${agyEffort(s)}`
 
 // agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model
 export const agyArgs = (prompt: string, conversation: string, s: Settings, pool: Pool = 'claude') => ['-p', prompt,

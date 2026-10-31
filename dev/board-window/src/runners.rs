@@ -257,6 +257,6 @@ fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, session: boo
         quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
     }
     let why = (!session).then_some("Nothing builds, so no session runs to open.");
-    let found = runner_session(&b.read, lane).map(|(pid, label)| cmd(&["session-window", &pid, &label]));
+    let found = runner_session(&b.read, lane).map(|s| cmd(&["session-window", &s.pid, &s.label]));
     quiet_why(ui, b, Icon::Session, "Session", owner, why, found.unwrap_or_default());
 }

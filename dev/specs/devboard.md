@@ -23,8 +23,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   under the prompt. When another live session has the name, `/devboard` asks to take it over (Yes stops that session,
   No opens nothing). `/progress` is the progress skill, which runs `run-queue.sh progress`.
 - **One reader** (`hooks/reader/`, TypeScript): it reads the runners' files and processes and gives every number the
-  board shows, typed (`hooks/model.ts`). `devboard/progress.mjs --json` is the window's read: the same read, plus
-  `sessions.cleanup` (the sessions Clean up ends). The window computes all of
+  board shows, typed (`hooks/model.ts`). `devboard/progress.mjs --json` is the window's read: the same read. The window
+  computes Sessions (yours, the others on this Mac, Clean up), the Log and all of
   `usage.chart` itself (the gate's room, where builds stop, the builds' line and each day; `board-window/src/chart.rs`). `--suite TAG` gives a release's suite log. The runner's state files as it writes them are
   described once, `hooks/statefiles.ts`, shared with the runner's parts in TypeScript (`runner/ts/`,
   specs/runner-typescript.md).
@@ -89,7 +89,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   effort, a source, a time, a ps that could not run) is an error: it is drawn red where it belongs, with the file and the
   value, and the header counts it. It is never a default; a missing value is the runner's own default, not red.
   Node still makes its own pause, stop, settings and watchdog for /progress and the runner's gate (parts 14 and 15).
-  `tests/reader.rs` holds the holds and the lanes' settings to node's. `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` reads ps (a ps that cannot run is an error, not an empty table) and tells the processes under a runner, under the tests job, the session labels and a running ship; `reader/ship.rs` reads queue.log for what builds, pushes and releases take and the item built and not pushed yet. `reader/runners.rs` takes a release being cut, a test rerun and a planned restart from the table. `reader/watchdog.rs` makes the Watchdog (running when `run-queue.sh watch` is in the table, red when ps could not say, its last line from queue.log); `reader/doctors.rs` the doctors each lane used in 12 h, from the lanes' files. The runners' other blocks (building, shipping, tests job), the queue, sessions and the rest follow.
+  `tests/reader.rs` holds the holds and the lanes' settings to node's. `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` reads ps (a ps that cannot run is an error, not an empty table) and tells the processes under a runner, under the tests job, the session labels and a running ship; `reader/ship.rs` reads queue.log for what builds, pushes and releases take and the item built and not pushed yet. `reader/runners.rs` takes a release being cut, a test rerun and a planned restart from the table. `reader/watchdog.rs` makes the Watchdog (running when `run-queue.sh watch` is in the table, red when ps could not say, its last line from queue.log); `reader/doctors.rs` the doctors each lane used in 12 h, from the lanes' files. Part 4 is done: Sessions and the Log come typed (`sessions`, `log`). `reader/sessions.rs` makes the runners' sessions (label, pid, minutes, lane, what each cost so far, where it runs and on which model) and `reader/claudes.rs` yours and the others on this Mac, from Claude Code's own session records (a record counts while a claude process runs by that pid, started no later than the record plus a minute), and Clean up (yours, idle, not named by hand, not pr-watch-dev). `reader/transcripts.rs` reads the cost from Claude's logs, each reply once, from where the last read stopped; the places are kept in `state/.progress-board-costs.json` (node keeps its own until parts 14 and 15). `reader/loglines.rs` makes the Log's last 30 stamped lines, newest first. A cost, a source or a model the reader cannot tell, a record that is not JSON, a queue.log that is gone and a ps that cannot run are errors, drawn red and counted in the header; a cost is never 0. The runners' other blocks (building, shipping, tests job), the queue and the rest follow.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
   after the other on one thread, and never writes a file but its own settings (eframe's: what `kept.rs` names) and the read's kept usage. A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Runners' Pause all `pause`; Resume all
@@ -128,7 +128,13 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the amber pill "Paused for usage · goes on 18:12" ("looks again 18:07" when
   the gate names no time); its next item's mark says "Builds go on about 18:12", the Usage card says "Next build about
   18:12." (no line otherwise) and the "builds held" hover names the same time (`goeson.rs`). A runner's End is its row's right-click
-  menu, and its pid and units sit on the state's line; they wrap under it only when the measured room is too small.
+  menu. Its row says where it runs and on which model, and what it cost so far, after the state: "busy 10 min · Antigravity ·
+  Sonnet 5.5 high · 28.6k tokens so far", or "Claude · Sonnet 5.5 high (Antigravity out till 04:41)" for a Claude session that
+  took over from a refused Antigravity one (the date and time when that is not today: "out till Fri 6 Nov 18:41") (the
+  maintainer, 2026-10-31: "also would be nice to know what model antigravity is using"). The tail wraps under the row only when the
+  measured room is too small; the pid is in the hover of the name and the state. The runner writes each session's source, model, effort and
+  out-till in `<answer>.source` when it starts it (`runner/ts/session.ts` sourceOf); a session with none, or one the read cannot
+  tell, shows "source unknown" in red. The lane's In flight has a "Runs on" row with the same words.
 - **The week figure** ("This week 71.3 %", pill "8.8 % ahead"): the pill and the week's lines in the charts take their
   colour from the number only (the maintainer, 2026-10-30): red when ahead of the calendar by more than the gate's
   points, amber when ahead, grey when not; never green, which means building. While the gate holds the builds, "builds

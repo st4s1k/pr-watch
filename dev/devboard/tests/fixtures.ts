@@ -96,14 +96,7 @@ export const RUNNING: BoardData = {
   watchdog: { running: true, doctors: 1, doctors_max: 3, last: '00:37 left for the maintainer: no result line' },
   usage: { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 40, pace: '20 % to spare', gate_points: 5,
     gate_back: '', gate_opens: 'Sun 20:00', gate_free: false, estimated: false },
-  sessions: {
-    runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }],
-    other: [
-      { name: 'pr-watch-64', folder: '~/code/pr-watch', state: 'busy', pid: '5181', minutes: 3 },
-      { name: 'devboard', folder: '~/code/pr-watch/dev', state: 'blocked', pid: '', minutes: 24009 },
-    ],
-    elsewhere: 2,
-  },
+  sessions: { runner: [{ label: 'build', pid: '99104', minutes: 15, cost: 1.03 }] },
   queue: {
     next: [
       { n: 1, title: 'A push the channel\'s review reads counts as that head\'s review', size: 'S', kind: 'behaviour', building: false },
@@ -120,8 +113,6 @@ export const RUNNING: BoardData = {
   stuck: [],
   flight: BUILDING_FLIGHT,
   tests_job: JOB,
-  log: ['11:15 build session: READY 83201e2 The tests never show a notification', '11:16 83201e2 fails test_docs',
-    '00:37 watchdog: left for the maintainer: no result line'],
   bugs: BUGS_IDLE,
   testfix: TESTS_IDLE,
 }
@@ -152,7 +143,7 @@ export const STOPPED: BoardData = {
   ...RUNNING,
   stuck: STUCK,
   flight: null,
-  sessions: { runner: [], other: [{ name: 'ABC-20', folder: '~/w', state: 'idle', pid: '1', minutes: 5 }] },
+  sessions: { runner: [] },
   runner: {
     running: false, last: '00:37 watchdog: left for the maintainer: no result line', paused: null, stopping: false,
     stopped: { item: "The tests never show a notification on the Mac's screen.", why: 'the build session did not finish',
@@ -177,7 +168,7 @@ export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '
 export const GATED: BoardData = { ...RUNNING, runner: { ...RUNNING.runner, paused: { until: 'Tue 14:00', next_look: '11:02' } } }
 
 export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: 'build', pid: '99104', minutes: 12, cost: 1.4, lane: '',
-  steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }], other: [], elsewhere: 0 } }
+  steps: ['20:52 run    Time the look and its imports', '20:54 edit   tests/fakes/gh.py'] }] } }
 
 // The tools' own queue (dev/queue/tools/) and its item in flight (progress.py's tools): one being built, and one that waits to
 // be merged into the live folder

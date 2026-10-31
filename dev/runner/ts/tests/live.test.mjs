@@ -5,7 +5,7 @@
 // folder, a made-up stream: nothing real is read. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { labels, sessionsIn } from '../../../devboard/hooks/reader/procs.ts'
@@ -77,4 +77,21 @@ test("an Antigravity refusal (a real one) is a stream with an empty answer and n
   await follow(lines, answer, 'build', { live: join(d, 'live.log'), parent: '/w', print: () => {} })
   assert.equal(readFileSync(answer, 'utf8'), '\n')
   assert.equal(readFileSync(answer + '.sid', 'utf8'), JSON.parse(lines[0]).conversation_id + '\n')
+})
+
+test("an Antigravity stream's tokens grow with each step: the board's row says what it cost so far", async (it) => {
+  const d = tempDir(it, 'live')
+  const answer = join(d, 'x-build.txt')
+  const lines = readFileSync(new URL('./fixtures/agy-stream.jsonl', import.meta.url), 'utf8').split('\n').filter(Boolean)
+  const seen = []                                     // .tokens after each line was taken, each new value once
+  async function* stream() {
+    for (const line of lines) {
+      yield line
+      const now = existsSync(answer + '.tokens') ? readFileSync(answer + '.tokens', 'utf8').trim() : null
+      if (seen.at(-1) !== now) seen.push(now)
+    }
+  }
+  await follow(stream(), answer, 'build', { live: join(d, 'live.log'), parent: dirname(JSON.parse(lines[0]).init.cwd), print: () => {} })
+  assert.deepEqual(seen, ['0', '9408', '18953', '28638'])           // the steps sum to the result's total
+  assert.equal(readFileSync(answer + '.tokens', 'utf8'), '28638\n')
 })

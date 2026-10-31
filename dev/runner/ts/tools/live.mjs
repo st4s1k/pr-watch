@@ -1,7 +1,7 @@
 // run-queue.sh live <answer file> [<label>]: a headless Claude or Antigravity session's stream, read from stdin, as one
 // line per step on the screen, in state/live.log and in <answer file>.live; its session id (conversation id) in <answer
 // file>.sid, the model, effort and key source of Claude's init event in .model, .effort and .apikeysource, Antigravity's
-// total tokens in .tokens, and its final answer in <answer file> (runner/ts/live.ts says each). runner/ts/sessionworld.mjs runs it beside claude as node cli.mjs live <answer>
+// tokens so far in .tokens (the total at the end), and its final answer in <answer file> (runner/ts/live.ts says each). runner/ts/sessionworld.mjs runs it beside claude as node cli.mjs live <answer>
 // <label>, the command line the board and the watchdog find a runner session by (devboard reader/procs.ts)
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -30,6 +30,7 @@ export async function follow(lines, answerFile, label, { live, parent, print = c
   say('start', `${label} session`)
   let answer = ''
   let sid = ''
+  let tokens = 0                                      // Antigravity's, summed over the steps (the result gives the total)
   let keyed = false                                   // the session runs on the API credit: its cost is counted
   for await (const raw of lines) {
     let event
@@ -45,6 +46,9 @@ export async function follow(lines, answerFile, label, { live, parent, print = c
       if (id && id !== sid) writeFileSync(answerFile + '.sid', (sid = id) + '\n')
       const step = event.event === 'step_update' ? agyStep(event, parent) : null
       if (step) say(...step)
+      if (event.event === 'init') writeFileSync(answerFile + '.tokens', '0\n')   // the board's row: tokens so far
+      const used = event.step_update?.usage?.total_tokens
+      if (typeof used === 'number') writeFileSync(answerFile + '.tokens', `${(tokens += used)}\n`)
       if (event.event === 'result') {
         answer = got.response ? pyStr(got.response) : ''
         writeFileSync(answerFile + '.tokens', `${got.usage?.total_tokens ?? 0}\n`)

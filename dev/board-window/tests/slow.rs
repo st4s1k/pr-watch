@@ -53,7 +53,7 @@ fn a_read_never_waits_on_fetch_or_usage() {
 fn usage_s_second_line_is_kept_and_wakes_the_read() {
     let w = World::new("slow-keep");
     let calls = Calls {
-        fetch: sh("sleep 4; touch fetched"), // slow, so only the usage call can wake the read in 3 s
+        fetch: sh("sleep 8; touch fetched"), // slow, so only the usage call can wake the read in 6 s
         usage: sh("printf 'head\\nline two\\n'"),
         series: sh("echo '{\"s\":1}'"),
         quota: sh("true"),
@@ -65,7 +65,7 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
     assert!(until(3, || kept(".progress-usage") == "line two" && kept(".progress-series") == "{\"s\":1}"));
-    let end = Instant::now() + Duration::from_secs(3);
+    let end = Instant::now() + Duration::from_secs(6); // the read waits 2 s between two, and a read of the machine's processes takes some
     let mut most = 0;
     while most < 2 && Instant::now() < end {
         if let Ok(r) = live.rx.recv_timeout(Duration::from_millis(200)) {
@@ -73,7 +73,7 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
         }
     }
     assert!(most >= 2, "the read was not woken by the usage call, n = {most}");
-    assert!(until(6, || w.path().join("fetched").exists()), "no sleep is left behind");
+    assert!(until(10, || w.path().join("fetched").exists()), "no sleep is left behind");
 }
 
 #[test]

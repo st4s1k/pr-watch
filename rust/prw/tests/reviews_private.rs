@@ -226,6 +226,32 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     assert_eq!(shown[0]["mark"], "");
     assert_eq!(status(&server)["current"], true, "the head is reviewed");
 
+    // the pass is kept as a run for the picker: private, its findings counted, the steps a private review skips said
+    let runs = server
+        .api("GET", "/api/runs?repo=orders&pr=167", &json!({}))
+        .json();
+    let run = &runs["runs"][0];
+    assert_eq!(
+        (
+            run["kind"].as_str(),
+            run["findings"].as_u64(),
+            run["outcome"].as_str(),
+            run["tone"].as_str()
+        ),
+        (Some("private"), Some(2), Some("2 findings"), Some("amber")),
+        "{runs}"
+    );
+    let path = format!(
+        "/api/runs?repo=orders&pr=167&at={}",
+        run["at"].as_str().unwrap()
+    );
+    let one = server.api("GET", &path, &json!({})).json();
+    assert_eq!(one["run"]["title"], "3 steps done, 3 skipped", "{one}");
+    assert_eq!(
+        one["run"]["steps"][0]["why"],
+        "a private review: no lock on GitHub"
+    );
+
     // your marks, as the page sends them: not relevant, open again, a pick of a fix, done; a wrong one is refused
     let (_, said) = mark(&server, F2, "not relevant");
     assert_eq!(said["ok"], true, "{said}");

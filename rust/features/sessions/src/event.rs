@@ -7,13 +7,13 @@ use prw_core::{clock, paths, store};
 use serde_json::Value;
 
 use crate::record::{self, Change, Record};
-use crate::{end, launch};
+use crate::{did, end, launch};
 
 /// The longest a live line is: what the session says it does, or its tool call's description.
 const LINE: usize = 160;
 
 /// One line of `text`: its whitespace folded, cut at `LINE` characters.
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     let folded = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match folded.char_indices().nth(LINE) {
         Some((cut, _)) => format!("{}…", folded[..cut].trim_end()),
@@ -82,6 +82,9 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
         }
     };
     record::change(&mut conn, id, &change, at)?;
+    if word == "tool" {
+        did::keep(&mut conn, (id, &session.kind), &hook, at)?;
+    }
     if word == "stop" && record::done_since(&conn, &session)? {
         end::close(&mut conn, state_dir, &session)?;
     }

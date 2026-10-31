@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
-use crate::{holds, limit, pass, start, view};
+use crate::{holds, limit, pass, runs, start, view};
 
 pub struct Said {
     pub ok: bool,
@@ -300,8 +300,14 @@ pub fn stop(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let state = pass::state(ctx, &on.key).ok().flatten().unwrap_or_default();
     let ended = match state.as_str() {
         "queued" => pass::go(ctx, &on.key, "drop", "app").map(|_| ()),
-        "running" | "paused" => end_session(ctx, state_dir, &on.key)
-            .and_then(|()| pass::go(ctx, &on.key, "stop", "you").map(|_| ())),
+        "running" | "paused" => {
+            let ended = end_session(ctx, state_dir, &on.key)
+                .and_then(|()| pass::go(ctx, &on.key, "stop", "you").map(|_| ()));
+            if ended.is_ok() {
+                runs::stopped(ctx, &on.key, on.picture.mine);
+            }
+            ended
+        }
         _ => return failed(&on.toast, "no review to stop"),
     };
     let cleaned = ended

@@ -1,0 +1,9 @@
+[
+  "runs[]",
+  "runs[].at",
+  "runs[].head",
+  "runs[].outcome",
+  "runs[].tone",
+  "runs[].findings",
+  "runs[].kind"
+]

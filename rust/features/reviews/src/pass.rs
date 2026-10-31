@@ -1,6 +1,7 @@
 //! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
 use prw_core::door::{self, Call, Moved};
 use prw_core::keep;
+use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
@@ -41,7 +42,12 @@ pub fn queue(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
 }
 
 pub fn session(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
-    keep::note_get(ctx.conn, SESSION, key)
+    session_in(ctx.conn, key)
+}
+
+/// The session that runs the pass, read from the db alone.
+pub fn session_in(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(conn, SESSION, key)
 }
 
 /// The pass runs in session `id`; `by_hand` when you asked for it.

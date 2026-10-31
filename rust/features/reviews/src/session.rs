@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::claim::{self, Claim};
 use crate::github::{self, Inline};
-use crate::{endpass, level, lock};
+use crate::{endpass, level, lock, runs};
 
 type Said = Result<String, Failure>;
 
@@ -66,6 +66,7 @@ pub fn claim_pr(
         Claim::new(session, head, &facts.author, ctx.now),
         full,
     )?;
+    let _ = runs::begin(ctx, &key, session, 1);
     Ok(format!("{key}: claimed at {head}\n"))
 }
 
@@ -106,6 +107,7 @@ pub fn start_pass(
             return Err(refused(format!("{key}: the lock did not go up: {line}")));
         }
     };
+    let _ = runs::begin(ctx, &key, session, 1);
     Ok(format!(
         "head: {}\nbase: {}\nauthor: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",
         facts.head,
@@ -136,6 +138,7 @@ pub fn heartbeat(
     }
     lock.detail = detail.map_or(lock.detail.clone(), str::to_string);
     lock::refresh(ctx.conn, (repo, number, &key), &mut lock, ctx.now).map_err(refused)?;
+    let _ = runs::moved(ctx, &key, lock.step as usize);
     Ok(format!(
         "{key}: lock at step {} of 6\n",
         lock.step.clamp(1, 6)
@@ -190,6 +193,7 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
     let body = review["body"].as_str().unwrap_or_default();
     let id =
         github::review(repo, number, "COMMENT", &claim.head, body, &inline).map_err(refused)?;
+    let _ = runs::commented(ctx, &key, inline.len());
     Ok(format!(
         "{key}: {} comments posted in review {id}\n",
         inline.len()
@@ -200,6 +204,9 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
 pub fn release(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str) -> Said {
     let key = key_of(&repo.name, number);
     let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
+    if held.is_some() && !endpass::pending(ctx, &key) {
+        runs::stopped(ctx, &key, false);
+    }
     let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
         Some(lock) => lock::take_off(ctx.conn, (repo, number, &key), &lock, ctx.now),
         None => Ok(()),

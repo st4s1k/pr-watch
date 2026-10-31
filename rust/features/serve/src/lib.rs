@@ -22,6 +22,7 @@ mod rebasepress;
 mod reports;
 mod reviewpress;
 mod routes;
+mod runs;
 mod sessions;
 mod settingspress;
 mod stream;

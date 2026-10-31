@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::session::client;
-use prw_sessions::{end, page, record, view};
+use prw_sessions::{end, page, view};
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
@@ -19,9 +19,7 @@ use crate::app::{App, Shared};
 const TICK: Duration = Duration::from_secs(30);
 
 pub fn routes() -> Router<App> {
-    Router::new()
-        .route("/api/sessions", get(list))
-        .route("/api/runs", get(runs))
+    Router::new().route("/api/sessions", get(list))
 }
 
 fn failed(code: StatusCode, message: &str) -> Response {
@@ -40,26 +38,6 @@ async fn list(State(app): State<App>, Query(ask): Query<HashMap<String, String>>
         .and_then(|conn| page::sheet(&app.shared.state_dir, &conn, page));
     match read {
         Ok(sheet) => Json(sheet).into_response(),
-        Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
-    }
-}
-
-/// `GET /api/runs?repo=&pr=`: the sessions of one PR, or all of them.
-async fn runs(State(app): State<App>, Query(ask): Query<HashMap<String, String>>) -> Response {
-    let pr = match (ask.get("repo"), ask.get("pr")) {
-        (Some(repo), Some(pr)) => format!("{repo}#{pr}"),
-        _ => String::new(),
-    };
-    let read = app.shared.reader().and_then(|conn| record::all(&conn));
-    match read {
-        Ok(all) => {
-            let runs: Vec<Value> = all
-                .iter()
-                .filter(|one| pr.is_empty() || one.pr == pr)
-                .map(view::of)
-                .collect();
-            Json(json!({"runs": runs})).into_response()
-        }
         Err(why) => failed(StatusCode::INTERNAL_SERVER_ERROR, &why),
     }
 }

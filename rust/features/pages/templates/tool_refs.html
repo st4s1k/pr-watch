@@ -1,0 +1,6 @@
+<div id="refs-box" class="refs">
+  {% for r in data.rows %}<div class="rrow" title="{{ r.path }}"><b>{{ r.name }}</b> <span class="{{ 'bad' if r.bad else 'meta' }}">{{ r.line }}</span></div>
+  {% endfor %}
+  {% if data.rows %}<button type="button" hx-post="/settings/repos/refs/fetch?t={{ token }}" hx-target="#refs-box" hx-swap="outerHTML" title="git fetch each one now; nothing else changes there">Fetch now</button>{% else %}<span class="meta">No reference repos saved above.</span>{% endif %}
+  {% if data.said %}<div class="meta" aria-live="polite">{{ data.said }}</div>{% endif %}
+</div>

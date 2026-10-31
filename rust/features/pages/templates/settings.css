@@ -96,3 +96,20 @@ img.boardpic { flex-basis: 100%; max-width: 360px; border: 1px solid var(--line)
 .irow .ik { color: var(--muted); }
 .rules-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
 .rules-add code { background: var(--hair); border-radius: var(--radius-s); padding: 0 var(--space-xs); }
+.pbar, .pact { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
+.preset .tag { color: var(--muted); font-size: var(--size-small); }
+.pedit { display: flex; flex-direction: column; gap: var(--space-xs); padding-bottom: var(--space-s); }
+.pfield { display: flex; flex-direction: column; gap: 2px; }
+.pfield label { font-weight: 600; }
+.pfield .meta, .statuses .meta, .refs .meta { color: var(--muted); font-size: var(--size-small); }
+.pfield textarea { font: inherit; }
+.refs, .statuses, .unums { display: flex; flex-direction: column; gap: var(--space-xs); align-items: flex-start; }
+.refs .bad { color: var(--red); }
+.unums .big { font-size: var(--size-heading); font-weight: 600; color: var(--title); }
+.unums .small { color: var(--muted); font-size: var(--size-small); }
+.unums .small.warn, .unums .big.warn { color: var(--amber); }
+.ukinds { width: 100%; border-collapse: collapse; font-size: var(--size-small); }
+.ukinds td { padding: 5px 0; border-top: 1px solid var(--line); }
+.ukinds td.m { color: var(--muted); }
+.ukinds td.r { text-align: right; white-space: nowrap; }
+.ukinds th { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -20,8 +20,20 @@ pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
             claude: session.claude,
             began: session.since,
             live: session.state != "ended",
+            // a stop leaves no end: only a session that said it was done has an end to count
+            ended: (session.state == "ended" && session.event == "end").then_some(session.event_at),
         })
         .collect())
+}
+
+/// The check's hook: keeps the next point of PR Watch's use of the week for the Usage chart. A failure is logged, never
+/// a failed check.
+pub fn keep_series(conn: &mut Connection, state_dir: &Path, now: i64) {
+    let kept =
+        passes(conn).and_then(|passes| prw_usage::series::keep(conn, state_dir, now, &passes));
+    if let Err(why) = kept {
+        prw_core::log::action(&format!("usage chart: {}", why.line));
+    }
 }
 
 /// Why a session of `kind` may not start now: the sentence that says which limit holds it and until about when.

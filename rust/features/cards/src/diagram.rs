@@ -3,6 +3,7 @@
 //! cross a box. The places are a table here; the tables say what is drawn.
 use std::fmt::Write;
 
+use prw_core::html::escape;
 use prw_core::table::{Registry, TableDef};
 
 use crate::map::kind;
@@ -141,13 +142,6 @@ fn route(
     ];
     points.dedup();
     (points, ((gutter_x(ga) + gutter_x(gb)) / 2.0, y - 3.0))
-}
-
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// The picture of `part` as (svg, css), or None for a table that is not kept.

@@ -2,7 +2,7 @@
 //! `{"ok", "read" (the switch), "lines" (what to say, the first one the lead: PR Watch's share, then the plan's head),
 //! "kinds" (a row per kind of session: label, facts, share), "failed" (why the plan cannot be read, else null), "spend",
 //! "limits" (the settings as set, with the gap and the resume line), "head" (PR Watch's use against its limits),
-//! "waits" (what holds it now, else ""), "chart" (null: the chart is not drawn yet)}`.
+//! "waits" (what holds it now, else ""), "chart" (the week's and the day's lines, `chart::build`, else null)}`.
 use std::path::Path;
 
 use prw_core::settings;
@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use crate::limits::{self, Limits};
 use crate::reading::{self, Current, Reading};
 use crate::share::{self, Pass, Passes, Span};
-use crate::{hold, words};
+use crate::{chart, hold, series, words};
 
 /// What PR Watch may use of the week or the window, in %: the choices the page offers, and their default gaps.
 const SHARES: [f64; 5] = [5.0, 10.0, 20.0, 30.0, 50.0];
@@ -82,6 +82,35 @@ fn head(
     words::limits_head(&parts)
 }
 
+/// The chart's numbers, null while there is no week budget, no units a % costs, no use or no pace yet.
+fn drawn(
+    conn: &Connection,
+    limits: &Limits,
+    found: &Reading,
+    passes: &Passes,
+    per_point: Option<f64>,
+    used: Option<f64>,
+    now: i64,
+) -> Result<Value, Failure> {
+    let (Some(per_point), Some(used)) = (per_point, used) else {
+        return Ok(Value::Null);
+    };
+    let last7 = now - Span::Week.length();
+    let rows = passes.by_kind(last7);
+    let facts = chart::Facts {
+        limits,
+        week_reset: found.week_reset,
+        points: &series::read(conn)?,
+        now,
+        used,
+        one: hold::average_all(&rows) / per_point,
+        minutes: passes.average_minutes(last7),
+        running: hold::owed_units(passes, &rows) / per_point,
+        held: hold::week_held(conn)?,
+    };
+    Ok(chart::build(&facts).unwrap_or(Value::Null))
+}
+
 pub fn answer(
     conn: &mut Connection,
     state_dir: &Path,
@@ -130,6 +159,7 @@ pub fn answer(
             base["limits"] = view(&limits, line_now(&limits, &found, now));
             base["head"] = json!(head(&limits, &found, &passes, per_point, now));
             base["waits"] = json!(hold::waits_line(conn, now)?);
+            base["chart"] = drawn(conn, &limits, &found, &passes, per_point[0], shares[0], now)?;
         }
     }
     Ok(base)

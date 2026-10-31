@@ -170,6 +170,7 @@ pub fn once(
     prw_merge::act::run(&mut ctx, state_dir);
     let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
     prw_chat::session::sweep(state_dir, ctx.conn, now);
+    prw_sessions::usage::keep_series(ctx.conn, state_dir, now);
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),

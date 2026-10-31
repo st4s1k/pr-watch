@@ -4,6 +4,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::html;
+
 use crate::files::*;
 
 const SWITCH_HELP: &str = include_str!("../data/switch_help.json");
@@ -133,14 +135,6 @@ fn all_later(end: &str) -> Vec<&'static str> {
         .collect()
 }
 
-fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#x27;")
-}
-
 /// The page `name` (index.html, gallery.html) as served. `ui`: the saved look as JSON.
 pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
     let with = |names: &[&str], more: &[&str]| joined(dir, &[more, names].concat());
@@ -175,5 +169,5 @@ pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
     html.replace("/*{{UI}}*/null", ui)
         .replace("/*{{SWITCH_HELP}}*/{}", SWITCH_HELP)
         .replace("/*{{RULE_SWITCH_WORDS}}*/{}", RULE_SWITCH_WORDS)
-        .replace("{{TITLE}}", &escape(title))
+        .replace("{{TITLE}}", &html::escape(title))
 }

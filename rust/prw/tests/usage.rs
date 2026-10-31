@@ -6,10 +6,8 @@
 mod common;
 
 use std::fs;
-use std::time::{Duration, SystemTime};
 
-use common::ghworld::{answer, node, world_for};
-use common::server::Server;
+use common::usageworld::{api, plant_log, usage_server, world, PATH, PLAN};
 use common::{tag_env, World};
 use serde_json::{json, Value};
 use testkit::FakeJira;
@@ -19,68 +17,8 @@ const T_6: &str = "2026-11-04T12:06:00Z";
 const T_61: &str = "2026-11-04T13:01:00Z";
 const T_70: &str = "2026-11-04T13:10:00Z";
 const T_80: &str = "2026-11-04T13:20:00Z";
-/// 2026-11-04T11:00:00Z, when the logs were last written.
-const WRITTEN: u64 = 1_793_790_000;
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "max_lines": 1000, "at_once": {"prs": 1, "mine": 1}}}"#;
-const PATH: &str = "/api/oauth/usage";
-/// 37 % of the week (resets Sunday 00:00, so now is half-way), 52 % of the 5-hour window (since 09:00).
-const PLAN: &str = r#"{"five_hour": {"utilization": 52, "resets_at": "2026-11-04T14:00:00.000000+00:00"},
-    "seven_day": {"utilization": 37, "resets_at": "2026-11-08T00:00:00+00:00"}}"#;
-
-fn world(w: &World) {
-    let pr = node(
-        202,
-        "ann",
-        "Fix a thing",
-        json!({"additions": 12, "deletions": 0}),
-    );
-    w.s.world(
-        &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n".into()),
-            answer(&["api", "repos/acme/orders"], &[], "{\"n\": \"acme/orders\"}".into()),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(202, pr)]).to_string()),
-        ]})
-        .to_string(),
-    );
-}
-
-/// A Claude Code log with one reply of `output` tokens (5 units each) written twice, as Claude Code writes a reply's
-/// usage on each of its blocks; its time stamp is in the week and the window.
-fn plant_log(w: &World, name: &str, output: u64) {
-    let folder = w.s.home().join(".claude/projects/-work");
-    fs::create_dir_all(&folder).unwrap();
-    let line = json!({"type": "assistant", "timestamp": "2026-11-04T10:00:00.000Z", "requestId": "r1",
-        "message": {"id": "m1", "model": "claude-opus-4", "usage": {"output_tokens": output}}});
-    let file = folder.join(format!("{name}.jsonl"));
-    fs::write(&file, format!("{line}\n{line}\n")).unwrap();
-    let at = SystemTime::UNIX_EPOCH + Duration::from_secs(WRITTEN);
-    fs::File::options()
-        .write(true)
-        .open(file)
-        .unwrap()
-        .set_modified(at)
-        .unwrap();
-}
-
-fn api(server: &Server, path: &str) -> Value {
-    server.api("GET", path, &json!(null)).json()
-}
-
-fn usage_server(w: &World, now: &str, address: &str) -> Server {
-    let notify = w.log("notified");
-    let (args, log) = (w.log("yours-args"), w.log("yours"));
-    let mut env = tag_env(&args, &log).to_vec();
-    env.extend([
-        ("PRW_NOW", now),
-        ("PRW_PLAN_ADDRESS", address),
-        ("PRW_PLAN_TOKEN", "token"),
-        ("PRW_ZONE_OFFSET_MINUTES", "0"),
-        ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
-    ]);
-    Server::start(&w.s, &env)
-}
 
 fn notified(w: &World) -> usize {
     fs::read_to_string(w.log("notified")).map_or(0, |text| text.lines().count())

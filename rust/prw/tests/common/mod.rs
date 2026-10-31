@@ -11,6 +11,7 @@ pub mod server;
 pub mod shape;
 pub mod switchworld;
 pub mod ticketworld;
+pub mod usageworld;
 
 use std::path::PathBuf;
 

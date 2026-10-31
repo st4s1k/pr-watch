@@ -108,6 +108,12 @@ img.boardpic { flex-basis: 100%; max-width: 360px; border: 1px solid var(--line)
 .unums .big { font-size: var(--size-heading); font-weight: 600; color: var(--title); }
 .unums .small { color: var(--muted); font-size: var(--size-small); }
 .unums .small.warn, .unums .big.warn { color: var(--amber); }
+.uchartbox { display: flex; flex-direction: column; gap: var(--space-xs); align-items: flex-start; max-width: 100%; }
+.uchartbox:has(option[value="week"]:checked) .uview[data-view="day"], .uchartbox:has(option[value="day"]:checked) .uview[data-view="week"] { display: none; }
+.uview { display: flex; flex-direction: column; gap: 2px; max-width: 100%; }
+.uchart { display: block; max-width: 100%; height: auto; }
+.uchart text { font-size: var(--size-tiny); }
+.uchartbox .small.out { color: var(--red); }
 .ukinds { width: 100%; border-collapse: collapse; font-size: var(--size-small); }
 .ukinds td { padding: 5px 0; border-top: 1px solid var(--line); }
 .ukinds td.m { color: var(--muted); }

@@ -46,23 +46,30 @@ struct Period {
 
 type Rows = [(String, KindRow)];
 
-/// Units of one average pass of `kind` in the last 7 days; a kind with no pass takes the average of every kind, and 0
-/// when no pass ran.
-pub fn average(rows: &Rows, kind: &str) -> f64 {
-    let own: Vec<&(String, KindRow)> = rows
-        .iter()
-        .filter(|(name, _)| name == share::kind_key(kind))
-        .collect();
-    let chosen: Vec<&(String, KindRow)> = if own.is_empty() {
-        rows.iter().collect()
-    } else {
-        own
-    };
-    let passes: usize = chosen.iter().map(|(_, row)| row.passes).sum();
+/// Units of one average pass among `rows`; 0 when no pass ran.
+fn mean<'a>(rows: impl Iterator<Item = &'a (String, KindRow)>) -> f64 {
+    let (passes, units) = rows.fold((0, 0.0), |(passes, units), (_, row)| {
+        (passes + row.passes, units + row.units)
+    });
     if passes == 0 {
         0.0
     } else {
-        chosen.iter().map(|(_, row)| row.units).sum::<f64>() / passes as f64
+        units / passes as f64
+    }
+}
+
+/// Units of one average pass of any kind in the last 7 days; 0 when none ran.
+pub fn average_all(rows: &Rows) -> f64 {
+    mean(rows.iter())
+}
+
+/// Units of one average pass of `kind` in the last 7 days; a kind with no pass takes the average of every kind.
+pub fn average(rows: &Rows, kind: &str) -> f64 {
+    let key = share::kind_key(kind);
+    if rows.iter().any(|(name, _)| name == key) {
+        mean(rows.iter().filter(|(name, _)| name == key))
+    } else {
+        average_all(rows)
     }
 }
 
@@ -123,7 +130,7 @@ fn budget_hold(
     week: &Period,
     now: i64,
 ) -> Result<Option<Held>, Failure> {
-    let was = store::get(conn, HELD, "week")? == json!(true);
+    let was = week_held(conn)?;
     let (Some(budget), Some(reset), Some(start)) = (limits.week, week.reset, week.start) else {
         store::put(conn, HELD, "week", &json!(false))?;
         return Ok(None);
@@ -240,6 +247,11 @@ fn tell(conn: &mut Connection, state_dir: &Path, held: &Held, now: i64) -> Resul
         notify::send("PR Watch", &words::waits_told(held, now), "");
     }
     Ok(())
+}
+
+/// True while the week budget holds a pass back (the resume row keeps it until the use is under the resume line).
+pub fn week_held(conn: &Connection) -> Result<bool, Failure> {
+    Ok(store::get(conn, HELD, "week")? == json!(true))
 }
 
 /// "Waits: week budget · goes on about Tue 23:30" while a limit holds a pass (the soonest to go on), else "".

@@ -43,6 +43,11 @@ fn units(count: f64) -> String {
     }
 }
 
+/// The weekday of a day counted from 1970-01-01: "Sun" to "Sat".
+pub fn weekday(day: i64) -> &'static str {
+    DAYS[usize::try_from((day + 4).rem_euclid(7)).unwrap_or(0)]
+}
+
 /// A time in local time: "01:20" today, "Mon 07:59" another day.
 pub fn at(secs: i64, now: i64) -> String {
     let (here, today) = (
@@ -54,8 +59,7 @@ pub fn at(secs: i64, now: i64) -> String {
     if here.div_euclid(clock::DAY) == today.div_euclid(clock::DAY) {
         time
     } else {
-        let day = usize::try_from((here.div_euclid(clock::DAY) + 4).rem_euclid(7)).unwrap_or(0);
-        format!("{} {time}", DAYS[day])
+        format!("{} {time}", weekday(here.div_euclid(clock::DAY)))
     }
 }
 

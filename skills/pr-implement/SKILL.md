@@ -137,7 +137,7 @@ something, it should be rare, because most of the cases it asks can be robust go
   thread yet. Run `$CTL question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
   a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `$CTL step <KEY> done` after that
   PR's merge. New ticket: `$CTL ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
-  Why: the maintainer, 2026-10-29, API-5121: 8 comments came after #169 merged and the session asked for a ticket at
+  Why: the maintainer, 2026-10-29, ABC-1: 8 comments came after #169 merged and the session asked for a ticket at
   once.
 - **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
   naming that ticket.

@@ -13,7 +13,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, jira  # noqa: E402
-from tickets import search as tsearch  # noqa: E402
 from myprs import api, ticketchange  # noqa: E402
 from kit import Kit  # noqa: E402
 
@@ -41,7 +40,7 @@ ME = "acc-me"
 
 def searches(one):
     """The search calls a kit's Jira got (not its question who you are)."""
-    return [call for call in one.jira.calls if call[1] == tsearch.SEARCH]
+    return [call for call in one.jira.calls if call[1] == jira.SEARCH]
 
 
 def comment(one, heading=None, by=ME, updated="2026-10-18T09:00:00.000+0000"):
@@ -52,7 +51,7 @@ def comment(one, heading=None, by=ME, updated="2026-10-18T09:00:00.000+0000"):
 
 
 def kit(*issues, **jira_kw):
-    return Kit(jira=fakes.Jira({tsearch.SEARCH: search(*issues), jira.ME: {"accountId": ME}}, **jira_kw))
+    return Kit(jira=fakes.Jira({jira.SEARCH: search(*issues), jira.ME: {"accountId": ME}}, **jira_kw))
 
 
 class Print(unittest.TestCase):
@@ -115,7 +114,7 @@ class Print(unittest.TestCase):
                 raise jira.Failed(400, "HTTP 400")
             return known(body)
 
-        here = Kit(jira=fakes.Jira({tsearch.SEARCH: refuses_a_gone_key, jira.ME: {"accountId": ME}}))
+        here = Kit(jira=fakes.Jira({jira.SEARCH: refuses_a_gone_key, jira.ME: {"accountId": ME}}))
         self.addCleanup(here.close)
         self.assertEqual(sorted(api.ticket_prints(here, SITE, ["API-4700", "API-4816"])), ["API-4816"])
         self.assertEqual(len(searches(here)), 3, "both at once, then each alone")
@@ -123,14 +122,14 @@ class Print(unittest.TestCase):
     def test_a_search_of_more_than_one_page_is_read_to_its_end(self):
         both = [issue("API-1"), issue("API-2")]
         pages = {None: {"issues": both[:1], "nextPageToken": "p2"}, "p2": {"issues": both[1:], "isLast": True}}
-        here = Kit(jira=fakes.Jira({tsearch.SEARCH: lambda body: pages[body.get("nextPageToken")],
+        here = Kit(jira=fakes.Jira({jira.SEARCH: lambda body: pages[body.get("nextPageToken")],
                                     jira.ME: {"accountId": ME}}))
         self.addCleanup(here.close)
         self.assertEqual(sorted(api.ticket_prints(here, SITE, ["API-1", "API-2"])), ["API-1", "API-2"])
 
     def test_no_login_or_jira_down_gives_no_snapshot(self):
         out = kit(issue("API-4816"), signed=None)
-        down = Kit(jira=fakes.Jira({tsearch.SEARCH: jira.Failed(503, "HTTP 503")}))
+        down = Kit(jira=fakes.Jira({jira.SEARCH: jira.Failed(503, "HTTP 503")}))
         for one in (out, down):
             self.addCleanup(one.close)
         self.assertIsNone(api.ticket_snapshot(out, SITE, "API-4816", AT))

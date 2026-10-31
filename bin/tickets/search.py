@@ -20,10 +20,8 @@ FAMILY = "{stories}(parent in ({parents}) AND issuetype in subTaskIssueTypes()) 
 STORIES = "key in ({keys}) OR "                       # FAMILY's stories of your open subtasks
 CHUNK = 100                                            # tickets per FAMILY search: a JQL of bounded length
 SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
-SEARCH = "/rest/api/3/search/jql"
-PAGE = 100                                             # issues per page: Jira's most
+SEARCH, PAGE, PAGES = jira.SEARCH, jira.PAGE, jira.PAGES   # core/jira.py's paged search
 DESCRIPTION = 20000                                    # letters of a description kept
-PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
 BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks", "components", "description")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
 DEPENDS_ON = "depends on"                              # Jira's Depends link, read from the ticket that depends
@@ -40,17 +38,8 @@ def issues(host: Host, site: str, ids: dict, jql: str, more: tuple = ()) -> list
 
 
 def pages(host: Host, site: str, jql: str, wanted: list) -> list:
-    """Every issue of `jql` with the fields `wanted`, page by page, cut at PAGES pages: the one search every reader of
-    Jira's issues goes through (My tickets, the ticket-change check). Raises core/jira.py's Failed."""
-    found, token = [], None
-    for _ in range(PAGES):
-        body = dict({"jql": jql, "fields": wanted, "maxResults": PAGE}, **({"nextPageToken": token} if token else {}))
-        page = host.jira.call(site, SEARCH, body)
-        found += page.get("issues") or []
-        token = page.get("nextPageToken")
-        if page.get("isLast") or not token:
-            break
-    return found
+    """Every issue of `jql` with the fields `wanted` (core/jira.py's pages()). Raises core/jira.py's Failed."""
+    return jira.pages(host.jira, site, jql, wanted)
 
 
 def myself(host: Host, site: str) -> str:

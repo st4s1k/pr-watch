@@ -35,6 +35,7 @@ from fixpush import api as fixpush  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
+from devsession.api import tellwords  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "tell.json"                                     # in the state folder
@@ -69,26 +70,7 @@ STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My
 REPORTED = "{ticket} review of #{pr} reported: {text} (record {id})"   # a private review's report (bin/reporttell.py)
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 NO_LINE = "on no line of the diff"                   # COMMENT's what: a comment in the conversation, a review's text
-TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
-            "asks in this checkout, run the repo's tests and stage what you changed (git add); {ends} Then say what "
-            "you did with each comment, one command each: {command} <c-id> fixed|\"your call\"|\"not changed\" "
-            "\"<why, one line>\" [--reply \"<your reply to the teammate>\"]. fixed: changed and staged; say where it "
-            "is with --folder <your worktree> or --diff <file> (with neither: the folder the command runs in), the "
-            "only place the review reads; your call: only your user can decide it (say why); not changed: say why. A "
-            "--reply shows under the comment on the My PRs card, with Post, until a reply of yours is on GitHub. "
-            "{threads}{post}")
-# a comment that came after the PR merged (API-5121, 2026-10-29): ask your user first, change nothing
-AFTER_MERGE = ("\n{branch} is merged: this comment came after the merge. Inside the ticket: change nothing, ask for no "
-               "ticket and reply in no thread yet; run `$CTL question <KEY>` naming the comments, with the choices "
-               "\"New PR on <KEY>\" and \"New ticket\". Outside the ticket: `$CTL ticket-needed`, no question.")
-# a change the ticket's session handed you (bin/handed/): what to do with it and the command that says it is done
-HANDED = ("A message that \"hands you a change\" comes from the ticket's session through PR Watch, not from the review: "
-          "make the change in this checkout, run the repo's tests and stage it (git add); {ends} Then say it is done, "
-          "one command each: {command} <h-id> \"<what you did, one line>\" [--folder <your worktree> | --diff "
-          "<file>]: the review reads it there, and it shows as done on the My PRs card.")
-# the replies you drafted; True: the PR's Auto-push on, PR Watch posts a fix's right after its own push
-POSTS = {False: "",
-         True: " PR Watch posts the replies you drafted to the comments it fixed once its push is made."}
+
 
 
 def path(config):
@@ -265,11 +247,12 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro="", fix
         return opening(f"{head(repo_name, number, branch)}: " + "; ".join(one["text"] for one in messages), intro)
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
     findings = FINDINGS in about
-    teammate = [TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
-                                threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in about else []
+    teammate = [tellwords.TEAMMATE.format(command=comment_command(repo_name, number), ends=findingwords.ENDS[push],
+                                          threads=fixpush.THREADS, post=tellwords.POSTS[push])] \
+        if thread.COMMENT in about else []
     checks = [CHECK_ANSWER.format(command=command(repo_name, number), ends=findingwords.ENDS[push])] \
         if thread.CHECK in about else []
-    handed = [HANDED.format(command=change_command(repo_name, number), ends=findingwords.ENDS[push])] \
+    handed = [tellwords.HANDED.format(command=change_command(repo_name, number), ends=findingwords.ENDS[push])] \
         if thread.CHANGE in about else []
     ends = ([findingwords.ask(auto, push)] if findings and not alone else []) + teammate + handed \
         + ([ANSWER.format(command=command(repo_name, number))] if findings else []) + checks \
@@ -282,7 +265,8 @@ def comment(found, gone=None):
     """A teammate's comment (bin/teamcomments/ told.untold()) as a message of its thread: (who, text): "<login> on
     GitHub", and its label (c<id>: your session's word names it), where, whether it opens a thread (or is on no line:
     in the conversation, in a review), its URL, then what it says. gone: closedpr.state()'s, a merged PR says so."""
-    after = AFTER_MERGE.format(branch=gone.get("branch") or "The PR") if (gone or {}).get("word") == "merged" else ""
+    merged = (gone or {}).get("word") == "merged"
+    after = tellwords.AFTER_MERGE.format(branch=gone.get("branch") or "The PR") if merged else ""
     return f"{found.get('by') or 'someone'} on GitHub", COMMENT.format(
         label=found.get("label") or "", place=teamcomments.place(found),
         outdated=" (outdated)" if found.get("outdated") else "", url=found.get("url") or "",

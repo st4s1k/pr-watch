@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from chat import api as chat  # noqa: E402
 from core import files, jira  # noqa: E402
 from newticket import adf, draft, jiraplan, needed  # noqa: E402
+from tickets.api import newkeys  # noqa: E402
 
 SOURCE = "New ticket"                                  # the Errors panel's source
 NOT_THERE = (404, {"ok": False, "message": "That draft is not there any more."})
@@ -106,7 +107,7 @@ def _create(host, config, acts, chat_id, anyway, version, after):
         return _answer(409, str(why))
     except jira.Failed as why:
         return _failed(host, config, why, "the new ticket", "")
-    draft.remember(state_dir, key)
+    newkeys.remember(state_dir, key)
     asked = needed.created(state_dir, chat_id, key)
     link = f"{site}/browse/{key}"
     undone = _links(host, site, key, given["links"])

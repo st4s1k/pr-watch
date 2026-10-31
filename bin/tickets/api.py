@@ -440,5 +440,5 @@ def register(host: Host) -> None:
 
 # ---------- the modules moved in whole (core/moved.py): `from tickets.api import ticketauto` ----------
 from core import moved  # noqa: E402
-MODULES = ("ticketauto", "ticketclaim", "ticketflow", "ticketlabels", "ticketprompt", "ticketroot")
+MODULES = ("newkeys", "startlog", "ticketauto", "ticketclaim", "ticketflow", "ticketlabels", "ticketprompt", "ticketroot")
 __getattr__ = moved.reach(__name__, MODULES)

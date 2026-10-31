@@ -21,9 +21,9 @@ import devend  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import prwatch  # noqa: E402
-from cards import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 from sessions import api as sessions  # noqa: E402
-from tickets import read  # noqa: E402
+from tickets.api import read  # noqa: E402
 
 IDLE = timedelta(hours=1)                              # idle this long: nobody is coming back to it
 

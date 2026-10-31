@@ -24,7 +24,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
 from myprs import criteria, decisioncheck  # noqa: E402
-from tickets import search  # noqa: E402
 
 KEY = "ticketChanged"                                  # the record's mark: {"say", "at", "queued"}
 READ = "ticketRead"                                    # the record's print of its ticket: {"at", "keys"}
@@ -97,7 +96,7 @@ def _found(host: Host, site: str, keys: List[str], me: Optional[str], recorded: 
     for start in range(0, len(keys), CHUNK):
         part = keys[start:start + CHUNK]
         try:
-            issues = search.pages(host, site, f"key in ({', '.join(part)})", FIELDS)
+            issues = jira.pages(host.jira, site, f"key in ({', '.join(part)})", FIELDS)
         except jira.Failed as failure:
             if failure.status != GONE:
                 raise

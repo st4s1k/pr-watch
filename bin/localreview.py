@@ -48,10 +48,11 @@ import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-from reviews.localgit import DIFF, git, has, patch_id, tip  # noqa: E402
+from reviews.api import localgit  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
+DIFF, git, has, patch_id, tip = localgit.DIFF, localgit.git, localgit.has, localgit.patch_id, localgit.tip
 SUMMARY_OF = re.compile(r"At [0-9a-f]{7}, before the push: ")   # before_the_push()'s words
 SHOWN = 200_000                                        # characters of the diff printed at most; its patch id takes all
 SENT = "the diff sent with the reply"                  # the record's "folder" of work read from your session's reply

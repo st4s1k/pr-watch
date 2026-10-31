@@ -254,6 +254,7 @@ export function resume(w: ControlWorld, lane = '') {
     setWait(w, idOf(lane), '')
   }
   if (!lane || lane === 'tools') addHeld(w, since)
+  if (lane !== 'tests') endForRestart(w, lane)
   if (lane === 'tests') {
     w.say(`tests: resumed ${whoIs(w)}`)
     w.print('the tests job resumed: it tests the newest release within 2 min')
@@ -266,6 +267,16 @@ export function resume(w: ControlWorld, lane = '') {
   w.print(`${lane ? `${runnerOf(lane)} resumed (it goes` : 'resumed (each runner goes'} on once the health check is ` +
     `green${top}${still.length ? `; still paused on its own: ${still.join(', ')}` : ''})`)
   return 0
+}
+
+// A runner resumed whose restart waits (its mark) ends its old loop, so the restart wait starts it on the new code at
+// once: a paused loop never ends by itself (2026-10-30: a resumed bug runner built on code from 02:30). One still paused stays
+function endForRestart(w: ControlWorld, lane: string) {
+  const paused = holdsOf(w).holds.paused
+  for (const r of RUNNERS) {
+    if (lane && r.id !== idOf(lane)) continue
+    if (w.has(r.name) && w.there(MARK + r.name) && !(r.id in paused)) w.kill(r.name)
+  }
 }
 
 // Every runner but <lane> paused on its own; the ones already so keep their time

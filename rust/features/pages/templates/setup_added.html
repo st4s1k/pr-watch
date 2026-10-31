@@ -1,0 +1,1 @@
+{% if error %}{{ error }}{% else %}<div hx-swap-oob="beforeend:#picks">{% with rows = [row] %}{% include "setup_picks.html" %}{% endwith %}</div>{% endif %}

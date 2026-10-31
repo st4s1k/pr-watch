@@ -1,0 +1,47 @@
+<main class="card" id="screen-before"{% if before.blocked %} hx-get="/setup/before?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-trigger="every 2s" hx-target="#screen"{% endif %}>
+  <h2>Before you start</h2>
+  <p class="lead">{% if before.blocked %}Something blocks PR Watch. The rest of this computer is ready.{% else %}This computer is ready.{% endif %}</p>
+  <div class="rows">
+    {% for row in before.rows %}
+    <div class="crow" data-row="{{ row.key }}">
+      <span class="icon{{ "" if row.optional else " red" }}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">{% if row.optional %}<circle cx="8" cy="8" r="3" fill="currentColor"/>{% else %}<path d="M4 4l8 8M12 4l-8 8"/>{% endif %}</svg></span>
+      <div class="main">
+        <div class="t">{{ row.title }}{% if row.optional %}<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">{{ row.note }}</span></span>{% endif %}</div>
+        <div class="fix">
+          {% if row.signin %}
+            {% if not login or login.done %}<button class="primary" hx-post="/setup/login?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen">Sign in to GitHub</button>{% endif %}
+          {% elif row.installer %}
+            <button{% if not row.optional %} class="primary"{% endif %} hx-post="/setup/fix?t={{ token }}" hx-vals='{"tool": "{{ row.key }}", "host": "{{ before.host }}"}' hx-target="#screen">{{ row.button }}</button>
+          {% else %}
+            <a class="button" href="{{ row.link }}" target="_blank" rel="noopener">{{ row.button }} ↗</a>
+          {% endif %}
+          {% if row.note %}<span class="meta">{{ row.note }}</span>{% endif %}
+        </div>
+        {% if row.signin and login and not login.done %}
+        <div class="logincode">
+          {% if login.code %}
+          <span>Your code</span><span class="code">{{ login.code }}</span>
+          <button type="button" id="copy-code" data-code="{{ login.code }}">Copy code</button>
+          <a href="{{ login.link }}" target="_blank" rel="noopener">Open {{ login.link|replace("https://", "") }}</a>
+          {% endif %}
+          <span class="meta">Waiting for GitHub…</span>
+        </div>
+        {% elif row.signin and login and not login.ok %}<div class="err">{{ login.said|last }}</div>
+        {% endif %}
+        {% if problem and problem.key == row.key %}<div class="err">{{ problem.text }}</div>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if before.ready %}
+  <details class="ready"><summary>{{ before.ready_title }}</summary>
+    <div class="rows">{% for text in before.ready %}
+      <div class="crow"><span class="icon green"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg></span><div class="main"><div class="t">{{ text }}</div></div></div>
+    {% endfor %}</div>
+  </details>
+  {% endif %}
+  <div class="nav">
+    <button class="primary" hx-get="/setup/repos?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen"{% if before.blocked %} disabled{% endif %}>Continue</button>
+    {% if before.blocked %}<span class="navnote">{{ before.stop }}</span>{% endif %}
+  </div>
+</main>

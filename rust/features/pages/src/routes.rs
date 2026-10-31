@@ -1,5 +1,4 @@
 //! The addresses of the htmx pages: Settings' sections with their Advanced folds, and the one vendored script.
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -8,25 +7,18 @@ use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
-use prw_core::{clock, keep, memory, paths, store};
+use prw_core::{clock, memory, paths, store};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
+use crate::look::Pages;
 use crate::sections::{self, Section, SECTIONS};
+use crate::setup::{self, Setup};
 use crate::templates::Templates;
 
 /// The address the live reload's script listens on, outside the token rule while it exists.
 pub const LIVE_STREAM: &str = "/_tower-livereload/event-stream";
 const HTMX: &[u8] = include_bytes!("../static/htmx.min.js");
-
-#[derive(Clone)]
-struct Pages {
-    templates: Arc<Templates>,
-    token: String,
-    state_dir: PathBuf,
-    /// The page's own `dashboard/` folder: its tokens give these pages the same look.
-    look_dir: PathBuf,
-}
 
 /// The routes of the htmx pages, ready to merge into the listener's router.
 pub fn router<S: Clone + Send + Sync + 'static>(
@@ -34,6 +26,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
     token: &str,
     state_dir: PathBuf,
     look_dir: PathBuf,
+    first_run: Setup,
 ) -> Router<S> {
     let live = templates.live();
     let pages = Pages {
@@ -47,7 +40,8 @@ pub fn router<S: Clone + Send + Sync + 'static>(
         .route("/settings/{section}", get(section))
         .route("/settings/{section}/fold", post(fold))
         .route("/vendor/htmx.js", get(htmx))
-        .with_state(pages);
+        .with_state(pages.clone())
+        .merge(setup::routes(pages, first_run));
     match live {
         Some(layer) => router
             .route(LIVE_STREAM, get(|| async { StatusCode::NOT_FOUND }))
@@ -71,36 +65,15 @@ fn is_open(pages: &Pages, section: &Section) -> bool {
         .is_some_and(|value| value == "open")
 }
 
-/// The saved theme, as the page's own look keeps it.
-fn theme(pages: &Pages) -> String {
-    let saved = store::open(&paths::db(&pages.state_dir))
-        .ok()
-        .and_then(|db| keep::serve_get(&db, "ui").ok().flatten())
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    saved
-        .and_then(|ui| ui["theme"].as_str().map(String::from))
-        .filter(|name| {
-            (1..=24).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_lowercase())
-        })
-        .unwrap_or_default()
-}
-
-fn context(pages: &Pages, section: &Section) -> Value {
-    json!({
-        "token": pages.token,
-        "theme": theme(pages),
-        "tokens_css": fs::read_to_string(pages.look_dir.join("ui/tokens.css")).unwrap_or_default(),
-        "sections": SECTIONS.iter().map(|s| json!({"key": s.key, "label": s.label})).collect::<Vec<_>>(),
-        "section": {"key": section.key, "label": section.label, "first": section.first, "advanced": section.advanced},
-        "open": is_open(pages, section),
-    })
-}
-
 fn page(pages: &Pages, template: &str, section: &Section) -> Response {
-    match pages.templates.render(template, &context(pages, section)) {
-        Ok(html) => ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html).into_response(),
-        Err(said) => (StatusCode::INTERNAL_SERVER_ERROR, said).into_response(),
-    }
+    pages.html(
+        template,
+        json!({
+            "sections": SECTIONS.iter().map(|s| json!({"key": s.key, "label": s.label})).collect::<Vec<_>>(),
+            "section": {"key": section.key, "label": section.label, "first": section.first, "advanced": section.advanced},
+            "open": is_open(pages, section),
+        }),
+    )
 }
 
 async fn index(State(pages): State<Pages>) -> Redirect {

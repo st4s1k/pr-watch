@@ -1,0 +1,2 @@
+{% for pick in rows %}<label class="pick"><input type="checkbox" name="repo" value="{{ pick.repo }}"{% if pick.ticked %} checked{% endif %}><span>{{ pick.repo }}</span>{% if pick.private %}<span class="lock">private</span>{% endif %}{% if pick.why %}<span class="why">{{ pick.why }}</span>{% endif %}{% if pick.shown %}<input type="hidden" name="shown" value="{{ pick.repo }}">{% endif %}</label>
+{% endfor %}

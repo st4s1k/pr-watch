@@ -82,6 +82,11 @@ pub fn items(state_dir: &Path) -> Vec<Item> {
         .as_str()
         .filter(|host| !host.is_empty())
         .unwrap_or("github.com");
+    items_for(state_dir, host)
+}
+
+/// The same, with the GitHub sign-in asked on `host` (the first run asks on the host it is given).
+pub fn items_for(state_dir: &Path, host: &str) -> Vec<Item> {
     let mut found = vec![
         tool("git", "git", "", true),
         tool("gh", "GitHub CLI", " (gh)", true),

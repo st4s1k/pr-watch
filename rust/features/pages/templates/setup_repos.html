@@ -1,0 +1,37 @@
+<main class="card" id="screen-repos">
+  <h2>Your repos</h2>
+  <p class="lead">PR Watch watches the PRs of these repos. Ticked: the repos where you opened or reviewed a PR in the last 90 days.</p>
+  <div class="signed" id="signed">{% include "setup_signed.html" %}</div>
+  <form id="first-run" hx-post="/setup/summary?t={{ token }}" hx-trigger="change" hx-target="#navnote">
+    <input type="hidden" name="host" value="{{ host }}">
+    {% if presets %}
+    <div class="teambox">
+      <b>Your team (optional)</b>
+      <span class="hint">Use it ticks the team's repos and fills in its hours and how often it checks.</span>
+      <div class="teampick"><label class="sr" for="team">Your team</label><select id="team" name="team">{% for name in presets %}<option value="{{ name }}"{% if name == preset %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <button type="button" hx-post="/setup/team?t={{ token }}" hx-include="#first-run" hx-target="#picks">Use it</button></div>
+    </div>
+    {% endif %}
+    <div class="picker sugg" id="picks">
+      {% include "setup_picklist.html" %}
+    </div>
+    <div class="searchrow"><label class="sr" for="find">Search all your repos</label><input type="search" id="find" name="q" placeholder="Search all your repos ({{ total }})" aria-label="Search all your repos" autocomplete="off"
+      hx-get="/setup/search?t={{ token }}" hx-trigger="input changed delay:250ms, search" hx-include="#first-run" hx-target="#found"></div>
+    <div class="picker" id="found"></div>
+    <div class="addrow"><label class="sr" for="add">Add a repo</label><input type="text" id="add" name="add" placeholder="owner/name (not in your list)" autocomplete="off">
+      <button type="button" hx-post="/setup/add?t={{ token }}" hx-include="#first-run" hx-target="#addresult">Add</button></div>
+    <div id="addresult" class="err"></div>
+    <div class="opt{% if not claude %} dim{% endif %}">
+      <label class="switch{% if not claude %} dim{% endif %}"><input type="checkbox" name="review"{% if review %} checked{% endif %}{% if not claude %} disabled{% endif %}><span class="track"></span><span class="sr">Automatic review</span></label>
+      <div class="text"><b>Automatic review<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">Claude reviews new PRs and pushes in these repos by itself, with your Claude plan. On teammates' PRs it comments in your name; it never approves.</span></span></b>
+        {% if not claude %}<span class="hint">Off until Claude Code is installed.</span>
+        <button type="button" hx-post="/setup/fix?t={{ token }}" hx-vals='{"tool": "claude", "screen": "repos"}' hx-include="#first-run" hx-target="#screen">Install Claude Code</button>
+        {% if problem %}<span class="err">{{ problem }}</span>{% endif %}{% endif %}
+      </div>
+    </div>
+    <div class="nav">
+      <button class="primary" type="button" hx-post="/setup/start?t={{ token }}" hx-include="#first-run" hx-target="#screen" hx-disabled-elt="this">Start watching</button>
+      <span class="navnote" id="navnote">{% include "setup_summary.html" %}</span>
+    </div>
+  </form>
+</main>

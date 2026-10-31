@@ -431,7 +431,16 @@ pub fn note_del(conn: &mut Connection, kind: &str, key: &str) -> Result<(), Fail
 
 /// The notes of a kind: (key, value), by key.
 pub fn notes(conn: &Connection, kind: &str) -> Result<Vec<(String, String)>, Failure> {
-    let prefix = note_name(kind, "");
+    notes_under(conn, kind, "")
+}
+
+/// The notes of a kind whose key begins with `under`: (key, value), by key.
+pub fn notes_under(
+    conn: &Connection,
+    kind: &str,
+    under: &str,
+) -> Result<Vec<(String, String)>, Failure> {
+    let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, under));
     let mut query = conn
         .prepare("SELECT name, value FROM serve WHERE substr(name, 1, ?1) = ?2 ORDER BY name")
         .map_err(broken)?;
@@ -444,6 +453,17 @@ pub fn notes(conn: &Connection, kind: &str) -> Result<Vec<(String, String)>, Fai
     let found: Vec<(String, String)> = rows.collect::<Result<_, _>>().map_err(broken)?;
     Ok(found
         .into_iter()
-        .map(|(name, value)| (name[prefix.len()..].to_string(), value))
+        .map(|(name, value)| (name[kind_len..].to_string(), value))
         .collect())
+}
+
+/// Delete the notes of a kind whose key begins with `under`.
+pub fn note_del_under(conn: &mut Connection, kind: &str, under: &str) -> Result<(), Failure> {
+    let prefix = note_name(kind, under);
+    conn.execute(
+        "DELETE FROM serve WHERE substr(name, 1, ?1) = ?2",
+        params![i64::try_from(prefix.len()).unwrap_or(0), prefix],
+    )
+    .map(|_| ())
+    .map_err(broken)
 }

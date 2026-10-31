@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::claim;
 use crate::level::{self, Level};
+use crate::runs::{self, Ended, How};
 use crate::{github, lock, pass};
 
 const END: &str = "review-end";
@@ -153,7 +154,10 @@ pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Resu
     let outcome = post_all(ctx, state_dir, repo, number, &end);
     claim::release(ctx.conn, &key, &end.session)?;
     match outcome {
-        Ok(()) => end.state = "ok".into(),
+        Ok(()) => {
+            keep_run(ctx, &key, &end);
+            end.state = "ok".into();
+        }
         Err(line) => {
             log::action(&format!("{key}: the pass did not end: {line}"));
             end.state = "failed".into();
@@ -162,6 +166,26 @@ pub fn finish(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, number: u64) -> Resu
     }
     put(ctx, &key, &end)?;
     crate::view::write(ctx, state_dir)
+}
+
+/// The run the pass was: finished with the comments it posted, or stopped when it was ended early.
+fn keep_run(ctx: &mut Ctx, key: &str, end: &End) {
+    let findings = runs::posted(ctx.conn, key).unwrap_or_default();
+    let how = if end.no_mark {
+        How::Stopped
+    } else {
+        How::Finished { findings }
+    };
+    let _ = runs::end(
+        ctx,
+        key,
+        &Ended {
+            session: &end.session,
+            head: &end.head,
+            private: false,
+            how,
+        },
+    );
 }
 
 /// A posting for `key` is on its way.

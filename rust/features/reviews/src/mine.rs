@@ -15,7 +15,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::findings;
+use crate::{findings, runs};
 
 /// The first words of a private review's prompt, after the skill's.
 pub fn first_words(repo: &str, number: &str) -> String {
@@ -120,8 +120,9 @@ fn file_of(state_dir: &Path, session: &str) -> PathBuf {
 }
 
 /// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads.
-pub fn start(ctx: &Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
+pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
     review_job(ctx, key)?;
+    runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
     let picture = ctx.picture(key)?;
     let rows = items::list(ctx, key)?;
     let mut said = format!(
@@ -186,6 +187,19 @@ pub fn end(
     let open = items::open_findings(ctx, key)?;
     let word = if open > 0 { "findings" } else { "nothing" };
     done::apply(ctx, key, word, &job)?;
+    let how = runs::How::Finished {
+        findings: open as usize,
+    };
+    let _ = runs::end(
+        ctx,
+        key,
+        &runs::Ended {
+            session,
+            head: &head,
+            private: true,
+            how,
+        },
+    );
     Ok(format!(
         "{key}: reviewed at {head}, {open} open finding(s)\n"
     ))

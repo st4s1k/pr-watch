@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### What it did and the run picker, in prw
+
+- **Added** Nothing changes for you yet. The new app `prw` now sends what What it did and its run picker read.
+- **Added** A review keeps its steps and every row its session did. `GET /api/runs` lists the passes of a PR, newest first, and gives one with `&at=`. A pass stopped or let go keeps what it did so far and says it stopped.
+- **Added** A card whose review runs shows its six steps with the count of each. A finished card whose session has closed shows What it did. A stopped one shows no finished line.
+
 ### Approve again and a card's session lines, in prw
 
 - **Added** Nothing changes for you yet. The new app `prw` now sends what Approve again and the session lines of a card of yours read.

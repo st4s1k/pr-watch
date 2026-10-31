@@ -1,0 +1,15 @@
+[
+  "run.title",
+  "run.steps[]",
+  "run.steps[].name",
+  "run.steps[].what",
+  "run.steps[].state",
+  "run.steps[].why",
+  "run.steps[].actions",
+  "run.did[]",
+  "run.startedAt",
+  "run.endedAt",
+  "run.head",
+  "run.outcome",
+  "run.tone"
+]

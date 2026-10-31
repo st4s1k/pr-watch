@@ -563,11 +563,102 @@ fn create_copies_the_siblings_fields_but_none_of_its_planning() {
     assert_eq!(writes.len(), 2, "the issue, then its link");
     let fields = serde_json::from_str::<Value>(&writes[0].body).unwrap()["fields"].clone();
     assert_eq!(fields["summary"], "A new task");
-    assert_eq!(fields["labels"], json!(["backend"]));
+    assert!(
+        fields.get("labels").is_none(),
+        "a label the text does not name is not copied"
+    );
     assert_eq!(fields["customfield_1"], "team-9");
     assert_eq!(fields["parent"], json!({"key": "API-100"}));
     assert!(
         fields.get("customfield_2").is_none() && fields.get("assignee").is_none(),
         "no sprint, no assignee"
     );
+}
+
+/// A create under a story: `parent_assignee` is the story's assignee account, the user being "me-1".
+fn create_under_a_story(
+    parent_assignee: &str,
+    sibling_labels: &[&str],
+    body_text: &str,
+    extra: &[&str],
+) -> (String, Value) {
+    let types = json!({"issueTypes": [{"id": "10", "name": "Task"}]}).to_string();
+    let meta = json!({"fields": [
+        {"fieldId": "labels", "name": "Labels", "schema": {"type": "array", "items": "string"}},
+    ]})
+    .to_string();
+    let like =
+        json!({"fields": {"labels": sibling_labels, "parent": {"key": "API-100"}}}).to_string();
+    let story = json!({"fields": {"assignee": {"accountId": parent_assignee}}}).to_string();
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/issue/createmeta/api/issuetypes", &types),
+        (
+            "GET /rest/api/3/issue/createmeta/api/issuetypes/10?maxResults=200",
+            &meta,
+        ),
+        ("GET /rest/api/3/issue/API-5", &like),
+        ("GET /rest/api/3/issue/API-100?fields=assignee", &story),
+        ("GET /rest/api/3/myself", r#"{"accountId": "me-1"}"#),
+        ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
+    ]);
+    let s = sandbox(&jira);
+    let body = s.home().join("body.md");
+    std::fs::write(&body, format!("# A new task\n\n{body_text}\n")).unwrap();
+    let mut args = vec![
+        "jira",
+        "create",
+        body.to_str().unwrap(),
+        "--project",
+        "api",
+        "--type",
+        "Task",
+        "--like",
+        "API-5",
+    ];
+    args.extend(extra);
+    let made = s.prw(&args);
+    assert_eq!(made.code, 0, "{}", made.err);
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 1);
+    (
+        made.out,
+        serde_json::from_str::<Value>(&writes[0].body).unwrap()["fields"].clone(),
+    )
+}
+
+#[test]
+fn create_under_the_users_story_assigns_the_user_and_says_so() {
+    let (out, fields) = create_under_a_story("me-1", &[], "Pin the version.", &[]);
+    assert_eq!(fields["assignee"], json!({"accountId": "me-1"}));
+    assert!(out.contains("assignee: you"), "{out}");
+}
+
+#[test]
+fn create_under_someone_elses_story_leaves_the_assignee_empty_and_says_so() {
+    let (out, fields) = create_under_a_story("ann-2", &[], "Pin the version.", &[]);
+    assert!(fields.get("assignee").is_none());
+    assert!(
+        out.contains("assignee: nobody (the story is not yours)"),
+        "{out}"
+    );
+}
+
+#[test]
+fn create_keeps_a_sibling_label_only_when_the_text_names_it_and_lists_the_rest() {
+    let (out, fields) = create_under_a_story(
+        "me-1",
+        &["BE", "iCore"],
+        "Pin the version in the BE of team-repo-orders.",
+        &[],
+    );
+    assert_eq!(fields["labels"], json!(["BE"]));
+    assert!(out.contains("labels kept: BE"), "{out}");
+    assert!(out.contains("labels left out: iCore"), "{out}");
+}
+
+#[test]
+fn create_takes_the_labels_the_caller_names_over_the_siblings() {
+    let (_, fields) =
+        create_under_a_story("me-1", &["BE", "iCore"], "Pin it.", &["--labels", "BE"]);
+    assert_eq!(fields["labels"], json!(["BE"]));
 }

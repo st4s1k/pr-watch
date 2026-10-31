@@ -44,13 +44,28 @@ function findRun(log, sha, old) {
   return ''
 }
 
-// Each system's conclusion for run <id>: '' when its job did not finish
-function conclusions(log, id) {
-  const ran = gh(log, 60, 'run', 'view', id, '--repo', COPY, '--json', 'jobs')
-  const answer = Object.fromEntries(SYSTEMS.map((s) => [s, '']))
+// The jobs of run <id> (name, status, conclusion, databaseId); none when gh did not answer
+function jobsOf(call, id) {
+  const ran = call(60, 'run', 'view', id, '--repo', COPY, '--json', 'jobs')
   try {
-    for (const job of JSON.parse(ran.stdout).jobs) if (job.status === 'completed') answer[job.name] = job.conclusion || ''
-  } catch { /* not json: all silent */ }
+    return JSON.parse(ran.stdout).jobs
+  } catch {                                         // not json: gh said why in the log
+    return []
+  }
+}
+
+// What to do once the wait for run <id> is over, through <call>(seconds, ...gh args) → each system's conclusion ('' when
+// its job did not finish). The log of a job that failed is read first, by its job id: it stays readable while another
+// system's job still runs, and a cancelled run keeps none (the maintainer, 2026-10-31: the log of a Linux failure was
+// lost when Windows gave no answer). Then a run that is not done is stopped.
+export function afterRun(call, id) {
+  const jobs = jobsOf(call, id)
+  const answer = Object.fromEntries(SYSTEMS.map((s) => [s, '']))
+  for (const job of jobs) if (job.status === 'completed') answer[job.name] = job.conclusion || ''
+  for (const job of jobs) {
+    if (job.conclusion === 'failure') call(120, 'run', 'view', '--job', String(job.databaseId), '--repo', COPY, '--log-failed')
+  }
+  if (SYSTEMS.some((s) => !answer[s])) call(60, 'run', 'cancel', id, '--repo', COPY)
   return answer
 }
 
@@ -71,10 +86,7 @@ export function runSystems(dir, sha, log) {
     if (!id) return silent
     const left = Math.max(1, WAIT - Math.round((Date.now() - started) / 1000))
     gh(log, left, 'run', 'watch', id, '--repo', COPY, '--exit-status', '--interval', '30')
-    const answer = conclusions(log, id)
-    if (SYSTEMS.some((s) => !answer[s])) gh(log, 60, 'run', 'cancel', id, '--repo', COPY)   // a run not done is stopped
-    if (SYSTEMS.some((s) => answer[s] && answer[s] !== 'success')) gh(log, 120, 'run', 'view', id, '--repo', COPY, '--log-failed')
-    return answer
+    return afterRun((seconds, ...args) => gh(log, seconds, ...args), id)
   } finally {
     const gone = git(dir, 'push', URL, '--delete', branch)
     appendFileSync(log, `$ git push ${URL} --delete ${branch}\n${gone.stdout ?? ''}${gone.stderr ?? ''}`)

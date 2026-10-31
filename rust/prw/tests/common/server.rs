@@ -33,9 +33,17 @@ impl Server {
             .read_line(&mut line)
             .expect("the address line");
         let line = line.trim().to_string();
-        let rest = line
-            .strip_prefix("http://127.0.0.1:")
-            .unwrap_or_else(|| panic!("not the address line: {line:?}"));
+        let Some(rest) = line.strip_prefix("http://127.0.0.1:") else {
+            let _ = child.kill();
+            let said = child
+                .wait_with_output()
+                .map(|out| out.stderr)
+                .unwrap_or_default();
+            panic!(
+                "not the address line: {line:?}; its stderr: {}",
+                String::from_utf8_lossy(&said)
+            );
+        };
         let (port, token) = rest.split_once("/?t=").expect("port and token");
         Server {
             port: port.parse().expect("a port"),

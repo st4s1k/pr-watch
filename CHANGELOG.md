@@ -8,6 +8,19 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Rust tests pass on Linux
+
+- **Changed** Nothing changes for you, only tests and the check's log. The Rust suite now passes on Linux. Five tests
+  failed there in Docker, from their setup and not from the app.
+- **Fixed** The test git remote started on `master` on a machine with no git settings, so a clone had nothing to check
+  out. `git_remote` now starts it on `main`.
+- **Fixed** The first-run test took the system's own `gh` from `/usr/bin` on Linux. It now sees only git beside the
+  sandbox's fake.
+- **Fixed** The session-name test read `ps` output that Linux cuts to 15 letters, and one settings test had no git
+  identity. Both now fit Linux.
+- **Fixed** The cross-system check read a failed job's log after it cancelled a run that Windows had not answered,
+  and the log was gone. It now reads the failed job's log first, by its job number.
+
 ### Check steps show their time rounded
 
 - **Fixed** Each step of the last check shows its time to one decimal, like "3.2 s", not "3.230586708 s".

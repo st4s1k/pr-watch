@@ -4,6 +4,7 @@
 mod common;
 
 use std::fs;
+use std::path::{Path, PathBuf};
 
 use common::ghworld::{answer, node, world_for};
 use common::server::{Reply, Server};
@@ -131,7 +132,8 @@ impl First {
             .unwrap();
         }
         let bin = s.bin().to_string_lossy().into_owned();
-        let path = std::env::join_paths([bin.as_str(), "/usr/bin", "/bin"]).unwrap();
+        let system = only_git(s.root());
+        let path = std::env::join_paths([bin.as_str(), system.to_str().unwrap()]).unwrap();
         let env = vec![
             (
                 "PRW_RELEASE_DIR".into(),
@@ -155,6 +157,22 @@ impl First {
             .collect();
         Server::start(&self.s, &env)
     }
+}
+
+/// A folder holding only git, linked from where the system keeps it: the system's own `gh` (Linux has one in
+/// `/usr/bin`) must not answer for the sandbox's.
+fn only_git(root: &Path) -> PathBuf {
+    let folder = root.join("system");
+    fs::create_dir_all(&folder).unwrap();
+    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join(format!("git{}", std::env::consts::EXE_SUFFIX)))
+        .find(|file| file.is_file())
+        .expect("git is installed");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&git, folder.join("git")).unwrap();
+    #[cfg(not(unix))]
+    fs::copy(&git, folder.join("git.exe")).unwrap();
+    folder
 }
 
 /// The reply as a browser reads it: minijinja writes a slash as `&#x2f;`.

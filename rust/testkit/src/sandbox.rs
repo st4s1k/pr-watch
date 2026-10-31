@@ -265,7 +265,7 @@ fn exe(name: &str) -> String {
 pub fn git_remote(folder: &Path) -> PathBuf {
     let remote = folder.join("remote.git");
     let status = Command::new("git")
-        .args(["init", "--quiet", "--bare"])
+        .args(["init", "--quiet", "--bare", "--initial-branch=main"])
         .arg(&remote)
         .status()
         .expect("git runs");

@@ -3328,6 +3328,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
 
 ## How we build
 
+- **A fold is built whole: several queued items in one item, one build session, even past an L's size (2026-10-31).** Its
+  content lists each part's own text file, unchanged; its needs are the parts' needs; items that needed a part need
+  the fold. Its size stays L (the queue knows S, M, L). Only a single item's XL is split into parts.
+  Why: the maintainer, 2026-10-31: "not parallel, but in the same building session", "content is an array, you can
+  add multiple sources to a queue item", "allow xl".
 - **pr-watch is built from its own session** (opened in this folder), never from a session in a service repo.
 - **The tour follows the page: an item that adds, removes or changes a part changes its stop in the same commit.**
   It runs in chapters, in this order: Main page, My PRs, Panels and menus, Settings, Menu-bar panel

@@ -26,6 +26,7 @@ mod settingspress;
 mod stream;
 mod terminal;
 mod tickets;
+mod updatepress;
 mod usagepress;
 
 use std::io::Write;
@@ -104,6 +105,7 @@ async fn serve(
     tokio::spawn(watcher.run(quit_heard.clone()));
     tokio::spawn(stream::watch_db(db, hub, quit_heard.clone()));
     tokio::spawn(sessions::tick(shared.clone(), quit_heard.clone()));
+    tokio::spawn(updatepress::follow(shared.clone(), quit_heard.clone()));
     tokio::spawn(phone::follow(
         shared.clone(),
         routes::router,

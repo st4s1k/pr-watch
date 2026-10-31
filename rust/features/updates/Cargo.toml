@@ -1,0 +1,17 @@
+[package]
+name = "prw-updates"
+description = "The release check, the update (the app swapped, or a checkout fast-forwarded), the automatic update and What's new"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+prw-errors.workspace = true
+prw-install.workspace = true
+prw-loop.workspace = true
+prw-sessions.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zip.workspace = true

@@ -1,0 +1,28 @@
+//! Updates: the look for a new release (`check`), its install (`apply`: the app swapped between two checks after its
+//! archive's SHA-256 and signature are checked, or a git checkout fast-forwarded to the release's tag), the automatic
+//! update (`auto`, tried by `tick` between checks), What's new and the saved state. A job the release changes (a session
+//! at work) is asked, waited for, finished or stopped (`hold`). Each update is one line in actions.log.
+mod apply;
+mod appswap;
+mod auto;
+mod here;
+mod hold;
+mod lock;
+mod look;
+mod notes;
+mod releases;
+mod saved;
+mod time;
+mod version;
+mod whatsnew;
+
+pub use apply::apply;
+pub use auto::{auto, tick};
+pub use hold::How;
+pub use look::{check, look_now, status};
+pub use whatsnew::answer as whatsnew;
+
+/// True when this copy is the desktop app: after an update the app starts `prw serve` again, so serve ends.
+pub fn swapped_app() -> bool {
+    here::Here::find().is_ok_and(|here| here.app.is_some())
+}

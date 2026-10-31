@@ -4681,6 +4681,30 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "PR Watch's backend is rebuilt in Rust beside the old app and switched in one go", whose evening Then says the old
   JSON state, logs and records stay behind).
 
+- **prw updates itself from a zip of the app, waits for a session at work, and merges the skills with git (2026-10-31).**
+  The release check reads `gh api repos/<owner>/<name>/releases` with gh's login (the repos are private). A release is
+  an update once a `*.zip` of the app and its `<name>.zip.sha256` are attached; the old app's DMG is not read (it needs
+  `hdiutil`, which only the Mac has; a zip unpacks the same everywhere and a test can build one). Update downloads both
+  with `gh release download`, checks the SHA-256, unpacks the zip beside the app, verifies the signature on macOS
+  (`codesign --verify --deep --strict`, by the same team when this app has a Developer ID), compares the VERSION inside,
+  and swaps the two folders between two checks (it waits up to 5 minutes for a running check, else changes nothing);
+  then the skills merge, the old app goes and one line is written in actions.log. A git checkout fast-forwards to the
+  newest wanted tag; local changes or local commits that are not in the tag refuse it. A failed step changes nothing and
+  goes to Errors with what to do. Every release changes the `prw` that sessions call, so a session that starts or works is
+  a job an update waits for: Update asks first (`ask`), the automatic update waits (`wait`, said in `autoWait`), or
+  Update installs while the sessions go on with the new prw (`finish`) or ends them first (`stop`). This replaces "An
+  update waits only when it changes what a running job uses" at the switch (no job files, no kept copy of the old one).
+  The automatic update tries a release once; a try that may pass by itself (a download, a check of the archive) comes
+  again after 30 minutes; `prw serve` takes a turn every minute (the look when `update_check_interval` is due and at its
+  start, then the automatic update between checks); the notification stays quiet outside the working hours. The
+  installed skills merge with `git merge-file` against `skills-base/`: a file you did not touch takes the release's text,
+  one both changed on different lines is merged, and one both changed on the same lines keeps yours active with the
+  release's next to it as `<file>.new`, said once per file and release in Errors. Not ported: the 5-minute quick look
+  with the release list's ETag, the kept copy of the old files for running jobs, and a checkout's edited skill files.
+  Open: the release tooling must attach the zip and its `.sha256` (a tools item at the switch).
+  Why: item rust-first-run-settings-and-install, part 7 ("the app must bring its own next release"; spec "What differs
+  per system": the updater), with the maintainer's "No releases, bigger items" and "One end-to-end test each".
+
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new
   macOS-only code is written. What differs per system (a session's terminal, starting at login, notifications, the

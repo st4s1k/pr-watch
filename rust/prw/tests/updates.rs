@@ -1,0 +1,466 @@
+//! Updates (part 7 of the first run, Settings and install), end to end: `prw` runs as a program in the sandbox with the
+//! fake gh (the release list and the downloads), real git on temp remotes for a checkout, a fake `codesign`, and a
+//! session the fake claude keeps running as the job an update waits for. The app is a folder tree under the sandbox;
+//! its release is a zip of the new tree with its `.sha256`.
+//! App: a newer release is found and offered (a beta is not), a running job and `ask` change nothing, a bad SHA-256
+//! refuses the swap with one line, the good one swaps the app, merges the skills (a clash waits as `.new`, said once in
+//! Errors) and writes one line in actions.log; What's new lists the sections. Auto: it waits for a job, then installs
+//! and says so. Checkout: local changes refuse, else it is fast-forwarded to the newest release tag.
+mod common;
+
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use common::server::Server;
+use common::{World, CONFIG, PRW};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use testkit::Sandbox;
+
+const SKILL: &str = "# pr-fix\nline one\nline two\nline three\nline four\nline five\n";
+const NOTES: &str = "shared line\n";
+const LOG: &str = "# Changelog\n\n## Unreleased\n\n### Not yet\n\n- **Added** later\n\n";
+
+fn changelog(newest: &str) -> String {
+    let new = "## v1.1.0 · 2026-10-30\n\n### A better thing\n\n- **Added** It does more.\n\n";
+    let old = "## v1.0.0 · 2026-10-20\n\n### The first\n\n- **Added** It starts.\n\n\
+        ## v0.9.0 · 2026-10-10\n\n### Before\n\n- **Fixed** An old thing.\n";
+    if newest == "v1.1.0" {
+        format!("{LOG}{new}{old}")
+    } else {
+        format!("{LOG}{old}")
+    }
+}
+
+/// The files of one release of the app: (path under the release folder, text).
+fn release_files(version: &str) -> Vec<(&'static str, String)> {
+    let new = version == "v1.1.0";
+    vec![
+        ("VERSION", version.into()),
+        ("UPSTREAM", "github.com/acme/pr-watch".into()),
+        ("CHANGELOG.md", changelog(version)),
+        ("marker.txt", if new { "new" } else { "old" }.into()),
+        (
+            "skills/pr-fix/SKILL.md",
+            if new {
+                SKILL.replace("line one", "line one of the release")
+            } else {
+                SKILL.into()
+            },
+        ),
+        (
+            "skills/pr-fix/NOTES.md",
+            if new {
+                "shared line of the release\n".into()
+            } else {
+                NOTES.into()
+            },
+        ),
+    ]
+}
+
+const INSIDE: &str = "Contents/Resources/pr-watch";
+
+/// The app of `version` as folders under `apps`.
+fn put_app(apps: &Path, version: &str) -> PathBuf {
+    let app = apps.join("PR Watch.app");
+    for (path, text) in release_files(version) {
+        let file = app.join(INSIDE).join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+    app
+}
+
+/// The release's zip of the new app, and its `.sha256` (the digest `wrong` when asked).
+fn put_archive(folder: &Path, wrong: bool) -> (PathBuf, PathBuf) {
+    fs::create_dir_all(folder).unwrap();
+    let archive = folder.join("PR-Watch-v1.1.0.zip");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+    for (path, text) in release_files("v1.1.0") {
+        zip.start_file(
+            format!("PR Watch.app/{INSIDE}/{path}"),
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        zip.write_all(text.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    let digest: String = Sha256::digest(fs::read(&archive).unwrap())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let digest = if wrong { "0".repeat(64) } else { digest };
+    let sha = folder.join("PR-Watch-v1.1.0.zip.sha256");
+    fs::write(&sha, format!("{digest}  PR-Watch-v1.1.0.zip\n")).unwrap();
+    (archive, sha)
+}
+
+fn asset(name: &str) -> Value {
+    json!({"name": name, "browser_download_url": format!("https://example.test/{name}")})
+}
+
+/// The fake gh's world: the release list (a beta on top) and the downloads of v1.1.0.
+fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
+    let entry = |tag: &str, beta: bool, body: &str| {
+        json!({"tag_name": tag, "draft": false, "prerelease": beta, "published_at": "2026-10-30T10:00:00Z",
+            "body": body, "html_url": format!("https://example.test/{tag}"),
+            "assets": [asset(&format!("PR-Watch-{tag}.zip")), asset(&format!("PR-Watch-{tag}.zip.sha256"))]})
+    };
+    let list = json!([
+        entry("v1.2.0", true, "a beta"),
+        entry(
+            "v1.1.0",
+            false,
+            "### A better thing\n\n- **Added** It does more."
+        ),
+        entry("v1.0.0", false, "### The first")
+    ]);
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": list.to_string()},
+            {"args": ["release", "download", "v1.1.0"], "files": {
+                "PR-Watch-v1.1.0.zip": files.0, "PR-Watch-v1.1.0.zip.sha256": files.1}}
+        ]})
+        .to_string(),
+    );
+}
+
+struct Setup {
+    w: World,
+    app: PathBuf,
+    release: String,
+}
+
+impl Setup {
+    fn new(config: &str) -> Setup {
+        let w = World::new(config);
+        w.s.install("fake-installer", "codesign");
+        let app = put_app(&w.s.root().join("Apps"), "v1.0.0");
+        let release = app.join(INSIDE).to_string_lossy().into_owned();
+        Setup { w, app, release }
+    }
+
+    fn env(&self) -> Vec<(&str, &str)> {
+        vec![("PRW_RELEASE_DIR", self.release.as_str())]
+    }
+
+    fn prw(&self, words: &[&str]) -> testkit::Run {
+        self.w.run(&self.env(), "", words)
+    }
+
+    fn marker(&self) -> String {
+        fs::read_to_string(self.app.join(INSIDE).join("marker.txt")).unwrap()
+    }
+
+    fn actions(&self) -> String {
+        fs::read_to_string(self.w.s.state().join("logs/actions.log")).unwrap_or_default()
+    }
+
+    /// A fix session on a PR: the job an update waits for.
+    fn job(&self) {
+        let folder = self.w.folder("orders-121");
+        let at = folder.to_str().unwrap();
+        self.w.start(
+            "fix121",
+            "fix",
+            &[
+                "--repo", "orders", "--pr", "121", "--ticket", "API-1", "--folder", at,
+            ],
+        );
+    }
+}
+
+#[test]
+fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    let files = put_archive(&s.root().join("assets"), false);
+    gh_world(s, &files);
+
+    // Your copy of a skill, edited; the release changed other lines of one file and the same line of the other.
+    assert_eq!(up.prw(&["install", "--skills"]).code, 0);
+    let copy = s.state().join("skills/pr-fix");
+    fs::write(
+        copy.join("SKILL.md"),
+        SKILL.replace("line five", "line five of mine"),
+    )
+    .unwrap();
+    fs::write(copy.join("NOTES.md"), "shared line of mine\n").unwrap();
+
+    // The newer release is found and offered; the beta above it is not.
+    let looked = up.prw(&["update", "check", "--json"]);
+    assert_eq!(looked.code, 0, "{}", looked.err);
+    let answer = looked.json();
+    assert_eq!(answer["ok"], true, "{answer}");
+    let found = &answer["update"];
+    assert_eq!(found["newVersion"], "v1.1.0", "{found}");
+    assert_eq!(found["version"], "v1.0.0");
+    assert_eq!(found["behind"], 1);
+    assert_eq!(found["changes"][0]["title"], "v1.1.0");
+    assert_eq!(answer["message"], "v1.1.0 is available");
+    assert!(found["checkedAt"].is_string(), "{found}");
+
+    // A running job and `ask`: the answer asks, nothing changes.
+    up.job();
+    let asked = up
+        .prw(&["update", "apply", "--jobs", "ask", "--json"])
+        .json();
+    assert_eq!(asked["ok"], false, "{asked}");
+    assert_eq!(asked["ask"]["release"], "v1.1.0");
+    assert_eq!(asked["ask"]["running"][0], "orders#121 · fix");
+    assert_eq!(up.marker(), "old");
+    assert!(!up.actions().contains("v1.1.0"), "{}", up.actions());
+
+    // A bad SHA-256 refuses the swap with one line; the old app stays and no download is left.
+    gh_world(s, &put_archive(&s.root().join("assets"), true));
+    let bad = up
+        .prw(&["update", "apply", "--jobs", "finish", "--json"])
+        .json();
+    assert_eq!(bad["ok"], false, "{bad}");
+    let said = bad["message"].as_str().unwrap();
+    assert!(said.contains("SHA-256") && !said.contains('\n'), "{said}");
+    assert_eq!(up.marker(), "old");
+    let left: Vec<_> = fs::read_dir(s.state())
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".update-"))
+        .collect();
+    assert!(left.is_empty(), "the download is swept: {left:?}");
+
+    // The good one: swapped, the skills merged, one line in actions.log.
+    gh_world(s, &put_archive(&s.root().join("assets"), false));
+    let done = up
+        .prw(&["update", "apply", "--jobs", "finish", "--json"])
+        .json();
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!(
+        (done["from"].as_str(), done["to"].as_str()),
+        (Some("v1.0.0"), Some("v1.1.0"))
+    );
+    assert_eq!(done["updated"], true);
+    assert_eq!(up.marker(), "new");
+    assert_eq!(
+        fs::read_to_string(up.app.join(INSIDE).join("VERSION")).unwrap(),
+        "v1.1.0"
+    );
+    assert!(
+        !s.root().join("Apps/.PR Watch.old.app").exists(),
+        "the old app is gone"
+    );
+    let updated: Vec<_> = up
+        .actions()
+        .lines()
+        .filter(|line| line.contains("update v1.0.0 -> v1.1.0"))
+        .map(String::from)
+        .collect();
+    assert_eq!(updated.len(), 1, "{}", up.actions());
+    if cfg!(target_os = "macos") {
+        let calls = s.installer_calls();
+        assert!(
+            calls
+                .iter()
+                .any(|call| call.first().is_some_and(|first| first == "--verify")),
+            "the signature is verified: {calls:?}"
+        );
+    }
+    let merged = fs::read_to_string(copy.join("SKILL.md")).unwrap();
+    assert!(
+        merged.contains("line one of the release") && merged.contains("line five of mine"),
+        "{merged}"
+    );
+    assert_eq!(
+        fs::read_to_string(copy.join("NOTES.md")).unwrap(),
+        "shared line of mine\n"
+    );
+    assert_eq!(
+        fs::read_to_string(copy.join("NOTES.md.new")).unwrap(),
+        "shared line of the release\n"
+    );
+    let errors = up.prw(&["errors", "--json"]).json();
+    let skills: Vec<_> = errors["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["source"] == "skills")
+        .collect();
+    assert_eq!(skills.len(), 1, "said once in Errors: {errors}");
+    assert!(
+        skills[0]["message"].as_str().unwrap().contains("NOTES.md"),
+        "{errors}"
+    );
+
+    // Again: nothing to do.
+    let again = up.prw(&["update", "apply", "--json"]).json();
+    assert_eq!(
+        (again["ok"].clone(), again["updated"].clone()),
+        (json!(true), json!(false)),
+        "{again}"
+    );
+
+    // The page's addresses: the check, the status and What's new, from the new release's changelog.
+    let env = [("PRW_RELEASE_DIR", up.release.as_str())];
+    let server = Server::start(s, &env);
+    let checked = server.api("POST", "/api/update/check", &json!({}));
+    assert_eq!(checked.code, 200, "{}", checked.body);
+    assert_eq!(checked.json()["message"], "up to date");
+    assert_eq!(
+        server.page("/api/status").json()["update"]["version"],
+        "v1.1.0"
+    );
+    let titles = |query: &str| -> Vec<String> {
+        let reply = server.page(&format!("/api/whatsnew?{query}")).json();
+        assert_eq!(reply["ok"], true, "{reply}");
+        reply["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["title"].as_str().unwrap().into())
+            .collect()
+    };
+    assert_eq!(titles("since=v0.9.0"), ["v1.1.0", "v1.0.0"]);
+    assert_eq!(titles("at=v1.0.0"), ["v1.0.0"]);
+    assert_eq!(titles("before=v1.0.0"), ["v0.9.0"]);
+    server.stop();
+}
+
+#[test]
+fn the_automatic_update_waits_for_a_job_then_installs_and_says_so() {
+    let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
+    let s = &up.w.s;
+    gh_world(s, &put_archive(&s.root().join("assets"), false));
+    let notices = s.root().join("notices.log");
+    let notices = notices.to_str().unwrap();
+    let env = [
+        ("PRW_RELEASE_DIR", up.release.as_str()),
+        ("PRW_NOTIFY_LOG", notices),
+    ];
+    let auto = || up.w.run(&env, "", &["update", "auto", "--json"]).json();
+
+    assert_eq!(
+        up.w.run(&env, "", &["update", "check", "--json"]).json()["update"]["behind"],
+        1
+    );
+    up.job();
+    let waiting = auto();
+    assert_eq!(waiting["action"], "deferred", "{waiting}");
+    assert_eq!(up.marker(), "old");
+    let status = up.w.run(&env, "", &["update", "status", "--json"]).json();
+    assert_eq!(
+        status["update"]["autoWait"]["release"], "v1.1.0",
+        "{status}"
+    );
+    assert!(
+        up.actions().contains("auto-update of v1.1.0 not now"),
+        "{}",
+        up.actions()
+    );
+
+    // The job ends; the next try installs, once, with one notification.
+    for session in up.w.sessions() {
+        s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
+    }
+    assert!(common::wait(|| up.w.sessions().is_empty()), "the job ended");
+    let installed = auto();
+    assert_eq!(installed["action"], "updated", "{installed}");
+    assert_eq!(up.marker(), "new");
+    assert!(
+        up.actions().contains("auto-update v1.0.0 -> v1.1.0"),
+        "{}",
+        up.actions()
+    );
+    let said = fs::read_to_string(notices).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.contains("v1.1.0"), "{said}");
+    assert_eq!(auto()["action"], "none", "tried once");
+}
+
+fn git(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "A")
+        .env("GIT_AUTHOR_EMAIL", "a@example.test")
+        .env("GIT_COMMITTER_NAME", "A")
+        .env("GIT_COMMITTER_EMAIL", "a@example.test")
+        .output()
+        .expect("git runs");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[test]
+fn a_checkout_refuses_local_changes_and_is_fast_forwarded_to_the_newest_release() {
+    let s = Sandbox::new(PRW);
+    let remote = testkit::git_remote(s.root());
+    let seed = s.root().join("seed");
+    fs::create_dir_all(&seed).unwrap();
+    git(&seed, &["init", "--quiet", "-b", "main"]);
+    git(
+        &seed,
+        &["remote", "add", "origin", remote.to_str().unwrap()],
+    );
+    fs::write(seed.join("CHANGELOG.md"), changelog("v1.0.0")).unwrap();
+    fs::write(seed.join("file.txt"), "one\n").unwrap();
+    git(&seed, &["add", "."]);
+    git(&seed, &["commit", "--quiet", "-m", "first"]);
+    git(&seed, &["tag", "v1.0.0"]);
+    git(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
+    let copy = s.root().join("copy");
+    git(
+        s.root(),
+        &[
+            "clone",
+            "--quiet",
+            remote.to_str().unwrap(),
+            copy.to_str().unwrap(),
+        ],
+    );
+
+    fs::write(seed.join("file.txt"), "two\n").unwrap();
+    fs::write(seed.join("CHANGELOG.md"), changelog("v1.1.0")).unwrap();
+    git(&seed, &["commit", "--quiet", "-am", "second"]);
+    git(&seed, &["tag", "v1.1.0"]);
+    git(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
+    let newest = git(&seed, &["rev-parse", "HEAD"]);
+
+    let place = copy.to_string_lossy().into_owned();
+    let env = [("PRW_RELEASE_DIR", place.as_str())];
+    let prw = |words: &[&str]| s.prw_with(&env, "", words).json();
+
+    let found = prw(&["update", "check", "--json"]);
+    assert_eq!(found["update"]["newVersion"], "v1.1.0", "{found}");
+    assert_eq!(found["update"]["version"], "v1.0.0");
+    assert_eq!(found["update"]["behind"], 1);
+
+    fs::write(copy.join("file.txt"), "mine\n").unwrap();
+    let refused = prw(&["update", "apply", "--json"]);
+    assert_eq!(refused["ok"], false, "{refused}");
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("local changes"),
+        "{refused}"
+    );
+    assert_eq!(fs::read_to_string(copy.join("file.txt")).unwrap(), "mine\n");
+    git(&copy, &["checkout", "--quiet", "--", "."]);
+
+    let done = prw(&["update", "apply", "--json"]);
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!(git(&copy, &["rev-parse", "HEAD"]), newest);
+    assert_eq!(fs::read_to_string(copy.join("file.txt")).unwrap(), "two\n");
+    let actions = fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
+    assert_eq!(
+        actions.matches("update v1.0.0 -> v1.1.0").count(),
+        1,
+        "{actions}"
+    );
+}

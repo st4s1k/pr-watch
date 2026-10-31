@@ -1,0 +1,84 @@
+//! The update's addresses: POST /api/update/check (a look now), POST /api/update (install the newest release; when the
+//! app swapped, this prw serve ends a second after the answer and the app starts the new one on the same port) and GET
+//! /api/whatsnew. The loop that looks on its interval and tries the automatic update runs here too (`follow`).
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use prw_updates::How;
+use serde_json::{json, Value};
+use tokio::sync::watch;
+
+use crate::app::{App, Shared};
+
+/// How often the update's turn comes: the look when it is due, the automatic update between checks.
+const TURN: Duration = Duration::from_secs(60);
+
+pub fn routes() -> Router<App> {
+    Router::new()
+        .route("/api/update/check", post(check))
+        .route("/api/update", post(apply))
+        .route("/api/whatsnew", get(whatsnew))
+}
+
+async fn work(run: impl FnOnce() -> Value + Send + 'static) -> Value {
+    tokio::task::spawn_blocking(run)
+        .await
+        .unwrap_or_else(|why| json!({"ok": false, "message": format!("update failed: {why}")}))
+}
+
+async fn check(State(app): State<App>) -> Response {
+    let dir = app.shared.state_dir.clone();
+    let answer = work(move || prw_updates::look_now(&dir)).await;
+    let code = if answer["ok"] == true {
+        StatusCode::OK
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    };
+    (code, Json(answer)).into_response()
+}
+
+async fn apply(State(app): State<App>, Json(request): Json<Value>) -> Response {
+    let jobs = request["jobs"]
+        .as_str()
+        .and_then(How::parse)
+        .unwrap_or(How::Ask);
+    let dir = app.shared.state_dir.clone();
+    let mut answer = work(move || prw_updates::apply(&dir, "update", jobs)).await;
+    let restarting = answer["updated"] == true && prw_updates::swapped_app();
+    answer["restarting"] = json!(restarting);
+    let code = if answer["ok"] == true {
+        StatusCode::OK
+    } else {
+        StatusCode::CONFLICT
+    };
+    if restarting {
+        let shared = app.shared.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let _ = shared.quit.send(true);
+        });
+    }
+    (code, Json(answer)).into_response()
+}
+
+async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
+    Json(work(move || prw_updates::whatsnew(&ask)).await)
+}
+
+/// The update's turns until Quit.
+pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    loop {
+        let dir = shared.state_dir.clone();
+        let _ = tokio::task::spawn_blocking(move || prw_updates::tick(&dir)).await;
+        tokio::select! {
+            _ = tokio::time::sleep(TURN) => {}
+            _ = stop.changed() => return,
+        }
+    }
+}

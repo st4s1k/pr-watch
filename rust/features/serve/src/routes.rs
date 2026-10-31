@@ -79,6 +79,7 @@ pub fn router(app: App) -> Router {
         .merge(crate::terminal::routes())
         .merge(crate::tickets::routes())
         .merge(crate::instructroutes::routes())
+        .merge(crate::updatepress::routes())
         .merge(crate::usagepress::routes())
         .fallback(not_yet)
         .with_state(app.clone())

@@ -145,6 +145,7 @@ impl Sandbox {
             .env("FAKE_GH_LOG", self.gh_log())
             .env("FAKE_INSTALLER_LOG", self.installer_log())
             .env("PRW_BIN", &self.prw)
+            .env("PRW_UPDATE_TICK", "off")
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");

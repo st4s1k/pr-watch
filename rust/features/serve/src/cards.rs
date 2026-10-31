@@ -47,28 +47,35 @@ fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> Response {
 
 async fn status(State(app): State<App>) -> Response {
     let shared = &app.shared;
-    answered(
-        shared
-            .reader()
-            .map_err(|why| why.to_string())
-            .and_then(|conn| {
-                prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
-                    .map_err(|why| why.line)
-            }),
-    )
+    let read = shared
+        .reader()
+        .map_err(|why| why.to_string())
+        .and_then(|conn| {
+            prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
+                .map_err(|why| why.line)
+        });
+    with_update(&app, read).await
+}
+
+/// The answer with `update`: what the updates know now (prw-updates reads git, so off the async thread).
+async fn with_update(app: &App, read: Result<Value, String>) -> Response {
+    let dir = app.shared.state_dir.clone();
+    let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
+    answered(read.map(|mut answer| {
+        answer["update"] = update.unwrap_or(Value::Null);
+        answer
+    }))
 }
 
 async fn summary(State(app): State<App>) -> Response {
     let shared = &app.shared;
-    answered(
-        shared
-            .reader()
-            .map_err(|why| why.to_string())
-            .and_then(|conn| {
-                prw_cards::summary(&shared.state_dir, &conn, &shared.registry)
-                    .map_err(|why| why.line)
-            }),
-    )
+    let read = shared
+        .reader()
+        .map_err(|why| why.to_string())
+        .and_then(|conn| {
+            prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(|why| why.line)
+        });
+    with_update(&app, read).await
 }
 
 async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {

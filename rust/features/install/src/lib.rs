@@ -7,6 +7,7 @@ mod config;
 pub mod extras;
 pub mod hook;
 pub mod howto;
+pub mod merge;
 mod release;
 mod rules;
 pub mod skills;

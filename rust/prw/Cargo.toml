@@ -31,6 +31,7 @@ prw-serve.workspace = true
 prw-settings.workspace = true
 prw-sessions.workspace = true
 prw-tickets.workspace = true
+prw-updates.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
@@ -40,6 +41,7 @@ rusqlite.workspace = true
 testkit = { path = "../testkit" }
 serde_json.workspace = true
 vt100.workspace = true
+sha2.workspace = true
 zip.workspace = true
 
 [build-dependencies]

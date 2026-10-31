@@ -238,7 +238,7 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
                     // across the whole chart at the pointer's height, in the week's colour
                     {
-                        let y = at.y.max(0.0);
+                        let y = at.y.clamp(0.0, 100.0); // above 100 the line would grow the chart, and the chart the line
                         held.set(Some(y));
                         p.hline(
                             HLine::new("", y)

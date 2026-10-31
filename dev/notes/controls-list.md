@@ -214,20 +214,14 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 ## Missing
 - My PRs › the Push step's line (fixes staged, what waits): fixPush.line {ids, others, needs, text} · prw sends fixPush {on, holding, says} · rust-pr-actions
 - Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
-- header › Check now, interval picker, Power, Notifications, status chip: the page draws them from status.watcher (interval, checking, off, afterHours, notify, steps, pauseNote); without it Power does nothing and Check now throws · prw sends no watcher in /api/status · rust-check-loop
-- header › every press (Check now, Power, interval, any switch): the page puts the answer's status in place of its whole state · prw answers with the watcher's small status (power, mode, running), which breaks the page after the press · rust-check-loop
-- header › Auto review switch and working hours: status.autoReview (enabled, hours, maxLines, maxPerDay, today) · prw sends none · rust-settings
 - PRs, My PRs › Review now, Go first, workers minus and plus: drawn only when status.background.active is set (also atOnce, atOnceMost, runs) · prw sends no background: Review now is hidden on PRs and disabled on My PRs, workers show 1 with no limit · rust-reviews
 - Review queue › Resume and Stop of a paused pass: background phase reviewing with a paused time · prw sends phase paused, so the row leaves the queue · rust-reviews
 - Review queue › Reset to automatic order, Go first, the Queued label: queued.placed, asked, front · prw sends why, place, at, held only; Reset never shows and Review now stays pressable after a press · rust-reviews
 - PRs › Approve, Approve again: drawn when pr.turn is ready (or approvalDropped is set) · prw sends turn me, author or done only · rust-reviews
-- My PRs › Auto-rebase and Private review switches: status.autoRebase.on and status.mineReview.on · prw sends no autoRebase (always off) and reads config key mine_review while the switch writes auto_review.mine.on (always on) · rust-serve
 - My PRs › Switch session, Stop and Start telling (thread-tell): pr.thread.tell (name, session, state) and pr.thread.owners · prw sends tell null and owners [] · rust-pr-actions
 - PRs, My PRs › Reopen terminal, Export, End session of a finished review: pr.past (at, open, session, why) and pr.live · prw sends null and [] · rust-sessions
 - PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw sends session rows without them and ignores at · rust-sessions
 - Sessions › the whole sheet (rows, Open terminal, Stop, End session, Export, End it): {rows, page, pages, live, rogue}, a can per row, and End it sends pid or tmux · prw sends {sessions: [...]} and reads id · rust-sessions
-- Repos › Automatic review of one repo: repos[].autoReview · prw sends none, so every repo shows on · rust-serve
-- header › Errors and Sessions badges, What's new after an update, theme set on another page: status.errors, status.sessions, status.whatsNewSeen, status.ui · prw sends none · rust-serve
 - Review queue › Copy as prompt and Open in my session (`POST /api/usage/mine`) of a held pass: queued.usageWait {limit, until, prompt}, and a session of yours opened on the PR · prw sends held and holds, the page reads usageWait and planUntil, so the hold's words and both buttons are not drawn · rust-reviews
 - Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
 - Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
@@ -240,3 +234,9 @@ Built by the switch item:
 - take-watcher: Run it from here on the banner (header)
 - thread-autopush: a PR's own Auto-push switch (My PRs)
 - check-rerun: Re-run on a failing check's row (My PRs, PRs), with ci.failing as rows {name, required, url, at, run}
+Built by part 2 (`prw/tests/status_header.rs`):
+- header: `status.watcher` (Check now, the interval picker, Power, Notifications, the chip and its steps), `status.health`, and every press answered with the whole status
+- header: `status.autoReview` (the switch, the limits, today's count, the working hours with `afterEvery`)
+- My PRs: `status.autoRebase.on`, and `status.mineReview` read from `auto_review.mine.on`
+- Repos: `repos[].autoReview`
+- header: `status.errors`, `status.sessions`, `status.ui` and `status.whatsNewSeen`

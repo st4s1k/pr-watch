@@ -11,6 +11,7 @@ use prw_core::clock;
 use serde_json::{json, Value};
 
 use crate::app::App;
+use crate::header;
 
 type Ask = Query<HashMap<String, String>>;
 
@@ -46,25 +47,46 @@ fn answered<E: std::fmt::Display>(read: Result<Value, E>) -> Response {
 }
 
 async fn status(State(app): State<App>) -> Response {
-    let shared = &app.shared;
-    let read = shared
-        .reader()
-        .map_err(|why| why.to_string())
-        .and_then(|conn| {
+    answered(state(&app).await)
+}
+
+/// The whole state the page paints: the cards, the header's parts and what the updates know. A press of the page is
+/// answered with it too, which the page puts in place of its own.
+pub async fn state(app: &App) -> Result<Value, String> {
+    let shared = app.shared.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let conn = shared.reader()?;
+        let mut answer =
             prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
-                .map_err(|why| why.line)
-        });
-    with_update(&app, read).await
+                .map_err(|why| why.line)?;
+        header::add(&shared, &conn, &mut answer);
+        Ok::<Value, String>(answer)
+    })
+    .await
+    .map_err(|why| why.to_string())
+    .and_then(|read| read);
+    add_update(app, read).await
+}
+
+/// `answer["status"]`: the whole state after a press, which the page puts in place of its own. When it cannot be
+/// read there is none, and the page keeps what it had.
+pub async fn put_state(app: &App, answer: &mut Value) {
+    match state(app).await {
+        Ok(state) => answer["status"] = state,
+        Err(_) => {
+            answer.as_object_mut().map(|map| map.remove("status"));
+        }
+    }
 }
 
 /// The answer with `update`: what the updates know now (prw-updates reads git, so off the async thread).
-async fn with_update(app: &App, read: Result<Value, String>) -> Response {
+async fn add_update(app: &App, read: Result<Value, String>) -> Result<Value, String> {
     let dir = app.shared.state_dir.clone();
     let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
-    answered(read.map(|mut answer| {
+    read.map(|mut answer| {
         answer["update"] = update.unwrap_or(Value::Null);
         answer
-    }))
+    })
 }
 
 async fn summary(State(app): State<App>) -> Response {
@@ -75,7 +97,7 @@ async fn summary(State(app): State<App>) -> Response {
         .and_then(|conn| {
             prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(|why| why.line)
         });
-    with_update(&app, read).await
+    answered(add_update(&app, read).await)
 }
 
 async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {

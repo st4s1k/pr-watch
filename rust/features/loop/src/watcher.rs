@@ -10,6 +10,7 @@ use prw_core::{clock, daily, keep, log, paths, power, settings, store};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
+use crate::chip::{self, Facts};
 use crate::round::{self, Outcome, PAUSED};
 use crate::schedule::{self, Timing};
 
@@ -188,7 +189,7 @@ impl Watcher {
         self.answer(ok, &said)
     }
 
-    /// `status`, `shutdown`, `power-on` or `reopen`; the answer carries the status after the change.
+    /// `status`, `shutdown`, `power-on` or `reopen`; prw-serve adds the whole state to the answer.
     pub fn act(&self, word: &str) -> Value {
         match word {
             "shutdown" => {
@@ -223,19 +224,21 @@ impl Watcher {
     }
 
     fn answer(&self, ok: bool, message: &str) -> Value {
-        json!({"ok": ok, "message": message, "status": self.status()})
+        json!({"ok": ok, "message": message})
     }
 
+    /// The watcher as the page reads it (`chip::watcher`).
     pub fn status(&self) -> Value {
         let (timing, minutes) = self.timing();
         let mark = self.mark();
-        json!({
-            "power": if self.off.load(Ordering::SeqCst) { "shut down" } else { "on" },
-            "mode": timing.words(minutes),
-            "running": mark.running,
-            "paused": mark.paused.map(|since| json!({"since": clock::stamp(since), "text": PAUSED})),
-            "last": mark.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
-            "checks": *self.ended.borrow(),
-        })
+        let facts = Facts {
+            off: self.off.load(Ordering::SeqCst),
+            asked: self.asked.load(Ordering::SeqCst),
+            checking: mark.running,
+            paused: mark.paused,
+            last: mark.last.clone(),
+            checks: *self.ended.borrow(),
+        };
+        chip::watcher(&self.state_dir, &timing, minutes, clock::now(), &facts)
     }
 }

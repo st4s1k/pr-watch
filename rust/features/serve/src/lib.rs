@@ -9,6 +9,7 @@ mod files;
 mod firstrun;
 mod fixpress;
 mod guard;
+mod header;
 mod installpress;
 mod instructroutes;
 mod logacts;

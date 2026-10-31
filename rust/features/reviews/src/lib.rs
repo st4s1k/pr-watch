@@ -75,6 +75,8 @@ const MOVES: [Move<Pass>; 9] = [
 ];
 
 pub use endpass::{finish, run as end_pass, Ask};
+/// How many passes started today: Automatic review's count against its daily limit.
+pub use limit::today as started_today;
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());

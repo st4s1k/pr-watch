@@ -76,6 +76,17 @@ fn request(
     Ok((status, body.to_string()))
 }
 
+/// The address of `path` on the running prw serve, with its token: where `prw setup` sends your browser.
+pub fn url(state_dir: &Path, path: &str) -> Result<String, wire::Failure> {
+    let serve = running(state_dir)?.ok_or_else(|| {
+        refused("prw serve is not running: open the PR Watch app, or run prw serve")
+    })?;
+    Ok(format!(
+        "http://127.0.0.1:{}{path}?t={}",
+        serve.port, serve.token
+    ))
+}
+
 pub fn run(state_dir: &Path) -> Reply {
     let Some(serve) = running(state_dir)? else {
         return Ok("prw serve is not running\n".into());

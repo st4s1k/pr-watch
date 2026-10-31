@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### prw installs itself: `prw install`, `prw uninstall` and `prw setup`
+
+- **Added** Nothing changes for you yet. `prw install` writes `config.json` from your GitHub sign-in and links the
+  review skills as your copy. A second run changes nothing. `--dry-run` writes nothing.
+- **Added** `prw install --session-list` adds the waiting-PRs hook to `~/.claude/settings.json` after a backup in the
+  state folder's `backups/`. `--ticket-workflow` and `--ticket-board` add the two extras. A skill folder of your own is kept.
+- **Added** `prw install --check` lists what is missing with its fix and changes nothing. `--fix <tool>` runs the
+  system's installer: brew, winget or your distro's.
+- **Added** `prw uninstall [--keep]` ends the sessions and takes out the skill links, the hook and the permission rule. Without
+  `--keep` it also removes your settings and the state folder. `prw setup` opens the setup page.
+
 ### The pages' plumbing for the new first run and Settings
 
 - **Added** Nothing changes for you yet. `prw serve` serves the base of the new Settings at `/settings`. Its 14

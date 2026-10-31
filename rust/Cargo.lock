@@ -1757,6 +1757,7 @@ dependencies = [
  "prw-fix",
  "prw-guard",
  "prw-health",
+ "prw-install",
  "prw-jira",
  "prw-libfile",
  "prw-merge",
@@ -1903,6 +1904,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "prw-install"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-settings",
+ "serde_json",
+]
+
+[[package]]
 name = "prw-jira"
 version = "0.1.0"
 dependencies = [
@@ -2038,6 +2048,7 @@ dependencies = [
  "prw-errors",
  "prw-fix",
  "prw-health",
+ "prw-install",
  "prw-loop",
  "prw-merge",
  "prw-newticket",

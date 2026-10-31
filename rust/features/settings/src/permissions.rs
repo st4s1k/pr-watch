@@ -1,9 +1,8 @@
 //! Claude Code's permission rules for prw's words: the rules a coding agent in auto mode needs to change PR Watch's
 //! switches for you, and "Add them for me": into permissions.allow of ~/.claude/settings.json, after a backup.
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use prw_core::{clock, home};
+use prw_core::{claude, home};
 use serde_json::{json, Value};
 
 /// The rules, each as the line you paste (with its quotes).
@@ -11,10 +10,6 @@ pub fn rules() -> Vec<String> {
     std::env::current_exe()
         .map(|exe| vec![format!("\"Bash({}:*)\"", exe.to_string_lossy())])
         .unwrap_or_default()
-}
-
-fn claude_settings() -> Option<PathBuf> {
-    home::user_dir().map(|dir| dir.join(".claude").join("settings.json"))
 }
 
 fn short(path: &Path) -> String {
@@ -31,17 +26,13 @@ pub fn add(state_dir: &Path) -> Value {
         .iter()
         .map(|rule| rule.trim_matches('"').to_string())
         .collect();
-    let Some(path) = claude_settings() else {
+    let Some(path) = claude::settings_path() else {
         return json!({"ok": false, "status": "failed: no home folder", "message": "Not added: no home folder"});
     };
     let fail = |why: String| json!({"ok": false, "status": format!("failed: {why}"), "path": short(&path), "message": format!("Not added: {why}")});
-    let mut settings: Value = match fs::read_to_string(&path) {
-        Ok(text) => match serde_json::from_str(&text) {
-            Ok(settings) => settings,
-            Err(why) => return fail(format!("{} is not valid JSON ({why})", path.display())),
-        },
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => json!({}),
-        Err(why) => return fail(format!("{} is not valid JSON ({why})", path.display())),
+    let mut settings = match claude::read_settings(&path) {
+        Ok(settings) => settings,
+        Err(why) => return fail(why),
     };
     let shaped = settings.as_object().is_some_and(|map| {
         map.get("permissions").is_none_or(|p| {
@@ -70,32 +61,13 @@ pub fn add(state_dir: &Path) -> Value {
     if added.is_empty() {
         return json!({"ok": true, "status": "present", "added": [], "present": present, "path": short(&path), "backup": null});
     }
-    let backup = if path.exists() {
-        let name = format!(
-            "claude-settings-{}.json",
-            clock::stamp(clock::now()).replace([':', '-'], "")
-        );
-        let copy = state_dir.join("backups").join(name);
-        if let Err(why) = fs::create_dir_all(state_dir.join("backups"))
-            .and_then(|()| fs::copy(&path, &copy).map(|_| ()))
-        {
-            return fail(format!("the backup is not kept: {why}"));
-        }
-        Some(copy)
-    } else {
-        None
-    };
     allow
         .as_array_mut()
         .into_iter()
         .for_each(|list| list.extend(added.iter().map(|rule| json!(rule))));
-    let text = serde_json::to_string_pretty(&settings).unwrap_or_default();
-    let written = path
-        .parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(&path, format!("{text}\n")));
-    if let Err(why) = written {
-        return fail(format!("{} is not written: {why}", path.display()));
-    }
+    let backup = match claude::write_settings(state_dir, &path, &settings) {
+        Ok(backup) => backup,
+        Err(why) => return fail(why),
+    };
     json!({"ok": true, "status": "added", "added": added, "present": present, "path": short(&path), "backup": backup.map(|b| short(&b))})
 }

@@ -20,6 +20,7 @@ pub use apply::apply;
 pub use auto::{auto, tick};
 pub use hold::How;
 pub use look::{check, look_now, status};
+pub use version::newer;
 pub use whatsnew::answer as whatsnew;
 
 /// True when this copy is the desktop app: after an update the app starts `prw serve` again, so serve ends.
@@ -28,7 +29,11 @@ pub fn swapped_app() -> bool {
 }
 
 /// The release this copy is: the app's `VERSION`, or the newest release tag of a checkout; "unknown" when neither.
+/// `PRW_VERSION` fixes it for tests, as `PRW_NOW` fixes the time.
 pub fn running_version() -> String {
+    if let Some(fixed) = std::env::var("PRW_VERSION").ok().filter(|v| !v.is_empty()) {
+        return fixed;
+    }
     here::Here::find()
         .map(|here| here.version(here.git().ok().as_ref()))
         .unwrap_or_else(|_| "unknown".into())

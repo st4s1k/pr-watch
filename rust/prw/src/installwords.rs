@@ -76,6 +76,18 @@ pub fn switch(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
     Ok(bullets(&lines))
 }
 
+/// `prw install --old-files [--dry-run]`: the first update after the switch does this by itself; this does it now.
+pub fn old_files(state_dir: &Path, args: &Args) -> Reply {
+    let dry = args.has("--dry-run");
+    let mut lines = prw_switch::old_files(state_dir, dry).map_err(refused)?;
+    lines.push(if dry {
+        "Dry run: nothing was changed.".into()
+    } else {
+        "Done.".into()
+    });
+    Ok(bullets(&lines))
+}
+
 /// `prw uninstall [--keep] [--dry-run] [--leave-app]`
 pub fn uninstall(state_dir: &Path, args: &Args) -> Reply {
     let ask = Ask {

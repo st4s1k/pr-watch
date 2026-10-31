@@ -87,7 +87,7 @@ function shortName(full, taken) {
   return name;
 }
 
-// ---------- a time field's presets and words: the header's, ui/timefield/'s; config.json keeps seconds ----------
+// ---------- a time field's presets and words: the header's; config.json keeps seconds ----------
 const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';

@@ -1,6 +1,6 @@
 // A dashboard page that never starts says so, in the window. The page tells the app when it has its first data
 // ("page-started", dashboard/startguard.js) or what stopped it ({pageFailed: …}). None 15 s after a load, while the
-// window shows, the app loads it once more from the server's current address (server.py again: it reuses a dashboard
+// window shows, the app loads it once more from the server's current address (prw serve again: it reuses a dashboard
 // only when that one runs the code on disk); if that does not start either, the window says what is wrong, with
 // Reload and Open Errors (the records as text, in the window), and the app leaves one record in Errors.
 import AppKit
@@ -56,7 +56,7 @@ extension AppDelegate {
         return true
     }
 
-    /// The page again, from the address server.py gives now (a dashboard on older code is replaced first).
+    /// The page again, from the address prw serve gives now (a dashboard on older code is replaced first).
     func reloadFromServer() {
         if starting { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.reloadFromServer() }; return }
         pageWatch.reloaded = true

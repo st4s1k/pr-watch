@@ -18,7 +18,7 @@
 // #my-tickets/<KEY> (owns(), from the page's address; My PRs' "My tickets") opens that ticket's card, or its story's, scrolls
 // it to the middle and lights it a moment (ui/cardfocus/); #my-tickets/<KEY>/map opens it and then its "Stages" once, a subtask's too, through the side column.
 const ticketTab = (() => {
-  const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
+  const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3;
   let answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
   // My PRs' groups: the read, when, for which keys; reads in a row without a story; the jump read at once
   let tickets = null, groupsAt = 0, groupsFor = "", reading = false, missed = {}, hurried = "";
@@ -49,7 +49,7 @@ const ticketTab = (() => {
     if (holder) ticketSide.pick(target, target !== holder && target === wanted);
     fresh("card");
     try {
-      myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
+      myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => openSettings("jira"), onAct: press, onFlip: flip,
         onTerm: openTerminal, local: LOCAL_PAGE, opened: holder ? [holder] : [], lit: lit && Date.now() < lit.until ? lit.key : ""});
     // half a card may be in the box: the next draw starts a new one
     } catch (e) { shown = ""; throw e; }

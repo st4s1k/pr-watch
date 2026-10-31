@@ -3,12 +3,9 @@ the folder opens; docs/README.md lists them): the README stays short, and every 
 picture, a heading) lands somewhere that exists, as GitHub shows them. ARCHITECTURE.md says what it is, a plugin
 architecture, by the name of its rule in DECISIONS.md, and every pointer into it lands on one of its headings."""
 import glob
-import json
 import os
 import re
-import shutil
 import subprocess
-import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -63,29 +60,11 @@ def pointers():
                     yield from ((path, heading) for heading in POINTER.findall(read(path)))
 
 
-def settings():
-    """Settings as the page draws it: its sections [(id, name, folder)] (SECTIONS, in the sidebar's order; the folder
-    is the name: "Repos & rules" is repos-and-rules) and its fields {key: section} (FIELDS, a section's rows kept
-    in its component (ui/ticketsettings/, ui/minesettings/, ui/usagetab/; Automation's are the rows of the switch table,
-    bin/settings/switchhelp.py, that ui/automation/ lists by id), and the parts drawn
-    apart: the repos, rules and groups, the phone switch; and the old single model and effort, which no field shows
-    and Save still checks: Model per review reads them as every kind's default)."""
-    text = read("dashboard/index.html")
-    listed = read("dashboard/ui/settingssections/settingssections.js").split("const SECTIONS = [", 1)[1].split("];", 1)[0]
-    fields = text.split("const FIELDS = [", 1)[1].split("];", 1)[0]
-    sections = [(id_, name, re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-"))
-                for id_, name in re.findall(r'^  \["(\w+)", "([^"]+)", "', listed, flags=re.M)]
-    keys = dict(re.findall(r'^  \["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', fields, flags=re.M))
-    assert len(keys) == fields.count('\n  ["'), "a row of FIELDS the pattern does not read"
-    for part in ("ticketsettings", "minesettings", "usagetab"):                        # a section's own rows
-        own = read(f"dashboard/ui/{part}/{part}.js").split("const FIELDS = [", 1)[1].split("];", 1)[0]
-        keys.update(re.findall(r'^ +\["([\w.]+)", "[^"]*", "\w+", ".*", "(\w+)"\],$', own, flags=re.M))
-    shown = re.findall(r'"(\w+)"', read("dashboard/ui/automation/automation.js").split("const IDS = [", 1)[1].split("];", 1)[0])
-    table = dict(re.findall(r'^    Switch\("(\w+)", "([\w.]+)",', read("bin/settings/switchhelp.py"), flags=re.M))
-    keys.update({table[id_]: "automation" for id_ in shown})                           # Automation's rows, by id
-    keys.update({"repos": "repos", "rules": "repos", "groups": "repos", "phone_access": "phone",
-                 "auto_review.model": "reviews", "auto_review.effort": "reviews"})
-    return sections, keys
+def settings_sections():
+    """Settings as the page draws it: its sections [(id, name, folder)] (rust/features/pages/src/sections.rs, in the
+    sidebar's order; the folder is the name: "Repos & rules" is repos-and-rules)."""
+    listed = re.findall(r'\bsection\(\s*"(\w+)",\s*"([^"]+)",', read("rust/features/pages/src/sections.rs"))
+    return [(id_, name, re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")) for id_, name in listed]
 
 
 USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
@@ -102,30 +81,6 @@ def function(text, name):
     return re.split(r"\n(?:async )?function |\nconst ", body, maxsplit=1)[0]
 
 
-def config_rules():
-    """bin/setup.py's RULES (what Save and the page check) and prwatch's defaults, read in a throwaway HOME."""
-    home = tempfile.mkdtemp(prefix="pr-watch-docs-")
-    try:
-        code = ("import json, sys; sys.path.insert(0, 'bin'); import prwatch, setup; "
-                "print(json.dumps({'rules': setup.RULES, 'defaults': prwatch.DEFAULTS, 'auto': prwatch.AUTO_DEFAULTS,"
-                " 'errors': prwatch.ERRORS_DEFAULTS, 'features': prwatch.HOST.settings()}))")
-        done = subprocess.run(["/usr/bin/python3", "-c", code], cwd=REPO, capture_output=True, text=True, timeout=30,
-                              env={"HOME": home, "PATH": "/usr/bin:/bin", "PR_WATCH_CONFIG": os.path.join(home, "none")})
-        assert done.returncode == 0, done.stderr
-        found = json.loads(done.stdout)
-    finally:
-        shutil.rmtree(home, True)
-    defaults = {**found["defaults"], **found["features"], "auto_review": found["auto"], "errors": found["errors"]}
-    return found["rules"], defaults
-
-
-def default_of(defaults, key):
-    value = defaults
-    for part in key.split("."):
-        value = value[part]
-    return value
-
-
 def words(text):
     """The words a reader sees: a picture and a link's address are not read, a link's text is."""
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
@@ -133,6 +88,7 @@ def words(text):
 
 
 HOW_DO_I = "docs/using/how-do-i/README.md"
+PAGES_OF_THE_SERVER = ("setup-extras.png", "skill-how-it-works.png")   # pictures of the setup, a page of the Rust server now
 QUESTIONS = {      # the README's old "To / Do this" table, a heading of the page each
     "Checking": ["Check right now", "Check more or less often", "Check slower at night",
                  "Stop the PR checks for a while", "Turn the watcher off", "Know when main breaks"],
@@ -231,9 +187,8 @@ class Docs(unittest.TestCase):
 
     def test_every_settings_section_has_its_page_and_its_picture(self):
         """docs/configuration/<section>/README.md per section of Settings, in the sidebar's order, nothing else
-        there; each shows settings-<section>.png beside it; the overview and docs/README.md link to each, in order;
-        the picture script takes one per section from the page's own SECTIONS."""
-        sections, _ = settings()
+        there; each shows settings-<section>.png beside it; the overview and docs/README.md link to each, in order."""
+        sections = settings_sections()
         self.assertEqual([id_ for id_, _, _ in sections],
                          ["general", "github", "checking", "automation", "reviews", "usage", "mine", "tickets", "repos", "jira", "updates", "claude",
                           "phone", "advanced"])
@@ -254,9 +209,6 @@ class Docs(unittest.TestCase):
         for text, prefix in ((overview, ""), (listed, "configuration/")):
             at = [text.index(f"]({prefix}{folder}/README.md)") for folder in folders]
             self.assertEqual(at, sorted(at), "in the sidebar's order")
-        script = read("docs/development/make-screenshots.sh")
-        self.assertIn('page.js("SECTIONS.map(([id, name]) => [id, name])")', script)
-        self.assertIn('shot(f"settings-{folder}"', script)
 
     def test_no_shipped_text_names_the_old_jira_and_references_section(self):
         """Settings' "Jira & references" became Jira, its Reference repos moved to Repos & rules: no page, doc, skill
@@ -266,35 +218,6 @@ class Docs(unittest.TestCase):
                and path.endswith((".html", ".js", ".py", ".md", ".sh"))
                and re.search(r"Jira (&|&amp;) references|jira-and-references", read(path))]
         self.assertEqual(old, [])
-
-    def test_every_settings_field_is_on_its_sections_page_once_with_its_default_and_rule(self):
-        """Each field of Settings has one line "Key `<key>`, default `<value>`" in all the section pages, on its own
-        section's page, its default prwatch's (a string bare, an empty one ""), and each key in RULES quotes its rule
-        word for word: change a default or a rule, and its page must say so too."""
-        sections, keys = settings()
-        rules, defaults = config_rules()
-        kinds = {key: rule for key, rule in rules.items() if key.startswith("auto_review.models.")}
-        rules = {key: rule for key, rule in rules.items() if key not in kinds}   # Model per review: one line for all
-        self.assertGreaterEqual(len(keys), 35)
-        self.assertLessEqual(set(rules), set(keys), "every key in RULES is a field")
-        pages = {id_: read(f"docs/configuration/{folder}/README.md") for id_, _, folder in sections}
-        for key, section in keys.items():
-            with self.subTest(key=key):
-                line = re.compile(r"^Key `" + re.escape(key) + r"`, default `([^`]*)`", flags=re.M)
-                self.assertEqual({id_: len(line.findall(text)) for id_, text in pages.items() if line.search(text)},
-                                 {section: 1}, f"{key}: once, on the {section} page")
-                value = default_of(defaults, key)
-                said = line.search(pages[section]).group(1)
-                if key == "state_dir":                   # the checkout's; the page names the app's after it
-                    self.assertEqual(said, "~/.pr-watch")
-                    continue
-                self.assertEqual(said, value if isinstance(value, str) and value else json.dumps(value), key)
-                if key in rules:
-                    self.assertIn(f"Rule: {rules[key]['rule']}.", pages[section].split(f"Key `{key}`", 1)[1]
-                                  .split("\n\n", 1)[0].replace("\n", " "))
-        per_kind = pages["reviews"].split("Key `auto_review.models.<kind>`", 1)[1].split("\n\n", 1)[0].replace("\n", " ")
-        for rule in {rule["rule"] for rule in kinds.values()}:
-            self.assertIn(rule, per_kind, "each kind's rules, on the Reviews page's one line for them")
 
     def test_every_part_of_the_dashboard_has_its_page_and_its_picture(self):
         """docs/using/<part>/README.md per part of the dashboard, nothing else there but the task pages (TASKS);
@@ -363,6 +286,8 @@ class Docs(unittest.TestCase):
         for picture in pictures:
             name = os.path.basename(picture)
             with self.subTest(picture=name):
+                if name in PAGES_OF_THE_SERVER:
+                    continue
                 if name == "themes.png":
                     self.assertIn("docs/using/themes/themes.png", read("docs/development/make-theme-preview.sh"))
                     continue

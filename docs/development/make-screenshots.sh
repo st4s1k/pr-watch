@@ -1,13 +1,12 @@
 #!/bin/bash
-# Takes the docs' pictures of the dashboard, each of its parts, its menu-bar panel and the setup page, in the Spring
+# Takes the docs' pictures of the dashboard, each of its parts and its menu-bar panel, in the Spring
 # Night theme (a dark one), from the test fixtures (tests/fixtures/default: acme/api and acme/web, reviewed by
 # octo-reviewer).
 # bin/release.sh runs it before each release commit, with the version it releases, and make-theme-preview.sh, which
 # cuts docs/using/themes/themes.png from the shots this takes with --themes.
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] [out-dir]
 #                             default: each picture into the folder of the doc that shows it (docs/<doc>/ or
-#                             docs/<doc>/<part>/, where it is already; a new settings-<section>.png in
-#                             docs/configuration/<section>/, a new <part>.png or <part>-<what>.png in
+#                             docs/<doc>/<part>/, where it is already; a new <part>.png or <part>-<what>.png in
 #                             docs/using/<part>/, another new one in docs/using/), and the newest release tag here
 #     dashboard-all.png       1240 wide, as tall as the page (about 1080): All, with Your turn, Reviewing now
 #                                        (its step and what it waits for), Author's turn, Quiet, Repos and Recent
@@ -17,13 +16,8 @@
 #     header-check-steps.png  1240 wide: the same with the status's panel open: the check's four steps
 #     repos.png, recent.png   Repos and Recent alone, as the side column draws them
 #     tour.png                1240x900   the tour at its stop on a card
-#     settings-<section>.png  1240 wide, as tall as the section: each section of ⚙ Settings (SECTIONS on the page,
-#                                        opened with #settings/<id>; <section> is its name: repos-and-rules), with a
-#                                        group and a rule in Repos & rules, into docs/configuration/<section>/;
-#                                        nothing of the page behind the sheet, so they change only with Settings
-#     settings-new-rule.png   1240 wide: Repos & rules with a rule being made, before Save
-#     errors.png              1240x900   Errors with two records (a warning, an error) and the health check; as
-#                                        with Settings, nothing of the page behind it
+#     errors.png              1240x900   Errors with two records (a warning, an error) and the health check;
+#                                        nothing of the page behind it
 #     activity.png            1240x900   the Logs sheet at Activity, nothing of the page behind it
 #     logs.png                1240x900   the Logs sheet at Events, nothing of the page behind it
 #     my-prs.png              My PRs alone: your own api #199 with a private review, two findings open, the thread of
@@ -49,9 +43,6 @@
 #     dashboard-update.png    1240x1000  the update dialog: the next release (a fixture), what changed, Update now
 #     updates-whats-new.png   1240x1000  What's new as it opens after an update: the newest release in CHANGELOG.md
 #     update-jobs.png         the dialog alone: Update asks first while a review runs on what the release changes
-#     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
-#     setup-extras.png        1100 wide  the setup's Extras step: the two new rows, the board's preview under its words
-#     skill-how-it-works.png  1100x760   "How it works" over the page: ticket-workflow's steps, the first one's text
 #     ticketboard-preview.png 700 wide   the ticket board's pane on its fixture (node, plugins/ticketboard/ticketboard/
 #                                        tools/preview.mjs; kept as it is without node); also the Extras row's picture
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
@@ -65,8 +56,8 @@
 # a rounded corner can come out a shade apart).
 # How: a sandbox (tests/sandbox.py: a throwaway HOME, the fake gh and the fake launchctl, so nothing reaches GitHub
 # or launchd) holds this copy's runtime files as the desktop app holds them (its VERSION file is the version shown;
-# its releases are the fake gh's list), with the fixture repos and review state. The setup page comes first, before
-# anything is installed; then the install, one watcher cycle and the dashboard. Headless Chrome (tests/browser.py:
+# its releases are the fake gh's list), with the fixture repos and review state. The install comes first, then one
+# watcher cycle and the dashboard. Headless Chrome (tests/browser.py:
 # its own profile folder in the sandbox, a mock keychain and basic password storage, so macOS never asks for the
 # keychain) opens each page at device scale 1 and waits until it is still: fonts loaded, the page's clock stopped
 # (so the 1 s tick draws the same), no toast. A page not in its theme, or without the version in its header, stops
@@ -98,9 +89,8 @@ if [ -z "$OUT" ]; then                                 # into the docs: taken in
   trap 'rm -rf "$work"' EXIT
   CHROME=$chrome docs/development/make-screenshots.sh --version "$VERSION" "$work"
   for png in "$work"/*.png; do
-    name=${png##*/}; section=${name#settings-}; section=docs/configuration/${section%.png}
+    name=${png##*/}
     home=$(ls docs/*/"$name" docs/*/*/"$name" 2>/dev/null | head -1 || true)   # bin/release.sh puts them by the same rule
-    [ -n "$home" ] || { [[ $name == settings-* ]] && [ -d "$section" ] && home=$section/$name; } || true
     if [ -z "$home" ]; then                            # <part>.png or <part>-<what>.png: the longest part that fits
       for folder in docs/using/*/; do
         part=${folder%/}; part=${part##*/}
@@ -221,7 +211,7 @@ try:
     def shot(name, width, height, ready, theme=THEME, header=True, tall="document.documentElement.scrollHeight",
              clip=None, keep=False):
         """height None: as tall as the page (tall: what measures it), so nothing is cut off. header: the version is in
-        it (the setup page and the panel have none). clip: JS for the part [x, y, width, height] on the page, taken
+        it (the panel has none). clip: JS for the part [x, y, width, height] on the page, taken
         alone. keep: the picture's bytes returned, not written (a sheet of them)."""
         size(width, height or 1000)
         page.wait(ready)
@@ -268,7 +258,7 @@ try:
         run(os.path.join(inside, "bin", "pr-watch-ctl.sh"), *command)
         settle()
 
-    if not themes:                                       # a first setup, before anything is installed: step 2
+    if not themes:                                       # before anything is installed
         page.dark(True)
         node = shutil.which("node") or shutil.which("node", path=os.path.expanduser("~/.nvm/versions/node/current/bin"))
         if node:                                         # the ticket board's pane on its fixture (made-up data): the Extras
@@ -282,22 +272,6 @@ try:
             shutil.copy(os.path.join(out, "ticketboard-preview.png"), os.path.join(inside, "dashboard", "img"))
         else:
             print("no node: ticketboard-preview.png is not taken again")
-        proc, base, token = box.start_server(env=env, repo=inside, cards=False)   # no config yet: no check could run
-        page.open(f"{base}/setup?t={token}&theme={THEME}")
-        page.wait("typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
-        page.click('#stepper [data-step="1"]')
-        page.wait("document.querySelectorAll('[data-pick]').length")
-        for repo in ("acme/api", "acme/web"):
-            page.click(f'[data-pick="{repo}"]')
-        shot("setup-wizard", 1100, 760, "document.querySelectorAll('#step .chosen .pill.green').length === 2"
-                                        " && !!document.querySelector('#step .help .ok')", header=False)
-        page.click('#stepper [data-step="3"]')           # Extras: the two new rows and the board's preview
-        page.wait("!!document.getElementById('oTicketBoard')")
-        shot("setup-extras", 1100, None, "!!document.getElementById('oTicketBoard')"
-                                         + (" && !!document.querySelector('#boardPreview:not([hidden])')" if node else ""), header=False)
-        page.click('[data-how="ticket-workflow"]')       # How it works, over the page
-        shot("skill-how-it-works", 1100, 760, "!!document.querySelector('#skhRead h3')", header=False)
-        box.stop(proc)
 
     # installed from the app, the fixture state, one watcher cycle: the chip says OK, Recent has its lines
     with open(box.config) as source:
@@ -348,36 +322,6 @@ try:
         page.wait("typeof tourReady === 'function' && tourReady()")
         page.js("startTour('main'); tourAt = tourSteps.findIndex(s => s.title === 'A PR.'); showTourStep(); 0")   # its stop at a card
         shot("tour", 1240, 900, "document.getElementById('tourTitle').textContent === 'A PR.'")
-
-        # each section of Settings, as tall as it is; Repos & rules with a group and a rule (no fixture PR is theirs)
-        config["groups"] = {"design": ["pixel-dana", "pixel-lee"]}
-        config["rules"] = [{"group": "design", "review_level": "comments"}]
-        with open(os.path.join(support, "config.json"), "w") as file:
-            json.dump(config, file, indent=2)
-        whole = ("(() => { const sheet = document.querySelector('#settings .sheet'), main = document.getElementById('cfgMain');"
-                 " document.activeElement.blur();"
-                 " [...document.body.children].forEach(el => { if (el.id !== 'settings') el.style.visibility = 'hidden'; });"
-                 " sheet.style.height = '';"
-                 " sheet.style.height = (sheet.offsetHeight + main.scrollHeight - main.clientHeight) + 'px';"
-                 " return sheet.offsetHeight + 80; })()")      # the sheet grown to hold the whole section, no focus ring,
-        # nothing of the page behind it (so they change only with Settings); a new #settings/<id> only changes the hash
-        opened = ("document.getElementById('settings').classList.contains('open')"
-                  " && document.getElementById('sec_%s').classList.contains('on')"
-                  " && !!document.getElementById('teamBox') && !document.getElementById('cfgActions').classList.contains('pinned')"
-                  " && !!phoneNow")                      # the phone's state read: no "Looking at the network…"
-        for section, name in page.js("SECTIONS.map(([id, name]) => [id, name])"):
-            folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
-            page.open(f"{url}&theme={THEME}#settings/{section}")
-            shot(f"settings-{folder}", 1240, None, opened % section, header=False, tall=whole)
-        page.open(f"{url}&theme={THEME}#settings/repos")
-        page.wait(opened % "repos")
-        page.click("#addRule")
-        page.js("(() => { const line = document.querySelector('#ruleRows .rr-new .ruleline:last-child'),"
-                " set = (q, value) => { const el = line.querySelector(`[data-q=\"${q}\"]`); el.value = value;"
-                " el.dispatchEvent(new Event('change', {bubbles: true})); el.dispatchEvent(new Event('input', {bubbles: true})); };"
-                " set('repo', 'web'); set('who', 'pixel-lee'); set('review_level', 'none'); return true; })()")
-        shot("settings-new-rule", 1240, None, "document.getElementById('cfgActions').classList.contains('pinned')",
-             header=False, tall=whole)
 
         # the next release is out: the update dialog, as its link opens it
         releases((NEXT, NOTES), (version, ""))

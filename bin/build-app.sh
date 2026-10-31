@@ -1,18 +1,22 @@
 #!/bin/bash
 # Builds the desktop app (app/*.swift, compiled with swiftc; no Xcode project) and, for a release, its DMG.
 #   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
-#       the app of a release: <out>/PR Watch.app (out: dist/ by default) with this copy's runtime files (bin,
-#       dashboard, launchd, skills, ...) in Contents/Resources/pr-watch, its version in the VERSION file there and the
-#       repo it takes updates from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
+#       the app of a release: <out>/PR Watch.app (out: dist/ by default) with prw and the session host (bin/prw and
+#       bin/pr-watch-session) and the files prw reads (dashboard, skills-prw, presets, ...; no Python and no shell
+#       script) in Contents/Resources/pr-watch, its version in the VERSION file there and the repo it takes updates
+#       from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
 #       Applications link: drag one onto the other), checked to open (hdiutil verify; a broken one stops the build)
 #       and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the SHA-256. The version is this copy's by default
 #       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon. Its bin/prw (PR Watch's commands, rust/prw) is built
 #       by cargo for each CPU and signed in the app; <out>/prw-vX.Y.Z and prw-vX.Y.Z.sha256 are that same file, for
-#       the checkouts that have no cargo (bin/updates/prwbinary.py). No cargo: the build stops (install Rust from https://rustup.rs).
+#       bin/release.sh to attach. No cargo: the build stops (install Rust from https://rustup.rs).
 #   bin/build-app.sh --link <path>.app
-#       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
-#       checkout's own files with its config (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG, no
-#       bin/prw of its own (the checkout's: install.sh); the old app is swapped out only once the new one is built.
+#       the app of this git checkout (bin/reapply.py rebuilds it): it runs the checkout's own files with its config
+#       (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG. The checkout's prw and session host
+#       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs `prw install --switch`
+#       once, as every prw serve does. The old app is swapped out only once the new one is built.
+#   bin/build-app.sh --list
+#       the files a release app carries from this copy, one a line, and nothing is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
 # hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
 # Notarizing, only when signed: PR_WATCH_NOTARY_PROFILE (a `notarytool store-credentials` profile), or
@@ -20,9 +24,8 @@
 # PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. SWIFTC replaces swiftc, CARGO cargo.
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
-PY=/usr/bin/python3
 NAME="PR Watch"
-VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""
+VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""; LIST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
@@ -30,6 +33,7 @@ while [ $# -gt 0 ]; do
     --arch) ARCHS=${2:?--arch needs arm64, x86_64 or both}; shift ;;
     --no-dmg) DMG=0 ;;
     --link) LINK=${2:?--link needs the path of the app}; shift ;;
+    --list) LIST=1 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     *) echo "unknown option $1 (see bin/build-app.sh --help)"; exit 2 ;;
   esac
@@ -39,9 +43,40 @@ SWIFTC=${SWIFTC:-swiftc}
 IDENTITY=${PR_WATCH_SIGN_IDENTITY:-}
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
+
+# What a release app carries from this copy (tracked or new, as they are here; never config.json or state): the files
+# prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin.
+release_files() {
+  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw presets .claude-plugin \
+      plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md) |
+    while IFS= read -r -d '' file; do
+      case "/$file" in */tests/*|*.py|*.sh) continue ;; esac
+      [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"
+    done
+}
+if [ $LIST = 1 ]; then release_files | tr '\0' '\n'; exit 0; fi
+
+# prw and the session host for each CPU in $1 (a list), as one file each in $2: cargo, then lipo for both
+build_prw() {
+  local archs=$1 into=$2 cargo triple name program
+  cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
+  [ -x "$cargo" ] || fail "no cargo: install Rust from https://rustup.rs"
+  for name in prw pr-watch-session; do
+    local built=()
+    for arch in $archs; do
+      case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
+      CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
+        --manifest-path "$REPO_DIR/rust/Cargo.toml" \
+        || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
+      built+=("$REPO_DIR/rust/target/$triple/release/$name")
+    done
+    if [ ${#built[@]} = 1 ]; then cp "${built[0]}" "$into/$name"; else lipo -create -output "$into/$name" "${built[@]}"; fi
+  done
+}
 command -v "$SWIFTC" > /dev/null || fail "no swiftc: install Apple's Command Line Tools (xcode-select --install)"
-[ -n "$VERSION" ] || VERSION=$("$PY" -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from updates import api; print(api.version()[0])' \
-  "$REPO_DIR/bin" 2>/dev/null) || VERSION=v0.0.0
+# this copy's version: the newest release tag, "+N" for N commits after it (v1.2.0+3), or the commit with no tag yet
+[ -n "$VERSION" ] || VERSION=$(git -C "$REPO_DIR" describe --tags --match 'v[0-9]*' --always 2>/dev/null |
+  sed -E 's/-([0-9]+)-g[0-9a-f]+$/+\1/') || VERSION=v0.0.0
 SHORT=$(sed -E 's/^v//; s/\+.*$//' <<<"$VERSION")
 [[ "$SHORT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || SHORT=0.0.0          # a commit: no release number yet
 
@@ -66,26 +101,16 @@ for pid in "${pids[@]}"; do wait "$pid" || fail "swiftc failed (the lines above)
 if [ ${#binaries[@]} = 1 ]; then cp "${binaries[0]}" "$APP/Contents/MacOS/PR Watch"
 else lipo -create -output "$APP/Contents/MacOS/PR Watch" "${binaries[@]}"; fi
 
-# 1b. bin/prw for a release: one cargo build per CPU, then one file for both (an app has no Rust to build it with)
-if [ -z "$LINK" ]; then
-  CARGO=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
-  [ -x "$CARGO" ] || fail "no cargo: install Rust from https://rustup.rs"
-  prws=()
-  for arch in $ARCHS; do
-    case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-    CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$CARGO" build --release --locked -p prw --target "$triple" --manifest-path "$REPO_DIR/rust/Cargo.toml" \
-      || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
-    prws+=("$REPO_DIR/rust/target/$triple/release/prw")
-  done
-  if [ ${#prws[@]} = 1 ]; then cp "${prws[0]}" "$WORK/prw"; else lipo -create -output "$WORK/prw" "${prws[@]}"; fi
-fi
+# 1b. prw and the session host: one cargo build per CPU, then one file for both. A release carries them in the app (an
+# app has no Rust to build them with); a checkout's app runs the ones in the checkout's bin/ (this Mac's CPU).
+build_prw "$ARCHS" "$WORK"
 
 # 2. Info.plist; the app of a checkout names the checkout and its config
 sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
   "$REPO_DIR/app/Info.plist.template" > "$APP/Contents/Info.plist"
 if [ -n "$LINK" ]; then
   plutil -insert PRWatchHome -string "$REPO_DIR" "$APP/Contents/Info.plist"
-  CONFIG=$("$PY" -B "$REPO_DIR/bin/prwatch.py" config-path)
+  CONFIG=${PR_WATCH_CONFIG:-$HOME/.pr-watch/config.json}
   if [ "$CONFIG" != "$HOME/.pr-watch/config.json" ]; then   # only another one: the app finds ~/.pr-watch by itself
     plutil -insert PRWatchConfig -string "$CONFIG" "$APP/Contents/Info.plist"
   fi
@@ -101,36 +126,35 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$WORK/AppIcon.iconset"
 
-# 4. A release carries a copy of the runtime files (tracked or new, as they are here; never config.json or state)
+# 4. A release carries a copy of the files prw reads (release_files), prw and the session host
 if [ -z "$LINK" ]; then
   RES="$APP/Contents/Resources/pr-watch"
-  mkdir -p "$RES"
-  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- bin dashboard launchd skills presets .claude-plugin \
-      plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
-    while IFS= read -r -d '' file; do
-      case "/$file" in */tests/*) continue ;; esac     # a plugin's own tests stay in the repo, as tests/ does
-      [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"
-    done |
-    tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
+  mkdir -p "$RES/bin"
+  release_files | tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
   install -m 755 "$WORK/prw" "$RES/bin/prw"
+  install -m 755 "$WORK/pr-watch-session" "$RES/bin/pr-watch-session"
   echo "$VERSION" > "$RES/VERSION"
-  # What it ships in skills/: an update keeps the files a person changed there before it swaps the app (update.py)
-  (cd "$RES" && find skills ! -type d ! -name .DS_Store -print0 | xargs -0 shasum -a 256) > "$RES/skills.sha256"
   UPSTREAM=${PR_WATCH_UPSTREAM:-}
-  if [ -z "$UPSTREAM" ]; then
-    origin=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null) || origin=""
-    UPSTREAM=$("$PY" -B "$REPO_DIR/bin/update.py" place "$origin") || UPSTREAM=""
+  if [ -z "$UPSTREAM" ]; then          # host/owner/repo of the origin remote: git@host:owner/repo(.git) or https://host/owner/repo(.git)
+    UPSTREAM=$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null |
+      sed -E 's#^(ssh://)?(git@)?([^/:]+)[:/]([^/]+)/([^/]+)$#\3/\4/\5#; s#^https?://([^/]+)/([^/]+)/([^/]+)$#\1/\2/\3#; s#\.git$##') || UPSTREAM=""
+    [[ "$UPSTREAM" =~ ^[^/]+/[^/]+/[^/]+$ ]] || UPSTREAM=""
   fi
   if [ -n "$UPSTREAM" ]; then echo "$UPSTREAM" > "$RES/UPSTREAM"
   else say "no GitHub origin remote: this app cannot look for updates (set PR_WATCH_UPSTREAM=host/owner/repo)"; fi
+else                                                   # a checkout: prw and the host in its own bin/, where the app looks
+  install -m 755 "$WORK/prw" "$REPO_DIR/bin/prw"
+  install -m 755 "$WORK/pr-watch-session" "$REPO_DIR/bin/pr-watch-session"
 fi
 
-# 5. Signed: Developer ID with the hardened runtime, or ad hoc; bin/prw first, then the app that seals it
+# 5. Signed: Developer ID with the hardened runtime, or ad hoc; prw and the host first, then the app that seals them
+if [ -n "$LINK" ]; then bins=("$REPO_DIR/bin/prw" "$REPO_DIR/bin/pr-watch-session")
+else bins=("$APP/Contents/Resources/pr-watch/bin/prw" "$APP/Contents/Resources/pr-watch/bin/pr-watch-session"); fi
 if [ -n "$IDENTITY" ]; then
-  [ -z "$LINK" ] && codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP/Contents/Resources/pr-watch/bin/prw"
+  codesign --force --options runtime --timestamp --sign "$IDENTITY" "${bins[@]}"
   codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
 else
-  [ -z "$LINK" ] && codesign --force --sign - "$APP/Contents/Resources/pr-watch/bin/prw"
+  codesign --force --sign - "${bins[@]}"
   codesign --force --sign - "$APP"
 fi
 codesign --verify --strict "$APP"

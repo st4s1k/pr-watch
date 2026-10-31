@@ -1,4 +1,4 @@
-// What the menu bar shows, as the dashboard's server says it (GET /api/summary, dashboard/server.py): the icon's
+// What the menu bar shows, as the dashboard's server says it (GET /api/summary of prw serve): the icon's
 // count (your turn, and what needs your call on My PRs), its badges and tooltip, and the PR menu's check interval.
 
 /// The server's answer; a field an older server leaves out is optional.

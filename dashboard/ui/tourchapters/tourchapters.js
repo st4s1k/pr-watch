@@ -2,9 +2,8 @@
 // The maintainer (2026-10-09): "it jumps around", "those are explanation tooltips not manuals", then "go, queue them"
 // to five chapters. A stop lights `at` (or `or` when none of `at` shows) and says a title of up to 4 words and one line
 // of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
-// the right of it; a stop in a panel or a menu the tour opened counts in that one. settings: a Settings stop, opened at
-// that section (phone: shown on a phone only; the chapter: ui/toursettings/); panel: in a panel or a menu, opened at
-// it (ui/tourpanel/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
+// the right of it; a stop in a panel or a menu the tour opened counts in that one. panel: in a panel or a menu, opened at
+// it (ui/tourpanel/); the Settings chapter is the gear's two stops (ui/toursettings/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
 // its `in`; tile: the menu-bar panel's tile it picks while it shows (ui/tourtile/). A chapter's tab: the page's tab it
 // walks, opened while it shows (ui/tourtab/); where "panel": walked in the menu-bar panel only (ui/tourplace/). The page walks them
 // (index.html: startTour, tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar, ticketNeeded, ticketGroups,
@@ -297,7 +296,7 @@ const TOUR = (() => {
       {panel: "errors", at: "#errList > .eitem", title: "One error.", text: "Once each, with how often and what to do. Acknowledge says you saw it.", example: error},
       {panel: "did", at: "#didRun", title: "Earlier runs.", text: "Pick a run to see its steps. Amber ones found something."},
     ]},
-    tourSettingsChapter,                                // ⚙, then every setting in the order shown (ui/toursettings/)
+    tourSettingsChapter,                                // the gear: Settings is a page of its own (ui/toursettings/)
     tourMenuBarChapter,                                 // the menu-bar panel, in the desktop app only (ui/tourmenubar/)
   ];
 })();

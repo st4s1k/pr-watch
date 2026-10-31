@@ -8,7 +8,6 @@ use crate::files::*;
 
 const SWITCH_HELP: &str = include_str!("../data/switch_help.json");
 const RULE_SWITCH_WORDS: &str = include_str!("../data/rule_switch_words.json");
-const RULE_PAGE: &str = include_str!("../data/rule_page.json");
 
 /// A slot of the page and the text that fills it.
 type Slot<'a> = (&'static str, Box<dyn Fn() -> String + 'a>);
@@ -142,10 +141,10 @@ fn escape(text: &str) -> String {
         .replace('\'', "&#x27;")
 }
 
-/// The page `name` (index.html, setup.html, gallery.html) as served. `ui`: the saved look as JSON.
+/// The page `name` (index.html, gallery.html) as served. `ui`: the saved look as JSON.
 pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
     let with = |names: &[&str], more: &[&str]| joined(dir, &[more, names].concat());
-    let slots: [Slot; 10] = [
+    let slots: [Slot; 8] = [
         (
             "/*{{TOKENS_CSS}}*/",
             Box::new(|| format!("{}\n{}", read(dir, "ui/tokens.css"), read(dir, BUTTON_CSS))),
@@ -158,11 +157,6 @@ pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
         ("/*{{COMMON_JS}}*/", Box::new(|| joined(dir, COMMON_JS))),
         ("/*{{UI_CSS}}*/", Box::new(|| joined(dir, UI_CSS))),
         ("/*{{UI_JS}}*/", Box::new(|| with(UI_JS, VENDORED))),
-        (
-            "/*{{SETUP_UI_CSS}}*/",
-            Box::new(|| joined(dir, SETUP_UI_CSS)),
-        ),
-        ("/*{{SETUP_UI_JS}}*/", Box::new(|| joined(dir, SETUP_UI_JS))),
         (
             "/*{{LATER_CSS}}*/",
             Box::new(|| joined(dir, &all_later(".css"))),
@@ -181,6 +175,5 @@ pub fn page(dir: &Path, name: &str, ui: &str, title: &str) -> String {
     html.replace("/*{{UI}}*/null", ui)
         .replace("/*{{SWITCH_HELP}}*/{}", SWITCH_HELP)
         .replace("/*{{RULE_SWITCH_WORDS}}*/{}", RULE_SWITCH_WORDS)
-        .replace("/*{{RULE_PAGE}}*/{}", RULE_PAGE)
         .replace("{{TITLE}}", &escape(title))
 }

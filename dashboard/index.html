@@ -159,168 +159,6 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .sheet { background: var(--panel); border-radius: var(--radius-l); width: 100%; max-width: 760px; padding: 20px var(--pad); }   /* flat: look A */
 .sheet h2 { margin: 0 0 4px; font-size: var(--size-sheet); }
 .sheet .path { color: var(--muted); font-size: var(--size-small); margin-bottom: 14px; word-break: break-all; }
-.field { display: grid; grid-template-columns: 180px 1fr; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--hair); }
-.field .name { font-weight: 600; padding-top: 6px; }
-.field .help { grid-column: 2; color: var(--muted); font-size: var(--size-small); }
-.field .help.dflt[hidden] { display: none; }
-.field.dim > :not(.err) { opacity: .5; }                /* the working hours' times while the switch is off: kept, not in force */
-.field .err, .repo-row .err { grid-column: 2; color: var(--red); font-size: var(--size-small); font-weight: 600; }
-.field .refs { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 4px;
-  font-size: var(--size-small); color: var(--muted); overflow-wrap: anywhere; }   /* a long path in git's message wraps */
-.field .refs b { color: var(--text); font-weight: 600; }
-.field .refs .bad { color: var(--red); font-weight: 600; }
-.field .refs button { margin-top: 4px; padding: 4px 12px; }
-@media (max-width: 620px) { .field { grid-template-columns: 1fr; } .field .help, .field .err, .field .refs { grid-column: 1; } }
-.field input[type=text], .field input[type=number], .field textarea, .repo-row input[type=text] {
-  width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--bg);
-  color: var(--text); font: inherit; }
-.field textarea { min-height: 56px; resize: vertical; }
-.field:not(.jmoves) .ddbox { min-width: 160px; }       /* a choice (ui/dropdown/); Jira moves' lists are as wide as their column */
-.field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
-.field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible { outline-color: var(--red); }
-/* Settings: a header (title, search, X), the sections on the left, one section at a time on the right, the Save bar
-   at the bottom; only the section scrolls. A phone: the list of sections, then one section full screen */
-#settings .sheet { max-width: 920px; height: min(calc(100vh - 80px), 860px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.cfghead { display: flex; align-items: center; gap: 12px; padding: 14px var(--pad); border-bottom: 1px solid var(--line); flex: none; }
-.cfghead h2 { margin: 0; flex: 1; }
-.cfghead input[type=search] { width: min(300px, 45vw); padding: 7px 11px; border-radius: var(--radius-m); border: 1px solid var(--line);
-  background: var(--bg); color: var(--text); font: inherit; }
-.cfgbody { flex: 1; min-height: 0; display: flex; }
-.cfgnav { flex: 0 0 190px; border-right: 1px solid var(--line); padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-.cfgnav button { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; text-align: left; border: 0; background: none;
-  box-shadow: none; padding: 7px 10px; border-radius: var(--radius-m); font-weight: 550; color: var(--text); }
-.cfgnav button:hover { background: var(--grey-bg); }
-.cfgnav button.on, .cfgnav button.on:hover { background: var(--hl-bg); color: var(--hl); }
-.cfgnav .nm { flex: 1; min-width: 0; }
-.cfgnav .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hl); flex: none; }
-.cfgnav .dot.bad { background: var(--red); }
-.cfgnav .dot[hidden], .cfgnav .sum, .cfgnav .chev { display: none; }
-.cfgnav .apart { border-top: 1px solid var(--line); margin: 8px 4px; }
-.cfgnav [data-sec="advanced"]:not(.on) .nm { color: var(--muted); }
-.cfgmain { flex: 1; min-width: 0; overflow-y: auto; padding: 14px var(--pad) 20px; }
-.cfgmain:has(#cfgProblems:not([hidden])) { scroll-padding-top: 60px; }   /* a field Tab reaches scrolls in below the line */
-.cfgsec { display: none; }
-.cfgsec.on { display: block; }
-.cfgsec > h3 { margin: 0; font-family: var(--font-title); font-size: var(--size-heading); font-weight: 650; color: var(--title); letter-spacing: -.01em; }
-.cfgsec > .secsub { color: var(--muted); font-size: var(--size-small); margin: 2px 0 10px; }
-#settings.searching .cfgsec { display: none; }        /* a search: every section with a match, its matching fields only */
-#settings.searching .cfgsec.hit { display: block; margin-bottom: 14px; }
-#settings.searching .cfgsec .nohit { display: none; }
-#settings.searching .cfgsec > .secsub { display: none; }
-#settings.searching .cfgnav button.on { background: none; color: var(--text); }
-.cfgnone { color: var(--muted); padding: 18px 0; }
-.cfgback { display: none; }
-.cfgmain > .path { margin: 18px 0 0; }
-.field .help .more { font-size: inherit; margin-left: 2px; }
-/* a Save with a problem says so at the top of the section; the line stays in view while the section scrolls to the field */
-#settings.broken :is(#cfgNav, #cfgForm, #cfgSearch, #cfgSetup) { display: none; }   /* config.json does not read: only the problem, Undo */
-#cfgProblems { position: sticky; top: -14px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); margin-bottom: 8px; }
-#settings .actions { flex: none; margin: 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--panel); }
-@media (max-width: 700px) {
-  #settings { padding: 0; }
-  #settings .sheet { height: 100vh; height: 100dvh; max-width: none; border-radius: 0; }
-  .cfghead { flex-wrap: wrap; padding: 16px 16px 12px; border-bottom: 0; }
-  .cfghead h2 { font-size: var(--size-big); }
-  .cfghead input[type=search] { order: 3; width: 100%; }
-  .cfgnav { flex: 1; border-right: 0; border-top: 1px solid var(--line); padding: 0; gap: 0; }
-  .cfgnav button, .cfgnav button.on, .cfgnav button:hover { padding: 11px 16px; border-radius: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); }
-  .cfgnav .nm { flex: 0 1 auto; font-weight: 650; }
-  .cfgnav .chev { display: inline; margin-left: auto; color: var(--muted); }
-  .cfgnav .sum { display: block; order: 4; width: 100%; color: var(--muted); font-size: var(--size-small); font-weight: 400; overflow-wrap: anywhere; }
-  .cfgnav .apart { display: none; }
-  #settings:not(.picked) .cfgmain { display: none; }   /* and the sidebar while one section is open: ui/settingsfoot/ */
-  #settings.searching .cfgmain { display: block; }
-  #settings.picked:not(.searching) .cfghead { display: none; }
-  #settings:not(.searching) .cfgback { display: inline-block; margin-bottom: 8px; }
-  .cfgmain { padding: 14px 16px 20px; }
-  .cfgsec > h3 { font-size: var(--size-page); }
-  #settings .actions { padding: 10px 16px; flex-wrap: nowrap; }   /* the bar: Undo, the changes, Discard, Save on one line */
-  .field.swf { grid-template-columns: minmax(0, 1fr) auto; }   /* a switch on the right of its label */
-  .field.swf > .help, .field.swf > .err, #phoneField .phone { grid-column: 1 / -1; }
-}
-.repo-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 78px auto; gap: 6px; align-items: center; margin-top: 6px; }
-.repo-row .err { grid-column: 1 / -1; }
-.repo-row .folder { grid-column: 1 / 4; }             /* a line of its own under the repo */
-.repo-head-row { display: grid; grid-template-columns: 1.6fr 0.9fr 1.2fr 78px auto; gap: 6px; color: var(--muted);
-  font-size: var(--size-small); margin-top: 8px; }
-/* Settings → Repos: one bordered list, a line per repo; the switches sit in fixed cells, so they line up down the list */
-.field.repos { display: block; }
-.repos .rtop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.repos .rtop .name { padding-top: 0; }
-.repos .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 2px; }
-.repos .legend b { color: var(--text); font-weight: 600; }
-.rlist { border: 1px solid var(--line); border-radius: var(--radius-m); margin-top: 8px; }
-.field.rulesf { display: block; }                    /* its parts: ui/rules/, ui/rulegroups/, ui/rulegrid/ */
-.rline, .radd { padding: 8px 12px; }
-.rline + .rline, .radd { border-top: 1px solid var(--line); }
-.rline.bad { box-shadow: inset 3px 0 0 var(--red); }
-.rrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "id sw more"; gap: 6px 14px; align-items: center; }
-.rid { grid-area: id; min-width: 0; }
-.rid .rname { font-weight: 650; overflow-wrap: anywhere; }
-.rfull { color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
-.rtag { margin-left: 8px; padding: 1px 7px; border-radius: var(--radius-s); background: var(--grey-bg); color: var(--muted); font-size: var(--size-tiny); font-weight: 550; }
-.rsw { grid-area: sw; display: flex; }
-.rsw .switch { width: 112px; }
-.rsw .switch { color: var(--text); }
-.rmore, .rundo { grid-area: more; }
-.rmore { border: 0; background: none; padding: 2px 9px; font-size: var(--size-sheet); line-height: 1; color: var(--muted); border-radius: var(--radius-s); }
-.rmore[aria-expanded="true"] { background: var(--grey-bg); color: var(--text); }
-.rundo { padding: 3px 11px; font-size: var(--size-small); }
-.rline.gone .rid, .rline.gone .rsw { opacity: .45; }
-.rline.gone .rid .rname, .rline.gone .rfull { text-decoration: line-through; }
-.rdetails { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; align-items: baseline; margin-top: 8px;
-  padding: 10px 12px; border-radius: var(--radius-m); background: var(--grey-bg); }
-.rdetails label { font-size: var(--size-small); font-weight: 600; }
-.rdetails input[type=text] { width: 100%; padding: 5px 9px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--bg);
-  color: var(--text); font: inherit; }
-.rdetails .hint { color: var(--muted); font-size: var(--size-small); margin-top: 2px; }
-.rdetails .rstop { padding: 4px 12px; font-size: var(--size-small); }
-.rdetails[hidden], .rchoices[hidden] { display: none; }
-.rline > .err, .radd .err { color: var(--red); font-size: var(--size-small); font-weight: 600; margin-top: 4px; }
-.radd label { font-size: var(--size-small); color: var(--muted); }
-.raddrow { display: flex; gap: 8px; margin-top: 4px; }
-.raddrow input { flex: 1; min-width: 0; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
-.rchoices { display: flex; flex-direction: column; align-items: stretch; margin-top: 4px; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
-.rchoices button { border: 0; border-radius: 0; text-align: left; padding: 5px 10px; font-weight: 500; overflow-wrap: anywhere; }
-.rchoices button + button { border-top: 1px solid var(--line); }
-.rchoices .meta { padding: 6px 10px; }
-@media (max-width: 620px) {                             /* phone: the switches wrap under the names */
-  .rrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id more" "sw sw"; }
-  .rdetails { grid-template-columns: 1fr; } .rdetails > span { display: none; }
-}
-.sheet .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-.sheet .actions .count { color: var(--muted); font-size: var(--size-small); }
-.sheet .note { color: var(--amber); font-size: var(--size-small); }
-.repo-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-#permField { margin-top: 18px; } #permField .rules, #permField .repo-actions { grid-column: 2; margin-top: 4px; }
-.rules { font: var(--size-small) ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: var(--radius-m);
-  padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
-#rulesResult { overflow-wrap: anywhere; font-size: var(--size-small); }
-#phoneField .help.detail { font-size: var(--size-tiny); }
-#phoneField .help code { font: var(--size-tiny) ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
-#phoneField .phone { grid-column: 2; display: flex; flex-direction: column; gap: 6px; margin-top: 4px; font-size: var(--size-small); }
-#phoneField .phone .line.bad { color: var(--red); font-weight: 600; } #phoneField .phone .line.warn { color: var(--amber); }
-#phoneField .phone .line.info { color: var(--muted); }
-#phoneField .phone .addr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-#phoneField .phone .addr .rules { margin: 0; flex: 1 1 260px; }
-#phoneField .phone .qr { width: 176px; height: 176px; border-radius: var(--radius-m); overflow: hidden; background: #fff; }
-#phoneField .phone .qr svg { display: block; width: 100%; height: 100%; }
-@media (max-width: 620px) { #phoneField .phone { grid-column: 1 / -1; } }
-.repo-actions .err { color: var(--red); font-size: var(--size-small); font-weight: 600; }
-#teamBox { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-/* Team presets…: the manager over Settings. Its list (a small "built-in" tag on the ones pr-watch brings), then
-   the editor: Settings' fields and repo rows, each row with its evidence on a line of its own */
-.prebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
-.prelist .team { flex-wrap: wrap; }
-.prelist .tx { min-width: 220px; }
-.pretitle { display: flex; align-items: center; gap: 8px; }
-.preacts { display: flex; gap: 6px; flex-wrap: wrap; }
-.preacts button { padding: 4px 11px; font-size: var(--size-small); }
-.presub { margin: 0 0 6px; font-size: var(--size-heading); font-weight: 650; }
-.field .hourpair { display: flex; align-items: center; gap: 6px; }
-.field .hourpair input[type=text] { width: 80px; }
-#preRows .repo-row + .repo-row { border-top: 1px solid var(--line); padding-top: 6px; }
-.repo-row .evidence { grid-column: 1 / -1; }
 .version { border: 0; background: none; box-shadow: none; padding: 2px 4px; display: inline-flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: var(--size-small); font-weight: 550; }
 .version:hover { background: none; color: var(--text); }
@@ -531,44 +369,6 @@ body.panel.perr .perrview { display: block; }
 </head>
 <body>
 <div class="wrap" id="page"></div>
-<div class="modal" id="settings">
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
-    <div class="cfghead"><h2 id="cfgTitle" tabindex="-1">Settings</h2>
-      <input type="search" id="cfgSearch" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
-      <button class="xmark" id="cfgClose" title="Close Settings" aria-label="Close Settings"></button></div>
-    <div class="cfgbody">
-      <div class="cfgside" id="cfgSide"><nav class="cfgnav" id="cfgNav" aria-label="Settings sections"></nav>
-        <div class="cfgfoot" id="cfgFoot"><button class="linkbtn" id="cfgTour" title="The tour, in chapters. Pick one to start it.">Take the tour</button>
-          <button class="linkbtn" id="cfgSetup" title="The guided setup: checks, repos, options, extras, install">Re-run setup</button>
-          <div class="cfgout" id="cfgOut" hidden><div class="cfgline" role="separator"></div><button id="cfgUninstall" title="Asks first, and says what it stops and removes">Uninstall</button></div></div></div>
-      <div class="cfgmain" id="cfgMain">
-        <button class="linkbtn cfgback" id="cfgBack">‹ Settings</button>
-        <div class="warnbox bad" id="cfgProblems" role="alert" hidden></div>
-        <div class="field" id="themeField"><span class="name" id="themeLabel">Theme</span>
-          <div id="themeRadios"></div>
-          <div class="help">How every page looks, on this Mac and on your phone. Kept after a restart. <span class="hmore" hidden>Auto shows the theme's Light by day and its Dark by night, as macOS switches. pr-watch keeps the theme for every page (the app, the panel, the phone), not config.json.</span><button class="linkbtn more" aria-expanded="false">More</button></div></div>
-        <div id="cfgForm"></div>
-        <div class="cfgnone" id="cfgNone" hidden>No setting matches.</div>
-        <div class="path" id="cfgPath"></div>
-      </div>
-    </div>
-    <div class="actions" id="cfgActions">
-      <button id="cfgUndo" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>
-      <span class="note" id="cfgNote" aria-live="polite"></span>
-      <span class="spacer"></span>
-      <span class="count" id="cfgCount" hidden></span>
-      <button id="cfgDiscard" hidden>Discard</button>
-      <button class="primary" id="cfgSave" hidden>Save</button>
-    </div>
-  </div>
-</div>
-<div class="modal" id="presetsPanel">
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="preTitle">
-    <div class="prehead"><div><h2 id="preTitle" tabindex="-1">Team presets</h2><div class="path" id="prePath"></div></div>
-      <button id="preClose">Close</button></div>
-    <div id="preBody"></div>
-  </div>
-</div>
 <div class="modal" id="errorsPanel">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="errTitle">
     <div class="errhead"><div><h2 id="errTitle" tabindex="-1">Errors</h2><div class="path" id="errPath"></div>
@@ -654,7 +454,6 @@ didPanel.mount({remember, giveBack, syncLayers, top: topLayer}); stateMap.mount(
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
-const OPEN_SETTINGS = /^#settings(\/|$)/.test(location.hash);   // #settings, or #settings/<section or field key>
 let tab = "all";
 const MINE_TAB = ":mine";                               // the My PRs page (#my-prs): never a repo's name
 let recentPage = 1;                                     // Recent's page: kept across reads, 1 on a new tab
@@ -692,14 +491,13 @@ function chooseTab(name, address = true) {             // address false: the tou
 }
 window.addEventListener("hashchange", () => {         // the desktop app's menu loads #settings, #update this way
   const hash = location.hash;                           // read first: a sheet the tour had open takes it as it closes
-  if (/^#settings(\/|$)/.test(hash)) tourOpened = false;   // Settings the tour opened stays: it was asked for
   if (!tourHash(hash)) endTour();                       // what the menu opens is never left under the tour
-  if (/^#settings(\/|$)/.test(hash)) { openSettings(); return; }
+  if (settingsHash(hash) !== null) { openSettings(settingsHash(hash)); return; }
   if (hash === "#errors") { openErrors(); return; }
   if (hash === "#update" || hash === "#whatsnew") { openFromHash(); return; }
   if (logSheet.fromHash(hash)) { logSheet.open(logSheet.fromHash(hash)); return; }   // ui/logsheet/
   if (hash === "#sessions") { sessionSheet.open(); return; }
-  if (location.hash === "#uninstall") { openUninstall(); return; }
+  if (hash === "#uninstall") { openSettings("uninstall"); return; }
   if (tourHash(location.hash)) { tourPlace.fromHash(); return; }
   const want = parseHash();
   tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && (want.pr || want.ticket) ? want : null; render(); if (cardWanted) readSoon();
@@ -980,7 +778,7 @@ function renderBanner() {                              // one short line, never 
   if (serverDown) html = "Dashboard server stopped. Open the app again: this page reconnects by itself.";
   else if (bad) {
     html = `${esc(bad.text)} · nothing is checked until it reads again. <button class="linkbtn" id="badSettings">Open Settings</button>`
-      + (bad.hasBackup ? ` · <button class="linkbtn" id="badUndo">Undo last save</button>` : `<span class="detail">fix ${esc(bad.path)} by hand</span>`);
+      + `<span class="detail">${bad.hasBackup ? "Undo last save is there" : "fix " + esc(bad.path) + " by hand"}</span>`;
   } else if (away) {
     html = `The watcher runs ${esc(away.where)}, with its settings, not this copy. <button class="linkbtn" id="takeWatcher">Run it from here</button>`;
     amber = true;
@@ -998,7 +796,6 @@ function renderBanner() {                              // one short line, never 
   b.innerHTML = html;
   if ($("takeWatcher")) $("takeWatcher").onclick = () => act("take-watcher", $("takeWatcher"));
   if ($("badSettings")) $("badSettings").onclick = () => PANEL ? $("panelSettings").click() : openSettings();   // the panel: in the app's window
-  if ($("badUndo")) $("badUndo").onclick = undoConfig;
 }
 
 function renderVersion() {                             // short, so the header keeps to one line: the rest is in the tooltips
@@ -1567,7 +1364,7 @@ async function load() {
     const local = state.update && state.update.local;       // new code on disk (an update): reload
     if (local && !firstLocal) firstLocal = local;
     else if (local && local !== firstLocal) scrollHold.reloadWhenStill(() => !dialogBusy && !$("dialog").classList.contains("open")   // when you are still; back where you were
-             && !$("settings").classList.contains("open") && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.nodeName), {mineFold});
+             && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.nodeName), {mineFold});
     render();
     toastNotices();
     noteVersion();
@@ -1618,8 +1415,8 @@ function seenVersion(version) {                         // kept in ui.json: ever
   post("/api/ui", {whatsNewSeen: version}).catch(() => { /* the next page asks again */ });
 }
 function quietForWhatsNew() {                           // nothing of the person's open that What's new would cover
-  return !dialogBusy && !$("dialog").classList.contains("open") && !$("settings").classList.contains("open")
-    && !tourShown() && !errorsOpen() && !logSheet.shown() && !termShown() && !presetsOpen();
+  return !dialogBusy && !$("dialog").classList.contains("open")
+    && !tourShown() && !errorsOpen() && !logSheet.shown() && !termShown();
 }
 let whatsNewOpen = null;                                // What's new open by itself: its close, run once
 function afterLayer() { if (state && !versionNoted) setTimeout(noteVersion, 0); }   // a sheet closed: What's new may wait for it
@@ -1651,19 +1448,17 @@ function toastNotices() {                               // one announced since: 
     fresh.some(n => n.notice !== "recovered"));
 }
 
-// ---------- keyboard: an open dialog or Settings keeps the focus inside, and gives it back on close ----------
+// ---------- keyboard: an open dialog keeps the focus inside, and gives it back on close ----------
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
-function topLayer() {                                  // Team presets… opens over Settings
-  return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
-    : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
+function topLayer() {
+  return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : errorsOpen() ? $("errorsPanel")
     : didPanel.layer() || stateMap.layer() || logSheet.layer() || sessionSheet.layer();
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
   const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
   $("page").inert = !!top && !inline; $("toast").inert = !!top;
-  $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel", "didPanel", "stateMap"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
+  ["errorsPanel", "logsPanel", "sessionsPanel", "termPanel", "didPanel", "stateMap"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
   $("dialog").inert = top === $("tour");                // what the tour opened is lit only: nothing in it takes a key
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }
@@ -1751,15 +1546,6 @@ document.addEventListener("keydown", e => {
   else if (!$("everyMenu").hidden) closeEveryMenu(true);   // a time typed and not saved went back in its field (ui/pickmenu)
   else if ($("dialog").classList.contains("open")) closeDialog();
   else if (termShown()) closeTerminal();
-  else if (presetsOpen()) tryClosePresets();
-  else if ($("settings").classList.contains("open") && cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); $("cfgSearch").focus(); }
-  else if ($("settings").classList.contains("open") && $("settings").classList.contains("picked") && matchMedia("(max-width: 700px)").matches
-           && !document.querySelector('#repoRows .rmore[aria-expanded="true"]')) $("cfgBack").click();   // a phone: back to the list first
-  else if ($("settings").classList.contains("open")) {
-    const open = [...document.querySelectorAll('#repoRows .rmore[aria-expanded="true"]')];   // a repo's details close first
-    if (!open.length) tryCloseSettings();
-    else { open.forEach(b => openLine(b.closest(".rline"), false)); open[open.length - 1].focus(); }
-  }
   else if (errorsOpen()) closeErrors();
   else if (panelErrOpen) panelErrors(false);
   else if (!foldLast.escape(e)) return;                   // a card opened last folds (ui/foldlast/); nothing: the app's panel closes
@@ -2062,13 +1848,12 @@ floatMenu.outside(e => {
   if (!$("everyPick").contains(e.target) && !tourShown()) closeEveryMenu(false);   // the tour opens and closes it itself
 });
 
-// ---------- theme: the header menu and the tiles in Settings (theme.js keeps the choice) ----------
-function renderThemePickers() {                         // the header's button and menu (ui/thememenu), Settings' tiles (ui/themetiles)
+// ---------- theme: the header menu (theme.js keeps the choice; Settings has the tiles on its own page) ----------
+function renderThemePickers() {                         // the header's button and menu (ui/thememenu)
   const current = themeChoice(), props = {current, onPick: pickTheme};
   $("themeBtn").innerHTML = themeIcon(current);
   $("themeBtn").title = `Theme: ${themeName(current)}`; $("themeBtn").setAttribute("aria-label", `Theme: ${themeName(current)}`);
   themeMenu.draw($("themeMenu"), props);
-  themeTiles.draw($("themeRadios"), props);
 }
 function pickTheme(id) {                                // shown at once; kept by pr-watch for every page, also after a restart
   const kept = setTheme(id);
@@ -2482,943 +2267,16 @@ repoList.mount($("repoList"), (repo, on, control) =>   // a switch the server re
 wake();
 load();
 
-// ---------- Settings: every key of config.json ----------
-// [key, label, kind, help, section]
-const FIELDS = [
-  ["title", "Title", "text", "Name on this page, the notifications and the Desktop app.", "general"],
-  ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "github"],
-  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post reviews under another name.", "github"],
-  ["merged_keep", "Merged PRs stay for", "time", "A PR that merged within this long stays on the page: others' in the Merged list at the end of All, yours in the same list at the end of My PRs. × takes one off the page, a list's Clear all every one of that list (nothing changes on GitHub); Delete branch deletes its branch on GitHub, after it asks. Off: a PR leaves the page the moment it merges. Default 1 day.", "general"],
-  ["keep_logs_days", "Keep logs for (days)", "number", "Each log holds only today. Past days sit in archive/ in the state folder, one .gz per log per day, and go after this many days. The Sessions sheet lists sessions as long. Default 7.", "general"],
-  ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
-  ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The check menu on the status chip does the same.", "checking"],
-  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks (the time between checks above), notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
-  ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
-  ["after_hours_interval", "Outside the hours, time between checks", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
-  ["notifications.on", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off, and in Manual; only Shut down stops them all.", "checking"],
-  ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
-  ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
-  ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
-  ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records.", "jira"],
-  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "repos"],
-  ...automationSettings.FIELDS,                        // Settings › Automation's (ui/automation/)
-  ...mineSettings.FIELDS,                              // Settings › My PRs' own (ui/minesettings/)
-  ...ticketSettings.FIELDS,                            // Settings › Tickets' own (ui/ticketsettings/)
-  ...usageTab.FIELDS,                                  // Settings › Usage's switch (ui/usagetab/)
-  ["review_level", "What a review may do", "select", "Comments only (default): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request. Full review: comments, the lock, and its verdict; pick it here or per repo or person. Not reviewed: no review by itself and no Your turn card; the PR shows folded under Not reviewed, and Review now on it runs Comments only. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
-  ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
-  ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
-  ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the same way until you stop pushing. 0: never wait.", "reviews"],
-  ["auto_review.max_wait", "Goes first after waiting", "time", "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting. Those that waited go oldest first; the others smallest first. Its wait counts only while it could start (not outside the working hours, not while it waits for its author). Off: always smallest first.", "reviews"],
-  ["auto_review.at_once.prs", "PR review workers", "number", "More workers, more reviews done in the same time: this many of other people's PRs are reviewed side by side, 1 to 8. Each worker uses usage at the same time; the Mac runs one Claude session per worker. Each runs in a folder of its own (a repo with its own local folder takes one at a time there). A change applies at the next start; a review that runs is never stopped. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with − and + on the Review queue's head.", "reviews"],
-  ["auto_review.at_once.mine", "My PRs workers", "number", "More workers, more private reviews of your own PRs done in the same time, 1 to 8, in a queue of their own: they never wait for other people's PRs, nor the other way round. Each worker uses usage at the same time; the Mac runs one Claude session per worker. A higher number asks first; past 4 every time, with what each review took on this Mac. Also with − and + on the Review queue's head.", "reviews"],
-  ["auto_review.when_busy", "When every worker is busy", "select", "Go first, Review now, a drag to the top or Resume while every worker of that queue is busy: Ask each time (the default) shows the three answers, or one kept with Do this every time: Pause the review that started by itself last (it goes on next, in its own session, its work kept), Add another worker (past 4 it still asks, with what each review takes), or Wait at the front.", "reviews"],
-  ["auto_review.background", "Review in the background", "checkbox", "The watcher starts a Claude Code session in tmux for each PR to review, one per worker, as set above, in the repo's local folder (a repo's ⋯ in Repos & rules; without one, in a copy it keeps). Needs tmux, Claude Code and the review skills. Off: a session you open follows the events.", "reviews"],
-  ["auto_review.session_minutes", "Time limit per pass (min)", "number", "A background review still running after this is stopped: its claim and its lock come off.", "reviews"],
-  ["auto_review.stay_open_minutes", "Open for questions (min)", "number", "After its pass a review session stays open this long for your questions, then closes. A private review with no finding left open closes at once. 0: every one closes at once.", "reviews"],
-  ["session_list", "Show waiting PRs when you start Claude", "checkbox", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you; on the branch of a PR of yours whose own Auto-fix is on, it is told its open findings once, at its start or its next prompt, unless pr-watch told it already, when it is the PR's ticket's session or the ticket has none yet. Nothing is written in the repo: one hook in ~/.claude/settings.json finds the repo by its GitHub address and the PR by the branch.", "claude"],
-  ["auto_update", "Install updates automatically", "checkbox", "Installs a new release by itself when it is safe, also in Manual (Manual stops the PR checks only); you get a notification with what changed. One that cannot install yet (a review runs) says why on Update and is tried again at the next check, within 5 min.", "updates"],
-  ["update_beta", "Beta updates", "checkbox", "Get each new version as soon as it is built, before its full tests have run. You may meet a bug first; it is fixed in a later version. Off: only versions whose full tests passed. Update and What's new say beta next to such a version.", "updates"],
-  ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
-  ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
-  ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
-  ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", "advanced"],
-];
-let cfgLoaded = null, cfgHome = "", cfgState = "", cfgDefaults = {}, cfgRules = {}, cfgRowRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
-let cfgErrors = {};                                     // what the server found wrong in config.json as Settings opened
-let cfgBroken = "";                                     // config.json does not read (a typo by hand): no form, Undo last save
-function openSettings() {                               // at General (a phone: the list of sections); #settings/<section or key>: there
-  const m = location.hash.match(/^#settings\/(.+)$/), at = m ? decodeURIComponent(m[1]) : "";
-  if (!$("settings").classList.contains("open")) {
-    settingsReturn = remember();
-    cfgSection = "general"; $("settings").classList.remove("picked", "searching"); $("cfgSearch").value = "";
-  }
-  if (at) { cfgSection = SECTIONS.some(([id]) => id === at) ? at : sectionOfKey(at) || "general"; $("settings").classList.add("picked"); }
-  $("settings").classList.add("open"); syncLayers();
-  $("cfgTitle").focus();                                // the form follows once loaded
-  loadConfig(at);
-}
-function closeSettings() {
-  $("settings").classList.remove("open"); syncLayers();
-  if (/^#settings(\/|$)/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
-  giveBack(settingsReturn); settingsReturn = null;
-  afterLayer();
-}
-async function tryCloseSettings() {                    // unsaved edits: ask first; Save saves as the sheet's Save does
-  if (saving) return;                                   // a save runs: the sheet stays till it is done
-  if (cfgLoaded && cfgChanged()) {
-    const choice = await ask({title: "Save changes?", sub: "Your edits in Settings are not saved.",
-      buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard", value: "discard", danger: true},
-        {label: "Save", value: "save", primary: true}], focus: "cancel"});
-    if (choice === "save") { if (await sendConfig(false)) closeSettings(); return; }   // saved: it closes; a problem: the sheet stays, at the field
-    if (choice !== "discard") return;
-  }
-  closeSettings();
-}
-async function loadConfig(at) {                         // at: a section or a field's key to open (#settings/reviews, #settings/check_interval)
-  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true; showChanges(0);
-  cfgDrawn = "";                                        // no change until the form is drawn from what is saved
-  const answer = await fetch("/api/config" + Q, {cache: "no-store"});
-  const data = await answer.json();
-  yourRepos = {};                                       // the repo search reads GitHub's list again
-  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgState = data.stateDir || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgRowRules = data.rowRules || {}; cfgPermissions = data.permissionRules || [];
-  $("cfgPath").textContent = data.path;
-  configUndo.refresh($("cfgUndo"));
-  loadRefs();
-  loadTeams();
-  loadPhone();
-  cfgErrors = data.errors || {};
-  drawConfig(cfgLoaded, cfgErrors, true);               // a value already wrong in config.json is red from the start
-  cfgBroken = data.broken || "";
-  $("settings").classList.toggle("broken", !!cfgBroken);
-  if (cfgBroken) {                                      // a form of the defaults would look like your settings were lost
-    $("cfgProblems").innerHTML = `${esc(cfgBroken)}. Nothing is checked until it reads again. `
-      + (data.hasBackup ? "Undo last save puts back the version before the last save; or fix it by hand." : "Fix it by hand, then open Settings again.");
-    $("cfgProblems").hidden = false;
-  }
-  cfgDrawn = formNow();                                 // what a change is measured against
-  if (tourShown() && tourSteps[tourAt] && tourSteps[tourAt].settings) { tourMissed = 0; showTourStep(); }   // the tour's stop in it: lit now
-  const key = at && $("f_" + at.replace(/\./g, "_")), target = key && (key.querySelector(".tnum") || key);   // a field's key: the cursor in it
-  if (target) target.focus();
-  else if (document.activeElement === $("cfgTitle") && $("f_title") && cfgSection === "general") $("f_title").focus();
-}
-function helpHtml(help) {                               // one line of help: the first sentence; the rest under More, in place
-  const cut = help.search(/\.\s+(?=[A-Z0-9])/);
-  if (cut < 0) return help;
-  return `${help.slice(0, cut + 1)} <span class="hmore" hidden>${help.slice(cut + 1).trim()}</span><button type="button" class="linkbtn more" aria-expanded="false">More</button>`;
-}
-function drawConfig(cfg, errors, fresh) {               // errors: {field: text} from the server; a value that breaks its rule says so too
-  const stopped = fresh || !$("repoRows") ? [] : [...$("repoRows").querySelectorAll(".rline.gone")];   // drawn again unsaved: they stay, with Undo
-  const meant = fresh ? [] : rulesList.lines().filter(row => Object.keys(rulesList.ruleOf(row, {})).length).map(row => ruleRepo.kept(row.querySelector('[data-q="repo"]')));   // and each rule its repo
-  const field = ([key, label, kind, help, section]) => {
-    const value = inForce(cfg, key) ?? "", fallback = getKey(cfgDefaults, key);
-    const id = "f_" + key.replace(/\./g, "_"), told = `aria-describedby="e_${id}"`;
-    let input;
-    if (kind === "checkbox") {
-      input = `<label class="switch small"><input type="checkbox" id="${id}" data-key="${key}" ${value ? "checked" : ""}><span class="track"></span></label>`;
-    } else if (kind === "select") {                     // the choices come with the rules (setup.RULES); empty: Default
-      const listed = (cfgRules[key] || {}).choices || [], named = (listed.find(([v]) => v === fallback) || [])[1], choices = [["", named ? `Default (${named})` : "Default"], ...listed];
-      if (value && !choices.some(([v]) => v === value)) choices.push([value, value]);   // a hand-written one: shown, and red
-      input = dropdown.box(dropdown.pairs(choices), value, `id="${id}" data-key="${key}" ${told}`);   // ui/dropdown/
-    } else if (kind === "time") {                       // presets, or a number in min / h (ui/timefield/); the value in seconds
-      input = timeField.markup({id, key, kind: {check_interval: "check", after_hours_interval: "after", "auto_review.max_wait": "wait", merged_keep: "merged"}[key] || "update", value: getKey(cfg, key) ?? "", fallback: fallback ?? null,
-        label, described: `e_${id}`});
-    } else if (kind === "textarea") input = `<textarea id="${id}" data-key="${key}" ${told}>${esc((value || []).join ? value.join("\n") : value)}</textarea>`;
-    else input = `<input id="${id}" type="${kind}" data-key="${key}" ${told} value="${esc(String(value))}"${fallback ? ` placeholder="${esc(String(fallback))}"` : ""}>`;
-    const refs = key === "reference_repos" ? '<div class="refs" id="refState" aria-live="polite"></div>' : "";
-    const other = section === "advanced" ? `<div class="help dflt" id="d_${id}"${otherThan(key, value) ? "" : " hidden"}>${otherThan(key, value)}</div>` : "";
-    return `<div class="field${kind === "checkbox" ? " swf" : ""}"><label class="name" for="${id}${kind === "time" ? "_p" : ""}">${label}</label><div>${input}</div><div class="err" id="e_${id}" hidden></div>`
-      + `<div class="help">${helpHtml(help)}</div>${other}${refs}</div>`;
-  };
-  const extra = {
-    reviews: reviewModels.field({rules: cfgRules, value: key => inForce(cfg, key), help: helpHtml}),   // ui/reviewmodels/
-    repos: `<div class="field repos ${errors.repos ? "bad" : ""}" id="repoField"><div class="rtop"><span class="name">Repos</span><span class="meta" id="repoCount"></span></div>
-    <div class="help">The repos whose PRs you review. Auto review works per repo.</div>
-    <div class="help legend"><span><b>Auto review</b> Claude reviews its PRs by itself</span></div>
-    ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}
-    <div class="rlist"><div id="repoRows">` + (cfg.repos || []).map((r, i) => repoLine(r, errors["repos." + i], inForce(cfg, "github_host"))).join("") + `</div>
-      <div class="radd"><label for="addRepoName">Add a repo: search yours, or type owner/name</label>
-        <div class="raddrow"><input type="text" id="addRepoName" autocomplete="off" placeholder="owner/name" aria-describedby="addRepoErr" aria-controls="repoChoices"><button id="addRepo">Add</button></div>
-        <div class="err" id="addRepoErr" hidden></div><div class="rchoices" id="repoChoices" role="listbox" aria-label="Your repos" hidden></div></div></div>
-    <div class="repo-actions"><span id="teamBox"></span></div></div>
-    ${rulesField(cfg, errors, meant)}`,
-    claude: `<div class="field" id="permField"><span class="name">Permission rules</span>
-      <div class="help">${helpHtml("Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them. Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.")}</div>
-      <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
-      <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`,
-    usage: usageTab.limits({value: key => inForce(cfg, key)}),   // ui/usagetab/
-    github: settingsGithub.field(helpHtml),   // ui/settingsgithub/
-    phone: `<div class="field swf" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
-      <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>
-      <div class="help">${helpHtml("See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet. Plain http on your Wi-Fi: fine at home, not on public Wi-Fi. It stops by itself on another network. Only devices on that network get in, and the address's token is still needed. The dashboard stays up while this is on; the setup, updates and the terminal open only on the Mac.")}</div>
-      <div class="phone" id="phoneState" aria-live="polite"></div></div>`,
-  };
-  $("cfgForm").innerHTML = SECTIONS.map(([id, name, sub]) => `<section class="cfgsec" id="sec_${id}" data-sec="${id}" aria-labelledby="sh_${id}">`
-    + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
-    + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
-  $("repoField").after($("f_reference_repos").closest(".field"));   // Repos & rules: the watched repos, the reference repos, the rules
-  $("f_title").closest(".field").after(THEME_FIELD, motionField.el); motionField.draw();   // General: the title, the theme, the motion (kept in ui.json)
-  $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
-  drawNav();
-  showSection(cfgSection);
-  automationSettings.mount($("cfgForm"));               // Automation's group heads (ui/automation/)
-  ticketSettings.mount($("cfgForm"), LOCAL_PAGE);       // Tickets' Your instructions and Start in my session (ui/ticketsettings/)
-  usageTab.mount($("cfgForm"));                         // Usage's share and rows (ui/usagetab/)
-  if (cfgSearchText()) searchSettings();
-  dimHours();
-  $("addRules").onclick = addRules;
-  $("phoneOn").onchange = switchPhone;
-  drawPhone();
-  $("copyRules").onclick = () => {
-    const done = () => toast("Copied the rules"), fallback = () => {
-      const range = document.createRange(); range.selectNodeContents($("permRules"));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      toast("The rules are selected: press ⌘C to copy them", true);
-    };
-    try { navigator.clipboard.writeText(cfgPermissions.join(",\n")).then(done, fallback); } catch (e) { fallback(); }
-  };
-  const drawn = new Set((cfg.repos || []).map(r => (r.repo || "").toLowerCase()));
-  stopped.filter(row => !drawn.has(row.dataset.repo.toLowerCase())).forEach(row => $("repoRows").append(row));
-  wireRepos();
-  wireRules();
-  reviewModels.wire($("cfgForm"));
-  drawRefs();
-  drawTeams();
-  cfgEdited();
-}
-// The sidebar: a section each (a dot: unsaved changes there; red: a problem there), and on a phone a line of what it holds
-const THEME_FIELD = $("themeField");
-let cfgSection = "general";
-function drawNav() {
-  $("cfgNav").innerHTML = SECTIONS.map(([id, name]) => (id === "advanced" ? '<div class="apart" role="separator"></div>' : "")
-    + `<button type="button" data-sec="${id}" aria-controls="sec_${id}"><span class="nm">${esc(name)}</span>`
-    + `<span class="dot" hidden></span><span class="chev" aria-hidden="true">›</span><span class="sum"></span></button>`).join("");
-  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => b.onclick = () => {
-    if (cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); }
-    showSection(b.dataset.sec, true);
-  });
-}
-function showSection(id, picked) {                      // one section on the right; picked (a click, a problem, a link): on a phone, it opens
-  if (!$("sec_" + id)) id = "general";
-  cfgSection = id;
-  $("cfgForm").querySelectorAll(".cfgsec").forEach(sec => sec.classList.toggle("on", sec.dataset.sec === id));
-  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => {
-    b.classList.toggle("on", b.dataset.sec === id);
-    if (b.dataset.sec === id) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
-  });
-  if (picked) { $("settings").classList.add("picked"); $("cfgMain").scrollTop = 0; }
-}
-function sectionOfKey(path) {                           // a changed key's section: its field's, the lists' Repos & rules
-  const top = path.split(".")[0];
-  if (["repos", "rules", "groups"].includes(top)) return "repos";
-  const f = FIELDS.find(([key]) => key === path || path.startsWith(key + ".") || key.startsWith(path + ".")), el = !f && $("cfgForm").querySelector(`[data-key="${CSS.escape(path)}"]`);
-  return f ? f[4] : el ? el.closest(".cfgsec").dataset.sec : null;   // a component's field (Model per review): its section
-}
-function markNav(keys) {
-  const changed = new Set(keys.map(sectionOfKey).filter(Boolean)), cfg = readForm();
-  $("cfgNav").querySelectorAll("[data-sec]").forEach(b => {
-    const sec = $("sec_" + b.dataset.sec), bad = !!sec && !!sec.querySelector(MARKED), dot = b.querySelector(".dot");
-    dot.hidden = !bad && !changed.has(b.dataset.sec); dot.classList.toggle("bad", bad);
-    dot.title = bad ? "Something here needs fixing" : "Changes not saved yet";
-    b.querySelector(".sum").textContent = settingsSummary.of(b.dataset.sec, cfg, {value: key => inForce(cfg, key), timeText,
-      rules: cfgRules, phone: !!$("phoneOn") && $("phoneOn").checked});   // ui/settingssum/
-  });
-  return SECTIONS.filter(([id]) => changed.has(id)).map(([, name]) => name);
-}
-// Search: the fields of every section whose name or help has it, under their section's name; Escape clears it
-function cfgSearchText() { return $("cfgSearch").value.trim().toLowerCase(); }
-function searchSettings() {
-  const q = cfgSearchText();
-  $("settings").classList.toggle("searching", !!q);
-  let any = false;
-  $("cfgForm").querySelectorAll(".cfgsec").forEach(sec => {
-    const own = sec.querySelector("h3").textContent.toLowerCase().includes(q);
-    let hit = false;
-    sec.querySelectorAll(":scope > .field").forEach(f => {
-      const text = [...f.querySelectorAll(":scope > .name, .rtop .name, :scope > .help")]   // the help without its More button
-        .map(x => [...x.childNodes].filter(n => !(n.classList && n.classList.contains("more"))).map(n => n.textContent).join("")).join(" ").toLowerCase();
-      const match = !q || own || text.includes(q);
-      f.classList.toggle("nohit", !match); hit = hit || match;
-    });
-    sec.classList.toggle("hit", !!q && hit); any = any || hit;
-  });
-  $("cfgNone").hidden = !q || any;
-}
-$("cfgSearch").addEventListener("input", searchSettings);
-$("cfgBack").onclick = () => { $("settings").classList.remove("picked"); const b = $("cfgNav").querySelector(`[data-sec="${cfgSection}"]`); if (b) b.focus(); };
-$("cfgMain").addEventListener("click", e => {           // More: the rest of the help, in place
-  const b = e.target.closest(".help .more");
-  if (!b) return;
-  const rest = b.parentElement.querySelector(".hmore"), open = rest.hidden;
-  rest.hidden = !open; b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "Less" : "More";
-});
-// Rules: settings per repo and author, the most specific wins, in four groups with the switches as built-in rules
-// (ui/rules/, ui/rulebuiltin/, ui/ruledrag/); the check of them as edited and the grid (POST /api/rules/check:
-// ui/rulegrid/); groups: named sets of logins (ui/rulegroups/)
-function toldAttr(text) { return text ? ` data-told="${esc(text)}"` : ""; }   // Save's problem with a row (ui/rowcheck/)
-function rulesField(cfg, errors, meant) {
-  const groups = cfg.groups && typeof cfg.groups === "object" ? cfg.groups : {};
-  return `<div class="field rulesf" id="rulesField"${toldAttr(errors.rules || errors.groups)}>`
-    + rulesList.field({rules: Array.isArray(cfg.rules) ? cfg.rules : [], groups, errors, meant, fixed: {}, fallback: {review_level: inForce(cfg, "review_level"),
-      auto_approve: !!inForce(cfg, "auto_approve.on"), suggest_conflicts: inForce(cfg, "suggest_conflicts.on") !== false, investigate_checks: inForce(cfg, "investigate_checks.on") !== false}})
-    + `<div class="err" id="e_rules" hidden></div><button type="button" class="rr-add" id="addRule">+ Add rule</button><div id="ruleGrid">${ruleGrid.html(null)}</div>`
-    + ruleGroups.field(groups, errors, allPrs) + `</div>`;
-}
-function wireRules() {
-  const edited = () => { refreshRules(); cfgEdited(); }, fresh = $("ruleRows").querySelector(".rr-new");
-  $("addRule").onclick = () => { fresh.insertAdjacentHTML("beforeend", rulesList.row({})); followRules(); fresh.lastElementChild.querySelector("[data-dd]").focus(); edited(); };
-  $("rulesField").addEventListener("click", e => { const x = e.target.closest(".ruleline [data-drop]"); if (x) { x.closest(".ruleline").remove(); edited(); } });
-  $("rulesField").addEventListener("focusout", e => { if (e.target.matches('[data-q="who"], #groupRows [data-g="name"]')) setTimeout(edited); });   // typed: now to its group
-  ruleGroups.wire($("rulesField"), allPrs, edited);
-  ruleDrag.wire($("ruleRows"), edited);
-  followRules(); refreshRules();
-}
-function followRules() { ruleRepo.follow(document.querySelectorAll('#ruleRows [data-q="repo"]'), ruleRepo.watched(watchedRepos(), defaultHost())); wordPick.sync($("ruleRows")); }
-let ruleAsked = 0, ruleTimer = 0;
-function refreshRules(e) {                              // after any edit: the words, each rule in its group, the built-in rules, then the check
-  if (!$("rulesField")) return;
-  if (e && e.target.matches("[data-b]")) ruleBuiltin.pick(e.target, watchedLines);
-  rulesList.lines().forEach(rulesList.shape);
-  rulesList.place(ruleGroups.read());
-  ruleBuiltin.redraw($("rulesField"), watchedLines, key => getKey(cfgDefaults, key));
-  wordPick.sync($("ruleRows")); authorChoices();
-  clearTimeout(ruleTimer); ruleTimer = setTimeout(checkRules, 250);
-}
-async function checkRules() {                           // never applies, disagrees, changes nothing, wins over; the grid
-  if (!$("rulesField")) return;
-  const asked = ++ruleAsked, {groups} = readRules(), sent = rulesList.lines().filter(line => Object.keys(rulesList.ruleOf(line, groups)).length);
-  let answer;
-  try { answer = await api.post("/api/rules/check", {config: readForm()}); } catch (failure) { return; }
-  if (asked !== ruleAsked || !answer.ok || !$("rulesField")) return;   // a newer check is on its way, or not checked
-  rulesList.found(answer, sent); ruleBuiltin.noted(answer.builtins);   // and on the switches: each repo's answer, amber
-  ruleGrid.draw($("ruleGrid"), {grid: answer.grid});
-}
-function authorChoices() {                              // the groups, then the authors of the PRs on the page (ui/dropdown/)
-  const groups = Object.keys(ruleGroups.read()), logins = [...new Set(allPrs().map(p => p.author).filter(Boolean))].sort();
-  dropdown.list("ruleAuthors", [...groups, ...logins.filter(l => !groups.includes(l))]);
-  dropdown.list("memberAuthors", logins);
-}
-function readRules() {                                  // {groups, rules} as Save sends them, the rules lowest first
-  const groups = ruleGroups.read();
-  return {groups, rules: rulesList.lines().map(line => rulesList.ruleOf(line, groups)).filter(rule => Object.keys(rule).length)};
-}
-// Open on your phone: the address on this Mac's Wi-Fi and its QR code, and each state in one plain line
-let phoneNow = null, phoneBusy = false;
-async function loadPhone() {
-  try { phoneNow = await api.get("/api/phone"); }
-  catch (failure) { phoneNow = null; }
-  drawPhone();
-}
-function drawPhone() {
-  const box = $("phoneState");
-  if (!box) return;
-  const p = phoneNow;
-  if (!p) { box.innerHTML = '<div class="line info">Looking at the network…</div>'; return; }
-  if (!phoneBusy) $("phoneOn").checked = !!p.on;
-  $("phoneOn").disabled = phoneBusy;
-  const line = l => `<div class="line ${esc(l.level)}">${esc(l.text)}</div>`;
-  const lines = level => (p.lines || []).filter(l => (l.level === "bad") === level).map(line).join("");   // what blocks it: first
-  const addr = p.on && p.url ? `<div class="addr"><div class="rules" id="phoneUrl">${esc(p.url)}</div><button id="phoneCopy">Copy</button></div>`
-    + (p.qr ? `<div class="qr" role="img" aria-label="QR code of the address: scan it with your phone's camera">${p.qr}</div>` : "")
-    + `<div class="line info">Scan it with your phone's camera, or send yourself the address. Keep it to yourself: it opens your dashboard.</div>` : "";
-  box.innerHTML = lines(true) + addr + lines(false);
-  if ($("phoneCopy")) $("phoneCopy").onclick = () => {
-    const done = () => toast("Copied the address"), fallback = () => {
-      const range = document.createRange(); range.selectNodeContents($("phoneUrl"));
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      toast("The address is selected: press ⌘C to copy it", true);
-    };
-    try { navigator.clipboard.writeText(p.url).then(done, fallback); } catch (e) { fallback(); }
-  };
-}
-async function switchPhone() {
-  const on = $("phoneOn").checked;
-  phoneBusy = true; drawPhone();
-  try {
-    const r = await post("/api/phone", {on});
-    if (r.phone) phoneNow = r.phone;
-    if (r.phone && cfgLoaded) cfgLoaded.phone_access = r.phone.on;   // saved already (the server keeps it on a Save too)
-    toast(r.ok ? (on ? "Open on your phone: on, " : "Open on your phone: off, ") + r.message : "Not switched: " + (r.message || "no answer"), !r.ok);
-  } catch (failure) {
-    toast("The dashboard did not answer.", true);
-  } finally { phoneBusy = false; drawPhone(); cfgEdited(); }
-}
-async function addRules() {                            // Settings' "Add them for me": what it added, or why not
-  const button = $("addRules"), line = $("rulesResult");
-  button.disabled = true; line.className = "meta"; line.textContent = "Adding…";
-  const r = await post("/api/setup/rules", {});
-  button.disabled = false;
-  const count = n => `${n} rule${n === 1 ? "" : "s"}`;
-  line.className = r.ok ? "" : "err";
-  line.textContent = !r.ok ? r.message || "Not added"
-    : !r.added.length ? `Already there: all ${r.present.length} are in ${r.path}. Nothing changed.`
-    : `${r.status === "would add" ? "Dry run: would add" : "Added"} ${count(r.added.length)} to ${r.path}${r.backup ? ` (backup: ${r.backup})` : ""}.`;
-}
-// A change and a problem: Save shows once the form differs from what Settings opened with, and a value that breaks
-// its rule (setup.RULES, the ones Save applies) turns its field red with the rule under it as you type
-function formNow() {                                    // the form as Save sends it, each field as the value in force (emptied: its default)
-  const cfg = readForm();
-  FIELDS.forEach(([key]) => setKey(cfg, key, inForce(cfg, key)));
-  delete cfg.phone_access;                              // its switch saves at once: never a change for Save
-  return JSON.stringify(cfg);
-}
-function cfgChanged() { return !!cfgDrawn && formNow() !== cfgDrawn; }
-function changedKeys() {                                // the settings that differ: a key each, a list (repos, rules) as one
-  const plain = o => !!o && typeof o === "object" && !Array.isArray(o), keys = [];
-  const differ = (was, now, path) => {                  // two groups: compared key by key; else one change
-    if (plain(was) && plain(now)) [...new Set([...Object.keys(was), ...Object.keys(now)])].forEach(k => differ(was[k], now[k], path ? path + "." + k : k));
-    else if (JSON.stringify(was) !== JSON.stringify(now)) keys.push(path);
-  };
-  if (cfgDrawn) differ(JSON.parse(cfgDrawn), JSON.parse(formNow()), "");
-  return keys;
-}
-function showChanges(n, where) {                        // Save and Discard only after a change: "2 changes · Checking"
-  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n; $("cfgDiscard").hidden = !n; if (n) settingsGithub.forget($("cfgNote"));   // "Saved at …" stays till the next change
-  $("cfgCount").textContent = (n === 1 ? "1 change" : n + " changes") + (where && where.length ? " · " + where.join(", ") : "");
-  $("cfgActions").classList.toggle("pinned", !!n);
-}
-function checkRows() {                                  // each row of Repos & rules by the rule Save applies (ui/rowcheck/)
-  const block = $("rulesField"), {groups} = readRules(), rules = cfgRowRules;
-  if (!block) return;
-  rowCheck.show(block, null);                           // a list config.json holds in a shape Settings never writes
-  document.querySelectorAll("#groupRows .gline").forEach(row => { const group = ruleGroups.of(row); rowCheck.show(row, ruleGroups.blank(group) ? null : rowCheck.group(...group, rules), "data-g"); });
-  let number = 0;                                       // a rule's number as Save gives it: blank rows are left out
-  rulesList.shown().forEach(row => { const rule = rulesList.ruleOf(row, groups); rowCheck.show(row, Object.keys(rule).length ? rowCheck.rule(rule, ++number, groups, rules) : null, "data-q"); });
-  const lines = watchedLines();
-  rowCheck.repos(watchedRepos(), rules)
-    .forEach((problem, i) => rowCheck.show(lines[i], problem, "data-r", lineField));   // Save's alone: a folder, what gh reads
-  document.querySelectorAll("#repoRows .rline.gone").forEach(row => rowCheck.mark(row, ""));
-}
-function cfgEdited() {
-  checkRows();
-  const keys = cfgChanged() ? changedKeys() : [], where = markNav(keys);
-  showChanges(cfgChanged() ? Math.max(1, keys.length) : 0, where);
-  if (!$("cfgProblems").hidden) tellProblems();         // the line on top goes once every field is fixed
-}
-function broken(el) {                                   // the rule the field's value breaks, or ""
-  const rule = cfgRules[el.dataset.key];
-  if (!rule) return "";
-  const given = el.classList.contains("timefield") ? String(timeField.seconds(el)) : el.validity.badInput ? "?" : el.value.trim();
-  const text = given || String(getKey(cfgDefaults, el.dataset.key) ?? "");
-  if (!text) return rule.required ? rule.rule : "";      // empty: its default, which is checked instead
-  if (rule.match) return new RegExp(rule.match).test(text) ? "" : rule.rule;
-  return rule.least === undefined ? "" : leastBroken(rule, text);
-}
-function markField(el, text) {                          // its rule or what the server said, right under the field; "": fixed
-  const box = el.closest(".field"), err = box.querySelector(".err");
-  box.classList.toggle("bad", !!text);
-  err.textContent = text; err.hidden = !text;
-  (el.classList.contains("timefield") ? el.querySelector(".tnum") : el).setAttribute("aria-invalid", String(!!text));
-}
-const MARKED = ".field.bad, .rline.bad, .ruleline.bad, .gline.bad";   // a field or a row of a list, red
-function problems() {                                   // the fields marked red, in the sheet's order: what takes the cursor, and the name
-  return [...$("cfgForm").querySelectorAll(MARKED)].map(box => {
-    if (box.classList.contains("rline"))                // its field in the details, else its ⋯
-      return {el: box.querySelector(".rdetails input.bad") || box.querySelector(".rmore"), name: box.dataset.repo || "a repo"};
-    if (!box.classList.contains("field"))               // a rule or a group: the control at fault, else its first
-      return {el: box.querySelector(".bad") || box.querySelector("input, [data-dd]"), name: box.querySelector(":scope > .err").textContent.split(":")[0].replace(/^./, c => c.toUpperCase())};
-    const el = box.id === "repoField" ? $("addRepoName") : box.querySelector(".tnum") || box.querySelector("input:not([type=checkbox]), textarea, [data-dd]");
-    return {el, name: box.querySelector(".name").textContent.replace(/ \(.*\)$/, "")};
-  });
-}
-function tellProblems() {
-  const names = problems().map(p => p.name);
-  $("cfgProblems").textContent = `Not saved: ${names.length} field${names.length === 1 ? " needs" : "s need"} fixing: ${names.join(", ")}`;
-  $("cfgProblems").hidden = !names.length;
-}
-function showProblems() {                               // a Save with a problem: the line on top, and the cursor in the first field to fix
-  tellProblems();
-  const first = problems()[0];
-  if (first) {
-    $("cfgSearch").value = ""; searchSettings();
-    showSection(first.el.closest(".cfgsec").dataset.sec, true);   // its section, in view
-    first.el.focus({preventScroll: true}); first.el.scrollIntoView({block: "center"});
-    if (typeof first.el.selectionStart === "number") first.el.selectionStart = first.el.selectionEnd = first.el.value.length;   // after its text
-  }
-  return !!first;
-}
-function otherThan(key, value) {                       // an Advanced field not at its default says what the default is
-  const fallback = String(getKey(cfgDefaults, key) || ""), given = String(value || "");
-  const same = given === fallback || (!!cfgHome && fallback.startsWith("~/") && given === cfgHome + fallback.slice(1));   // ~ written out
-  return fallback && given && !same ? `Default: ${esc(fallback)}` : "";
-}
-function dimHours() {                                  // Working hours off: their times and the after-hours interval grey (kept)
-  const on = $("f_working_hours_on");
-  if (!on) return;
-  ["f_working_hours_from", "f_working_hours_to", "f_after_hours_interval"].forEach(id => {
-    const field = $(id) && $(id).closest(".field");
-    if (field) field.classList.toggle("dim", !on.checked);
-  });
-}
-$("cfgForm").addEventListener("input", e => {
-  if (e.target.id === "f_working_hours_on") dimHours();
-  const keyed = e.target.closest("[data-key]");         // a time field's number, unit or preset: the field
-  if (keyed) markField(keyed, broken(keyed));
-  const other = e.target.id && $("d_" + e.target.id);
-  if (other) { other.innerHTML = otherThan(e.target.dataset.key, e.target.value.trim()); other.hidden = !other.innerHTML; }
-  else if (e.target.closest(".rline")) nameLine(e.target.closest(".rline"));
-  if (e.target.closest("#repoRows") && $("repoField").classList.contains("bad") && readForm().repos.length) {   // "add at least one repo": done
-    $("repoField").classList.remove("bad"); $("repoField").querySelector(":scope > .err").remove();
-  }
-  if (e.target.closest("#repoRows")) countRepos();
-  if (e.target.closest("#repoRows, #ruleRows") || e.target.id === "f_github_host") followRules();   // a rename shows in the rules at once (ui/rulerepo/)
-  refreshRules(e); cfgEdited();
-});
-$("cfgForm").addEventListener("keydown", e => {         // Enter in a one-line field saves, once Save shows
-  if (e.key !== "Enter" || e.isComposing || e.target.tagName !== "INPUT" || e.target.type === "checkbox" || $("cfgSave").hidden) return;
-  e.preventDefault();
-  sendConfig(false);
-});
-// "Apply a team preset…": the team chooser, the changes, then the normal Save
-let teams = {presets: [], error: null};
-async function loadTeams() {
-  try { teams = await api.get("/api/presets"); }
-  catch (failure) { teams = {presets: [], error: null}; }
-  drawTeams();
-  if (presetsOpen() && !presetEdit) drawPresets();
-}
-function drawTeams() {                                  // Apply… once there are presets; Team presets… always; a wrong built-in file: what is wrong
-  const box = $("teamBox");
-  if (!box) return;
-  box.innerHTML = (teams.presets.length ? '<button id="teamBtn" title="Adds the repos of a team with their switches; every change is shown first">Apply a team preset…</button>' : "")
-    + '<button id="presetsBtn" title="Your own team presets and the built-in ones: new, edit, duplicate, delete">Team presets…</button>'
-    + (teams.error ? `<span class="err">${esc(teams.error)}</span>` : "");
-  if (teams.presets.length) $("teamBtn").onclick = chooseTeam;
-  $("presetsBtn").onclick = openPresets;
-}
-async function chooseTeam() {
-  if (saving) return;
-  const form = readForm();
-  const picked = ask({title: "Apply a team preset", sub: "Adds a team's repos with their switches. You see every change before it is saved.",
-    body: teamList(teams.presets, esc, inForce(form, "github_host"), form.repos), buttons: [{label: "Cancel", value: "cancel"}], focus: "cancel"});
-  $("dlgBody").querySelectorAll("[data-team]").forEach(b => b.onclick = () => finish(b.dataset.team));
-  const choice = await picked;
-  if (choice === "cancel") return;
-  const preset = teams.presets[Number(choice)];
-  let data;
-  try { data = await post("/api/presets/preview", {title: preset.title, config: form}); }
-  catch (failure) { toast("The dashboard did not answer.", true); return; }
-  if (!data.ok) { toast(data.message || "Preset not applied", true); return; }
-  const changes = teamChanged(data.changes), unsaved = changes && cfgChanged();   // Apply saves the whole form
-  const go = await ask({title: `Apply ${preset.title}?`, sub: changes ? "Nothing is removed. Saved at once, checked with GitHub first." : "",
-    body: teamChanges(data.changes, esc) + (unsaved ? '<div class="warnbox">Your other unsaved changes in Settings are saved too.</div>' : ""), focus: "cancel",
-    buttons: changes ? [{label: "Cancel", value: "cancel"}, {label: "Apply", value: "apply", primary: true}] : [{label: "Close", value: "cancel", primary: true}]});
-  if (go !== "apply") return;
-  drawConfig(data.config, {});
-  sendConfig(false);
-}
-// "Team presets…": yours (kept in <state_dir>/presets.json) and the built-in ones. New (blank or from your config),
-// Edit, Duplicate, Delete (a built-in one is only hidden here), Restore built-ins; each change is saved at once
-let presetEdit = null, presetDrawn = "", presetBusy = false, presetsReturn = null;   // presetEdit: {was, heading, base} while editing
-function presetsOpen() { return $("presetsPanel").classList.contains("open"); }
-function openPresets() {
-  if (!presetsOpen()) presetsReturn = remember();
-  presetEdit = null;
-  $("presetsPanel").classList.add("open"); syncLayers();
-  $("preTitle").focus();
-  drawPresets();                                        // what Settings has; loadTeams redraws it from the files
-  loadTeams();
-}
-function closePresets() {
-  presetEdit = null;
-  $("presetsPanel").classList.remove("open"); syncLayers();
-  giveBack(presetsReturn); presetsReturn = null;
-}
-async function presetKept() {                           // an edit not saved: ask first. True: go on
-  if (!presetEdit || JSON.stringify(readPreset()) === presetDrawn) return true;
-  const choice = await ask({title: "Save changes?", sub: "This preset is not saved.",
-    buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard", value: "discard", danger: true},
-      {label: "Save", value: "save", primary: true}], focus: "cancel"});
-  if (choice === "save") { await savePreset(); return !presetEdit; }   // a problem keeps the editor open, at the field
-  return choice === "discard";
-}
-async function tryClosePresets() { if (await presetKept()) closePresets(); }
-function presetFacts(p) {                               // 3 repos: api, web, jobs · automatic review 09:00–17:00 · 5 min between checks · Jira team X
-  const host = String(inForce(cfgLoaded || {}, "github_host")).toLowerCase();
-  return [`${p.repos.length} repo${p.repos.length === 1 ? "" : "s"}: ${p.repos.map(r => r.name).join(", ")}`,
-    p.host && p.host.toLowerCase() !== host ? "on " + p.host : "", p.hours ? `automatic review ${p.hours.from}–${p.hours.to}` : "",
-    p.check_interval == null ? "" : p.check_interval ? span(p.check_interval) + " between checks" : "manual checks",
-    p.jira_team ? "Jira team " + p.jira_team : ""].filter(Boolean).join(" · ");
-}
-function drawPresets() {
-  const list = teams.presets || [], hidden = teams.hidden || [], local = teams.local || {};
-  $("prePath").textContent = local.path ? "Yours: " + local.path : "";
-  $("preBody").innerHTML = `<div class="prebar"><button id="preNew">New preset</button>
-      <button id="preFromConfig" title="The repos you watch with their switches, your automatic-review hours, check interval and Jira team, as saved">New from your config</button>
-      <span class="spacer"></span><button id="preRestore" ${hidden.length ? "" : "disabled"}>Restore built-ins${hidden.length ? ` (${hidden.length})` : ""}</button></div>`
-    + (local.error ? `<div class="warnbox bad">Your presets are not shown: ${esc(local.error)}. The next change keeps that file as presets.json.broken and starts a new one.</div>` : "")
-    + (teams.error ? `<div class="warnbox">Built-in presets not shown: ${esc(teams.error)}</div>` : "")
-    + (list.length ? `<div class="teams prelist">${list.map((p, i) => `<div class="team"><div class="tx"><div class="pretitle"><b>${esc(p.title)}</b>`
-        + `${p.builtIn ? '<span class="tag">built-in</span>' : ""}</div><span class="hint">${esc(presetFacts(p))}</span></div><span class="preacts">`
-        + (p.builtIn ? "" : `<button data-pre-edit="${i}" aria-label="Edit ${esc(p.title)}">Edit</button>`)
-        + `<button data-pre-dup="${i}" aria-label="Duplicate ${esc(p.title)}">Duplicate</button>`
-        + `<button class="danger" data-pre-del="${i}" aria-label="Delete ${esc(p.title)}">Delete</button></span></div>`).join("")}</div>`
-      : '<div class="preempty">No team presets yet. New preset starts an empty one; New from your config fills it with the repos you watch.</div>')
-    + `<p class="meta">Yours are kept on this Mac. The built-in ones come with pr-watch and change with its releases: Duplicate one to change it; Delete only hides it here.${hidden.length ? ` Hidden: ${esc(hidden.join(", "))}.` : ""}</p>`;
-  const host = inForce(cfgLoaded || {}, "github_host");
-  $("preNew").onclick = () => editPreset({title: "", host, repos: [{}]}, "", "New preset");
-  $("preFromConfig").onclick = () => editPreset(presetFromConfig(cfgLoaded || {}), "", "New preset from your config");
-  $("preRestore").onclick = () => changePresets("/api/presets/restore", {});
-  $("preBody").querySelectorAll("[data-pre-edit]").forEach(b => b.onclick = () => { const p = list[b.dataset.preEdit]; editPreset(p, p.title, "Edit " + p.title); });
-  $("preBody").querySelectorAll("[data-pre-dup]").forEach(b => b.onclick = () => {
-    const p = list[b.dataset.preDup];
-    editPreset(Object.assign({}, p, {title: p.title + " copy"}), "", `New preset: a copy of ${p.title}`);
-  });
-  $("preBody").querySelectorAll("[data-pre-del]").forEach(b => b.onclick = () => deletePreset(list[b.dataset.preDel]));
-  if (presetsOpen() && !$("presetsPanel").contains(document.activeElement)) $("preTitle").focus();   // its button went with the row
-}
-function presetFromConfig(cfg) {                        // your saved config: the repos you watch with their switches, your hours, interval, Jira team
-  const host = inForce(cfg, "github_host");
-  return {title: "", host, jira_team: cfg.jira_team || "", check_interval: inForce(cfg, "check_interval"),
-    hours: inForce(cfg, "working_hours.on") ? {from: inForce(cfg, "working_hours.from"), to: inForce(cfg, "working_hours.to")}
-      : {from: "", to: ""},                               // off (always working): none, so applying it leaves theirs
-    repos: (cfg.repos || []).map(r => ({repo: r.repo, name: r.name || "", host: r.host && r.host !== host ? r.host : "",
-      auto_review: r.auto_review !== false})),
-    groups: cfg.groups || {}, rules: (cfg.rules || []).map(rule => {   // a rule on a short name: on owner/name in a preset
-      const repo = (cfg.repos || []).find(r => rule.repo && (r.name || (r.repo || "").split("/").pop()) === rule.repo);
-      return repo ? Object.assign({}, rule, {repo: repo.repo}) : rule;
-    })};
-}
-function editPreset(draft, was, heading) {              // was: the title of the one of yours it replaces ("": a new one)
-  presetEdit = {was, heading, base: was ? draft : null,   // base: that one as loaded, so a change from another tab is not lost
-    carry: Object.fromEntries(["groups", "rules"].filter(k => draft[k] && Object.keys(draft[k]).length).map(k => [k, draft[k]]))};   // its groups and rules: kept as they are
-  drawPresetEditor(draft, {});
-  presetDrawn = JSON.stringify(readPreset());
-  $("p_title").focus();
-}
-function presetField(key, label, input, help, errors, labelFor) {
-  return `<div class="field ${errors[key] ? "bad" : ""}"><label class="name" for="${labelFor || "p_" + key}">${label}</label><div>${input}</div>`
-    + `<div class="help">${help}</div>${errors[key] ? `<div class="err">${esc(errors[key])}</div>` : ""}</div>`;
-}
-function drawPresetEditor(p, errors) {                  // Settings' fields and repo rows; errors: {field: text} from the server
-  const text = (id, value, placeholder, label) => `<input type="text" id="p_${id}" value="${esc(value ?? "")}" placeholder="${esc(placeholder || "")}"`
-    + `${label ? ` aria-label="${esc(label)}"` : ""} autocomplete="off">`;
-  const hours = p.hours || {};
-  $("preBody").innerHTML = `<h3 class="presub">${esc(presetEdit.heading)}</h3>`
-    + presetField("title", "Title", text("title", p.title, "e.g. your team's name"), "What the chooser shows. No other preset may have it.", errors)
-    + presetField("host", "GitHub host", text("host", p.host, inForce(cfgLoaded || {}, "github_host")), "Where its repos are. A repo on another host names its own below.", errors)
-    + presetField("jira_team", "Jira team", text("jira_team", p.jira_team), 'The team\'s value in the Jira "Team" field. Applying fills yours only when yours is empty. Optional.', errors)
-    + presetField("hours", "Working hours", `<div class="hourpair">${text("hours", hours.from, "from", "Working hours from (24 h)")}<span aria-hidden="true">–</span>`
-      + `${text("hours_to", hours.to, "to", "Working hours to (24 h)")}</div>`, "Local time, 24 h (HH:MM). Applying turns your working hours on with these; empty: yours stay as they are.", errors)
-    + presetField("check_interval", "Check PRs every", timeField.markup({id: "p_check_interval", kind: "check", value: p.check_interval ?? "", fallback: null,
-        label: "Check PRs every"}), "How often the watcher looks at the PRs: Manual, or at least 30 seconds. Applying sets yours to it; none chosen: yours stays.", errors, "p_check_interval_n")
-    + `<div class="field ${errors.repos ? "bad" : ""}"><label class="name">Repos</label><div class="help">One row per repo with its switches, and under it why the repo is the team's (optional). Host empty = the preset's host.</div>
-      ${errors.repos ? `<div class="err">${esc(errors.repos)}</div>` : ""}</div>
-    <div class="repo-head-row"><span>owner/name</span><span>short name</span><span>host (optional)</span><span>auto review</span><span></span></div>
-    <div id="preRows">${(p.repos || []).map((r, i) => repoRow(r, errors["repos." + i], true)).join("")}</div>
-    <div class="repo-actions"><button id="preAddRepo">+ Add repo</button></div>
-    <div class="actions"><button class="primary" id="preSave">Save</button><button id="preCancel">Cancel</button>
-      <span class="note" id="preNote">${Object.keys(errors).length ? "Some fields need a fix." : ""}</span></div>`;
-  $("preAddRepo").onclick = () => { $("preRows").insertAdjacentHTML("beforeend", repoRow({}, null, true)); wireRemove($("preRows")); };
-  wireRemove($("preRows"));
-  $("preSave").onclick = () => savePreset();
-  $("preCancel").onclick = async () => { if (await presetKept()) { presetEdit = null; drawPresets(); } };
-}
-function readPreset() {                                 // the editor as the server takes it (preset_from_form tidies it)
-  const value = id => $(id).value.trim();
-  return {title: value("p_title"), host: value("p_host"), jira_team: value("p_jira_team"),
-    hours: {from: value("p_hours"), to: value("p_hours_to")}, check_interval: String(timeField.seconds($("p_check_interval"))),
-    repos: [...$("preRows").querySelectorAll(".repo-row")].map(row => {
-      const get = k => row.querySelector(`[data-r="${k}"]`);
-      return {repo: get("repo").value.trim(), name: get("name").value.trim(), host: get("host").value.trim(),
-        auto_review: get("auto_review").checked, evidence: get("evidence").value.trim()};
-    }).filter(r => r.repo || r.name), ...((presetEdit || {}).carry || {})};
-}
-async function savePreset(how) {                        // how "over": over another tab's change; "new": as a new preset
-  if (presetBusy) return;
-  if (how) Object.assign(presetEdit, {base: null}, how === "new" ? {was: "", heading: "New preset"} : {});
-  presetBusy = true; $("preSave").disabled = true; $("preNote").textContent = "Saving…";
-  const draft = readPreset();
-  let conflict = "";
-  try {
-    const data = await post("/api/presets/save", {title: presetEdit.was, base: presetEdit.base, preset: draft});
-    if (data.presets) { teams = data; drawTeams(); }
-    if (data.ok) { toast(data.message); presetEdit = null; drawPresets(); return; }
-    if (data.errors) {                                  // under each field, as Settings does
-      drawPresetEditor(draft, data.errors);
-      const bad = $("preBody").querySelector(".bad input");
-      if (bad) bad.focus();
-    } else $("preNote").textContent = data.message || "Not saved.";
-    conflict = data.conflict || "";
-  } catch (failure) {
-    $("preNote").textContent = "The dashboard did not answer.";
-  } finally { presetBusy = false; if ($("preSave")) $("preSave").disabled = false; }
-  if (conflict && presetEdit) presetConflict(conflict);
-}
-async function presetConflict(conflict) {               // another tab changed or deleted this preset since it was opened here
-  const gone = conflict === "gone";
-  const choice = await ask({title: gone ? `${presetEdit.was} is gone` : `${presetEdit.was} changed in another tab`,
-    sub: gone ? "It was deleted or renamed since you opened it here. Save yours as a new preset, or discard yours."
-      : "Since you opened it here. Save yours over that change, or discard yours and see it.",
-    buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard mine", value: "discard", danger: true},
-      {label: gone ? "Save as new" : "Save mine over it", value: "save", primary: true}], focus: "cancel"});
-  if (choice === "discard") { presetEdit = null; drawPresets(); }
-  else if (choice === "save") savePreset(gone ? "new" : "over");
-}
-async function deletePreset(p) {                        // a built-in one is only hidden here
-  const go = await ask({title: `${p.builtIn ? "Hide" : "Delete"} ${p.title}?`, focus: "cancel",
-    sub: p.builtIn ? "A built-in preset is only hidden on this Mac: Restore built-ins brings it back." : "Your preset is deleted. The repos you watch stay as they are.",
-    buttons: [{label: "Cancel", value: "cancel"}, {label: p.builtIn ? "Hide" : "Delete", value: "go", danger: true}]});
-  if (go === "go") changePresets("/api/presets/delete", {title: p.title});
-}
-async function changePresets(path, body) {             // delete and restore: the toast says what happened, the list redraws
-  if (presetBusy) return;
-  presetBusy = true;
-  try {
-    const data = await post(path, body);
-    if (data.presets) { teams = data; drawTeams(); }
-    toast(data.message || "Not changed", !data.ok);
-    if (!presetEdit) drawPresets();
-  } catch (failure) {
-    toast("The dashboard did not answer.", true);
-  } finally { presetBusy = false; }
-}
-$("preClose").onclick = tryClosePresets;
-$("presetsPanel").addEventListener("click", e => { if (e.target.id === "presetsPanel") tryClosePresets(); });
-// the saved reference repos under their field: "fetched 5 min ago · main at abc1234" each, and Fetch now
-let refRepos = [], refBusy = false;
-async function loadRefs() {
-  try { refRepos = (await api.get("/api/refs")).repos || []; }
-  catch (failure) { refRepos = []; }
-  drawRefs();
-}
-function refLine(r) {
-  const at = r.sha ? `${esc(r.branch)} at <span class="sha">${esc(r.sha.slice(0, 7))}</span>` : "";
-  if (r.error) return `<span class="bad">${esc(r.error)}</span>`
-    + (at ? ` · reading ${at}` + (r.fetchedAt ? `, fetched ${esc(ago(r.fetchedAt))}` : "") : "");
-  return r.fetchedAt ? `fetched ${esc(ago(r.fetchedAt))} · ${at}` : "not fetched yet";
-}
-function drawRefs() {
-  const box = $("refState");
-  if (!box) return;
-  box.innerHTML = refRepos.map(r => `<div title="${esc(r.path)}"><b>${esc(r.name)}</b> ${refLine(r)}</div>`).join("")
-    + (refRepos.length ? `<button id="refFetch" title="git fetch each one now; nothing else changes there" ${refBusy ? "disabled" : ""}>${refBusy ? "Fetching…" : "Fetch now"}</button>` : "");
-  if (refRepos.length) $("refFetch").onclick = fetchRefs;
-}
-async function fetchRefs() {
-  refBusy = true; drawRefs();
-  try {
-    const data = await post("/api/refs/fetch");
-    if (data.repos) refRepos = data.repos;
-    toast(data.message || "Fetch failed", !data.ok);
-  } catch (failure) {
-    toast("The dashboard did not answer.", true);
-  } finally { refBusy = false; drawRefs(); }
-}
-function getKey(cfg, key) { return key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), cfg); }
-function inForce(cfg, key) {                          // left out, null or empty: the default, which Save stores
-  const value = getKey(cfg, key);
-  return value === undefined || value === null || value === "" ? getKey(cfgDefaults, key) : value;
-}
-function setKey(cfg, key, value) {
-  const parts = key.split("."), last = parts.pop();
-  let o = cfg; parts.forEach(k => { o[k] = Object.assign({}, o[k] || {}); o = o[k]; });
-  o[last] = value;
-}
-function repoRow(r, err, evidence) {                    // evidence: a row of the preset editor, with why the repo is the team's
-  return `<div class="repo-row ${err ? "bad" : ""}">
-    <input type="text" data-r="repo" placeholder="owner/name" aria-label="owner/name" value="${esc(r.repo || "")}">
-    <input type="text" data-r="name" placeholder="short" aria-label="short name" value="${esc(r.name || "")}">
-    <input type="text" data-r="host" placeholder="default" aria-label="host" value="${esc(r.host || "")}">
-    <label class="switch small" title="Automatic review"><input type="checkbox" data-r="auto_review" aria-label="Automatic review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span></label>
-    <button class="remove xmark" title="Remove this repo" aria-label="Remove this repo"></button>
-    ${evidence ? `<input type="text" class="evidence" data-r="evidence" placeholder="Why it is the team's (optional), e.g. CODEOWNERS: * @acme/rockets" aria-label="Why it is the team's" value="${esc(r.evidence || "")}">`
-      : `<input type="text" class="folder" data-r="folder" placeholder="local folder (optional; empty: reviews run in a copy pr-watch keeps)" aria-label="local folder" value="${esc(r.folder || "")}">`}
-    ${err ? `<div class="err">${esc(err)}</div>` : ""}</div>`;
-}
-function wireRemove(rows) {                             // a repo taken out is an edit too (Settings shows Save)
-  rows.querySelectorAll(".remove").forEach(b => b.onclick = () => { b.closest(".repo-row").remove(); rows.dispatchEvent(new Event("input", {bubbles: true})); });
-}
-// Settings → Repos: one line per repo (its short name, the full owner/name under it, its Auto review switch with its
-// label); ⋯ opens the rest in place. Stop watching greys the line with Undo; Save or Close decides, as every edit
-let lineSeq = 0;                                        // ids that tie a ⋯ to its details
-function repoLine(r, err, host) {                       // host: the default one, for the Host field's placeholder
-  const id = "rl" + (++lineSeq), where = err ? lineField(err) : "";
-  const input = (key, label, placeholder, hint, value = r[key]) => `<label for="${id}_${key}">${label}</label><div><input type="text" id="${id}_${key}" data-r="${key}"
-    value="${esc(value || "")}" placeholder="${esc(placeholder)}" aria-describedby="${id}_err">${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
-  return `<div class="rline"${toldAttr(err)} data-repo="${esc(r.repo || "")}">
-    <div class="rrow"><div class="rid"><b class="rname"></b><span class="rtag" hidden>local folder</span><div class="rfull"></div></div>
-      <div class="rsw"><label class="switch small"><input type="checkbox" data-r="auto_review" ${r.auto_review !== false ? "checked" : ""}><span class="track"></span>Auto review</label></div>
-      <button type="button" class="rmore" aria-expanded="${!!where}" aria-controls="${id}_d">⋯</button><button type="button" class="rundo" hidden>Undo</button></div>
-    <div class="rdetails" id="${id}_d" ${where ? "" : "hidden"}>
-      ${input("name", "Short name", (r.repo || "").split("/").pop(), "On cards, tabs and notifications.")}
-      ${input("host", "Host", `${host} (your default)`)}
-      ${input("folder", "Local folder", folderDefault(r.name || (r.repo || "").split("/").pop()), "Only if you want reviews to run in your own clone. Nothing is written in it.")}
-      ${input("rebase_check", "Auto-rebase check", "none", "A command Auto-rebase runs in the rebased branch before it pushes, e.g. make test; if it fails, nothing is pushed. Empty: none.", (r.auto_rebase || {}).check)}
-      <span></span><div><button type="button" class="danger rstop"></button></div></div>
-    <div class="err" id="${id}_err" hidden></div></div>`;
-}
-function lineField(err) {                               // the detail a server's problem is about; "": the repo itself
-  return /^short name/.test(err) ? "name" : /^host/.test(err) ? "host" : /^local folder/.test(err) ? "folder" : "";
-}
-function folderDefault(name) {                          // where a repo without a local folder is reviewed (background.repo_folder)
-  const home = cfgHome && cfgState.startsWith(cfgHome + "/") ? "~" + cfgState.slice(cfgHome.length) : cfgState;
-  return `a copy pr-watch keeps in ${home.replace(/\/$/, "")}/checkouts/${name}`;
-}
-function defaultHost() { return ($("f_github_host") && $("f_github_host").value.trim()) || getKey(cfgDefaults, "github_host") || "github.com"; }
-const autoAllOn = () => {                              // Automatic review for all repos, as the Reviews section has it now
-  const field = $("f_auto_review_on");
-  return field ? field.checked : inForce(cfgLoaded || {}, "auto_review.on") !== false;
-};
-function dimLine(row, on = autoAllOn()) {              // off for all: the repo's switch greyed and disabled, keeping its position
-  const sw = row.querySelector(".rsw .switch");
-  sw.classList.toggle("dim", !on); sw.title = on ? "" : repoList.allOffHover("in Automation");
-  sw.querySelector("input").disabled = !on || row.classList.contains("gone");
-}
-const dimRepoLines = () => { const on = autoAllOn(); $("repoRows").querySelectorAll(".rline").forEach(row => dimLine(row, on)); };
-function wireRepos() {
-  $("repoRows").querySelectorAll(".rline").forEach(wireLine);
-  if ($("f_auto_review_on")) $("f_auto_review_on").addEventListener("change", dimRepoLines);   // the Reviews section's switch
-  countRepos();
-  const name = $("addRepoName");
-  name.oninput = () => { $("addRepoErr").hidden = true; repoChoices(); };
-  name.onkeydown = e => {                               // Enter adds; it does not save
-    if (e.key !== "Enter" || e.isComposing) return;
-    e.preventDefault(); e.stopPropagation(); addRepo(name.value);
-  };
-  $("addRepo").onclick = () => addRepo(name.value);
-}
-function wireLine(row) {
-  nameLine(row); dimLine(row);
-  row.querySelector(".rmore").onclick = e => openLine(row, e.currentTarget.getAttribute("aria-expanded") !== "true");
-  row.querySelector(".rstop").onclick = () => { stopLine(row, true); row.querySelector(".rundo").focus(); };
-  row.querySelector(".rundo").onclick = () => { stopLine(row, false); row.querySelector(".rmore").focus(); };
-}
-function nameLine(row) {                                // what the line says follows its details as you type
-  const get = k => row.querySelector(`[data-r="${k}"]`).value.trim(), repo = row.dataset.repo;
-  const name = get("name") || repo.split("/").pop(), host = get("host");
-  row.querySelector(".rname").textContent = name;
-  row.querySelector(".rfull").textContent = repo + (host && host !== defaultHost() ? " · " + host : "");
-  row.querySelector(".rtag").hidden = !get("folder");
-  row.querySelector('[data-r="folder"]').placeholder = folderDefault(name);
-  row.querySelector(".rmore").setAttribute("aria-label", `Details of ${name}`);
-  row.querySelector(".rstop").textContent = `Stop watching ${name}`;
-  row.querySelector(".rundo").setAttribute("aria-label", `Undo: watch ${name} again`);
-}
-function openLine(row, open) {
-  row.querySelector(".rmore").setAttribute("aria-expanded", String(open));
-  row.querySelector(".rdetails").hidden = !open;
-}
-function stopLine(row, gone) {
-  row.classList.toggle("gone", gone);
-  if (gone) { openLine(row, false); rowCheck.forget(row); }   // its red goes with it, Save's too (checkRows)
-  dimLine(row);                                         // its switch: back as it was, or greyed while off for all
-  row.querySelector(".rmore").hidden = gone; row.querySelector(".rundo").hidden = !gone;
-  row.dispatchEvent(new Event("input", {bubbles: true}));
-}
-function watchedLines() { return [...document.querySelectorAll("#repoRows .rline:not(.gone)")]; }
-function watchedRepos() { return watchedLines().map(row => { const get = k => row.querySelector(`[data-r="${k}"]`).value.trim(); return {repo: row.dataset.repo, name: get("name"), host: get("host")}; }); }   // as Save sends them
-function countRepos() { $("repoCount").textContent = `${watchedLines().length} watched`; }
-function addRepo(typed) {                               // from the search or typed; checked against GitHub on Save
-  const full = typed.trim(), box = $("addRepoErr"), say = text => { box.textContent = text; box.hidden = !text; };
-  if (!/^[\w.-]+\/[\w.-]+$/.test(full)) { say("owner/name, e.g. acme/api"); $("addRepoName").focus(); return; }
-  const same = [...document.querySelectorAll("#repoRows .rline")].find(row => row.dataset.repo.toLowerCase() === full.toLowerCase());
-  if (same && !same.classList.contains("gone")) { say(`${same.dataset.repo} is watched already`); return; }
-  if (same) stopLine(same, false);                      // stopped a moment ago: back as it was
-  else {
-    const taken = new Set(watchedLines().map(row => row.querySelector(".rname").textContent));
-    $("repoRows").insertAdjacentHTML("beforeend", repoLine({repo: full, name: shortName(full, taken)}, null, defaultHost()));
-    wireLine($("repoRows").lastElementChild);
-  }
-  say(""); $("addRepoName").value = ""; $("repoChoices").hidden = true; $("addRepoName").focus();
-  $("repoRows").dispatchEvent(new Event("input", {bubbles: true}));
-}
-let yourRepos = {};                                     // host: {repos: [owner/name]} as GitHub lists yours (the setup's list)
-function repoChoices() {                                // yours that match what is typed, up to 8, not the ones watched
-  const host = defaultHost(), q = $("addRepoName").value.trim().toLowerCase(), box = $("repoChoices");
-  if (!q) { box.hidden = true; return; }
-  if (!yourRepos[host]) {
-    yourRepos[host] = {loading: true};
-    fetch(`/api/setup/repos${Q}&host=${encodeURIComponent(host)}`, {cache: "no-store"}).then(a => a.json())
-      .then(r => { yourRepos[host] = {repos: Object.values(r.owners || {}).flat().map(x => x.repo), error: r.error}; },
-            () => { yourRepos[host] = {repos: [], error: "Your repos could not be read"}; })
-      .then(() => { if ($("addRepoName") && !$("repoChoices").hidden) repoChoices(); });
-  }
-  const known = yourRepos[host], watched = new Set(watchedLines().map(row => row.dataset.repo.toLowerCase()));
-  const found = (known.repos || []).filter(r => r.toLowerCase().includes(q) && !watched.has(r.toLowerCase())).slice(0, 8);
-  box.innerHTML = known.loading ? '<div class="meta">Loading your repos…</div>'
-    : found.map(r => `<button type="button" role="option" data-add="${esc(r)}">${esc(r)}</button>`).join("")
-      || `<div class="meta">${known.error ? esc(known.error) : "None of yours matches. Add takes it as typed."}</div>`;
-  box.hidden = false;
-  box.querySelectorAll("[data-add]").forEach(b => b.onclick = () => addRepo(b.dataset.add));
-}
-function readForm() {
-  const cfg = Object.assign({}, cfgLoaded);
-  document.querySelectorAll("#cfgForm [data-key]").forEach(el => {
-    const key = el.dataset.key;
-    let value;
-    if (el.type === "checkbox") value = el.checked;
-    else if (el.classList.contains("timefield")) value = timeField.seconds(el) === "" ? null : timeField.seconds(el);   // seconds; "?" breaks its rule
-    else if (el.type === "number")                      // "90e" reads as empty: "?", which breaks its rule
-      value = el.validity.badInput ? "?" : el.value.trim() === "" ? null : Number(el.value);
-    else if (el.tagName === "TEXTAREA") value = el.value.split("\n").map(x => x.trim()).filter(Boolean);   // a list, one per line
-    else value = el.value.trim();
-    setKey(cfg, key, value);
-  });
-  const old = {}; (cfgLoaded.repos || []).forEach(r => old[r.repo] = r);
-  Object.assign(cfg, readRules());
-  cfg.repos = [...document.querySelectorAll("#repoRows .rline:not(.gone)")].map(row => {   // Stop watching: out on Save
-    const get = k => row.querySelector(`[data-r="${k}"]`);
-    const entry = Object.assign({}, old[row.dataset.repo] || {});
-    entry.repo = row.dataset.repo; entry.name = get("name").value.trim();
-    delete entry.blocker; delete entry.stale_main_guard;  // the old Stale-main guard's switch: gone on Save
-    if (get("auto_review").checked) delete entry.auto_review; else entry.auto_review = false;
-    const host = get("host").value.trim(); if (host) entry.host = host; else delete entry.host;
-    const folder = get("folder").value.trim(); if (folder) entry.folder = folder; else delete entry.folder;
-    const check = get("rebase_check") ? get("rebase_check").value.trim() : "";   // Auto-rebase's check; its old switch per
-    if (check) entry.auto_rebase = {check}; else delete entry.auto_rebase;        // repo ("on") goes on Save
-    return entry;
-  }).filter(r => r.repo || r.name);
-  return cfg;
-}
-function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id) && ($(id).disabled = on || (id === "cfgUndo" && (!cfgLoaded || !!$(id).dataset.none)))); }
-async function sendConfig(check) {
-  if (saving) return;                                   // no double save while one runs
-  if (cfgBroken) { $("cfgNote").textContent = "Not saved: config.json does not read."; return; }
-  const bad = [...$("cfgForm").querySelectorAll("[data-key]")].filter(el => broken(el));
-  bad.forEach(el => markField(el, broken(el)));
-  if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
-  const cfg = readForm();
-  const manualNow = c => Number(inForce(c, "check_interval")) === 0;   // a new interval alone needs no reload
-  const restarts = cfgLoaded && (["label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)))
-    || manualNow(cfg) !== manualNow(cfgLoaded));
-  if (!check && restarts) {
-    const choice = await ask({title: "Reload the watcher?", sub: "Manual was switched on or off, or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
-      buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
-    if (choice !== "go") return;
-  }
-  setSaving(true);
-  const say = text => { $(check ? "cfgCheckNote" : "cfgNote").textContent = text; };   // a check answers beside its button (the form is drawn again: look it up late)
-  say(check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)");
-  try {
-    let data = await post("/api/config", {config: cfg, check});
-    if (data.ask) {                                     // more reviews at once: the usage warning first
-      if (!(await workerUi.raise(data.ask, {ask, esc, when}))) {
-        QUEUES.forEach(([, queue]) => { const el = $("f_auto_review_at_once_" + queue); if (el) el.value = String(getKey(cfgLoaded || {}, `auto_review.at_once.${queue}`) ?? ""); });
-        say("Not saved: the workers are as they were."); return;
-      }
-      data = await post("/api/config", {config: cfg, check, ack: true});
-    }
-    if (!data.ok) {                                     // what the server refused lands the same way, on its field
-      drawConfig(cfg, data.errors || {});
-      say((data.errors || {})._ || (showProblems() ? "" : "Not saved."));
-      return;
-    }
-    const repoCount = ((data.config || cfg).repos || []).length;   // Check GitHub access says what it read (a save needs a repo)
-    if (check) { drawConfig(cfg, {}); say(`${repoCount} repo${repoCount === 1 ? "" : "s"} and your login read: all good`); return; }
-    cfgLoaded = data.config || cfg; cfgErrors = {}; drawConfig(cfgLoaded, {}, true);   // what was saved is what Settings shows: no change counted
-    cfgDrawn = formNow(); cfgEdited(); configUndo.refresh($("cfgUndo")); settingsGithub.saved($("cfgNote"), clockTime(new Date()), data.applied);
-    loadRefs(); ticketTab.stale(); load(); $("sh_" + cfgSection).focus(); return true;   // the reference repos' lines read again; the focus stays in the section as Discard's
-  } catch (failure) {
-    say("The dashboard did not answer.");
-  } finally { setSaving(false); }
-}
-async function undoConfig() {                          // Settings' bar, and the page's red line: only what it changes (ui/configundo/)
-  const done = await configUndo.open({ask, esc, when, toast, timeText, fields: FIELDS, sections: SECTIONS, sectionOf: sectionOfKey, form: $("cfgForm"), rules: cfgRules});
-  if (done) { if ($("settings").classList.contains("open")) loadConfig(); ticketTab.stale(); load(); }
-}
-$("gearBtn").onclick = openSettings;
-$("cfgClose").onclick = tryCloseSettings;
-$("cfgSave").onclick = () => sendConfig(false);
-$("cfgForm").addEventListener("click", e => { if (e.target.closest("#cfgCheck")) sendConfig(true); });   // its button is drawn with the form
-$("cfgDiscard").onclick = () => {                       // back to what Settings opened with; the section stays
-  $("cfgNote").textContent = ""; $("cfgProblems").hidden = true;
-  drawConfig(cfgLoaded, cfgErrors, true); toast("Changes discarded");
-  $("sh_" + cfgSection).focus();                        // the button went with the changes: the focus stays in the section
-};
-$("cfgUndo").onclick = undoConfig;
-$("cfgSetup").onclick = () => { location.href = "/setup" + Q; };
-$("cfgOut").hidden = !LOCAL_PAGE;                      // the uninstall runs only on the Mac, never from the phone
-async function openUninstall() {                        // Settings' Uninstall, and the app's menu (#uninstall)
-  if (location.hash === "#uninstall") history.replaceState(null, "", location.pathname + location.search);
-  if (!LOCAL_PAGE || uninstalling) return;
-  if (!$("settings").classList.contains("open")) openSettings();
-  await uninstallPrWatch($("cfgUninstall"), on => { uninstalling = on !== false; dialogBusy = on === true; });
-}
-$("cfgUninstall").onclick = openUninstall;
-if (location.hash === "#uninstall") openUninstall();
-$("settings").addEventListener("click", e => { if (e.target.id === "settings") tryCloseSettings(); });
-if (OPEN_SETTINGS) openSettings();
+// ---------- Settings and the setup are pages of their own (prw serve: /settings, /settings/<section>, /setup) ----------
+// The gear, #settings, #settings/<section> (the app's menu, the panel, a tour link), Re-run setup and My tickets' Connect Jira
+// leave this page for them, with the token; Uninstall is on /settings.
+const SETTINGS_SECTIONS = ["general", "github", "checking", "automation", "reviews", "usage", "tickets", "repos", "jira", "updates", "claude", "phone", "mine", "advanced"];
+function openSettings(at) { location.assign("/settings" + (SETTINGS_SECTIONS.includes(at) ? "/" + at : "") + Q + (at === "uninstall" ? "#uninstall" : "")); }
+function openSetup() { location.assign("/setup" + Q); }
+function settingsHash(hash) { const m = /^#settings(?:\/(.+))?$/.exec(hash); return m ? decodeURIComponent(m[1] || "") : null; }   // "" is #settings; null is another hash
+$("gearBtn").onclick = () => openSettings();
+if (settingsHash(location.hash) !== null) openSettings(settingsHash(location.hash));
+if (location.hash === "#uninstall") openSettings("uninstall");
 
 // ---------- Updates: the changelog dialog, "Update now", "What's new" ----------
 function setupLink(text) {                              // the desktop app: a missing gh login is fixed on the setup page
@@ -3563,38 +2421,17 @@ if (location.hash === "#update" || location.hash === "#whatsnew") openFromHash()
 $("versionBtn").onclick = () => showWhatsNew();
 $("checkUpd").onclick = checkForUpdates;
 
-// ---------- the guided tour: chapter 1 once after the first setup (#tour/main), its menu from Settings and the app's ----------
+// ---------- the guided tour: chapter 1 once after the first setup (#tour/main), its menu from Settings (a page of its own) and the app's ----------
 // The page dims and one element stays lit, with a small card next to it. It runs in chapters (ui/tourchapters/), picked
-// in its menu (ui/tourpick/: #tour, Settings' Take the tour); a chapter's last card goes on to the next. The menu-bar
+// in its menu (ui/tourpick/: #tour, which Settings' Take the tour opens); a chapter's last card goes on to the next. The menu-bar
 // panel walks only its own chapter (ui/tourplace/: also once at its first open). A step whose
 // element is not shown (no update) is skipped; one with nothing of its own shows an example.
 let tourPart = 0, tourSteps = [], tourAt = 0, tourReturn = null, stopPlacing = null, tourMissed = 0;
 function tourShown() { return !$("tour").hidden; }
 function tourHash(hash) { return hash === "#tour" || TOUR.some(c => hash === "#tour/" + c.id); }   // the menu; a chapter
 function litOnPage(el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"; }
-const settingsNarrow = () => matchMedia("(max-width: 700px)").matches;   // a phone: the list of sections, then one
-const tourHas = step => step.settings ? !step.phone || settingsNarrow()   // settings: in Settings, opened at its stop
-  : step.panel ? tourPanel.has(step)                    // panel: in a panel or a menu, opened at its stop (ui/tourpanel/)
+const tourHas = step => step.panel ? tourPanel.has(step)  // panel: in a panel or a menu, opened at its stop (ui/tourpanel/)
   : tourTargets(step).length || tourExampleNeeded(step);
-let tourOpened = false;                                  // Settings opened by the tour: the tour closes it again
-function tourSettings(step) {                           // Settings is open at its stops only, at the stop's section
-  const at = step && step.settings, open = $("settings").classList.contains("open");
-  if (!at) {                                            // edits are never dropped: those wait for the tour's end, which asks
-    if (tourOpened && open && !(cfgLoaded && cfgChanged())) { tourOpened = false; closeSettings(); }
-    return;
-  }
-  if (!open) { openSettings(); tourOpened = true; settingsReturn = tourReturn; }   // its close: back to where the tour began
-  if (cfgSearchText()) { $("cfgSearch").value = ""; searchSettings(); }
-  if (SECTIONS.some(([id]) => id === at) && cfgSection !== at) {   // a new section (before the form is drawn: it draws there)
-    cfgSection = at; if ($("sec_" + at)) showSection(at, true);
-  }
-  tourInSettings(step);                                 // in the same one it scrolls only to what is not in view
-}
-function tourInSettings(step) {                         // a phone: one section at its stops, else the list (Search, foot, Save);
-  $("settings").classList.toggle("picked", SECTIONS.some(([id]) => id === step.settings));   // its part in view (a field: in
-  const els = tourTargets(step), el = els[0], r = el && el.getBoundingClientRect(), m = el && el.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
-  if (r && (r.top < Math.max(m.top, 0) || Math.max(...els.map(e => e.getBoundingClientRect().bottom)) > Math.min(m.bottom, innerHeight))) el.scrollIntoView({block: "start"});   // its scrolling part), also once what is drawn late pushed it (the rules' grid)
-}
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)
     const found = [].concat(group || []).map(sel => [...document.querySelectorAll(sel)]
@@ -3625,7 +2462,6 @@ const tourNeighbour = by => {                           // the next (1) or the o
 function startTour(chapter) {                           // a chapter's id (ui/tourchapters/); none: the menu of chapters
   if (uninstalling) return;
   if (!tourShown()) {
-    tourOpened = false;
     if (topLayer()) { toast("Close what is open first, then take the tour"); return; }
     if (!$("themeMenu").hidden) closeThemeMenu(false);
     if (!$("everyMenu").hidden) closeEveryMenu(false);
@@ -3639,7 +2475,7 @@ function startTour(chapter) {                           // a chapter's id (ui/to
 }
 function openChapterMenu() {                            // nothing lit: the card is the menu of chapters (ui/tourpick/)
   tourSteps = []; tourAt = 0;
-  tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null); tourTile.show(null);
+  tourExample(); tourPanel.show(null); tourTab.show(null); tourTile.show(null);
   if (!tourPick.open(TOUR.filter(tourPlace.offered).map(({id, name}) => ({id, name})), startTour)) endTour();
 }
 function tourBegin(part, atEnd) {
@@ -3651,10 +2487,9 @@ function tourBegin(part, atEnd) {
   showTourStep();
 }
 function showTourStep() {
-  if (tourSteps[tourAt].settings && cfgDrawn && $("settings").matches(".open.broken")) { tourDrop(tourSteps.filter(s => s.settings)); return; }   // config.json does not read: none in it
-  tourTile.show(tourSteps[tourAt]); tourPanel.show(tourSteps[tourAt]); tourExample(); tourSettings(tourSteps[tourAt]);
+  tourTile.show(tourSteps[tourAt]); tourPanel.show(tourSteps[tourAt]); tourExample();
   const step = tourSteps[tourAt], first = tourTargets(step)[0], last = tourAt === tourSteps.length - 1;
-  if (first && !step.settings && (r => r.top < 0 || r.bottom > innerHeight)(first.getBoundingClientRect())) first.scrollIntoView({block: "center"});   // Settings: tourInSettings
+  if (first && (r => r.top < 0 || r.bottom > innerHeight)(first.getBoundingClientRect())) first.scrollIntoView({block: "center"});
   const next = last ? tourNeighbour(1) : -1;            // a chapter's last card: on to the next one, or Done
   $("tourCount").textContent = `${TOUR[tourPart].name} · ${tourAt + 1} of ${tourSteps.length}`;
   $("tourTitle").textContent = step.title; $("tourText").textContent = step.text; $("tourWords").scrollTop = 0;
@@ -3662,23 +2497,20 @@ function showTourStep() {
   tourPick.next(next < 0 ? null : TOUR[next].name);
   $("tourNext").textContent = last ? "Done" : "Next";
   const lift = placeTour();                             // no side holds the whole card (a phone): what it lights goes up
-  if (lift && first && !step.settings) { scrollBy(0, lift); placeTour(); }
+  if (lift && first) { scrollBy(0, lift); placeTour(); }
   $("tourNext").focus();
 }
 function placeTour() {                                  // 0, or how far the page goes up to make room for the whole card
   if (!tourShown() || tourPick.shown()) return;         // the menu: in the middle (ui/tourpick/)
   tourPanel.show(tourSteps[tourAt]); tourExample();     // a tap closed its menu; the page was drawn again: its example back
   const step = tourSteps[tourAt];
-  const waits = step.settings && !cfgDrawn || !tourPanel.ready(step);   // Settings still reads config.json, a panel what
-  $("tour").classList.toggle("waiting", waits);         // it lists: the stop shows once drawn; not in 10 s, none in it
-  if (waits && ++tourMissed >= 25) tourDrop(tourSteps.filter(s => step.settings ? s.settings : s.panel === step.panel));
+  const waits = !tourPanel.ready(step);                 // a panel still reads what it lists
+  $("tour").classList.toggle("waiting", waits);         // the stop shows once drawn; not in 10 s, none in it
+  if (waits && ++tourMissed >= 25) tourDrop(tourSteps.filter(s => s.panel === step.panel));
   else if (waits) Object.assign($("tourHole").style, {width: "0px", height: "0px"});   // the page dimmed, nothing lit yet
   if (waits) { tourMenuBarChapter.room(null); return; }   // the stop before's room goes
-  if (step.settings) tourInSettings(step);              // the window crossed 700 px: the list or the section again
   tourPanel.reveal(step);                               // a part a panel lists below the window: up into view
-  const main = $("cfgMain").getBoundingClientRect();    // a tall field in Settings: lit as far as it shows
-  const lit = tourTargets(step).map(el => (r => el.closest("#cfgMain")
-    ? {left: r.left, right: r.right, top: Math.max(r.top, main.top), bottom: Math.min(r.bottom, main.bottom)} : r)(el.getBoundingClientRect()));
+  const lit = tourTargets(step).map(el => el.getBoundingClientRect());
   if (!lit.length) {                                    // gone for good (merged, released): the step goes too
     if (++tourMissed >= 2) tourDrop();
     return;
@@ -3709,10 +2541,9 @@ function tourBack() {
 function endTour() {
   if (!tourShown()) return;
   $("tour").hidden = true; stopPlacing(); tourMenuBarChapter.room(null);
-  tourPick.close(); tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null); tourTile.show(null);
+  tourPick.close(); tourExample(); tourPanel.show(null); tourTab.show(null); tourTile.show(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;
-  if (tourOpened) { tourOpened = false; if ($("settings").classList.contains("open")) tryCloseSettings(); }   // edits: it asks
   afterLayer();
 }
 $("tourNext").onclick = tourNext;
@@ -3725,11 +2556,6 @@ addEventListener("keydown", e => {                      // arrows step, Escape e
   if (act) { e.preventDefault(); e.stopImmediatePropagation(); act(); }
   else if (menu && /^(Arrow\w+|Home|End)$/.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); tourPick.keys(e); }
 }, true);
-async function tourFromSettings(chapter) {              // Settings closes first (its leave question, if changed)
-  await tryCloseSettings();
-  if (!$("settings").classList.contains("open")) startTour(chapter);
-}
-$("cfgTour").onclick = () => tourFromSettings();
 function tourReady() { return !!state && !state.loading && $("cover").hidden; }
 if (tourHash(location.hash)) tourPlace.fromHash();
 </script>

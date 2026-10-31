@@ -10,7 +10,7 @@
 // Merge" in a wider last column), drawn by the tab (ui/mytickets/) in a <div class="flowbox">: its switches are
 // the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them). Its last
 // words name the first switch that is off, from Plan to Merge, where the flow stops: "· stops at Merge: off". The
-// same switches are in Settings › Automation (ui/automation/).
+// same switches are in Settings › Automation.
 const mineFlow = (() => {
   const {html, render} = htmPreact;
   const stepOf = id => switchHelp.row(id).step || switchHelp.name(id);   // a flow shows a switch by its short step name

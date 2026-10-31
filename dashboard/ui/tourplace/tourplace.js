@@ -5,7 +5,7 @@
 // (or its Next), the app opens its panel at #tour/panel. A browser never offers it. The app's panel walks it once by
 // itself, at its first open with its tiles shown; the first setup's way in (#tour/main) makes the next open walk it
 // again. An address starts the tour (fromHash): #tour the menu of chapters (the app's menu), #tour/<id> a chapter.
-// The page's PANEL, tourHas, tourReady, tourShown, startTour, tourFromSettings, topLayer, asleep, litOnPage, state,
+// The page's PANEL, tourHas, tourReady, tourShown, startTour, topLayer, asleep, litOnPage, state,
 // panelErrOpen and panelErrors; native.js' handlers, appHandler, whileShown.
 const tourPlace = (() => {
   const SEEN = "prwatch.panelTour";                     // the app's panel walked its chapter by itself
@@ -39,9 +39,6 @@ const tourPlace = (() => {
     const chapter = location.hash.split("/")[1];
     history.replaceState(null, "", location.pathname + location.search);
     if (chapter === "main") forget();
-    if (document.getElementById("settings").classList.contains("open") && !document.getElementById("dialog").classList.contains("open")) {
-      tourFromSettings(chapter); return;
-    }
     let ticks = 0;                                      // once the PRs are drawn: a read of GitHub can take a while
     const stop = whileShown(() => {
       if (++ticks > 900) stop();                        // 3 min: start with what is there, or not at all without a server

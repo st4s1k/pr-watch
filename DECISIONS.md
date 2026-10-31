@@ -3380,6 +3380,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why, the words (2026-10-09), after builds grew the stops to 15-143 words: "what are you writing romances? did you
   even use writing-std? ... those are explanation tooltips not manuals". The build prompt had sent only release notes
   through writing-std; the tour also jumped around and skipped most of Settings.
+  Then (2026-10-31, the switch): Settings and the setup are pages of their own (prw serve: `/settings`, `/setup`), not a
+  dialog of this page, so the tour cannot light their parts. The Settings chapter is two stops at the gear
+  (`ui/toursettings/`); the dashboard only links to the new pages (the gear, `#settings/<section>`, Re-run setup and
+  My tickets' Connect Jira, with the token).
 - **A test waits for what it checks, never for a time, and holds on a busy Mac.** `box.wait_for` and `page.wait`
   give up only after 60 s; `box.within` is the one way to say "nothing happens in that time"; files a running
   dashboard or watcher reads are written whole; a test that sets the page's state drops a read on its way. A failed

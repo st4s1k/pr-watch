@@ -1,5 +1,5 @@
 """Open the dashboard from your phone on the same Wi-Fi: the second listener, who may open the dashboard through it,
-the network it follows, Settings' section, and the one-time cleanup after the release before it. The network is the
+the network it follows, and the one-time cleanup after the release before it. The network is the
 sandbox's (PR_WATCH_NETWORK): fe80::1 on lo0 stands for the Mac's Wi-Fi address, never the Mac's own network. The
 plugin's pieces on their own (the QR code, the network, the switch on the test kit): bin/phone/tests/."""
 import http.client
@@ -350,28 +350,6 @@ class NoOldWords(unittest.TestCase):
 
 @unittest.skipUnless(browser.available(), "no Google Chrome")
 class PhonePages(unittest.TestCase):
-    def test_settings_shows_the_address_and_its_code(self):
-        box = Sandbox()
-        self.addCleanup(box.close)
-        box.network(LAN)
-        _, base, token = box.start_server()
-        port = base.rsplit(":", 1)[1]
-        page = browser.Browser(box)
-        self.addCleanup(page.close)
-        page.open(f"{base}/?t={token}#settings/phone")   # Settings at its Phone section
-        page.wait("document.getElementById('phoneState') && document.getElementById('phoneState').textContent !== 'Looking at the network…'")
-        self.assertEqual(page.js("[$('phoneOn').checked, $('phoneOn').disabled, $('phoneState').textContent]"), [False, False, ""])
-        self.assertIn("Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.", page.js("$('phoneField').textContent"))
-        page.click("#phoneOn")
-        page.wait("!!document.querySelector('#phoneState .qr svg')")
-        self.assertEqual(page.js("$('phoneUrl').textContent"), f"http://[fe80::1%25lo0]:{port}/?t={token}")
-        self.assertIn("Listening on Wi-Fi fe80::/64.", page.js("$('phoneState').textContent"))
-        self.assertEqual(page.js("$('cfgSave').hidden"), True, "switched and saved at once: nothing for Save")
-        self.assertEqual(page.js("document.querySelector('#phoneState .qr').getBoundingClientRect().width"), 176)
-        box.network(dict(LAN, gateway_mac="aa:bb:cc:dd:ee:99"))
-        page.wait("loadPhone(), document.getElementById('phoneState').textContent.includes('another network')", timeout=20)
-        self.assertEqual(page.errors(), [])
-
     def test_on_the_phone_the_token_leaves_the_address(self):
         """Chrome reaches the listener at [::1], let in here as one more range (PR_WATCH_PHONE_CLIENTS)."""
         box = Sandbox()

@@ -2,7 +2,7 @@
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
 import type { ParkedRow } from '../hooks/reader/lanepark.ts'
-import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, Usage, WeekSeries } from '../hooks/model.ts'
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, Usage } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -105,10 +105,6 @@ export const RUNNING: BoardData = {
     ],
     count: 52,
   },
-  releases: [
-    { tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'], cost: 3.2 },
-    { tag: 'v1.72.2', when: 'yesterday 23:59', titles: ['A late read no longer puts back older cards'], cost: 2.88 },
-  ],
   stuck: [],
   flight: BUILDING_FLIGHT,
   tests_job: JOB,
@@ -154,11 +150,6 @@ export const STOPPED: BoardData = {
 
 export const LONG: BoardData = { ...RUNNING, queue: { ...RUNNING.queue!, count: 10,
   next: Array.from({ length: 10 }, (_, i) => ({ n: i + 1, title: 'Item ' + (i + 1), size: 'S', kind: 'bug', building: false })) } }
-export const releases = (n: number) => Array.from({ length: n }, (_, i) =>
-  ({ tag: 'v1.72.' + (n + 1 - i), when: '00:36', titles: ['Release ' + i], cost: 1 }))
-// 40 releases to scroll (no usage read yet)
-export const FILLED: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, usage: null, releases: releases(40) }
-
 // Paused (run-queue.sh ready, 2026-10-06): by you (Pause, until Resume) or by the health check (no network, until green)
 export const BY_YOU: BoardData = { ...SHIPPING, pause: { by: 'you', since: '17:42', waiting_for: [] } }
 export const NO_NET: BoardData = { ...SHIPPING, pause: { by: 'network', since: '17:40', waiting_for: ['GitHub', "Claude's servers"] } }
@@ -212,9 +203,9 @@ export const OWN_PAUSES: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: 
 export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD, flight: null }, lane_pauses: { queue: '20:30', tools: '21:05' } }
 
 // Every state the board draws, for the checks that run over all of them
-// Each runner's own use of the week (reader/shares.ts), 2 M units in 1 % of an estimated week: 31 %, 9 %, 4 %, others 6 %;
+// An estimated week of 2 M units in 1 %, three runners with sessions
 export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
-  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, rust: 0, others: 12 }, testfix: null, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }
+  testfix: null, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }
 
 // Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's
 // release, the bug runner for the runner's queue change
@@ -222,18 +213,14 @@ export const LOCK = { holder: "the bug runner's release v1.154.3", then: 'pushes
 export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RUNNING.runner, waits: LOCK },
   bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, state: 'running', waits: { ...LOCK, holder: "the runner's queue change" } } } }
 
-// The builds' own budget (budget.ts): the maintainer's week on 2026-10-14 at 12:59 as mockups/usage-builds-budget drew
-// it, 67 % used, the builds 36.2 %, PR Watch 8.1 %, their budget 60 %: the builds wait
-export const BUDGET_WEEK: WeekSeries = { points: [[0, 0], [10, 36], [21, 47], [31.58, 67]], from: 0, opens: 92.86,
-  builds: [[0, 0], [10, 25], [21, 28.4], [31.58, 36.2]], prwatch: [[0, 0], [10, 3], [21, 5], [31.58, 8.1]], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-  start: '2026-10-12T07:59' }
+// The builds' own budget: the maintainer's week on 2026-10-14 at 12:59 as mockups/usage-builds-budget drew it, 67 % used, the
+// builds 36.2 %, their budget 60 %: the builds wait
 // The pause line as it was before the curve: the calendar plus the points from the first instant (a start of 100 times the
 // calendar's pace, a sharp corner). The tests that count on exact places on it spread it in; curve.test.ts has the curve.
 export const FLAT = { gate_pause_start: 100, gate_corner: 0 }
 
 export const BUDGET: BoardData = { ...SHIPPING, usage: { ...SHIPPING.usage!, week: 67, calendar: 32, pace: '35 % ahead', gate_points: 35,
-  gate_budget: 60, gate_builds: 36.2, gate_held: true, gate_back: 'Fri 13:20', gate_opens: 'Sun 19:59', week_resets: 'Mon 19 07:59',
-  series: BUDGET_WEEK } }
+  gate_budget: 60, gate_builds: 36.2, gate_held: true, gate_back: 'Fri 13:20', gate_opens: 'Sun 19:59', week_resets: 'Mon 19 07:59' } }
 
 // What builds may use (gate.json "mode"), one fixture each beside BUDGET's: the whole week, a share kept for each work day
 // left and a fixed one, the calendar, a budget, the rate, auto (daily) and auto's curve; the week's pace line read on Thu 15 Oct 17:00, the reset Mon 19 Oct
@@ -255,7 +242,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...STOPPED, tools: TOOLS_STOPPED }, OWN_PAUSES, TOOLS_PAUSED_IDLE,
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, ...CHOICES,
+  WITH_SHARES, LOCK_WAITS, BUDGET, ...CHOICES,
   { ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, { ...RUNNING, tests_job: JOB_CHANGED }, { ...RUNNING, tests_job: JOB_NIGHTLY },
   { ...FAILING, tests_job: { ...JOB_FAILED, kind: 'changed', tests: 212 } }]
 

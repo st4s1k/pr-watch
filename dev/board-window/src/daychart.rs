@@ -9,6 +9,7 @@ use crate::dayscale::{runs, step, steps};
 use crate::dayview::WHO;
 use crate::read::{list, num, point, points};
 use crate::theme::{AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SURFACE, TEXT2, TEXT3};
+use crate::reader::usage::Usage;
 use crate::usage::tone;
 use crate::week::hour;
 use eframe::egui::{self, Ui};
@@ -20,7 +21,7 @@ use serde_json::Value;
 const CHART_HIGH: f32 = 230.0;
 const STRIP: f64 = 0.2; // the hours' strip under the bands, as a share of the day's height
 
-pub fn chart(ui: &mut Ui, u: &Value, d: &Value) {
+pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
     let (from, to) = (num(d, "from"), num(d, "to"));
     let high = num(d, "high").max(1.0);
     let hour_x = (to - from) / 24.0;

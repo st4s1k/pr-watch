@@ -1,5 +1,5 @@
 // A path of points (x in % of the week's time, y in % of the week used), its height at an x, and the part of it between
-// two x: the twin of devboard/hooks/chart.ts, with the Day view's cuts of a path (dayview.ts).
+// two x, with the Day view's cuts of a path (the terminal board's chart.ts and dayview.ts, gone with it).
 use crate::gate::At;
 
 /// A path's height at `x`, from the points around it (the first or the last one outside them)

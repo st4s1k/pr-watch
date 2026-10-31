@@ -1,5 +1,5 @@
-// Each day the week chart offers, as the Day view draws it: the twin of devboard/hooks/dayview.ts (offered, dayOf) and
-// dayscale.ts. A day of the week, the one that holds now or a past one picked on the week chart (the maintainer,
+// Each day the week chart offers, as the Day view draws it (the terminal board's dayview.ts offered and dayOf, and
+// dayscale.ts, gone with it). A day of the week, the one that holds now or a past one picked on the week chart (the maintainer,
 // 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day"), from the reset's
 // hour to the same hour next day; its height from 0 at the day's first hour (its own use, not a slice of the week: the
 // maintainer, 2026-10-21, frames 9-11: "all looks good") up to the day's use, or the highest point of today's zig-zag,
@@ -11,7 +11,8 @@ use crate::daywho::{allowed_day, day_who};
 use crate::gate::At;
 use crate::keepsteps::{keep_steps, steps_in};
 use crate::paths::{cut_at, height_at, in_day, up_to};
-use crate::read::points;
+use crate::reader::series::WeekSeries;
+use crate::reader::usage::Usage;
 use crate::zigzag::{week_path, Zig};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -67,7 +68,7 @@ fn days_offered(start: i64, now_x: f64, first: f64, tz: &TimeZone) -> Vec<DayAt>
 
 /// What every day of one week reads from
 struct Week<'a> {
-    s: &'a Value,
+    s: &'a WeekSeries,
     pts: Vec<At>,
     start: i64,
     zig: Option<Zig>,
@@ -88,11 +89,11 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     let Some(plan) = &w.plan else {
         return Value::Null;
     };
-    let a = from.max(w.s["from"].as_f64().unwrap_or(0.0));
+    let a = from.max(w.s.from);
     if a >= to {
         return Value::Null;
     }
-    let all = points(&w.s["builds"]);
+    let all = w.s.builds.clone();
     let base = if all.is_empty() {
         0.0
     } else {
@@ -141,7 +142,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
         .zip(met)
         .filter(|(_, m)| *m <= to)
         .and_then(|(z, m)| z.path.iter().find(|p| p[0] == m).copied());
-    let s_from = w.s["from"].as_f64().unwrap_or(0.0);
+    let s_from = w.s.from;
     let a = from.max(s_from); // the day, from where the pace line starts
     let zig = if today {
         up_to(&z.map_or_else(|| vec![now], |z| z.path.clone()), to)
@@ -188,14 +189,10 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
 
 /// The days of the week the chart offers, each as the Day view draws it (null when it cannot be); none before the series
 /// says when the week started
-pub fn days(u: &Value, room: &Value, tz: &TimeZone) -> Value {
-    let s = &u["series"];
-    let pts = points(&s["points"]);
-    let (Some(start), Some(last), Some(first)) = (
-        iso(s["start"].as_str().unwrap_or(""), tz),
-        pts.last(),
-        pts.first(),
-    ) else {
+pub fn days(u: &Usage, room: &Value, tz: &TimeZone) -> Value {
+    let Some(s) = u.series() else { return json!([]) };
+    let pts = s.points.clone();
+    let (Some(start), Some(last), Some(first)) = (iso(&s.start, tz), pts.last(), pts.first()) else {
         return json!([]);
     };
     let (last, first) = (last[0], first[0]);

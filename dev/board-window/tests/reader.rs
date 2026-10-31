@@ -6,6 +6,7 @@ mod common;
 use board_window::reader::log::past_lines;
 use board_window::reader::holds::{By, Holds, How, Pause, Stop};
 use board_window::reader::settings::{LaneSet, Source, Stage};
+use board_window::reader::usage::Usage;
 use board_window::reader::{doctors, overlay, overlay_in, watchdog, Kept};
 use common::World;
 use serde_json::{json, Value};
@@ -240,34 +241,38 @@ fn the_usage_fields_files_alone_give() {
     .unwrap();
     let want = node(&w);
     assert!(want["usage"].is_object(), "node gave a usage");
-    let mut got = json!({"runner": {"state": "stopped"}, "usage": {"week": 1}});
+    let mut got = json!({"runner": {"state": "stopped"}});
     overlay(&mut Kept::default(), w.path(), &mut got);
-    for f in [
-        "gate_points",
-        "gate_gap",
-        "gate_resume",
-        "gate_held",
-        "week_unit",
-        "window_unit",
-        "window",
-        "window_resets",
-        "week",
-        "week_resets",
-        "calendar",
-        "pace",
-        "gate_back",
-        "gate_opens",
-        "gate_free",
-        "estimated",
-        "week_used",
+    let u: Usage = serde_json::from_value(got["usage"].clone()).unwrap();
+    let line = u.line().expect("the usage line");
+    let number = |n: Option<f64>| n.map_or(Value::Null, |n| json!(n));
+    // the typed fields against node's, field by field
+    for (field, typed) in [
+        ("gate_points", json!(u.gate.points)),
+        ("gate_gap", json!(u.gate.gap)),
+        ("gate_resume", json!(u.gate.resume)),
+        ("gate_held", json!(u.held)),
+        ("week_unit", number(u.week_unit)),
+        ("window_unit", number(u.window_unit)),
+        ("window", json!(line.window)),
+        ("window_resets", json!(line.window_resets)),
+        ("week", json!(line.week)),
+        ("week_resets", json!(line.week_resets)),
+        ("calendar", number(line.calendar)),
+        ("pace", json!(line.pace)),
+        ("gate_back", json!(line.back)),
+        ("gate_opens", json!(line.opens)),
+        ("gate_free", json!(line.free)),
+        ("estimated", json!(line.estimated)),
+        ("week_used", number(line.week_used)),
     ] {
-        assert_eq!(
-            got["usage"].get(f).unwrap_or(&Value::Null),
-            want["usage"].get(f).unwrap_or(&Value::Null),
-            "{f}"
-        );
+        let node = want["usage"].get(field).unwrap_or(&Value::Null);
+        match (typed.as_f64(), node.as_f64()) {
+            (Some(a), Some(b)) => assert_eq!(a, b, "{field}"), // 3 and 3.0 are the same number
+            _ => assert_eq!(typed, *node, "{field}"),
+        }
     }
-    assert_eq!(got["usage"]["gate_held"], true);
+    assert!(u.held);
 }
 
 #[test]

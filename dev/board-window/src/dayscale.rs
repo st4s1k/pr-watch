@@ -1,6 +1,6 @@
 // The Day view's scale: where builds stop within the day as one path, a line cut to the day's height (from 0 to its
 // top, so nothing runs into the hours' strip under 0), and the y axis's round steps. As the terminal board's
-// dayscale.ts and chart.ts clipPath. Pure.
+// dayscale.ts and chart.ts clipPath (both gone with the terminal board's chart model). Pure.
 use crate::read::{list, num};
 use serde_json::Value;
 

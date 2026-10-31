@@ -1,12 +1,15 @@
 // The typed parts of the saved read, changed one at a time: the holds, the settings, each runner and each lane's Queue
 // rows, as the reader makes them (the way the window changes its own copy of the read as a press is made).
+use board_window::reader::errors::Errors;
 use board_window::reader::flight::{Flight, InFlight};
 use board_window::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
 use board_window::reader::items::Listed;
 use board_window::reader::queue::QueueRow;
+use board_window::reader::releases::Released;
 use board_window::reader::runner::Runner;
 use board_window::reader::settings::Settings;
 use board_window::reader::testsjob::TestsJob;
+use board_window::reader::usage::Usage;
 use serde_json::Value;
 
 /// The read's holds as the reader made them: the pauses, each runner's "pause here" and the Stop
@@ -104,4 +107,45 @@ pub fn tests_job(r: &mut Value, change: impl FnOnce(&mut TestsJob)) {
     let mut now = tests_job_of(r).expect("a tests job that was read");
     change(&mut now);
     r["tests_job"] = serde_json::json!(Ok::<_, String>(now));
+}
+
+/// The Errors card of a read as the reader made it, or why it could not be
+pub fn errors_of(r: &Value) -> Result<Errors, String> {
+    serde_json::from_value(r["errors"].clone()).unwrap_or_else(|e| Err(e.to_string()))
+}
+
+/// Changes the typed Errors of a read
+pub fn errors(r: &mut Value, change: impl FnOnce(&mut Errors)) {
+    let mut now = errors_of(r).expect("errors that were read");
+    change(&mut now);
+    r["errors"] = serde_json::json!(Ok::<_, String>(now));
+}
+
+/// The Released card of a read as the reader made it
+pub fn released_of(r: &Value) -> Released {
+    serde_json::from_value(r["releases"].clone()).unwrap_or_default()
+}
+
+/// Changes the typed Released card of a read
+pub fn released(r: &mut Value, change: impl FnOnce(&mut Released)) {
+    let mut now = released_of(r);
+    change(&mut now);
+    r["releases"] = serde_json::json!(now);
+}
+
+/// The usage of a read as the reader made it (the default before it is made)
+pub fn usage_of(r: &Value) -> Usage {
+    serde_json::from_value(r["usage"].clone()).unwrap_or_default()
+}
+
+/// Changes the typed usage of a read
+pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
+    let mut now = usage_of(r);
+    change(&mut now);
+    r["usage"] = serde_json::json!(now);
+}
+
+/// Changes the usage line of a read (it must have been read)
+pub fn line(r: &mut Value, change: impl FnOnce(&mut board_window::reader::usageline::Line)) {
+    usage(r, |u| change(u.line.as_mut().expect("a usage line that was read")));
 }

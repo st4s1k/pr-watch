@@ -4,7 +4,7 @@
 // green on windows, linux and macos; a system that fails and one that does not answer (a machine that is off, GitHub
 // silent: no code can mend that) are each said. A commit that changes nothing under rust/ starts no run. Its lines start
 // with "systems <sha7>:", no ship's stage to the watchdog (hang.ts reads two spaces and the sha), and the dev board reads
-// "fails on" in them (devboard/hooks/reader/redsystems.ts). Pure: the runner's world comes in as a SystemsWorld, the real
+// "fails on" in them (board-window/src/reader/systems.rs). Pure: the runner's world comes in as a SystemsWorld, the real
 // one in systemsworld.mjs.
 import { RUST } from './cargo.ts'
 import { short } from './names.ts'

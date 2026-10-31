@@ -5,7 +5,6 @@
 // `json` reads what only the board shows too (the sessions, every release, the log, Stuck, costs) and
 // fetches pr-watch's main at most once a minute; without it (/progress) it fetches each time.
 import type { BoardData, Bugs } from '../model.ts'
-import { webOf } from '../links.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
 import { cloneWait } from './clonewait.ts'
 import { costsOf } from './cost.ts'
@@ -27,16 +26,13 @@ import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
 import { procs, ps, shipRun, treeOf } from './procs.ts'
 import { queue } from './queue.ts'
-import { redSystems } from './redsystems.ts'
 import { releases, subjectsOf } from './releases.ts'
-import { boardReleases } from './boardreleases.ts'
 import { sessions } from './sessions.ts'
-import { shares } from './shares.ts'
 import { readSettings } from './sessionsettings.ts'
 import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
 import { notes, SLEEP_FILE } from './sleep.ts'
-import { costs, stuck } from './stuck.ts'
+import { stuck } from './stuck.ts'
 import { parse, suiteMinutes } from './testsjob.ts'
 import { tools } from './tools.ts'
 import { MOST } from './tries.ts'
@@ -49,7 +45,6 @@ export type Options = {
   since?: string                                    // released since then (ISO), else today's (the board: since the last look)
   all?: boolean                                     // released in the last 12 h
   kept?: boolean                                    // the window's read: no git fetch, no usage call (board-window/src/slow.rs runs them)
-  series?: boolean                                  // the week hour by hour, for the chart or the words under the bar
   given?: { log?: string; work?: string; testsJob?: string; gate?: string }   // other files, for a check of a state
 }
 
@@ -124,13 +119,13 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     runner: { running: running || restarting, last: last.slice(11), paused: paused(items), holds: holds(items),
       restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items),
       bugs_wait: Number(await io.read(f.at('.queue-bugs-wait'))) || 0 },
-    failing: failing(items), not_applied: notApplied(log, io.now), systems: redSystems(log, io.now),
+    failing: failing(items), not_applied: notApplied(log, io.now),
     tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
     api_credit: await exists(io, f.at('api-key.on')),
     antigravity_on: await exists(io, f.at('antigravity.on')), antigravity_until: Number(await io.read(f.at('antigravity-until'))) || null,
     clone_wait: await cloneWait(io, f.at('live-wait.json')),
-    usage: await usage(io, f, opts.series, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
+    usage: await usage(io, f, opts.kept), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }
   if (modeOf(asRecord(await readJson(io, f.gate))) === 'whole') data.runner.paused = null   // the whole week: the gate holds nothing, whatever an old line says
@@ -149,11 +144,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   data.rust = rust
   if (opts.json) {
     data.sessions = { runner: people.own }
-    const app = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
-    data.releases = [...app, ...(await boardReleases(io))].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 10)   // newest first
-    data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)
   }
-  ;[data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress too: one that came back
+  if (!opts.kept) [data.errors, data.errors_counts] = await errors(io, f.errors, log)   // /progress: one that came back; the window reads its own
   data.tools = await tools(io, f, log, table)               // the tools' own queue (dev/queue/tools/), its item in flight, its runner
   const queued = [data.queue?.next, data.bugs?.queue?.next, data.testfix?.queue?.next, data.rust?.queue?.next].flatMap((q) => (q ?? []).map((i) => i.title))
   data.parked = await lanePark(io, f, queued)   // each lane's Parked part
@@ -199,16 +191,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   testfix.runner.unstuck = unstuck(log, 'the tests runner', io.now)
   rust.runner.unstuck = unstuck(log, 'the Rust runner', io.now)
   if (opts.json) {
-    const paid = await costs(io, items, f.repo)             // what each release shipped cost
-    const paidBugs = await costs(io, bugLines, f.repo)      // each runner's own: a fix session follows its own lane's check
-    const bySubject = { ...paid.by_subject, ...paidBugs.by_subject }
-    for (const r of data.releases || []) {
-      const each = (await subjects(r.tag)).map((s) => bySubject[s])
-      r.cost = each.some((c) => c) ? round(each.reduce<number>((a, c) => a + (c || 0), 0), 2) : null
-    }
     data.stuck = stuck(data)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
-    data.shares = (await shares(io, f)).shares              // each runner's use of the week, by its own sessions
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))

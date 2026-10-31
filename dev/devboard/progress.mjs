@@ -73,6 +73,6 @@ const io = memo({
 })
 
 const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--gate') }
-const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), kept: args.includes('--kept'), since: arg('--since'),
+const { data, from } = await read(io, { json: args.includes('--json'), peek: args.includes('--peek'), kept: args.includes('--kept'), since: arg('--since'),
   all: args.includes('--all'), given })
 console.log(args.includes('--json') ? JSON.stringify(data) : text(data, from).join('\n'))

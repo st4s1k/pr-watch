@@ -2,7 +2,12 @@
 // their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
 // recorder keeps, joined by a space.
 mod common;
+use board_window::reader::errors::Status;
 use board_window::reader::holds::How;
+use board_window::reader::releases::Made;
+use board_window::reader::systems::RedSystem;
+use board_window::reader::usage::Usage;
+use board_window::reader::gaterule::Mode;
 use board_window::reader::settings::Source;
 use board_window::Recorder;
 use common::{
@@ -153,8 +158,8 @@ fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
 fn clear_done_clears_the_errors_that_are_done() {
     let rec = Recorder::new();
     let mut r = read();
-    r["errors"][0]["done"] = json!(true);
-    let id = title(&r["errors"][0]["id"]);
+    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
+    let id = common::errors_of(&r).unwrap().rows[0].id.clone();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
     click(&mut h, "Clear done", 0);
@@ -406,10 +411,8 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     // 9cce3aaf8 (the maintainer, 2026-10-29): told on the board, no fix item queued
     let rec = Recorder::new();
     let mut r = read();
-    r["systems"] = json!([
-        {"system": "windows", "sha": "a1b2c3d", "time": "2026-10-30 04:12"},
-        {"system": "linux", "sha": "a1b2c3d", "time": "2026-10-30 04:12"}
-    ]);
+    let red = |system: &str| RedSystem { system: system.into(), sha: "a1b2c3d".into() };
+    r["systems"] = json!([red("windows"), red("linux")]);
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Notifications"); // starts folded
     tall(&mut h);
@@ -565,13 +568,13 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     assert!(!h.state().restart.closed);
 }
 
-/// The read in the gate's `mode`, with `fields` set in its usage
-fn gate_read(mode: &str, fields: Value) -> Value {
+/// The read in the gate's `mode`, with its usage changed by `change`
+fn gate_read(mode: &str, change: impl FnOnce(&mut Usage)) -> Value {
     let mut r = read();
-    r["usage"]["gate_mode"] = json!(mode);
-    for (k, v) in fields.as_object().unwrap() {
-        r["usage"][k] = v.clone();
-    }
+    common::usage(&mut r, |u| {
+        u.gate.mode = Mode::of(mode).expect("a choice of the gate");
+        change(u);
+    });
     r
 }
 
@@ -615,7 +618,7 @@ fn a_step_writes_its_one_key() {
     ];
     for (mode, button, call) in cases {
         let rec = Recorder::new();
-        let mut h = running(gate_read(mode, json!({})), &rec, WIDE);
+        let mut h = running(gate_read(mode, |_| {}), &rec, WIDE);
         step(&mut h, button, 0);
         wait_for(&mut h, &rec, 1);
         assert_eq!(rec.calls(), [call], "{mode} {button}");
@@ -624,13 +627,14 @@ fn a_step_writes_its_one_key() {
 
 #[test]
 fn a_step_stops_at_the_end_of_its_range() {
-    let cases: [(&str, Value, &str); 2] = [
-        ("calendar", json!({"gate_gap": 5}), "Lower to go on up"),
-        ("workdays", json!({"gate_keep_day": 20}), "Kept for each work day left up"),
+    type Change = fn(&mut Usage);
+    let cases: [(&str, Change, &str); 2] = [
+        ("calendar", |u| u.gate.gap = 5.0, "Lower to go on up"),
+        ("workdays", |u| u.gate.keep_day = 20.0, "Kept for each work day left up"),
     ];
-    for (mode, fields, button) in cases {
+    for (mode, change, button) in cases {
         let rec = Recorder::new();
-        let mut h = running(gate_read(mode, fields), &rec, WIDE);
+        let mut h = running(gate_read(mode, change), &rec, WIDE);
         step(&mut h, button, 0);
         std::thread::sleep(Duration::from_millis(100));
         assert!(rec.calls().is_empty(), "{mode} {button} went past its end: {:?}", rec.calls());
@@ -641,7 +645,7 @@ fn a_step_stops_at_the_end_of_its_range() {
 fn a_drag_writes_once_when_let_go() {
     use eframe::egui::{Event, Modifiers, PointerButton};
     let rec = Recorder::new();
-    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
     let at = h
         .query_all(By::new().role(Role::SpinButton))
@@ -674,7 +678,7 @@ fn a_drag_writes_once_when_let_go() {
 #[test]
 fn the_corner_slider_snaps_to_a_tenth() {
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", json!({"gate_corner": 1})), &rec, WIDE);
+    let mut h = running(gate_read("auto", |u| u.gate.corner = 1.0), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
     let r = h
         .query_all(By::new().role(Role::Slider))
@@ -702,7 +706,7 @@ fn the_corner_slider_snaps_to_a_tenth() {
 fn the_corner_slider_writes_once_when_slid_and_let_go() {
     use eframe::egui::{pos2, Event, PointerButton};
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", json!({"gate_corner": 1})), &rec, WIDE);
+    let mut h = running(gate_read("auto", |u| u.gate.corner = 1.0), &rec, WIDE);
     let frame = common::card(&h, "USAGE").frame;
     let r = h.query_all(By::new().role(Role::Slider)).find(|n| frame.contains(n.rect().center())).expect("slider").rect();
     let at = |f: f32| pos2(r.left() + r.width() * f, r.center().y);
@@ -728,7 +732,7 @@ fn the_corner_slider_writes_once_when_slid_and_let_go() {
 #[test]
 fn a_day_click_lights_that_day_only() {
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("auto", |_| {}), &rec, WIDE);
     step(&mut h, "Free from Wed", 0);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [r#"gate-set {"free_day":3}"#]);
@@ -744,7 +748,7 @@ fn a_day_click_lights_that_day_only() {
 #[test]
 fn picking_an_hour_saves_it() {
     let rec = Recorder::new();
-    let mut h = running(gate_read("auto", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("auto", |_| {}), &rec, WIDE);
     common::choose(&mut h, "no limit at", "09:00");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [r#"gate-set {"free_hour":9}"#]);
@@ -754,7 +758,7 @@ fn picking_an_hour_saves_it() {
 fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
     use eframe::egui::Key;
     let rec = Recorder::new();
-    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     type_in(&mut h, "12", Key::Escape);
     std::thread::sleep(Duration::from_millis(100));
     assert!(rec.calls().is_empty(), "Escape wrote: {:?}", rec.calls());
@@ -771,13 +775,13 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let rec = Recorder::new();
     rec.takes(Duration::from_millis(300));
     rec.answers(Err("it broke"));
-    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
-    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the press is not shown at once");
+    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the press is not shown at once");
     wait_for(&mut h, &rec, 1);
     std::thread::sleep(Duration::from_millis(400));
     settle(&mut h);
-    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(8), "the old number did not come back");
+    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 8.0, "the old number did not come back");
     fold(&mut h, "Notifications");
     h.get_by_label("keep_day: 9 failed: it broke");
 }
@@ -785,18 +789,18 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
 #[test]
 fn a_read_within_the_hold_does_not_move_the_box_back() {
     let rec = Recorder::new();
-    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
     h.state_mut().reading(Ok(read())); // a read that began before the press
     settle(&mut h);
-    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "the read moved the box back");
+    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the read moved the box back");
 }
 
 #[test]
 fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
     // the gap may not pass the points: a read with gap 5 and points 3 is drawn as it is, with no call
     let rec = Recorder::new();
-    let h = running(gate_read("calendar", json!({"gate_points": 3, "gate_gap": 5})), &rec, WIDE);
+    let h = running(gate_read("calendar", |u| (u.gate.points, u.gate.gap) = (3.0, 5.0)), &rec, WIDE);
     std::thread::sleep(Duration::from_millis(200));
     assert!(rec.calls().is_empty(), "drawing wrote: {:?}", rec.calls());
     drop(h);
@@ -806,12 +810,12 @@ fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
 fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     let rec = Recorder::new();
     rec.takes(Duration::from_millis(1800));
-    let mut h = running(gate_read("workdays", json!({})), &rec, WIDE);
+    let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
     std::thread::sleep(Duration::from_millis(1700)); // longer than the hold, the command still runs
     h.state_mut().reading(Ok(read()));
     settle(&mut h);
-    assert_eq!(h.state().read["usage"]["gate_keep_day"], json!(9), "a read moved the box back while its command ran");
+    assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "a read moved the box back while its command ran");
 }
 
 #[test]
@@ -848,17 +852,17 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
 fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     let rec = Recorder::new();
     let mut r = read();
-    r["errors"][0]["done"] = json!(true);
-    r["errors"][1]["done"] = json!(false);
-    let id = title(&r["errors"][0]["id"]);
+    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
+    let rows = common::errors_of(&r).unwrap().rows;
+    let (id, shown, open) = (rows[0].id.clone(), rows[0].message.clone(), rows[1].message.clone());
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Errors");
     tall(&mut h);
-    hover(&mut h, &first(&json!({"title": r["errors"][0]["message"]})));
+    hover(&mut h, &first(&json!({"title": shown})));
     click_in(&mut h, "ERRORS", "Clear");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), [format!("errorwatch --clear-shown {id}")]);
-    hover(&mut h, &first(&json!({"title": r["errors"][1]["message"]})));
+    hover(&mut h, &first(&json!({"title": open})));
     assert!(h.query_all(By::new().label("Clear").role(Role::Button)).next().is_none(), "an unfinished error has none");
 }
 
@@ -873,24 +877,28 @@ fn open_link(h: &mut common::H, row: &str, link: &str) {
 #[test]
 fn each_link_opens_its_page() {
     let mut r = read();
-    let web = title(&r["web"]);
-    let sha = title(&r["releases"][0]["sha"]);
-    r["releases"][2]["kind"] = json!(null); // a release of PR Watch: its tag's page
+    let web = "https://github.example.com/You/pr-watch".to_string();
+    let shipped = common::released_of(&r).rows;
+    let sha = shipped[0].sha.clone();
+    common::released(&mut r, |x| x.rows[2].made = Made::PrWatch); // a release of PR Watch: its tag's page
     common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
     common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
     let queued = first(&r["tools"]["queue"]["next"][1]);
-    let mut h = common::drawn_from(board_window::Board::new(r.clone()), WIDE);
+    let mut board = board_window::Board::new(r.clone());
+    board.web = web.clone();
+    let mut h = common::drawn_from(board, WIDE);
     fold(&mut h, "Tools");
     fold(&mut h, "Errors");
     tall(&mut h);
-    open_link(&mut h, &first(&json!({"title": r["releases"][0]["titles"][0]})), "Its commit page");
+    open_link(&mut h, &first(&json!({"title": shipped[0].titles[0]})), "Its commit page");
     assert_eq!(opened_urls(&h), [format!("{web}/commit/{sha}")]);
-    open_link(&mut h, &first(&json!({"title": r["releases"][2]["titles"][0]})), "Its release page");
+    open_link(&mut h, &first(&json!({"title": shipped[2].titles[0]})), "Its release page");
     assert_eq!(opened_urls(&h), [format!("{web}/releases/tag/Dev%20board%201.81.3")]);
     open_link(&mut h, &queued, "Its spec");
     assert_eq!(opened_urls(&h), ["file:///x/specs/a%20b.md"]);
-    open_link(&mut h, &first(&json!({"title": r["errors"][0]["message"]})), "Its record");
-    assert_eq!(opened_urls(&h), [title(&r["errors"][0]["link"])]);
+    let error = common::errors_of(&r).unwrap().rows.remove(0);
+    open_link(&mut h, &first(&json!({"title": error.message})), "Its record");
+    assert_eq!(opened_urls(&h), [error.link]);
     h.get_by_label("abc1234").click();
     h.step();
     assert_eq!(opened_urls(&h), [format!("{web}/commit/abc1234")]);
@@ -943,7 +951,7 @@ fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {
 fn vague_buttons_say_what_they_do() {
     let mut r = read();
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
-    r["errors"][0]["done"] = json!(true);
+    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     says(&mut h, None, "Stop all", "Ends every runner: now, or after the items they are on. Pause keeps their place instead.");
     says(&mut h, None, "Clean up", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev.");

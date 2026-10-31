@@ -32,10 +32,11 @@ pub struct Live {
     _watcher: Option<notify::RecommendedWatcher>,
 }
 
-/// A file the read itself writes (its caches and the temp files it moves into place): no change to read for
-fn its_own(path: &Path) -> bool {
+/// A file the read itself writes (its caches, the window's own kept files ".board-…" and the temp files it moves into place):
+/// no change to read for
+pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    name.starts_with(".progress") || name.ends_with(".tmp") || matches!(name, "board-window.front" | "board-window.lock")
+    name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp") || matches!(name, "board-window.front" | "board-window.lock")
 }
 
 /// One read now

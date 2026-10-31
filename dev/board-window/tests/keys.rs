@@ -52,7 +52,7 @@ fn home_and_end_go_to_the_ends() {
 #[test]
 fn no_key_scrolls_while_a_box_has_the_keyboard() {
     let mut r: serde_json::Value = serde_json::from_str(READ).unwrap();
-    r["usage"]["gate_mode"] = serde_json::json!("auto");
+    common::usage(&mut r, |u| u.gate.mode = board_window::reader::gaterule::Mode::Auto);
     let mut h = running(r, &Recorder::new(), 1100.0);
     h.set_size(egui::vec2(1100.0, HIGH));
     settle(&mut h);

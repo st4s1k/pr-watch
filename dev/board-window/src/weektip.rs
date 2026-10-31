@@ -2,6 +2,7 @@
 // it and who used how much (the terminal board's day box; the maintainer, 2026-10-29: "there's no hover on day to view
 // usage split by who used what"), and that a click opens it; then the hour under the pointer, each line's value.
 use crate::read::{num, point, points};
+use crate::reader::usage::Usage;
 use crate::theme::{
     regular, semibold, AMBER, BUILDS, GREEN, PRWATCH, SESSIONS, SMALL, TEXT, TEXT2, TEXT3,
 };
@@ -11,13 +12,17 @@ use crate::weekchart::day_name;
 use eframe::egui::{self, Label, RichText, Ui};
 use serde_json::Value;
 
-fn series(u: &Value, key: &str) -> Vec<[f64; 2]> {
-    points(&u["series"][key])
+fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
+    u.series().map_or(vec![], |s| match key {
+        "points" => s.points.clone(),
+        "builds" => s.builds.clone(),
+        _ => s.prwatch.clone(),
+    })
 }
 
 /// The pointer's day, when the chart offers it: its use against what the week allowed it and who used how much; then
 /// the hour under the pointer: when, and each line's value in its colour
-pub fn hover(ui: &mut Ui, u: &Value, x: f64, day: Option<&Value>) {
+pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
     if let Some(d) = day {
         day_split(ui, u, d);
         ui.separator();
@@ -61,7 +66,7 @@ pub fn hover(ui: &mut Ui, u: &Value, x: f64, day: Option<&Value>) {
 }
 
 /// A day's use, "11.3 % used, 2.4 % under the 13.7 % allowed", and who used how much: the terminal board's day box
-pub fn day_split(ui: &mut Ui, u: &Value, d: &Value) {
+pub fn day_split(ui: &mut Ui, u: &Usage, d: &Value) {
     let used = points(&d["used"]).last().map(|p| p[1]).unwrap_or(0.0);
     let allowed = point(&d["allowed"][1]).map(|p| p[1]).unwrap_or(0.0);
     let (diff, over) = ((used - allowed).abs(), used > allowed);

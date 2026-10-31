@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { shipStage, usuals } from '../../../devboard/hooks/reader/hang.ts'
-import { redSystems } from '../../../devboard/hooks/reader/redsystems.ts'
 import { systemsCheck } from '../systems.ts'
 
 const SHA = 'abcdef1234567'
@@ -78,9 +77,8 @@ test('a cancelled job did not answer: quiet, not bad', () => {
   assert.deepEqual([found.bad, found.quiet], [[], ['windows']])
 })
 
-test('the dev board reads a row from its "fails on" line for each system that fails, and none for one that is silent', () => {
+test('a system that fails is one "fails on" line, as the dev board window reads it, and a silent one is none', () => {
   const w = world(['rust/Cargo.toml'], { windows: 'failure', linux: 'failure', macos: '' })
   systemsCheck(w, SHA)
-  const log = w.said.map((line) => `2026-10-30 04:12 [rust] ${line}`)
-  assert.deepEqual(redSystems(log, new Date(2026, 9, 30, 9, 0)).map((r) => [r.system, r.sha]), [['windows', 'abcdef1'], ['linux', 'abcdef1']])
+  assert.deepEqual(w.said.filter((line) => line.includes('fails on')), ['systems abcdef1: fails on windows, linux']) // board-window/src/reader/systems.rs reads it
 })

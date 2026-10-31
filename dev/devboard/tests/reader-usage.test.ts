@@ -86,24 +86,10 @@ test("the live week's tenths as the gate reads them, when usage says them; the w
   expect((await usage(whole, filesOf(whole)))?.week_used).toBeUndefined()
 })
 
-test('the reader takes PR Watch\'s use as a course and as an older usage\'s one number', async () => {
-  const take = async (prwatch: unknown) => {
-    const series = { points: [[0, 0], [31.7, 67.9]], prwatch, from: 0, opens: 92.86, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
-    const io = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify(series) : usagePy()(argv)) })
-    return (await usage(io, filesOf(io), true))?.series?.prwatch
-  }
-  expect(await take([[0, 0], [31.7, 8]])).toEqual([[0, 0], [31.7, 8]])
-  expect(await take(8)).toBe(8)
-  expect(await take('x')).toBeUndefined()
-})
-
-test("the builds' budget from gate.json, their use from usage's words, their course and PR Watch's from the series", async () => {
+test("the builds' budget from gate.json, their use from usage's words", async () => {
   const words = LINE.replace(', on pace again', ', builds 36.6 % of their 40 %, on pace again')
-  const series = { points: [[0, 0], [31.7, 67.9]], builds: [[0, 0], [31.7, 36.6]], prwatch: [[0, 0], [31.7, 8]], from: 0, opens: 92.86, days: ['Mon', 'Tue',
-    'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: '2026-10-12T07:59' }
-  const runs = (argv: string[]) => (argv.includes('--series') ? JSON.stringify(series) : usagePy(words)(argv))
-  const io = fakeIo({ now: NOW, runs, files: { [STATE + '/gate.json']: '{"points": 35, "budget": 40}' } })
-  expect(await usage(io, filesOf(io), true)).toMatchObject({ gate_budget: 40, gate_builds: 36.6, gate_back: 'Thu 14:20', series })
+  const io = fakeIo({ now: NOW, runs: usagePy(words), files: { [STATE + '/gate.json']: '{"points": 35, "budget": 40}' } })
+  expect(await usage(io, filesOf(io))).toMatchObject({ gate_budget: 40, gate_builds: 36.6, gate_back: 'Thu 14:20' })
   const pause = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 35, "budget": "x"}' } })
   const u = await usage(pause, filesOf(pause))
   expect([u?.gate_budget, u?.gate_builds]).toEqual([undefined, undefined])   // no budget it can read: the pause line
@@ -126,8 +112,6 @@ test("the builds' budget from gate.json, their use from usage's words, their cou
     [TOOLS + '/usage/usage-workday.json']: '{"date": "2026-10-06", "day": 7.6, "end": 18.5}' } })
   expect((await usage(ends, filesOf(ends)))?.gate_day_end).toBe(18.5)                // your usual end of day, hours
   expect((await usage(other, filesOf(other)))?.gate_day_end).toBeUndefined()         // none learned: 18:00 where it is read
-  const none = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify({ ...series, builds: 'x' }) : usagePy()(argv)) })
-  expect((await usage(none, filesOf(none), true))?.series?.builds).toBeUndefined()   // a series from before: no builds
 })
 
 test("the curves' numbers from gate.json, each kept in its range; auto (daily)'s pieces of this week, their slopes a day", async () => {
@@ -220,7 +204,7 @@ test("the window's read (kept) runs no usage and no fetch: it takes the kept lin
   const kept = STATE + '/.progress-usage'
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week', [STATE + '/.progress-fetched']: '' },
     mtimes: { [kept]: NOW.getTime() - 90000, [STATE + '/.progress-fetched']: NOW.getTime() - 70000 } })
-  const { data } = await read(io, { json: true, peek: true, series: true, kept: true })
+  const { data } = await read(io, { json: true, peek: true, kept: true })
   expect(io.ran.filter((a) => a.includes('fetch') || a.includes(TOOLS + '/run-queue.sh'))).toEqual([])
   expect(data.usage?.week).toBe(2)
 })

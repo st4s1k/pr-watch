@@ -1,8 +1,12 @@
 // The chart's numbers the window makes (src/chart.rs) agree with the terminal board's model (dayroom.ts, keepsteps.ts,
-// budget.ts, dayview.ts): nine saved reads, made by `fixtures/agree.mjs`, within a billionth.
+// budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
+// terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
+// case is the typed usage of fixtures/read.json with the case's gate settings set.
 use board_window::chart::fill_in;
+use board_window::reader::gaterule::Mode;
+use board_window::reader::usage::Usage;
 use jiff::tz::TimeZone;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 /// Where `got` and `want` differ, with the path to it; none when they agree
 fn differs(path: &str, got: &Value, want: &Value) -> Option<String> {
@@ -41,9 +45,20 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let mut read: Value = serde_json::from_str(include_str!("../fixtures/read.json")).unwrap();
+        let mut usage: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
         for (k, v) in case["usage"].as_object().unwrap() {
-            read["usage"][k] = v.clone();
+            let (text, number, switch) = (v.as_str(), v.as_f64(), v.as_bool());
+            match k.as_str() {
+                "gate_mode" => usage.gate.mode = Mode::of(text.unwrap()).unwrap(),
+                "gate_keep" => usage.keep = number,
+                "gate_budget" => usage.gate.budget = number.unwrap(),
+                "gate_resume" => usage.gate.resume = switch.unwrap(),
+                "gate_held" => usage.held = switch.unwrap(),
+                "gate_points" => usage.gate.points = number.unwrap(),
+                other => panic!("{name}: no field for {other}"),
+            }
         }
+        read["usage"] = json!(usage);
         fill_in(&mut read, &tz);
         let chart = &read["usage"]["chart"];
         for key in ["room", "steps", "plan", "days"] {

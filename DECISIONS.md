@@ -5701,6 +5701,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   only its own family. Why: the maintainer, "have you weighed the agy model usage rates relative to their capability,
   or are you using claude models in agy cause its consistent?" (it was consistency, not weighed), quiz "Grooms and docs
   on Gemini Flash" (tools item agy-light-sessions-gemini).
+  Then (2026-11-01): every session runs on Claude again, grooms and the docs sweep too; no Gemini model is used.
+  Gemini 3.8 Flash on high scores 31 on Artificial Analysis' index, as Sonnet 5.5 on medium (30), against Sonnet high's
+  41, at $7.77 a task against $1.64; its read-only queue check named two items shipped that were not. Why: the
+  maintainer, "keep all claude".
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they

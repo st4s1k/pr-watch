@@ -3,10 +3,12 @@
 // (buildcosts.ts), in M units; the item being built also what it spent so far. For the
 // fade under each queue (../forecast.ts). How long it takes the same way, never of all builds (the maintainer,
 // 2026-10-14: "yes" to an M bug's time from builds of its size, not the ~9 min of the bug runner's S builds). Pure, no $.
-import type { QueueKey } from '../lists.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { Built } from './buildcosts.ts'
 import { median, round } from './clock.ts'
+
+// The runners that have a queue: the features runner is 'queue' (lanetable.ts state names)
+export type QueueKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'rust'
 
 const LAST = 10
 

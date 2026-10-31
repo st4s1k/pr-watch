@@ -80,6 +80,7 @@ mod widths;
 mod zigzag;
 
 pub use parts::{drawn, Drawn};
+pub use links::web;
 pub use pin::heads;
 pub use tables::hovered_row;
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
@@ -114,6 +115,7 @@ pub struct Board {
     pub failed: Vec<String>, // a press that failed, said in Notifications until dismissed
     pub dismissed: HashSet<String>, // the notifications dismissed or marked seen: this window's memory only
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
+    pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
     pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
@@ -189,6 +191,7 @@ impl Board {
             failed: vec![],
             dismissed: HashSet::new(),
             tools: None,
+            web: String::new(),
             suite: None,
             later_seen: HashSet::new(),
             read_failed: false,

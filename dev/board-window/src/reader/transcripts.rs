@@ -5,6 +5,7 @@
 // output 5; Sonnet is 0.6 of Opus and Haiku 0.2. A log is read on from where the last read stopped, a part at a time,
 // and the places are kept in state/.progress-board-costs.json so a restart does not read every log again.
 use serde::{Deserialize, Serialize};
+use jiff::Timestamp;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
@@ -20,12 +21,15 @@ const ENDED: usize = 20;
 /// Each model's weight against Opus
 const MODEL: [(&str, f64); 4] = [("opus", 1.0), ("fable", 1.0), ("sonnet", 0.6), ("haiku", 0.2)];
 
-/// Where the last read of a log stopped: the byte, the units so far and the last replies' keys
+/// Where the last read of a log stopped: the byte, the units so far, the last replies' keys, and the units of the replies
+/// from a moment on (the runners' shares of the week, shares.rs)
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct Place {
     pub at: u64,
     pub units: f64,
     pub keys: Vec<String>,
+    #[serde(default)]
+    pub week: f64,
 }
 
 /// The places of the logs, by path: loaded from the file once, saved back only when they changed
@@ -78,8 +82,7 @@ impl Places {
         if text == self.saved {
             return;
         }
-        let tmp = file.with_extension("json.tmp");
-        if fs::write(&tmp, &text).is_ok() && fs::rename(&tmp, &file).is_ok() {
+        if super::kept::save(&file, &text) {
             self.saved = text;
         }
     }
@@ -107,8 +110,9 @@ fn shown(v: &Value) -> String {
     }
 }
 
-/// The units of these log lines added to `place`, each reply once (by its message id and request id)
-pub fn add_lines(text: &str, place: &mut Place) {
+/// The units of these log lines added to `place`, each reply once (by its message id and request id); with `since`, those of
+/// the replies from then on are summed apart too
+pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {
     let mut seen: HashSet<String> = place.keys.iter().cloned().collect();
     for line in text.lines().filter(|l| l.contains("\"usage\"")) {
         let Ok(row) = serde_json::from_str::<Value>(line) else { continue };
@@ -121,34 +125,49 @@ pub fn add_lines(text: &str, place: &mut Place) {
             continue;
         }
         place.keys.push(key);
-        place.units += units(usage, row["message"]["model"].as_str().unwrap_or(""));
+        let used = units(usage, row["message"]["model"].as_str().unwrap_or(""));
+        place.units += used;
+        let at = row["timestamp"].as_str().and_then(|t| t.parse::<Timestamp>().ok());
+        if since.is_some_and(|from| at.is_some_and(|at| at >= from)) {
+            place.week += used;
+        }
     }
     let extra = place.keys.len().saturating_sub(KEYS);
     place.keys.drain(..extra);
 }
 
-/// A log read on from its place: the whole lines past it, a chunk at a time. A file smaller than the place is a new one
-/// under the name: it starts over. A line still being written waits for the next read
-pub fn read_on(path: &Path, place: &mut Place) {
-    let Ok(mut file) = File::open(path) else { return };
+/// A log read on one chunk from its place: the whole lines past it. A file smaller than the place is a new one under the
+/// name: it starts over. False when nothing more could be taken: the end, or a line still being written
+pub fn chunk_on(path: &Path, place: &mut Place, since: Option<Timestamp>) -> bool {
+    let Ok(mut file) = File::open(path) else { return false };
     let size = file.metadata().map_or(0, |m| m.len());
     if size < place.at {
         *place = Place::default();
     }
-    while place.at < size {
-        let mut chunk = Vec::new();
-        if file.seek(SeekFrom::Start(place.at)).is_err() || (&mut file).take(CHUNK).read_to_end(&mut chunk).is_err() {
-            return;
-        }
-        match chunk.iter().rposition(|b| *b == b'\n') {
-            Some(end) => {
-                add_lines(&String::from_utf8_lossy(&chunk[..=end]), place);
-                place.at += end as u64 + 1;
-            }
-            None if chunk.len() as u64 == CHUNK => place.at += CHUNK, // one line past a chunk: no reply, gone past
-            None => return,
-        }
+    if place.at >= size {
+        return false;
     }
+    let mut chunk = Vec::new();
+    if file.seek(SeekFrom::Start(place.at)).is_err() || (&mut file).take(CHUNK).read_to_end(&mut chunk).is_err() {
+        return false;
+    }
+    match chunk.iter().rposition(|b| *b == b'\n') {
+        Some(end) => {
+            add_lines(&String::from_utf8_lossy(&chunk[..=end]), place, since);
+            place.at += end as u64 + 1;
+            true
+        }
+        None if chunk.len() as u64 == CHUNK => {
+            place.at += CHUNK; // one line past a chunk: no reply, gone past
+            true
+        }
+        None => false,
+    }
+}
+
+/// A log read on from its place to its end, a chunk at a time
+pub fn read_on(path: &Path, place: &mut Place) {
+    while chunk_on(path, place, None) {}
 }
 
 /// The session id and folder of the Claude session `pid`, or why there are none
@@ -180,11 +199,15 @@ pub fn logs_of(claude: &Path, sid: &str, cwd: &str) -> Vec<PathBuf> {
         folders.sort();
         folders.into_iter().map(|f| f.join(&name)).find(|p| p.is_file())
     };
-    let Some(main) = main else { return vec![] };
+    main.map_or(vec![], |main| with_agents(&main))
+}
+
+/// A transcript and the logs of its agents beside it
+pub fn with_agents(main: &Path) -> Vec<PathBuf> {
     let mut agents = Vec::new();
     agents_in(&main.with_extension(""), &mut agents);
     agents.sort();
-    std::iter::once(main).chain(agents).collect()
+    std::iter::once(main.to_path_buf()).chain(agents).collect()
 }
 
 /// Every .jsonl under `folder`

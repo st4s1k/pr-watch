@@ -1,10 +1,9 @@
 // The usage gate's room (the maintainer, 2026-10-13: "how about hysteresis, in devboard and pr watch?", then "yes" to
 // room for the next build rather than a fixed band): a build starts only when the week used, what the builds running
-// still spend and its own cost fit under the pause line. The board's pause line (forecast.ts) and the runners' gate
+// still spend and its own cost fit under the pause line. The board's pause line (the window's, board-window/src/room.rs) and the runners' gate
 // (usage --gate --cost --running, its figures from gateRoom below) both go by it, so they never differ. Pure, no $.
-import type { QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
-import { queuesOf } from './reader/expected.ts'
+import { queuesOf, type QueueKey } from './reader/expected.ts'
 import { laneBy } from './reader/lanetable.ts'
 import { onAgy, type Lane } from './settings.ts'
 

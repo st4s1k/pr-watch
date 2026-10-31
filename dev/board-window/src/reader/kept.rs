@@ -18,6 +18,8 @@ pub struct Kept {
     pub(crate) places: Places,
     /// A session's first request, by its session id: it never changes once found
     pub(crate) asks: HashMap<String, String>,
+    /// The first release tag that holds a commit, by the commit: a tag found never changes (landed.rs)
+    pub(crate) tags: HashMap<String, String>,
 }
 
 impl Kept {
@@ -46,4 +48,11 @@ impl Kept {
     pub fn json(&mut self, path: &Path) -> Option<serde_json::Value> {
         serde_json::from_str(&self.read(path)?).ok()
     }
+}
+
+/// Writes `text` whole to `file` (another process may read it): a temp file, then moved into place; whether it worked
+pub(crate) fn save(file: &Path, text: &str) -> bool {
+    let name = file.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+    let temp = file.with_file_name(format!("{name}.{}.tmp", std::process::id()));
+    fs::write(&temp, text).is_ok() && fs::rename(&temp, file).is_ok()
 }

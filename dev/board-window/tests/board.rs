@@ -3,6 +3,8 @@
 // on a cut line or on a chart point shows it whole; a click folds a card and sorts a table; the hovered queue row shows
 // Park and VIP. Every control is egui's own, one look per kind: no text glyph stands in for one.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
+use board_window::reader::errors::Status;
+use board_window::reader::gaterule::Mode;
 use board_window::reader::testsjob::JobState;
 use board_window::{drawn, Board, Drawn};
 use eframe::egui::accesskit::Role;
@@ -117,7 +119,7 @@ const MODES: [&str; 8] = ["auto", "auto-daily", "whole", "workdays", "share", "c
 /// The board with every folded card open, the gate on `mode`
 fn all_open(mode: &str) -> Harness<'static, Board> {
     let mut read = board_window::saved();
-    read["usage"]["gate_mode"] = serde_json::json!(mode);
+    common::usage(&mut read, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
     let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
         fold(&mut h, title);
@@ -696,7 +698,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
     })));
     states.push(("no session, no cleanup, no chart", with(&|r| {
         r["sessions"] = json!({});
-        r["usage"]["chart"] = json!(null);
+        common::usage(r, |u| u.chart = json!(null));
     })));
     for (name, read) in states {
         let mut h = common::running(read, &board_window::Recorder::new(), WIDE);
@@ -773,9 +775,9 @@ fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
 #[test]
 fn a_column_is_as_wide_as_its_widest_cell() {
     let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    read["releases"][0]["when"] = "00:14".into();
+    common::released(&mut read, |x| x.rows[0].when = "00:14".into());
     let mut h = common::running(read.clone(), &board_window::Recorder::new(), WIDE);
-    read["releases"][0]["when"] = "yesterday 23:52".into(); // a later read, with a wider cell
+    common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into()); // a later read, with a wider cell
     h.state_mut().read = std::sync::Arc::new(read);
     settle(&mut h);
     let when = h.get_by_label("yesterday 23:52").rect().min.x;
@@ -815,10 +817,10 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
 #[test]
 fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    read["errors"][0]["done"] = serde_json::json!(true);
-    let errors = read["errors"].as_array().unwrap().len();
+    common::errors(&mut read, |e| e.rows[0].status = Status::Done);
+    let errors = common::errors_of(&read).unwrap().rows.len();
     let row = common::first(&read["queue"]["next"][2]);
-    let id = common::title(&read["errors"][0]["message"]).chars().take(30).collect::<String>();
+    let id = common::errors_of(&read).unwrap().rows[0].message.chars().take(30).collect::<String>();
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(read.clone(), &rec, WIDE);
@@ -829,7 +831,7 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     tall(&mut h);
     hover(&mut h, &id);
     click_in(&mut h, "ERRORS", "Clear");
-    assert_eq!(h.state().read["errors"].as_array().unwrap().len(), errors - 1);
+    assert_eq!(common::errors_of(&h.state().read).unwrap().rows.len(), errors - 1);
 
     let rec = Recorder::new();
     rec.answers(Err("it broke"));

@@ -1,24 +1,13 @@
 // The builds' curve on the week chart: the twin of devboard/hooks/curve.ts, only the part the chart's numbers use.
 // x in % of the week's time, y in % of the week used; `from` is where the pace line starts (0, or a refill).
 use crate::clock;
+use crate::reader::gaterule::Gate;
 use jiff::tz::TimeZone;
-use serde_json::Value;
 
 pub const WEEK_MS: f64 = 168.0 * 3600.0 * 1000.0;
 pub const HOUR: f64 = 100.0 / 168.0; // an hour, in % of the week's time
 
-// Each number before gate.json has one (devboard/hooks/reader/gatemode.ts DEFAULTS)
-pub const START: f64 = 5.0;
-pub const UNDER: f64 = 5.0;
-pub const CORNER: f64 = 1.0;
-pub const FREE_DAY: f64 = 5.0;
-pub const FREE_HOUR: f64 = 17.0;
-pub const KEEP_DAY: f64 = 8.0;
-pub const RATE: f64 = 5.0;
-pub const PAUSE_START: f64 = 2.0;
-pub const KEEP: f64 = 20.0;
-pub const BUDGET: f64 = 40.0;
-pub const DAY_END: f64 = 18.0;
+pub const DAY_END: f64 = 18.0; // your usual end of day, hours, until the work day has been learned
 
 /// The curve's numbers: the builds' start (% a day), their line under the calendar (%), the pause line's start (times the
 /// calendar's pace), the corner (%), the free day (1 Monday to 7 Sunday) and hour, and the pause points
@@ -33,17 +22,9 @@ pub struct Shape {
     pub points: f64,
 }
 
-pub fn shape_of(u: &Value) -> Shape {
-    let n = |key: &str, or: f64| u[key].as_f64().unwrap_or(or);
-    Shape {
-        start: n("gate_start", START),
-        under: n("gate_under", UNDER),
-        pause_start: n("gate_pause_start", PAUSE_START),
-        corner: n("gate_corner", CORNER),
-        free_day: n("gate_free_day", FREE_DAY),
-        free_hour: n("gate_free_hour", FREE_HOUR),
-        points: n("gate_points", 0.0),
-    }
+/// The curve the gate's rule draws
+pub fn shape_of(g: &Gate) -> Shape {
+    Shape { start: g.start, under: g.under, pause_start: g.pause_start, corner: g.corner, free_day: g.free_day, free_hour: g.free_hour, points: g.points }
 }
 
 /// The larger of a and b with a rounded corner of roundness r (the plain max for r of 0 or less)

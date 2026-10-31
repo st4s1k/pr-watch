@@ -4,45 +4,36 @@
 use crate::cards::{section, Head};
 use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
+use crate::lane::unread_lines;
 use crate::run::cmd;
 use crate::parts::{cut, fact};
-use crate::read::{count, list, tests_job, text};
-use crate::reader::testsjob::Outcome;
+use crate::read::{errors as errors_of, released, systems, tests_job};
+use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
+use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, Tone, BODY, TEXT};
 use crate::Board;
 use eframe::egui::{Align, Layout, Ui};
-use serde_json::Value;
 
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<(String, Tone)> {
     let r = &b.read;
     let mut all: Vec<(String, Tone)> = b.failed.iter().map(|f| (f.clone(), Tone::Bad)).collect();
-    if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(Outcome::Failed)) {
+    if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(JobOutcome::Failed)) {
         all.push((format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
     }
-    let back = count(&r["errors_counts"], "came_back");
+    let back = errors_of(r).map_or(0, |e| e.counts.came_back);
     if back > 0 {
         all.push((format!("{back} error came back"), Tone::Warn));
     }
-    for x in list(&r["releases"]).iter().take(2) {
-        all.push((
-            format!("Released {} at {}", text(x, "tag"), text(x, "when")),
-            Tone::Good,
-        ));
+    for x in released(r).rows.iter().take(2) {
+        all.push((format!("Released {} at {}", x.tag, x.when), Tone::Good));
     }
     // a system the daily run found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
     // progress as possible on mac first": told, not queued as a fix)
-    for s in list(&r["systems"]) {
-        all.push((
-            format!(
-                "{} fails on {} in the daily run of the three systems",
-                text(s, "system"),
-                text(s, "sha")
-            ),
-            Tone::Warn,
-        ));
+    for s in systems(r) {
+        all.push((format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
     }
     all.retain(|(words, _)| !b.dismissed.contains(words));
     all
@@ -101,32 +92,29 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
     );
 }
 
+/// The head's facts: the counts; no errors yet said as such; what could not be read in red, never a calm 0
+fn facts(found: &Result<Errors, String>) -> Vec<crate::parts::Fact> {
+    let Ok(e) = found else { return vec![fact("not read", "", Tone::Bad)] };
+    if e.none_yet && e.bad.is_empty() {
+        return vec![fact("", "No errors yet", Tone::Plain)];
+    }
+    let c = &e.counts;
+    let mut all = vec![
+        fact(c.came_back, "came back this week", if c.came_back > 0 { Tone::Bad } else { Tone::Plain }),
+        fact(c.handled_today, "handled today", Tone::Plain),
+        fact(c.in_progress, "in progress", if c.in_progress > 0 { Tone::Warn } else { Tone::Plain }),
+    ];
+    if !e.bad.is_empty() {
+        all.push(fact(e.bad.len(), "not read", Tone::Bad));
+    }
+    all
+}
+
 pub fn errors(ui: &mut Ui, b: &mut Board) {
-    let c = &b.read["errors_counts"];
-    let (back, handled, going) = (
-        count(c, "came_back"),
-        count(c, "handled_today"),
-        count(c, "in_progress"),
-    );
-    let head = Head::new("ERRORS", "Errors").facts(vec![
-        fact(
-            back,
-            "came back this week",
-            if back > 0 { Tone::Bad } else { Tone::Plain },
-        ),
-        fact(handled, "handled today", Tone::Plain),
-        fact(
-            going,
-            "in progress",
-            if going > 0 { Tone::Warn } else { Tone::Plain },
-        ),
-    ]);
+    let found = errors_of(&b.read);
+    let head = Head::new("ERRORS", "Errors").facts(facts(&found));
     let open = !b.folded.contains("ERRORS");
-    let done: Vec<String> = list(&b.read["errors"])
-        .iter()
-        .filter(|x| x["done"].as_bool() == Some(true))
-        .map(|x| text(x, "id").to_string())
-        .collect();
+    let done = found.as_ref().map(Errors::finished).unwrap_or_default();
     section(
         ui,
         b,
@@ -141,20 +129,20 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
             }
         },
         |ui, b| {
-            let rows: Vec<Row> = list(&b.read["errors"])
+            let e = match &found {
+                Ok(e) => e,
+                Err(why) => return unread_lines(ui, &[why.clone()]),
+            };
+            let rows: Vec<Row> = e
+                .rows
                 .iter()
                 .map(|x| Row {
-                    cells: vec![
-                        text(x, "time").into(),
-                        text(x, "severity").into(),
-                        text(x, "message").into(),
-                        state(x),
-                    ],
-                    title: text(x, "id").into(),
-                    under: decided(x),
-                    more: reported(x),
+                    cells: vec![x.when.clone(), x.severity.clone(), x.message.clone(), state(x)],
+                    title: x.id.clone(),
+                    under: x.outcome.as_ref().map(decided).unwrap_or_default(),
+                    more: reported(&x.source),
                     md: String::new(),
-                    link: named("Its record", page(text(x, "link"))),
+                    link: named("Its record", page(&x.link)),
                     building: false,
                     vip: false,
                     pause: PauseMark::None,
@@ -175,7 +163,10 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                 menu: &[],
                 first: 6,
             };
-            table(ui, b, t, rows);
+            if !rows.is_empty() {
+                table(ui, b, t, rows);
+            }
+            unread_lines(ui, &e.bad);
         },
     );
 }
@@ -187,30 +178,23 @@ const ERRORS: [Col; 4] = [
     col("State", Cell::Pill),
 ];
 
-/// What the triage decided, in the terminal board's words (Errors.tsx decided())
-fn decided(x: &Value) -> String {
-    let o = &x["outcome"];
-    let (title, what) = (text(o, "title").trim_end_matches('.'), text(o, "text"));
-    match text(o, "kind") {
-        "" => String::new(),
-        "bug" => format!("Bug queued: {title}"),
-        "already" => format!("Already queued: {what}"),
-        "back" => format!(
-            "Came back after {}: {title}",
-            Some(text(o, "fixedIn"))
-                .filter(|f| !f.is_empty())
-                .unwrap_or("its fix")
-        ),
-        "network" => "Network drop, nothing queued".into(),
-        "known" => "Known, nothing queued".into(),
-        "gone" => "Closed in PR Watch before the triage".into(),
-        other => other.into(),
+/// What the triage decided, in the terminal board's words (Errors.tsx decided()); a kind it does not give says so
+fn decided(o: &Outcome) -> String {
+    let title = o.title.trim_end_matches('.');
+    match &o.kind {
+        Err(word) => format!("kind \"{word}\" is not one the triage gives"),
+        Ok(Decided::Bug) => format!("Bug queued: {title}"),
+        Ok(Decided::Already) => format!("Already queued: {}", o.text),
+        Ok(Decided::Back) => format!("Came back after {}: {title}", if o.fixed_in.is_empty() { "its fix" } else { &o.fixed_in }),
+        Ok(Decided::Network) => "Network drop, nothing queued".into(),
+        Ok(Decided::Known) => "Known, nothing queued".into(),
+        Ok(Decided::Gone) => "Closed in PR Watch before the triage".into(),
+        Ok(Decided::Other) => format!("Not queued: {}", o.text),
     }
 }
 
 /// Who reported it ("Reported by fix-API-5159-web-167"), under an open error's triage line
-fn reported(x: &Value) -> Vec<String> {
-    let source = text(x, "source");
+fn reported(source: &str) -> Vec<String> {
     let mut chars = source.chars();
     match chars.next() {
         Some(c) => vec![c.to_uppercase().chain(chars).collect()],
@@ -219,10 +203,10 @@ fn reported(x: &Value) -> Vec<String> {
 }
 
 /// Where it is now; one that came back after its fix says so first
-fn state(x: &Value) -> String {
-    if text(&x["outcome"], "kind") == "back" {
+fn state(x: &ErrorRow) -> String {
+    if x.outcome.as_ref().is_some_and(|o| o.kind == Ok(Decided::Back)) {
         "came back".into()
     } else {
-        text(x, "status").into()
+        x.status.words()
     }
 }

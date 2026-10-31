@@ -1,12 +1,9 @@
-// The reader's Stuck rows and what each item cost, from boards, log
+// The reader's Stuck rows, from boards, log
 // lines and folders made up here (the port of test_boardstate.py): nothing real is read, no session is touched.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, DoctorLane } from '../hooks/model.ts'
-import { costs, stuck } from '../hooks/reader/stuck.ts'
-import { fakeIo } from './world.ts'
-
-const NOW = new Date(2026, 9, 5, 12, 40)
+import { stuck } from '../hooks/reader/stuck.ts'
 
 // A board read: the runner running, the watchdog with no doctor used, and <more>
 const board = (more: Partial<BoardData>): BoardData => ({
@@ -14,10 +11,6 @@ const board = (more: Partial<BoardData>): BoardData => ({
 
 // The tests job used its 3 doctors at 05:09, 07:27 and 11:00
 const TESTS: DoctorLane = { lane: 'tests', name: 'tests job', used: 3, free: '17:09', down: false }
-
-// What `git show` prints for these commits: "<sha7>\t<sha>\t<subject>" a line, the ones it knows
-const shown = (subjects: Record<string, string>) => (argv: string[]) =>
-  argv[3] === 'show' ? argv.slice(6).filter((s) => s.slice(0, 7) in subjects).map((s) => `${s.slice(0, 7)}\t${s}\t${subjects[s.slice(0, 7)]}\n`).join('') : undefined
 
 test("the runner stopped, a failed test and a lane out of doctors that is down come first, in red", () => {
   const d = board({
@@ -59,39 +52,4 @@ test('stopped by you: no row for the watchdog or a bug runner that ended', () =>
     stop: { how: 'after', since: '18:02', waits: 'the runner, on their items', ended: '' } })
   expect(stuck(d)).toEqual([])
   expect(stuck({ ...d, stop: null }).map((r) => r.key)).toEqual(['bugs-off', 'watchdog-off'])     // not stopped
-})
-
-test('each item costs its build and a fix that renamed it', async () => {
-  const log = [
-    '2026-10-04 22:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-04T19:00:00Z (80 replies)',
-    '2026-10-04 23:05   suite 2222222: failed test_x',
-    '2026-10-04 23:21   fix session: READY 3333333bbbb fix · 1.22 M units since 2026-10-04T20:00:00Z (32 replies)',
-    '2026-10-05 11:15   build session: READY 4444444cccc second · 8.60 M units since 2026-10-05T07:32:34Z (356 replies)',
-    '2026-10-05 12:33   build session: READY 5555555dddd third · 4.90 M units since 2026-10-05T09:00:00Z (200 replies)']
-  const runs = shown({ '1111111': 'Old name', '2222222': 'Old name', '3333333': 'A late read no longer puts back older cards',
-    '4444444': 'The tests never show a notification', '5555555': 'Third' })
-  const paid = await costs(fakeIo({ runs, now: NOW }), log, '/repo')
-  expect(paid.by_subject['A late read no longer puts back older cards']).toBe(2.88)
-  expect(paid.by_subject['The tests never show a notification']).toBe(8.6)
-  expect('Old name' in paid.by_subject).toBe(false)
-})
-
-test('a fix after a check that did not parse takes the build with it', async () => {
-  const log = [
-    '2026-10-06 01:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-06T19:00:00Z (80 replies)',
-    '2026-10-06 01:11   1111111 does not parse: bin/x.py',
-    '2026-10-06 01:15   fix session: READY 3333333bbbb fix · 0.20 M units since 2026-10-06T20:00:00Z (12 replies)',
-    '2026-10-06 01:15   3333333 parses (the tests job tests its release)']
-  const paid = await costs(fakeIo({ runs: shown({ '1111111': 'Old name', '3333333': 'New name' }), now: NOW }), log, '/repo')
-  expect(paid.by_subject).toEqual({ 'New name': 1.86 })
-})
-
-test('a fix after test_docs failed takes the build with it too', async () => {
-  const log = [
-    '2026-10-06 01:11   build session: READY 1111111aaaa first (x) · 1.66 M units since 2026-10-06T19:00:00Z (80 replies)',
-    '2026-10-06 01:11   1111111 parses (the tests job tests its release)',
-    '2026-10-06 01:11   1111111 fails test_docs',
-    '2026-10-06 01:15   fix session: READY 3333333bbbb fix · 0.20 M units since 2026-10-06T20:00:00Z (12 replies)']
-  const paid = await costs(fakeIo({ runs: shown({ '1111111': 'Old name', '3333333': 'New name' }), now: NOW }), log, '/repo')
-  expect(paid.by_subject).toEqual({ 'New name': 1.86 })
 })

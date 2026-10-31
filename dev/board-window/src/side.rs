@@ -8,8 +8,10 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
-use crate::read::{list, log as log_of, sessions as sessions_of, text, waiting as waiting_of, watchdog as watchdog_of};
+use crate::lane::unread_lines;
+use crate::read::{log as log_of, released as released_of, sessions as sessions_of, waiting as waiting_of, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
+use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
@@ -242,30 +244,24 @@ const RELEASED: [Col; 3] = [
 ];
 
 pub fn released(ui: &mut Ui, b: &mut Board) {
-    let all = list(&b.read["releases"]).to_vec();
-    let web = text(&b.read, "web").to_string();
-    let web = web.as_str();
+    let all = released_of(&b.read);
+    let web = b.web.as_str();
     let rows: Vec<Row> = all
+        .rows
         .iter()
         .map(|x| {
-            let titles: Vec<String> = list(&x["titles"])
-                .iter()
-                .filter_map(|t| t.as_str().map(String::from))
-                .collect();
-            let title = titles.first().cloned().unwrap_or_default();
-            // open, the rest of what it released, and its page: the commit's for the board's and the tools' own
-            // releases (`kind` set), else the release's
-            let mut more: Vec<String> = titles.into_iter().skip(1).collect();
-            let link = if text(x, "kind").is_empty() {
-                named("Its release page", release(web, text(x, "tag")))
-            } else {
-                named("Its commit page", commit(web, text(x, "sha")))
+            let title = x.titles.first().cloned().unwrap_or_default();
+            // open, the rest of what it released, and its page: the release's for PR Watch's own, else the commit's
+            let mut more: Vec<String> = x.titles.iter().skip(1).cloned().collect();
+            let link = match x.made {
+                Made::PrWatch => named("Its release page", release(web, &x.tag)),
+                _ => named("Its commit page", commit(web, &x.sha)),
             };
-            if link.is_none() && !text(x, "sha").is_empty() {
-                more.push(format!("Commit {}", text(x, "sha").chars().take(9).collect::<String>()));
+            if link.is_none() && !x.sha.is_empty() {
+                more.push(format!("Commit {}", x.sha.chars().take(9).collect::<String>()));
             }
             Row {
-                cells: vec![text(x, "tag").into(), text(x, "when").into(), title.clone()],
+                cells: vec![x.tag.clone(), x.when.clone(), title.clone()],
                 title,
                 building: false,
                 vip: false,
@@ -278,7 +274,12 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
             }
         })
         .collect();
-    let head = Head::new("RELEASED", "Released").facts(vec![fact(all.len(), "today", Tone::Good)]);
+    // what it could not read is counted in the head and said in red under the rows (honest state)
+    let mut facts = vec![fact(all.today, "today", Tone::Good)];
+    if !all.bad.is_empty() {
+        facts.push(fact(all.bad.len(), "not read", Tone::Bad));
+    }
+    let head = Head::new("RELEASED", "Released").facts(facts);
     section(
         ui,
         b,
@@ -295,6 +296,7 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
                 first: 3,
             };
             table(ui, b, t, rows);
+            unread_lines(ui, &all.bad);
         },
     );
 }

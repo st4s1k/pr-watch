@@ -1,7 +1,7 @@
 // Which replies are the builds' own (the maintainer, 2026-10-14: "will builds still happen the whole week alongside
 // with my work?"): the runners' sessions, counted apart from the maintainer's own and PR Watch's.
 //
-// One rule, the dev board's too (devboard/hooks/reader/shares.ts, each runner's share): a runner session is one whose id
+// One rule, the dev board's too (board-window/src/reader/shares.rs, each runner's share): a runner session is one whose id
 // a runner wrote in sessions/<time>-<label>.txt.sid (runner/ts/live.ts, for every session runner/ts/session.ts starts: the
 // feature, bug and tools runners' builds, fixes and rebases, the watchdog's doctors, the errors triage, the groom),
 // named from 12 h before the week on; its subagents' and workflows' logs beside its transcript (<id>/**/*.jsonl) too.
@@ -11,7 +11,7 @@
 // Pure: usageworld.mjs reads sessions/ for the ids (runnerIds).
 import { HOUR, strftime } from './py.ts'
 
-export const BEFORE = 12 * HOUR                      // a session started up to 12 h before the week may reply in it (shares.ts BEFORE_MS)
+export const BEFORE = 12 * HOUR                      // a session started up to 12 h before the week may reply in it (shares.rs BEFORE)
 export const PR_WATCH = 'pr-watch-checkouts'         // PR Watch's own checkouts: its reviews, fixes and channels
 
 // A reply as usage.ts reads it: its moment (microseconds), its units, its output tokens and the log it is in
@@ -21,7 +21,7 @@ export type Row = { at: number; units: number; output: number; path: string }
 export const firstName = (since: number) => strftime(since - BEFORE, '%Y%m%d-%H%M%S')
 
 // The ids of the runner sessions among these answer files (their names, and the text of each: its lines), as
-// shares.ts takes them: named from 12 h before `since` on
+// shares.rs takes them: named from 12 h before `since` on
 export function runnerIds(files: { name: string; text: () => string | null }[], since: number): Set<string> {
   const stamp = firstName(since)
   const ids = new Set<string>()

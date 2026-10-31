@@ -13,7 +13,8 @@
 // and where neither has one there is no line and no value.
 use crate::area;
 use crate::parts::record;
-use crate::read::{list, num, point, points, text};
+use crate::read::{list, num, point, points};
+use crate::reader::usage::Usage;
 use crate::theme::{semibold, BUILDS, CONTROL_CORNER, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
 use crate::usage::{tone, Swatch};
 use crate::week::{date, days, when};
@@ -36,7 +37,7 @@ const AXIS: f32 = 46.0;
 const NEAR: f64 = 10.0;
 
 /// What each line is, for the legend over the chart
-pub fn legend(u: &Value) -> Vec<Swatch> {
+pub fn legend(u: &Usage) -> Vec<Swatch> {
     vec![
         Swatch::line("Week used", tone(u).colour()),
         Swatch::line("Builds", BUILDS),
@@ -47,14 +48,24 @@ pub fn legend(u: &Value) -> Vec<Swatch> {
     ]
 }
 
-fn series(u: &Value, key: &str) -> Vec<[f64; 2]> {
-    points(&u["series"][key])
+/// One course of the week hour by hour: "points" (all use), "builds" or "prwatch"; none while the series is not read
+fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
+    u.series().map_or(vec![], |s| match key {
+        "points" => s.points.clone(),
+        "builds" => s.builds.clone(),
+        _ => s.prwatch.clone(),
+    })
+}
+
+/// The chart's own numbers (room, steps, plan, days): the window's JSON, made by chart.rs
+fn chart(u: &Usage) -> &Value {
+    &u.chart
 }
 
 /// Where the week runs out: at this week's pace, the builds along their line (the terminal board's model); before
 /// the chart's numbers, at this week's pace so far; none before the reset
-pub fn runs_out(u: &Value) -> Option<f64> {
-    let plan = &u["chart"]["plan"];
+pub fn runs_out(u: &Usage) -> Option<f64> {
+    let plan = &chart(u)["plan"];
     if plan.is_object() {
         return plan["out"].as_f64();
     }
@@ -64,33 +75,33 @@ pub fn runs_out(u: &Value) -> Option<f64> {
 }
 
 /// Where builds stop for the share you keep, as one path: across each step, up to the next at its end
-fn staircase(u: &Value) -> Vec<[f64; 2]> {
-    list(&u["chart"]["steps"])
+fn staircase(u: &Usage) -> Vec<[f64; 2]> {
+    list(&chart(u)["steps"])
         .iter()
         .flat_map(|s| [[num(s, "from"), num(s, "y")], [num(s, "to"), num(s, "y")]])
         .collect()
 }
 
 /// The day the chart offers at `x`: the week's first to the one that holds now
-fn day_at(u: &Value, x: f64) -> Option<&Value> {
-    list(&u["chart"]["days"])
+fn day_at(u: &Usage, x: f64) -> Option<&Value> {
+    list(&chart(u)["days"])
         .iter()
         .find(|d| x >= num(d, "from") && x < num(d, "to").min(100.0))
 }
 
 /// "Tue 27 Oct" for a day the chart offers
-pub fn day_name(u: &Value, day: &Value) -> String {
+pub fn day_name(u: &Usage, day: &Value) -> String {
     let d = ((num(day, "from") + 0.01) / DAY_X).floor() as i64;
-    date(text(&u["pace_line"], "from"), d)
+    date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
 }
 
-pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
+pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
     let marks = days();
     let week = tone(u).colour();
     let used = series(u, "points");
     let now = used.last().copied();
     let out = runs_out(u);
-    let plan = &u["chart"]["plan"];
+    let plan = &chart(u)["plan"];
     // the week from now, to the reset or to where it runs out
     let ahead = match points(&plan["path"]) {
         path if path.len() > 1 => path,

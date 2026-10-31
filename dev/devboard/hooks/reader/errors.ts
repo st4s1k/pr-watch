@@ -1,7 +1,8 @@
 // The board's Errors card: each PR Watch error record the runner's triage took (run-queue.sh errors; the store is
 // state/errors.json, runner/ts/errorstore.ts writes it), what it decided and how far that got, from the log lines the
 // read already holds; and how many were handled today and are still in progress. Its follow() and status() are errorwatch's too (--list, --clear:
-// runner/ts/errorstore.ts), one following for both.
+// runner/ts/errorstore.ts), one following for both. The window follows the same rule in board-window/src/reader/errors.rs (and
+// landed.rs is landed.ts): the follow rule lives twice until the dev tools move; a change goes in both.
 import type { ErrorCounts, ErrorOutcome, ErrorRow } from '../model.ts'
 import { iso, stamp, when, ymd } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'

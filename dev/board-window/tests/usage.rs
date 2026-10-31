@@ -198,7 +198,7 @@ fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
     // the maintainer, 2026-10-30: the hold shows as its own words, not as the pill's colour
     for held in [false, true] {
         let mut r = saved();
-        r["usage"]["gate_held"] = serde_json::json!(held);
+        common::usage(&mut r, |u| u.held = held);
         let h = drawn_from(Board::new(r), WIDE);
         assert_eq!(shows(&h, "builds held"), held, "held {held}");
     }
@@ -214,7 +214,7 @@ fn the_week_row_keeps_its_reset_whole() {
         x("Runs out") > x("5-hour window") + 100.0
     };
     let mut r = saved();
-    r["usage"]["gate_held"] = serde_json::json!(true);
+    common::usage(&mut r, |u| u.held = true);
     let mut h = drawn_from(Board::new(r), WIDE);
     let mut narrow = None;
     for window in (700..1000).step_by(4) {
@@ -237,4 +237,83 @@ fn the_week_row_keeps_its_reset_whole() {
         let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE).size().x);
         assert!(label.width() >= whole - 0.5, "{reset} is cut at {window}: {} of {whole}", label.width());
     }
+}
+
+/// The words painted inside the Usage card
+fn words_in_usage(h: &Harness<'static, Board>) -> Vec<common::Text> {
+    let frame = card(h, "USAGE").frame;
+    common::texts_and_dots(h).0.into_iter().filter(|x| frame.contains(x.rect.center())).collect()
+}
+
+#[test]
+fn a_failed_usage_call_shows_red_not_0() {
+    // no usage line: the old card drew "0 %", "0.0 %" and "Resets " as if they were real
+    let why = "no usage line yet: run-queue.sh usage has not answered";
+    let mut r = saved();
+    common::usage(&mut r, |u| u.line = Err(why.into()));
+    let h = drawn_from(Board::new(r), WIDE);
+    let words = words_in_usage(&h);
+    let red = words.iter().find(|x| x.words == why).expect("the reason is drawn");
+    assert_eq!(red.colour, board_window::theme::RED);
+    // (the chart's own axis says "0 %": the figures are what must not be drawn)
+    for made_up in ["0.0 %", "Resets", "5-hour window", "This week", "of the week gone", "at this week"] {
+        assert!(!words.iter().any(|x| x.words.starts_with(made_up)), "{made_up} is drawn with no line");
+    }
+    // the chart still draws what the series says; the gate still names its choice
+    assert!(shows(&h, "builds may use"));
+}
+
+#[test]
+fn a_series_that_does_not_read_is_red_where_the_chart_would_be() {
+    let why = "state/.progress-series: 6 day names, not 7";
+    let mut r = saved();
+    common::usage(&mut r, |u| u.series = Err(why.into()));
+    let h = drawn_from(Board::new(r), WIDE);
+    let words = words_in_usage(&h);
+    let red = words.iter().find(|x| x.words == why).expect("the reason is drawn");
+    assert_eq!(red.colour, board_window::theme::RED);
+    assert!(!shows(&h, "Week used"), "no chart legend with no week");
+}
+
+#[test]
+fn the_share_column_says_reading_unknown_or_a_number() {
+    use board_window::reader::shares::ByRunner;
+    let col = |r: serde_json::Value| {
+        let h = drawn_from(Board::new(r), WIDE);
+        let frame = card(&h, "RUNNERS").frame;
+        common::texts_and_dots(&h).0.into_iter().filter(|x| frame.contains(x.rect.center())).collect::<Vec<_>>()
+    };
+    // every session read once: a number each ("< 1 %" is a runner that used under half a percent)
+    let mut r = saved();
+    r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner { runner: 8.83, bugs: 17.66, ..ByRunner::default() })));
+    let words = col(r.clone());
+    assert!(words.iter().any(|x| x.words == "1 %") && words.iter().any(|x| x.words == "2 %") && words.iter().any(|x| x.words == "< 1 %"), "{:?}", words.iter().map(|x| &x.words).collect::<Vec<_>>());
+    // a session not read yet: "reading", not "< 1 %"
+    r["shares"] = serde_json::json!(Ok::<_, String>(None::<ByRunner>));
+    let words = col(r.clone());
+    assert!(words.iter().any(|x| x.words == "reading"), "the Share column says reading");
+    assert!(!words.iter().any(|x| x.words == "< 1 %"));
+    // shares that cannot be said, or no unit of the week: "unknown" in red
+    r["shares"] = serde_json::json!(Err::<Option<ByRunner>, _>("the week's start is not known: no usage calibration".to_string()));
+    let words = col(r.clone());
+    let unknown = words.iter().find(|x| x.words == "unknown").expect("unknown");
+    assert_eq!(unknown.colour, board_window::theme::RED);
+    let mut r = saved();
+    common::usage(&mut r, |u| u.week_unit = None);
+    assert!(col(r).iter().any(|x| x.words == "unknown" && x.colour == board_window::theme::RED), "no unit: unknown");
+}
+
+#[test]
+fn a_course_that_is_not_read_is_not_0_in_the_sessions_line() {
+    // an older usage gave PR Watch's use as one number: no course, so no "PR Watch 0 %" and no inflated "Your sessions"
+    let mut r = saved();
+    let h = drawn_from(Board::new(r.clone()), WIDE);
+    assert!(shows(&h, "Your sessions") && shows(&h, "the gate never stops these"));
+    common::usage(&mut r, |u| {
+        if let Ok(Some(series)) = &mut u.series {
+            series.prwatch.clear();
+        }
+    });
+    let h = drawn_from(Board::new(r), WIDE);
+    assert!(!words_in_usage(&h).iter().any(|x| x.words.contains("the gate never stops these")), "the line claims PR Watch used 0 %");
 }

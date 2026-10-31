@@ -1,6 +1,7 @@
 // A queue row's Park, VIP and Pause here live in its right-click menu (the maintainer, 2026-10-30: "what if we keep
 // only right click menu?"); the paused item's row is amber with a pause mark, and a runner's End is its row's menu.
 mod common;
+use board_window::reader::errors::Status;
 use board_window::Recorder;
 use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
 use eframe::egui::{self, pos2};
@@ -197,9 +198,9 @@ fn the_size_cell_shows_the_row_tip() {
 fn a_row_control_shows_no_title_or_row_tip() {
     let mut r = read();
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
-    r["errors"][0]["done"] = json!(true);
+    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     let parked = first(&r["parked"]["queue"]["rows"][0]);
-    let error = first(&json!({"title": r["errors"][0]["message"]}));
+    let error = first(&json!({"title": common::errors_of(&r).unwrap().rows[0].message}));
     let mut h = common::running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Tools");
     fold(&mut h, "Errors");

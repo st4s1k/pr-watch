@@ -1,0 +1,176 @@
+// Each runner's share of the week, read by the window from real files in a temp tools folder (the answer files of
+// sessions/ and their .sid and .how) and Claude's logs in a temp config folder (the read in Rust, part 12): the replies of the
+// runners' own sessions since the week's start, summed by runner and "others", in M units, each reply once.
+mod common;
+use board_window::live::its_own;
+use board_window::reader::procs::Proc;
+use board_window::reader::shares::{self, ByRunner, Shares};
+use board_window::reader::{overlay_in, Kept};
+use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
+use jiff::tz::TimeZone;
+use serde_json::{json, Value};
+use std::fs;
+use std::path::PathBuf;
+
+/// A reply of `model` that made `output` tokens at `time`, as Claude's log writes it (output weighs 5)
+fn reply(id: &str, time: &str, model: &str, output: u64) -> String {
+    json!({"timestamp": time, "requestId": format!("req-{id}"), "message": {"id": id, "model": model, "usage": {"input_tokens": 0, "output_tokens": output}}}).to_string()
+}
+
+/// A Claude config folder, a runner's session in it with these log lines
+struct World {
+    tools: Tools,
+    claude: PathBuf,
+}
+
+impl World {
+    fn new(name: &str) -> World {
+        let tools = Tools::new(name);
+        let claude = tools.path().parent().unwrap().join("claude");
+        fs::create_dir_all(claude.join("projects/-work-pr-watch")).unwrap();
+        tools.file("state/.keep", ""); // the folder the store is kept in
+        World { tools, claude }
+    }
+
+    /// The answer file `name` (sessions/<name>) of session `sid`, run by `runner` ("" for no record), saying `result`, with a log
+    fn session(&self, name: &str, sid: &str, runner: &str, result: &str, log: &[String]) {
+        let t = &self.tools;
+        t.file(&format!("sessions/{name}"), &format!("some work\n{result}\n"));
+        t.file(&format!("sessions/{name}.sid"), &format!("{sid}\n"));
+        if !runner.is_empty() {
+            t.file(&format!("sessions/{name}.how"), &format!("build · opus · high\n{runner}\n"));
+        }
+        fs::write(self.claude.join(format!("projects/-work-pr-watch/{sid}.jsonl")), log.join("\n") + "\n").unwrap();
+    }
+
+    fn read(&self, alive: &[Proc]) -> Shares {
+        shares::read(&mut Kept::default(), self.tools.path(), &self.claude, alive, Some(at("2026-10-26 07:00").as_second()), &TimeZone::system())
+    }
+
+    fn store(&self) -> Value {
+        serde_json::from_str(&fs::read_to_string(self.tools.path().join("state/.board-shares.json")).unwrap()).unwrap()
+    }
+}
+
+fn running(pid: &str) -> Proc {
+    Proc { pid: pid.into(), ppid: "1".into(), secs: 10, command: "claude -p".into() }
+}
+
+#[test]
+fn one_runners_answer_files_and_a_claude_log_give_its_share() {
+    let w = World::new("share");
+    let (opus, week) = ("claude-opus-5-5", "2026-10-29T03:00:00.000Z");
+    // the tools runner's build: a reply written in two lines counts once; a reply before the week's start is not the week's
+    w.session(
+        "20261029-050000-build.txt",
+        "sid-tools",
+        "tools",
+        "READY abc1234 a title",
+        &[reply("m1", week, opus, 1_000_000), reply("m1", week, opus, 1_000_000), reply("m0", "2026-10-25T00:00:00.000Z", opus, 500_000)],
+    );
+    // the bug runner's fix, still running (its pid is alive); Sonnet weighs 0.6 of Opus
+    w.session("20261029-060000-fix.txt", "sid-bugs", "bugs", "", &[reply("m2", week, "claude-sonnet-5-5", 1_000_000)]);
+    w.tools.file("sessions/20261029-060000-fix.txt.pid", "4242\n");
+    // a doctor of the watchdog is no runner's session, whatever its record says
+    w.session("20261029-070000-doctor.txt", "sid-doctor", "runner", "FAILED x", &[reply("m3", week, opus, 200_000)]);
+    let got = w.read(&[running("4242")]).unwrap().expect("every session read once");
+    let want = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, rust: 0.0, others: 1.0 };
+    assert_eq!(got, want, "M units: 5 for 1 M output, 3 at 0.6, 1 for 0.2 M");
+    // the ended sessions keep only their sums, the running one its places; a second read changes nothing
+    let store = w.store();
+    assert_eq!(store["sids"]["sid-tools"]["done"], true);
+    assert_eq!(store["sids"]["sid-tools"]["places"], json!({}));
+    assert_eq!(store["sids"]["sid-bugs"]["done"], false);
+    assert_eq!(store["sids"]["sid-bugs"]["lane"], "bugs");
+    assert_eq!(store["sids"]["sid-doctor"]["lane"], "others");
+    assert_eq!(w.read(&[running("4242")]).unwrap(), Some(want));
+}
+
+#[test]
+fn a_session_not_read_yet_says_reading() {
+    let w = World::new("reading");
+    let week = "2026-10-29T03:00:00.000Z";
+    for i in 0..4 {
+        w.session(&format!("202610{}-050000-build.txt", 26 + i), &format!("sid-{i}"), "tools", "READY x y", &[reply(&format!("m{i}"), week, "claude-opus-5-5", 1_000_000)]);
+    }
+    // six chunks a read for sessions not read yet: a transcript looked for and a log read take two, so three sessions a read
+    assert_eq!(w.read(&[]), Ok(None), "the fourth session was not read: no share, not '< 1 %'");
+    assert_eq!(w.read(&[]).unwrap().expect("every session read once").tools, 20.0);
+}
+
+#[test]
+fn no_calibration_is_no_week_and_a_week_that_moved_starts_the_file_again() {
+    let w = World::new("noweek");
+    w.session("20261029-050000-build.txt", "sid-1", "tools", "READY x y", &[reply("m1", "2026-10-29T03:00:00.000Z", "claude-opus-5-5", 1_000_000)]);
+    let none = shares::read(&mut Kept::default(), w.tools.path(), &w.claude, &[], None, &TimeZone::system());
+    assert_eq!(none, Err("the week's start is not known: no usage calibration".to_string()));
+    assert!(w.read(&[]).is_ok());
+    let start = w.store()["start"].as_i64().unwrap();
+    // the same week, its start moved by seconds: kept; a week later: a new file
+    let moved = shares::read(&mut Kept::default(), w.tools.path(), &w.claude, &[], Some(start + 20), &TimeZone::system());
+    assert_eq!(moved.unwrap().unwrap().tools, 5.0);
+    assert_eq!(w.store()["start"].as_i64().unwrap(), start);
+    let next = shares::read(&mut Kept::default(), w.tools.path(), &w.claude, &[], Some(start + 7 * 24 * 3600), &TimeZone::system());
+    assert_eq!(next.unwrap().unwrap().tools, 0.0, "the reply is before the new week");
+    assert_eq!(w.store()["start"].as_i64().unwrap(), start + 7 * 24 * 3600);
+}
+
+#[test]
+fn the_files_the_reader_saves_are_its_own_and_wake_no_read() {
+    // every file the overlay writes in state/ is one the watcher skips: else each save brings another read, all day while a
+    // runner session builds (its log grows, the places are saved, the save wakes a read ...)
+    let w = World::new("own");
+    let t = &w.tools;
+    commit_files(t, "First", &[("a.txt", "a")]);
+    tag_head(t, "v1.0.0");
+    commit_files(t, "Release v1.0.1", &[("b.txt", "b")]);
+    tag_head(t, "v1.0.1");
+    commit_at(t, &ago(1), "Devboard 1.27.3: faster", &[("dev/devboard/.claude-plugin/plugin.json", r#"{"version": "1.27.3"}"#)]);
+    git(t.path().parent().unwrap(), &ago(0), &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    t.file("state/queue.log", &format!("{}   released v1.0.1\n", jiff::Zoned::now().strftime("%Y-%m-%d %H:%M")));
+    t.file("usage/usage-calibration.json", &json!({"week_per_pct": 2500000, "week_reset": "2999-01-01T00:00:00"}).to_string());
+    let week = jiff::Timestamp::now().to_string();
+    w.session("20261029-050000-build.txt", "sid-1", "tools", "READY abc1234 a title", &[reply("m1", &week, "claude-opus-5-5", 1_000_000)]);
+    let names = |t: &Tools| -> Vec<String> {
+        let mut found: Vec<String> = fs::read_dir(t.path().join("state")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        found.sort();
+        found
+    };
+    let before = names(t);
+    overlay_in(&mut Kept::default(), t.path(), &w.claude, &w.claude, &mut json!({}));
+    let made: Vec<String> = names(t).into_iter().filter(|n| !before.contains(n)).collect();
+    for kept in [".board-shares.json", ".progress-releases-2.json", ".progress-boards.json"] {
+        assert!(made.iter().any(|n| n == kept), "the overlay did not save {kept}: {made:?}");
+    }
+    for name in &made {
+        assert!(its_own(&t.path().join("state").join(name)), "{name} is saved by the reader and would wake it");
+    }
+}
+
+#[test]
+fn a_running_session_reads_on_only_what_grew_and_one_that_goes_on_is_read_again() {
+    let w = World::new("growth");
+    let (opus, week) = ("claude-opus-5-5", "2026-10-29T03:00:00.000Z");
+    let log = |n: usize| (0..n).map(|i| reply(&format!("m{i}"), week, opus, 1_000_000)).collect::<Vec<_>>();
+    // a session that runs: its pid is alive, its log has one reply, then two more are written
+    w.session("20261029-050000-build.txt", "sid-1", "tools", "", &log(1));
+    w.tools.file("sessions/20261029-050000-build.txt.pid", "4242\n");
+    let alive = [running("4242")];
+    assert_eq!(w.read(&alive).unwrap().unwrap().tools, 5.0);
+    let place = |w: &World| w.store()["sids"]["sid-1"]["places"].as_object().unwrap().values().next().unwrap()["at"].as_u64().unwrap();
+    let was = place(&w);
+    fs::write(w.claude.join("projects/-work-pr-watch/sid-1.jsonl"), log(3).join("\n") + "\n").unwrap();
+    assert_eq!(w.read(&alive).unwrap().unwrap().tools, 15.0, "the first reply is not counted twice");
+    assert!(place(&w) > was, "it read on from where it stopped");
+    // it ends (a result line, no pid) and is done; a newer answer file names the same session: read again, from its start
+    w.tools.file("sessions/20261029-050000-build.txt", "work\nREADY abc1234 a title\n");
+    assert_eq!(w.read(&[]).unwrap().unwrap().tools, 15.0);
+    assert_eq!(w.store()["sids"]["sid-1"]["done"], true);
+    w.tools.file("sessions/20261029-080000-fix.txt", "work\n");
+    w.tools.file("sessions/20261029-080000-fix.txt.sid", "sid-1\n");
+    w.tools.file("sessions/20261029-080000-fix.txt.how", "fix · opus\ntools\n");
+    w.tools.file("sessions/20261029-080000-fix.txt.pid", "4242\n");
+    fs::write(w.claude.join("projects/-work-pr-watch/sid-1.jsonl"), log(4).join("\n") + "\n").unwrap();
+    assert_eq!(w.read(&alive).unwrap().unwrap().tools, 20.0, "from its start, each reply once");
+    assert_eq!(w.store()["sids"]["sid-1"]["done"], false);
+}

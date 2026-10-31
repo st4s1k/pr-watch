@@ -9,8 +9,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { resolved, settingsLine } from '../settingsline.ts'
-import { settingsFrom } from '../../../devboard/hooks/reader/sessionsettings.ts'
-import { setSetting } from '../settingwrite.mjs'
+import { backAt } from '../../../devboard/hooks/reader/clock.ts'
+import { BY_SIZE, settingsFrom } from '../../../devboard/hooks/reader/sessionsettings.ts'
+import { setBySize, setSetting } from '../settingwrite.mjs'
 import { tempDir } from './tempdir.mjs'
 
 test('the stage and the size pick the line; "default" effort is said only to a caller that passes none', () => {
@@ -72,4 +73,35 @@ test('sessions.json is read by the id or the old key; written by the old key unt
   writeFileSync(join(dir, 'state', '.lane-ids'), 'x\n')
   setSetting(dir, 'testfix', 'workflows', 'false')
   assert.deepEqual(keys(), ['app', 'bugs', 'tests', 'tools', 'rust'])
+})
+
+test('by size reads the saved map: each size its own effort, a bad one its default', () => {
+  const by = (bySize) => ({ tools: { build: { model: 'sonnet', effort: 'by-size' } }, bySize })
+  assert.equal(settingsLine(['tools', '--size', 'S'], by({ S: 'high' })), 'sonnet high off')
+  assert.equal(settingsLine(['tools', '--size', 'M'], by({ S: 'high' })), 'sonnet high off')
+  assert.equal(settingsLine(['tools', '--size', 'S'], by({ S: 'x' })), 'sonnet medium off')   // a bad one: its default
+  assert.equal(settingsLine(['tools', '--size', 'XL'], by({ XL: 'max' })), 'sonnet max off')
+  assert.equal(settingsLine(['tools'], by({ M: 'low' })), 'sonnet low off')                   // no size said: M's
+  assert.equal(resolved('by-size', 'S', { ...BY_SIZE, S: 'low' }), 'low')
+})
+
+test('set-setting by-size writes the map and keeps the lanes', (t) => {
+  const dir = tempDir(t, 'settings')
+  mkdirSync(join(dir, 'state'))
+  const file = join(dir, 'state', 'sessions.json')
+  const read = () => JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ tools: { workflows: true }, keepLogsDays: 30 }))
+  setBySize(dir, 'XL', 'max')
+  assert.deepEqual(read().bySize, { ...BY_SIZE, XL: 'max' })
+  assert.equal(read().keepLogsDays, 30)
+  assert.equal(read().tools.workflows, true)
+  setSetting(dir, 'tools', 'workflows', 'false')                    // a later setting keeps the map
+  assert.equal(read().bySize.XL, 'max')
+})
+
+test('backAt: "at 18:41" today, "Fri 6 Nov 18:41" on another day', () => {
+  const now = new Date(2026, 9, 31, 23, 50)
+  assert.equal(backAt(new Date(2026, 9, 31, 18, 41), now), 'at 18:41')
+  assert.equal(backAt(new Date(2026, 10, 6, 18, 41), now), 'Fri 6 Nov 18:41')
+  assert.equal(backAt(new Date(2026, 10, 1, 0, 10), now), 'Sun 1 Nov 00:10')
 })

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.269.6 · 2026-10-31
 
 ### A question about a repo move gets an answer, not a move
 - **Changed** A session that asks "Move to <repo>?" now moves only on your yes or the name of a watched repo. A

@@ -20,6 +20,7 @@ import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { keepWork } from './keepwork.mjs'
 import { releaseClock } from './releasetime.mjs'
+import { failureLines } from './docs.ts'
 import { failingOf, inTestsFolder, unimported } from './testbatch.ts'
 import { partFile, slugOf } from './names.ts'
 import * as queuedir from './queuedir.mjs'
@@ -128,6 +129,7 @@ export function shipWorld(f, end = '', queueLane = '') {
     cargo: (_sha, log) => runCargo(f.fix, log),
     cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
     itemTests,
+    failLines: (log) => (existsSync(log) ? failureLines(logLines(log)) : []),
     // of these failing tests, the ones that fail on origin/main too (the fix folder put there); none when it cannot be
     failOnMain: (tests, log) => (isDir(f.fix) && at(f.fix, 'origin/main') && ok(f.fix, 'clean', '-fdq')
       ? itemTests(tests, log) ?? [] : []),

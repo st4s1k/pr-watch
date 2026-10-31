@@ -36,10 +36,12 @@ class Borrow:
     """A use whose chat has no session of its own: it borrows one that runs anyway (a ticket's), never starts or ends it.
     session(config, args) -> {session, tmux, name, where, model, effort} of the one to borrow, None when none runs.
     told(config, chat, text, ctl) -> the message that session gets for your text. deliver(config, chat, text) -> (sent, why)
-    when the use sends the text itself, None to let `told` go through the messenger."""
+    when the use sends the text itself, None to let `told` go through the messenger. waiting(config, args) -> True while
+    the session is about to be there (a move's): the chat holds with no line, not the one for no session."""
     session: Callable[[Mapping[str, Any], Mapping[str, Any]], Optional[Mapping[str, Any]]]
     told: Callable[[Mapping[str, Any], Mapping[str, Any], str, str], str]
     deliver: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[Tuple[bool, str]]]
+    waiting: Optional[Callable[[Mapping[str, Any], Mapping[str, Any]], bool]] = None
 
 
 @dataclass(frozen=True)

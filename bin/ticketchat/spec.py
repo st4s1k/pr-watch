@@ -33,6 +33,12 @@ def session_of(config: Mapping[str, Any], args: Mapping[str, Any]) -> Optional[d
     return {name: record.get(name) or "" for name in BORROWED}
 
 
+def moving(config: Mapping[str, Any], args: Mapping[str, Any]) -> bool:
+    """True while the ticket's start moves to another repo (state "starting" with a "from"): its new session is on its way."""
+    record = tickets.start_record(config["state_dir"], str(args.get("key") or ""))
+    return record.get("state") == "starting" and bool(record.get("from"))
+
+
 def told(config: Mapping[str, Any], chat_record: Mapping[str, Any], text: str, ctl: str) -> str:
     """What the ticket's session is sent for `text`: the chat's words and how to answer; a text over what a message
     carries is kept in the chat's folder and named."""
@@ -66,4 +72,4 @@ def make(host: Any, acts_of: Callable[[], Any]) -> chat.Spec:
     when an answer goes, so a process that only reads the chat does not load it)."""
     return chat.Spec(name=NAME, skill="pr-implement", kind="building", tools=("plan", "ticket-needed", "question-for", "pr-ready"),
                      settles=summary.ENDS, buttons={"plan": ("Build it",), "ticket-needed": ("Open a ticket…", "Chat about it", "Not needed")},
-                     borrow=chat.Borrow(session=session_of, told=told, deliver=deliver_with(host, acts_of)))
+                     borrow=chat.Borrow(session=session_of, told=told, deliver=deliver_with(host, acts_of), waiting=moving))

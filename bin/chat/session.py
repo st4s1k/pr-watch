@@ -72,6 +72,9 @@ def say_once(state_dir, chat_id, now, text):
         line(state_dir, chat_id, now, text)
 
 
+MOVING = "moving"                                       # the hold while a borrowed session is about to be there
+
+
 def hold(config, chat, now, text, why):
     """The chat waits with no session: `text` said once in the thread (the line before it stays when it is the same)."""
     state_dir = config["state_dir"]
@@ -92,10 +95,13 @@ def refresh(config, chat, now):
     Returns the record."""
     state_dir, chat_id = config["state_dir"], chat["id"]
     kept = thread.get(state_dir, chat_id)
-    found = borrow_of(chat).session(config, chat["args"])
+    borrow = borrow_of(chat)
+    found = borrow.session(config, chat["args"])
     if found:
         same = kept.get("state") == "started" and not kept.get("hold") and all(kept.get(name) == value for name, value in found.items())
         return kept if same else thread.update(state_dir, chat_id, state="started", hold="", **found)
+    if borrow.waiting and borrow.waiting(config, chat["args"]):      # its session is about to be there: no line
+        return kept if kept.get("hold") == MOVING else thread.update(state_dir, chat_id, state="held", hold=MOVING, session="", tmux="")
     if kept.get("state") == "held" and kept.get("hold") == "nosession":
         return kept
     thread.update(state_dir, chat_id, session="", tmux="")

@@ -241,6 +241,10 @@ class Skill(unittest.TestCase):
         with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as fix:
             self.assertIn('`$CTL unask <KEY> "<why>"`', fix.read(), "so too from a fix of its draft PR")
         self.assertIn("`$CTL repo $KEY <repo>`, then stop", self.text, "the repo your user names")
+        self.assertIn("says yes to the repo you asked about, or names a repo PR Watch watches, run `$CTL repo $KEY <repo>`", self.flat,
+                      "a yes or a watched repo's name moves")
+        self.assertIn("Never move on a question or a doubt", self.flat)
+        self.assertIn('answer it, then ask the same "Move to <repo>?" again with `$CTL ask`', self.flat, "a question is answered, asked again")
         for part in ('"$PRW/bin/refs.py" sync', '"$PRW/bin/prwatch.py" repos', "$WORK/plan.md", "$WORK/notes.md",
                      "gh pr create", "git push -u origin HEAD:<your branch>", "the jira-ticket skill",
                      "the writing-std skill", "the pr-fix skill", "$CTL report", "jira-fetch.sh", "jira-render.py"):

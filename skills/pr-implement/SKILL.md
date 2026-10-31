@@ -191,8 +191,10 @@ easily view them and copy them for people who make the architectural or design d
    host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
    pick stands, never asked again, unless the ticket points to another repo or the pick had no clue (Start took the
    first repo): then write what you found in `$WORK/notes.md`, then ask, and name the repo and why. When your user
-   names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR Watch ends this session and starts a
-   new one in that repo, with your notes. A change the criteria need in another repo PR Watch watches goes in the
+   says yes to the repo you asked about, or names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR
+   Watch ends this session and starts a new one in that repo, with your notes. Never move on a question or a doubt
+   ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `$CTL ask`. Their
+   answer comes with no chat id, so the answer goes in the new ask (500 characters at most). A change the criteria need in another repo PR Watch watches goes in the
    plan, one line per repo: `Also in: <repo>: <the change>`, and `Merges first: <repo>` when one PR must merge before
    the other. At `step planned`, PR Watch starts its own session there, same ticket ("A part in another repo"). Only
    a repo PR Watch does not watch goes in `Also needs:`, with `$CTL ticket-needed $KEY --what "<the change>" --why
@@ -386,7 +388,7 @@ Nothing else is written anywhere.
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `$CTL question $KEY --for "<who>" --blocks "<what>\|none" --file <json>`, `$CTL decided $KEY <id> "<what you read>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |
-| The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
+| The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets an answer and the ask again; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the PR | `git push -u origin HEAD:<your branch>` |
 | The PR | — | its title, description and base | `gh pr create`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |

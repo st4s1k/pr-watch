@@ -38,7 +38,7 @@ const checkSteps = (() => {
     <div class="cs-what"><b class="cs-name">${step.name}</b>${step.summary ? html` · <span class=${step.state === "failed" ? "warn" : ""}>${step.summary}</span>` : null}${step.atOnce ? html` · <span class="cs-note">${step.atOnce} at once</span>` : null}
       ${step.key === "github" ? html`<${readRows.Body} step=${step} prs=${prs} opened=${opened} onOpen=${onOpen}/>`
         : (step.lines || []).map(line => html`<div class=${"cs-line" + (line.amber ? " warn" : "")}>${line.text}</div>`)}</div>
-    <span class="cs-t">${["waiting", "skipped"].includes(step.state) ? "" : `${step.seconds} s`}</span></div>`;
+    <span class="cs-t">${["waiting", "skipped"].includes(step.state) ? "" : `${Math.round(step.seconds * 10) / 10} s`}</span></div>`;
 
   // steps: the status's "steps" ({} before the first check); watcher: the interval, the last end, the after-hours rule
   function Panel({steps, watcher, opened, onOpen, onNow, now = new Date().toISOString()}) {

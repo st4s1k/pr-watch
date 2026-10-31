@@ -1,7 +1,9 @@
 // What a press shows at once (the maintainer, 2026-10-29: "shouldn't the queue be loaded in-memory for fast operations?"):
 // the window changes its own copy of the read as the press is made; the next read replaces it with the real state.
-use crate::read::holds;
+use crate::read::{holds, queue};
 use crate::reader::holds::{now_hm, By, Holds, Pause};
+use crate::reader::items::Listed;
+use crate::reader::queue::QueueRow;
 use crate::rowstate::LANES;
 use serde_json::{json, Value};
 
@@ -19,9 +21,14 @@ fn drop_rows(read: &mut Value, path: &str, gone: impl Fn(&Value) -> bool) {
     }
 }
 
-/// A lane's queue rows: the features lane's are the read's own
-fn queue_of(lane: &str) -> String {
-    if lane == "queue" { "/queue/next".into() } else { format!("/{lane}/queue/next") }
+/// Changes a lane's typed Queue rows (reader/queue.rs) in `read`, as `hold` changes the holds
+fn rows(read: &mut Value, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)) {
+    let before = queue(read, lane);
+    let mut now = before.clone();
+    change(&mut now);
+    if now != before {
+        read["queues"][lane] = json!(now);
+    }
 }
 
 /// gate-set's keys and the usage fields of the read that show them
@@ -84,15 +91,12 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         }),
         "vip" | "unvip" if LANES.contains(&lane) => {
             let on = word(0) == "vip";
-            let rows = read.pointer_mut(&queue_of(lane)).and_then(Value::as_array_mut);
-            for x in rows.into_iter().flatten().filter(|x| x["title"] == word(2)) {
-                x["vip"] = json!(on);
-            }
+            rows(read, lane, |q| q.rows.iter_mut().filter(|x| x.title == word(2)).for_each(|x| x.vip = on));
         }
         "queuedir" if word(1) == "park" || word(1) == "parkinbox" => {
             let title = if word(1) == "park" { word(3) } else { word(2) };
             for l in LANES {
-                drop_rows(read, &queue_of(l), |x| x["title"] == title);
+                rows(read, l, |q| q.rows.retain(|x| x.title != title));
             }
         }
         "errorwatch" if word(1) == "--clear-shown" => {

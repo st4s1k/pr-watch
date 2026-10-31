@@ -10,6 +10,7 @@ use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{holds, list, num, runner_session, text, Lane};
 use crate::reader::sessions::RunnerSession;
+use crate::reader::shipping::StageState;
 use crate::run::cmd;
 use crate::theme::{regular, semibold, Tone, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -81,8 +82,8 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
             }
             if !l.flight.is_null() {
                 item(ui, l.key, l.flight, num(&r["usage"], "week_unit"), text(r, "web"), runner_session(r, l.key));
-            } else if text(l.ship, "release") == "done" {
-                let v = text(l.ship, "version");
+            } else if let Some(ship) = l.runner.as_ref().ok().and_then(|r| r.ship.as_ref()).filter(|s| s.release == StageState::Done) {
+                let v = ship.version.as_str();
                 let when = list(&r["releases"])
                     .iter()
                     .find(|x| text(x, "tag") == v)
@@ -97,6 +98,8 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                         }
                     });
                 });
+            } else if let Err(why) = &l.runner {
+                quiet(ui, why.as_str(), RED); // not "nothing runs": what runs is not known
             } else {
                 quiet(ui, "Nothing builds or ships now.", TEXT3);
             }

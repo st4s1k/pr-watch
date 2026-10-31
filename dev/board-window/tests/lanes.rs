@@ -3,6 +3,8 @@
 mod common;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 
+use board_window::reader::items::{Kind, Size};
+use board_window::reader::queue::QueueRow;
 use board_window::{heads, saved, Board};
 use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{By, Queryable};
@@ -11,11 +13,18 @@ use serde_json::{json, Value};
 
 const STEP: f32 = 20.0;
 
-fn item(id: &str, n: i64, after: &[&str]) -> Value {
-    json!({
-        "id": id, "title": format!("Title of {id}"), "size": "M", "kind": "feature", "n": n, "after": after,
-        "window_pct": 0.5, "minutes": 10,
-    })
+fn item(id: &str, n: usize, after: &[&str]) -> QueueRow {
+    QueueRow {
+        id: id.into(),
+        title: format!("Title of {id}"),
+        size: Some(Size::M),
+        kind: Some(Kind::Feature),
+        n,
+        after: after.iter().map(|a| a.to_string()).collect(),
+        window_pct: Some(0.5),
+        minutes: Some(10.0),
+        ..QueueRow::default()
+    }
 }
 
 /// The saved read with Rust's queue a chain (old-files waits for the switch, which comes last) and Tools with three
@@ -34,7 +43,7 @@ fn world(after: bool) -> Value {
         item("rust-switch", 8, &[]),
     ];
     next.extend((9..20).map(|n| item(&format!("rust-more-{n}"), n, &[])));
-    r["rust"]["queue"] = json!({"count": next.len(), "next": next});
+    common::queue(&mut r, "rust", |q| q.rows = next);
     r["parked"]["tools"] = json!({"rows": [
         {"id": "p1", "day": "10-30 00:32", "title": "First parked one", "why": "waits for the switch"},
         {"id": "p2", "day": "10-30 00:33", "title": "Second parked one", "why": "waits for the switch"},
@@ -229,7 +238,7 @@ fn a_need_in_another_lane_does_not_move_the_row() {
     let mut r = saved();
     // b waits for a, which is in this queue; a waits for x, which is not: a stands first, b right after it
     let next = vec![item("rust-b", 1, &["rust-a"]), item("rust-a", 2, &["x"])];
-    r["rust"]["queue"] = json!({"count": 2, "next": next});
+    common::queue(&mut r, "rust", |q| q.rows = next);
     let h = board(r, 1500.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
     assert!(y("Title of rust-a") < y("Title of rust-b"));
@@ -241,13 +250,8 @@ fn a_need_in_another_lane_does_not_move_the_row() {
 fn all_five_lanes_show_the_same_four_headings() {
     // the maintainer, 2026-10-30: "make sure all queues have all sections"
     let mut r = saved();
-    for (key, part) in [("queue", ""), ("bugs", "bugs"), ("testfix", "testfix"), ("tools", "tools"), ("rust", "rust")] {
-        let queue = json!({"count": 1, "next": [item(&format!("{key}-one"), 1, &[])]});
-        if part.is_empty() {
-            r["queue"] = queue;
-        } else {
-            r[part]["queue"] = queue;
-        }
+    for key in ["queue", "bugs", "testfix", "tools", "rust"] {
+        common::queue(&mut r, key, |q| q.rows = vec![item(&format!("{key}-one"), 1, &[])]);
         r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
         r["parked"][key] = json!({"rows": [{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]});
         r["later"][key] = json!({"rows": [{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]});

@@ -97,15 +97,15 @@ fn a_later_item_shows_its_queued_time_and_valuable_line() {
 }
 
 #[test]
-fn a_size_xl_file_is_a_red_row_counted_in_the_header() {
-    let t = Tools::new("xl");
+fn a_size_xxl_file_is_a_red_row_counted_in_the_header() {
+    let t = Tools::new("xxl");
     t.item("parked/tools", "x", parked_at("2026-10-27 12:00", "x"));
     let file = t.path().join("queue/parked/tools/x.json");
-    let text = std::fs::read_to_string(&file).unwrap().replace("\"S\"", "\"XL\"");
+    let text = std::fs::read_to_string(&file).unwrap().replace("\"S\"", "\"XXL\"");
     std::fs::write(&file, text).unwrap();
     let l = parked_in(&t, "tools");
     assert!(l.rows.is_empty());
-    assert!(l.bad[0].starts_with("parked/tools/x.json") && l.bad[0].contains("XL"), "{:?}", l.bad);
+    assert!(l.bad[0].starts_with("parked/tools/x.json") && l.bad[0].contains("XXL"), "{:?}", l.bad);
 
     let mut made = json!({});
     overlay(&mut Kept::default(), t.path(), &mut made);
@@ -116,7 +116,7 @@ fn a_size_xl_file_is_a_red_row_counted_in_the_header() {
     h.get_by_label("1 not read");
     fold(&mut h, "Tools");
     h.get_by_label_contains("parked/tools/x.json");
-    h.get_by_label_contains("XL");
+    h.get_by_label_contains("XXL");
 }
 
 #[test]

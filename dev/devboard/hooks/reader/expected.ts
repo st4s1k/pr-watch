@@ -1,6 +1,6 @@
 // What each queued item is expected to cost (the maintainer, 2026-10-10: "based on estimated build time, do we have
 // such estimates?"): the middle own cost of the last 10 builds of its size and kind, else of its size, else of all
-// (buildcosts.ts), in M units and in ≈ % of the 5-hour window; the item being built also what it spent so far. For the
+// (buildcosts.ts), in M units; the item being built also what it spent so far. For the
 // fade under each queue (../forecast.ts). How long it takes the same way, never of all builds (the maintainer,
 // 2026-10-14: "yes" to an M bug's time from builds of its size, not the ~9 min of the bug runner's S builds). Pure, no $.
 import type { QueueKey } from '../lists.ts'
@@ -53,16 +53,14 @@ export function queuesOf(d: BoardData): Lane[] {
   ]
 }
 
-// Each item of the five queues with its expected cost (and ≈ % of the window, when it is calibrated); the item being
+// Each item of the five queues with its expected cost; the item being
 // built with what its session spent so far (the tools' one in its check: all of it)
 export function price(d: BoardData, builds: Built[]) {
-  const unit = d.usage?.window_unit
   for (const { items, build, over } of queuesOf(d)) {
     for (const i of items || []) {
       const cost = expected(builds, i.size, i.kind)
       if (cost === null) continue
       i.cost = cost
-      if (unit) i.window_pct = round(cost / unit, 1)
       if (i.building) i.spent = over ? cost : build?.cost || 0
     }
   }

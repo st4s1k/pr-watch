@@ -21,7 +21,6 @@ export function filesOf(io: Io, given: { log?: string; testsJob?: string; gate?:
     gate: given.gate || state + '/gate.json',       // the usage gate's numbers (the board's gate box writes it)
     live: state + '/live.log',                      // each step of the running sessions (tools/live.mjs)
     health: state + '/health.json',                 // the health check (run-queue.sh health-check)
-    flaky: state + '/flaky.log',                    // tests that failed in a run and passed in its rerun
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings
     stopped: state + '/' + STOPPED,                    // the board's Stop (runner/ts/stop.ts); the other holds: holdsread.ts

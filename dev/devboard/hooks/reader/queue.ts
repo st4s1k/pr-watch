@@ -1,23 +1,21 @@
 // The feature runner's Queue, the bug runner's Bugs and the tests runner's Queue, each as its runner works it (the
 // maintainer: the item being built "not highlighted" while Next up read main, which lags behind both runners): the
 // item it builds first, marked, then the items of the lane's folder dev/queue/<lane>/ (reader/queuefolder.ts) in the groom's order. And what waits
-// for the maintainer (dev/queue/parked/<lane>/: reader/lanepark.ts), the flaky tests of the last 7 days, the groom
+// for the maintainer (dev/queue/parked/<lane>/: reader/lanepark.ts), the groom
 // (run-queue.sh groom: state/groom.json), its asks only while their item is still queued or parked.
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
-import { asRecord, pastLogLines, readJson, str, type Io } from './io.ts'
+import { asRecord, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
 import { vipTitles, withVips } from './vip.ts'
-import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
-import { recentFlaky } from './flaky.ts'
 import type { Files } from './paths.ts'
 import { inboxItem, sameTitle } from './items.ts'
 import { folderFiles, folderItems, folderText, LANES, type Lane } from './queuefolder.ts'
 
 // A lane's list as its runner works it: the item it builds first and marked, then its folder's items (dev/queue/<lane>/:
-// each item with its own text), an item built in parts with its parts; and every title in it, tagged or not (for the
+// each item with its own text); and every title in it, tagged or not (for the
 // groom's asks: reader/asks.ts). The building item's tag is from its file, which may have moved to done/<lane>/.
 async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
   let all = await folderItems(io, f, lane)
@@ -30,8 +28,7 @@ async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
   }
   const list: QueueItem[] = []
   for (const [n, x] of all.entries()) {
-    const parts = await queueParts(io, x.text, x.item.title)            // "5 parts · 1 shipped" (the item's own text)
-    list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(x.md ? { md: x.md } : {}), ...(parts ? { parts } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.after ? { after: x.after } : {}), ...(x.id ? { id: x.id } : {}) }))
+    list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(x.md ? { md: x.md } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.after ? { after: x.after } : {}), ...(x.id ? { id: x.id } : {}) }))
   }
   return { list: withVips(await specsFound(io, list), await vipTitles(io, f, lane)), titles: all.map((x) => x.item.title) }
 }
@@ -59,14 +56,13 @@ async function asked(io: Io, f: Files, titles: string[]) {
   return stillAsked(record, [...titles, ...kept])
 }
 
-// The three runners' lists, the flaky tests of the last 7 days and the groom
+// The four runners' lists and the groom
 export async function queue(io: Io, f: Files, item: string | null, bug: string | null, test: string | null = null,
   rust: string | null = null): Promise<Lists> {
   const { list: items, titles } = await laneList(io, f, 'app', item)
   const { list: bugs, titles: bugTitles } = await laneList(io, f, 'bugs', bug)
   const { list: testfix, titles: testTitles } = await laneList(io, f, 'tests', test)
   const { list: rustList, titles: rustTitles } = await laneList(io, f, 'rust', rust)
-  const flaky = recentFlaky((await pastLogLines(io, f.flaky)).join('\n'), io.now)
   return { next: items, count: items.length, bugs, testfix, rust: rustList,
-    groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]), flaky }
+    groom: await asked(io, f, [...titles, ...bugTitles, ...testTitles, ...rustTitles]) }
 }

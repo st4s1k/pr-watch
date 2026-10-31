@@ -11,7 +11,7 @@ fn stamp(line: &str) -> Option<i64> {
 }
 
 /// The middle one, or the mean of the middle two
-fn median(xs: &[f64]) -> f64 {
+pub(crate) fn median(xs: &[f64]) -> f64 {
     let mut s = xs.to_vec();
     s.sort_by(f64::total_cmp);
     let mid = s.len() / 2;
@@ -67,12 +67,18 @@ fn passed(l: &str) -> bool {
     })
 }
 
-/// Whether the line says a commit was pushed to main: "  pushed <sha> to main" (not the queue)
-fn pushed(l: &str) -> bool {
-    l.match_indices("  pushed ").any(|(i, m)| {
+/// The commit the line says was pushed to main: "  pushed <sha> to main" (not the queue); none for any other line
+pub(crate) fn pushed_sha(l: &str) -> Option<&str> {
+    l.match_indices("  pushed ").find_map(|(i, m)| {
         let r = &l[i + m.len()..];
-        !r.starts_with("the queue") && word_len(r) > 0 && r[word_len(r)..].starts_with(" to main")
+        let w = word_len(r);
+        (!r.starts_with("the queue") && w > 0 && r[w..].starts_with(" to main")).then(|| &r[..w])
     })
+}
+
+/// Whether the line says a commit was pushed to main
+fn pushed(l: &str) -> bool {
+    pushed_sha(l).is_some()
 }
 
 /// The middle length, in minutes, of the last 10 pushes (check passed, to pushed) and releases (pushed to released)

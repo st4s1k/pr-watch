@@ -6,7 +6,6 @@
 import { out, type Io } from './io.ts'
 import { filesOf } from './paths.ts'
 import { folderText } from './queuefolder.ts'
-import { latestTag } from './shipping.ts'
 import { plain, title, titlePattern } from './text.ts'
 
 export type Part = { n: number; words: string }
@@ -82,29 +81,3 @@ export async function partInFlight(io: Io, item: string, at: { sha?: string; sub
 // "One look across the app, part 2" for the card's "One look across the app, part 2 of 5: …": the same while the
 // part builds and ships, though its words change (its toast, hooks/toasts.ts); any other title as it is
 export const partKey = (item: string) => item.replace(/^(.+?, part \d+)(?: of \d+)?(?:: .*)?$/, '$1')
-
-// How many of an item's parts shipped: the parts named by the commits in the newest release ("<head>, part N:"),
-// newest first down to its part 1, none past the <most> it built (an older item with the same words before its colon
-// had parts of its own)
-export async function shippedParts(io: Io, head: string, most: number) {
-  const repo = filesOf(io).repo
-  const tag = await latestTag(io, repo)
-  if (!tag) return 0
-  const subjects = await out(io, 'git', '-C', repo, 'log', '--format=%s', '--fixed-strings', '--grep=' + head + ', part ', tag)
-  const parts = new Set<number>()
-  for (const p of subjects.split('\n').map(partSaid)) {
-    if (p?.head !== head) continue
-    if (p.n > most) break                                     // a part it has not built: an older item's
-    parts.add(p.n)
-    if (p.n === 1) break
-  }
-  return parts.size
-}
-
-// The Queue's note for an item built in parts (reader/queue.ts): its parts and how many shipped; null for any other
-export async function queueParts(io: Io, text: string, item: string) {
-  const p = partsIn(text, item)
-  if (!p?.total) return null
-  const built = Math.max(p.built, (p.next?.n ?? 1) - 1)     // "Part N built", or the part before the one named next
-  return { total: p.total, shipped: await shippedParts(io, headOf(item), Math.min(built, p.total)) }
-}

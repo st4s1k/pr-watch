@@ -424,13 +424,21 @@ class ThePush(Base):
         self.config.pop("auto_push")
         self.assertIs(pushfixes.card(self.config, "api", 199, self.record(), self.head)["on"], True, "on by default")
 
+    def test_the_push_top_has_every_name_apppush_asks_of_the_top(self):
+        """apppush reaches the top only through its Top (bin/apppush/top.py): a name dropped from PushTop would fail
+        at the first live push."""
+        from apppush.top import Top
+        asked = set(Top.__annotations__) | {name for name, one in vars(Top).items()
+                                            if callable(one) and not name.startswith("_")}
+        self.assertEqual(len(asked), 11, "SENT and the ten functions")
+        self.assertEqual([name for name in sorted(asked) if not hasattr(pushfixes.PUSH_TOP, name)], [])
+
     def test_the_old_push_fixes_command_is_gone(self):
-        """It wrote nothing for one release (v1.109.0), then went: pushfixes.py is a module only, with no words left
-        for it."""
-        self.assertFalse(hasattr(pushfixes, "main"))
+        """It wrote nothing for one release (v1.109.0), then went: the control script has no word left for it
+        (pushfixes.py's main() is fixes-staged's command line)."""
         self.assertFalse(hasattr(fixpush, "gone"))
-        with open(os.path.join(REPO, "bin", "pushfixes.py")) as source:
-            self.assertNotIn("__main__", source.read())
+        with open(os.path.join(REPO, "bin", "pr-watch-ctl.sh")) as source:
+            self.assertNotIn("push-fixes", source.read())
 
 
 class NoCommit(Base):
@@ -1006,7 +1014,7 @@ class Staging:
     def stage(self, note="Bounded the retry and closed the connection.", now=T0):
         """The fix session's `fixes-staged`, run in your checkout."""
         from apppush import staged
-        code, said = staged.stage(self.config, "api", 199, note, now=now, here=self.clone)
+        code, said = staged.stage(pushfixes.PUSH_TOP, self.config, "api", 199, note, now=now, here=self.clone)
         self.assertEqual(code, 0, said)
         return said
 
@@ -1178,7 +1186,7 @@ class AppPush(Staging, Base):
         fixpush.change(self.config["state_dir"], "api", 199, {"waits": "rebase"})
         before = self.record()["local"]["lines"]["src/retry.py"]
         result = self.rebased_by_pr_watch("src/retry.py", "main one\nmain two\n" + RETRY)
-        apppush.after_rebase(self.config, "api", 199, result, T0)
+        apppush.after_rebase(prwatch.HOST, pushfixes.PUSH_TOP, self.config, "api", 199, result, T0)
         after = self.record()["local"]["lines"]["src/retry.py"]
         self.assertEqual(after, [[line + 2 for line in span] for span in before], "its lines where main put them")
         entry = fixpush.of(self.config["state_dir"], "api", 199)
@@ -1198,7 +1206,7 @@ class AppPush(Staging, Base):
     def test_staged_work_that_changed_with_the_rebase_is_read_again(self):
         self.settle_all()
         result = self.rebased_by_pr_watch("src/retry.py", RETRY.replace("retry line 39\n", "retry line thirty-nine\n"))
-        apppush.after_rebase(self.config, "api", 199, result, T0)
+        apppush.after_rebase(prwatch.HOST, pushfixes.PUSH_TOP, self.config, "api", 199, result, T0)
         record = self.record()
         self.assertNotIn("local", record, "the read is gone")
         self.assertEqual(next(item for item in record["findings"] if item["id"] == "f1")["mark"], "")
@@ -1213,7 +1221,7 @@ class AppPush(Staging, Base):
     def test_a_rebase_ending_clears_its_waits(self):
         self.settle_all()
         fixpush.change(self.config["state_dir"], "api", 199, {"waits": "rebase"})
-        apppush.after_rebase(self.config, "api", 199, {"state": "skipped"}, T0)
+        apppush.after_rebase(prwatch.HOST, pushfixes.PUSH_TOP, self.config, "api", 199, {"state": "skipped"}, T0)
         self.assertNotIn("waits", fixpush.of(self.config["state_dir"], "api", 199))
         self.assertIn("staged", fixpush.of(self.config["state_dir"], "api", 199), "the staged work stays")
 

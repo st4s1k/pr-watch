@@ -7,7 +7,8 @@ reviewed (push_settled(), from the threads' turn: bin/threadcarry.py; bin/apppus
 PR's Auto-fix and Auto-push on. No session is told to push, and none commits or pushes. The push is seen as any push
 (bin/pushseen.py). It waits, and the card says why (it needs your call), while your checkout is not on the PR's branch
 or its change over the head reviewed is not the one the review read, or, for PR Watch's own session, while your own
-checkout has work on the branch not on GitHub (bin/devsession/fixhold.py); once it is clear, the hold goes."""
+checkout has work on the branch not on GitHub (bin/devsession/fixhold.py); once it is clear, the hold goes.
+PushTop is apppush's Top (bin/apppush/top.py), and main() is fixes-staged's command line (its usage: apppush.USAGE)."""
 import os
 import sys
 import traceback
@@ -15,9 +16,14 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import caller  # noqa: E402
+from health import api as health  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from devsession.api import devsession  # noqa: E402
 from myprs.api import difflines  # noqa: E402
+import closedpr  # noqa: E402
+import devtell  # noqa: E402
+import fixplace  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
@@ -27,6 +33,7 @@ from apppush import api as apppush  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from fixpush.api import nopush  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 FIX_OFF, PUSH_OFF = "its Auto-fix is off on its My PRs card", "its Auto-push is off on its My PRs card"   # off()
@@ -125,7 +132,7 @@ def push_settled(config, repo_name, number, now):
         if not repo:
             return False                                  # a repo left the config, its state not yet
         branchhold.give(config["state_dir"], repo_name, number, "fixes")   # all settled: the fix session's job is over
-        return apppush.run(prwatch.HOST, config, repo, number, record, now)
+        return apppush.run(prwatch.HOST, PUSH_TOP, config, repo, number, record, now)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: the settled fixes were not pushed: "
                        f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
@@ -189,3 +196,76 @@ def check_tree(record):
         raise Held(f"{folder} is not on the PR's branch {branch} any more")
     if patch_of(folder, head) != local["patch"]:
         raise in_the_way(folder, head, local)
+
+
+class PushTop:
+    """What the push of the staged fixes takes from the top (bin/apppush/top.py): each part goes through its module at
+    call time, so a test's patch reaches it."""
+    SENT = localreview.SENT
+
+    def current(self, record):
+        return localreview.current(record)
+
+    def in_place(self, config, repo_name, pr, record, message):
+        return localreview.in_place(config, repo_name, pr, record, message)
+
+    def landed(self, config, repo, number, head, where):
+        return localreview.landed(config, repo, number, head, where=where)
+
+    def announce(self, config, repo_name, number):
+        return needsyou.announce(config, repo_name, number)
+
+    def who(self, config, repo_name, number):
+        return devtell.who(config, repo_name, number)
+
+    def refusal(self, config, repo_name, number, session):
+        import takeover                                   # here: it imports this module
+        return takeover.refusal(config, repo_name, number, session)
+
+    def empty(self, diff):
+        return fixplace.EMPTY if fixplace.empty(diff) else ""
+
+    def card_pr(self, config, repo_name, number):
+        import commentreport                              # here: it imports this module
+        return commentreport.card_pr(config, repo_name, number)
+
+    def fix_place(self, config, repo_name, head, review, branch, diff, folder, here):
+        import commentreport                              # here: it imports this module
+        return commentreport.fix_place(config, repo_name, head, review, branch, diff, folder, here)
+
+    def off(self, config, repo_name, number):
+        return off(config, repo_name, number)
+
+
+PUSH_TOP = PushTop()
+
+
+def main():
+    """`fixes-staged <repo> <pr> [--note <file>] [--folder <path> | --diff <file>|-]`: the fix session's word that it
+    staged every fix (apppush.USAGE says it whole)."""
+    import threadcarry                                    # here: it imports this module
+    args, diff_file, folder = fixplace.split(sys.argv[1:]) or (None, None, None)
+    args, note_file = fixplace.split_option(args or [], "--note")
+    if len(args) != 2 or not args[1].isdigit() or note_file == "":
+        sys.exit(apppush.USAGE)
+    if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")):
+        sys.exit("pr-watch: staged fixes are the fix session's word, not the review's")
+    config = prwatch.load()
+    repo = prwatch.find_repo(config, args[0])
+    closedpr.refuse(config, repo, int(args[1]))
+    note = ""
+    if note_file:
+        with open(note_file, encoding="utf-8", errors="replace") as source:
+            note = source.read()
+    caller_session = caller.who(health) or {}
+    code, said = apppush.stage(PUSH_TOP, config, repo["name"], int(args[1]), note,
+                               session=caller_session.get("session"), diff=fixplace.diff_named(diff_file),
+                               folder=folder, here=os.getcwd(), by=caller_session.get("name"))
+    print(said)
+    if code == 0 and thread.claim(config["state_dir"], repo["name"], int(args[1]), prwatch.clock()):
+        threadcarry.spawn(repo["name"], int(args[1]))     # given to the review now; one run already on it: the next turn does
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

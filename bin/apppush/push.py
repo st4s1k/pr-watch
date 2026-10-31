@@ -19,12 +19,11 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core import git, github  # noqa: E402
-import localreview  # noqa: E402
-import needsyou  # noqa: E402
-import prwatch  # noqa: E402
+from core.log import log_action, one_line  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from reviews.api import localgit  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 COPIES = ".push"                                       # <state_dir>/checkouts/.push/<repo>-<PR>: one push's worktree
@@ -32,31 +31,31 @@ LEASE = "pushed meanwhile: the review reads the new head"
 NOT_READ = "the change staged is not the one the review read: let the review read it again"
 
 
-def change_read(config, repo_name, number, record, staged):
+def change_read(top, config, repo_name, number, record, staged):
     """(the diff of the change the review read, "") or ("", why not): the staged folder's change over the head
     reviewed, or the diff sent, and its patch id is the one the review kept."""
     local, pr = record["local"], f"{repo_name} #{number}"
-    if local.get("folder") == localreview.SENT and not staged.get("diff"):
+    if local.get("folder") == top.SENT and not staged.get("diff"):
         return "", NOT_READ
-    message = {"diff": staged["diff"]} if local.get("folder") == localreview.SENT else {"folder": local["folder"]}
-    place, why = localreview.in_place(config, repo_name, pr, record, message)
+    message = {"diff": staged["diff"]} if local.get("folder") == top.SENT else {"folder": local["folder"]}
+    place, why = top.in_place(config, repo_name, pr, record, message)
     if not place:
         return "", why
     folder, diff = place[0], place[1]
-    same = localreview.patch_id(localreview.HERE if folder == localreview.SENT else folder, diff) == local["patch"]
+    same = localgit.patch_id(HERE if folder == top.SENT else folder, diff) == local["patch"]
     return (diff, "") if same else ("", NOT_READ)
 
 
-def refused(config, repo_name, number, record, why, now, needs=True):
+def refused(top, config, repo_name, number, record, why, now, needs=True):
     """The push not made, the staged work given up. A push made meanwhile (needs off) sends the PR back to In review;
     anything else only your user can clear, so it is a call on the card (bin/needsyou.py)."""
     state_dir = config["state_dir"]
     fixpush.change(state_dir, repo_name, number, {"staged": None, "offered": None, "held": {
         "why": why, "needs": needs, "patch": record["local"]["patch"], "head": record["head"],
         "at": fixpush.stamp(now)}})
-    prwatch.log_action(state_dir, f"{repo_name} PR {number}: PR Watch did not push the staged fixes: {why}")
+    log_action(state_dir, f"{repo_name} PR {number}: PR Watch did not push the staged fixes: {why}")
     if needs:
-        needsyou.announce(config, repo_name, number)
+        top.announce(config, repo_name, number)
 
 
 def moved(config, repo, record, new):
@@ -77,13 +76,13 @@ def note(host, repo, number, staged):
                        f"body={fixpush.PUSH_NOTE}\n{staged['note']}")
 
 
-def work(host, config, repo, number, record, staged, now):
+def work(host, top, config, repo, number, record, staged, now):
     """The push itself, the branch taken: True when pushed; False when refused (card and log say why). Raises on a
     failure the next turn tries again."""
     name, state_dir, head = repo["name"], config["state_dir"], record["head"]
-    diff, why = change_read(config, name, number, record, staged)
+    diff, why = change_read(top, config, name, number, record, staged)
     if why:
-        refused(config, name, number, record, why, now)
+        refused(top, config, name, number, record, why, now)
         return False
     where = rebase.clone_holding(host, config, repo, head)
     if not where:
@@ -97,7 +96,7 @@ def work(host, config, repo, number, record, staged, now):
             out.write(diff if diff.endswith("\n") else diff + "\n")
         code, out, err = git.run(copy, "apply", "--index", copy + ".diff")
         if code:
-            refused(config, name, number, record, f"the change did not apply ({prwatch.one_line(err or out, 160)})", now)
+            refused(top, config, name, number, record, f"the change did not apply ({one_line(err or out, 160)})", now)
             return False
         git.must(copy, "commit", "--quiet", "--amend", "--no-edit", env=rebase.steps.committer(copy, repo))
         new = git.must(copy, "rev-parse", "HEAD")
@@ -105,22 +104,22 @@ def work(host, config, repo, number, record, staged, now):
         ok, why = rebase.steps.push(copy, record.get("branch") or "", head, repo)
         if not ok:
             if why == "lease":
-                refused(config, name, number, record, LEASE, now, needs=False)
+                refused(top, config, name, number, record, LEASE, now, needs=False)
             elif github.failure_kind(why) in github.UNANSWERED:
                 fixpush.change(state_dir, name, number, {"offered": None})
                 raise RuntimeError(f"the push failed: {why}")         # the network: the next turn tries again
             else:
-                refused(config, name, number, record, f"GitHub refused the push ({why})", now)
+                refused(top, config, name, number, record, f"GitHub refused the push ({why})", now)
             return False
         fixpush.change(state_dir, name, number, {"staged": None, "waits": None, "held": None, "foreign": None})
-        prwatch.log_action(state_dir, f"{name} PR {number}: PR Watch pushed {new[:7]} over {head[:7]}, folded into the "
-                                      "PR's one commit, with a lease on the head reviewed")
+        log_action(state_dir, f"{name} PR {number}: PR Watch pushed {new[:7]} over {head[:7]}, folded into the "
+                              "PR's one commit, with a lease on the head reviewed")
         try:
             note(host, repo, number, staged)
         except Exception as failure:                      # pushed: the note is only a note
-            prwatch.report(SOURCE, "warning", f"{name} #{number}: pushed {new[:7]}, but the note was not posted: "
-                           f"{prwatch.one_line(failure, 200)}", state_dir=state_dir, repo=name)
-        localreview.landed(config, repo, number, new, where=copy)   # the review moves with it; the replies go up there
+            host.report(SOURCE, "warning", f"{name} #{number}: pushed {new[:7]}, but the note was not posted: "
+                        f"{one_line(failure, 200)}", state_dir=state_dir, repo=name)
+        top.landed(config, repo, number, new, copy)   # the review moves with it; the replies go up there
         moved(config, repo, record, new)
         return True
     finally:
@@ -129,7 +128,7 @@ def work(host, config, repo, number, record, staged, now):
             os.remove(copy + ".diff")
 
 
-def run(host, config, repo, number, record, now):
+def run(host, top, config, repo, number, record, now):
     """The staged fixes pushed, when the branch is free: True when pushed. Never raises (the turn goes on)."""
     state_dir, name = config["state_dir"], repo["name"]
     staged = fixpush.of(state_dir, name, number).get("staged")
@@ -143,12 +142,11 @@ def run(host, config, repo, number, record, now):
         return False                                      # a push of it runs already
     try:
         fixpush.change(state_dir, name, number, {"waits": None})
-        return work(host, config, repo, number, record, staged, now)
+        return work(host, top, config, repo, number, record, staged, now)
     except Exception as failure:
         fixpush.change(state_dir, name, number, {"staged": staged})   # not pushing any more: the next turn tries again
-        prwatch.report(SOURCE, "warning", f"{name} #{number}: the staged fixes were not pushed, tried again at the next "
-                       f"turn: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(), state_dir=state_dir,
-                       repo=name)
+        host.report(SOURCE, "warning", f"{name} #{number}: the staged fixes were not pushed, tried again at the next "
+                    f"turn: {one_line(failure, 200)}", detail=traceback.format_exc(), state_dir=state_dir, repo=name)
         return False
     finally:
         branchhold.give(state_dir, name, number, "push")

@@ -331,7 +331,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/prswitches.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/prwatch.py` | the host | every move-out takes its part |
 | `bin/pullnote.py` | `bin/fixpush/` | Auto-push, the rest |
-| `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest |
+| `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest; its PushTop (apppush's Top) stays at the top |
 | `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |

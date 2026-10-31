@@ -18,8 +18,9 @@ The session is closed a minute after it ends; the worktree is the PR's own and s
 - From `failingchecks`: the PR's record (the failing checks, the pass's reading, the reruns). From `branchhold`: the
   check job takes the branch and gives it back. From `sessions`: the session's name. From `guard` and `reviews`: its
   limits and its model (the "checks" row). From `settings`: Check pass. From `thread`: the PR's key and check ids.
-- From the top: `bin/apppush/staged.py` (the staging and the hold on the push), `bin/devhands.py` (Claude Code's window
-  and the worktree), `bin/devstart.py`, `bin/ticketsession.py`, `bin/selfreview.py`, `bin/threadcarry.py`.
+- From apppush's api: `stage` (the staging and the hold on the push). From the top: `bin/pushfixes.py` (its
+  `PUSH_TOP`), `bin/devhands.py` (Claude Code's window and the worktree), `bin/devstart.py`, `bin/ticketsession.py`,
+  `bin/selfreview.py`, `bin/threadcarry.py`.
 
 ## What it gives
 

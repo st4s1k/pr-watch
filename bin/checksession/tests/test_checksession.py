@@ -13,9 +13,9 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
+import commentreport  # noqa: E402
 import devhands  # noqa: E402
 import owners  # noqa: E402
-from apppush.api import staged as appstaged  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from checksession import api, due, record, staged, start, tools  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
@@ -223,7 +223,7 @@ class Words(Case):
         self.record = record.of(self.state, "api", 230)
         self.pr = {"number": 230, "head": "a" * 40, "branch": "feature"}
         for name, value in (("card_pr", self.pr), ("fix_place", ("/work/api-230-feature", ""))):
-            patcher = mock.patch.object(appstaged.commentreport, name, return_value=value)
+            patcher = mock.patch.object(commentreport, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
 

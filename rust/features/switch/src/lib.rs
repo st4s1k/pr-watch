@@ -4,10 +4,13 @@
 //! into pr-watch.db (`carry`); only history starts empty. The old state, logs and records stay where they are: going
 //! back to the old release finds them. Each step acts on what the old app left and nothing else, so a second run
 //! changes nothing, and prw serve's first start runs it for you. The release that ran it and its time are kept in the
-//! `memory` table (`switch-version`, `switch-time`) for the clean-up that follows the first update.
+//! `memory` table (`switch-version`, `switch-time`) for the clean-up that follows the first update (`old_files`).
 mod agent;
 mod carry;
+mod old_files;
 mod tmux;
+
+pub use old_files::{on_listen, run as old_files};
 
 use std::path::Path;
 

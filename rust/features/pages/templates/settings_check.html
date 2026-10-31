@@ -1,0 +1,4 @@
+{% for part in parts %}<div class="err" id="e-{{ part.fid }}" hx-swap-oob="true">{{ part.error }}</div>
+{% endfor %}
+<div class="problems" id="strays-{{ section.key }}" hx-swap-oob="true"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
+<div class="foot" id="foot-{{ section.key }}" hx-swap-oob="true">{% include "settings_foot.html" %}</div>

@@ -1,0 +1,3 @@
+{% if changed %}<button type="button" class="primary" id="save-{{ section.key }}" hx-post="/settings/{{ section.key }}/save?t={{ token }}" hx-include="closest form" hx-target="#section-{{ section.key }}" hx-swap="outerHTML">Save</button>{% endif %}
+{% if undo %}<button type="button" class="linkbtn" id="undo-{{ section.key }}" hx-post="/settings/{{ section.key }}/undo?t={{ token }}" hx-params="none" hx-target="#section-{{ section.key }}" hx-swap="outerHTML" hx-confirm="Put back the version before the last save?">Undo last save</button>{% endif %}
+{% if note %}<span class="note" role="status">{{ note }}</span>{% endif %}

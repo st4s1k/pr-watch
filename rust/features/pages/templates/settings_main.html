@@ -1,0 +1,22 @@
+<main id="section-{{ section.key }}">
+  <h1>{{ section.label }}</h1>
+  <p class="about">{{ section.about }}</p>
+  {% if broken %}
+  <div class="problems" role="alert">{{ broken }}. Nothing is checked until it reads again. Undo last save puts back the version before the last save, or fix it by hand.</div>
+  <div class="foot" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
+  {% else %}
+  <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed delay:300ms, change, submit" hx-swap="none">
+    <input type="hidden" name="find" value="{{ find }}">
+    <div class="problems" id="strays-{{ section.key }}"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
+    {% if find and not first and not advanced %}<p class="empty">No setting here matches “{{ find }}”.</p>{% endif %}
+    {% for item in first %}{% include "settings_item.html" %}{% endfor %}
+    {% if advanced %}
+    <details class="advanced" id="advanced-{{ section.key }}"{% if open %} open{% endif %}>
+      {% include "fold_summary.html" %}
+      {% for item in advanced %}{% include "settings_item.html" %}{% endfor %}
+    </details>
+    {% endif %}
+    <div class="foot" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
+  </form>
+  {% endif %}
+</main>

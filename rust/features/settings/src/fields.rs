@@ -89,7 +89,7 @@ pub const METHODS: &[(&str, &str)] = &[
     ("merge", "Merge commit"),
     ("rebase", "Rebase"),
 ];
-const WHEN_BUSY: &[(&str, &str)] = &[
+pub const WHEN_BUSY: &[(&str, &str)] = &[
     ("ask", "Ask each time"),
     ("pause", "Pause the review that started by itself"),
     ("add", "Add another worker"),

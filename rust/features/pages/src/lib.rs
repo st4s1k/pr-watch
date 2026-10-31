@@ -3,8 +3,12 @@
 mod look;
 mod routes;
 mod sections;
+mod settings;
 mod setup;
+mod table;
 mod templates;
+mod values;
+mod view;
 
 pub use routes::{router, LIVE_STREAM};
 pub use setup::{FirstCheck, Setup};

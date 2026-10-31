@@ -20,14 +20,27 @@ pub struct Pages {
 }
 
 impl Pages {
-    /// The saved theme, as the page's own look keeps it.
-    fn theme(&self) -> String {
+    /// The page's look as it is kept (`{theme, motion, ...}`): an object, empty while none is kept.
+    pub fn ui(&self) -> Value {
         let saved = store::open(&paths::db(&self.state_dir))
             .ok()
             .and_then(|db| keep::serve_get(&db, "ui").ok().flatten())
             .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-        saved
-            .and_then(|ui| ui["theme"].as_str().map(String::from))
+        saved.filter(Value::is_object).unwrap_or_else(|| json!({}))
+    }
+
+    /// Keep the look.
+    pub fn keep_ui(&self, ui: &Value) -> Result<(), String> {
+        store::open(&paths::db(&self.state_dir)).and_then(|mut db| {
+            keep::serve_put(&mut db, "ui", &ui.to_string()).map_err(|why| why.line)
+        })
+    }
+
+    /// The saved theme, as the page's own look keeps it.
+    fn theme(&self) -> String {
+        self.ui()["theme"]
+            .as_str()
+            .map(String::from)
             .filter(|name| {
                 (1..=24).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_lowercase())
             })

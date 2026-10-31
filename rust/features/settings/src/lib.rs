@@ -6,7 +6,7 @@ pub mod apply;
 mod check;
 mod checkparts;
 pub mod defaults;
-mod fields;
+pub mod fields;
 pub mod file;
 pub mod github;
 pub mod pattern;

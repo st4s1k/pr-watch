@@ -1,0 +1,206 @@
+//! One Settings section as the template draws it: its settings shown first and under Advanced, each part with its
+//! value, choices and error, what Search keeps, and whether anything was changed since the last save.
+use prw_settings::defaults::empty;
+use serde_json::{json, Map, Value};
+
+use crate::table::{self, Kind, Lines, Part, Setting};
+use crate::values::{canon, shown, Doc};
+
+pub struct Ask<'a> {
+    pub doc: &'a Doc,
+    pub defaults: &'a Value,
+    pub connected: bool,
+    pub find: &'a str,
+    /// The texts a form sent: they stay in the fields, so a refused save keeps what was typed.
+    pub sent: &'a [(String, String)],
+    pub errors: &'a Map<String, Value>,
+}
+
+pub struct View {
+    pub first: Vec<Value>,
+    pub advanced: Vec<Value>,
+    /// Search found something under Advanced, or a field there failed its check.
+    pub forced_open: bool,
+    pub changed: bool,
+    /// What the checks found that no field of this section shows.
+    pub strays: Vec<String>,
+}
+
+fn matches(setting: &Setting, find: &str) -> bool {
+    let hay = format!(
+        "{} {} {}",
+        setting.name,
+        setting.help,
+        setting
+            .parts
+            .iter()
+            .map(|p| p.label)
+            .collect::<Vec<_>>()
+            .join(" ")
+    )
+    .to_lowercase();
+    find.to_lowercase()
+        .split_whitespace()
+        .all(|word| hay.contains(word))
+}
+
+/// The settings of a section that show: those Search keeps, and not those that wait for Jira.
+fn shown_settings<'a>(
+    section: &'a str,
+    find: &'a str,
+    connected: bool,
+) -> impl Iterator<Item = &'static Setting> + 'a {
+    let all = find.trim().is_empty();
+    table::of_section(section).filter(move |s| all || (matches(s, find) && (connected || !s.jira)))
+}
+
+/// How many settings of a section Search keeps (all of them with no search).
+pub fn hits(section: &str, find: &str, connected: bool) -> usize {
+    shown_settings(section, find, connected).count()
+}
+
+fn error_of<'a>(errors: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    errors
+        .get(key)
+        .or_else(|| {
+            let under = format!("{key}.");
+            errors
+                .iter()
+                .find(|(name, _)| name.starts_with(&under))
+                .map(|(_, text)| text)
+        })
+        .and_then(Value::as_str)
+}
+
+fn part_view(ask: &Ask, part: &Part) -> (Value, bool) {
+    let saved = shown(ask.doc, ask.defaults, part);
+    let typed = ask
+        .sent
+        .iter()
+        .rev()
+        .find(|(key, _)| key == part.key)
+        .map(|(_, text)| text.as_str());
+    let changed = typed.is_some_and(|text| canon(part, text) != saved);
+    let value = typed.map_or(saved, |text| match part.kind {
+        Kind::Switch => canon(part, text),
+        _ => text.to_string(),
+    });
+    let (kind, choices) = match part.kind {
+        Kind::Switch => ("switch", vec![]),
+        Kind::Text => ("text", vec![]),
+        Kind::Number => ("number", vec![]),
+        Kind::Lines(_) => ("lines", vec![]),
+        Kind::Action(_) => ("action", vec![]),
+        Kind::Pick(listed) => {
+            let mut all: Vec<Value> = listed
+                .iter()
+                .map(|(v, l)| json!({"v": v, "l": l, "on": *v == value}))
+                .collect();
+            if !value.is_empty() && !listed.iter().any(|(v, _)| *v == value) {
+                all.push(json!({"v": value, "l": value, "on": true}));
+            }
+            ("pick", all)
+        }
+    };
+    let lines = value.lines().count();
+    let default = part.key.split('.').fold(ask.defaults, |at, name| &at[name]);
+    let placeholder = match default {
+        Value::String(text) => text.clone(),
+        Value::Number(number) => number.to_string(),
+        _ => String::new(),
+    };
+    let on = value == "1";
+    (
+        json!({
+            "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
+            "value": value, "on": on, "choices": choices, "error": error_of(ask.errors, part.key).unwrap_or(""),
+            "placeholder": if matches!(part.kind, Kind::Text | Kind::Number) && !empty(default) { placeholder } else { String::new() },
+            "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Repos | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
+        }),
+        changed,
+    )
+}
+
+fn item(ask: &Ask, setting: &Setting, head: &str) -> (Value, bool, bool) {
+    let parts: Vec<(Value, bool)> = setting
+        .parts
+        .iter()
+        .map(|part| part_view(ask, part))
+        .collect();
+    let changed = parts.iter().any(|(_, changed)| *changed);
+    let failed = parts.iter().any(|(view, _)| view["error"] != json!(""));
+    (
+        json!({
+            "line": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
+            "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
+        }),
+        changed,
+        failed,
+    )
+}
+
+pub fn build(section: &str, ask: &Ask) -> View {
+    let (mut first, mut advanced) = (vec![], vec![]);
+    let (mut changed, mut forced_open, mut line_done) = (false, false, false);
+    let mut heads = [String::new(), String::new()];
+    for setting in shown_settings(section, ask.find, ask.connected) {
+        let at = usize::from(setting.advanced);
+        if setting.jira && !ask.connected {
+            if !line_done && !setting.advanced {
+                let name = if setting.group.is_empty() {
+                    setting.name
+                } else {
+                    setting.group
+                };
+                first.push(json!({"line": true, "id": table::slug(name), "name": name}));
+                line_done = true;
+            }
+            continue;
+        }
+        let head = if !setting.group.is_empty() && heads[at] != setting.group {
+            heads[at] = setting.group.to_string();
+            setting.group
+        } else {
+            ""
+        };
+        let (view, edited, failed) = item(ask, setting, head);
+        changed |= edited;
+        forced_open |= setting.advanced && failed;
+        if setting.advanced {
+            &mut advanced
+        } else {
+            &mut first
+        }
+        .push(view);
+    }
+    forced_open |= !ask.find.trim().is_empty() && !advanced.is_empty();
+    View {
+        first,
+        advanced,
+        forced_open,
+        changed,
+        strays: strays(section, ask),
+    }
+}
+
+fn strays(section: &str, ask: &Ask) -> Vec<String> {
+    let keys: Vec<&str> = table::of_section(section)
+        .flat_map(|s| s.parts.iter().map(|p| p.key))
+        .collect();
+    ask.errors
+        .iter()
+        .filter(|(name, _)| {
+            !keys
+                .iter()
+                .any(|key| *name == key || name.starts_with(&format!("{key}.")))
+        })
+        .map(|(name, text)| {
+            let text = text.as_str().unwrap_or("");
+            if name == "_" {
+                text.to_string()
+            } else {
+                format!("{name}: {text}")
+            }
+        })
+        .collect()
+}

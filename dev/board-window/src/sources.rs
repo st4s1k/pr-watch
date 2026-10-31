@@ -1,15 +1,15 @@
 // The runners' sources (specs/session-settings.md): the Source dropdown's list, what a pick really runs on, the card's
-// foot with the master switches of the API credit and Antigravity, and the line under a runner whose
-// Antigravity cannot run. Twins of devboard/hooks/settings.ts (inEffect, agyRuns, onAgy).
+// foot with the master switches of the API credit and Antigravity, and the hover on the Source of a runner
+// whose Antigravity cannot run. Twins of devboard/hooks/settings.ts (inEffect, agyRuns, onAgy).
 use crate::cards::split;
 use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
 use crate::read::text;
 use crate::run::{cmd, Cmd};
 use crate::settings::owner;
-use crate::theme::{regular, BODY, TEXT2, TEXT3};
+use crate::theme::{TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{Align, Align2, Layout, Pos2, RichText, Ui};
+use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
@@ -20,23 +20,30 @@ pub const SOURCES: [(&str, &str); 3] = [
     ("antigravity", "Antigravity"),
 ];
 
-/// The line under a source that is picked but does not run, in dim text
-pub const LINE_HIGH: f32 = 16.0;
+/// When Antigravity's refusal wait ends, if it is still ahead (the read's `antigravity_until`, seconds since 1970),
+/// worded for the foot ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
+/// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
+pub fn back(r: &Value, at: &str) -> Option<String> {
+    when(r["antigravity_until"].as_i64()?, Timestamp::now(), &TimeZone::system(), at)
+}
 
-/// "HH:MM" of the time Antigravity's refusal wait ends at, when it is ahead (the read's `antigravity_until`, seconds
-/// since 1970)
-pub fn back(r: &Value) -> Option<String> {
-    let until = r["antigravity_until"].as_i64()?;
-    if until <= Timestamp::now().as_second() {
+/// `back` for the moment `until`, seen at `now` in `zone`; the date in the form week.rs uses
+fn when(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String> {
+    if until <= now.as_second() {
         return None;
     }
-    let at = Timestamp::from_second(until).ok()?;
-    Some(at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string())
+    let end = Timestamp::from_second(until).ok()?.to_zoned(zone.clone());
+    let time = end.strftime("%H:%M");
+    if end.date() == now.to_zoned(zone.clone()).date() {
+        Some(format!("{at}{time}"))
+    } else {
+        Some(format!("{} {time}", end.strftime("%a %-d %b")))
+    }
 }
 
 /// Antigravity can run: its master switch is on and no refusal wait is ahead
 pub fn agy_runs(r: &Value) -> bool {
-    r["antigravity_on"] == true && back(r).is_none()
+    r["antigravity_on"] == true && back(r, "").is_none()
 }
 
 /// A runner (its key in the settings, "" for the features runner) picked Antigravity and it runs
@@ -53,36 +60,22 @@ fn runs_on<'a>(r: &Value, pick: &'a str) -> &'a str {
     }
 }
 
-/// The line under the source while Antigravity is picked but off for all, in the words of "API credit is off for all:
-/// back to it when on"; while a refusal wait runs, the time it ends at
-pub fn source_line(r: &Value, key: &str) -> Option<String> {
+/// What a runner's Source says on hover while its pick, Antigravity, does not run: why its face reads Subscription, and
+/// until when. It is said on the face and once for all in the foot's Antigravity line, not under every row (the
+/// maintainer, 2026-10-31: "maybe it should be in the antigravity line? given that it is the same message")
+pub fn source_hover(r: &Value, key: &str) -> Option<String> {
     if text(&r["settings"][key], "source") != "antigravity" {
         return None;
     }
     if r["antigravity_on"] != true {
-        return Some("Antigravity is off for all: back to it when on".to_string());
+        return Some(
+            "Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on."
+                .to_string(),
+        );
     }
-    back(r).map(|hm| format!("Antigravity is out of quota: back to it at {hm}"))
-}
-
-/// The line, painted and not laid out: it is wider than its column and must not widen it
-pub fn paint_line(ui: &Ui, line: &str, at: Pos2, align: Align2) {
-    let paint = ui.ctx().layer_painter(ui.layer_id());
-    paint.text(at, align, line, regular(BODY), TEXT3);
-}
-
-/// A row taller than its controls keeps them at the top, centred in `high`, where a row of that height has them
-pub fn top(ui: &mut Ui, tall: bool, high: f32, add: impl FnOnce(&mut Ui)) {
-    if tall {
-        ui.with_layout(Layout::top_down(Align::Min), |ui| {
-            ui.horizontal(|ui| {
-                ui.set_min_height(high);
-                add(ui)
-            })
-        });
-    } else {
-        add(ui)
-    }
+    back(r, "").map(|when| {
+        format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}.")
+    })
 }
 
 /// A runner's source dropdown
@@ -93,7 +86,8 @@ pub fn source_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
         .find(|(value, _)| *value == runs)
         .map_or("", |(_, words)| *words);
     let id = format!("source {}", owner(key));
-    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), &[], |label| {
+    let hover = source_hover(r, key);
+    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), &[], hover.as_deref(), |label| {
         let value = SOURCES.iter().find(|(_, w)| *w == label).map_or("", |s| s.0);
         cmd(&["set-setting", owner(key), "source", value])
     });
@@ -122,8 +116,8 @@ pub fn foot(ui: &mut Ui, b: &mut Board, r: &Value) {
         flip(ui, b, "antigravity", r["antigravity_on"] == true, |on| on_off("antigravity", on));
         ui.horizontal(|ui| {
             fill(ui);
-            if let Some(hm) = back(r) {
-                ui.label(RichText::new(format!("Out of quota, back at {hm}")).color(TEXT3));
+            if let Some(when) = back(r, "at ") {
+                ui.label(RichText::new(format!("Out of quota, back {when}")).color(TEXT3));
             }
         });
         ui.end_row();
@@ -141,14 +135,50 @@ mod tests {
     }
 
     #[test]
-    fn the_line_says_why_antigravity_does_not_run() {
+    fn the_hover_says_why_antigravity_does_not_run() {
         let ahead = Timestamp::now().as_second() + 3600;
-        let hm = back(&read(true, ahead)).unwrap();
-        assert_eq!(source_line(&read(true, ahead), "tools"), Some(format!("Antigravity is out of quota: back to it at {hm}")));
-        assert_eq!(source_line(&read(false, 0), "tools").as_deref(), Some("Antigravity is off for all: back to it when on"));
-        assert_eq!(source_line(&read(true, 0), "tools"), None, "it runs");
-        assert_eq!(source_line(&read(true, ahead - 7200), "tools"), None, "a time gone");
-        assert_eq!(source_line(&read(false, 0), "bugs"), None, "another source has no line");
+        let when = back(&read(true, ahead), "").unwrap();
+        assert_eq!(
+            source_hover(&read(true, ahead), "tools"),
+            Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}."))
+        );
+        assert_eq!(
+            source_hover(&read(false, 0), "tools").as_deref(),
+            Some("Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on.")
+        );
+        assert_eq!(source_hover(&read(true, 0), "tools"), None, "it runs");
+        assert_eq!(source_hover(&read(true, ahead - 7200), "tools"), None, "a time gone");
+        assert_eq!(source_hover(&read(false, 0), "bugs"), None, "another source has no hover");
+    }
+
+    #[test]
+    fn the_hover_names_the_day_when_the_wait_ends_on_another() {
+        let week = Timestamp::now().as_second() + 6 * 86_400; // a week's wait is never today's
+        let date = Timestamp::from_second(week).unwrap().to_zoned(TimeZone::system()).strftime("%a %-d %b %H:%M");
+        assert_eq!(
+            source_hover(&read(true, week), "tools"),
+            Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))
+        );
+    }
+
+    #[test]
+    fn a_time_of_today_has_no_date_and_one_of_another_day_has_its_date() {
+        let zone = TimeZone::get("Europe/Chisinau").unwrap();
+        let now: Timestamp = "2026-10-31T00:55:00+02:00".parse().unwrap();
+        let until = |at: &str| at.parse::<Timestamp>().unwrap().as_second();
+        // today's date: the time alone, after "at" in the foot and after nothing in the hover
+        let today = until("2026-10-31T18:41:00+02:00");
+        assert_eq!(when(today, now, &zone, "at ").as_deref(), Some("at 18:41"));
+        assert_eq!(when(today, now, &zone, "").as_deref(), Some("18:41"));
+        // another date: the date and the time, the same in both
+        let week = until("2026-11-06T18:41:42+02:00");
+        assert_eq!(when(week, now, &zone, "at ").as_deref(), Some("Fri 6 Nov 18:41"));
+        assert_eq!(when(week, now, &zone, "").as_deref(), Some("Fri 6 Nov 18:41"));
+        // tomorrow is another date, however near
+        let near = until("2026-11-01T00:10:00+02:00");
+        assert_eq!(when(near, now, &zone, "at ").as_deref(), Some("Sun 1 Nov 00:10"));
+        // a time gone says nothing
+        assert_eq!(when(until("2026-10-30T18:41:00+02:00"), now, &zone, "at "), None);
     }
 
     #[test]

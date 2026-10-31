@@ -1,7 +1,8 @@
 // The board's controls, one look per kind (the maintainer, 2026-10-29: "try to be consistent"), each egui's own:
 // an action (egui's button with its icon and words), a quiet icon button (no frame until the pointer is on it), a
 // switch for on and off, a number field (egui's DragValue with arrows inside: gaterow.rs), a dropdown for one of
-// several (never a row of choices, except the gate's day: gaterow.rs; DECISIONS, "No pill rows"), a link.
+// several, flat like text with a chevron until the pointer is on it (never a row of choices, except the gate's day:
+// gaterow.rs; DECISIONS, "No pill rows"), a link.
 // Every card draws its controls with these; one that changes something gives its run-queue.sh command (run.rs), which
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
@@ -9,7 +10,8 @@ use crate::run::Cmd;
 use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Color32, Rect, Response, RichText, Sense, Ui, WidgetInfo,
+    self, accesskit::Role, pos2, vec2, Color32, Rect, Response, RichText, Sense, Stroke, Ui,
+    WidgetInfo,
 };
 
 const ICON: f32 = 16.0;
@@ -205,6 +207,22 @@ pub fn flip(ui: &mut Ui, b: &mut Board, name: &str, read: bool, cmd: impl Fn(boo
     b.switches.insert(name.to_string(), on);
 }
 
+/// A dropdown's face does not look like a button (the maintainer, 2026-10-30: "I wish those dropdowns didn't look like
+/// buttons"): at rest no fill and no border, only its value and a chevron in the text colour; under the pointer, and
+/// while its list is open, the faint fill a table row takes under the pointer (`widgets.hovered.bg_fill`), radius 3,
+/// still no border. A button's fill is its `weak_bg_fill`. Only the list's own style is untouched: a menu is drawn in
+/// the window's, not in this Ui's
+fn flat(style: &mut egui::Style) {
+    let w = &mut style.visuals.widgets;
+    let lit = w.hovered.bg_fill;
+    w.inactive.weak_bg_fill = Color32::TRANSPARENT;
+    w.inactive.bg_stroke = Stroke::NONE;
+    for state in [&mut w.hovered, &mut w.active, &mut w.open] {
+        state.weak_bg_fill = lit;
+        state.bg_stroke = Stroke::NONE;
+    }
+}
+
 /// One of several: egui's ComboBox, `shown` on its face and as its value, `name` for screen readers and tests, its mark
 /// the icons' own chevron (down, up while open) in place of egui's filled triangle. A row says what its option does
 /// in the dim colour when `notes` has one for it (the row's name stays the option's; the note is its description).
@@ -216,12 +234,27 @@ pub fn dropdown<S: AsRef<str>>(
     options: &[S],
     notes: &[String],
 ) -> Option<String> {
+    face(ui, name, shown, options, notes, None)
+}
+
+/// The dropdown, with a hover text on its face when `hover` has one: kept to 360 pt, which takes the longest of them in two
+/// lines (the Source's, with a date) and leaves no word or two alone on a line of By size's
+fn face<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    options: &[S],
+    notes: &[String],
+    hover: Option<&str>,
+) -> Option<String> {
     let mut picked = None;
+    let before = ui.style().clone(); // flat for this face alone: whatever is drawn after it keeps the window's style
+    flat(ui.style_mut());
     let res = egui::ComboBox::from_id_salt(name)
         .selected_text(RichText::new(shown).color(TEXT))
         .icon(|ui, rect, _, open| {
             let icon = if open { Icon::Up } else { Icon::Down };
-            icon.image(12.0, TEXT2)
+            icon.image(12.0, TEXT)
                 .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
         })
         .width(0.0)
@@ -234,6 +267,7 @@ pub fn dropdown<S: AsRef<str>>(
                 }
             }
         });
+    ui.set_style(before);
     // the face's width, kept for whoever must know how wide a row of dropdowns is (settings.rs)
     let width = res.response.rect.width();
     ui.ctx().data_mut(|d| d.insert_temp(face_id(name), width));
@@ -242,6 +276,13 @@ pub fn dropdown<S: AsRef<str>>(
         info.current_text_value = Some(shown.to_string());
         info
     });
+    if let Some(words) = hover {
+        ui.ctx().accesskit_node_builder(res.response.id, |node| node.set_description(words));
+        let _ = res.response.on_hover_ui(|ui| {
+            ui.set_max_width(360.0);
+            ui.label(words);
+        });
+    }
     picked
 }
 
@@ -270,7 +311,8 @@ pub fn face_width(ctx: &egui::Context, name: &str) -> Option<f32> {
 }
 
 /// A dropdown that keeps and records its pick, and runs its command (from the option picked); `read` on its face until
-/// then; `notes` are its rows' notes
+/// then; `notes` are its rows' notes; `hover` is what its face says under the pointer
+#[allow(clippy::too_many_arguments)]
 pub fn pick<S: AsRef<str>>(
     ui: &mut Ui,
     b: &mut Board,
@@ -278,13 +320,11 @@ pub fn pick<S: AsRef<str>>(
     read: &str,
     options: &[S],
     notes: &[String],
+    hover: Option<&str>,
     cmd: impl Fn(&str) -> Cmd,
 ) {
     let shown = b.picks.get(id).cloned().unwrap_or_else(|| read.to_string());
-    if shown == "By size" {
-        ui.style_mut().spacing.tooltip_width = 300.0;
-    }
-    if let Some(o) = dropdown(ui, id, &shown, options, notes) {
+    if let Some(o) = face(ui, id, &shown, options, notes, hover) {
         b.press(format!("{id}: {o}"), cmd(&o));
         b.picks.insert(id.to_string(), o);
     }

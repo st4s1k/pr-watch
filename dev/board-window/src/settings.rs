@@ -1,17 +1,20 @@
 // Runners' Settings, as one table (round 3: the same component for the same job), adaptive (the maintainer, 2026-10-30:
 // "one row if it fits, two rows if doesnt"): a card wide enough for it has one row for each runner, named by its lane,
 // then its plan model and effort, build model and effort, source (dropdowns, one of several) and workflows (a
-// switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. Then the
-// API credit and Antigravity, as a grid of facts (sources.rs). Words as the terminal board's SessionSettings.tsx.
+// switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. A row's
+// name (a runner's lane) is semibold in the text colour, as a table's row header (the maintainer, 2026-10-30: "the
+// first column values need to stand out somehow"). Under the table, after a gap and a heading, By size: the effort each
+// item size takes, in a small table of its own. Then the API credit and Antigravity, as a grid of facts
+// (sources.rs). Words as the terminal board's SessionSettings.tsx.
 use crate::controls::{face_width, flip, pick};
 use crate::read::text;
 use crate::run::cmd;
 use crate::runners::RUNNERS;
-use crate::sources::{self, paint_line, source_line, source_pick, top, LINE_HIGH};
+use crate::sources::{self, source_pick};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{regular, BODY, CONTROL_HIGH, TEXT, TEXT3};
+use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Align, Align2, Layout, RichText, Ui};
+use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use serde_json::Value;
 
@@ -37,6 +40,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 } else {
                     two_rows(ui, b, &r);
                 }
+                by_size(ui, b, &r);
             })
         });
     sources::foot(ui, b, &r);
@@ -46,19 +50,16 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
 /// was last drawn, a name or a header measured), the gaps between them. None until every dropdown has been drawn once
 fn one_row_width(ui: &Ui) -> Option<f32> {
     let gap = ui.spacing().item_spacing.x;
-    let words = |w: &str| {
-        ui.painter()
-            .layout_no_wrap(w.to_string(), regular(BODY), TEXT)
-            .size()
-            .x
-    };
+    let words = |w: &str| text_width(ui, w, regular(BODY));
+    // a column's name over faces starts as far in as their value (head_name)
+    let pad = ui.spacing().button_padding.x;
     let widest = |what: &dyn Fn(&str) -> String, head: &str| -> Option<f32> {
-        RUNNERS.iter().try_fold(words(head), |most, (key, _)| {
+        RUNNERS.iter().try_fold(words(head) + pad, |most, (key, _)| {
             Some(most.max(face_width(ui.ctx(), &what(owner(key)))?))
         })
     };
     let columns = [
-        LANES.iter().fold(words("Runner"), |m, l| m.max(words(l))),
+        LANES.iter().fold(words("Runner"), |m, l| m.max(text_width(ui, l, semibold(BODY)))),
         widest(&|o| format!("{o} plan model"), "Plan model")?,
         widest(&|o| format!("{o} plan effort"), "Plan effort")?,
         widest(&|o| format!("{o} build model"), "Build model")?,
@@ -67,6 +68,20 @@ fn one_row_width(ui: &Ui) -> Option<f32> {
         words("Workflows").max(SWITCH_WIDE),
     ];
     Some(columns.iter().sum::<f32>() + gap * (columns.len() - 1) as f32)
+}
+
+/// How wide `words` are in `font`
+fn text_width(ui: &Ui, words: &str, font: FontId) -> f32 {
+    ui.painter()
+        .layout_no_wrap(words.to_string(), font, TEXT)
+        .size()
+        .x
+}
+
+/// A row's name, as a table's row header: semibold in the text colour, so the first column stands out from the values
+/// after it. A runner's lane, and a size's name in By size's table of rows
+fn row_name(name: &str) -> RichText {
+    RichText::new(name).font(semibold(BODY)).color(TEXT)
 }
 
 /// A switch's width (controls.rs `switch`)
@@ -79,11 +94,109 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str, part: &str, what:
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     if what == "model" {
         let shown = model(r, text(&s[part], "model"));
-        pick(ui, b, &id, &shown, &models(r), &[], |label| run(&model_key(r, label)));
+        pick(ui, b, &id, &shown, &models(r), &[], None, |label| run(&model_key(r, label)));
     } else {
         let shown = effort(text(&s[part], "effort"));
-        pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], |label| run(&effort_value(label)));
+        let by_size = b.picks.get(&id).unwrap_or(&shown) == "By size";
+        let hover = by_size.then(|| by_size_hover(r));
+        pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], hover.as_deref(), |label| run(&effort_value(label)));
     }
+}
+
+/// A column's name in the names row. Over dropdowns it starts as far in as the value on their faces: a flat face has no
+/// edge for the name to line up with
+fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
+    head_cell(ui);
+    if over_faces {
+        ui.add_space(ui.spacing().button_padding.x);
+    }
+    ui.label(RichText::new(name).color(TEXT3));
+}
+
+/// The item sizes, across the By size table
+const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
+
+/// What By size gives each item size till one is set, as the runner reads it (runner/ts/settingsline.ts `resolved`)
+const BY_SIZE_DEFAULT: [&str; 4] = ["medium", "high", "high", "high"];
+
+/// The efforts a size can take: a runner's own list less "By size" (it would point at itself) and "default"
+const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+
+/// What the heading says on hover
+const BY_SIZE_HEADING: &str =
+    "The effort a plan or build session takes when its runner's effort is By size, for each item size.";
+
+/// The air, over the table's own spacing, between the runners' table and By size's heading: By size is a part of its
+/// own, not the table's last row
+const BY_SIZE_GAP: f32 = 10.0;
+
+/// By size, under the runners' table (the maintainer, 2026-10-30, on its first look, one row under the table: "looks
+/// like it's part of the table above, and also looks like By size S together"): after a gap a heading, as the Sessions
+/// card's sub-headings ("Runners": semibold, dim), its hover text saying what the effort is; then a small table of its
+/// own, a column for each size: its name over its dropdown, as the runners' table names its columns over theirs
+fn by_size(ui: &mut Ui, b: &mut Board, r: &Value) {
+    ui.add_space(BY_SIZE_GAP);
+    ui.label(RichText::new("By size").font(semibold(BODY)).color(TEXT2))
+        .on_hover_text(BY_SIZE_HEADING);
+    TableBuilder::new(ui)
+        .id_salt(("by size", "across"))
+        .vscroll(false)
+        .striped(true)
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .columns(Column::auto(), SIZES.len())
+        .header(HEAD_HIGH, |mut h| {
+            for size in SIZES {
+                h.col(|ui| head_name(ui, size, true));
+            }
+        })
+        .body(|mut body| {
+            body.row(CONTROL_HIGH, |mut row| {
+                for size in SIZES {
+                    row.col(|ui| size_pick(ui, b, size, &size_effort(r, size)));
+                }
+            });
+        });
+}
+
+/// The dropdown of the effort a size takes
+fn size_pick(ui: &mut Ui, b: &mut Board, size: &str, effort: &str) {
+    let id = format!("by size {}", size.to_lowercase());
+    pick(ui, b, &id, effort, &SIZE_EFFORTS, &[], None, |value| cmd(&["set-setting", "by-size", size, value]));
+}
+
+/// The effort a size takes as read (the reader checks it), its default when the read has none
+fn size_effort(r: &Value, size: &str) -> String {
+    let at = SIZES.iter().position(|s| *s == size).unwrap_or(0);
+    r["by_size"][size].as_str().unwrap_or(BY_SIZE_DEFAULT[at]).to_string()
+}
+
+/// What a face that reads "By size" says on hover: the saved effort of each size, sizes with the same effort together
+fn by_size_hover(r: &Value) -> String {
+    let mut groups: Vec<(String, Vec<&str>)> = vec![];
+    for size in SIZES {
+        let effort = size_effort(r, size);
+        match groups.iter_mut().find(|(e, _)| *e == effort) {
+            Some((_, sizes)) => sizes.push(size),
+            None => groups.push((effort, vec![size])),
+        }
+    }
+    if groups.len() == 1 {
+        return format!("By size: {} effort for every item size. Set it under the table.", groups[0].0);
+    }
+    let list = |sizes: &[&str]| match sizes.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => sizes[0].to_string(),
+    };
+    let said: Vec<String> = groups
+        .iter()
+        .enumerate()
+        .map(|(i, (effort, sizes))| match (i, sizes.len()) {
+            (0, 1) => format!("{effort} effort for an {} item", sizes[0]),
+            (0, _) => format!("{effort} effort for {} items", list(sizes)),
+            _ => format!("{effort} for {}", list(sizes)),
+        })
+        .collect();
+    format!("By size: {}. Set it under the table.", said.join(", "))
 }
 
 /// A runner's workflows switch
@@ -106,7 +219,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, r: &Value) {
         .columns(Column::auto(), 6)
         .column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
-            for name in [
+            for (i, name) in [
                 "Runner",
                 "Plan model",
                 "Plan effort",
@@ -114,22 +227,18 @@ fn one_row(ui: &mut Ui, b: &mut Board, r: &Value) {
                 "Build effort",
                 "Source",
                 "Workflows",
-            ] {
-                h.col(|ui| {
-                    head_cell(ui);
-                    ui.label(RichText::new(name).color(TEXT3));
-                });
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                h.col(|ui| head_name(ui, name, (1..=5).contains(&i)));
             }
         })
         .body(|mut body| {
             for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
-                let line = source_line(r, key);
-                let tall = line.is_some();
-                body.row(CONTROL_HIGH + if tall { LINE_HIGH } else { 0.0 }, |mut row| {
+                body.row(CONTROL_HIGH, |mut row| {
                     row.col(|ui| {
-                        top(ui, tall, CONTROL_HIGH, |ui| {
-                            ui.label(RichText::new(lane).color(TEXT));
-                        })
+                        ui.label(row_name(lane));
                     });
                     for (part, what) in [
                         ("plan", "model"),
@@ -137,16 +246,15 @@ fn one_row(ui: &mut Ui, b: &mut Board, r: &Value) {
                         ("build", "model"),
                         ("build", "effort"),
                     ] {
-                        row.col(|ui| top(ui, tall, CONTROL_HIGH, |ui| plan_pick(ui, b, r, key, part, what)));
+                        row.col(|ui| plan_pick(ui, b, r, key, part, what));
                     }
+                    row.col(|ui| source_pick(ui, b, r, key));
                     row.col(|ui| {
-                        if let Some(line) = &line {
-                            let at = ui.max_rect().left_top() + vec2(0.0, CONTROL_HIGH + 1.0);
-                            paint_line(ui, line, at, Align2::LEFT_TOP);
-                        }
-                        top(ui, tall, CONTROL_HIGH, |ui| source_pick(ui, b, r, key))
+                        // the switch under the middle of its column's name (the column only runs on to the card's edge
+                        // so its stripe does; the name says where it is)
+                        ui.add_space((text_width(ui, "Workflows", regular(BODY)) - SWITCH_WIDE) / 2.0);
+                        workflows_switch(ui, b, r, key)
                     });
-                    row.col(|ui| top(ui, tall, CONTROL_HIGH, |ui| workflows_switch(ui, b, r, key)));
                 });
             }
         });
@@ -164,54 +272,36 @@ fn two_rows(ui: &mut Ui, b: &mut Board, r: &Value) {
         .column(Column::auto())
         .column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
-            for name in ["Runner", "Plan", "Build", "Source, workflows"] {
-                h.col(|ui| {
-                    head_cell(ui);
-                    ui.label(RichText::new(name).color(TEXT3));
-                });
+            for (i, name) in ["Runner", "Plan", "Build", "Source, workflows"].into_iter().enumerate() {
+                h.col(|ui| head_name(ui, name, i > 0));
             }
         })
         .body(|mut body| {
             for ((key, _), lane) in RUNNERS.iter().zip(LANES) {
-                let line = source_line(r, key);
-                let tall = line.is_some();
                 // two controls and the air around them
-                let high = 2.0 * CONTROL_HIGH + 8.0;
-                body.row(high + if tall { LINE_HIGH } else { 0.0 }, |mut row| {
+                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
-                        top(ui, tall, high, |ui| {
-                            ui.label(RichText::new(lane).color(TEXT));
-                        })
+                        ui.label(row_name(lane));
                     });
                     for part in ["plan", "build"] {
                         row.col(|ui| {
-                            top(ui, tall, high, |ui| {
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 4.0;
-                                    plan_pick(ui, b, r, key, part, "model");
-                                    plan_pick(ui, b, r, key, part, "effort");
-                                });
-                            })
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 4.0;
+                                plan_pick(ui, b, r, key, part, "model");
+                                plan_pick(ui, b, r, key, part, "effort");
+                            });
                         });
                     }
                     // the source over the workflows' switch, as a model over its effort
                     row.col(|ui| {
-                        // the line's end is the column's: it sits under the runner's controls, as far left as it needs
-                        if let Some(line) = &line {
-                            let cell = ui.max_rect();
-                            let at = pos2(cell.right() - 6.0, cell.top() + high);
-                            paint_line(ui, line, at, Align2::RIGHT_TOP);
-                        }
-                        top(ui, tall, high, |ui| {
-                            ui.vertical(|ui| {
-                                ui.spacing_mut().item_spacing.y = 4.0;
-                                source_pick(ui, b, r, key);
-                                ui.horizontal(|ui| {
-                                    workflows_switch(ui, b, r, key);
-                                    ui.label(RichText::new("Workflows").color(TEXT3));
-                                });
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 4.0;
+                            source_pick(ui, b, r, key);
+                            ui.horizontal(|ui| {
+                                workflows_switch(ui, b, r, key);
+                                ui.label(RichText::new("Workflows").color(TEXT3));
                             });
-                        })
+                        });
                     });
                 });
             }

@@ -225,7 +225,7 @@ the usage gate is not asked for such a runner, and it adds nothing to the others
   takes state/antigravity-until away: pressing it means try now. `run-queue.sh source <runner> antigravity` picks it.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
-  refused: <its words> · back at HH:MM" and the dev chat is told once. The same task goes on at once as a Claude session
+  refused: <its words> · back at HH:MM" (back Fri 6 Nov HH:MM on another day) and the dev chat is told once. The same task goes on at once as a Claude session
   ("A first session stopped partway: look at the folder's state, then go on."): no cut counted, no wait. A session that
   ends with no result and no refusal, or that the watchdog finds stuck (it ends the `agy -p` process first), goes on the
   same way; two such ends in a row count as a refusal. Pause and a dropped network go on in the same conversation

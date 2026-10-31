@@ -48,7 +48,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
 
 /// "Week" or "Day": which chart the card shows
 pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
-    pick(ui, b, "chart", "Week", &["Week", "Day"], &[], |_| vec![]); // the view only
+    pick(ui, b, "chart", "Week", &["Week", "Day"], &[], None, |_| vec![]); // the view only
     if b.picks.get("chart").is_some_and(|p| p == "Week") {
         b.day = None;
     }
@@ -280,7 +280,7 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Value) {
     // number with its % and a day with its time when a line wraps
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Builds may use").color(TEXT2));
-        pick(ui, b, "builds may use", shown, &labels, &notes, |picked| {
+        pick(ui, b, "builds may use", shown, &labels, &notes, None, |picked| {
             // the gate keeps every number it holds; the pick changes the mode (gate-set.mjs)
             let key = MODES.iter().find(|m| m.1 == picked).map_or("auto", |m| m.0);
             cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])

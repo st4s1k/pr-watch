@@ -6,7 +6,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { hm, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { backAt, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
@@ -93,8 +93,8 @@ export function sessionWorld(given, dir, got) {
     agyRefused: (words, until, pool) => {           // its pool rests until then, every runner; said once, by the one that began it
       const first = rest(f.s, until, new Date(), pool)
       const name = pool === 'gemini' ? 'Antigravity Gemini' : 'Antigravity'
-      sayer(f)(`  ${name} refused: ${words} \u00b7 back at ${hm(new Date(until * 1000))}`)
-      if (first) tellSession('pr-watch-dev', `${name} refused: back to it at ${hm(new Date(until * 1000))}`, f.s)
+      sayer(f)(`  ${name} refused: ${words} \u00b7 back ${backAt(new Date(until * 1000))}`)
+      if (first) tellSession('pr-watch-dev', `${name} refused: back to it ${backAt(new Date(until * 1000))}`, f.s)
     },
     agyMissed: (pool) => missed(f.s, pool),
     agyOk: (pool) => noMiss(f.s, pool),

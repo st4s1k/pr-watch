@@ -383,3 +383,19 @@ fn the_doctors_agree_with_node() {
     assert_eq!(json!(full), want["full"]);
     assert_eq!(full.len(), 2);
 }
+
+#[test]
+fn by_size_reads_the_map_each_size_checked() {
+    let w = World::new("reader-by-size");
+    let size = |w: &World| {
+        let mut kept = Kept::default();
+        let mut read = json!({});
+        overlay(&mut kept, w.path(), &mut read);
+        read["by_size"].clone()
+    };
+    assert_eq!(size(&w), json!({"S": "medium", "M": "high", "L": "high", "XL": "high"}));
+    put(&w, "sessions.json", r#"{"bySize": {"S": "high", "M": "x"}}"#);
+    assert_eq!(size(&w), json!({"S": "high", "M": "high", "L": "high", "XL": "high"}));
+    put(&w, "sessions.json", r#"{"bySize": {"XL": "max", "L": "by-size"}}"#);
+    assert_eq!(size(&w), json!({"S": "medium", "M": "high", "L": "high", "XL": "max"}));
+}

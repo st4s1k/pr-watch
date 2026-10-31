@@ -85,7 +85,7 @@
 #                   post-replies <repo> <pr>             posts the replies the session drafted to the comments a push
 #                                        fixed (PR Watch does it after its push; bin/postreplies.py)
 #                   net-failed <repo> <pr> replies|description "<the error>"   a fix session's GitHub step
-#                                        failed on the network (bin/fixpush/netfail.py): PR Watch pauses, and tells
+#                                        failed on the network (bin/pushfixes.py): PR Watch pauses, and tells
 #                                        the session once to finish it when GitHub answers; not the network: exit 1
 #                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket
 #                                        in that repo) or lets it go (bin/claims.py): PR Watch tells the session that
@@ -325,7 +325,7 @@ case "$1" in
   conflicts-call) shift; "$PY" -B "$HERE/devhands.py" conflict call "$@" ;;
   check-staged) shift; "$PY" -B "$HERE/devhands.py" check staged "$@" ;;
   check-call) shift; "$PY" -B "$HERE/devhands.py" check call "$@" ;;
-  net-failed)  shift; "$PY" -B "$HERE/fixpush/netfail.py" "$@" ;;
+  net-failed)  shift; "$PY" -B "$HERE/pushfixes.py" net-failed "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
@@ -334,8 +334,8 @@ case "$1" in
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/tickets/ticketclaim.py" "$@" ;;
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
-  ticket-needed) shift; "$PY" -B "$HERE/newticket/neededctl.py" "$@" ;;
-  ticket-needed-done) shift; "$PY" -B "$HERE/newticket/neededctl.py" done "$@" ;;
+  ticket-needed) shift; "$PY" -B "$HERE/ticketdraftctl.py" needed "$@" ;;
+  ticket-needed-done) shift; "$PY" -B "$HERE/ticketdraftctl.py" needed done "$@" ;;
   code|board|prs|pr-checks) "$PY" -B "$HERE/chatreadsctl.py" "$@" ;;
   refs)        shift; "$PY" -B "$HERE/refs.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;

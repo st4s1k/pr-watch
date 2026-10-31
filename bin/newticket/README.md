@@ -13,6 +13,8 @@ the guard refuses `jira-create.py` and `jira-description.py` to it. The page sid
 - From errors (`errors.api`): `redact`, the secret rules the paste is cut with.
 - From the jira-ticket skill (`skills/jira-ticket/`, loaded by `adf.py`, never copied): `to_adf`, `unwrap`,
   `copy_fields`, `create_value`.
+- From the top, as `show` (`neededctl.main(state_dir, argv, show)`): `bin/ticketchatmirror.py`'s, which puts the ask in the
+  ticket's chat too.
 - From the top, as `acts` (`routes(host, acts, after)`): what ends a chat's session (`bin/chatstart.py`'s `ACTS`), and
   `after(config, ask)`, called once when a ticket is created for a ticket's session's ask (`bin/neededtell.py`'s `due`).
 
@@ -49,7 +51,7 @@ The dashboard's addresses (`addresses.py`; `dashboard/newticketroutes.py` adds t
 version of the draft it saw; a draft that changed since gets a 409 and the preview again.
 
 A ticket's session says a ticket is needed with `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`
-(`bin/newticket/neededctl.py`; the fix and ticket sessions run it). When the work goes into a PR of the session's own ticket
+(`bin/newticket/neededctl.py`, run by `bin/ticketdraftctl.py needed`; the fix and ticket sessions run it). When the work goes into a PR of the session's own ticket
 instead, `ticket-needed-done <KEY> <id> --why "<line>"` closes the ask (state "withdrawn", its why and who in the action log); it leaves
 My tickets, and an ask of another story is refused. `needed.py` keeps the ask; three more addresses:
 `GET /api/newticket/needed` (the asks with their words), `POST /api/newticket/needed/open {id, how}` (`how` "open" drafts

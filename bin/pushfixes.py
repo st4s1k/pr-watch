@@ -8,7 +8,8 @@ PR's Auto-fix and Auto-push on. No session is told to push, and none commits or 
 (bin/pushseen.py). It waits, and the card says why (it needs your call), while your checkout is not on the PR's branch
 or its change over the head reviewed is not the one the review read, or, for PR Watch's own session, while your own
 checkout has work on the branch not on GitHub (bin/devsession/fixhold.py); once it is clear, the hold goes.
-PushTop is apppush's Top (bin/apppush/top.py), and main() is fixes-staged's command line (its usage: apppush.USAGE)."""
+PushTop is apppush's Top (bin/apppush/top.py), FixTop is fixpush's (bin/fixpush/top.py); main() is fixes-staged's command
+line (its usage: apppush.USAGE) and net_failed() is net-failed's (its usage: bin/fixpush/netfail.py)."""
 import os
 import sys
 import traceback
@@ -32,7 +33,7 @@ import selfreview  # noqa: E402
 from apppush import api as apppush  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
-from fixpush.api import nopush  # noqa: E402
+from fixpush.api import netfail, nopush  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -123,7 +124,7 @@ def push_settled(config, repo_name, number, now):
         record = selfreview.read(config, repo_name, number) or {}
         if not localreview.current(record):
             return False
-        if nopush.settle(config, repo_name, number, record, now, active(config, repo_name, number)):
+        if nopush.settle(FIX_TOP, config, repo_name, number, record, now, active(config, repo_name, number)):
             return True                                   # a fix with no file of the repo: nothing to push
         if not staged_before_the_read(config, repo_name, number, record) \
                 or not checked(config, repo_name, number, record, now):
@@ -240,6 +241,47 @@ class PushTop:
 PUSH_TOP = PushTop()
 
 
+class FixTop:
+    """What Auto-push's network step and its fix with no file of the repo take from the top (bin/fixpush/top.py): each
+    part goes through its module at call time, so a test's patch reaches it."""
+    SENT = localreview.SENT
+    LOCALLY = selfreview.LOCALLY
+
+    def ctl(self, command, repo_name, number):
+        return devtell.ctl(command, repo_name, number)
+
+    def network_failure(self, failure, host, repo_name, state_dir, at):
+        return prwatch.network_failure(failure, host, repo_name, state_dir=state_dir, at=at)
+
+    def clear_wait(self, config, repo_name, number, by):
+        """The wait mark on your user that the failure left (a session's "Check the VPN, then tell the session to
+        post") goes; a wait for anyone else stays."""
+        import waitmark                                   # here: it loads the cards' parts
+        from waits import api as waits
+        review = waitmark.facts_of(config, repo_name, number, {})
+        shown = waitmark.card(config, waits.read(config["state_dir"]), repo_name, number, review)["mark"]
+        if shown and shown.get("yours"):
+            waitmark.unwait(config, repo_name, number, review, by)
+
+    def settled(self, config, repo_name, number, record):
+        return pushready.settled(config, repo_name, number, record)
+
+    def unanswered(self, config, repo_name, number, record):
+        return localreview.unanswered(config, repo_name, number, record)
+
+    def mark_done(self, findings):
+        return localreview.mark_done(findings)
+
+    def record_path(self, config, repo_name, number):
+        return selfreview.record_path(config, repo_name, number)
+
+    def read(self, config, repo_name, number):
+        return selfreview.read(config, repo_name, number)
+
+
+FIX_TOP = FixTop()
+
+
 def main():
     """`fixes-staged <repo> <pr> [--note <file>] [--folder <path> | --diff <file>|-]`: the fix session's word that it
     staged every fix (apppush.USAGE says it whole)."""
@@ -267,5 +309,21 @@ def main():
     sys.exit(code)
 
 
+def net_failed():
+    """`net-failed <repo> <pr> replies|description "<the error>"`: a fix session's GitHub step failed on the network
+    (its usage: bin/fixpush/netfail.py)."""
+    args = sys.argv[2:]
+    if len(args) != 4 or not args[1].isdigit():
+        sys.exit(netfail.__doc__)
+    config = prwatch.load()
+    code, said = netfail.report(FIX_TOP, config, prwatch.find_repo(config, args[0])["name"], int(args[1]), args[2],
+                                args[3])
+    print(said)
+    sys.exit(code)
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["net-failed"]:
+        net_failed()
+    else:
+        main()

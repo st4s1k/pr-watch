@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from myprs import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["auto_fix_enabled", "auto_fix_on", "auto_fix_switch", "auto_fixes", "base_tips", "behind_main",
+GIVES = ["Top", "auto_fix_enabled", "auto_fix_on", "auto_fix_switch", "auto_fixes", "base_tips", "behind_main",
          "changed_words", "check_criteria", "compare_wanted", "compared", "criteria_fields", "criteria_gaps",
          "criteria_label", "criteria_lines", "criteria_record", "decision_fields", "drop_auto_fixes", "fetch_starts", "is_text", "keep_compare",
          "kept_code", "known_auto_fixes", "lacks", "last_id", "mark_critical", "meet_auto_fixes", "missing_checks",

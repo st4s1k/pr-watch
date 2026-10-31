@@ -45,7 +45,11 @@ class Stale(unittest.TestCase):
         files.write_json(read.path(self.state), {"rows": [{"key": key, "category": category}
                                                           for key, category in self.rows.items()]})
         gone = self.merged if merged == "default" else merged
-        return stale.due(self.config, NOW, lambda: list(sessions), state=lambda repo, number: gone)
+
+        class Top(devend.DevTop):
+            def state(self, repo, number):
+                return gone
+        return stale.due(Top(), self.config, NOW, lambda: list(sessions))
 
     def test_an_idle_session_with_no_record_on_a_closed_ticket_and_a_merged_pr_ends_with_one_line(self):
         self.assertEqual(self.due(row(timedelta(hours=2))),
@@ -71,6 +75,12 @@ class Stale(unittest.TestCase):
                          {"api#107": {"session": "s-107", "ticket": "API-4814", "state": "started"}})
         self.assertEqual(self.due(row(timedelta(hours=2))), [])
         self.closed_call.assert_not_called()
+
+    def test_the_dev_top_has_every_name_stale_asks_of_the_top(self):
+        names = ("starts", "close", "watched", "state")
+        self.assertEqual([name for name in names if not hasattr(devend.DEV_TOP, name)], [],
+                         "the four names bin/devsession/top.py lists")
+
 
 if __name__ == "__main__":
     unittest.main()

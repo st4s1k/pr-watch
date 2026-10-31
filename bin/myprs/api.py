@@ -6,14 +6,17 @@ with what changed in Jira since, and the reference-repo files it read with what 
 review's record, its passes and the My PRs card come in the next parts; the names their callers use here (criteria,
 text pass, ids and titles, ticket, reference repos) leave the api when those callers move in.
 
-It hooks no point yet: the top calls what it gives here. The functions that need the host take it first. Each name
+It hooks no point yet: the top calls what it gives here. The functions that need the host take it first; those of
+selfcarry take the top (Top) first. Each name
 is typed where it is defined; tests/typecheck.py checks the types."""
 import sys
 import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from myprs import autofix, behind, criteria, findingids, findingtitle, missingchecks, textpass  # noqa: E402
-from myprs import decisioncheck, ready as readiness, refschange, ticketchange  # noqa: E402
+from myprs import decisioncheck, ready as readiness, refschange, ticketchange, top  # noqa: E402
+
+Top = top.Top                                          # what selfcarry's functions take of the top (top.py)
 
 # the red line of a PR whose branch lacks its base's head: the base's heads the read knows, what a branch lacks of
 # its base (one gh try, kept per head and base head), a compare kept with the card, and the card's line

@@ -34,9 +34,6 @@ type Session = {
 }
 type Store = { start: number; names: Record<string, string[]>; sids: Record<string, Session> }
 
-// A build that answered READY: its runner, its result line and what it cost on its own, M units (owncost.ts)
-export type Answered = { lane: ShareLane; result: string; units: number }
-
 const sum = (kept: Kept[], pick: (k: Kept) => number) => kept.reduce((n, k) => n + pick(k), 0)
 
 // Reads on each log of session <sid> while parts are left; whether nothing is left to read now
@@ -103,9 +100,8 @@ async function addNames(io: Io, f: Files, store: Store, names: string[]) {
   for (const sid of Object.keys(store.sids)) if (!named.has(sid)) delete store.sids[sid]
 }
 
-// Each runner's units of the week (null until every session was read once, or with no calibration: no week), and the
-// builds that answered READY (the last 7 days with no calibration)
-export async function shares(io: Io, f: Files): Promise<{ shares: Shares | null; answered: Answered[] }> {
+// Each runner's units of the week (null until every session was read once, or with no calibration: no week)
+export async function shares(io: Io, f: Files): Promise<{ shares: Shares | null }> {
   const week = await weekStart(io, f)
   const file = f.at('.progress-shares.json')
   const store = await storeOf(io, file, (week ?? midnight(new Date(io.now.getTime() - WEEK_MS))).getTime())
@@ -131,6 +127,5 @@ export async function shares(io: Io, f: Files): Promise<{ shares: Shares | null;
   return {
     shares: week && all.every((s) => s.seen) ? { runner: lane('runner'), bugs: lane('bugs'), testfix: lane('testfix'), tools: lane('tools'), rust: lane('rust'),
       others: lane('others') } : null,
-    answered: all.filter((s) => s.label === 'build' && s.result.startsWith('READY ')).map((s) => ({ lane: s.lane, result: s.result, units: s.units / 1e6 })),
   }
 }

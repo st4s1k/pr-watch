@@ -75,11 +75,10 @@ test("state/queue-turns.json says where each lane's turns start", async () => {
 
 test("the tools' queue reads dev/queue/tools/ and ignores work.md", async () => {
   const work = '# Tools\n\n## Queue (in order)\n\n1. **From work.md.** *(S · bug)* Text.\n\n## Waiting for the maintainer\n\n## Done\n'
-  const files = Object.fromEntries([file('tools', 'a', 'Big one', 'L · feature'), file('tools', 'b', 'Small one', 'S · bug', 'Spec: specs/small.md')])
-  const specs = { [TOOLS + '/specs/small.md']: '# small' }
-  const io = fakeIo({ files: { ...files, ...specs, [TOOLS + '/work.md']: work } })
+  const files = Object.fromEntries([file('tools', 'a', 'Big one', 'L · feature'), file('tools', 'b', 'Small one', 'S · bug')])
+  const io = fakeIo({ files: { ...files, [TOOLS + '/work.md']: work } })
   const q = (await tools(io, filesOf(io), [], [])).queue
-  expect(q.next.map((i) => [i.n, i.title, i.spec])).toEqual([[1, 'Small one', TOOLS + '/specs/small.md'], [2, 'Big one', undefined]])
+  expect(q.next.map((i) => [i.n, i.title])).toEqual([[1, 'Small one'], [2, 'Big one']])
   expect(q.count).toBe(2)
   const none = fakeIo({ files: { [TOOLS + '/work.md']: work } })
   expect(titles((await tools(none, filesOf(none), [], [])).queue.next)).toEqual([])
@@ -101,14 +100,6 @@ test('folderItems lists a pair in order: a pinned pair goes before an .item with
   expect(q.next.map((i) => [i.size, i.kind])).toEqual([['S', 'feature'], ['S', 'feature']])
 })
 
-test('each queued item carries its own text as md', async () => {
-  const json = { id: 'p', title: 'Pair one.', size: 'S', kind: 'feature', lane: 'app', content: ['items/p.md'] }
-  const io = fakeIo({ files: Object.fromEntries([file('app', 'a', 'Plain one', 'S · feature'),
-    [TOOLS + '/queue/app/p.json', JSON.stringify(json)], [TOOLS + '/queue/items/p.md', '## Heading\n\n- one\n']]) })
-  const q = await queue(io, filesOf(io), null, null)
-  expect(q.next.map((i) => [i.title, i.md])).toEqual([['Plain one', undefined], ['Pair one', '## Heading\n\n- one\n']])
-})
-
 test('a pair with a fault is skipped; folderText finds a pair in done/', async () => {
   const done = { id: 'd', title: 'Done pair.', size: 'M', kind: 'bug', lane: 'app', content: ['items/d.md'], done: { sha: 'abc1234' } }
   const io = fakeIo({ files: { [TOOLS + '/queue/app/bad.json']: '{"id":"bad"}', [TOOLS + '/queue/done/app/d.json']: JSON.stringify(done),
@@ -123,22 +114,10 @@ const pair = (lane: string, id: string, title: string, more: object = {}, where 
     [TOOLS + '/queue/items/' + id + '.md', 'Words.\n']] as const
 const world = (...pairs: (readonly (readonly [string, string])[])[]) => fakeIo({ files: Object.fromEntries(pairs.flat()) })
 
-test('an item whose need is queued in another lane says "waits for <its title>"', async () => {
-  const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.'))
-  const q = await queue(io, filesOf(io), null, null)
-  expect(q.next.map((i) => [i.title, i.waits])).toEqual([['Second one', 'waits for First one.']])
-})
-
 test('a queue item has its id, and the ids of its unmet needs for the devboard', async () => {
   const io = world(pair('app', 'b', 'Second one.', { needs: ['a'] }), pair('bugs', 'a', 'First one.'))
   const q = await queue(io, filesOf(io), null, null)
   expect(q.next.map((i) => [i.id, i.after])).toEqual([['b', ['a']]])
-})
-
-test('a need in later/ or in no folder says "waits for <name>: not in the queue"', async () => {
-  const io = world(pair('app', 'b', 'Second one.', { needs: ['a', 'nowhere'] }), pair('bugs', 'a', 'Parked later.', {}, 'later/'))
-  const q = await queue(io, filesOf(io), null, null)
-  expect(q.next[0]!.waits).toBe('waits for Parked later.: not in the queue · nowhere: not in the queue')
 })
 
 test("an item with needs is in its lane's queue list, never under Parked", async () => {

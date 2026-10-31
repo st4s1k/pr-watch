@@ -72,8 +72,6 @@ test('the shares from fixed transcripts: its agents counted, the week before not
   let read = first
   for (let n = 0; n < 4 && !read.shares; n++) read = await shares(io, f)
   expect(read.shares).toEqual({ runner: 1.5, bugs: 0.6, testfix: 0, tools: 0.2, rust: 0, others: 0.4 })
-  expect(read.answered).toEqual([{ lane: 'runner', result: 'READY fff9999 A feature.', units: 2 },
-    { lane: 'bugs', result: 'READY abc1234 A bug.', units: 0.5 }])  // a build's own cost: all of it, the week before too
   expect(tails(io, 'sOld')).toBe(0)
 })
 
@@ -109,7 +107,7 @@ test('sessions that run never keep the first read of the others from ending', as
   expect(read.shares?.bugs).toBe(0.6)
 })
 
-test('a reset that moved by seconds keeps what was read; no calibration: no shares, the builds that answered still', async () => {
+test('a reset that moved by seconds keeps what was read; no calibration: no shares', async () => {
   const io = world({ ...FILES })
   await readAll(io)
   io.files[CALIBRATION] = JSON.stringify({ week_reset: '2026-10-09T10:00:01.5Z' })
@@ -119,7 +117,6 @@ test('a reset that moved by seconds keeps what was read; no calibration: no shar
   const none = world({ ...FILES, [CALIBRATION]: '{}' })
   const read = await readAll(none)
   expect(read.shares).toBeNull()
-  expect(read.answered.map((a) => a.result)).toEqual(['READY fff9999 A feature.', 'READY abc1234 A bug.'])
 })
 
 test('a new week starts again: what the file kept for another week is dropped', async () => {

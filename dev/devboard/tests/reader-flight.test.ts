@@ -108,7 +108,7 @@ test('an item handed to its check: Build done with its times, Check passed, Push
   const log = [...BUILT, CHECKED]
   const s = await shipping(io(), log, '', null)
   const f = await flight(io(), log, input({ ship: s }))
-  expect(f).toMatchObject({ item: 'The item', commit: 'abc1234', units: null, release_eta: '12:04' })
+  expect(f).toMatchObject({ item: 'The item', commit: 'abc1234', release_eta: '12:04' })
   expect(f?.stages.map((x) => [x.name, x.state, x.value, x.detail])).toEqual([
     ['Build', 'done', '40', '11:00 – 11:40 · ready'], ['Check', 'done', '11:40', 'scripts parse'],
     ['Push', 'waits', '–', 'after the check'], ['Release', 'waits', '–', 'next patch, v1.79.3']])
@@ -139,7 +139,7 @@ test('an item being built: Build runs with its minutes of the usual, the rest wa
   const f = await flight(io(), BUILT.slice(0, 1), input({ building: b }))
   expect(f?.stages.map((x) => [x.name, x.state, x.value, x.unit])).toEqual([
     ['Build', 'running', '10', 'of ~30 min'], ['Check', 'waits', '–', ''], ['Push', 'waits', '–', ''], ['Release', 'waits', '–', '']])
-  expect([f?.units, f?.release_eta, f?.next]).toEqual([1.5, '12:24', null])
+  expect([f?.release_eta, f?.next]).toEqual(['12:24', null])
   const pushed = [...BUILT, CHECKED, PUSHED]                                 // its release still to come, the runner stopped
   const held = await flight(io(), pushed, input({ runner: { running: false }, queue: { next: [{ title: 'Next one' }] },
     ship: await shipping(io(), pushed, '', null) }))

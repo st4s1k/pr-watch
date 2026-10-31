@@ -3,17 +3,20 @@
 // it, what each waits for, its spec when the file is there, and what each is expected to cost and take (buildcosts.rs). A
 // file that fails its checks is a red line under the rows, counted in the header; an item with no estimate says so, never
 // "about 0 min". Twin of devboard/hooks/reader/queue.ts, which /progress and the runner's gate still use. The Tools lane's
-// rows are node's until part 8: from_node takes them.
+// rows are read the same way (part 8): the item in flight first and marked while it is built or checked, out of the queue once
+// it waits to merge or go live (tools.rs reads its record).
 use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
 use super::runner::Runner;
+use super::stages::StageName;
+use super::tools::Record;
 use super::Kept;
 use jiff::Timestamp;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -167,15 +170,16 @@ fn building_row(kept: &mut Kept, queue: &Path, tools: &Path, id: &str, title: &s
 }
 
 /// One lane's Queue (`ids`: its folder and its state name): the item being built first, then its folder's items in the
-/// runner's order, the VIP-marked ones right after the first
-fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), building: Option<&str>, now: Timestamp) -> Listed<QueueRow> {
+/// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
+/// or go live)
+fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), now: Timestamp) -> Listed<QueueRow> {
     let (queue, state) = (tools.join("queue"), tools.join("state"));
-    let mut out = items::folder(kept, &queue, ids.0);
-    let found: Vec<(Item, String)> = std::mem::take(&mut out.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
+    let mut listed = items::folder(kept, &queue, ids.0);
+    let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
     let mut rows: Vec<QueueRow> = vec![];
     if let Some(title) = building {
         rows.push(building_row(kept, &queue, tools, ids.0, title, &found).unwrap_or_else(|| {
-            out.bad.push(format!("{0}: the item being built, \"{1}\", has no item file in {0}/ or done/{0}/", ids.0, dots_off(title)));
+            listed.bad.push(format!("{0}: the item being built, \"{1}\", has no item file in {0}/ or done/{0}/", ids.0, dots_off(title)));
             QueueRow { n: 1, title: dots_off(title), building: true, ..QueueRow::default() }
         }));
     }
@@ -185,7 +189,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
     for i in order::order(&plain, order::turn(kept, &state, ids.0, ids.1), now) {
         let (item, md) = &found[i];
-        if building.is_some_and(|b| same_title(&item.title, b)) {
+        if [building, out].into_iter().flatten().any(|t| same_title(&item.title, t)) {
             continue;
         }
         let mut r = row(item, md, tools, rows.len() + 1);
@@ -198,67 +202,31 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
         rows.push(r);
     }
     let moved = kept.read(&state.join(".lane-ids")).is_some();
-    Listed { rows: with_vips(rows, &vip_titles(kept, &state, moved, ids)), bad: out.bad }
-}
-
-/// A row of node's Tools queue, or why it does not read
-fn node_row(v: &Value) -> Result<QueueRow, String> {
-    let text = |key: &str| v[key].as_str().unwrap_or("").to_string();
-    let title = Some(text("title")).filter(|t| !t.is_empty()).ok_or("it has no title")?;
-    let word = |key: &str| Some(text(key)).filter(|w| !w.is_empty()).map(Value::from);
-    let size = word("size").map(|w| serde_json::from_value(w.clone()).map_err(|_| format!("size {w} is not S, M, L or XL")));
-    let kind = word("kind").map(|w| serde_json::from_value(w.clone()).map_err(|_| format!("kind {w} is not a kind")));
-    let after = v["after"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
-    Ok(QueueRow {
-        n: v["n"].as_u64().map_or(0, |n| n as usize),
-        id: text("id"),
-        title,
-        size: size.transpose()?,
-        kind: kind.transpose()?,
-        building: v["building"] == json!(true),
-        vip: v["vip"] == json!(true),
-        waits: text("waits"),
-        after,
-        spec: text("spec"),
-        md: text("md"),
-        cost: v["cost"].as_f64(),
-        window_pct: v["window_pct"].as_f64(),
-        minutes: v["minutes"].as_f64(),
-        spent: v["spent"].as_f64(),
-        ran: v["ran"].as_u64(),
-    })
-}
-
-/// The Tools lane's rows as node makes them (tools.queue.next), until part 8 reads them here; a row that does not parse is a
-/// red line
-pub fn from_node(rows: Option<&Value>) -> Listed<QueueRow> {
-    let mut out = Listed::default();
-    for (i, v) in rows.and_then(Value::as_array).into_iter().flatten().enumerate() {
-        match node_row(v) {
-            Ok(r) => out.rows.push(r),
-            Err(why) => out.bad.push(format!("tools/queue/next[{i}]: {why}")),
-        }
-    }
-    out
+    Listed { rows: with_vips(rows, &vip_titles(kept, &state, moved, ids)), bad: listed.bad }
 }
 
 /// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `runners` tell which item each
-/// runner builds; `tools_rows` are the Tools lane's, made by from_node, priced here as the others (node no longer makes the
-/// share of the window, the minutes nor the time built)
-pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], tools_rows: Listed<QueueRow>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
+/// runner builds, and `record` the item the tools runner has in flight (a record that cannot be read leaves the Tools queue as
+/// its folder has it: the lane's In flight says why)
+pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], record: &Result<Option<Record>, String>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
     let mut known_of = None;
     let mut out = vec![];
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
         let usual = prices.usual.iter().find(|(key, _)| key == name).and_then(|(_, m)| *m);
         let listed = if *name == "tools" {
-            let mut rows = tools_rows.rows.clone();
-            price(&mut rows, prices.built, usual, prices.unit, None);
-            rows.iter_mut().filter(|r| r.building).for_each(|r| r.ran = prices.tools_ran);
-            Listed { rows, bad: tools_rows.bad.clone() }
+            let (building, out) = match record {
+                Ok(Some(r)) if matches!(r.stage, StageName::Build | StageName::Check) => (Some(r.item.as_str()), None),
+                Ok(Some(r)) => (None, Some(r.item.as_str())),
+                _ => (None, None),
+            };
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, out), now);
+            price(&mut listed.rows, prices.built, usual, prices.unit, None);
+            listed.rows.iter_mut().filter(|r| r.building).for_each(|r| r.ran = prices.tools_ran);
+            listed
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), building.map(|b| b.item.as_str()), now);
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), None), now);
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };

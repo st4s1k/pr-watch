@@ -14,13 +14,13 @@ const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stag
 ]
 
 export const BUILDING_FLIGHT: Flight = {
-  item: "The tests never show a notification on the Mac's screen", commit: '', units: 1.03, usual: 3.2, release_eta: '12:10',
+  item: "The tests never show a notification on the Mac's screen", commit: '', release_eta: '12:10',
   size: 'S', kind: 'bug', next: null,
   stages: stages({ state: 'running', value: '15', unit: 'of ~30 min', fraction: 0.5, detail: 'ready ~11:00' }, WAITS('seconds after the build')),
 }
 // Built, its scripts parse, pushed, and its release being cut, while the next item builds
 export const SHIPPING_FLIGHT: Flight = {
-  ...BUILDING_FLIGHT, commit: '83201e2', units: 8.6, release_eta: '11:20',
+  ...BUILDING_FLIGHT, commit: '83201e2', release_eta: '11:20',
   stages: stages({ state: 'done', value: '43', unit: 'min', detail: '10:32 – 11:15 · ready', weight: 43 },
     { state: 'done', value: '11:15', unit: '', detail: 'scripts parse', weight: 1 },
     { state: 'done', value: '11:16', unit: '', detail: 'to main', weight: 1 },
@@ -55,7 +55,7 @@ export const BUGS_BUILDING: Bugs = {
   ...BUGS_IDLE,
   runner: { ...BUGS_IDLE.runner, state: 'building', last: '01:20 start: Bug number 2' },
   queue: { next: BUG_ITEMS, count: 6 },
-  flight: { item: 'Bug number 1', commit: 'abcdef1', units: 1.1, release_eta: '01:24', size: 'S', kind: 'bug',
+  flight: { item: 'Bug number 1', commit: 'abcdef1', release_eta: '01:24', size: 'S', kind: 'bug',
     stages: stages({ state: 'done', value: '15', unit: 'min', detail: '01:05 – 01:20 · ready', weight: 15 },
       { state: 'done', value: '01:20', unit: '', detail: 'scripts parse', weight: 1 },
       { state: 'done', value: '01:21', unit: '', detail: 'to main', weight: 1 },
@@ -172,20 +172,13 @@ export const WATCHED: BoardData = { ...SHIPPING, sessions: { runner: [{ label: '
 // The tools' own queue (dev/queue/tools/) and its item in flight (progress.py's tools): one being built, and one that waits to
 // be merged into the live folder
 const TOOL_ITEMS = Array.from({ length: 6 }, (_, i) => ({ n: i + 2, title: 'Tools item ' + (i + 2), size: 'S', kind: 'polish', building: false }))
-const toolStages = (build: Partial<Stage>, check: Partial<Stage>, merge: Partial<Stage>): Stage[] => [
-  { ...WAITS(''), weight: 6, ...build, name: 'Build' }, { ...WAITS('tests and the type check'), weight: 2, ...check, name: 'Check' },
-  { ...WAITS('onto main, pushed'), ...merge, name: 'Merge' }, { ...WAITS("after the runners' restart"), name: 'Live' }]
 export const TOOLS_BUILDING: Tools = {
   queue: { next: [{ n: 1, title: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', building: true }, ...TOOL_ITEMS], count: 7 },
-  flight: { item: 'Tools card and Tools in flight on the dev board', size: 'M', kind: 'feature', commit: '', next: null, stage: 'build',
-    since: '00:14 · 12 min', note: 'the reader and the cards', branch: 'tools-batch1',
-    stages: toolStages({ state: 'running', value: '12', unit: 'min', detail: 'the reader and the cards', fraction: 0.5 }, {}, {}) },
+  flight: { item: 'Tools card and Tools in flight on the dev board', stage: 'build', note: 'the reader and the cards' },
 }
 export const TOOLS_HELD: Tools = {
   queue: { next: TOOL_ITEMS.map((i, k) => ({ ...i, n: k + 1 })), count: 6 },
-  flight: { ...TOOLS_BUILDING.flight!, stage: 'merge', since: '01:02 · 3 min', note: 'waits for the layout switch',
-    stages: toolStages({ state: 'done', value: '40', unit: 'min', detail: 'built' }, { state: 'done', value: '8', unit: 'min', detail: 'passed' },
-      { state: 'held', value: '–', detail: 'waits for the layout switch', fraction: 0 }) },
+  flight: { ...TOOLS_BUILDING.flight!, stage: 'merge', note: 'waits for the layout switch' },
 }
 
 // The tools runner (progress.py's tools.runner): building the item in flight; stopped with its reason, two items parked
@@ -220,10 +213,8 @@ export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD
 
 // Every state the board draws, for the checks that run over all of them
 // Each runner's own use of the week (reader/shares.ts), 2 M units in 1 % of an estimated week: 31 %, 9 %, 4 %, others 6 %;
-// each In flight card's build alone: 8.6 M of a usual 3.2 M (4.3 % of 1.6 %), a bug 1.2 M, a tools item 0.8 M of 0.6 M
 export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
-  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, rust: 0, others: 12 }, testfix: null, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
-  tools: { ...TOOLS_RUNNER, flight: { ...TOOLS_RUNNER.flight!, units: 0.8, usual: 0.6 } } }
+  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, rust: 0, others: 12 }, testfix: null, bugs: BUGS_BUILDING, tools: TOOLS_RUNNER }
 
 // Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's
 // release, the bug runner for the runner's queue change

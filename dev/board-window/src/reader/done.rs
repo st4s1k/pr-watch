@@ -82,8 +82,8 @@ fn text_of(kept: &mut Kept, tools: &Path, id: &str, file: &str) -> String {
 
 /// The item the tools runner has live and waits to restart for: In flight shows it, so Done leaves it out
 fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
-    let flight = kept.json(&state.join("tools-flight.json"))?;
-    (flight["stage"] == "live").then(|| plain(flight["item"].as_str().unwrap_or("")))
+    let r = super::tools::record(kept, state).ok()??;
+    (r.stage == super::stages::StageName::Live).then(|| plain(&r.item))
 }
 
 /// The time a commit counts from, and the commit to show: an app item's, once a release carried it live (None while it

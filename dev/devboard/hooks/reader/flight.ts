@@ -109,8 +109,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
     const [h, m] = t.ends.split(':').map(Number) as [number, number]
     eta = hm(plusMinutes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m), push + release))
   } else if (r === 'waits' && !s?.later && stages[1]!.state === 'done') eta = hm(plusMinutes(now, (p !== 'done' ? push : 0) + release))
-  // its build's own cost comes after the read (owncost.ts): queue.log's "M units since" counts every session at once
-  return { item: plain(item), commit: sha, units: null, release_eta: eta, stages,
+  return { item: plain(item), commit: sha, release_eta: eta, stages,
     ...(s?.pushed ? { pushed: s.pushed } : {}) }
 }
 
@@ -122,7 +121,7 @@ function building(b: Building, now: Date, push: number, release: number) {
       { name: 'Build', state: 'running', value: String(b.minutes), unit: 'min', fraction: 0.5, detail: 'planning · since ' + since, weight: 30 },
       waiting(CHECK), waiting(PUSH, push), waiting(RELEASE, release),
     ]
-    return { item: plain(b.item), commit: '', units: b.cost ?? null, release_eta: '', stages }
+    return { item: plain(b.item), commit: '', release_eta: '', stages }
   }
   const exp = b.expected || 30
   const stages: Stage[] = [
@@ -131,7 +130,7 @@ function building(b: Building, now: Date, push: number, release: number) {
     waiting(CHECK), waiting(PUSH, push), waiting(RELEASE, release),
   ]
   const eta = hm(plusMinutes(now, Math.max(0, exp - b.minutes) + push + release))
-  return { item: plain(b.item), commit: '', units: b.cost ?? null, release_eta: eta, stages }
+  return { item: plain(b.item), commit: '', release_eta: eta, stages }
 }
 
 // The commit of an item built and waiting to ship, from its READY line

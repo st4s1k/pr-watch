@@ -1,24 +1,19 @@
 // The dev tools' own queue (the item files of dev/queue/tools/, never through PR Watch's queue; the maintainer,
 // 2026-10-07: "so it's like a queue, let's add a card for it and an in flight at the bottom"), the item in flight
-// (state/tools-flight.json, which whoever builds writes at each stage with run-queue.sh tools-flight: its item,
-// size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
-// pr-watch-tools-runner). Items parked wait in dev/queue/parked/tools/. The four stages: Build,
-// Check (tests and the type check), Merge (onto main, pushed), Live (the clone took it, the runners after their
-// restart; the board reloads by itself), as ../stages.ts lists them. Build and Check run; Merge and Live are held while they wait.
-import type { QueueItem, Stage, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
-import { hm, iso } from './clock.ts'
-import { asRecord, exists, readJson, str, type Io } from './io.ts'
+// (state/tools-flight.json, which whoever builds writes at each stage with run-queue.sh tools-flight) and the tools runner
+// (tmux pr-watch-tools-runner). Only what /progress prints and the runner's gate reads is made here: the queue's count and
+// titles (its item in flight first and marked while it is built or checked, out of it once it waits to merge or go live),
+// the item in flight with its stage and note, and the runner's state. The dev board's window reads the queue, the four stages
+// and the pause itself, in Rust (board-window/src/reader/tools.rs, queue.rs).
+import type { QueueItem, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
+import { readJson, exists, str, type Io } from './io.ts'
 import { holds, paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
-import { ALL } from './holds.ts'
-import { heldOf, readHolds } from './holdsread.ts'
+import { heldOf } from './holdsread.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
-import { vipTitles, withVips } from './vip.ts'
 import { folderItems, type Found } from './queuefolder.ts'
-import { specsFound, withSpec } from './spec.ts'
 import { plain } from './text.ts'
-import { TOOLS_STAGES, waiting as before } from '../stages.ts'
 
 type Record_ = Record<string, unknown>
 
@@ -30,85 +25,21 @@ async function readFlight(io: Io, f: Files): Promise<Record_ | null> {
 
 // The queue's items, in order (the maintainer, 2026-10-10: "tools queue shows only one item": the list was read from
 // the build's branch, cut before four items were queued; so it is the live one's): the item in flight first and marked
-// while it is built or checked; once it waits to merge or go live it is no queue item any more, wherever it is still
-// listed. Each with its spec, in the tools' folder `root`
-export function toolsQueue(items: Found[], flight: Record_ | null, root = ''): Tools['queue'] {
-  let found = items
+// while it is built or checked; once it waits to merge or go live it is no queue item any more, wherever it is still listed
+export function toolsQueue(items: Found[], flight: Record_ | null): Tools['queue'] {
   const item = str(flight?.item)
-  const ownItem = items.find((x) => plain(x.item.title) === plain(item))
-  const own = ownItem?.text ?? ''     // the item in flight's own text, for its spec
-  if (item) found = found.filter((x) => plain(x.item.title) !== plain(item))
+  const found = item ? items.filter((x) => plain(x.item.title) !== plain(item)) : items
   const first: Found[] = item && (flight!.stage === 'build' || flight!.stage === 'check')
-    ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: own, ...(ownItem?.md ? { md: ownItem.md } : {}) }] : []
+    ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: '' }] : []
   const all = [...first, ...found]
-  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0, ...(x.md ? { md: x.md } : {}), ...(x.waits ? { waits: x.waits } : {}) })),
-    count: all.length }
+  return { next: all.map((x, n): QueueItem => ({ ...x.item, n: n + 1, building: first.length > 0 && n === 0 })), count: all.length }
 }
 
-// Minutes from start to end (now when none); null without a start
-function minutes(now: Date, start: unknown, end?: unknown) {
-  const began = iso(start)
-  const ended = (end ? iso(end) : null) || now
-  return began ? Math.max(0, Math.floor((ended.getTime() - began.getTime()) / 60000)) : null
-}
-
-// A stage's minutes: its wall clock, less the time a pause held it before (record.held[stage], seconds, which Resume
-// adds: runner/ts/control.ts); a stage paused now stops at the pause (the maintainer, 2026-10-17: "build is paused why
-// does it show 1178 min building?")
-function builtMinutes(now: Date, record: Record_, stage: string, start: unknown, end: unknown, pausedAt: Date | null | false) {
-  const wall = minutes(pausedAt || now, start, end)
-  const held = Number(asRecord(record.held)[stage]) || 0
-  return wall === null ? null : Math.max(0, wall - Math.floor(held / 60))
-}
-
-// The stages (TOOLS_STAGES): done before the one it is in, that one running (its time in minutes: Build, Check) or
-// held (no time: Merge, Live), waiting after
-export function stages(now: Date, record: Record_, pausedAt: Date | null = null): Stage[] {
-  const at: Record_ = { ...asRecord(record.at) }
-  const stage = str(record.stage) || 'build'
-  if (!(stage in at)) at[stage] = str(record.since)
-  const keys = TOOLS_STAGES.map((s) => s.key)
-  const current = keys.includes(stage) ? keys.indexOf(stage) : keys.length
-  return TOOLS_STAGES.map((s, i): Stage => {
-    const { name, weight } = s
-    const took = builtMinutes(now, record, s.key, at[s.key], i + 1 < keys.length ? at[keys[i + 1]!] : undefined, i === current && pausedAt)
-    const timed = s.time === 'minutes'
-    if (i < current) {
-      const done = took !== null && timed
-      return { name, state: 'done', value: done ? String(took) : '✓', unit: done ? 'min' : '', detail: s.done, weight }
-    }
-    if (i === current) {
-      return { name, state: timed ? 'running' : 'held', value: timed ? String(took ?? 0) : '–', unit: timed ? 'min' : '',
-        detail: str(record.note) || s.waits || 'being built', weight, fraction: timed ? 0.5 : 0 }
-    }
-    return before(s)
-  })
-}
-
-// The failed check a fix session is on (record.failed, which the runner writes with the fix session's start), in the
-// stage Check only; none otherwise. The maintainer, 2026-10-21: "its check failed at 23:05 and a fix session has worked
-// on it for over an hour, but the card only says checking since 22:49"
-function failedCheck(now: Date, record: Record_, pausedAt: Date | null) {
-  const failed = asRecord(record.failed)
-  const at = iso(failed.at)
-  if (str(record.stage) !== 'check' || !at) return {}
-  return { failed: { what: str(failed.what) || 'check', time: hm(at), min: minutes(pausedAt || now, failed.at) ?? 0 } }
-}
-
-// The item in flight in the shape of the runners' (In flight's), with its stage, branch and note; none once it is done
-// (live after the runners' restart: it shows under Done, board-window/src/reader/done.rs; the maintainer, 2026-10-20, on one done at 00:43
-// still in flight at 03:39, "live since 00:43 · 176 min"); held at Merge or Live, since when with no running counter
-// (the maintainer, 2026-10-20)
-export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | null = null): ToolsFlight | null {
+// The item in flight with its stage and its builder's note; none once it is done (live after the runners' restart: it shows
+// under Done, board-window/src/reader/done.rs)
+export function toolsFlight(record: Record_ | null): ToolsFlight | null {
   if (!record || str(record.stage) === 'done') return null
-  const began = iso(record.since)
-  const stage = stages(now, record, pausedAt).find((x) => x.state === 'running')
-  return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record, pausedAt), next: null,
-    ...failedCheck(now, record, pausedAt),
-    ...(pausedAt && stage ? { built: Number(stage.value) || 0 } : {}),
-    stage: str(record.stage) || 'build', since: !began ? '' : hm(began) + (!stage ? ''         // held (Merge, Live): no counter
-      : ' · ' + builtMinutes(now, record, str(record.stage) || 'build', record.since, undefined, pausedAt) + ' min'),
-    note: str(record.note), branch: str(record.branch), by: str(record.by) || 'runner', link: str(record.link) }
+  return { item: plain(str(record.item)), stage: str(record.stage) || 'build', note: str(record.note) }
 }
 
 // The tools runner: building, waiting, paused, stopping, restarting, stopped (a stop with a reason, or gone with no
@@ -139,37 +70,9 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
     paused: gate, holds: holds(lines) }
 }
 
-// When the tools build was paused: the top line's Pause or its own, the earlier; null when not
-async function heldSince(io: Io, f: Files): Promise<Date | null> {
-  const { paused } = (await readHolds(io, f)).holds
-  const times = []
-  for (const name of [ALL, 'tools']) {
-    const at = iso((paused[name] ?? '').trim())
-    if (at) times.push(at)
-  }
-  return times.length ? new Date(Math.min(...times.map((t) => t.getTime()))) : null
-}
-
-// The Live stage's words once the clone has the build though the record still says it waits (its note starts "waits:",
-// the runner's own words once it writes one stay). The maintainer, 2026-10-19: "so this looks correct?"
-const CLONE_WAIT = 'waits:'
-export const NEXT_LOOK = "goes live at the runner's next look"
-async function cloneHas(io: Io, record: Record_ | null) {
-  if (str(record?.stage) !== 'live' || !str(record?.note).startsWith(CLONE_WAIT)) return false
-  const ran = await io.run(['git', '-C', io.tools, 'merge-base', '--is-ancestor', 'origin/main', 'main'])
-  return ran.code === 0
-}
-
-// The item in flight, its Live stage worded for a clone that took the build
-async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
-  const flight = toolsFlight(io.now, record, held)
-  if (!flight || !(await cloneHas(io, record))) return flight
-  return { ...flight, note: 'waits for the runner', stages: stages(io.now, { ...record!, note: NEXT_LOOK }, held) }
-}
-
 // The dev board's Tools lane and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
-  const q = toolsQueue(await folderItems(io, f, 'tools'), record, io.tools)
-  return { queue: { ...q, next: withVips(await specsFound(io, q.next), await vipTitles(io, f, 'tools')) }, flight: await flightOf(io, record, await heldSince(io, f)), runner: await runner(io, f, tagged(log, TOOLS), table, record) }
+  return { queue: toolsQueue(await folderItems(io, f, 'tools'), record), flight: toolsFlight(record),
+    runner: await runner(io, f, tagged(log, TOOLS), table, record) }
 }

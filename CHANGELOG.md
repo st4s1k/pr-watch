@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The first update after the switch deletes the old app's files
+
+- **Changed** The first update after the switch deletes the old app's files in `~/.pr-watch`: its JSON state, logs, records and leftovers. Going back to the previous release no longer works after it.
+- **Changed** It keeps `config.json` and its `.bak`, your skills, instructions, presets, exports, support bundles and the clones in `checkouts/`. A worktree with a change or an unpushed commit stays too.
+- **Added** `prw install --old-files` does the same step by hand. With `--dry-run` it lists what it would delete and changes nothing.
+
 ## v1.273.0 · 2026-10-31
 
 ### The Usage chart, in prw's Settings

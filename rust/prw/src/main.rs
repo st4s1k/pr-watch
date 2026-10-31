@@ -82,7 +82,13 @@ fn run(raw: &[String]) -> Reply {
         ["check"] => check::run(&state_dir, &registry(), &args),
         ["serve"] => {
             prw_switch::on_start(&state_dir, &registry());
-            prw_serve::run(&state_dir, &args, registry())
+            let kept = state_dir.clone();
+            prw_serve::run(
+                &state_dir,
+                &args,
+                registry(),
+                Box::new(move || prw_switch::on_listen(&kept)),
+            )
         }
         ["cards"] => cards::run(&state_dir, &registry(), &args),
         ["quit"] => prw_serve::quit(&state_dir),
@@ -148,6 +154,7 @@ fn run(raw: &[String]) -> Reply {
         }
         ["update", rest @ ..] => updatewords::run(&state_dir, &args, rest),
         ["writing", "check", paths @ ..] => prw_writing::run(paths),
+        ["install"] if args.has("--old-files") => installwords::old_files(&state_dir, &args),
         ["install"] if args.has("--switch") => installwords::switch(&state_dir, &registry(), &args),
         ["install"] => installwords::install(&state_dir, &args),
         ["uninstall"] => installwords::uninstall(&state_dir, &args),

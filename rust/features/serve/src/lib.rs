@@ -48,7 +48,13 @@ pub use quit::run as quit;
 pub use quit::{get, press, url};
 
 /// `prw serve [--state-dir <dir>] [--page-dir <dir>]`: prints the address the app reads, then serves until Quit.
-pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {
+/// `after_listen` runs in the background once the server listens (the old app's clean-up after the first update).
+pub fn run(
+    state_dir: &Path,
+    args: &Args,
+    registry: Registry,
+    after_listen: Box<dyn FnOnce() + Send>,
+) -> Reply {
     let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
     let _lock = match once::take(state_dir)? {
         Ok(lock) => lock,
@@ -58,7 +64,7 @@ pub fn run(state_dir: &Path, args: &Args, registry: Registry) -> Reply {
         .enable_all()
         .build()
         .map_err(|why| usage(format!("no runtime: {why}")))?;
-    runtime.block_on(serve(state_dir, pages, registry))?;
+    runtime.block_on(serve(state_dir, pages, registry, after_listen))?;
     runtime.shutdown_timeout(Duration::from_secs(2));
     Ok(String::new())
 }
@@ -67,6 +73,7 @@ async fn serve(
     state_dir: &Path,
     pages: std::path::PathBuf,
     registry: Registry,
+    after_listen: Box<dyn FnOnce() + Send>,
 ) -> Result<(), prw_core::wire::Failure> {
     let db = paths::db(state_dir);
     let mut conn = store::open(&db).map_err(usage)?;
@@ -115,6 +122,7 @@ async fn serve(
     ));
     println!("http://127.0.0.1:{port}/?t={token}");
     let _ = std::io::stdout().flush();
+    tokio::task::spawn_blocking(after_listen);
     let service =
         routes::router(local).into_make_service_with_connect_info::<std::net::SocketAddr>();
     let ended = async move {

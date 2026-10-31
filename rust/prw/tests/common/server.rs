@@ -60,6 +60,27 @@ impl Server {
         self.ask(method, &with, &[("Origin", &origin)], &body.to_string())
     }
 
+    /// A page or part of it, asked as the browser asks: with the token.
+    pub fn page(&self, path: &str) -> Reply {
+        self.get(&format!("{path}{}t={}", join(path), self.token))
+    }
+
+    /// A form post as htmx sends it: from the page's own origin, the fields as pairs.
+    pub fn form(&self, path: &str, fields: &[(&str, &str)]) -> Reply {
+        let origin = format!("http://127.0.0.1:{}", self.port);
+        let path = format!("{path}{}t={}", join(path), self.token);
+        let body: Vec<String> = fields
+            .iter()
+            .map(|(name, text)| format!("{}={}", encode(name), encode(text)))
+            .collect();
+        let headers = [
+            ("Origin", origin.as_str()),
+            ("HX-Request", "true"),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+        ];
+        self.ask("POST", &path, &headers, &body.join("&"))
+    }
+
     pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
         let host = format!("127.0.0.1:{}", self.port);
         request(
@@ -79,6 +100,17 @@ impl Drop for Server {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'_' | b'-' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 pub fn join(path: &str) -> &'static str {

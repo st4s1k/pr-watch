@@ -15,7 +15,8 @@ pub struct Seen {
 
 /// A fake Jira: an HTTP server on a free local port answering each `METHOD /path` with its canned body (404 for any
 /// other), and keeping every request with its body. A route listed again is the next answer for it (the last one
-/// repeats), so a status can change after a move. A body of "" answers 204. Stopped when dropped.
+/// repeats), so a status can change after a move. A body of "" answers 204; one that starts with a status code and a
+/// space (`401 {...}`) answers with that status. Stopped when dropped.
 pub struct FakeJira {
     pub url: String,
     seen: Arc<Mutex<Vec<Seen>>>,
@@ -104,6 +105,16 @@ fn read_request(stream: &mut TcpStream) -> Option<Seen> {
     })
 }
 
+/// A canned body with the status it starts with (`401 {...}`), else 200.
+fn with_status(body: &str) -> (String, &str) {
+    match body.split_once(' ') {
+        Some((code, rest)) if code.len() == 3 && code.bytes().all(|b| b.is_ascii_digit()) => {
+            (format!("{code} Answer"), rest)
+        }
+        _ => ("200 OK".to_string(), body),
+    }
+}
+
 fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<Seen>>) {
     let Some(request) = read_request(&mut stream) else {
         return;
@@ -137,9 +148,12 @@ fn answer(mut stream: TcpStream, routes: &[(String, String)], seen: &Mutex<Vec<S
         })
         .count();
     let (status, body) = match listed.get(earlier.min(listed.len().saturating_sub(1))) {
-        Some(body) if body.is_empty() => ("204 No Content", ""),
-        Some(body) => ("200 OK", body.as_str()),
-        None => ("404 Not Found", r#"{"errorMessages":["no such route"]}"#),
+        Some(body) if body.is_empty() => ("204 No Content".to_string(), ""),
+        Some(body) => with_status(body),
+        None => (
+            "404 Not Found".to_string(),
+            r#"{"errorMessages":["no such route"]}"#,
+        ),
     };
     log.push(request);
     drop(log);

@@ -10,10 +10,10 @@ use serde_json::{json, Map, Value};
 
 use crate::look::Pages;
 use crate::sections::{self, Section};
-use crate::settings::{blocking, failed, own, patched, read, render, Page};
+use crate::settings::{blocking, failed, one, own, patched, read, render, Page, Sent};
+use crate::{claude, jiralogin, yours};
 
 const SCRIPT: &str = include_str!("../static/settings.js");
-type Sent = Vec<(String, String)>;
 
 pub fn routes() -> Router<Pages> {
     Router::new()
@@ -21,6 +21,9 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/repos/preset", post(use_preset))
         .route("/settings/tickets/mine", post(pick_skill))
         .route("/settings/uninstall", post(uninstall))
+        .merge(jiralogin::routes())
+        .merge(claude::routes())
+        .merge(yours::routes())
 }
 
 /// What the tools of a section list: the presets, the skills and the one picked.
@@ -37,6 +40,8 @@ pub fn data(pages: &Pages, section: &Section) -> Value {
             json!({"presets": titles})
         }
         "tickets" => json!({"mine": mine(pages, "")}),
+        "jira" => jiralogin::data(),
+        "claude" => claude::data(pages),
         _ => json!({}),
     }
 }
@@ -76,13 +81,6 @@ async fn script() -> Response {
         SCRIPT,
     )
         .into_response()
-}
-
-fn one<'a>(sent: &'a Sent, name: &str) -> &'a str {
-    sent.iter()
-        .rev()
-        .find(|(key, _)| key == name)
-        .map_or("", |(_, text)| text.trim())
 }
 
 /// A sentence for what a preset changed: "Core: 1 repo added, Check PRs every 1 minute → 2 minutes."
@@ -171,7 +169,7 @@ async fn pick_skill(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Respo
         None => "the pick did not finish".into(),
         Some(Ok(())) => String::new(),
     };
-    pages.html("tool_mine.html", json!({"mine": mine(&pages, &error)}))
+    pages.html("tool_mine.html", json!({"data": mine(&pages, &error)}))
 }
 
 /// The Uninstall button: what `prw uninstall` does, then what it did and what still runs. This prw serve stops.

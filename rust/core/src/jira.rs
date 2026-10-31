@@ -125,6 +125,12 @@ impl Jira {
         }
         let login =
             saved().ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
+        Self::with(&site, login)
+    }
+
+    /// Jira for `site` and a login that is not saved (yet): what Settings' Test asks with.
+    pub fn with(site: &str, login: Login) -> Result<Jira, Fail> {
+        let site = site.trim().trim_end_matches('/').to_string();
         let http = Client::builder()
             .timeout(LONG)
             .build()
@@ -137,6 +143,16 @@ impl Jira {
 
     pub fn site(&self) -> &str {
         &self.site
+    }
+
+    /// Who the login belongs to: the name Jira shows, else the address, else "token works".
+    pub fn me(&self) -> Result<String, Fail> {
+        let body = self.get("/rest/api/3/myself")?;
+        Ok(["displayName", "emailAddress"]
+            .iter()
+            .find_map(|key| body[*key].as_str().filter(|name| !name.is_empty()))
+            .unwrap_or("token works")
+            .to_string())
     }
 
     fn asking(&self, request: RequestBuilder, accept: &str) -> RequestBuilder {

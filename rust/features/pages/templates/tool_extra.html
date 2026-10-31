@@ -1,0 +1,13 @@
+<div class="extra" data-extra="{{ data.which }}" data-on="{{ 1 if data.on else 0 }}">
+  <span class="switch"><input type="checkbox" id="f-{{ data.which }}" name="on" value="1" aria-label="{{ item.name }}"{% if data.on %} checked{% endif %}{% if data.locked %} disabled{% endif %} hx-post="/settings/claude/switch?t={{ token }}" hx-vals='{"which": "{{ data.which }}"}' hx-trigger="change" hx-target="#section-claude" hx-swap="outerHTML"><span class="track"></span></span>
+  <span class="meta">{{ data.status }}</span>
+  {% if data.how %}
+  <details class="how">
+    <summary>How it works ›</summary>
+    {% if data.how|length > 1 %}<select name="name" aria-label="Skill" hx-get="/settings/claude/how?t={{ token }}" hx-include="this" hx-trigger="change" hx-target="next .howbox" hx-swap="innerHTML">{% for n in data.how %}<option value="{{ n }}"{% if n == "pr-review" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    {% else %}<input type="hidden" name="name" value="{{ data.how[0] }}">{% endif %}
+    <div class="howbox" hx-get="/settings/claude/how?t={{ token }}" hx-include="closest details" hx-trigger="toggle from:closest details" hx-swap="innerHTML"></div>
+  </details>
+  {% endif %}
+  {% if data.picture %}<img class="boardpic" src="{{ data.picture|safe }}" alt="The ticket board's pane">{% endif %}
+</div>

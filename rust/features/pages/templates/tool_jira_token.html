@@ -1,0 +1,7 @@
+<div class="jira-login">
+  <input type="password" id="f-jira_token" name="jira_token" value="" placeholder="{{ 'saved (leave empty to keep)' if data.saved else 'API token' }}" autocomplete="off" aria-label="API token">
+  <button type="button" id="jira-test" hx-post="/settings/jira/test?t={{ token }}" hx-target="#jira-result" hx-swap="innerHTML">Test</button>
+  <button type="button" id="jira-save" hx-post="/settings/jira/login?t={{ token }}" hx-target="#jira-result" hx-swap="innerHTML">Save</button>
+  <a href="https://id.atlassian.com/manage-profile/security/api-tokens" target="_blank" rel="noopener">Create a token ↗</a>
+  <span id="jira-result" class="result" aria-live="polite"></span>
+</div>

@@ -9,6 +9,7 @@ use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use common::pages::{is_open, names};
 use common::server::{request, Reply, Server};
 use common::PRW;
 use serde_json::json;
@@ -28,9 +29,9 @@ const SECTIONS: [(&str, usize, usize); 14] = [
     ("mine", 1, 0),
     ("tickets", 0, 4),
     ("repos", 5, 1),
-    ("jira", 2, 1),
+    ("jira", 4, 1),
     ("updates", 1, 3),
-    ("claude", 0, 0),
+    ("claude", 4, 2),
     ("phone", 1, 0),
     ("advanced", 1, 0),
 ];
@@ -66,27 +67,6 @@ fn toggle(server: &Server, section: &str, open: &str) -> Reply {
     server.ask("POST", &path, &headers, &format!("open={open}"))
 }
 
-/// The names a section shows before its Advanced fold, and those inside it (a line that waits for Jira is not one).
-fn names(html: &str) -> (Vec<String>, Vec<String>) {
-    let items = |part: &str| -> Vec<String> {
-        part.split("<div class=\"field")
-            .skip(1)
-            .filter(|field| !field.starts_with(" jira-line"))
-            .filter_map(|field| field.split("data-name=\"").nth(1))
-            .map(|name| name.split('"').next().unwrap().to_string())
-            .collect()
-    };
-    match html.split_once("<details class=\"advanced\"") {
-        Some((first, fold)) => (items(first), items(fold)),
-        None => (items(html), vec![]),
-    }
-}
-
-fn is_open(html: &str) -> bool {
-    html.split_once("<details class=\"advanced\"")
-        .is_some_and(|(_, fold)| fold.split('>').next().unwrap().contains(" open"))
-}
-
 #[test]
 fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered() {
     let s = Sandbox::new(PRW);
@@ -104,8 +84,8 @@ fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
     assert_eq!(
-        shown, 32,
-        "39 names less the six that come with later parts (Jira's two and Claude Code's four), 38 less those"
+        shown, 38,
+        "39 names, less Jira moves, which is one line until Jira is connected"
     );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));

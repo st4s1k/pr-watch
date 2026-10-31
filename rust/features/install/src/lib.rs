@@ -4,7 +4,9 @@
 pub mod board;
 pub mod check;
 mod config;
+pub mod extras;
 pub mod hook;
+pub mod howto;
 mod release;
 mod rules;
 pub mod skills;

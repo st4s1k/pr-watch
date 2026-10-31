@@ -1,7 +1,6 @@
 //! Settings' fields as one table: each setting's name, section, fold, help and the config.json keys it sets (DECISIONS
 //! "The first run is one screen, two when something blocks, and Settings holds the rest"). The checks are
-//! prw-settings'; this table only says what the page draws. A name in the Claude Code section and the Jira section's
-//! email and token come with the next part.
+//! prw-settings'; this table only says what the page draws.
 use prw_settings::fields::{LEVELS, METHODS, WHEN_BUSY};
 
 pub type Choices = &'static [(&'static str, &'static str)];
@@ -321,6 +320,8 @@ pub static SETTINGS: &[Setting] = &[
     one!("Reference repos", "repos", true, "reference_repos", Kind::Lines(Lines::Plain), "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed."),
     // Jira
     one!("Site", "jira", false, "jira_site", Kind::Text, "For the review skills, e.g. https://acme.atlassian.net."),
+    one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),
+    one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Kept on this Mac where only you can read it, never in config.json."),
     one!("Jira team", "jira", false, "jira_team", Kind::Text, "Your team's value in the ticket's Team field. Optional."),
     one!("Tickets folder", "jira", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     // Updates
@@ -328,6 +329,13 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),
     switch!("Show What's new", "updates", true, "update_show_whats_new", "Opens the list of changes once after each update."),
     one!("Look for updates every", "updates", true, "update_check_interval", Kind::Pick(UPDATES), "How often the watcher looks for a new release. Off: only Check for updates."),
+    // Claude Code
+    one!("Review skills", "claude", false, "tools.review_skills", Kind::Tool("review_skills"), "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. On while Automatic review is on."),
+    one!("Show waiting PRs when you start Claude", "claude", false, "tools.waiting_prs", Kind::Tool("waiting_prs"), "A Claude session in a repo's folder lists that repo's PRs that wait for you. Adds a hook to ~/.claude/settings.json after a backup."),
+    one!("Ticket-workflow skill", "claude", false, "tools.ticket_workflow", Kind::Tool("ticket_workflow"), "Claude takes a Jira ticket from plan to merge in your own session. Your team's details go in its TEAM.md, which updates never touch."),
+    one!("Ticket board", "claude", false, "tools.ticket_board", Kind::Tool("ticket_board"), "A Claude Code pane with your stories, their PRs and checks. A Claude Code plugin; off removes it. Installs ticket-workflow too."),
+    one!("Your instructions", "claude", true, "tools.instructions", Kind::Tool("instructions"), "Your own files, skills and texts on top of PR Watch's own skill. The repo's win over every repo's."),
+    one!("Permission rules", "claude", true, "tools.permission_rules", Kind::Tool("permission_rules"), "Lets a coding agent in auto mode change PR Watch's switches for you. Added to permissions.allow after a backup."),
     // Phone
     switch!("Open on your phone", "phone", false, "phone_access", "See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet."),
     // Advanced

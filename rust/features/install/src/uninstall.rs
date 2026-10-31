@@ -43,7 +43,7 @@ pub fn run(state_dir: &Path, ask: &Ask) -> Result<Outcome, String> {
             lines.push(format!("ended the session {id}"));
         }
     }
-    lines.extend(skills::remove_links(state_dir, ask.dry));
+    lines.extend(skills::remove_links(state_dir, ask.dry, skills::Which::All));
     lines.push(match hook::change(state_dir, true, ask.dry) {
         Ok(done) => format!("waiting-PRs hook: {}", done.status),
         Err(why) => format!("the waiting-PRs hook was not removed: {why}"),

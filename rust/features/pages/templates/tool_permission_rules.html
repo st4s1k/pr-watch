@@ -1,0 +1,5 @@
+<div class="rules-add">
+  <div class="rule-lines">{% for r in data.rules %}<code>{{ r }}</code>{% endfor %}</div>
+  <button type="button" id="add-rules" hx-post="/settings/claude/rules?t={{ token }}" hx-target="#rules-result" hx-swap="innerHTML">Add them for me</button>
+  <span id="rules-result" class="result" aria-live="polite"></span>
+</div>

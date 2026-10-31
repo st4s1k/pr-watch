@@ -1,0 +1,14 @@
+<div class="howpanel">
+  <p class="meta">{{ about }}</p>
+  {% for s in steps %}<details class="step"><summary><b>{{ s.label }}</b>{% if s.gist %}<span class="gist">{{ s.gist }}</span>{% endif %}</summary><div class="steptext">{{ s.text }}</div></details>
+  {% endfor %}
+  {% if throughout %}<div class="where">Throughout</div>
+  {% for s in throughout %}<details class="step"><summary><b>{{ s.label }}</b></summary><div class="steptext">{{ s.text }}</div></details>
+  {% endfor %}{% endif %}
+  {% if edited %}<p class="meta">Your copy differs from the release's.</p>{% endif %}
+  <div class="howfoot">
+    <button type="button" class="linkbtn" hx-post="/settings/claude/reveal?t={{ token }}" hx-vals='{"name": "{{ name }}", "file": "SKILL.md"}' hx-target="next .result" hx-swap="innerHTML">Open {{ "README.md" if name == "ticketboard" else "SKILL.md" }}</button>
+    {% if team %}<button type="button" class="linkbtn" hx-post="/settings/claude/reveal?t={{ token }}" hx-vals='{"name": "{{ name }}", "file": "TEAM.md"}' hx-target="next .result" hx-swap="innerHTML">Open TEAM.md</button>{% endif %}
+    <span class="result" aria-live="polite"></span>
+  </div>
+</div>

@@ -19,7 +19,15 @@ use crate::tools;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
 
-type Sent = Vec<(String, String)>;
+pub(crate) type Sent = Vec<(String, String)>;
+
+/// The last text sent under `name`, trimmed; empty when none was.
+pub(crate) fn one<'a>(sent: &'a Sent, name: &str) -> &'a str {
+    sent.iter()
+        .rev()
+        .find(|(key, _)| key == name)
+        .map_or("", |(_, text)| text.trim())
+}
 
 pub fn routes() -> Router<Pages> {
     Router::new()

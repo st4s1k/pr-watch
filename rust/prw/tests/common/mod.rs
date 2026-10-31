@@ -5,6 +5,7 @@ pub mod chatworld;
 pub mod ghworld;
 pub mod gitworld;
 pub mod jiraworld;
+pub mod pages;
 pub mod server;
 pub mod shape;
 pub mod ticketworld;

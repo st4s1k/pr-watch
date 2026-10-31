@@ -1,6 +1,6 @@
-{% if presets %}
+{% if data %}
 <div class="presets">
-  {% for t in presets %}<div class="preset"><span class="name">{{ t.title }}</span><span class="meta">{{ t.repos }} repo{{ "" if t.repos == 1 else "s" }}</span><button type="button" name="preset" value="{{ t.title }}" hx-post="/settings/repos/preset?t={{ token }}" hx-include="closest form" hx-target="#section-repos" hx-swap="outerHTML">Use</button></div>
+  {% for t in data %}<div class="preset"><span class="name">{{ t.title }}</span><span class="meta">{{ t.repos }} repo{{ "" if t.repos == 1 else "s" }}</span><button type="button" name="preset" value="{{ t.title }}" hx-post="/settings/repos/preset?t={{ token }}" hx-include="closest form" hx-target="#section-repos" hx-swap="outerHTML">Use</button></div>
   {% endfor %}
 </div>
 {% else %}<span class="meta">No team presets here.</span>{% endif %}

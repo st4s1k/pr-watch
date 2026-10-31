@@ -50,7 +50,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase
 - Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls
 - Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls
-- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls
+- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls_own
 - Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge
 - From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix
 - From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply
@@ -90,7 +90,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket
 - A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket
 - The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket
-- Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls
+- Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls_own
 - Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions
 - Stages of a ticket (link) · `GET /api/map` · rust-serve · test: serve
 - Open terminal of your session on a ticket (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
@@ -103,13 +103,13 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats
 - Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket
 - Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket
-- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls
-- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls
+- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own
+- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls_own
 - Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats
 - New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket
 - New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket
 - New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket
-- New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls
+- New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls_own
 
 ### Review queue
 - Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue
@@ -136,7 +136,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 ### Errors
 - Errors button, opens the sheet (link) · `GET /api/errors` · rust-check-loop · test: errors_health
 - Acknowledge one, Acknowledge all (button) · `POST /api/errors/acknowledge` · rust-check-loop · test: errors_health
-- Logs folder (button) · `POST /api/action reveal-logs` · rust-check-loop · test: controls
+- Logs folder (button) · `POST /api/action reveal-logs` · rust-check-loop · test: controls_own
 - Support bundle (button) · `POST /api/action support-bundle` · rust-check-loop · test: errors_health
 - page only: Copy details, the severity and source filters.
 
@@ -184,17 +184,18 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Take the tour (link), now Take the tour on /settings · opens the page's tour · rust-install · test: settings_page
 - Re-run setup (link), now Re-run setup on /settings, opens /setup · opens /setup · rust-install · test: settings_page
 - Uninstall (button), now Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
-- Rule lines, Add rule, the effective grid (input), now Repos and rules then Effective settings · `POST /api/rules/check` · rust-settings · test: controls
+- Rule lines, Add rule, the effective grid (input), now Repos and rules then Effective settings · `POST /api/rules/check` · rust-settings · test: controls_own
 - Add them for me (button), now Permission rules then Add them for me · `POST /api/setup/rules` · rust-settings · test: settings
 - Open on your phone (switch) and its link, now Phone then Open on your phone · `GET /api/phone` `POST /api/phone` · rust-serve · test: serve
 - Team presets, Use (button), now Team presets then Use · `GET /api/presets` `POST /api/presets/preview` · rust-settings · test: settings
-- Team presets, New, Edit, Duplicate, Delete, Save (button), no control on /settings · `POST /api/presets/save` `POST /api/presets/delete` · rust-settings · test: settings
-- Team presets, Restore built-in (button), no control on /settings · `POST /api/presets/restore` · rust-settings · test: controls
-- Reference repos, the list and Fetch now (button), no control on /settings · `GET /api/refs` `POST /api/refs/fetch` · rust-settings · test: settings
+- Team presets, New, New from your config, Edit, Duplicate, Delete or Hide, Save (button), now Repos & rules then Team presets · `POST /api/presets/save` `POST /api/presets/delete` · rust-switch · test: settings_screens
+- Team presets, Restore built-in (button), now Restore built-ins (N) under Team presets · `POST /api/presets/restore` · rust-switch · test: settings_screens
+- Reference repos, the list and Fetch now (button), now Repos & rules then Reference repos (Advanced), the lines under the box and Fetch now · `GET /api/refs` `POST /api/refs/fetch` · rust-switch · test: settings_screens
 - Your instructions, Add, Edit, Remove (button), now Claude Code then Your instructions · `GET /api/tickets/instructions` `POST /api/tickets/instructions/add` `POST /api/tickets/instructions/edit` `POST /api/tickets/instructions/remove` · rust-tickets · test: tickets_instructions
 - Start in my session (menu), now Tickets then Start in my session · `POST /api/tickets/instructions/mine` · rust-tickets · test: tickets_instructions
-- Jira moves, the lists and Read again (menu), now Tickets then Jira moves as text boxes · `GET /api/tickets/jiramoves` `POST /api/tickets/jiramoves/read` · rust-tickets · test: tickets_jira
-- Usage rows and chart (read), no readout on /settings · `GET /api/usage` · rust-settings · test: usage
+- Jira moves, the lists and Read again (menu), now Tickets then Jira moves: the status boxes are text, the project's statuses and Read again are under them · `GET /api/tickets/jiramoves` `POST /api/tickets/jiramoves/read` · rust-switch · test: settings_screens
+- Usage rows (read), now Usage then Your plan's numbers: the share, your plan's numbers, a row per kind · `GET /api/usage` · rust-switch · test: settings_screens
+- Usage chart (read), not on /settings: `GET /api/usage` sends `chart: null`, prw has no chart data · `GET /api/usage` · rust-settings · test: usage
 - Add a repo, with suggestions (input), now Repos and GitHub access on /settings · /api/setup/repos is not served; /settings reads GitHub itself · rust-install · test: settings_page
 - How a skill works and Show file (button), now Claude Code then How it works · /api/setup/skill and /api/setup/reveal-skill are not served; now POST /settings/claude/how and /settings/claude/reveal · rust-install · test: settings_page
 - The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page
@@ -212,11 +213,16 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
 
 ## Missing
-- Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
-- Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
-- Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
+- Replaced › Import its settings: no control on /setup; `prw install --switch` takes the old state once, but that word is part 8's · rust-install
+- Replaced › Usage chart (Week and Day: the use against the budget): prw sends `chart: null` and /settings Usage draws the numbers only; the chart needs its data in prw-usage first · rust-settings
 
 ## Built
+Built by part 7 (`prw/tests/settings_screens.rs`, `prw/tests/controls_own.rs`):
+- Settings › Repos & rules › Team presets: New preset, New from your config, Edit, Duplicate, Delete (Hide for a built-in one), Restore built-ins (N) and the editor (title, host, Jira team, working hours, check interval, a line per repo `owner/name | short name | host | off | why`, an error under its field, a change made in another tab told before it is lost); `GET /settings/repos/presets`, `POST /settings/repos/presets/save`, `/delete`, `/restore`
+- Settings › Repos & rules › Reference repos: each repo with when it was fetched and what it reads, and Fetch now (`POST /settings/repos/refs/fetch`)
+- Settings › Usage: Your plan's numbers (the share, your plan's own numbers, the head line, what waits, a row per kind) loaded with the section (`GET /settings/usage/numbers`)
+- Settings › Tickets › Jira moves: the project's statuses and when they were read, and Read again (`GET /settings/tickets/statuses`, `POST /settings/tickets/statuses/read`)
+- Wait for someone, the Jira comments of a story, Stop and End chat session, taking a link off a new ticket, the rules' check, Restore built-ins and the Logs folder each have a test of their own (`controls_own`); they cover what the code already did and could not fail first
 Built by part 6 (`prw/tests/status_runs.rs`, a line added to `reviews_private.rs`):
 - PRs, My PRs › What it did, the run picker: `GET /api/runs?repo=&pr=` lists the PR's passes newest first as `{runs: [{at, head, outcome, tone, findings, kind}]}` and `&at=` gives one as `{run: {title, steps, did, startedAt, endedAt, head, outcome, tone, findings, kind}}` (400 for a name that is not one or a time that is not one, 404 for no such run); a pass keeps its steps and rows (the tool calls of its session, a repeat merged, PR Watch's own words as bookkeeping) and is saved at its end, its stop or its release
 - PRs, My PRs: a running card carries its steps in `background.progress` {step, of, name, detail, waiting, actions, steps, did, changedAt}; a finished card whose session closed carries `past.reviewed` {steps, title, did, startedAt, endedAt, head}, left out when the pass was stopped (the card says it stopped early)

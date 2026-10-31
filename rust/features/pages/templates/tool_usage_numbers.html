@@ -1,0 +1,16 @@
+{% if data.loaded %}
+<div id="usage-numbers" class="unums">
+  {% if data.failed %}<div class="big warn">{{ data.failed }}</div>{% endif %}
+  {% for line in data.lines %}<div class="{{ 'big' if loop.first and data.read and not data.failed else 'small' }}">{{ line }}</div>
+  {% endfor %}
+  {% if data.head %}<div class="small">{{ data.head }}</div>{% endif %}
+  {% if data.waits %}<div class="small warn">{{ data.waits }}</div>{% endif %}
+  {% if data.kinds %}
+  <table class="ukinds"><thead><tr><th scope="col">Session</th><th scope="col">Passes</th><th scope="col">Share</th></tr></thead>{% for k in data.kinds %}<tr><td>{{ k.label }}</td><td class="m">{{ k.facts }}</td><td class="r">{{ k.share }}</td></tr>{% endfor %}</table>
+  <div class="small">{{ data.spend }}</div>
+  {% endif %}
+  {% if data.error %}<div class="small warn">{{ data.error }}</div>{% endif %}
+</div>
+{% else %}
+<div id="usage-numbers" class="unums" hx-get="/settings/usage/numbers?t={{ token }}" hx-trigger="load" hx-swap="outerHTML"><span class="meta">Reading…</span></div>
+{% endif %}

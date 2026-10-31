@@ -6199,3 +6199,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   it keeps your settings unless "Keep my settings" is unticked. A fold opens for a link or the tour through the page's
   script (`window.prwatchReveal(id)`, and the address's `#setting`), never through the page's memory. Why: the item
   rust-install, part 5; the old page's tools, with the least code that keeps every feature.
+- **Settings › Jira and Claude Code act at once, and only on this computer (2026-10-31).** Work email and API token are
+  not config.json keys: Test asks Jira who the token belongs to and saves nothing; Save keeps the pair where `prw jira
+  login` keeps it. An empty token keeps the saved one; the email field holds the saved email and an empty one is refused.
+  The four Claude Code switches are the flags of `prw install` (`--skills`, `--session-list`, `--ticket-workflow`,
+  `--ticket-board`): on does what the flag does, off undoes it, never a change for Save. The board on turns the skill on,
+  the skill off turns the board off; a folder of your own is kept and a developer's linked board is never touched.
+  "How it works" is a fold under the switch that reads the steps when it opens (the installed copy, else the release's;
+  the board's from its README); the old panel's count of changed lines is one line, "Your copy differs from the
+  release's". Your instructions and Permission rules sit under Advanced and act at once. What these change outside
+  config.json (Uninstall, Jira's Test and Save, the switches, the rules, the instructions, a skill's file shown) is on
+  the guard's local-only list: the phone sees the page and presses none of it. Why: the item rust-install, part 6; the
+  old Settings and setup step 4, with the least code that keeps every feature.

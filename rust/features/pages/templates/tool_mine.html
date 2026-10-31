@@ -1,2 +1,2 @@
-<div id="mine-box"><select id="f-mine" name="skill" aria-label="Skill for Start in my session" aria-describedby="e-mine" hx-post="/settings/tickets/mine?t={{ token }}" hx-trigger="change" hx-target="#mine-box" hx-swap="outerHTML">{% for c in mine.choices %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select>
-<div class="err" id="e-mine">{{ mine.error }}</div></div>
+<div id="mine-box"><select id="f-mine" name="skill" aria-label="Skill for Start in my session" aria-describedby="e-mine" hx-post="/settings/tickets/mine?t={{ token }}" hx-trigger="change" hx-target="#mine-box" hx-swap="outerHTML">{% for c in data.choices %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select>
+<div class="err" id="e-mine">{{ data.error }}</div></div>

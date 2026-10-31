@@ -1,0 +1,128 @@
+//! Settings › Jira's login: Work email and API token. Test asks Jira who the token belongs to and saves nothing; Save
+//! keeps the pair where `prw jira login` keeps it (readable only by you), never in config.json. A token left empty keeps
+//! the saved one, so the page never needs to show it.
+use axum::extract::State;
+use axum::response::Response;
+use axum::routing::post;
+use axum::{Form, Router};
+use prw_core::jira::{self, Fail, Jira, Login};
+use prw_core::settings;
+use serde_json::{json, Value};
+
+use crate::look::Pages;
+use crate::settings::{blocking, one, Sent};
+
+pub fn routes() -> Router<Pages> {
+    Router::new()
+        .route("/settings/jira/test", post(test))
+        .route("/settings/jira/login", post(save))
+}
+
+/// The saved email, and whether a token is saved: what the two fields show.
+pub fn data() -> Value {
+    let saved = jira::saved();
+    json!({
+        "jira_email": {"email": saved.as_ref().map_or("", |login| login.email.as_str())},
+        "jira_token": {"saved": saved.is_some()},
+    })
+}
+
+fn said(ok: bool, text: impl Into<String>) -> (bool, String) {
+    (ok, text.into())
+}
+
+/// The email and token as typed, an empty one taken from the saved login.
+fn login_of(sent: &Sent) -> Login {
+    let saved = jira::saved();
+    let pick = |name: &str, kept: Option<&str>| match one(sent, name) {
+        "" => kept.unwrap_or("").to_string(),
+        typed => typed.to_string(),
+    };
+    Login {
+        email: pick(
+            "jira_email",
+            saved.as_ref().map(|login| login.email.as_str()),
+        ),
+        token: pick(
+            "jira_token",
+            saved.as_ref().map(|login| login.token.as_str()),
+        ),
+    }
+}
+
+/// The status Jira refused with (`HTTP 401`), read from the adapter's line.
+fn refused_with(line: &str) -> String {
+    line.split("HTTP ")
+        .nth(1)
+        .map(|rest| {
+            rest.chars()
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        })
+        .filter(|code| !code.is_empty())
+        .map_or("HTTP 401".into(), |code| format!("HTTP {code}"))
+}
+
+fn who(site: &str, login: Login) -> (bool, String) {
+    if login.email.is_empty() || login.token.is_empty() {
+        return said(false, "Write your work email and paste the token first.");
+    }
+    match Jira::with(site, login).and_then(|jira| jira.me()) {
+        Ok(name) => said(true, format!("Connected as {name}")),
+        Err(Fail::Refused(line)) => said(
+            false,
+            format!(
+                "{}: use your work email. A personal address fails even with a good token.",
+                refused_with(&line)
+            ),
+        ),
+        Err(other) => said(false, other.to_string()),
+    }
+}
+
+/// Test: the site as typed (else the saved one), the email and token as typed (else the saved ones).
+async fn test(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let typed = one(&sent, "jira_site").to_string();
+    let site = if typed.is_empty() {
+        settings::setting(&pages.state_dir, "jira_site")
+            .as_str()
+            .unwrap_or("")
+            .to_string()
+    } else {
+        typed
+    };
+    let (ok, text) = if site.trim().is_empty() {
+        said(
+            false,
+            "Write the Jira site first, e.g. https://acme.atlassian.net.",
+        )
+    } else {
+        let login = login_of(&sent);
+        blocking(move || who(&site, login))
+            .await
+            .unwrap_or_else(|| said(false, "The test did not finish."))
+    };
+    pages.html("result.html", json!({"ok": ok, "said": text}))
+}
+
+/// Save the pair; an empty token keeps the saved one, an empty email is refused (the field holds the saved one).
+async fn save(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
+    let login = Login {
+        email: one(&sent, "jira_email").to_string(),
+        ..login_of(&sent)
+    };
+    let (ok, text) = if login.email.is_empty() {
+        said(false, "Write your work email.")
+    } else if login.token.is_empty() {
+        said(false, "Paste the token: none is saved yet.")
+    } else {
+        match jira::save(&login.email, &login.token) {
+            Ok(file) => said(
+                true,
+                format!("Saved to {}, readable only by you.", file.display()),
+            ),
+            Err(why) => said(false, format!("Not saved: {why}")),
+        }
+    };
+    pages.html("result.html", json!({"ok": ok, "said": text}))
+}

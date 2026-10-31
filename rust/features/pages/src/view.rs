@@ -81,6 +81,14 @@ fn error_of<'a>(errors: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
         .and_then(Value::as_str)
 }
 
+/// The template of a tool (`tool_<template>.html`): the four Claude Code switches share one.
+fn template(tool: &str) -> &str {
+    match tool {
+        "review_skills" | "waiting_prs" | "ticket_workflow" | "ticket_board" => "extra",
+        other => other,
+    }
+}
+
 fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, bool) {
     let saved = shown(ask.doc, ask.defaults, part);
     let typed = ask
@@ -131,6 +139,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),
         (Kind::Tool(tool), seen) => {
             shown_part["tool"] = json!(tool);
+            shown_part["template"] = json!(template(tool));
             shown_part["data"] = match (tool, seen) {
                 ("effective", Some(seen)) => seen.grid.clone(),
                 _ => ask.tools[tool].clone(),

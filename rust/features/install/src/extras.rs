@@ -1,0 +1,85 @@
+//! Settings › Claude Code's four switches, each one `prw install` flag: the review skills (`--skills`), the waiting-PRs
+//! hook (`--session-list`), the ticket-workflow skill (`--ticket-workflow`) and the ticket board (`--ticket-board`).
+//! On does what the flag does; off undoes it. The board needs the skill, so the board on turns the skill on and the skill
+//! off turns the board off, but a developer's linked board is never touched. A folder of your own is kept.
+use std::path::Path;
+
+use prw_core::settings;
+use serde_json::json;
+
+use crate::board::{self, Board};
+use crate::hook;
+use crate::skills::{self, Which};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Extra {
+    ReviewSkills,
+    WaitingPrs,
+    TicketWorkflow,
+    TicketBoard,
+}
+
+impl Extra {
+    pub fn parse(word: &str) -> Option<Extra> {
+        Some(match word {
+            "review_skills" => Extra::ReviewSkills,
+            "waiting_prs" => Extra::WaitingPrs,
+            "ticket_workflow" => Extra::TicketWorkflow,
+            "ticket_board" => Extra::TicketBoard,
+            _ => return None,
+        })
+    }
+}
+
+/// How the four stand now.
+pub struct State {
+    pub review_skills: bool,
+    pub waiting_prs: bool,
+    pub ticket_workflow: bool,
+    pub ticket_board: Board,
+}
+
+pub fn state(state_dir: &Path) -> State {
+    State {
+        review_skills: skills::review_on(state_dir),
+        waiting_prs: hook::on(),
+        ticket_workflow: skills::installed(state_dir, "ticket-workflow"),
+        ticket_board: board::state(),
+    }
+}
+
+fn ask<'a>(review: bool, extras: &'a [&'a str]) -> skills::Ask<'a> {
+    skills::Ask {
+        force: false,
+        dry: false,
+        review,
+        extras,
+    }
+}
+
+/// `extra` on or off; the lines of what was done, or why it was not.
+pub fn set(state_dir: &Path, extra: Extra, on: bool) -> Result<Vec<String>, String> {
+    match (extra, on) {
+        (Extra::ReviewSkills, true) => skills::install(state_dir, &ask(true, &[])),
+        (Extra::ReviewSkills, false) => Ok(skills::remove_links(state_dir, false, Which::Review)),
+        (Extra::WaitingPrs, on) => {
+            settings::put(state_dir, &["session_list"], json!(on))?;
+            let done = hook::change(state_dir, !on, false)?;
+            Ok(vec![format!("waiting-PRs hook: {}", done.status)])
+        }
+        (Extra::TicketWorkflow, true) => skills::install(state_dir, &ask(false, &skills::OPTIONAL)),
+        (Extra::TicketWorkflow, false) => {
+            let mut lines = skills::remove_links(state_dir, false, Which::Optional);
+            if board::state() == Board::On {
+                lines.push(board::remove(false)?);
+            }
+            Ok(lines)
+        }
+        (Extra::TicketBoard, true) => {
+            let mut lines = skills::install(state_dir, &ask(false, &skills::OPTIONAL))?;
+            lines.push(board::install(false)?);
+            Ok(lines)
+        }
+        (Extra::TicketBoard, false) => Ok(vec![board::remove(false)?]),
+    }
+}

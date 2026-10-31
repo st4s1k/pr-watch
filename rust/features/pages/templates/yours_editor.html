@@ -1,0 +1,10 @@
+<div class="iedit" data-for="{{ e.id or 'new' }}">
+  <input type="hidden" name="i_id" value="{{ e.id }}">
+  <input type="hidden" name="i_kind" value="{{ e.kind }}">
+  <select name="i_where" aria-label="Where">{% for w in data.places %}<option value="{{ w.v }}"{% if w.v == e.place %} selected{% endif %}>{{ w.l }}</option>{% endfor %}</select>
+  {% if e.kind == "text" %}<textarea name="i_value" rows="3" aria-label="Text">{{ e.value }}</textarea>
+  {% elif e.kind == "skill" %}{% if data.skills %}<select name="i_value" aria-label="Skill">{% for s in data.skills %}<option value="{{ s }}"{% if s == e.value %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>{% else %}<span class="meta">No skill installed in ~/.claude/skills</span><input type="hidden" name="i_value" value="">{% endif %}
+  {% else %}<input type="text" name="i_value" value="{{ e.value }}" placeholder="~/Notes/coding-rules.md" aria-label="File">{% endif %}
+  <button type="button" class="primary" hx-post="/settings/claude/instructions/save?t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">Save</button>
+  <button type="button" class="linkbtn" hx-get="/settings/claude/instructions?t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">Cancel</button>
+</div>

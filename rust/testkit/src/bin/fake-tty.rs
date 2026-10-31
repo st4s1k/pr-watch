@@ -12,7 +12,38 @@ const ENV: [&str; 5] = [
     "PR_WATCH_BACKGROUND",
 ];
 
+/// `claude plugin install|uninstall <name> ...`: the plugin listed in (or taken out of) `~/.claude/plugins/
+/// installed_plugins.json`, as Claude Code keeps it; `marketplace add` and the rest just succeed.
+fn plugin(arguments: &[String]) {
+    let (Some(word), Some(name)) = (arguments.first(), arguments.get(1)) else {
+        return;
+    };
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let file = std::path::Path::new(&home).join(".claude/plugins/installed_plugins.json");
+    let mut kept: serde_json::Value = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({"plugins": {}}));
+    match word.as_str() {
+        "install" => kept["plugins"][name.as_str()] = serde_json::json!([{"scope": "user"}]),
+        "uninstall" => {
+            kept["plugins"]
+                .as_object_mut()
+                .map(|plugins| plugins.remove(name.as_str()));
+        }
+        _ => return,
+    }
+    let _ = std::fs::create_dir_all(file.parent().unwrap());
+    let _ = std::fs::write(&file, kept.to_string());
+}
+
 fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments.first().is_some_and(|word| word == "plugin") {
+        return plugin(&arguments[1..]);
+    }
     if let Some(file) = std::env::var_os("FAKE_TTY_ARGS") {
         let env: serde_json::Map<String, serde_json::Value> = ENV
             .iter()

@@ -227,15 +227,35 @@ pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
         .collect()
 }
 
+/// Which of the skill links to take out.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Which {
+    All,
+    /// Every skill but the optional ones.
+    Review,
+    /// The optional ones (ticket-workflow).
+    Optional,
+}
+
+impl Which {
+    fn takes(self, name: &str) -> bool {
+        match self {
+            Which::All => true,
+            Which::Review => !OPTIONAL.contains(&name),
+            Which::Optional => OPTIONAL.contains(&name),
+        }
+    }
+}
+
 /// The skill links PR Watch made (to a copy in the state folder) taken out; the copies stay with your edits.
-pub fn remove_links(state_dir: &Path, dry: bool) -> Vec<String> {
+pub fn remove_links(state_dir: &Path, dry: bool, which: Which) -> Vec<String> {
     let Some(folder) = claude::skills_folder() else {
         return Vec::new();
     };
     let mut lines = Vec::new();
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !matches!(state(state_dir, &name), Ok(Link::Copy)) {
+        if !which.takes(&name) || !matches!(state(state_dir, &name), Ok(Link::Copy)) {
             continue;
         }
         if dry {
@@ -248,6 +268,27 @@ pub fn remove_links(state_dir: &Path, dry: bool) -> Vec<String> {
         }
     }
     lines
+}
+
+/// The review skills the release ships (every skill but the optional ones).
+pub fn review_names() -> Vec<String> {
+    release::folder()
+        .map(|release| {
+            names(&release)
+                .into_iter()
+                .filter(|name| Which::Review.takes(name))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// True when every review skill of the release is in `~/.claude/skills`: linked to its copy, or a folder of yours.
+pub fn review_on(state_dir: &Path) -> bool {
+    let review = review_names();
+    !review.is_empty()
+        && review
+            .iter()
+            .all(|name| !matches!(state(state_dir, name), Ok(Link::Missing) | Err(_)))
 }
 
 /// True when skill `name` is linked to its copy in the state folder.

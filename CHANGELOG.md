@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings › Jira and Claude Code in prw
+
+- **Added** Nothing changes for you yet: the old app keeps its own Settings until the switch. In `prw`, Settings › Jira
+  has Work email and API token. Test says "Connected as <name>", or why Jira said no. Save keeps the pair where `prw jira
+  login` keeps it, readable only by you and never in `config.json`.
+- **Added** Settings › Claude Code has four switches: Review skills, Show waiting PRs when you start Claude,
+  Ticket-workflow skill and Ticket board. Each does what its `prw install` flag does, and off undoes it. A skill folder of
+  your own is kept.
+- **Added** Each switch has "How it works ›", which lists the numbered steps of the skill from your copy, else the
+  release's. Under Advanced are Your instructions and Permission rules, with "Add them for me".
+- **Changed** The phone can look at these pages but cannot press Uninstall, Test, Save, a switch, a rule or an
+  instruction. They answer on the Mac only.
+
 ## v1.269.12 · 2026-10-31
 
 ### A second PR Watch on the same settings folder opens the running one

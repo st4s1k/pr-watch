@@ -48,6 +48,9 @@ pub struct Flight {
     pub since: String,
     /// The Tools lane's: who builds it
     pub by: Option<By>,
+    /// "HH:MM": when its release is expected ("" when not known)
+    #[serde(default)]
+    pub release_eta: String,
 }
 
 /// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
@@ -217,5 +220,6 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         stages: all,
         since: hm(began),
         by: None,
+        release_eta: hm(c.now + SignedDuration::from_secs_f64(((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0)),
     })
 }

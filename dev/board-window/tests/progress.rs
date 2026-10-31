@@ -1,0 +1,159 @@
+// /progress as a Rust command (the item "/progress is a Rust command", part 14): `board-window progress <tools> [flags]` on
+// three saved state folders (tests/progress/: a normal day, builds waiting for room, a paused lane with parked items) prints
+// the lines node printed on them, kept as files; and the look it keeps, its flags and what it says when it cannot read.
+// The binary runs on a copy of each folder with ps, tmux, the clock and Claude's home stood in (common/progress.rs).
+mod common;
+use common::Case;
+use std::fs;
+
+#[test]
+fn each_case_prints_nodes_lines() {
+    for name in ["day", "room", "parked"] {
+        let case = Case::new(name);
+        assert_eq!(case.lines(&["--peek"]), case.expected(), "{name}");
+    }
+}
+
+#[test]
+fn peek_leaves_the_look() {
+    let parked = Case::new("parked"); // it keeps a look: 10:30
+    parked.lines(&["--peek"]);
+    assert_eq!(fs::read_to_string(parked.path().join("state/.progress-seen")).unwrap(), "2026-10-31T10:30\n");
+    let day = Case::new("day"); // it keeps none
+    day.lines(&["--peek"]);
+    assert!(!day.path().join("state/.progress-seen").exists());
+}
+
+#[test]
+fn without_peek_the_look_moves() {
+    let day = Case::new("day");
+    day.lines(&[]);
+    assert_eq!(fs::read_to_string(day.path().join("state/.progress-seen")).unwrap(), "2026-10-31T16:08");
+    let parked = Case::new("parked");
+    parked.lines(&[]);
+    assert_eq!(fs::read_to_string(parked.path().join("state/.progress-seen")).unwrap(), "2026-10-31T11:30");
+}
+
+/// The first lines of what it printed: the header, a blank line and Released's lines
+fn released(case: &Case, args: &[&str]) -> Vec<String> {
+    case.lines(args).lines().skip(2).take_while(|l| !l.is_empty()).map(String::from).collect()
+}
+
+#[test]
+fn since_and_all_change_released() {
+    let day = Case::new("day");
+    assert_eq!(released(&day, &["--peek"])[0], "Released today: 4 (v1.105.9 to v1.106.2); the last three:");
+    let since = released(&day, &["--peek", "--since", "2026-10-31T15:00"]);
+    assert_eq!(since[0], "Released since 15:00: 2 (v1.106.1 to v1.106.2):");
+    assert_eq!(since.len(), 3, "two releases, two lines");
+    assert_eq!(released(&day, &["--peek", "--all"])[0], "Released since 04:08: 4 (v1.105.9 to v1.106.2); the last three:");
+    let yesterday = released(&day, &["--peek", "--since", "2026-10-30T20:00"]);
+    assert_eq!(yesterday[0], "Released since yesterday 20:00: 5 (v1.105.8 to v1.106.2); the last three:");
+}
+
+#[test]
+fn a_long_title_is_cut() {
+    let case = Case::new("parked");
+    let lines = case.lines(&["--peek"]);
+    assert!(lines.lines().all(|l| l.chars().count() <= 100), "a line is at most 100 columns");
+    let long = lines.lines().find(|l| l.contains("the week chart keeps a day")).expect("the long title's line");
+    assert!(long.ends_with("…\":"), "its title is cut with …: {long}");
+    let proof = lines.lines().find(|l| l.contains("It failed twice")).expect("its proof");
+    assert!(proof.ends_with('…'), "its proof is cut too: {proof}");
+}
+
+#[test]
+fn no_usage_line_says_unknown_usage() {
+    let case = Case::new("day");
+    fs::write(case.path().join("run-queue.sh"), "#!/bin/bash\n").unwrap(); // the usage call prints nothing
+    let lines = case.lines(&["--peek"]);
+    assert!(lines.contains("\nUsage\n  unknown usage"), "{lines}");
+    assert!(lines.starts_with("PR Watch dev · 16:08\n"), "the rest goes on");
+}
+
+#[test]
+fn a_typo_says_how_and_reads_nothing() {
+    let case = Case::new("day");
+    let out = case.run(&["--peak", "stray"]);
+    assert_eq!(out.status.code(), Some(2));
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.starts_with("usage: run-queue.sh progress [--since ISO|--all] [--peek] [--json]"), "{said}");
+    assert!(out.stdout.is_empty(), "nothing is printed");
+    assert!(!case.path().join("state/.progress-seen").exists(), "no look is kept");
+    assert!(!case.path().join("state/.progress-usage").exists(), "nothing is read, nothing fetched or asked");
+}
+
+#[test]
+fn a_failed_fetch_is_said() {
+    let case = Case::new("day");
+    common::git(case.path().parent().unwrap(), "2026-10-31T16:00:00", &["remote", "add", "origin", "/no/such/repo"]); // it cannot be fetched
+    let out = case.run(&["--peek"]);
+    assert!(String::from_utf8_lossy(&out.stderr).starts_with("git fetch failed: git: exit 128"), "said on stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), case.expected(), "the lines go on");
+}
+
+/// What `--json` prints for the runner: its gate, health check and error watch read these names
+fn json(name: &str) -> serde_json::Value {
+    let out = Case::new(name).run(&["--json", "--peek"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    serde_json::from_slice(&out.stdout).expect("JSON")
+}
+
+#[test]
+fn json_has_the_names_the_runner_reads() {
+    let d = json("room");
+    assert_eq!(d["usage"]["week_unit"], 1.4);
+    assert_eq!((d["api_credit"].clone(), d["antigravity_on"].clone(), d["antigravity_until"].clone()), (false.into(), false.into(), serde_json::Value::Null));
+    assert_eq!(d["settings"][""]["source"], "api");
+    assert_eq!((d["runner"]["running"].clone(), d["runner"]["stopped"].clone(), d["building"].clone()), (true.into(), serde_json::Value::Null, serde_json::Value::Null));
+    assert_eq!(d["queue"]["count"], 2);
+    assert_eq!(d["queue"]["next"][0], serde_json::json!({"title": "The Log card lists every day newest on top", "building": false, "cost": 0.9, "spent": null}));
+    let bugs = &d["bugs"];
+    assert_eq!(bugs["building"], serde_json::json!({"item": "Fix the stage line's circles", "cost": 0.3}));
+    assert_eq!(bugs["queue"]["next"][0]["spent"], 0.3);
+    assert_eq!(bugs["queue"]["next"][0]["building"], true);
+    assert_eq!(d["tools"]["runner"], serde_json::json!({"running": false, "state": "off", "item": "", "stopped": null}));
+    assert!(d["tools"]["flight"].is_null());
+    assert_eq!(d["sessions"]["runner"], serde_json::json!([{"lane": "bugs", "label": "build", "cost": 0.3}]));
+    let day = json("day");
+    assert_eq!(day["bugs"]["runner"]["stopped"]["time"], "04:05");
+    assert_eq!(day["bugs"]["queue"]["count"], 11);
+    assert_eq!(day["tools"]["runner"]["item"], "The groom runs once a day");
+    assert_eq!(day["tools"]["flight"]["stage"], "build");
+}
+
+#[test]
+fn json_has_what_is_not_applied_and_what_is_stuck() {
+    let d = json("parked");
+    assert_eq!(d["not_applied"][0], serde_json::json!({"time": "2026-10-31 09:15", "lane": "", "text": "inbox not applied: 2026-10-31-bad.item has no bold title"}));
+    assert_eq!(d["not_applied"][1]["lane"], "bugs");
+    assert!(d["stuck"].as_array().is_some_and(|rows| rows.iter().all(|r| r["key"].is_string() && r["tone"].is_string() && r["what"].is_string())), "{}", d["stuck"]);
+}
+
+#[test]
+fn the_watchdog_off_is_a_stuck_row_for_the_error_watch_only_while_the_runner_runs() {
+    let rows = |case: Case| {
+        let out = case.run(&["--json", "--peek"]);
+        let d: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        d["stuck"].as_array().unwrap().iter().map(|r| (r["key"].as_str().unwrap().to_string(), r["tone"].as_str().unwrap().to_string())).collect::<Vec<_>>()
+    };
+    let off = ("watchdog-off".to_string(), "warning".to_string());
+    assert_eq!(rows(Case::new("room").with_ps(|l| !l.contains("run-queue.sh watch"))), [off.clone()]);
+    assert!(!rows(Case::new("room")).contains(&off), "it runs");
+    // no runner runs: no alarm for the watchdog (the runners are the news)
+    assert!(!rows(Case::new("room").with_ps(|l| !l.contains("run-queue.sh watch") && !l.contains("run-queue.sh loop"))).contains(&off));
+}
+
+#[test]
+fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_with_no_session() {
+    let spent = |stage: &str| {
+        let case = Case::new("room"); // two finished builds: an item is expected to cost 0.9
+        case.tools.item("tools", "tools-one", serde_json::json!({"title": "The tools item."}));
+        case.tools.file("state/tools-flight.json", &serde_json::json!({"item": "The tools item", "stage": stage}).to_string());
+        let out = case.run(&["--json", "--peek"]);
+        let d: serde_json::Value = serde_json::from_slice(&out.stdout).expect("JSON");
+        d["tools"]["queue"]["next"][0].clone()
+    };
+    assert_eq!(spent("check"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.9}), "all of it");
+    assert_eq!(spent("build"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.0}), "no session: nothing yet");
+}

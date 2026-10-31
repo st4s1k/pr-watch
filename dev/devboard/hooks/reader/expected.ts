@@ -4,8 +4,11 @@
 // fade under each queue (../forecast.ts). How long it takes the same way, never of all builds (the maintainer,
 // 2026-10-14: "yes" to an M bug's time from builds of its size, not the ~9 min of the bug runner's S builds). Pure, no $.
 import type { BoardData, QueueItem } from '../model.ts'
-import type { Built } from './buildcosts.ts'
 import { median, round } from './clock.ts'
+
+// A build that finished: what it cost on its own (M units), its item's size and kind, and how long it took (minutes; null: its answer
+// is gone). The runner's gate reads the board's costs from the Rust program (runner/ts/boardread.mjs); the window makes them itself.
+export type Built = { units: number; size: string; kind: string; minutes?: number | null }
 
 // The runners that have a queue: the features runner is 'queue' (lanetable.ts state names)
 export type QueueKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'rust'

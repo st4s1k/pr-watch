@@ -18,12 +18,15 @@ use eframe::egui::accesskit::Role;
 use egui_kittest::{Harness, HarnessBuilder};
 
 mod lanes;
+mod progress;
 mod reads;
 mod repo;
 #[allow(unused_imports)] // each test file uses some
 pub use lanes::*;
 #[allow(unused_imports)] // each test file uses some
 pub use reads::*;
+#[allow(unused_imports)]
+pub use progress::*;
 #[allow(unused_imports)]
 pub use repo::*;
 

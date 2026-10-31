@@ -1,0 +1,4 @@
+pr-watch-queue 100
+pr-watch-tools-runner 400
+pr-watch-tests 600
+pr-watch-watchdog 700

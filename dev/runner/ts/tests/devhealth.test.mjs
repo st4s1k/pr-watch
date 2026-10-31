@@ -14,6 +14,8 @@ import { LANES } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { WATCHDOG } from '../control.ts'
 import { pastLines } from '../logrotateworld.mjs'
 import { answer, boardAgrees, healthGreen, lanesRun, leftForYou, problems, watchdogLooks } from '../devhealth.ts'
+import { boardOf } from '../healthworld.mjs'
+import { caseWorld, program, withEnv } from './boardkit.mjs'
 
 const NOW = new Date(2026, 9, 28, 14, 0)
 const ago = (minutes) => plusMinutes(NOW, -minutes)
@@ -149,4 +151,31 @@ test('a wait left by a runner that died is no stop of yours: only "switched off"
   const waits = (why) => ({ ...gone, holds: { paused: {}, stopped: {}, waiting: { bugs: why } } })
   assert.deepEqual(lines(lanesRun, waits('paused by the usage gate; looking again in 30 min')), ['the bug runner is not running · watchdog'])
   assert.deepEqual(lines(lanesRun, waits('switched off: start turns it on')), [])
+})
+
+// The board's read by the real program (board-window progress, run-queue.sh health reads it so): on the saved state folder of
+// a normal day (board-window/tests/progress/day) it gives each lane its count, whether it runs and the item it builds
+test("the board's read gives each lane its count, whether it runs and its item (the day case)", () => {
+  program()
+  const w = caseWorld('day')
+  try {
+    const d = withEnv(w.env, () => boardOf({ t: w.t }))
+    const lane = (b) => [b.queue.count, b.runner.running, b.building?.item ?? null]
+    assert.deepEqual(lane(d), [3, true, 'Logs: every tab newest on top'])
+    assert.deepEqual(lane(d.bugs), [11, false, null])
+    assert.deepEqual(lane(d.testfix), [0, false, null])
+    assert.deepEqual(lane(d.rust), [0, false, null])
+    assert.deepEqual([d.tools.queue.count, d.tools.runner.running, d.tools.runner.item, d.tools.flight.stage], [2, true, 'The groom runs once a day', 'build'])
+  } finally {
+    rmSync(w.root, { recursive: true })
+  }
+})
+
+test("a program that is not built: the board's read says why, in a line", () => {
+  const w = caseWorld('day', { link: false })
+  try {
+    assert.equal(boardOf({ t: w.t }), 'the devboard program is not built')
+  } finally {
+    rmSync(w.root, { recursive: true })
+  }
 })

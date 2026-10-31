@@ -176,7 +176,16 @@ pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, 
 /// checkout; a build session's own runs in the work folder are not it). One `lsof` for all of them, only when some run; a
 /// process that has gone by then is left out. Twin of suites() in devboard/hooks/reader/building.ts
 pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
-    let mine: Vec<&Proc> = table.iter().filter(|p| p.command.contains("/bin/bash tests/run.sh") && !under_job(&p.pid, table)).collect();
+    suites_where(table, dir, false)
+}
+
+/// The same for the suites the tests job runs
+pub fn job_suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
+    suites_where(table, dir, true)
+}
+
+fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<Vec<Proc>, String> {
+    let mine: Vec<&Proc> = table.iter().filter(|p| p.command.contains("/bin/bash tests/run.sh") && under_job(&p.pid, table) == of_job).collect();
     let real = dir.canonicalize();
     let Some(real) = real.ok().filter(|_| !mine.is_empty()) else { return Ok(vec![]) }; // none run, or no test checkout
     let pids = mine.iter().map(|p| p.pid.as_str()).collect::<Vec<_>>().join(",");

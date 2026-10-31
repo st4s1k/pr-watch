@@ -15,7 +15,8 @@ import { landed } from '../../../devboard/hooks/reader/landed.ts'
 import { sizeKind } from '../../../devboard/hooks/reader/shipping.ts'
 import { folderItems } from '../../../devboard/hooks/reader/queuefolder.ts'
 import { errorwatch, take, untake, ack, records } from '../errorwatch.ts'
-import { errorWatchWorld } from '../tools/errorwatch.mjs'
+import { boardErrors, errorWatchWorld } from '../tools/errorwatch.mjs'
+import { caseWorld, program, withEnv } from './boardkit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const NOW = new Date(2026, 9, 6, 21, 0)
@@ -391,4 +392,32 @@ test('a board that cannot be read closes nothing; a stop lasting into the next d
   k.take(55)
   k.runner = [RUNNER()]                             // gone, then back
   assert.deepEqual(k.take(66), ['runner-aaaaaaaaaaaa'])
+})
+
+// The runners' own red errors, from the board's read by the real program (board-window progress) on the saved state folder of
+// a paused lane with parked items (board-window/tests/progress/parked): the inbox files two runners could not apply (the tests
+// that failed since the last good suite are stuck rows too, but a failed test is a test result, not a runner's error)
+test("the runners' own errors from the board's read: what was not applied (the parked case)", () => {
+  program()
+  const w = caseWorld('parked')
+  try {
+    const got = withEnv(w.env, () => boardErrors(w.t))
+    const said = got.map((r) => [r.severity, r.source, r.message])
+    assert.deepEqual(said, [
+      ['error', 'Runner', 'inbox not applied: 2026-10-31-bad.item has no bold title'],
+      ['error', 'Bug runner', 'not queued: a bug that is already queued'],
+    ])
+    assert.ok(got.every((r) => r.id.startsWith('runner-') && r.lane === 'tools'))
+  } finally {
+    rmSync(w.root, { recursive: true })
+  }
+})
+
+test("the board's read missing: the runners' own errors are null, not none", () => {
+  const w = caseWorld('parked', { link: false })
+  try {
+    assert.equal(boardErrors(w.t), null)
+  } finally {
+    rmSync(w.root, { recursive: true })
+  }
 })

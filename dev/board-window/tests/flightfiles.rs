@@ -132,3 +132,39 @@ fn a_steps_time_in_the_session_file_keeps_a_quiet_build_from_looking_stuck() {
     let (none, step) = build(&mut w, None);
     assert_eq!((none.stuck, step.as_deref()), (true, Some("")));
 }
+
+#[test]
+fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs_again() {
+    let w = Lanes::new("livejob", LOOPS);
+    std::fs::create_dir_all(&w.test).unwrap();
+    let git = |args: &[&str]| common::git(&w.test, &common::ago(0), args);
+    git(&["init", "-q"]);
+    std::fs::write(w.test.join("a.txt"), "x").unwrap();
+    git(&["add", "a.txt"]);
+    git(&["commit", "-q", "-m", "The tested item"]);
+    let sha = git(&["rev-parse", "--short", "HEAD"]);
+    let root = format!("{}/", w.test.display());
+    let d = "-".repeat(70);
+    let log = format!(
+        "{d}\nFAIL: test_x (tests.test_app.Built)\n{d}\nTraceback (most recent call last):\n  File \"{root}tests/test_app.py\", line 12, in test_x\nAssertionError: 1 != 2\n\n{d}\nERROR: test_y (tests.test_app.Built)\n{d}\nTraceback (most recent call last):\n  File \"{root}tests/test_app.py\", line 20, in test_y\nKeyError: 'k'\n"
+    );
+    std::fs::create_dir_all(w.t.path().join("sessions")).unwrap();
+    std::fs::write(w.t.path().join("sessions").join(format!("suite-{sha}.log")), log).unwrap();
+    let job = Proc { pid: "400".into(), ppid: "1".into(), secs: 600, command: "bash /x/run-queue.sh tests".into() };
+    let under = |s: &Suite| Proc { ppid: "400".into(), ..s.1.clone() };
+    let full = Suite::start(&w.test, "/bin/bash tests/run.sh", 300);
+    let started = ["2026-10-30 09:00 tests v1.2.3: the full suite, the night's run, beside the builds"];
+    let lines = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let tools = w.t.path();
+    // its full run goes on: the tests it has failed so far
+    let got = board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&full)], &lines(&started)).unwrap();
+    assert_eq!(got, (2, None));
+    // an item's own suite is none of the job's
+    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), full.1.clone()], &lines(&started)).unwrap(), (0, None));
+    // its suite line said failed - rerunning: the failed tests run again
+    let rerun = Suite::start(&w.test, "/bin/bash tests/run.sh test_app.Built.test_x test_app.Built.test_y", 30);
+    let mut said = lines(&started);
+    said.push("2026-10-30 09:30   suite abc1234 (30 min): failed test_app.Built - rerunning 2 alone".into());
+    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&rerun)], &said).unwrap(), (0, Some(2)));
+    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job], &said).unwrap(), (0, None), "no suite runs: none");
+}

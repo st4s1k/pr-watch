@@ -1,0 +1,4 @@
+v1.105.8	21:58	The Log lists every day
+v1.105.9	07:30	Settings keeps its Uninstall at the foot
+v1.106.0	09:40	The logs are one sheet: Events, Activity and Errors
+v1.106.1	11:40	Settings: clear Check and Undo

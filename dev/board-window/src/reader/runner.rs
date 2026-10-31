@@ -183,13 +183,18 @@ pub struct Inputs<'a> {
 /// The five runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, String>)> {
+    read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())
+}
+
+/// The same with whether queue.log is there given (a check of a state may name another)
+pub fn read_when(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs, log_there: bool) -> Vec<(&'static str, Result<Runner, String>)> {
     let state = tools.join("state");
     let failed = |why: String| ROWS.iter().map(|r| (r.key, Err(why.clone()))).collect();
     let table = match with.table {
         Ok(t) => t,
         Err(why) => return failed(why.clone()),
     };
-    if !state.join("queue.log").is_file() {
+    if !log_there {
         return failed("state/queue.log is not there".into());
     }
     let trees = trees(table, with.panes);

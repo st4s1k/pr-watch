@@ -180,6 +180,37 @@ pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
     Some(Stopped { item, why, said, time: lines[at].get(11..16).unwrap_or("").to_string() })
 }
 
+/// An inbox file a runner could not put in the queue: the log line's time ("2026-10-31 09:15"), the runner ("" the feature
+/// runner, bugs, testfix or rust) and what it said
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct NotApplied {
+    pub time: String,
+    pub lane: String,
+    pub text: String,
+}
+
+static NOT_APPLIED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  ((not (queued|dropped)|inbox not applied): .+)$"));
+
+/// What either runner could not put from its inbox in the queue in the last day, oldest first. An apply that fails again says
+/// so at each look: only its first line counts, so it is told once
+pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
+    let since = now.as_second() - 24 * 3600;
+    let mut out: Vec<NotApplied> = vec![];
+    for l in log {
+        if !stamp_at(l).is_some_and(|at| at.as_second() > since) {
+            continue;
+        }
+        let Some(c) = NOT_APPLIED.captures(text(l)) else { continue };
+        let lane = c.get(1).map_or("", |m| m.as_str().trim().trim_matches(|ch| ch == '[' || ch == ']'));
+        let n = NotApplied { time: l.get(..16).unwrap_or("").to_string(), lane: lane.to_string(), text: c[2].to_string() };
+        let again = n.text.starts_with("inbox not applied") && out.iter().any(|o| o.text == n.text && o.lane == n.lane);
+        if !again {
+            out.push(n);
+        }
+    }
+    out
+}
+
 /// Whether a runner waits at the ship lock: its last line of its own says "waits for <whose step>, then <what it does>"
 /// (hold.ts says it once and nothing more until it has the lock). The watchdog's, the groom's and the sweep's lines are no
 /// runner's

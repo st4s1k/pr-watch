@@ -1,21 +1,21 @@
-// The board's read, kept up to date: `bash <tools>/run-queue.sh progress --peek --json --kept` on a thread (it takes
-// the usage that slow.rs leaves and runs neither git fetch nor usage). A watcher on the
-// folders the read comes from (state/, queue/, sessions/, inbox/) says "changed"; a change is read once it has been
-// quiet for a moment, and never twice within MIN_GAP (the item: at most every 2 s). Every 30 s it reads anyway, for the
-// clock's words. A read that fails is told as a failure; the board keeps the last good one.
+// The board's read, kept up to date: the window makes it itself, on a thread, from the files (reader/); no node and no command
+// (the read in Rust, part 15). It takes the usage that slow.rs leaves and runs neither git fetch nor usage call. A watcher on
+// the folders the read comes from (state/, queue/, sessions/, inbox/) says "changed"; a change is read once it has been
+// quiet for a moment, and never twice within MIN_GAP, nor within twice the time a read took (a changed file shows in 0.5 s).
+// Every 30 s it reads anyway, for the clock's words. A read that breaks is told as a failure; the board keeps the last good one.
 use eframe::egui::Context;
 use crate::reader::{overlay, Kept};
 use notify::{RecursiveMode, Watcher};
-use serde_json::Value;
+use serde_json::{json, Value};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
-use std::process::Command;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 /// Two reads are at least this far apart
-pub const MIN_GAP: Duration = Duration::from_secs(2);
+pub const MIN_GAP: Duration = Duration::from_millis(250);
 /// A burst of changes (a runner writes several files) is read once, after it has been quiet this long
-const QUIET: Duration = Duration::from_millis(150);
+const QUIET: Duration = Duration::from_millis(60);
 /// Read even when nothing changed, for the clock's words
 const EVERY: Duration = Duration::from_secs(30);
 /// The folders the read comes from, in the tools folder
@@ -32,32 +32,40 @@ pub struct Live {
     _watcher: Option<notify::RecommendedWatcher>,
 }
 
-/// A file the read itself writes (its caches, the window's own kept files ".board-…" and the temp files it moves into place):
-/// no change to read for
+/// A file whose change brings no read: the ones the read itself writes (its caches, the window's own kept files ".board-…" and
+/// the temp files it moves into place), and the ones a running session writes at every step (live.log, <answer>.live, the
+/// tests job's suite-<sha7>.log): a build or a suite would otherwise keep the window reading all the while; the 30 s read
+/// shows their news
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp") || matches!(name, "board-window.front" | "board-window.lock")
+    let own = name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp");
+    own || matches!(name, "board-window.front" | "board-window.lock" | "live.log") || name.ends_with(".live") || name.starts_with("suite-")
 }
 
-/// One read now
+/// One read now: the board's data made from the files, here
 pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
-    let out = Command::new("bash")
-        .arg(tools.join("run-queue.sh"))
-        .args(["progress", "--peek", "--json", "--kept"])
-        .current_dir(tools)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let why = String::from_utf8_lossy(&out.stderr);
-        return Err(crate::run::failure_line(&why));
-    }
-    let mut read: Value = serde_json::from_slice(&out.stdout).map_err(|e| format!("the read is not JSON: {e}"))?;
-    overlay(kept, tools, &mut read); // the fields files alone give, made here (reader/)
-    Ok(read)
+    guarded(|| {
+        let mut read = json!({});
+        overlay(kept, tools, &mut read);
+        read
+    })
+}
+
+/// A read that panics is a failed read, said as one, not a thread that stops and a window that never changes again
+pub fn guarded(read: impl FnOnce() -> Value) -> Reading {
+    catch_unwind(AssertUnwindSafe(read)).map_err(|e| {
+        let why = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_string())).unwrap_or_default();
+        format!("the read broke: {why}")
+    })
 }
 
 /// Starts reading: once now, then at each change and every 30 s. `ctx` is asked to draw again after each reading
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
+    start_with(tools, ctx, read)
+}
+
+/// The same with the read given: a test's counts its runs or fails on demand
+pub fn start_with(tools: &Path, ctx: Option<Context>, read: impl Fn(&Path, &mut Kept) -> Reading + Send + 'static) -> Live {
     let (wake, woken) = channel::<()>();
     let keep = wake.clone(); // the Live's own, so the reader goes on every 30 s even with no watcher
     let (send, rx) = channel::<Reading>();
@@ -76,6 +84,7 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
     let tools = tools.to_path_buf();
     std::thread::spawn(move || {
         let mut last: Option<Instant> = None;
+        let mut gap = MIN_GAP; // never less than twice what a read took: the window does not read all the time
         let mut shown: Option<Reading> = None;
         let mut kept = Kept::default();
         loop {
@@ -84,15 +93,17 @@ pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
                     Ok(()) => {
                         while woken.recv_timeout(QUIET).is_ok() {} // the burst ends
                         if let Some(at) = last {
-                            std::thread::sleep(MIN_GAP.saturating_sub(at.elapsed()));
+                            std::thread::sleep(gap.saturating_sub(at.elapsed()));
                         }
                     }
                     Err(RecvTimeoutError::Timeout) => {}
                     Err(RecvTimeoutError::Disconnected) => return,
                 }
             }
+            let began = Instant::now();
             let reading = read(&tools, &mut kept);
             last = Some(Instant::now());
+            gap = MIN_GAP.max(began.elapsed() * 2);
             if shown.as_ref() == Some(&reading) {
                 continue; // the same as the last: nothing to draw again
             }

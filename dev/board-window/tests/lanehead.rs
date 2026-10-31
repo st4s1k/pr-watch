@@ -19,6 +19,7 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         stages: stages.iter().map(stage).collect(),
         since: since.into(),
         by: None,
+        release_eta: String::new(),
     }
 }
 

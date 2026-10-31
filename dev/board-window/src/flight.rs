@@ -7,7 +7,7 @@ use crate::cards::{part, split, Head};
 use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
 use crate::icons::Icon;
-use crate::parts::{grid, pill, quiet, row};
+use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{list, num, runner_session, text, Lane};
 use crate::run::cmd;
 use crate::theme::{regular, semibold, Tone, BODY, GREEN, SMALL, TEXT, TEXT2, TEXT3};
@@ -24,7 +24,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
         true,
         Head::new(&key, "In flight"),
         |ui, b| {
-            // Watch and Session open the runner's session in a window of its own; with none running they say so
+            // Session opens the runner's session in a window of its own; with none running it says so
             let session = runner_session(&b.read, l.key)
                 .map(|(pid, label)| cmd(&["session-window", &pid, &label]));
             let open = |ui: &mut Ui, b: &mut Board, icon, words| {
@@ -33,7 +33,6 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane) {
                     b.failed.push(format!("{words} {owner}: no session runs now."));
                 }
             };
-            open(ui, b, Icon::Watch, "Watch");
             if !l.flight.is_null() {
                 open(ui, b, Icon::Session, "Session");
             }
@@ -174,14 +173,7 @@ fn item(ui: &mut Ui, key: &str, f: &Value, unit: f64, web: &str) {
             if !value.trim().is_empty() {
                 ui.label(RichText::new(value.trim()).color(TEXT2));
             }
-            ui.add(
-                Label::new(
-                    RichText::new(text(s, "detail"))
-                        .font(regular(SMALL))
-                        .color(TEXT3),
-                )
-                .truncate(),
-            );
+            cut(ui, text(s, "detail"), regular(SMALL), TEXT3);
         }
     });
 }

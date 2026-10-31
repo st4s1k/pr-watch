@@ -10,7 +10,8 @@ use crate::run::cmd;
 use crate::cards::split;
 use crate::parts::{figure, grid};
 use crate::read::{next_build, num, points, text};
-use crate::theme::{regular, Tone, SMALL, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT2, TEXT3};
+use crate::widths::width;
 use crate::week::when;
 use crate::weekchart::runs_out;
 use crate::Board;
@@ -157,11 +158,32 @@ fn figures(ui: &mut Ui, u: &Value, goes_on: &str) {
     if ui.available_width() < 700.0 {
         rows(ui, "figures", &all);
     } else {
-        ui.columns(2, |c| {
-            rows(&mut c[0], "figures left", &all[..2]);
-            rows(&mut c[1], "figures right", &all[2..]);
+        // the left column is as wide as its rows need when that is over half, so a time in a note is never cut
+        let (gap, total) = (ui.spacing().item_spacing.x, ui.available_width());
+        let left = need(ui, &all[..2]).max((total - gap) / 2.0).min(total - gap - 160.0);
+        let side = |ui: &mut Ui, width: f32, id: &str, part: &[Figure]| {
+            let layout = egui::Layout::top_down(egui::Align::Min);
+            ui.allocate_ui_with_layout(vec2(width, 0.0), layout, |ui| rows(ui, id, part));
+        };
+        ui.horizontal_top(|ui| {
+            side(ui, left, "figures left", &all[..2]);
+            side(ui, total - gap - left, "figures right", &all[2..]);
         });
     }
+}
+
+/// How wide a column of figure rows is drawn: the widest name, value with its pills and note, the grid's two gaps
+/// of 12 pt and its 4 pt margin, a pill's 12 pt pad and the gap before it
+fn need(ui: &Ui, rows: &[Figure]) -> f32 {
+    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
+    let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
+    let name = widest(&|f| width(ctx, f.0, regular(BODY)));
+    let value = widest(&|f| {
+        let pills = f.3.iter().map(|p| gap + 12.0 + width(ctx, &p.0, semibold(SMALL)));
+        width(ctx, &f.1, semibold(BODY)) + pills.sum::<f32>()
+    });
+    let note = widest(&|f| width(ctx, &f.4, regular(BODY)));
+    name + value + note + 2.0 * 12.0 + 4.0
 }
 
 /// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name

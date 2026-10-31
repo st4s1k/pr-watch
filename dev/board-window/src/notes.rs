@@ -5,13 +5,13 @@ use crate::cards::{section, Head};
 use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
 use crate::run::cmd;
-use crate::parts::fact;
+use crate::parts::{cut, fact};
 use crate::read::{count, list, text};
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
-use crate::theme::{Tone, TEXT};
+use crate::theme::{regular, Tone, BODY, TEXT};
 use crate::Board;
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{Align, Layout, Ui};
 use serde_json::Value;
 
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
@@ -99,7 +99,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                             b.dismissed.insert(words.clone());
                         }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            ui.add(Label::new(RichText::new(&words).color(TEXT)).truncate());
+                            cut(ui, &words, regular(BODY), TEXT);
                         });
                     });
                 });

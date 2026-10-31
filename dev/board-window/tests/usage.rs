@@ -203,3 +203,38 @@ fn builds_held_shows_beside_the_week_pill_only_while_the_gate_holds() {
         assert_eq!(shows(&h, "builds held"), held, "held {held}");
     }
 }
+
+/// The maintainer, 2026-10-31: the week row read "Resets Mon 07:…" with both pills beside its value. The time is whole
+/// at the narrowest window that keeps two columns, at a wider one, and at 1300 pt where the card sits beside Sessions
+#[test]
+fn the_week_row_keeps_its_reset_whole() {
+    let reset = "Resets Mon 07:00";
+    let two_columns = |h: &Harness<'static, Board>| {
+        let x = |name: &str| h.get_by_label(name).rect().min.x;
+        x("Runs out") > x("5-hour window") + 100.0
+    };
+    let mut r = saved();
+    r["usage"]["gate_held"] = serde_json::json!(true);
+    let mut h = drawn_from(Board::new(r), WIDE);
+    let mut narrow = None;
+    for window in (700..1000).step_by(4) {
+        h.set_size(egui::vec2(window as f32, 900.0));
+        settle(&mut h);
+        if two_columns(&h) {
+            narrow = Some(window as f32); // the narrowest window with two columns
+            break;
+        }
+    }
+    let narrow = narrow.expect("a window with two columns");
+    assert!(card(&h, "USAGE").frame.width() >= 700.0, "the card at {narrow}");
+    for window in [narrow, 940.0, 1300.0] {
+        h.set_size(egui::vec2(window, 900.0));
+        settle(&mut h);
+        assert!(two_columns(&h), "two columns at {window}: {} {} card {}", h.get_by_label("Runs out").rect().min.x, h.get_by_label("5-hour window").rect().min.x, card(&h, "USAGE").frame.width());
+        assert!(shows(&h, "builds held") && shows(&h, "ahead"), "both pills at {window}");
+        let label = h.get_by_label(reset).rect();
+        let font = board_window::theme::regular(board_window::theme::BODY);
+        let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE).size().x);
+        assert!(label.width() >= whole - 0.5, "{reset} is cut at {window}: {} of {whole}", label.width());
+    }
+}

@@ -6,7 +6,7 @@ use board_window::reader::waiting::{self, Docs, Waiting};
 use board_window::reader::when::said;
 use board_window::reader::{overlay, Kept};
 use board_window::{saved, Board};
-use common::{drawn_from, Tools, WIDE};
+use common::{drawn_from, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
 
@@ -86,4 +86,44 @@ fn when_says_a_time_as_pr_watch_does() {
     assert_eq!(said(at(10, 30), &now), "yesterday 14:41");
     assert_eq!(said(at(10, 28), &now), "Wed 14:41");
     assert_eq!(said(at(9, 26), &now), "26 Sept 14:41");
+}
+
+/// The painted texts that hold `words`: each with its words, how wide it is drawn and how wide it would be whole
+fn painted(h: &common::H, words: &str) -> Vec<(String, f32, f32)> {
+    let font = board_window::theme::regular(board_window::theme::BODY);
+    let (texts, _) = texts_and_dots(h);
+    let mut seen = vec![];
+    for t in texts.iter().filter(|t| t.words.contains(words)) {
+        let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(t.words.clone(), font.clone(), t.colour).size().x);
+        seen.push((t.words.clone(), t.rect.width(), whole));
+    }
+    seen
+}
+
+/// The time is the part that stays: "Queued, last 14:41" gives way in its words before it, a note with no time ends in …
+#[test]
+fn the_queued_time_is_never_cut() {
+    let t = Tools::new("queuedtime");
+    let now = jiff::Zoned::now();
+    t.file("state/docsweep.json", &json!({"at": now.strftime("%Y-%m-%dT%H:%M:%S").to_string(), "queued": ["a", "b"]}).to_string());
+    let hm = now.strftime("%H:%M").to_string();
+    for width in [560.0] {
+        let mut h = drawn(&t);
+        h.set_size(eframe::egui::vec2(width, 3000.0));
+        h.run_steps(4);
+        let time: Vec<_> = painted(&h, &hm).into_iter().filter(|(w, _, _)| w.ends_with(&hm)).collect();
+        assert!(!time.is_empty(), "no text ends in {hm} at {width}");
+        for (words, drawn, whole) in time {
+            assert!(drawn >= whole - 0.5, "{words:?} is cut at {width}: {drawn} of {whole}");
+        }
+    }
+    t.file("state/groom.json", "{ not json at all, and a long word after it to be cut somewhere in the middle of the line");
+    let mut h = drawn(&t);
+    h.set_size(eframe::egui::vec2(560.0, 3000.0));
+    h.run_steps(4);
+    let (texts, _) = texts_and_dots(&h);
+    let note = texts.iter().find(|t| t.words.starts_with("state/groom.json")).expect("the groom note");
+    let font = board_window::theme::regular(board_window::theme::BODY);
+    let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(note.words.clone(), font, note.colour).size().x);
+    assert!(note.rect.width() < whole, "a note with no time is cut as today");
 }

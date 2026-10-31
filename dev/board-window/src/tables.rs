@@ -218,6 +218,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 } else {
                     closed
                 };
+                crate::rowmenu::new_row(&ctx); // its own hover texts are counted from here
                 let mut took = None;
                 let gap = ctx.global_style().spacing.item_spacing.y;
                 body.row(high, |mut row| {

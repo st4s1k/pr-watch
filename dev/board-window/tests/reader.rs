@@ -173,16 +173,17 @@ fn a_file_is_read_again_only_when_it_changes() {
     let mut kept = Kept::default();
     let mut read = json!({});
     let home = w.path().join("home"); // not the real one: Claude Code may write its .claude.json any time
-    overlay_in(&mut kept, w.path(), &home, &mut read);
+    let claude = home.join(".claude");
+    overlay_in(&mut kept, w.path(), &home, &claude, &mut read);
     let first = kept.reads;
-    overlay_in(&mut kept, w.path(), &home, &mut read);
+    overlay_in(&mut kept, w.path(), &home, &claude, &mut read);
     assert_eq!(kept.reads, first, "nothing changed: nothing read");
     put(
         &w,
         "sessions.json",
         r#"{"bugs": {"workflows": false, "x": 1}}"#,
     );
-    overlay_in(&mut kept, w.path(), &home, &mut read);
+    overlay_in(&mut kept, w.path(), &home, &claude, &mut read);
     assert_eq!(kept.reads, first + 1);
     assert_eq!(read["settings"]["lanes"]["bugs"]["workflows"], false);
 }

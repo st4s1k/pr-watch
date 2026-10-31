@@ -49,7 +49,7 @@ test('a running session is found by its pid and says what it runs on', async () 
   const live = (ppid: string) => ({ pid: ppid + '1', ppid, secs: 60, command: `/opt/homebrew/bin/node --no-warnings ${TOOLS}/runner/ts/cli.mjs live ${ANSWER} build` })
   const table = [live('100'), { pid: '4242', ppid: '100', secs: 60, command: 'claude -p Do the task.' },
     live('200'), { pid: '1', ppid: '200', secs: 60, command: 'claude -p Another task.' }]           // no answer has its pid
-  const { own } = await sessions(io, filesOf(io), table, { bugs: new Set(), testfix: new Set(), tools: new Set(), rust: new Set() }, { store: {}, read: new Set() }, false)
+  const { own } = await sessions(io, filesOf(io), table, { bugs: new Set(), testfix: new Set(), tools: new Set(), rust: new Set() }, { store: {}, read: new Set() })
   expect(own.map((s) => [s.pid, s.how, s.steps])).toEqual([['4242', 'opus · max · workflows on', ['01:00 run    x', '01:01 edit   y']],
     ['1', '', []]])
 })

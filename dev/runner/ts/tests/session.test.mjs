@@ -479,6 +479,23 @@ test('Antigravity refused: the wait is written once, the task goes on at once as
   assert.equal(w.oks, 0)
 })
 
+test('each run writes where it runs: Antigravity with its model and effort; the Claude run after a refusal its out-till', async () => {
+  const written = []
+  const w = world({ source: 'antigravity', said: 'opus max off', runs: [{ answer: '', err: QUOTA, sid: 'conv-1\n' }, { answer: 'READY abc1234 build\n', sid: 's2\n' }] })
+  const put = w.write
+  w.write = (path, text) => { if (path.endsWith('.source')) written.push(JSON.parse(text)); put(path, text) }
+  await session(w, 'Do the task.', 'build')
+  assert.deepEqual(written, [{ source: 'antigravity', model: 'claude-opus-5-5', effort: 'high', out_till: 0 },   // max: agy has none above high
+    { source: 'claude', model: 'opus', effort: 'max', out_till: NOW_S + 2 * 3600 + 49 * 60 + 28 }])
+  const groom = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY groom\n' }] })
+  await session(groom, 'Do it.', 'groom')
+  assert.deepEqual(JSON.parse(groom.files.get(ANSWER.replace('build', 'groom') + '.source')),
+    { source: 'antigravity', model: 'gemini-3.8-flash', effort: 'medium', out_till: 0 })
+  const plain = world({ said: 'default default off' })                      // "default": Claude Code's own, the board reads it from live
+  await session(plain, 'Do it.', 'fix')
+  assert.deepEqual(JSON.parse(plain.files.get(ANSWER.replace('build', 'fix') + '.source')), { source: 'claude', model: '', effort: '', out_till: 0 })
+})
+
 test('Antigravity ending with no result and no refusal goes on as Claude at once, with no wait written', async () => {
   const w = world({ source: 'antigravity', runs: [{ answer: 'I did some work\n', sid: 'conv-1\n' }, { answer: 'READY abc1234 build\n' }] })
   const end = await session(w, 'Do the task.', 'build')

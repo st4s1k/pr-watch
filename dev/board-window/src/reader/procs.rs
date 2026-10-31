@@ -66,14 +66,19 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, String> {
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
-/// The processes a runner started: its tmux session's panes and all under them
-pub fn tree_of(table: &[Proc], session: &str) -> HashSet<String> {
+/// The processes a runner started: its tmux sessions' panes and all under them, for each of `sessions` in turn (one tmux
+/// call); a session that does not run has none
+pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
     let panes = Command::new("tmux")
-        .args(["list-panes", "-t", session, "-F", "#{pane_pid}"])
+        .args(["list-panes", "-a", "-F", "#{session_name} #{pane_pid}"])
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
         .unwrap_or_default();
-    under(table, panes.split_whitespace().map(String::from).collect())
+    let panes: Vec<(&str, &str)> = panes.lines().filter_map(|l| l.split_once(' ')).collect();
+    sessions
+        .iter()
+        .map(|name| under(table, panes.iter().filter(|(session, _)| session == name).map(|(_, pid)| pid.to_string()).collect()))
+        .collect()
 }
 
 /// `roots` and every process under them

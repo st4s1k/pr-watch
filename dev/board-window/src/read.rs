@@ -6,6 +6,7 @@ use crate::reader::items::Listed;
 use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
 use crate::reader::quota::Quota;
+use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
@@ -168,14 +169,26 @@ pub fn next_build(r: &Value) -> String {
     at("until").or_else(|| at("next_look")).unwrap_or("").to_string()
 }
 
-/// A runner's Claude session, its pid and label, when one runs: the one whose lane is the runner's (the features
-/// runner's has none)
-pub fn runner_session(r: &Value, lane: &str) -> Option<(String, String)> {
+/// The Sessions card as the reader made it (reader/sessions.rs): not made yet is an empty one, an odd one a red line
+pub fn sessions(r: &Value) -> Sessions {
+    match &r["sessions"] {
+        Value::Null => Sessions::default(),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Sessions { bad: vec![format!("Sessions: {e}")], ..Sessions::default() }),
+    }
+}
+
+/// The Log card's lines (reader/loglines.rs): an error when they were not made
+pub fn log(r: &Value) -> Result<Vec<String>, String> {
+    match &r["log"] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("log: {e}"))),
+    }
+}
+
+/// A runner's session, when one runs: the one whose lane is the runner's (the features runner's has none)
+pub fn runner_session(r: &Value, lane: &str) -> Option<RunnerSession> {
     let own = if lane == "queue" { "" } else { lane };
-    list(&r["sessions"]["runner"])
-        .iter()
-        .find(|s| text(s, "lane") == own)
-        .map(|s| (text(s, "pid").to_string(), text(s, "label").to_string()))
+    sessions(r).runner.into_iter().find(|s| s.lane == own)
 }
 
 /// A lane's folder in dev/queue (the features lane's is app, the tests lane's tests)

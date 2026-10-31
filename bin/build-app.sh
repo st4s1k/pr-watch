@@ -178,6 +178,11 @@ rm -f "$OUT/prw-$VERSION" "$OUT/prw-$VERSION.sha256"             # bin/prw as si
 install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$VERSION"
 (cd "$OUT" && shasum -a 256 "prw-$VERSION") > "$OUT/prw-$VERSION.sha256"
 say "prw: $OUT/prw-$VERSION"
+ZIP="$OUT/PR-Watch-$VERSION.zip"                                  # the archive the app's updater takes
+rm -f "$ZIP" "$ZIP.sha256"
+ditto -c -k --keepParent "$OUT/$NAME.app" "$ZIP"
+(cd "$OUT" && shasum -a 256 "$(basename "$ZIP")") > "$ZIP.sha256"
+say "zip: $ZIP"
 [ $DMG = 1 ] || exit 0
 
 # 6. The DMG: the app and a link to Applications; signed, notarized and stapled when the keys are there

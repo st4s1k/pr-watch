@@ -1771,8 +1771,10 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-tickets",
+ "prw-updates",
  "rusqlite",
  "serde_json",
+ "sha2",
  "testkit",
  "vt100",
  "winresource",
@@ -2074,6 +2076,7 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-tickets",
+ "prw-updates",
  "prw-usage",
  "qrcode",
  "serde_json",
@@ -2117,6 +2120,20 @@ dependencies = [
  "prw-usage",
  "rusqlite",
  "serde_json",
+]
+
+[[package]]
+name = "prw-updates"
+version = "0.1.0"
+dependencies = [
+ "prw-core",
+ "prw-errors",
+ "prw-install",
+ "prw-loop",
+ "prw-sessions",
+ "serde_json",
+ "sha2",
+ "zip",
 ]
 
 [[package]]

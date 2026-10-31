@@ -1,7 +1,8 @@
 //! The fake gh: answers from the world file `FAKE_GH_WORLD` names, `{"answers": [{"args": [...], "stdout": "...",
 //! "stderr": "...", "code": 0}]}`: the first answer whose args are the start of the call's wins. An answer may add
 //! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
-//! it hangs, as a device login says its code) and `"sleep_ms": n` (it hangs first).
+//! it hangs, as a device login says its code), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
+//! `release download -p name -D folder` copies the file at `path` into the folder as `name`).
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -41,6 +42,18 @@ fn main() -> ExitCode {
     };
     if let Some(early) = answer["early"].as_str() {
         eprintln!("{early}");
+    }
+    if let Some(files) = answer["files"].as_object() {
+        let after = |flag: &str| {
+            args.iter()
+                .position(|arg| arg == flag)
+                .and_then(|at| args.get(at + 1))
+        };
+        if let (Some(name), Some(folder)) = (after("-p"), after("-D")) {
+            if let Some(from) = files.get(name).and_then(Value::as_str) {
+                let _ = std::fs::copy(from, std::path::Path::new(folder).join(name));
+            }
+        }
     }
     if let Some(ms) = answer["sleep_ms"].as_u64() {
         std::thread::sleep(std::time::Duration::from_millis(ms));

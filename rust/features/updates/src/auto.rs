@@ -1,0 +1,168 @@
+//! The automatic update (`auto_update`): tried by `tick` between two checks once a look found a new release. The same
+//! safe path as the Update button (apply.rs), once per release and never while a job uses what it changes; one
+//! notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
+//! later, with no notification.
+use std::path::Path;
+
+use prw_core::{clock, log, notify, settings};
+use prw_errors::Report;
+use serde_json::{json, Value};
+
+use crate::here::Here;
+use crate::hold::{self, How};
+use crate::time::{self, Window};
+use crate::{apply, look, notes, saved};
+
+/// The first bullet of the newest release's changelog section, without its Added/Changed/Fixed tag.
+fn first_change() -> String {
+    let text = Here::find()
+        .map(|here| here.changelog())
+        .unwrap_or_default();
+    let sections = notes::sections(&text);
+    let Some(newest) = sections.iter().find(|one| one["version"].is_string()) else {
+        return String::new();
+    };
+    let lines = newest["lines"].as_array().into_iter().flatten().chain(
+        newest["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|part| part["lines"].as_array().into_iter().flatten()),
+    );
+    let first = lines.filter_map(Value::as_str).next();
+    let line = first.map_or(newest["title"].as_str().unwrap_or_default(), |line| {
+        line.trim_start()
+            .trim_start_matches(['-', '*'])
+            .trim_start()
+    });
+    let tagless = line
+        .strip_prefix("**")
+        .and_then(|rest| rest.split_once("**"))
+        .map_or(line, |(_, after)| after);
+    tagless.trim().replace('`', "")
+}
+
+fn answer(action: &str, message: impl Into<String>) -> Value {
+    json!({"action": action, "message": message.into()})
+}
+
+/// One automatic update attempt: `{action: none | deferred | busy | updated | refused, message}`.
+pub fn auto(state_dir: &Path) -> Value {
+    let cfg = look::cfg(state_dir);
+    if !cfg.auto {
+        return answer("none", "auto_update is off");
+    }
+    let info = match Here::find()
+        .and_then(|here| look::local_state(state_dir, &here, here.git().ok().as_ref(), &cfg, None))
+    {
+        Ok(info) => info,
+        Err(why) => return answer("none", why.chars().take(200).collect::<String>()),
+    };
+    if !info["error"].is_null() || info["behind"].as_u64().unwrap_or(0) == 0 {
+        return answer("none", info["error"].as_str().unwrap_or("up to date"));
+    }
+    let release = info["newVersion"].as_str().unwrap_or_default().to_string();
+    let kept = saved::read(state_dir);
+    let retry_at = (kept["autoRetry"]["release"] == json!(release))
+        .then(|| kept["autoRetry"]["at"].as_str().and_then(clock::parse))
+        .flatten();
+    match time::window(kept["autoTried"] == json!(release), retry_at, clock::now()) {
+        Window::Spent => return answer("none", format!("already tried {release}")),
+        Window::Waits(left) => {
+            return answer(
+                "deferred",
+                format!("{release} is tried again in {} min", left / 60 + 1),
+            )
+        }
+        Window::Open => {}
+    }
+    let result = apply::apply(state_dir, "auto-update", How::Wait);
+    if result["busy"] == true || result["waits"] == true {
+        return answer(
+            if result["busy"] == true {
+                "busy"
+            } else {
+                "deferred"
+            },
+            result["message"].as_str().unwrap_or_default(),
+        );
+    }
+    let reason = result["message"]
+        .as_str()
+        .unwrap_or("refused")
+        .replace("not updated: ", "");
+    let (text, done) = if result["ok"] == true && result["updated"] == true {
+        let now = result["to"].as_str().unwrap_or(&release).to_string();
+        (
+            format!("PR Watch updated to {now}: {}", first_change())
+                .chars()
+                .take(220)
+                .collect::<String>(),
+            true,
+        )
+    } else if result["ok"] == true {
+        return answer("none", reason);
+    } else if result["retry"] == true {
+        hold::wait_auto(state_dir, &release, &reason, time::RETRY, None);
+        saved::remember(
+            state_dir,
+            json!({"autoRetry": {"release": release, "at": clock::stamp(clock::now())}}),
+        );
+        return answer(
+            "deferred",
+            format!(
+                "Update not installed yet: {reason}; trying again in {} min",
+                time::RETRY / 60
+            ),
+        );
+    } else {
+        log::action(&format!("auto-update refused: {reason}"));
+        let mut report = Report::new(
+            "updates",
+            "warning",
+            &format!("Automatic update not installed: {reason}"),
+        );
+        report.fix_hint = Some("Open Update on the dashboard: it says what to fix first.".into());
+        prw_errors::report(state_dir, &report);
+        (
+            format!("Update not installed: {reason}")
+                .chars()
+                .take(220)
+                .collect::<String>(),
+            false,
+        )
+    };
+    saved::remember(
+        state_dir,
+        json!({"autoTried": release, "notified": release, "autoWait": null,
+            "autoResult": {"ok": done, "message": text, "at": clock::stamp(clock::now())}}),
+    );
+    if !time::after_hours(settings::working_hours(state_dir), clock::now()) {
+        let title = settings::setting(state_dir, "title");
+        notify::send(
+            title
+                .as_str()
+                .filter(|t| !t.is_empty())
+                .unwrap_or("PR Watch"),
+            &text,
+            "",
+        );
+    }
+    answer(if done { "updated" } else { "refused" }, text)
+}
+
+/// The turn of the loop `prw serve` keeps: the full look when it is due, then the automatic update between checks.
+/// `PRW_UPDATE_TICK=off` takes no turn (the tests' sandbox: a look must not reach the network on its own).
+pub fn tick(state_dir: &Path) {
+    if prw_loop::is_off(state_dir) || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
+        return;
+    }
+    let (cfg, kept, now) = (look::cfg(state_dir), saved::read(state_dir), clock::now());
+    let checked = kept["checkedAt"].as_str().and_then(clock::parse);
+    if time::due(cfg.interval, checked, !kept["error"].is_null(), now) {
+        look::check(state_dir, false);
+    }
+    if cfg.auto && !prw_loop::check_running(state_dir, now) {
+        auto(state_dir);
+    }
+}

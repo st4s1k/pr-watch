@@ -31,8 +31,13 @@ fn done_fact(l: &Lane) -> Fact {
     }
 }
 
-pub fn lane_head(l: &Lane) -> Head<'static> {
-    let (words, tone, busy) = state(l);
+/// `r`: the read, for a pause of yours, which goes before any step (the maintainer, 2026-10-31: "paused shows building")
+pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
+    let (words, tone, busy) = match crate::rowstate::paused_by_you(r, l.key) {
+        Some(Ok(since)) if since.is_empty() => ("Paused by you".into(), Tone::Warn, false),
+        Some(Ok(since)) => (format!("Paused by you · {since}"), Tone::Warn, false),
+        _ => state(l),
+    };
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
         .facts(vec![

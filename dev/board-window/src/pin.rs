@@ -87,7 +87,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
     };
     let y = view.top().min(l.max.y - TITLE_HIGH);
     bar(ui, view, y, TITLE_HIGH, SURFACE);
-    row(ui, b, Level::Section, lane_head(&lane), l, y);
+    row(ui, b, Level::Section, lane_head(&lane, &b.read), l, y);
     let mut under = y + TITLE_HIGH;
     let prefix = format!("{} ", lane.title);
     let part = seen.parts.iter().filter(|(k, ..)| k.starts_with(&prefix)).find_map(|(key, title, facts)| {

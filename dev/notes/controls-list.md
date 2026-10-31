@@ -1,0 +1,242 @@
+# Controls list
+Every control of today's page, card by card: what it sends, the Rust item that built it, the test that covers it. Read from dashboard/ against prw serve on 2026-10-31 (part 1 of the switch item).
+The page reads /api/status, /api/stream and its parts from prw; Missing is what the page needs and prw does not give: the switch item builds it, one line at a time, and does not ship while it holds a line. `rust/prw/tests/controls.rs` reads this file: every address and action word of dashboard/ has a backticked request here, each line names a test file, and `prw serve` answers every backticked request under Cards.
+
+## Cards
+### header
+- Check now (button) · `POST /api/action run` · rust-check-loop · test: check_loop
+- Retry on the grey cover (button), the same as Check now · `POST /api/action run` · rust-check-loop · test: check_loop
+- Status chip, opens the check's steps (button) · reads status.watcher.steps, no request · rust-check-loop · test: check_loop
+- Interval picker: manual, 1m, 5m, 1h, also the after-hours one (menu) · `POST /api/action interval` · rust-settings · test: settings
+- Working hours in the picker: from, to, on or off (menu) · `POST /api/action hours` · rust-switch · test: controls
+- Power: Shut down and Power on (button) · `POST /api/action shutdown` `POST /api/action power-on` · rust-check-loop · test: check_loop
+- Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings
+- Settings gear (button) · opens /settings · rust-install · test: settings_page
+- Theme and motion menu (menu) · `POST /api/ui` · rust-serve · test: serve
+- Version button, opens What's new (button) · `GET /api/whatsnew` · rust-install · test: updates
+- Update available, Install (button) · `POST /api/update` · rust-install · test: updates
+- Check for updates (link) · `POST /api/update/check` · rust-install · test: updates
+- What's new, Don't show this after updates (switch) · `POST /api/action whats-new` · rust-settings · test: settings
+- page only: Coffee, Needs you, the repo tabs, the side column grip, the tour.
+
+### Notices
+- Pause note, OK (button) · `POST /api/action pause-note-seen` · rust-switch · test: controls
+- Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls
+- Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls
+- Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page
+- Banner, Undo last save (button) · same as Undo in Replaced · rust-settings · test: settings
+
+### PRs of others (All and the repo tabs)
+- Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post
+- Review now and Go first (button) · `POST /api/action review-now` · rust-reviews · test: reviews_queue
+- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue
+- End session of a finished review (button) · `POST /api/action review-close` · rust-reviews · test: controls
+- Open terminal and Reopen terminal (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
+- Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page
+- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls
+- What it did, the run picker (link) · `GET /api/runs` · rust-sessions · test: session_page
+- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve
+- page only: Copy as prompt, the folds, the sort.
+
+### My PRs
+- Review now and Go first (button) · `POST /api/action review-mine` · rust-reviews · test: reviews_private
+- Stop a private review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue
+- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue
+- Mark a finding: fixed, not relevant, left as is, pick (menu) · `POST /api/action mark-finding` · rust-reviews · test: reviews_private
+- Send to my session and Send all (button) · `POST /api/action thread-send` · rust-pr-actions · test: pr_fix
+- Switch session, Stop telling, Start telling (menu) · `POST /api/action thread-tell` · rust-pr-actions · test: pr_fix
+- Auto-fix of one PR (switch) · `POST /api/action thread-autofix` · rust-pr-actions · test: pr_fix
+- Auto-push of one PR (switch) · `POST /api/action thread-autopush` · rust-switch · test: controls
+- Rebase now and Rebase all behind (button) · `POST /api/action rebase-now` · rust-pr-actions · test: pr_rebase
+- Solve a conflict (button) · `POST /api/action conflict-solve` · rust-switch · test: controls
+- Re-run on a failing check's pill (button) · `POST /api/action check-rerun` · rust-pr-actions · test: controls
+- Wait for someone, Set (button) · `POST /api/waits/set` · rust-pr-actions · test: controls
+- Clear a wait and Clear the after-wait (button) · `POST /api/waits/clear` `POST /api/waits/after/clear` · rust-pr-actions · test: pr_merge
+- From reviewers, mark a comment (menu) · `POST /api/teamcomments/mark` · rust-pr-actions · test: pr_fix
+- From reviewers, Post the answer (button) · `POST /api/teamcomments/post` · rust-pr-actions · test: act_post_reply
+- Auto-rebase in the band's title (switch) · `POST /api/action auto-rebase-on` `POST /api/action auto-rebase-off` · rust-settings · test: settings
+- Flow: Private review (switch) · `POST /api/action mine-review-on` `POST /api/action mine-review-off` · rust-settings · test: reviews_private
+- Flow: Auto-fix (switch) · `POST /api/action auto-fix-on` `POST /api/action auto-fix-off` · rust-settings · test: settings
+- Flow: Auto-push (switch) · `POST /api/action auto-push-on` `POST /api/action auto-push-off` · rust-settings · test: settings
+- Flow: Auto-merge (switch) · `POST /api/action auto-merge-on` `POST /api/action auto-merge-off` · rust-settings · test: settings
+- Stop a ticket's session on its PR card (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work
+- The tickets of the PRs, their cards (read) · `GET /api/tickets/groups` · rust-tickets · test: tickets_jira
+- Open terminal of the fix, review or ticket session (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
+- Stages, the map (link) · `GET /api/map` `GET /api/map/diagram` · rust-serve · test: serve
+- What it did, the run picker (link) · `GET /api/runs` · rust-sessions · test: session_page
+- page only: Copy as prompt, the folds, the fold of Ready.
+
+### Merged (PRs and My PRs)
+- Remove one merged PR, the cross (button) · `POST /api/merged/remove` · rust-pr-actions · test: pr_merge
+- Delete branch (button) · `POST /api/merged/branch` · rust-pr-actions · test: pr_merge
+- Clear all (button) · `POST /api/merged/clear` · rust-pr-actions · test: pr_merge
+- Delete N merged branches (button) · `POST /api/merged/branches` · rust-pr-actions · test: pr_merge
+
+### My tickets
+- Open the tab and Read again (link) · `POST /api/tickets/read` `GET /api/tickets` · rust-tickets · test: tickets_last_list
+- Start (button) · `POST /api/tickets/start` · rust-tickets · test: tickets_work
+- Resume (button) · `POST /api/tickets/resume` · rust-tickets · test: tickets_work
+- Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work
+- Stop (button) · `POST /api/tickets/stop` · rust-tickets · test: tickets_work
+- Fully automatic on one ticket (switch) · `POST /api/tickets/auto` · rust-tickets · test: tickets_auto
+- Send your answer to a ticket's question (button) · `POST /api/tickets/answer` · rust-tickets · test: tickets_work
+- Pick one choice of a question (button) · `POST /api/tickets/choose` · rust-tickets · test: tickets_choose
+- Questions for others, Send (button) · `POST /api/tickets/question` · rust-tickets · test: tickets_others
+- Decide in the side column (button) · `POST /api/tickets/decision` · rust-tickets · test: tickets_others
+- Move and Not now, a Jira move asked of you (button) · `POST /api/tickets/jiramove` · rust-tickets · test: tickets_jira
+- Plan by itself (switch) · `POST /api/action ticket-plan-on` `POST /api/action ticket-plan-off` · rust-settings · test: settings
+- Build by itself (switch) · `POST /api/action ticket-build-on` `POST /api/action ticket-build-off` · rust-settings · test: settings
+- Fully automatic, all tickets (switch) · `POST /api/action ticket-full-on` `POST /api/action ticket-full-off` · rust-settings · test: settings
+- A ticket is needed: Open a ticket and Chat about it (button) · `POST /api/newticket/needed/open` · rust-chat · test: newticket
+- A ticket is needed: Not needed (button) · `POST /api/newticket/needed/dismiss` · rust-chat · test: newticket
+- The asks for a ticket (read) · `GET /api/newticket/needed` · rust-chat · test: newticket
+- Comments in the side column (read) · `GET /api/tickets/comments` · rust-tickets · test: controls
+- Draft under a question, the fold and Copy (read) · `GET /api/tickets/draft` · rust-tickets · test: tickets_instructions
+- Stages of a ticket (link) · `GET /api/map` · rust-serve · test: serve
+- Open terminal of your session on a ticket (button) · `POST /api/terminal/open` · rust-sessions · test: session_page
+- page only: the sprint folds, the sort, Copy.
+
+### Chats (side column)
+- Chat, read the thread (read) · `GET /api/chat` · rust-chat · test: chats
+- Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats
+- Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats
+- Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats
+- Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket
+- Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket
+- Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls
+- Chat, End chat session (button) · `POST /api/chat/close` · rust-chat · test: controls
+- Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats
+- New ticket, the draft (read) · `GET /api/newticket/draft` · rust-chat · test: newticket
+- New ticket, Create it and Create anyway (button) · `POST /api/newticket/create` · rust-chat · test: newticket
+- New ticket, Update (button) · `POST /api/newticket/update` · rust-chat · test: newticket
+- New ticket, take a link off (button) · `POST /api/newticket/unlink` · rust-chat · test: controls
+
+### Review queue
+- Pause a running review (button) · `POST /api/action review-pause` · rust-reviews · test: reviews_queue
+- Resume a paused review (button) · `POST /api/action review-resume` · rust-reviews · test: reviews_queue
+- Stop a review (button) · `POST /api/action review-stop` · rust-reviews · test: reviews_queue
+- Move up, Move down, drag (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue
+- Reset to automatic order (button) · `POST /api/action queue-order` · rust-reviews · test: reviews_queue
+- Workers minus and plus, and the question before a raise (button) · `POST /api/action at-once` · rust-reviews · test: reviews_queue
+- Every worker is busy: how? (button) · `POST /api/action review-busy` · rust-reviews · test: reviews_queue
+- Held pass, Open in my session (button) · POST /api/usage/mine, not served yet: see Missing · rust-reviews · test: controls
+- page only: Copy as prompt of a held pass, the fold of Next.
+
+### Repos
+- Automatic review, all repos (switch) · `POST /api/action auto-review-on` `POST /api/action auto-review-off` · rust-settings · test: settings
+- Automatic review of one repo (switch) · `POST /api/action repo-auto-review-on` `POST /api/action repo-auto-review-off` · rust-settings · test: settings
+- page only: the repo rows.
+
+### Recent
+- page only: the timeline rows and the pager.
+
+### Activity
+- Kind and Repo filters, the pager (menu) · `GET /api/activity` · rust-check-loop · test: errors_health
+
+### Errors
+- Errors button, opens the sheet (link) · `GET /api/errors` · rust-check-loop · test: errors_health
+- Acknowledge one, Acknowledge all (button) · `POST /api/errors/acknowledge` · rust-check-loop · test: errors_health
+- Logs folder (button) · `POST /api/action reveal-logs` · rust-check-loop · test: controls
+- Support bundle (button) · `POST /api/action support-bundle` · rust-check-loop · test: errors_health
+- page only: Copy details, the severity and source filters.
+
+### Health
+- Check again (button) · `GET /api/health` · rust-check-loop · test: errors_health
+
+### Logs
+- Events and Errors tabs, Show older (read) · `GET /api/logs` · rust-check-loop · test: errors_health
+- Show file (button) · `POST /api/action reveal-log` · rust-check-loop · test: errors_health
+
+### Sessions
+- Sessions button, the sheet and its pager (link) · `GET /api/sessions` · rust-sessions · test: session_page
+- End it on a red row (button) · `POST /api/action end-rogue` · rust-sessions · test: session_page
+- Open terminal, Stop, End session and Export on a row: the same buttons as on a card (button) · `POST /api/terminal/open` `POST /api/terminal/export` · rust-sessions · test: session_page
+
+### Usage
+- Usage numbers and chart (read) · `GET /api/usage` · rust-settings · test: usage
+
+### Terminal
+- Typing in the terminal (input) · `POST /api/terminal/input` · rust-sessions · test: session_page
+- Resizing the terminal (read) · `POST /api/terminal/resize` · rust-sessions · test: session_page
+- Close (button) · `POST /api/terminal/close` · rust-sessions · test: session_page
+- Export (button) · `POST /api/terminal/export` · rust-sessions · test: session_page
+- End session (button) · `POST /api/action review-close` · rust-reviews · test: controls
+
+### Menu-bar panel
+- Quit, Open the dashboard, Settings, Sessions, Logs, Errors (button) · the app and links, no request except the words of the cards above · rust-serve · test: serve
+- Notifications and Auto-rebase rows (switch) · same words as the header and My PRs · rust-settings · test: settings
+
+### Page, reads and reports
+- The state of every card (read) · `GET /api/status` · rust-serve · test: serve
+- Live changes (read) · `GET /api/stream` · rust-serve · test: serve
+- A part loaded when first shown (read) · `GET /api/later` · rust-serve · test: serve
+- A page error reported (read) · `POST /api/page-error` · rust-check-loop · test: errors_health
+
+## Replaced
+### The old Settings dialog (index.html), now /settings
+- Search settings (input), now Find on /settings · opens /settings · rust-install · test: settings_page
+- Section list (link), now the section links on /settings · opens /settings · rust-install · test: settings_page
+- Theme tiles (button), now General then Theme · `POST /api/ui` · rust-serve · test: serve
+- Every field and Save (button), now Save of each section · `GET /api/config` `POST /api/config` · rust-settings · test: settings
+- Check (button), now Check of each section · `POST /api/config` · rust-settings · test: settings
+- Discard (button), now a section shows what is saved until Save · no request · rust-install · test: settings_page
+- Undo last save (button), now Undo of each section · `GET /api/config/undo` `POST /api/config/rollback` · rust-settings · test: settings
+- Take the tour (link), now Take the tour on /settings · opens the page's tour · rust-install · test: settings_page
+- Re-run setup (link), now Re-run setup on /settings, opens /setup · opens /setup · rust-install · test: settings_page
+- Uninstall (button), now Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
+- Rule lines, Add rule, the effective grid (input), now Repos and rules then Effective settings · `POST /api/rules/check` · rust-settings · test: controls
+- Add them for me (button), now Permission rules then Add them for me · `POST /api/setup/rules` · rust-settings · test: settings
+- Open on your phone (switch) and its link, now Phone then Open on your phone · `GET /api/phone` `POST /api/phone` · rust-serve · test: serve
+- Team presets, Use (button), now Team presets then Use · `GET /api/presets` `POST /api/presets/preview` · rust-settings · test: settings
+- Team presets, New, Edit, Duplicate, Delete, Save (button), no control on /settings · `POST /api/presets/save` `POST /api/presets/delete` · rust-settings · test: settings
+- Team presets, Restore built-in (button), no control on /settings · `POST /api/presets/restore` · rust-settings · test: controls
+- Reference repos, the list and Fetch now (button), no control on /settings · `GET /api/refs` `POST /api/refs/fetch` · rust-settings · test: settings
+- Your instructions, Add, Edit, Remove (button), now Claude Code then Your instructions · `GET /api/tickets/instructions` `POST /api/tickets/instructions/add` `POST /api/tickets/instructions/edit` `POST /api/tickets/instructions/remove` · rust-tickets · test: tickets_instructions
+- Start in my session (menu), now Tickets then Start in my session · `POST /api/tickets/instructions/mine` · rust-tickets · test: tickets_instructions
+- Jira moves, the lists and Read again (menu), now Tickets then Jira moves as text boxes · `GET /api/tickets/jiramoves` `POST /api/tickets/jiramoves/read` · rust-tickets · test: tickets_jira
+- Usage rows and chart (read), no readout on /settings · `GET /api/usage` · rust-settings · test: usage
+- Add a repo, with suggestions (input), now Repos and GitHub access on /settings · /api/setup/repos is not served; /settings reads GitHub itself · rust-install · test: settings_page
+- How a skill works and Show file (button), now Claude Code then How it works · /api/setup/skill and /api/setup/reveal-skill are not served; now POST /settings/claude/how and /settings/claude/reveal · rust-install · test: settings_page
+- The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page
+- Jira site, email, token and Test (input), now Jira then Test and Save · /api/setup/jira is not served; now POST /settings/jira/test and /settings/jira/login · rust-install · test: settings_page
+
+### The old setup screen (setup.html), now /setup
+- The checks and Check again (button), now the checks of /setup · /api/setup/state is not served; now GET /setup/before · rust-install · test: first_run
+- Fix, Log in, Add scopes (button), now Fix and Log in on /setup · /api/setup/fix and /api/setup/login are not served; now POST /setup/fix and POST /setup/login · rust-install · test: first_run
+- Import its settings (button), no control on /setup · /api/setup/import is not served; prw install --switch copies the old state once · rust-install · test: first_run
+- The repo list, search and Add by name (input), now the repo picker of /setup · /api/setup/repos and /api/setup/readable are not served; now GET /setup/repos, GET /setup/search and POST /setup/add · rust-install · test: first_run
+- Your team, Use it and Undo (button), now Your team on /setup · `GET /api/presets` `POST /api/presets/preview` · rust-settings · test: settings
+- The options: name, limits, hours, skills, sessions, Jira (input), now Settings after the first run · /api/setup/jira and /api/setup/skill are not served; now /settings · rust-install · test: settings_page
+- Install and Save and reinstall (button), now Start watching on /setup · /api/setup/install and /api/setup/progress are not served; now POST /setup/start · rust-install · test: first_run
+- Back, Next, the stepper, Cancel (button), now Back on /setup · no request; now POST /setup/back · rust-install · test: first_run
+- Uninstall PR Watch (button), the same as Uninstall on /settings · `POST /api/setup/uninstall` · rust-install · test: install
+
+## Missing
+- My PRs › the Push step's line (fixes staged, what waits): fixPush.line {ids, others, needs, text} · prw sends fixPush {on, holding, says} · rust-pr-actions
+- Controls whose line says `test: controls` are tested only by the check that prw serve answers them; their behaviour has no test of its own: review-close, waits/set, tickets/comments, chat/stop, chat/close, newticket/unlink, rules/check, presets/restore, reveal-logs · rust-pr-actions, rust-reviews, rust-tickets, rust-chat, rust-settings, rust-check-loop
+- header › Check now, interval picker, Power, Notifications, status chip: the page draws them from status.watcher (interval, checking, off, afterHours, notify, steps, pauseNote); without it Power does nothing and Check now throws · prw sends no watcher in /api/status · rust-check-loop
+- header › every press (Check now, Power, interval, any switch): the page puts the answer's status in place of its whole state · prw answers with the watcher's small status (power, mode, running), which breaks the page after the press · rust-check-loop
+- header › Auto review switch and working hours: status.autoReview (enabled, hours, maxLines, maxPerDay, today) · prw sends none · rust-settings
+- PRs, My PRs › Review now, Go first, workers minus and plus: drawn only when status.background.active is set (also atOnce, atOnceMost, runs) · prw sends no background: Review now is hidden on PRs and disabled on My PRs, workers show 1 with no limit · rust-reviews
+- Review queue › Resume and Stop of a paused pass: background phase reviewing with a paused time · prw sends phase paused, so the row leaves the queue · rust-reviews
+- Review queue › Reset to automatic order, Go first, the Queued label: queued.placed, asked, front · prw sends why, place, at, held only; Reset never shows and Review now stays pressable after a press · rust-reviews
+- PRs › Approve, Approve again: drawn when pr.turn is ready (or approvalDropped is set) · prw sends turn me, author or done only · rust-reviews
+- My PRs › Auto-rebase and Private review switches: status.autoRebase.on and status.mineReview.on · prw sends no autoRebase (always off) and reads config key mine_review while the switch writes auto_review.mine.on (always on) · rust-serve
+- My PRs › Switch session, Stop and Start telling (thread-tell): pr.thread.tell (name, session, state) and pr.thread.owners · prw sends tell null and owners [] · rust-pr-actions
+- PRs, My PRs › Reopen terminal, Export, End session of a finished review: pr.past (at, open, session, why) and pr.live · prw sends null and [] · rust-sessions
+- PRs, My PRs › What it did, the run picker: runs [{at, head, outcome, tone, findings, kind}] and run?at= with steps and did · prw sends session rows without them and ignores at · rust-sessions
+- Sessions › the whole sheet (rows, Open terminal, Stop, End session, Export, End it): {rows, page, pages, live, rogue}, a can per row, and End it sends pid or tmux · prw sends {sessions: [...]} and reads id · rust-sessions
+- Repos › Automatic review of one repo: repos[].autoReview · prw sends none, so every repo shows on · rust-serve
+- header › Errors and Sessions badges, What's new after an update, theme set on another page: status.errors, status.sessions, status.whatsNewSeen, status.ui · prw sends none · rust-serve
+- Review queue › Copy as prompt and Open in my session (`POST /api/usage/mine`) of a held pass: queued.usageWait {limit, until, prompt}, and a session of yours opened on the PR · prw sends held and holds, the page reads usageWait and planUntil, so the hold's words and both buttons are not drawn · rust-reviews
+- Replaced › Team presets editor, Reference repos Fetch now, Import its settings: no control on /settings or /setup · the presets and refs addresses are served, setup/import is not; no screen calls them · rust-install
+- Replaced › Usage numbers and chart, Jira status lists with Read again: /settings Usage has only switches and limits, Jira moves are text boxes · prw serves GET /api/usage and GET /api/tickets/jiramoves, no screen reads them · rust-install
+
+## Built
+Built by the switch item:
+- conflict-solve: Solve on a conflict's row (My PRs)
+- hours: the working hours in the interval picker (header)
+- pause-note-seen: OK and Back to on the pause note (header)
+- take-watcher: Run it from here on the banner (header)
+- thread-autopush: a PR's own Auto-push switch (My PRs)
+- check-rerun: Re-run on a failing check's row (My PRs, PRs), with ci.failing as rows {name, required, url, at, run}

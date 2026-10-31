@@ -1,4 +1,4 @@
-//! The fix session's presses on the page: a card's Send, Auto-fix switch and Tell (`POST /api/action`), and a
+//! The fix session's presses on the page: a card's Send, Auto-fix and Auto-push switches and Tell (`POST /api/action`), and a
 //! teammate's comment Mark and Post. They answer `{"ok", "message"}`; 409 when the press did not do it.
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -37,6 +37,7 @@ pub fn answers(word: &str) -> Option<fn(&mut Ctx, &std::path::Path, &Value) -> S
     match word {
         "thread-send" => Some(press::send),
         "thread-autofix" => Some(press::switch),
+        "thread-autopush" => Some(press::push_switch),
         "thread-tell" => Some(press::tell_row),
         _ => None,
     }

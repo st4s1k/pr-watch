@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 
 use crate::app::App;
-use crate::{fixpress, logacts, rebasepress, reviewpress, sessions, settingspress};
+use crate::{fixpress, logacts, mergepress, rebasepress, reviewpress, sessions, settingspress};
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -39,6 +39,9 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
         "reveal-logs" => logacts::reveal_logs(&app),
         "support-bundle" => logacts::support_bundle(&app),
         "rebase-now" => rebasepress::run(&app, &request),
+        "conflict-solve" => rebasepress::solve(&app, &request),
+        "check-rerun" => mergepress::rerun(&app, &request),
+        word @ ("take-watcher" | "pause-note-seen") => retired(word),
         "end-rogue" => sessions::end_rogue(&app, &request).await,
         word => match (fixpress::answers(word), reviewpress::answers(word)) {
             (Some(press), _) => fixpress::run(&app, press, &request),
@@ -49,6 +52,17 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
             },
         },
     }
+}
+
+/// Two words of the page that belonged to the LaunchAgent's watcher, which prw serve replaces: no other copy of the
+/// watcher runs, and no pause from before waits to be seen. The page's part for them goes with its next edit.
+fn retired(word: &str) -> Response {
+    let said = if word == "take-watcher" {
+        "the check loop runs in this prw: nothing to move"
+    } else {
+        "no pause from before to see"
+    };
+    Json(json!({"ok": true, "message": said})).into_response()
 }
 
 async fn steps(State(app): State<App>) -> Json<Value> {

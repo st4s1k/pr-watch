@@ -8,8 +8,28 @@ use serde::{Deserialize, Serialize};
 pub struct Checks {
     /// Required checks that failed.
     pub failing: u32,
+    /// The same, one row each: what the card lists and the Re-run on it presses.
+    pub rows: Vec<FailedCheck>,
     /// Required checks that have not finished.
     pub pending: u32,
+}
+
+/// A required check that failed: its name, GitHub's page for it and when it ended.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct FailedCheck {
+    pub name: String,
+    pub url: String,
+    pub at: String,
+}
+
+impl FailedCheck {
+    /// The GitHub Actions run behind the check, when its page is one (`.../actions/runs/<id>/job/<id>`).
+    pub fn run(&self) -> Option<&str> {
+        let (_, rest) = self.url.split_once("/actions/runs/")?;
+        let id = rest.split('/').next()?;
+        (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())).then_some(id)
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

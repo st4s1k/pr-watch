@@ -1,5 +1,5 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
-use prw_pr::picture::{Checks, Picture, Review, Thread};
+use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Thread};
 use serde_json::Value;
 
 use crate::ticket;
@@ -142,6 +142,20 @@ fn checks(node: &Value) -> Checks {
             || ["FAILURE", "ERROR"].contains(&state)
         {
             checks.failing += 1;
+            // a check run and a status context name the same things differently
+            let either = |run: &str, status: &str| {
+                [run, status]
+                    .iter()
+                    .map(|key| text(context, &[key]))
+                    .find(|found| !found.is_empty())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            checks.rows.push(FailedCheck {
+                name: either("name", "context"),
+                url: either("detailsUrl", "targetUrl"),
+                at: either("completedAt", "createdAt"),
+            });
         } else if (!status.is_empty() && status != "COMPLETED")
             || ["PENDING", "EXPECTED"].contains(&state)
         {

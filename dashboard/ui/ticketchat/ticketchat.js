@@ -8,10 +8,10 @@
 // buttons show is read from GET /api/ticketchat, at most every 30 s. Loads with My tickets (pages.py).
 const ticketChat = (() => {
   const {html, render, useState} = htmPreact;
-  const WHERE = "/api/ticketchat", SPEC = "Ticket", AGAIN = 30e3, OFF = "No session runs for this ticket";
+  const WHERE = "/api/ticketchat", SPEC = "Ticket", AGAIN = 30e3, OFF = "No session runs for this ticket", MOVING = "Its session starts in the new repo";
   let known = {}, readAt = 0, readFor = "", reading = false;   // the lines read, when, for which keys
 
-  const off = chat => chat && chat.state !== "started" ? OFF : "";
+  const off = chat => chat && chat.state !== "started" ? (chat.hold === "moving" ? MOVING : OFF) : "";
 
   // name: the ticket's key; info: GET /api/ticketchat's entry of it ({id, on, line, waits, unread}, {} for none); chatProps: the chat's, for a test or the gallery; onClose: the pane's ×
   function Pane({name, info = {}, chatProps = {}, onClose = null, quote = null, onUnquote = () => {}, call = (path, body) => api.post(path, body)}) {

@@ -44,6 +44,7 @@ SAID = {"step": lambda key, words: f"{key}: step {words}",
 QUESTION = "question"                                  # a question for others: its flags, then a file of its parts
 FLAGS = ("--for", "--blocks", "--file")                # each needed; "--pr" too from a PR's fix session
 PR = re.compile(r"([\w.-]+)#(\d+)")
+MOVED = "Moved to {repo}: its session starts there."   # the chat's line after a move that worked
 REPO = "repo"                                          # the move to the repo your user named
 CLAIMED = 3                                            # the exit of a ticket your user claimed: the session stops
 STOP = ("Stop: your user claimed {key} ({by}). Run nothing more for it: leave your branch, your folder and the plan as "
@@ -84,7 +85,9 @@ def run(state_dir, args, at, acts=None, show=ticketchatmirror.show):
             tickets.decided(state_dir, key, words[0], words[1], at)
             return 0, SAID[command](key, words[0])
         if command == REPO:
-            return 0, tickets.move_repo(prwatch.HOST, state_dir, acts or ticket_acts(), key, words)
+            said = tickets.move_repo(prwatch.HOST, state_dir, acts or ticket_acts(), key, words)
+            show(state_dir, key, "status", MOVED.format(repo=words), who="app")
+            return 0, said
         if (command, words) == ("step", tickets.PUSH):
             tickets.before_push(prwatch.HOST, state_dir, key)
         getattr(tickets, command)(state_dir, key, words, at)

@@ -197,6 +197,26 @@ class Ticket(unittest.TestCase):
                             {"CLAUDE_CODE_SESSION_ID": "s-ticket"}, "2026-10-21T14:51:00Z", show=self.show)
         self.assertEqual(len(self.thread(found["id"], "ticket-needed")), 1, "asked again: shown once")
 
+    def test_a_move_says_moved_once_and_never_that_no_session_runs(self):
+        self.open()
+        tickets.step(self.state, KEY, "plan", T0)
+        launched = []
+        acts = mock.Mock(launch=lambda config, story: launched.append(story))
+        self.assertEqual(ticketctl.run(self.state, ["repo", KEY, "web"], T0, acts, show=self.show)[0], 2, "web is not watched")
+        [found] = [one for one in chat.chats(self.state) if one["spec"] == api.NAME]
+        self.assertEqual(self.thread(found["id"]), [], "a refused move shows nothing")
+        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
+            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}, {"repo": "acme/web"}]}, out)
+        self.assertEqual(ticketctl.run(self.state, ["repo", KEY, "api"], T0, acts, show=self.show)[0], 2, "the same repo")
+        self.assertEqual(self.thread(found["id"]), [])
+        self.assertEqual(ticketctl.run(self.state, ["repo", KEY, "web"], T0, acts, show=self.show)[0], 0)
+        self.assertEqual(launched, [KEY])
+        self.assertEqual(tickets.start_record(self.state, KEY)["state"], "starting")
+        chat.refresh(self.kit.config(), found, self.kit.clock())                # the page reads the chat meanwhile
+        self.show(self.state, KEY, "status", "again", who="app")
+        self.assertEqual([(one["who"], one["text"]) for one in self.thread(found["id"])],
+                         [("app", "Moved to web: its session starts there."), ("app", "again")])
+
     def test_a_chat_that_cannot_show_does_not_fail_the_command(self):
         with mock.patch.object(chat, "open_chat", side_effect=RuntimeError("boom")):
             self.assertEqual(self.ctl("step", KEY, "plan"), (0, "ABC-8: step plan"))

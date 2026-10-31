@@ -19,7 +19,6 @@ and unwait (bin/waitmark.py). The card's telling line and its presses: bin/tellc
 """
 import json
 import os
-import shlex
 import sys
 from datetime import timedelta
 
@@ -30,6 +29,7 @@ from myprs.api import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from core import files, messenger, paneinput  # noqa: E402
+from checksession.api import checktell  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -40,7 +40,6 @@ SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "tell.json"                                     # in the state folder
 DELIVERY = 120                                         # s for a sent message to reach its session's log
 TOOK = ("sent", "delivered", "held", "prompt", reviews.UNKNOWN)   # told: its hook's line is not needed
-CTL = os.path.join(HERE, "pr-watch-ctl.sh")            # the reply command: pr-watch-ctl.sh reply …
 UNNAMED = "an unnamed session"                         # a session Claude Code's list gives no name
 FAILED = "Tell again on its My PRs card sends the open findings once more; Copy as prompt gives them as text."
 HEAD = "pr-watch, {repo} #{pr} ({branch})"
@@ -155,9 +154,7 @@ def head(repo_name, number, branch):
     return HEAD.format(repo=repo_name, pr=int(number), branch=branch or "its branch")
 
 
-def ctl(word, repo_name, number):
-    """A pr-watch-ctl.sh command about one PR as a session runs it: `<pr-watch-ctl.sh> <word> <repo> <pr>`."""
-    return f"{shlex.quote(CTL)} {word} {repo_name} {int(number)}"
+ctl = checktell.ctl                                    # a pr-watch-ctl.sh command about one PR as a session runs it
 
 
 def command(repo_name, number):

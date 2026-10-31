@@ -321,10 +321,10 @@ case "$1" in
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   fixes-staged) shift; "$PY" -B "$HERE/pushfixes.py" "$@" ;;
-  conflicts-solved) shift; "$PY" -B "$HERE/conflictsession/solved.py" solved "$@" ;;
-  conflicts-call) shift; "$PY" -B "$HERE/conflictsession/solved.py" call "$@" ;;
-  check-staged) shift; "$PY" -B "$HERE/checksession/staged.py" staged "$@" ;;
-  check-call) shift; "$PY" -B "$HERE/checksession/staged.py" call "$@" ;;
+  conflicts-solved) shift; "$PY" -B "$HERE/devhands.py" conflict solved "$@" ;;
+  conflicts-call) shift; "$PY" -B "$HERE/devhands.py" conflict call "$@" ;;
+  check-staged) shift; "$PY" -B "$HERE/devhands.py" check staged "$@" ;;
+  check-call) shift; "$PY" -B "$HERE/devhands.py" check call "$@" ;;
   net-failed)  shift; "$PY" -B "$HERE/fixpush/netfail.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;

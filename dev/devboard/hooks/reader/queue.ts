@@ -8,8 +8,6 @@ import { iso, when } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
 import { inboxTitle, stillAsked } from './asks.ts'
-import { vipTitles, withVips } from './vip.ts'
-import { specsFound, withSpec } from './spec.ts'
 import type { Files } from './paths.ts'
 import { inboxItem, sameTitle } from './items.ts'
 import { folderFiles, folderItems, folderText, LANES, type Lane } from './queuefolder.ts'
@@ -24,13 +22,13 @@ async function laneList(io: Io, f: Files, lane: Lane, building: string | null) {
     const text = own?.text ?? (await folderText(io, f, building, [lane])) ?? ''   // its file may be in done/<lane>/ already
     const tag = own?.item ?? inboxItem(text)
     const now = { title: plain(building), size: tag?.size ?? '', kind: tag?.kind ?? '' }
-    all = [{ ...(own?.id ? { id: own.id } : {}), item: now, text, ...(own?.md ? { md: own.md } : {}) }, ...all.filter((x) => !sameTitle(x.item.title, building))]
+    all = [{ ...(own?.id ? { id: own.id } : {}), item: now, text }, ...all.filter((x) => !sameTitle(x.item.title, building))]
   }
   const list: QueueItem[] = []
   for (const [n, x] of all.entries()) {
-    list.push(withSpec(io.tools, x.text, { ...x.item, n: n + 1, building: !!building && n === 0, ...(x.md ? { md: x.md } : {}), ...(x.waits ? { waits: x.waits } : {}), ...(x.after ? { after: x.after } : {}), ...(x.id ? { id: x.id } : {}) }))
+    list.push({ ...x.item, n: n + 1, building: !!building && n === 0, ...(x.after ? { after: x.after } : {}), ...(x.id ? { id: x.id } : {}) })
   }
-  return { list: withVips(await specsFound(io, list), await vipTitles(io, f, lane)), titles: all.map((x) => x.item.title) }
+  return { list, titles: all.map((x) => x.item.title) }
 }
 
 // The groom: when it looked, how many items it dropped, and what it asks the maintainer about; null before

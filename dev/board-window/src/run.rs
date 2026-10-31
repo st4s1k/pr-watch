@@ -1,7 +1,6 @@
 // What a press runs: `bash <tools>/run-queue.sh <args>` (PRW_BY=board, so queue.log says a press from the board), on a
 // thread of its own so the window never waits. The window never writes a file itself (the item, 2026-10-29). A press
 // that fails comes back as a line in Notifications. Tests use the Recorder in place of the shell.
-use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -84,8 +83,6 @@ impl Runner for Shell {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Then {
     Nothing,
-    /// The answer is a suite log (`progress --suite`), shown under the tests card
-    Suite,
     /// The window's own restart: an OK answer closes it
     Restart,
 }
@@ -111,23 +108,6 @@ pub fn failure_line(why: &str) -> String {
     } else {
         last.to_string()
     }
-}
-
-/// The suite log's lines (the failed ones first, then the log) from `progress --suite`'s JSON; the reason when the log is
-/// missing
-pub fn suite_lines(answer: &str) -> Vec<String> {
-    let Ok(v) = serde_json::from_str::<Value>(answer) else {
-        return vec!["The suite log could not be read.".into()];
-    };
-    if let Some(missing) = v["missing"].as_str() {
-        return vec![missing.into()];
-    }
-    let lines = |k: &str| -> Vec<String> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
-            .unwrap_or_default()
-    };
-    [lines("failed"), lines("log")].concat()
 }
 
 /// A stand-in for tests: records every call, answers with what it was told, or fails with the reason it was given

@@ -18,7 +18,6 @@ import { minutesOf, price } from './expected.ts'
 import { flight } from './flight.ts'
 import { gaveUp, unstuck } from './hang.ts'
 import { originLock } from './originlock.ts'
-import { ownCosts } from './owncost.ts'
 import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
 import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX } from './lanes.ts'
@@ -209,9 +208,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     }
     data.stuck = stuck(data)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
-    const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
-    data.shares = own.shares
-    ownCosts(data, own.answered, built)                    // each In flight card's build alone
+    data.shares = (await shares(io, f)).shares              // each runner's use of the week, by its own sessions
     await save()
   }
   if (!opts.peek) await io.write(f.at('.progress-seen'), isoMinutes(io.now))

@@ -35,13 +35,9 @@ export type NextBuild = {
   expected?: number | null
 }
 
-// `units`: what its build session cost so far on its own, M units (reader/owncost.ts); `usual`: what a build like it
-// costs on its own (reader/expected.ts)
 export type Flight = {
   item: string
   commit?: string
-  units?: number | null
-  usual?: number | null
   release_eta?: string
   pushed?: string               // the hash it went to main as (a replay over main gives a new one): its chip's link
   size?: string
@@ -156,10 +152,6 @@ export type TestsJob = {
   sonar?: string                // the SonarQube scan after the last run, "3 new queued, 412 maintainability"
 }
 
-// The tests job's suite log of a release (reader/suitelog.ts), for its own pane: what failed first (each failed test or
-// check, its first error lines), then the whole log, its first `cut` lines left out; `missing` says why there is none
-export type SuiteLog = { tag: string; path: string; failed: { name: string; lines: string[] }[]; log: string[]; cut: number; missing: string }
-
 export type RunnerSession = {
   label: string
   pid: string
@@ -212,11 +204,9 @@ export type ErrorRow = {
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number; came_back: number }
 
 // The tools' own queue (dev/queue/tools/) and the item in flight there (state/tools-flight.json, which whoever builds writes
-// with run-queue.sh tools-flight): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
-// min"; held at Merge or Live, "00:14"), `branch` what it is built on, `by` who builds it (runner: the tools runner;
-// hand); `built`: set while it is paused, the minutes built so far
-// `failed`: its check failed and a fix session is on it (what failed, when "23:05", minutes since)
-export type ToolsFlight = Flight & { built?: number; failed?: { what: string; time: string; min: number }; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
+// with run-queue.sh tools-flight): its item, the stage it is at (build, check, merge, live) and its builder's note. The
+// window makes the four stages itself (board-window/src/reader/tools.rs)
+export type ToolsFlight = { item: string; stage: string; note: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null

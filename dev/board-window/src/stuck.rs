@@ -48,7 +48,7 @@ pub fn width(ui: &Ui, stuck: usize, unread: usize) -> f32 {
 /// The parts, drawn inside the header's right-to-left layout: what is stuck, and left of it what could not be read
 pub fn show(ui: &mut Ui, b: &Board) {
     stuck_part(ui, b);
-    let lines = unread(&b.read);
+    let lines = b.unread();
     if !lines.is_empty() {
         ui.label(RichText::new(unread_words(lines.len())).color(RED)).on_hover_text(lines.join("\n"));
     }

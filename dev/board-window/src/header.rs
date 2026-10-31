@@ -37,7 +37,7 @@ pub fn fit(room: f32, fixed: f32, parts: [f32; 4]) -> [bool; 4] {
 pub fn header(ui: &mut Ui, b: &mut Board) {
     let ctx = ui.ctx().clone();
     let now = text(&b.read, "now").to_string();
-    let (n, unread) = (stuck::sentences(&b.read).len(), stuck::unread(&b.read).len());
+    let (n, unread) = (stuck::sentences(&b.read).len(), b.unread().len());
     let fixed = width(&ctx, "pr-watch dev", semibold(TITLE))
         + width(&ctx, "Read failed", regular(BODY)) // the widest of Live, Reading and Read failed
         + 8.0 // the dot

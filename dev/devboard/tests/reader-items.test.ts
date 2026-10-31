@@ -9,7 +9,6 @@ import { inboxItem } from '../hooks/reader/items.ts'
 import { partsIn } from '../hooks/reader/parts.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
-import { specOf } from '../hooks/reader/spec.ts'
 import { tools } from '../hooks/reader/tools.ts'
 import { RUNNING } from './fixtures.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
@@ -67,9 +66,7 @@ test('a title holding "- **" after a space is read whole', () => {
   expect(inboxTitle(`**${name}.** *(S · bug)* x\n`)).toBe(name)
 })
 
-test("a wrapped item's own text is found by its title: its spec link and its parts", () => {
-  const text = '**A big item whose title runs onto\n   its next line.** *(L · feature)* Built in 3 parts.'
-    + ' Spec: specs/big.md\n'
-  expect(specOf(TOOLS, text, 'A big item whose title runs onto its next line')).toBe(TOOLS + '/specs/big.md')
+test("a wrapped item's own text is found by its title: its parts", () => {
+  const text = '**A big item whose title runs onto\n   its next line.** *(L · feature)* Built in 3 parts.\n'
   expect(partsIn(text, 'A big item whose title runs onto its next line')?.total).toBe(3)
 })

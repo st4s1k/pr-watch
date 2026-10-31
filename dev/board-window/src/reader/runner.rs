@@ -6,10 +6,13 @@
 use super::building::{self, Building};
 use super::holds::{Holds, PAUSE_ROWS};
 use super::lanes::{self, GatePause, Stopped};
+use super::flight::By;
 use super::procs::{self, Proc};
 use super::runners::{planned, releasing};
 use super::sessions::Sessions;
 use super::shipping::{self, Ship};
+use super::stages::StageName;
+use super::tools;
 use super::Kept;
 use jiff::Timestamp;
 use regex::Regex;
@@ -67,6 +70,11 @@ const ROWS: [Row; 5] = [
     Row { key: "rust", tmux: "pr-watch-rust", alive: r"run-queue\.sh loop", idle: Some(".rust-idle"), empty: "no Rust items queued" },
 ];
 
+/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, rust)
+pub fn trees(table: &[Proc], panes: &[(String, String)]) -> Vec<HashSet<String>> {
+    procs::trees_in(table, panes, &ROWS.map(|r| r.tmux))
+}
+
 /// What a read of the five runners needs: the tables and files it looks in
 struct World<'a> {
     state: &'a Path,
@@ -90,11 +98,11 @@ fn alive(w: &World, i: usize) -> bool {
     w.table.iter().any(|p| found.is_match(&p.command) && mine(&p.pid))
 }
 
-/// The tools runner builds while its record says a build, check or merge by the runner itself
+/// The tools runner builds while its record says a build, check or merge by the runner itself (a record it cannot read says
+/// nothing: its lane shows why)
 fn tools_builds(kept: &mut Kept, state: &Path) -> bool {
-    let Some(r) = kept.json(&state.join("tools-flight.json")) else { return false };
-    let by = r["by"].as_str().filter(|s| !s.is_empty()).unwrap_or("runner");
-    r["item"].as_str().is_some_and(|s| !s.is_empty()) && by == "runner" && matches!(r["stage"].as_str(), Some("build" | "check" | "merge"))
+    let Ok(Some(r)) = tools::record(kept, state) else { return false };
+    r.by == By::Runner && matches!(r.stage, StageName::Build | StageName::Check | StageName::Merge)
 }
 
 /// Why the tools runner ended: its stop, else a word of its own (its lines after its last "started:")
@@ -156,7 +164,7 @@ fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, String
     let others: HashSet<String> = [1, 2, 3, 4].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
     let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
     let run = procs::ship_run(w.table, &w.trees[i]);
-    shipping::read(w.repo, lines, rel.as_ref().map(|r| r.version.as_str()), run.as_ref(), ROWS[i].key != "testfix", w.now)
+    shipping::read(w.repo, lines, rel.as_ref(), run.as_ref(), ROWS[i].key != "testfix", w.now)
 }
 
 /// What the five runners are read from, besides their own lines
@@ -184,7 +192,7 @@ pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)]
     if !state.join("queue.log").is_file() {
         return failed("state/queue.log is not there".into());
     }
-    let trees = procs::trees_in(table, with.panes, &ROWS.map(|r| r.tmux));
+    let trees = trees(table, with.panes);
     let repo = tools.join("..");
     let w = World { state: &state, repo: &repo, table, trees, sessions: with.sessions, held: with.held, now: with.now };
     ROWS.iter()

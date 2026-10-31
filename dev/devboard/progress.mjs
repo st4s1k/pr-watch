@@ -1,8 +1,8 @@
 // /progress outside the board: the same read (hooks/reader/), by node, for what is no Claude Code session (the
 // progress skill through run-queue.sh progress, a check by hand):
-//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]
-// Prints /progress's lines, or with --json what the board window draws (the window makes the chart's numbers, Sessions and
-// the Log itself), or with --suite TAG the tests job's log of that release as JSON.
+//   node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--tests-job PATH] [--log PATH] [--gate PATH]
+// Prints /progress's lines, or with --json what the board window draws (the window makes the chart's numbers, Sessions, the
+// Log, the In flight cards, the Tools lane, the tests job and a release's suite log itself).
 // --kept (the window's read): no git fetch and no usage call, it takes the usage lines the window keeps. Remembers the time of this look in
 // state/.progress-seen; --peek leaves it as it was. --tests-job, --log and --gate read other files.
 import { spawnSync } from 'node:child_process'
@@ -12,16 +12,15 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { memo } from './hooks/reader/io.ts'
 import { read } from './hooks/reader/progress.ts'
-import { suiteLog } from './hooks/reader/suitelog.ts'
 import { text } from './hooks/reader/words.ts'
 
 const args = process.argv.slice(2)
 const arg = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 const FLAGS = ['--peek', '--json', '--kept', '--all']
-const VALUED = ['--since', '--suite', '--tests-job', '--log', '--gate']
+const VALUED = ['--since', '--tests-job', '--log', '--gate']
 const unknown = args.filter((a, i) => a.startsWith('-') ? !FLAGS.includes(a) && !VALUED.includes(a) : !VALUED.includes(args[i - 1]))
 if (unknown.length) {                                // --help, a typo: say how, read nothing
-  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--suite TAG] [--tests-job PATH] [--log PATH] [--gate PATH]')
+  console.error('usage: node progress.mjs [--since ISO|--all] [--peek] [--json] [--kept] [--tests-job PATH] [--log PATH] [--gate PATH]')
   process.exit(2)
 }
 const tools = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -73,10 +72,6 @@ const io = memo({
   env: async (name) => process.env[name] || '',
 })
 
-if (arg('--suite')) {                                // the tests job's log of one release, for the window's Log
-  console.log(JSON.stringify(await suiteLog(io, arg('--suite'))))
-  process.exit(0)
-}
 const given = { log: arg('--log'), testsJob: arg('--tests-job'), gate: arg('--gate') }
 const { data, from } = await read(io, { json: args.includes('--json'), series: args.includes('--json'), peek: args.includes('--peek'), kept: args.includes('--kept'), since: arg('--since'),
   all: args.includes('--all'), given })

@@ -3,6 +3,7 @@
 // on a cut line or on a chart point shows it whole; a click folds a card and sorts a table; the hovered queue row shows
 // Park and VIP. Every control is egui's own, one look per kind: no text glyph stands in for one.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
+use board_window::reader::testsjob::JobState;
 use board_window::{drawn, Board, Drawn};
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Rect};
@@ -458,14 +459,10 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
 #[test]
 fn a_vip_row_offers_un_vip() {
     // the maintainer, 2026-10-29: "VIP item has a VIP button?"; the terminal board's VIP row says un-VIP (2026-10-27)
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let vip = read["tools"]["queue"]["next"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|x| x["vip"] == true)
-        .expect("a VIP item in the read's Tools queue");
-    let title: String = vip["title"].as_str().unwrap().chars().take(30).collect();
+    let read = board_window::saved();
+    let queue = common::queue_of(&read, "tools");
+    let vip = queue.rows.iter().find(|x| x.vip).expect("a VIP item in the read's Tools queue");
+    let title: String = vip.title.chars().take(30).collect();
     let mut h = board(WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
@@ -692,7 +689,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
             common::runner(r, k, |x| x.running = false);
         }
     })));
-    states.push(("the tests job off", with(&|r| r["tests_job"]["state"] = json!("off"))));
+    states.push(("the tests job off", with(&|r| common::tests_job(r, |j| j.state = JobState::Off))));
     states.push(("later items in every lane", with(&|r| {
         let one = json!({"rows": [{"title": "A later item", "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]});
         r["later"] = json!({"queue": one, "bugs": one, "testfix": one, "tools": one, "rust": one});

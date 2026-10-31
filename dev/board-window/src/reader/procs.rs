@@ -171,3 +171,26 @@ pub fn ship_run(table: &[Proc], pids: &HashSet<String>) -> Option<(String, u64, 
     }
     None
 }
+
+/// The suites an item runs itself: `tests/run.sh` processes that are not under the tests job and work in `dir` (the test
+/// checkout; a build session's own runs in the work folder are not it). One `lsof` for all of them, only when some run; a
+/// process that has gone by then is left out. Twin of suites() in devboard/hooks/reader/building.ts
+pub fn suites_in(table: &[Proc], dir: &std::path::Path) -> Result<Vec<Proc>, String> {
+    let mine: Vec<&Proc> = table.iter().filter(|p| p.command.contains("/bin/bash tests/run.sh") && !under_job(&p.pid, table)).collect();
+    let real = dir.canonicalize();
+    let Some(real) = real.ok().filter(|_| !mine.is_empty()) else { return Ok(vec![]) }; // none run, or no test checkout
+    let pids = mine.iter().map(|p| p.pid.as_str()).collect::<Vec<_>>().join(",");
+    let out = Command::new("lsof").args(["-a", "-d", "cwd", "-Fpn", "-p", &pids]).output().map_err(|e| format!("lsof: {e}"))?;
+    let (mut here, mut pid) = (HashSet::new(), "");
+    let said = String::from_utf8_lossy(&out.stdout).into_owned();
+    for line in said.lines() {
+        match (line.strip_prefix('p'), line.strip_prefix('n')) {
+            (Some(p), _) => pid = p,
+            (_, Some(path)) if std::path::Path::new(path).canonicalize().is_ok_and(|c| c == real) => {
+                here.insert(pid.to_string());
+            }
+            _ => {}
+        }
+    }
+    Ok(mine.into_iter().filter(|p| here.contains(&p.pid)).cloned().collect())
+}

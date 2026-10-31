@@ -3,10 +3,12 @@
 use crate::cards::Head;
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
-use crate::read::{gate_wait, text, Lane};
+use crate::read::{gate_wait, Lane};
+use crate::reader::flight::{Flight, InFlight};
 use crate::reader::runner::State;
+use crate::reader::shipping::StageState;
+use crate::reader::stages::StageName;
 use crate::theme::Tone;
-use serde_json::Value;
 
 /// A lane's icon, from the board's own set (Lucide). No colour per lane: colour is for state. The features lane is the
 /// app's, so a window
@@ -29,7 +31,7 @@ fn done_fact(l: &Lane) -> Fact {
     }
 }
 
-pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
+pub fn lane_head(l: &Lane) -> Head<'static> {
     let (words, tone, busy) = state(l);
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
@@ -50,36 +52,40 @@ pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
         .tree(true)
 }
 
-/// The step the lane is on, from its flight's first running stage: "Building · since 04:04", "Checking · cargo",
-/// "Pushing", "Releasing v1.270.0"; none when no stage runs
-pub fn step(flight: &Value) -> Option<String> {
-    let stage = flight["stages"].as_array()?.iter().find(|s| text(s, "state") == "running")?;
-    let on = text(stage, "step");
-    Some(match text(stage, "name") {
-        "Build" => match text(flight, "since").split(" · ").next().unwrap_or("") {
-            "" => "Building".into(),
-            since => format!("Building · since {since}"),
-        },
-        "Check" if on.is_empty() => "Checking".into(),
-        "Check" => format!("Checking · {on}"),
-        "Push" => "Pushing".into(),
-        "Merge" => "Merging".into(),
-        "Release" if on.is_empty() => "Releasing".into(),
-        "Release" => format!("Releasing {on}"),
-        "Live" => "Going live".into(),
-        other => other.to_string(),
+/// The step the lane is on, from its flight's first running or held stage: "Building · since 04:04", "Checking · cargo",
+/// "Pushing", "Releasing v1.270.0", "Merging", "Going live"; none when no stage runs
+pub fn step(flight: &Flight) -> Option<String> {
+    let stage = flight.stages.iter().find(|s| matches!(s.state, StageState::Running | StageState::Held))?;
+    Some(match (stage.name, stage.step.as_str(), flight.since.as_str()) {
+        (StageName::Build, _, "") => "Building".into(),
+        (StageName::Build, _, since) => format!("Building · since {since}"),
+        (StageName::Check, "", _) => "Checking".into(),
+        (StageName::Check, on, _) => format!("Checking · {on}"),
+        (StageName::Push, ..) => "Pushing".into(),
+        (StageName::Merge, ..) => "Merging".into(),
+        (StageName::Release, "", _) => "Releasing".into(),
+        (StageName::Release, on, _) => format!("Releasing {on}"),
+        (StageName::Live, ..) => "Going live".into(),
     })
+}
+
+/// The item in flight, when the lane has one
+fn item(l: &Lane) -> Option<&Flight> {
+    match &l.flight {
+        Ok(InFlight::Item(f)) => Some(f),
+        _ => None,
+    }
 }
 
 /// The header's state: the step it is on, what it waits for, or idle; and whether it builds
 fn state(l: &Lane) -> (String, Tone, bool) {
-    if let Some(words) = step(l.flight) {
+    if let Some(words) = item(l).and_then(step) {
         return (words, Tone::Good, true);
     }
     let Ok(runner) = &l.runner else {
         return ("Not read".into(), Tone::Bad, false); // its reason is on the Runners card and in the header's count
     };
-    if !l.flight.is_null() || runner.state == State::Building {
+    if item(l).is_some() || runner.state == State::Building {
         return ("Building".into(), Tone::Good, true);
     }
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)

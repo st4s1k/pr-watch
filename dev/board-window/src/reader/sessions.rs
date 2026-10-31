@@ -25,13 +25,17 @@ pub struct Dirs {
     pub work: PathBuf,
 }
 
+/// The work folders: PR_WATCH_WORK, else pr-watch-work beside the clone (the tools' parent)
+pub fn work_of(tools: &Path) -> PathBuf {
+    let clone = tools.parent().unwrap_or(tools);
+    std::env::var_os("PR_WATCH_WORK").map(PathBuf::from).unwrap_or_else(|| clone.parent().unwrap_or(clone).join("pr-watch-work"))
+}
+
 impl Dirs {
     /// This Mac's: the clone is the tools' parent, the work folders are PR_WATCH_WORK or pr-watch-work beside the clone
     pub fn of(tools: &Path, claude: &Path) -> Dirs {
         let clone = tools.parent().unwrap_or(tools).to_path_buf();
-        let work = std::env::var_os("PR_WATCH_WORK")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| clone.parent().unwrap_or(&clone).join("pr-watch-work"));
+        let work = work_of(tools);
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         Dirs { tools: tools.to_path_buf(), claude: claude.to_path_buf(), home, clone, work }
     }
@@ -96,6 +100,9 @@ pub struct RunnerSession {
     pub lane: String,
     pub cost: Result<Cost, String>,
     pub runs_on: Result<RunsOn, String>,
+    /// "HH:MM" of its newest step in <answer>.live ("" when it has none): a sign of life for a quiet lane
+    #[serde(default)]
+    pub step: String,
 }
 
 /// A Claude session of the maintainer's, on this Mac
@@ -191,7 +198,8 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], models: &[Model
                 Some(_) if p.command.starts_with("agy ") => tokens(answer),
                 Some(_) => transcripts::cost(&dirs.claude, &p.pid, &mut kept.places).map(Cost::Units),
             };
-            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models) }
+            let step = answer.map_or(String::new(), |a| last_step(kept, a));
+            RunnerSession { label: label.clone(), pid: p.pid.clone(), minutes: p.secs / 60, lane: lane.into(), cost, runs_on: runs_on(answer, models), step }
         })
         .collect()
 }
@@ -215,6 +223,14 @@ fn answers(folder: &Path) -> HashMap<String, PathBuf> {
 /// A file beside the answer: <answer><ext>
 fn beside(answer: &Path, ext: &str) -> PathBuf {
     PathBuf::from(format!("{}{ext}", answer.display()))
+}
+
+/// The time ("HH:MM") of the newest line of <answer>.live that starts with one, as live writes its steps ("15:54 run
+/// devboard/check.sh"); "" when it has none
+fn last_step(kept: &mut Kept, answer: &Path) -> String {
+    let text = kept.read(&beside(answer, ".live")).unwrap_or_default();
+    let step = |l: &&str| l.get(..5).is_some_and(|t| t.bytes().enumerate().all(|(i, c)| if i == 2 { c == b':' } else { c.is_ascii_digit() })) && l[5..].starts_with(' ');
+    text.lines().rfind(step).map_or(String::new(), |l| l[..5].to_string())
 }
 
 /// An Antigravity session's tokens so far, from <answer>.tokens that live keeps

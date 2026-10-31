@@ -3,6 +3,7 @@
 #![allow(dead_code)] // each test file uses some of these
 
 use board_window::reader::buildcosts::Built;
+use board_window::reader::testsjob::Outcome;
 use board_window::{drawn, saved, Board, Drawn, Recorder};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -16,8 +17,11 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use eframe::egui::accesskit::Role;
 use egui_kittest::{Harness, HarnessBuilder};
 
+mod lanes;
 mod reads;
 mod repo;
+#[allow(unused_imports)] // each test file uses some
+pub use lanes::*;
 #[allow(unused_imports)] // each test file uses some
 pub use reads::*;
 #[allow(unused_imports)]
@@ -33,7 +37,7 @@ pub fn at(stamp: &str) -> Timestamp {
 
 /// A build that finished: its cost (M units), its item's size and kind, and its minutes
 pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built {
-    Built { units, size: size.into(), kind: kind.into(), minutes }
+    Built { units, size: size.into(), kind: kind.into(), minutes, ..Built::default() }
 }
 
 pub const READ: &str = include_str!("../../fixtures/read.json");
@@ -92,7 +96,7 @@ pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
 /// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released
 pub fn quiet() -> Value {
     let mut r = saved();
-    r["tests_job"]["result"] = serde_json::json!("passed");
+    tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
     r["errors_counts"]["came_back"] = serde_json::json!(0);
     r["releases"] = serde_json::json!([]);
     r

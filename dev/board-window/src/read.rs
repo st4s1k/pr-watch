@@ -1,6 +1,7 @@
 // What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
+use crate::reader::flight::InFlight;
 use crate::reader::holds::Holds;
 use crate::reader::lanes::GatePause;
 use crate::reader::items::Listed;
@@ -11,6 +12,7 @@ use crate::reader::quota::Quota;
 use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
+use crate::reader::testsjob::TestsJob;
 use crate::reader::waiting::Waiting;
 use crate::reader::watchdog::Watchdog;
 use serde::de::DeserializeOwned;
@@ -47,12 +49,12 @@ pub fn point(v: &Value) -> Option<[f64; 2]> {
 
 /// One lane: its key, its heading's key and its name, its runner (or why it could not be read), what it has in flight, its
 /// queue, its parked, its later and its done
-pub struct Lane<'a> {
+pub struct Lane {
     pub key: &'static str,
     pub title: &'static str,
     pub name: &'static str,
     pub runner: Result<Runner, String>,
-    pub flight: &'a Value,
+    pub flight: Result<InFlight, String>,
     pub queue: Listed<QueueRow>,
     pub parked: Listed<ParkedRow>,
     pub later: Listed<LaterRow>,
@@ -81,6 +83,22 @@ pub fn runner(r: &Value, lane: &str) -> Result<Runner, String> {
     match &r["runners"][lane] {
         Value::Null => Err("not read".into()),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("runners: {e}"))),
+    }
+}
+
+/// The tests job as the reader made it (reader/testsjob.rs): not made yet, or a file that does not parse, is a reason in red
+pub fn tests_job(r: &Value) -> Result<TestsJob, String> {
+    match &r["tests_job"] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("tests_job: {e}"))),
+    }
+}
+
+/// A lane's In flight as the reader made it (reader/flight.rs, tools.rs): not made yet is a reason in red, never "nothing runs"
+pub fn flight(r: &Value, lane: &str) -> Result<InFlight, String> {
+    match &r["flights"][lane] {
+        Value::Null => Err("not read".into()),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("flights: {e}"))),
     }
 }
 
@@ -134,17 +152,15 @@ pub fn quota(r: &Value) -> Option<Result<Quota, String>> {
     }
 }
 
-/// The five lanes in the board's order. The features runner keeps its parts at the read's top; every lane's Done is
-/// read the same way, from `r.done`
-pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
-    let lane = |key, title, name, part: &'static str| {
-        let own = if key == "queue" { r } else { &r[part] };
+/// The five lanes in the board's order; every part of a lane is read the same way, keyed by the lane
+pub fn lanes(r: &Value) -> Vec<Lane> {
+    let lane = |key, title, name| {
         Lane {
             key,
             title,
             name,
             runner: runner(r, key),
-            flight: &own["flight"],
+            flight: flight(r, key),
             queue: queue(r, key),
             parked: listed(r, "parked", key),
             later: listed(r, "later", key),
@@ -152,11 +168,11 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
         }
     };
     vec![
-        lane("queue", "FEATURES", "Features", ""),
-        lane("bugs", "BUGS", "Bugs", "bugs"),
-        lane("testfix", "TESTS", "Tests", "testfix"),
-        lane("tools", "TOOLS", "Tools", "tools"),
-        lane("rust", "RUST", "Rust", "rust"),
+        lane("queue", "FEATURES", "Features"),
+        lane("bugs", "BUGS", "Bugs"),
+        lane("testfix", "TESTS", "Tests"),
+        lane("tools", "TOOLS", "Tools"),
+        lane("rust", "RUST", "Rust"),
     ]
 }
 

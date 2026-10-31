@@ -1,0 +1,221 @@
+// A runner lane's In flight (the read in Rust, part 7): the item furthest along as four stages, Build, Check, Push and Release,
+// each waiting, running, done, failed or held, with its number, its words and its weight on the journey bar; else the item being
+// built; else the last release, or nothing. For the Features, Bugs, Tests and Rust lanes (the Tools lane's is tools.rs). A stage
+// that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
+// and counted in the header: never a guess. Twin of devboard/hooks/reader/flight.ts, which /progress still uses until parts 14
+// and 15: the rules live twice, and a change goes in both.
+use super::building::{Building, Session};
+use super::buildcosts::{self, Built};
+use super::hang::{self, Note};
+use super::holds::Holds;
+use super::items::{self, dots_off, Kind, Size};
+use super::lanes::stamp_at;
+use super::parts;
+use super::procs::Proc;
+use super::runner::{self, Runner};
+use super::sessions::{Cost, Sessions};
+use super::shipped::{own_suites, shipped};
+use super::shipping::StageState;
+use super::stages::{self, Stage};
+use super::stuckstage::{mark, stuck_build};
+use super::{when, Kept};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+/// Who builds the item in flight: its runner, or you by hand (the Tools lane's)
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub enum By {
+    Runner,
+    Hand,
+}
+
+/// The item in flight: its title (with its part), commit, size, kind, what its build cost on its own and what a build like it
+/// usually costs (M units; none: not known yet), its stages and, while it builds, since when
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Flight {
+    pub item: String,
+    pub commit: String,
+    /// The commit as pushed, once it is on GitHub: the card links its page
+    pub pushed: Option<String>,
+    pub size: Option<Size>,
+    pub kind: Option<Kind>,
+    pub units: Option<f64>,
+    pub usual: Option<f64>,
+    pub stages: Vec<Stage>,
+    /// "HH:MM" the build began; "" while it does not build
+    pub since: String,
+    /// The Tools lane's: who builds it
+    pub by: Option<By>,
+}
+
+/// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub enum InFlight {
+    Item(Flight),
+    Released { version: String, at: Option<String> },
+    Nothing,
+}
+
+/// A lane of the four: its key in the read, its queue folder, the lane a build's .how names, how the watchdog names it, its
+/// sessions' lane ("" for the feature runner) and its place among the runners' trees
+pub(super) struct Row {
+    pub(super) key: &'static str,
+    pub(super) folder: &'static str,
+    pub(super) how: &'static str,
+    pub(super) dog: &'static str,
+    pub(super) own: &'static str,
+    pub(super) tree: usize,
+}
+
+const ROWS: [Row; 4] = [
+    Row { key: "queue", folder: "app", how: "runner", dog: "the runner", own: "", tree: 0 },
+    Row { key: "bugs", folder: "bugs", how: "bugs", dog: "the bug runner", own: "bugs", tree: 1 },
+    Row { key: "testfix", folder: "tests", how: "testfix", dog: "the tests runner", own: "testfix", tree: 2 },
+    Row { key: "rust", folder: "rust", how: "rust", dog: "the Rust runner", own: "rust", tree: 4 },
+];
+
+/// What the read of the lanes' In flight is made from: the runners as read, each runner's own lines and the whole log, the
+/// process table and tmux panes, the sessions, the holds, the builds that finished, each runner's usual build and the watchdog
+pub struct Inputs<'a> {
+    pub tools: &'a Path,
+    /// The test checkout (the work folder's test): where an item's own suite runs
+    pub test_dir: &'a Path,
+    pub runners: &'a [(&'static str, Result<Runner, String>)],
+    pub apart: &'a [(&'static str, Vec<String>)],
+    pub log: &'a [String],
+    pub table: &'a [Proc],
+    pub panes: &'a [(String, String)],
+    pub sessions: &'a Sessions,
+    pub held: &'a Holds,
+    pub built: &'a [Built],
+    pub usual: &'a [(&'static str, Option<f64>)],
+    /// Whether the watchdog runs, or why that is not known
+    pub watchdog: &'a Result<bool, String>,
+}
+
+/// One lane being read
+pub(super) struct Ctx<'a> {
+    pub(super) row: &'a Row,
+    pub(super) with: &'a Inputs<'a>,
+    pub(super) runner: &'a Runner,
+    pub(super) lines: &'a [String],
+    pub(super) now: Timestamp,
+    /// Its Claude sessions are held (a pause)
+    pub(super) held: bool,
+    /// The other runner holds the ship lock
+    pub(super) theirs: bool,
+    pub(super) asleep: Vec<Note>,
+}
+
+/// "HH:MM" of a moment, this Mac's time
+pub(super) fn hm(at: Timestamp) -> String {
+    at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
+}
+
+/// The In flight of the Features, Bugs, Tests and Rust lanes, keyed as the read keys its lanes; a lane whose runner could not be
+/// read has none (its card says why)
+pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, String>)> {
+    let trees = runner::trees(with.table, with.panes);
+    let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
+    let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
+    let mut out = vec![];
+    for row in &ROWS {
+        let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
+        let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
+        let held = with.held.pause.is_some() || with.held.lanes.contains_key(row.key);
+        let theirs = !lock.is_empty() && [0, 1, 2, 4].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
+        let c = Ctx { row, with, runner, lines, now, held, theirs, asleep: asleep.clone() };
+        out.push((row.key, lane(kept, &c)));
+    }
+    out
+}
+
+/// The lines for the header's "N not read": each lane's In flight that could not be made, with its reason
+pub fn unread(flights: &[(&'static str, Result<InFlight, String>)]) -> Vec<String> {
+    flights.iter().filter_map(|(key, f)| Some(format!("In flight: {}: {}", super::done::name(key), f.as_ref().err()?))).collect()
+}
+
+fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, String> {
+    let u = hang::usuals(c.lines);
+    let ship = c.runner.ship.as_ref();
+    let (testing, rerun) = if c.row.key == "queue" { own_suites(c)? } else { (None, None) };
+    let finishing = ship.is_some_and(|s| !s.parked && (s.shipping() || s.nothing));
+    if testing.is_some() || (ship.is_some() && (rerun.is_some() || finishing)) {
+        return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref()).map(InFlight::Item);
+    }
+    if let Some(b) = &c.runner.building {
+        return building(kept, c, &u, b).map(InFlight::Item);
+    }
+    Ok(match ship.filter(|s| s.release == StageState::Done) {
+        Some(s) => InFlight::Released { version: s.version.clone(), at: released_at(c.with.log, &s.version, c.now) },
+        None => InFlight::Nothing,
+    })
+}
+
+/// When the release was cut, as the log said it; none when the log has no line for it
+fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> {
+    let line = log.iter().rev().find(|l| l.split("  released ").nth(1).and_then(|r| r.split_whitespace().next()) == Some(version))?;
+    Some(when::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
+}
+
+/// The item's file in its lane's queue folder, else its done folder: its size, kind and text
+pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, String) {
+    let queue = c.with.tools.join("queue");
+    for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
+        let found = items::fields_in(kept, &queue, &sub).rows.into_iter().find(|(i, _, _)| items::same_title(&i.title, title));
+        if let Some((i, _, _)) = found {
+            let md = i.content.first().and_then(|p| kept.read(&queue.join(p))).unwrap_or_default();
+            return (Some(i.size), Some(i.kind), md);
+        }
+    }
+    (None, None, String::new())
+}
+
+/// What a build of this item cost on its own: its session's cost so far while it builds; once it answered READY, the build of
+/// the lane whose result starts with its commit, else names its title; none when that is not known
+pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &str) -> Option<f64> {
+    if let Some(b) = building {
+        return match b.cost {
+            Ok(Cost::Units(u)) => Some(u),
+            _ => None,
+        };
+    }
+    let mine = c.with.built.iter().rev().filter(|b| b.lane == c.row.how);
+    let titled = |b: &Built| b.ready.split_once(' ').is_some_and(|(_, t)| items::same_title(t, item));
+    let found = mine.clone().find(|b| !commit.is_empty() && b.ready.starts_with(commit)).or_else(|| mine.clone().find(|b| titled(b)));
+    found.map(|b| b.units)
+}
+
+/// The item being built, nothing in flight before it
+fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, String> {
+    let item = dots_off(&b.item);
+    let (size, kind, md) = item_file(kept, c, &item);
+    let sized = (size.map_or("", Size::word), kind.map_or("", Kind::word));
+    let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
+    let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1).or(usual_build).filter(|m| *m != 0.0).unwrap_or(30.0);
+    let began = hang::since(c.now, b.seconds);
+    let build = match b.stage {
+        Session::Plan => stages::planning(b.minutes, &hm(began)),
+        Session::Build => {
+            let left = (expected - b.minutes as f64).max(0.0);
+            stages::building(b.minutes, b.seconds, expected, &hm(c.now + SignedDuration::from_secs_f64(left * 60.0)))
+        }
+    };
+    let mut all = vec![build];
+    all.extend(stages::to_come(u.push, u.release));
+    mark(c, &mut all, stuck_build(c, expected));
+    Ok(Flight {
+        item: parts::in_flight(&item, &md, None),
+        commit: String::new(),
+        pushed: None,
+        size,
+        kind,
+        units: units(c, Some(b), "", &item),
+        usual: buildcosts::expected(c.with.built, sized.0, sized.1),
+        stages: all,
+        since: hm(began),
+        by: None,
+    })
+}

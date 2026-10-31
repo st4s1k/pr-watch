@@ -8,7 +8,7 @@ use board_window::reader::items::{Kind, Listed, Size};
 use board_window::reader::queue::{self, Prices, QueueRow};
 use board_window::reader::runner::{Runner, State};
 use board_window::reader::sessions::Cost;
-use board_window::reader::{overlay, Kept};
+use board_window::reader::{overlay, tools, Kept};
 use board_window::{saved, Board, Recorder};
 use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
@@ -33,7 +33,7 @@ fn no_prices() -> Prices<'static> {
 
 /// A lane's Queue rows from the folder, with these runners' builds
 fn lane(t: &Tools, key: &str, runners: &[(&'static str, Result<Runner, String>)], prices: &Prices) -> Listed<QueueRow> {
-    let all = queue::read(&mut Kept::default(), t.path(), runners, Listed::default(), prices, now());
+    let all = queue::read(&mut Kept::default(), t.path(), runners, &Ok(None), prices, now());
     all.into_iter().find(|(k, _)| *k == key).unwrap().1
 }
 
@@ -200,31 +200,27 @@ fn the_building_item_has_spent_and_ran() {
 }
 
 #[test]
-fn the_tools_rows_are_nodes_until_part_8() {
-    let node = json!([
-        {"n": 1, "title": "In flight", "size": "S", "kind": "behaviour", "building": true, "cost": 0.2, "spent": 0.15, "minutes": 10, "ran": 1},
-        {"n": 12, "title": "Marked", "size": "L", "kind": "feature", "building": false, "vip": true, "cost": 0.26, "minutes": 22, "waits": "waits for x", "after": ["x"]},
-        {"n": 3, "size": "S", "kind": "bug"},
-        {"n": 4, "title": "Odd size", "size": "XXL", "kind": "bug"},
-        {"n": 5, "title": "No size yet", "size": "", "kind": ""},
-    ]);
-    let rows = queue::from_node(Some(&node));
-    assert_eq!(rows.rows.len(), 3);
-    assert_eq!((rows.rows[0].building, rows.rows[0].spent, rows.rows[0].ran), (true, Some(0.15), Some(1)));
-    assert_eq!((rows.rows[1].n, rows.rows[1].vip, rows.rows[1].after.clone(), rows.rows[1].size), (12, true, vec!["x".to_string()], Some(Size::L)));
-    assert_eq!((rows.rows[2].size, rows.rows[2].kind), (None, None));
-    assert_eq!(rows.bad.len(), 2, "{:?}", rows.bad);
-    assert!(rows.bad[0].contains("next[2]") && rows.bad[1].contains("XXL"), "{:?}", rows.bad);
-    assert!(queue::from_node(None).rows.is_empty());
-    // priced here as the other lanes are, node makes no minutes, share of the window nor time built any more: the builds'
-    // middle, the share of the 5-hour window, what node said it spent, and how long the tools build session has run
+fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
     let t = Tools::new("toolsrows");
+    t.item("tools", "in-flight", json!({"title": "In flight.", "size": "S", "kind": "behaviour"}));
+    t.item("tools", "marked", json!({"title": "Marked.", "size": "L", "kind": "feature"}));
+    t.file("state/tools-flight.json", r#"{"item": "In flight.", "stage": "check", "since": "2026-10-30T11:50:00"}"#);
+    let record = tools::record(&mut Kept::default(), &t.path().join("state"));
+    // priced here as the other lanes are: the builds' middle, the share of the 5-hour window, and how long the tools build
+    // session has run, which only the row being built has
     let all = [built(2.0, "S", "behaviour", Some(20.0))];
     let prices = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: Some(7) };
-    let priced = queue::read(&mut Kept::default(), t.path(), &[], rows, &prices, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1;
+    let read = |record: &_| queue::read(&mut Kept::default(), t.path(), &[], record, &prices, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1;
+    let priced = read(&record);
     let first = &priced.rows[0];
-    assert_eq!((first.cost, first.window_pct, first.minutes, first.spent, first.ran), (Some(2.0), Some(0.2), Some(20.0), Some(0.15), Some(7)));
-    assert_eq!(priced.rows[1].ran, None, "only the row being built has a time built");
+    assert_eq!((first.title.as_str(), first.building, first.cost, first.window_pct, first.minutes), ("In flight", true, Some(2.0), Some(0.2), Some(20.0)));
+    assert_eq!((first.ran, priced.rows[1].title.as_str(), priced.rows[1].ran), (Some(7), "Marked", None));
+    // once it waits to merge it is no queue item any more; a record that cannot be read leaves the folder as it is
+    t.file("state/tools-flight.json", r#"{"item": "In flight.", "stage": "merge", "since": "2026-10-30T11:50:00"}"#);
+    assert_eq!(read(&tools::record(&mut Kept::default(), &t.path().join("state"))).rows.len(), 1);
+    t.file("state/tools-flight.json", "{ not json");
+    let rows = read(&tools::record(&mut Kept::default(), &t.path().join("state")));
+    assert_eq!((rows.rows.len(), rows.rows.iter().any(|r| r.building)), (2, false));
 }
 
 #[test]

@@ -247,7 +247,7 @@ fn waits_in_lane_headings_are_grey() {
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.paused = None);
     common::runner(&mut r, "testfix", |x| (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None));
-    r["testfix"]["flight"] = Value::Null;
+    common::flight(&mut r, "testfix", |f| *f = board_window::reader::flight::InFlight::Nothing);
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
     // the saved read has a lane that goes on when the gate has room

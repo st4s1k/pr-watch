@@ -1,0 +1,118 @@
+// An item handed to its check, as the In flight card shows it (the read in Rust, part 7): its four stages, Build done with its
+// times, the Check (the scripts parse, cargo, the changed files' tests; a rerun of failed tests alone; or the item's own full
+// suite, as the runner checked before 2026-10-06), the Push and the Release, and what the item is: its title with its part, its
+// size and kind, its commit and what its build cost. Twin of shipped() in devboard/hooks/reader/flight.ts.
+use super::buildcosts;
+use super::buildspan;
+use super::donegit::git;
+use super::flight::{hm, item_file, units, Ctx, Flight};
+use super::hang;
+use super::items::{dots_off, Kind, Size};
+use super::parts;
+use super::procs;
+use super::runners::{self, Rerun};
+use super::ship::pushed_sha;
+use super::shipping::{Ship, StageState, CHECKED, RELEASE};
+use super::stages::{self, Stage, StageName};
+use super::stuckstage::{mark, stuck_ship};
+use super::Kept;
+use jiff::SignedDuration;
+use regex::Regex;
+use std::path::Path;
+
+/// An item's own full suite, as the runner checked before 2026-10-06: its commit and title in the test checkout, how long it
+/// ran, how long it is expected to take (seconds) and when it ends
+pub(super) struct Testing {
+    pub commit: String,
+    pub title: String,
+    pub secs: u64,
+    pub expected: Option<f64>,
+    pub ends: String,
+}
+
+// ---- an item handed to its check
+
+/// The Check of an item whose own full suite runs
+pub(super) fn testing_stage(t: &Testing) -> Stage {
+    let expected = super::buildcosts::round(t.expected.unwrap_or(35.0 * 60.0) / 60.0, 0);
+    let minutes = t.secs / 60;
+    let ends = if t.ends.is_empty() { String::new() } else { format!(" · ends {}", t.ends) };
+    Stage::new(StageName::Check, StageState::Running, minutes.to_string(), format!("of ~{expected} min"), format!("the full suite{ends}"), expected.max(minutes as f64))
+        .fraction((t.secs as f64 / (expected * 60.0)).min(0.95))
+}
+
+/// The Check of an item whose failed tests run again alone
+pub(super) fn rerun_stage(r: &Rerun) -> Stage {
+    Stage::new(StageName::Check, StageState::Running, r.minutes.to_string(), "min", format!("rerunning {} alone", r.what), 35.0).fraction(0.5)
+}
+
+/// The suites an item runs itself in the test checkout, the feature runner's only: its full suite, and a rerun of its failed tests
+pub(super) fn own_suites(c: &Ctx) -> Result<(Option<Testing>, Option<Rerun>), String> {
+    let work = c.with.test_dir;
+    let mine = procs::suites_in(c.with.table, work)?;
+    let rerun = runners::rerunning(&mine);
+    let Some(full) = runners::own_suite(&mine) else { return Ok((None, rerun)) };
+    let commit = git(work, &["rev-parse", "--short", "HEAD"], "git rev-parse of the test checkout")?.trim().to_string();
+    let subject = git(work, &["log", "-1", "--format=%s"], "git log of the test checkout")?;
+    let ran = Regex::new(r"Ran \d+ tests in ([\d.]+)s").expect("a fixed pattern");
+    let all: Vec<f64> = ran.captures_iter(&c.lines.join("\n")).filter_map(|m| m[1].parse().ok()).collect();
+    let last = &all[all.len().saturating_sub(3)..];
+    let mean = (!last.is_empty()).then(|| last.iter().sum::<f64>() / last.len() as f64);
+    let expected = mean.map(|m| buildcosts::round(m, 0) + 90.0);
+    let ends = mean.map_or(String::new(), |m| hm(c.now + SignedDuration::from_secs_f64((m - full.secs as f64).max(0.0) + 90.0)));
+    let title = super::shipping::title(&subject);
+    Ok((Some(Testing { commit, title, secs: full.secs, expected, ends }), rerun))
+}
+
+/// The next version a release will cut after the commit `sha`: "minor, v1.3.0" when its CHANGELOG's Unreleased has an Added,
+/// else "patch, v1.2.4"; none with no release tag to count from
+pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, String> {
+    let tags = git(repo, &["tag", "--sort=-v:refname"], "git tag")?;
+    let Some(last) = tags.lines().find(|t| RELEASE.is_match(t)) else { return Ok(None) };
+    let n: Vec<u32> = last[1..].split('.').filter_map(|p| p.parse().ok()).collect();
+    let changelog = git(repo, &["show", &format!("{sha}:CHANGELOG.md")], "git show of the CHANGELOG").unwrap_or_default();
+    let unreleased = changelog.split_once("## Unreleased").map_or("", |(_, rest)| rest.split("\n## ").next().unwrap_or(""));
+    Ok(Some(if unreleased.contains("**Added**") { format!("minor, v{}.{}.0", n[0], n[1] + 1) } else { format!("patch, v{}.{}.{}", n[0], n[1], n[2] + 1) }))
+}
+
+/// The item furthest along, handed to its check: its four stages, and what it is
+pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&Ship>, t: Option<&Testing>, rerun: Option<&Rerun>) -> Result<Flight, String> {
+    let repo = c.with.tools.join("..");
+    let (commit, title) = match (t, ship) {
+        (Some(t), _) => (t.commit.chars().take(7).collect::<String>(), t.title.clone()),
+        (None, Some(s)) => (s.commit.chars().take(7).collect(), s.title.clone()),
+        (None, None) => return Err("nothing is being shipped".into()),
+    };
+    let own = ship.cloned().unwrap_or_else(|| Ship::begun(commit.clone(), title.clone(), StageState::Running));
+    let at = c.lines.iter().rposition(|l| CHECKED.is_match(l) && l.contains(&commit)).unwrap_or(c.lines.len().saturating_sub(1));
+    let span = buildspan::span(&repo, c.lines, &commit, at, &title);
+    let item = span.item.clone().unwrap_or_else(|| title.clone());
+    let took = span.from.zip(span.to).map(|(from, to)| buildcosts::round((to.as_millisecond() - from.as_millisecond()) as f64 / 60_000.0, 0));
+    let times = span.from.zip(span.to).map(|(from, to)| (hm(from), hm(to)));
+    let build = stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
+    let fixing = c.with.sessions.runner.iter().any(|s| s.lane == c.row.own && s.label == "fix");
+    let check = match (t, rerun) {
+        (Some(t), _) => testing_stage(t),
+        (None, Some(r)) => rerun_stage(r),
+        (None, None) => stages::check(&own, &hm(hang::since(c.now, own.secs.unwrap_or(0))), fixing)?,
+    };
+    let pushed_line = own.pushed.as_deref().and_then(|p| c.lines.iter().rev().find(|l| pushed_sha(l) == Some(p))).or_else(|| c.lines.iter().rev().find(|l| pushed_sha(l).is_some()));
+    let at_push = pushed_line.filter(|_| own.push == StageState::Done).map_or("", |l| l.get(11..16).unwrap_or(""));
+    let next = if own.release == StageState::Waits && !own.later && !own.nothing { next_version(&repo, &commit)? } else { None };
+    let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
+    mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
+    let (size, kind, md) = item_file(kept, c, &item);
+    let sized = (size.map_or("", Size::word), kind.map_or("", Kind::word));
+    Ok(Flight {
+        item: parts::in_flight(&dots_off(&item), &md, Some(&title)),
+        commit: commit.clone(),
+        pushed: own.pushed.clone(),
+        size,
+        kind,
+        units: units(c, None, &commit, &item),
+        usual: buildcosts::expected(c.with.built, sized.0, sized.1),
+        stages: all,
+        since: String::new(),
+        by: None,
+    })
+}

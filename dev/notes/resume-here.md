@@ -5,7 +5,7 @@
 - Folded 04:55 (455f957, e15875b), the maintainer "All five": holds-settings+needs-answer-only-yours, devboard-status+costly-build-note, sessions-and-log+session-row-source-model, tools-lane+tests-job, errors+released-and-notes; the second parts' needs point at the first. Tools 20 builds -> 15. A 04:39 "not queued: unknown key folded" line on Errors is mine and settled.
 - Folded 05:00 (33383c1), the maintainer "there are some Ms": devboard-looks+devboard-behaviour, holds-settings+antigravity-quota-popup, devboard-status+header-and-stuck (Status now waits for usage-and-gate). Tools: 12 builds, all L but window-starts-no-node.
 - "allow xl": window-starts-no-node folded into progress-in-rust (sized L, the queue knows S/M/L). Tools: 11 builds. DECISIONS "A fold is built whole"; the build, tools and groom prompts say so.
-- Devboard: never start or restart it myself (memory devboard-restart-is-theirs; a waiter of mine on 10-30 opened a second window).
+- Devboard: after every tools push I restart it (the maintainer, 04:50: kill the old first): scratchpad board-follow.sh runs in the background; re-arm it after /clear. Tools paused by the maintainer after VIP queue-allows-xl; once it ships: fold the tools queue into XL items, then lift the pause? (ask).
 - htmx example opened for the maintainer: rust/features/pages/templates/setup_repos.html.
 
 - Mode NIGHT since 04:05 (the maintainer asleep): watch.sh 600 runs in the background; on its exit fix without asking, add a short line here for the morning, start it again. After /clear: `/mode night` again if still night (`mode.sh show`).

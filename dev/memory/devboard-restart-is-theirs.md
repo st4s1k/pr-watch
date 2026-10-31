@@ -1,15 +1,15 @@
 ---
 name: devboard-restart-is-theirs
-description: "never start, restart or reopen the devboard after a tools ship; the maintainer presses the window's Restart to update"
+description: "after every tools item pushed: kill the old devboard first, then board-window restart at its place; never two windows"
 metadata:
   node_type: memory
   type: feedback
-  originSessionId: 83f8836f-0561-4a65-a28e-41a3e32cd227
-  modified: 2026-10-31T02:29:00.136Z
+  originSessionId: b1001663-9beb-4550-b13b-5f032b487ac3
+  modified: 2026-10-31T02:49:20.337Z
 ---
 
-Never start, restart or reopen the devboard (the egui window) when tools ship or a board item lands: not by hand, not by a background waiter. The maintainer restarts it with the window's own "Restart to update" button.
+After every tools item pushed to main, restart the devboard (the egui window): main fast-forwarded, the window built, the OLD window killed first, then `run-queue.sh board-window restart <x,y,w,h>` (the old window's place, from its args) opens the new one. The window's Restart button has no outside API; plain `board-window` ignores a place.
 
-**Why:** a dev-chat waiter of 2026-10-30 18:14 ("until no board items are queued; sleep 300; run-queue.sh board-window restart") opened a second window beside theirs, since `restart` with no place ignores the pid file. The maintainer, 2026-10-31: "do not start new devboards anymore when tools ship, I'll do it myself with the restart button".
+**Why:** 2026-10-30 a waiter ran `board-window restart` without killing the old one and opened a second window; the maintainer took restarts over (2026-10-31 02:29). At 04:50 the same night they handed it back: "restart the devboard after every item built in queue", "make sure to kill the old bord before starting a new one", "let me allow you to kill", "or execute restart if you can, if there's an api".
 
-**How to apply:** after a tools ship, at most one line that the devboard has a newer version; never run `run-queue.sh board-window` or `board-window restart`. See [[devboard-name]], [[dev-board-instrument-look]].
+**How to apply:** a session-local loop does it (scratchpad board-follow.sh: tail queue.log for "[tools] pushed"). Re-arm it after /clear or a restart. See [[devboard-name]], [[dev-board-instrument-look]].

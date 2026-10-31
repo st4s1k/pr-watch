@@ -8,7 +8,7 @@
 // plus its points), saying when they go on: the calendar climbs, about 14 % a day, so an item under it waits hours, not
 // the week (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The gate looks before a build starts,
 // so a build started under it runs to its end. Each item starts when the items before it in its own runner are built
-// (their usual build time, reader/buildtime.ts), and the line climbs meanwhile: an item is under it only when the use
+// (their usual build time, the devboard's reader/queue.rs), and the line climbs meanwhile: an item is under it only when the use
 // before it (what the items that start before it cost, in any runner) and its own build's cost no longer fit under the
 // line at its start, as the runners' gate (gateroom.ts; the maintainer, 2026-10-13: "ok" to each item's expected
 // start, its time when that item really starts, then "yes" to room for the next build). A second line where the week

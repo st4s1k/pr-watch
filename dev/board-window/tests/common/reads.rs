@@ -1,0 +1,73 @@
+// The typed parts of the saved read, changed one at a time: the holds, the settings, each runner and each lane's Queue
+// rows, as the reader makes them (the way the window changes its own copy of the read as a press is made).
+use board_window::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
+use board_window::reader::items::Listed;
+use board_window::reader::queue::QueueRow;
+use board_window::reader::runner::Runner;
+use board_window::reader::settings::Settings;
+use serde_json::Value;
+
+/// The read's holds as the reader made them: the pauses, each runner's "pause here" and the Stop
+pub fn holds_of(r: &Value) -> Holds {
+    serde_json::from_value(r["holds"].clone()).unwrap_or_default()
+}
+
+/// Changes the typed holds of a read
+pub fn hold(r: &mut Value, change: impl FnOnce(&mut Holds)) {
+    let mut held = holds_of(r);
+    change(&mut held);
+    r["holds"] = serde_json::json!(held);
+}
+
+/// Changes the typed settings of a read
+pub fn set(r: &mut Value, change: impl FnOnce(&mut Settings)) {
+    let mut now: Settings = serde_json::from_value(r["settings"].clone()).unwrap_or_default();
+    change(&mut now);
+    r["settings"] = serde_json::json!(now);
+}
+
+/// The top Pause, by you since `since`
+pub fn set_top_pause(r: &mut Value, since: &str) {
+    hold(r, |h| h.pause = Some(Pause { by: PausedBy::You, since: Ok(since.into()), waiting_for: vec![] }));
+}
+
+/// Each runner (its state name) paused on its own since its time
+pub fn set_lane_pauses(r: &mut Value, held: &[(&str, &str)]) {
+    hold(r, |h| h.lanes = held.iter().map(|(lane, since)| (lane.to_string(), Ok(since.to_string()))).collect());
+}
+
+/// The board's Stop, begun at 09:00
+pub fn set_stop(r: &mut Value, how: How) {
+    hold(r, |h| h.stop = Some(Stop { how, since: "09:00".into(), waits: String::new(), ended: String::new() }));
+}
+
+/// The runner of a lane (queue, bugs, testfix, tools or rust) as the read made it, or why it could not be read
+pub fn runner_of(r: &Value, lane: &str) -> Result<Runner, String> {
+    serde_json::from_value(r["runners"][lane].clone()).unwrap_or_else(|e| Err(e.to_string()))
+}
+
+/// Changes the typed runner of a lane in a read
+pub fn runner(r: &mut Value, lane: &str, change: impl FnOnce(&mut Runner)) {
+    let mut now = runner_of(r, lane).expect("a runner that was read");
+    change(&mut now);
+    r["runners"][lane] = serde_json::json!(Ok::<_, String>(now));
+}
+
+/// The Queue rows of a lane as the read made them
+pub fn queue_of(r: &Value, lane: &str) -> Listed<QueueRow> {
+    serde_json::from_value(r["queues"][lane].clone()).unwrap_or_default()
+}
+
+/// Changes the typed Queue rows of a lane in a read
+pub fn queue(r: &mut Value, lane: &str, change: impl FnOnce(&mut Listed<QueueRow>)) {
+    let mut now = queue_of(r, lane);
+    change(&mut now);
+    r["queues"][lane] = serde_json::json!(now);
+}
+
+/// The title a runner's "pause here" waits before
+pub fn set_here(r: &mut Value, lane: &str, title: &str) {
+    hold(r, |h| {
+        h.here.insert(lane.into(), title.into());
+    });
+}

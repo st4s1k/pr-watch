@@ -6,6 +6,7 @@ use crate::controls::{action, Kind};
 use crate::icons::Icon;
 use crate::parts::cut;
 use crate::read::{folder, holds, text, Lane};
+use crate::reader::queue::QueueRow;
 use crate::room::plain;
 use crate::run::{cmd, now_iso, or_else, Cmd, Then};
 use crate::tables::{PauseMark, Row};
@@ -80,10 +81,10 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
 /// Where the pause you placed in the lane stands: the index of the queue item it names (the terminal board's "Paused
 /// here by you", the maintainer, 2026-10-13); `items` is the queue as shown; none when the lane has no mark or its
 /// item is gone
-pub fn pause_at(l: &Lane, read: &Value, items: &[&Value]) -> Option<usize> {
+pub fn pause_at(l: &Lane, read: &Value, items: &[&QueueRow]) -> Option<usize> {
     let here = holds(read).here;
     let title = here.get(l.key).map_or("", String::as_str);
-    items.iter().position(|x| !title.is_empty() && plain(text(x, "title")) == plain(title))
+    items.iter().position(|x| !title.is_empty() && plain(&x.title) == plain(title))
 }
 
 /// Unpark: the item back in its queue; an app item by its file, the tools lane's by its title alone (parkio.ts)

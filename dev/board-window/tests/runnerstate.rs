@@ -1,0 +1,267 @@
+// Each runner's state, read by the window from made-up files: a queue.log, a ps sample, the tmux panes given, a few hold
+// files, and a temp git repo with commits and tags. No tmux, no real state. One enum for all five runners; a ps that cannot
+// run is every runner's red reason, never five "Not running".
+mod common;
+use board_window::reader::holds::{self, Holds};
+use board_window::reader::lanes::{self, calm};
+use board_window::reader::procs::{ps_lines, Proc};
+use board_window::reader::runner::{self, Inputs, Runner, State};
+use board_window::reader::sessions::{Cost, RunnerSession, Sessions};
+use board_window::reader::shipping::StageState;
+use board_window::reader::Kept;
+use common::{at, tagged_repo, Tools};
+use jiff::Timestamp;
+use serde_json::json;
+
+/// The feature runner's loop (pane 200) and the bug runner's (pane 300)
+const BOTH: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n  300     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+
+fn session(lane: &str, label: &str, pid: &str, minutes: u64) -> RunnerSession {
+    RunnerSession { label: label.into(), pid: pid.into(), minutes, lane: lane.into(), cost: Ok(Cost::Units(0.59)), runs_on: Err("not read".into()) }
+}
+
+/// What a read of the runners is given, besides the folder and the log
+struct Case {
+    table: Result<Vec<Proc>, String>,
+    panes: Vec<(String, String)>,
+    people: Sessions,
+    held: Holds,
+    whole: bool,
+    now: Timestamp,
+}
+
+impl Case {
+    fn new(table: &str) -> Case {
+        let panes = [("pr-watch-queue", "200"), ("pr-watch-bugs", "300"), ("pr-watch-tools-runner", "400")];
+        Case {
+            table: Ok(ps_lines(table)),
+            panes: panes.iter().map(|(s, p)| (s.to_string(), p.to_string())).collect(),
+            people: Sessions::default(),
+            held: Holds::default(),
+            whole: false,
+            now: at("2026-10-30 10:30"),
+        }
+    }
+
+    /// The five runners after the log `lines` is written to the folder's state
+    fn read(&self, t: &Tools, lines: &[&str]) -> Vec<(&'static str, Result<Runner, String>)> {
+        t.file("state/queue.log", &format!("{}\n", lines.join("\n")));
+        let log: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        let with = Inputs { table: &self.table, panes: &self.panes, sessions: &self.people, held: &self.held, whole: self.whole, now: self.now };
+        runner::read(&mut Kept::default(), t.path(), &lanes::split(&log), &with)
+    }
+}
+
+fn of(all: &[(&'static str, Result<Runner, String>)], key: &str) -> Runner {
+    all.iter().find(|(k, _)| *k == key).unwrap().1.clone().unwrap_or_else(|why| panic!("{key} is red: {why}"))
+}
+
+#[test]
+fn a_start_line_with_a_build_session_builds_that_item() {
+    let t = Tools::new("builds");
+    let mut case = Case::new(&format!("{BOTH}  201   200     9:00 claude -p go\n  301   300     4:00 claude -p go\n"));
+    case.people.runner = vec![session("", "build", "201", 9), session("bugs", "plan", "301", 4)];
+    let all = case.read(&t, &[
+        "2026-10-30 10:00 start: Fix the thing (while the gate looks)",
+        "2026-10-30 10:20 [bugs] start: Bug Y",
+    ]);
+    let (queue, bugs) = (of(&all, "queue"), of(&all, "bugs"));
+    assert_eq!((queue.state, bugs.state), (State::Building, State::Building));
+    let b = queue.building.unwrap();
+    assert_eq!((b.item.as_str(), b.minutes, b.ran), ("Fix the thing", 9, 30), "30 min since 10:00 at 10:30");
+    assert_eq!(b.cost, Ok(Cost::Units(0.59)));
+    assert_eq!(bugs.building.unwrap().item, "Bug Y", "the bug runner's own line, its tag off");
+    assert!(queue.running && bugs.running);
+    assert_eq!(of(&all, "testfix").state, State::Off, "no loop under the tests runner's tmux session");
+}
+
+#[test]
+fn the_tests_jobs_lines_are_not_a_runners() {
+    let line = |text: &str| format!("2026-10-30 {text}");
+    let log: Vec<String> = [
+        "09:00 tests v1.2.3: the changed files' tests (3 files since v1.2.2), beside the builds",
+        "09:01 start: The item",
+        "09:05   changed tests abc1234 (2 min): failed test_a - rerunning 1, 4 at a time · Ran 5 tests",
+        "09:05     FAIL test_a.A.test_x: boom",
+        "09:06   rerun passed: flakes under load",
+        "09:06   flaky test_x: tests place 1 of 1",
+        "09:07 tests v1.2.3: passed",
+        "09:08   suite def5678: ALL CHECKS PASSED (Ran 9 tests in 1.0s) · 2 min",
+    ]
+    .iter()
+    .map(|l| line(l))
+    .collect();
+    let split = lanes::split(&log);
+    let queue = &split.iter().find(|(k, _)| *k == "queue").unwrap().1;
+    assert_eq!(queue, &[log[1].clone(), log[7].clone()], "the job's start, suite, failures, rerun, flakes and end are not the runner's");
+    assert!(split.iter().filter(|(k, _)| *k != "queue").all(|(_, l)| l.is_empty()));
+}
+
+#[test]
+fn a_gate_note_says_room_and_next_look() {
+    let t = Tools::new("note");
+    let case = Case::new(BOTH);
+    let all = case.read(&t, &[
+        "Build paused: 80 % of the window used. Room about 02:10",
+        "2026-10-31 01:00 paused by the usage gate; looking again about 11:32",
+    ]);
+    let queue = of(&all, "queue");
+    let pause = queue.paused.clone().unwrap();
+    assert_eq!((queue.state, pause.until.as_str(), pause.next_look.as_str()), (State::Paused, "02:10", "11:32"));
+    assert_eq!(board_window::band_words(&pause).as_deref(), Some("Room about 02:10, looks again 11:32"));
+    // no "looking again": the stamp and 30 min
+    let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
+    assert_eq!(of(&all, "queue").paused.unwrap().next_look, "01:30");
+    assert_eq!(board_window::band_words(&lanes::GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
+}
+
+#[test]
+fn the_whole_week_pauses_the_feature_runner_not_at_all() {
+    let t = Tools::new("whole");
+    let mut case = Case::new(BOTH);
+    let log = ["Build paused: x. Room about 02:10", "2026-10-31 01:00 paused by the usage gate; looking again about 11:32"];
+    assert_eq!(of(&case.read(&t, &log), "queue").state, State::Paused);
+    case.whole = true;
+    let queue = of(&case.read(&t, &log), "queue");
+    assert_eq!((queue.state, queue.paused), (State::Waiting, None), "the gate holds nothing, whatever an old line says");
+}
+
+#[test]
+fn an_empty_queue_stops_with_no_fault() {
+    let t = Tools::new("empty");
+    let case = Case::new(BOTH);
+    let all = case.read(&t, &["2026-10-30 09:00 [rust] start: Rust item", "2026-10-30 09:30 [rust] stopping: the queue is empty"]);
+    let rust = of(&all, "rust");
+    let why = rust.stopped.clone().unwrap();
+    assert_eq!((rust.state, rust.running), (State::Stopped, false));
+    assert_eq!((why.item.as_str(), why.why.as_str(), why.time.as_str()), ("Rust item", "the queue is empty", "09:30"));
+    assert!(calm(&why), "an empty queue is no fault");
+    let broke = case.read(&t, &["2026-10-30 09:30 [rust] stopping: the build broke"]);
+    assert!(!calm(&of(&broke, "rust").stopped.unwrap()));
+    let mut all = case.read(&t, &["2026-10-30 09:30 [rust] stopping: the build broke"]);
+    runner::quiet(&mut all);
+    let rust = of(&all, "rust");
+    assert_eq!((rust.state, rust.stopped), (State::Off, None), "stopped by you: no alarm, and one that ended says off");
+}
+
+#[test]
+fn a_stop_file_reads_stopping() {
+    let t = Tools::new("stopfile");
+    t.file("state/holds.json", &json!({"stopped": {"bugs": {"at": "2026-10-30 09:00", "why": ""}}}).to_string());
+    t.file("state/STOP-rust", "");
+    let mut case = Case::new(&format!("{BOTH}  500     1    10:00 /bin/bash /x/run-queue.sh loop\n"));
+    case.panes.push(("pr-watch-rust".into(), "500".into()));
+    case.held = holds::read(&mut Kept::default(), &t.path().join("state"));
+    assert_eq!(case.held.stops.keys().collect::<Vec<_>>(), ["bugs", "rust"], "holds.json by id, the old STOP-<state> file too");
+    let all = case.read(&t, &["2026-10-30 09:00 start: x"]);
+    assert_eq!((of(&all, "bugs").state, of(&all, "rust").state), (State::Stopping, State::Stopping));
+    assert_eq!(of(&all, "queue").state, State::Waiting, "a runner with no stop of its own goes on");
+}
+
+#[test]
+fn a_planned_restart_reads_restarting() {
+    let t = Tools::new("restart");
+    t.file("state/.restart-pr-watch-bugs", "");
+    let mut case = Case::new("  200     1    10:00 /bin/bash /x/run-queue.sh loop\n");
+    case.now = Timestamp::now(); // the mark is a file just written: younger than 3 h
+    let all = case.read(&t, &["2026-10-30 09:00 [bugs] start: x"]);
+    let bugs = of(&all, "bugs");
+    assert_eq!((bugs.state, bugs.running, bugs.stopped), (State::Restarting, true, None), "not alive, but restarting: running, no stop");
+    assert_eq!(of(&all, "testfix").state, State::Off);
+}
+
+#[test]
+fn a_lane_at_the_ship_lock_runs() {
+    let t = Tools::new("lock");
+    t.file("state/.bugs-idle", "");
+    let case = Case::new(BOTH);
+    let waits = "2026-10-30 10:00 [bugs]   waits for the bug runner's release v1.2.3, then pushes the queue change";
+    let all = case.read(&t, &[waits]);
+    assert_eq!(of(&all, "bugs").state, State::Running, "at the ship lock: not waiting for an item");
+    let all = case.read(&t, &[waits, "2026-10-30 10:05 [bugs] start: later"]);
+    assert_eq!(of(&all, "bugs").state, State::Waiting, "the lock is past: its idle mark says waiting");
+}
+
+#[test]
+fn a_pushed_commit_in_a_tag_reads_released_in_it() {
+    let t = Tools::new("tagged");
+    let sha = tagged_repo(&t, ("a.txt", "The item. More words"), &[]).remove(0);
+    let case = Case::new(BOTH);
+    let all = case.read(&t, &[
+        "2026-10-30 10:00 start: The item",
+        &format!("2026-10-30 10:10   {} parses", &sha[..7]),
+        &format!("2026-10-30 10:12   pushed {sha} to main"),
+    ]);
+    let ship = of(&all, "queue").ship.unwrap();
+    assert_eq!((ship.check, ship.push, ship.release), (StageState::Done, StageState::Done, StageState::Done));
+    assert_eq!((ship.version.as_str(), ship.title.as_str(), ship.pushed.as_deref()), ("v1.2.3", "The item", Some(sha.as_str())));
+    assert_eq!(of(&all, "queue").state, State::Waiting, "all three done: shipping is over");
+}
+
+#[test]
+fn a_commit_of_only_work_md_reads_nothing_to_release() {
+    let t = Tools::new("nothing");
+    let sha = tagged_repo(&t, ("code.txt", "First"), &[("WORK.md", "The notes. This was already shipped in v1.2.0")]).remove(1);
+    let case = Case::new(BOTH);
+    let all = case.read(&t, &[
+        &format!("2026-10-30 10:10   {} parses", &sha[..7]),
+        &format!("2026-10-30 10:12   pushed {sha} to main"),
+        "2026-10-30 10:13   nothing to release",
+    ]);
+    let ship = of(&all, "queue").ship.unwrap();
+    assert_eq!((ship.release, ship.nothing, ship.shipped_in.as_deref()), (StageState::Done, true, Some("v1.2.0")));
+    assert_eq!(ship.version, "", "the tag holds the first commit, not this one");
+}
+
+#[test]
+fn a_ps_that_cannot_run_is_red_for_every_runner() {
+    let t = Tools::new("nops");
+    let mut case = Case::new("");
+    case.table = Err("ps: exit 1: operation not permitted".into());
+    let all = case.read(&t, &["2026-10-30 09:00 start: x"]);
+    assert_eq!(all.len(), 5);
+    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err() == "ps: exit 1: operation not permitted"));
+    let lines = runner::unread(&all);
+    assert_eq!(lines.len(), 5);
+    assert_eq!(lines[0], "Runners: Features: ps: exit 1: operation not permitted");
+    // and no queue.log: every runner says so
+    let gone = Case::new(BOTH);
+    let bare = Tools::new("nolog");
+    let with = Inputs { table: &gone.table, panes: &gone.panes, sessions: &gone.people, held: &gone.held, whole: false, now: gone.now };
+    let all = runner::read(&mut Kept::default(), bare.path(), &lanes::split(&[]), &with);
+    assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err().contains("queue.log")));
+}
+
+#[test]
+fn a_shipping_commit_git_cannot_find_makes_that_runner_red() {
+    let t = Tools::new("nosha");
+    let all = Case::new(BOTH).read(&t, &["2026-10-30 10:10   deadbee parses"]);
+    let why = all.iter().find(|(k, _)| *k == "queue").unwrap().1.as_ref().unwrap_err();
+    assert!(why.contains("git log of the shipped commit failed"), "{why}");
+    assert_eq!(of(&all, "bugs").state, State::Running, "the other runners are read as they are");
+}
+
+#[test]
+fn the_tools_runner_builds_by_its_record_and_waits_idle() {
+    let t = Tools::new("tools");
+    let case = Case::new("  400     1    10:00 /bin/bash /x/tools-runner.sh loop\n");
+    let log = ["2026-10-30 09:00 [tools] started: the tools runner"];
+    let state = |record: serde_json::Value| {
+        t.file("state/tools-flight.json", &record.to_string());
+        of(&case.read(&t, &log), "tools").state
+    };
+    assert_eq!(state(json!({"item": "X", "stage": "build"})), State::Building, "by the runner (the default)");
+    assert_eq!(state(json!({"item": "X", "stage": "check", "by": "runner"})), State::Building);
+    assert_eq!(state(json!({"item": "X", "stage": "merge"})), State::Building);
+    assert_eq!(state(json!({"item": "X", "stage": "live"})), State::Running, "live: the runner has nothing of its own to build");
+    assert_eq!(state(json!({"item": "X", "stage": "build", "by": "hand"})), State::Running, "built by hand");
+    t.file("state/.tools-idle", "");
+    assert_eq!(state(json!({"item": "X", "stage": "build", "by": "hand"})), State::Waiting, "idle: waiting");
+    assert_eq!(state(json!({"item": "X", "stage": "build"})), State::Building, "a build beats idle");
+    // gone, with a word of its own or none
+    let gone = Case::new("");
+    let all = gone.read(&t, &["2026-10-30 09:00 [tools] started: x", "2026-10-30 09:10 [tools]   the build broke"]);
+    let tools = of(&all, "tools");
+    assert_eq!(tools.state, State::Stopped);
+    assert!(tools.stopped.unwrap().why.starts_with("it ended with no word of its own"));
+}

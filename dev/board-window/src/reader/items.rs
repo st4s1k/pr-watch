@@ -1,31 +1,15 @@
 // A queue item as the item files give it (the twin of devboard/hooks/reader/item.ts, which checks the same fields): one
 // <id>.json per item in dev/queue/<folder>/ or parked|later|done/<folder>/, with the .md its `content` names. Typed:
 // serde checks the shapes (a size, a kind, no unknown key), `check` the rest. A file that fails says why in one line.
-// Part 6 of the read in Rust reads the Queue with the same Item.
+// The Queue (queue.rs) reads its lanes with the same Item (part 6 of the read in Rust).
 use super::holds::{PAUSE_ROWS, RUNNERS};
+pub use super::sizes::{Kind, Size};
 use super::Kept;
 use crate::room::plain;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-
-#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
-pub enum Size {
-    S,
-    M,
-    L,
-}
-
-#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum Kind {
-    Bug,
-    Behaviour,
-    Feature,
-    Docs,
-    Polish,
-}
 
 /// When and why an item was parked or cut
 #[derive(Deserialize, Clone, Debug)]
@@ -81,7 +65,7 @@ pub struct Item {
 }
 
 /// What a folder gave: its rows, and a line for each file that could not be read (shown in red, counted in the header)
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Listed<T> {
     pub rows: Vec<T>,
     #[serde(default)]
@@ -222,6 +206,15 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, String> {
 /// The items in dev/queue/`sub` (queued, parked/<folder> ...): each with its .md text ("" when none) and its path; a file
 /// that fails its checks, or a folder that cannot be listed, is a line in `bad`. A missing folder is an empty one.
 pub fn folder(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String, PathBuf)> {
+    read_folder(kept, queue, sub, true)
+}
+
+/// The same with no .md read: for who wants an item's fields alone (every item of every lane, to tell what a need is)
+pub fn fields_in(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String, PathBuf)> {
+    read_folder(kept, queue, sub, false)
+}
+
+fn read_folder(kept: &mut Kept, queue: &Path, sub: &str, with_md: bool) -> Listed<(Item, String, PathBuf)> {
     let mut out = Listed::default();
     let mut names: Vec<String> = match fs::read_dir(queue.join(sub)) {
         Ok(entries) => entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect(),
@@ -244,8 +237,8 @@ pub fn folder(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String,
         };
         match check(&text, &format!("{sub}/{name}"), lane) {
             Ok(item) => {
-                let md = item.content.first().and_then(|c| kept.read(&queue.join(c))).unwrap_or_default();
-                out.rows.push((item, md.trim().to_string(), path));
+                let md = item.content.first().filter(|_| with_md).and_then(|c| kept.read(&queue.join(c)));
+                out.rows.push((item, md.unwrap_or_default().trim().to_string(), path));
             }
             Err(why) => out.bad.push(why),
         }
@@ -257,6 +250,17 @@ pub fn folder(kept: &mut Kept, queue: &Path, sub: &str) -> Listed<(Item, String,
 pub(crate) fn unread<T>(card: &str, lanes: &[(&'static str, Listed<T>)]) -> Vec<String> {
     let line = |(key, l): &(&str, Listed<T>)| l.bad.iter().map(|b| format!("{}'s {card}: {b}", super::done::name(key))).collect::<Vec<_>>();
     lanes.iter().flat_map(line).collect()
+}
+
+/// A title as the queue lists it: its closing full stops off (devboard/hooks/reader/text.ts plain)
+pub(crate) fn dots_off(title: &str) -> String {
+    title.trim_end_matches('.').to_string()
+}
+
+/// Whether two titles are the same item's, however their spaces fall and with or without closing full stops
+pub(crate) fn same_title(a: &str, b: &str) -> bool {
+    let words = |t: &str| dots_off(t).split_whitespace().collect::<Vec<_>>().join(" ");
+    words(a) == words(b)
 }
 
 /// The titles of the items in dev/queue/`sub`, closing full stops and extra spaces off

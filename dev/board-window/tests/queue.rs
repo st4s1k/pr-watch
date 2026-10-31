@@ -1,0 +1,279 @@
+// Every lane's Queue, read by the window from real item, log and answer files in a made-up tools folder: the order the
+// runner picks the items in, what a need waits for, the VIP marks, the spec link, what each build is expected to cost and
+// take from the builds that finished (read once and kept), and a broken item file as a red line counted in the header.
+mod common;
+use board_window::reader::buildcosts::{expected, minutes_of};
+use board_window::reader::building::{Building, Session};
+use board_window::reader::items::{Kind, Listed, Size};
+use board_window::reader::queue::{self, Prices, QueueRow};
+use board_window::reader::runner::{Runner, State};
+use board_window::reader::sessions::Cost;
+use board_window::reader::{overlay, Kept};
+use board_window::{saved, Board, Recorder};
+use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};
+use egui_kittest::kittest::Queryable;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
+use serde_json::json;
+use std::fs;
+use std::path::PathBuf;
+
+fn now() -> Timestamp {
+    at("2026-10-30 12:00")
+}
+
+/// The time `hours` before `now()` as an item's "queued" says it
+fn hours_ago(hours: i64) -> String {
+    (now() - SignedDuration::from_hours(hours)).to_zoned(TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string()
+}
+
+fn no_prices() -> Prices<'static> {
+    Prices { built: &[], usual: &[], unit: None, tools_ran: None }
+}
+
+/// A lane's Queue rows from the folder, with these runners' builds
+fn lane(t: &Tools, key: &str, runners: &[(&'static str, Result<Runner, String>)], prices: &Prices) -> Listed<QueueRow> {
+    let all = queue::read(&mut Kept::default(), t.path(), runners, Listed::default(), prices, now());
+    all.into_iter().find(|(k, _)| *k == key).unwrap().1
+}
+
+fn ids(l: &Listed<QueueRow>) -> Vec<&str> {
+    l.rows.iter().map(|r| r.id.as_str()).collect()
+}
+
+/// A runner that builds `item`, `ran` minutes so far
+fn builds(item: &str, ran: u64, spent: f64) -> Runner {
+    let b = Building { item: item.into(), minutes: 3, seconds: 190, ran, stage: Session::Build, label: "build".into(), pid: "1".into(), cost: Ok(Cost::Units(spent)) };
+    Runner { running: true, state: State::Building, paused: None, stopped: None, bugs_wait: 0, building: Some(b), ship: None }
+}
+
+#[test]
+fn pinned_first_then_a_four_day_old_item() {
+    let t = Tools::new("pinned");
+    t.item("app", "a", json!({"queued": hours_ago(1)}));
+    t.item("app", "b", json!({"queued": hours_ago(2), "pinned": true}));
+    t.item("app", "c", json!({"queued": hours_ago(96)}));
+    t.item("app", "d", json!({"queued": hours_ago(80)}));
+    t.item("app", "e", json!({"queued": hours_ago(3), "size": "M"}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    assert_eq!(ids(&rows), ["b", "c", "d", "a", "e"], "pinned, then over 3 days old (the oldest first), then the turns");
+    assert_eq!(rows.rows.iter().map(|r| r.n).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(rows.rows[0].title, "Title of b", "its closing full stop off");
+}
+
+#[test]
+fn sizes_take_turns_from_the_saved_turn() {
+    let t = Tools::new("turns");
+    for (id, size) in [("s1", "S"), ("s2", "S"), ("s3", "S"), ("s4", "S"), ("s5", "S"), ("m1", "M"), ("m2", "M"), ("m3", "M"), ("l1", "L")] {
+        t.item("app", id, json!({"size": size, "queued": hours_ago(1)}));
+    }
+    let order = |t: &Tools| ids(&lane(t, "queue", &[], &no_prices())).join(" ");
+    assert_eq!(order(&t), "s1 s2 s3 m1 m2 l1 s4 s5 m3", "S S S M M L, then S S and the M that is left (an empty size passes its turn)");
+    t.file("state/queue-turns.json", r#"{"app": 3}"#);
+    assert_eq!(order(&t), "m1 m2 l1 s1 s2 s3 m3 s4 s5", "from slot 3");
+    t.file("state/queue-turns.json", r#"{"queue": 3}"#);
+    assert_eq!(order(&t), "m1 m2 l1 s1 s2 s3 m3 s4 s5", "the state name when the id has none");
+    t.file("state/queue-turns.json", r#"{"app": 1e30}"#);
+    assert_eq!(order(&t).split(' ').count(), 9, "a saved turn past any count still lays every item");
+    // an XL takes an L's turn, after the L's; a kind order inside a size; a move-out last
+    t.item("app", "x1", json!({"size": "XL", "queued": hours_ago(1)}));
+    t.item("app", "k1", json!({"size": "S", "kind": "polish", "queued": hours_ago(1)}));
+    t.item("app", "k2", json!({"size": "S", "kind": "bug", "queued": hours_ago(1)}));
+    t.item("app", "k3", json!({"size": "S", "title": "Move-out: the old way.", "kind": "bug", "queued": hours_ago(1)}));
+    t.file("state/queue-turns.json", "{}");
+    let all = order(&t);
+    let at = |id: &str| all.split(' ').position(|x| x == id).unwrap();
+    assert!(at("k2") < at("k1") && at("k1") < at("k3") && at("k3") > at("s5"), "bug, then polish, a move-out last in its size: {all}");
+    assert!(at("l1") < at("x1"), "an XL after the L: {all}");
+}
+
+#[test]
+fn a_need_waits_and_one_in_no_queue_says_so() {
+    let t = Tools::new("needs");
+    t.item("app", "a", json!({"queued": hours_ago(1)}));
+    t.item("app", "b", json!({"queued": hours_ago(1), "needs": ["a"]}));
+    t.item("app", "c", json!({"queued": hours_ago(1), "needs": ["nowhere"]}));
+    t.item("later/app", "l1", json!({}));
+    t.item("app", "d", json!({"queued": hours_ago(1), "needs": ["l1"]}));
+    t.item("done/app", "dn", json!({"done": {"sha": "abc1234"}}));
+    t.item("app", "e", json!({"queued": hours_ago(1), "needs": ["dn", "a"]}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!((by("b").waits.as_str(), by("b").after.clone()), ("waits for Title of a.", vec!["a".to_string()]));
+    assert_eq!(by("c").waits, "waits for nowhere: not in the queue");
+    assert_eq!(by("d").waits, "waits for Title of l1.: not in the queue", "a need in Later is in no queue");
+    assert_eq!((by("e").waits.as_str(), by("e").after.clone()), ("waits for Title of a.", vec!["a".to_string()]), "a done need is met");
+    assert_eq!(by("a").waits, "", "no need, no wait");
+    // done wins: the same id queued again and done
+    t.item("app", "dn", json!({"queued": hours_ago(1)}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert_eq!(rows.rows.iter().find(|r| r.id == "e").unwrap().after, ["a"]);
+}
+
+#[test]
+fn a_vip_sits_right_after_the_building_item() {
+    let t = Tools::new("vip");
+    for id in ["a", "b", "c", "d"] {
+        t.item("app", id, json!({"queued": hours_ago(1)}));
+    }
+    t.file("state/vip-queue.json", r#"[{"title": "Title of d."}, {"title": "Not in the queue"}]"#);
+    let runners = [("queue", Ok(builds("Title of b", 5, 0.4)))];
+    let rows = lane(&t, "queue", &runners, &no_prices());
+    assert_eq!(ids(&rows), ["b", "d", "a", "c"], "the building item, the VIP, then the rest in order");
+    assert_eq!((rows.rows[0].building, rows.rows[1].vip, rows.rows[2].vip), (true, true, false));
+    assert_eq!(rows.rows[1].n, 4, "its place number stays the one the runner's order gives it");
+    // the marks' file is named by the lane id once the state files moved to ids
+    t.file("state/.lane-ids", "2026-10-30");
+    assert!(!lane(&t, "queue", &runners, &no_prices()).rows.iter().any(|r| r.vip), "vip-queue.json is no longer read");
+    t.file("state/vip-app.json", r#"[{"title": "Title of c"}]"#);
+    assert_eq!(ids(&lane(&t, "queue", &runners, &no_prices())), ["b", "c", "a", "d"]);
+}
+
+#[test]
+fn a_spec_not_there_gives_no_link() {
+    let t = Tools::new("spec");
+    t.item("app", "there", json!({}));
+    t.file("queue/items/there.md", "Why: x.\nSpec: specs/there.md\n");
+    t.file("specs/there.md", "the spec");
+    t.item("app", "gone", json!({}));
+    t.file("queue/items/gone.md", "Why: y.\nSpec: specs/gone.md\n");
+    let rows = lane(&t, "queue", &[], &no_prices());
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap().spec.clone();
+    assert_eq!(PathBuf::from(by("there")), t.path().join("specs/there.md"));
+    assert_eq!(by("gone"), "", "the file is not there: no link that opens nothing");
+}
+
+#[test]
+fn three_s_bug_builds_give_their_middle_cost() {
+    let all = [built(1.0, "S", "bug", Some(10.0)), built(2.0, "S", "bug", Some(20.0)), built(3.0, "S", "bug", Some(30.0)), built(5.0, "M", "feature", Some(50.0))];
+    assert_eq!(expected(&all, "S", "bug"), Some(2.0), "the middle of its size and kind");
+    assert_eq!(expected(&all, "S", "docs"), Some(2.0), "no S docs build: its size");
+    assert_eq!(expected(&all, "M", "bug"), Some(5.0), "no M bug build: its size");
+    assert_eq!(expected(&all, "L", "bug"), Some(2.5), "no L build at all: all builds");
+    assert_eq!(minutes_of(&all, "S", "bug"), Some(20.0));
+    assert_eq!(minutes_of(&all, "L", "bug"), None, "never of all builds: an M is not an S");
+    assert_eq!(expected(&[], "S", "bug"), None);
+    // a lane with no build at all says so, never "about 0 min"
+    let t = Tools::new("nobuild");
+    t.item("bugs", "a", json!({"kind": "bug"}));
+    let rows = lane(&t, "bugs", &[], &no_prices());
+    assert_eq!(rows.rows[0].takes(), "No build to go by yet.");
+    // and with builds: cost, the share of the window to a tenth and the minutes
+    let prices = Prices { built: &all, usual: &[("bugs", Some(9.0))], unit: Some(20.0), tools_ran: None };
+    let rows = lane(&t, "bugs", &[], &prices);
+    let r = &rows.rows[0];
+    assert_eq!((r.cost, r.window_pct, r.minutes), (Some(2.0), Some(0.1), Some(20.0)));
+    assert_eq!(r.takes().replace('\u{a0}', " "), "Its build takes about 20 min and about 0.1 % of the 5-hour window.");
+    let r = QueueRow { minutes: Some(26.0), window_pct: Some(0.0), ..QueueRow::default() };
+    assert_eq!(r.takes().replace('\u{a0}', " "), "Its build takes about 26 min and under 0.1 % of the 5-hour window.");
+    assert_eq!(QueueRow { minutes: Some(4.0), ..QueueRow::default() }.takes().replace('\u{a0}', " "), "Its build takes about 4 min.");
+    assert_eq!(QueueRow { window_pct: Some(0.9), ..QueueRow::default() }.takes().replace('\u{a0}', " "), "Its build takes about 0.9 % of the 5-hour window.");
+    // a build of no timing falls back to the runner's usual build
+    let untimed = [built(1.0, "S", "bug", None)];
+    let rows = lane(&t, "bugs", &[], &Prices { built: &untimed, usual: &[("bugs", Some(9.0))], unit: None, tools_ran: None });
+    assert_eq!((rows.rows[0].minutes, rows.rows[0].window_pct), (Some(9.0), None));
+}
+
+#[test]
+fn the_building_item_has_spent_and_ran() {
+    let t = Tools::new("spent");
+    t.item("bugs", "a", json!({"kind": "bug"}));
+    t.item("bugs", "b", json!({"kind": "bug"}));
+    let all = [built(2.0, "S", "bug", Some(20.0))];
+    let runners = [("bugs", Ok(builds("Title of b", 12, 0.75)))];
+    let rows = lane(&t, "bugs", &runners, &Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: None });
+    let (first, second) = (&rows.rows[0], &rows.rows[1]);
+    assert_eq!((first.id.as_str(), first.building, first.spent, first.ran), ("b", true, Some(0.75), Some(12)));
+    assert_eq!((second.building, second.spent, second.ran), (false, None, None));
+    assert_eq!((first.cost, first.window_pct, first.minutes), (Some(2.0), Some(0.2), Some(20.0)));
+    // its file moved to done/ already: size and kind from there; a file nowhere is a red line, still a row
+    fs::create_dir_all(t.path().join("queue/done/bugs")).unwrap();
+    fs::rename(t.path().join("queue/bugs/b.json"), t.path().join("queue/done/bugs/b.json")).unwrap();
+    let rows = lane(&t, "bugs", &runners, &no_prices());
+    assert_eq!((rows.rows[0].id.as_str(), rows.rows[0].size, rows.rows[0].kind), ("b", Some(Size::S), Some(Kind::Bug)));
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    let rows = lane(&t, "bugs", &[("bugs", Ok(builds("Nowhere to be found", 1, 0.1)))], &no_prices());
+    assert_eq!((rows.rows[0].title.as_str(), rows.rows[0].size, rows.rows[0].building), ("Nowhere to be found", None, true));
+    assert!(rows.bad[0].contains("Nowhere to be found") && rows.bad[0].contains("no item file"), "{:?}", rows.bad);
+}
+
+#[test]
+fn the_tools_rows_are_nodes_until_part_8() {
+    let node = json!([
+        {"n": 1, "title": "In flight", "size": "S", "kind": "behaviour", "building": true, "cost": 0.2, "spent": 0.15, "minutes": 10, "ran": 1},
+        {"n": 12, "title": "Marked", "size": "L", "kind": "feature", "building": false, "vip": true, "cost": 0.26, "minutes": 22, "waits": "waits for x", "after": ["x"]},
+        {"n": 3, "size": "S", "kind": "bug"},
+        {"n": 4, "title": "Odd size", "size": "XXL", "kind": "bug"},
+        {"n": 5, "title": "No size yet", "size": "", "kind": ""},
+    ]);
+    let rows = queue::from_node(Some(&node));
+    assert_eq!(rows.rows.len(), 3);
+    assert_eq!((rows.rows[0].building, rows.rows[0].spent, rows.rows[0].ran), (true, Some(0.15), Some(1)));
+    assert_eq!((rows.rows[1].n, rows.rows[1].vip, rows.rows[1].after.clone(), rows.rows[1].size), (12, true, vec!["x".to_string()], Some(Size::L)));
+    assert_eq!((rows.rows[2].size, rows.rows[2].kind), (None, None));
+    assert_eq!(rows.bad.len(), 2, "{:?}", rows.bad);
+    assert!(rows.bad[0].contains("next[2]") && rows.bad[1].contains("XXL"), "{:?}", rows.bad);
+    assert!(queue::from_node(None).rows.is_empty());
+    // priced here as the other lanes are, node makes no minutes, share of the window nor time built any more: the builds'
+    // middle, the share of the 5-hour window, what node said it spent, and how long the tools build session has run
+    let t = Tools::new("toolsrows");
+    let all = [built(2.0, "S", "behaviour", Some(20.0))];
+    let prices = Prices { built: &all, usual: &[], unit: Some(10.0), tools_ran: Some(7) };
+    let priced = queue::read(&mut Kept::default(), t.path(), &[], rows, &prices, now()).into_iter().find(|(k, _)| *k == "tools").unwrap().1;
+    let first = &priced.rows[0];
+    assert_eq!((first.cost, first.window_pct, first.minutes, first.spent, first.ran), (Some(2.0), Some(0.2), Some(20.0), Some(0.15), Some(7)));
+    assert_eq!(priced.rows[1].ran, None, "only the row being built has a time built");
+}
+
+#[test]
+fn an_xxl_file_is_a_red_row_counted_in_the_header() {
+    let t = Tools::new("xxl");
+    t.item("app", "ok", json!({"size": "XL", "queued": hours_ago(1)}));
+    t.item("app", "x", json!({}));
+    let file = t.path().join("queue/app/x.json");
+    fs::write(&file, fs::read_to_string(&file).unwrap().replace("\"S\"", "\"XXL\"")).unwrap();
+    let mut made = json!({});
+    overlay(&mut Kept::default(), t.path(), &mut made);
+    let rows: Listed<QueueRow> = serde_json::from_value(made["queues"]["queue"].clone()).unwrap();
+    assert_eq!((ids(&rows), rows.rows[0].size), (vec!["ok"], Some(Size::XL)), "an XL is a row now");
+    assert!(rows.bad[0].starts_with("app/x.json") && rows.bad[0].contains("XXL"), "{:?}", rows.bad);
+    let unread = made["unread"].as_array().unwrap();
+    assert!(unread.iter().any(|l| l.as_str().unwrap().starts_with("Features's Queue: app/x.json")), "{unread:?}");
+    // drawn: the broken file in red under the rows, counted in the Queue's head and in the header
+    let mut r = saved();
+    r["queues"]["queue"] = made["queues"]["queue"].clone();
+    r["unread"] = json!(unread.iter().filter(|l| l.as_str().unwrap().contains("Queue")).collect::<Vec<_>>());
+    let h = common::drawn_from(Board::new(r), WIDE);
+    assert!(h.query_all_by_label_contains("app/x.json").count() > 0, "the broken file's line is not drawn");
+    assert!(h.query_all_by_label("1 not read").count() >= 1, "the header does not count it");
+}
+
+#[test]
+fn park_vip_and_unvip_change_the_rows_at_once() {
+    let r = saved();
+    let (vip, parked) = (first(&r["queues"]["queue"]["rows"][1]), first(&r["queues"]["queue"]["rows"][0]));
+    let rows = |h: &common::H| -> Vec<(String, bool)> {
+        let all = &h.state().read["queues"]["queue"]["rows"];
+        all.as_array().unwrap().iter().map(|x| (common::title(&x["title"]), x["vip"] == true)).collect()
+    };
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    let before = rows(&h);
+    right_click(&mut h, &vip);
+    h.get_by_label("VIP").click();
+    settle(&mut h);
+    assert!(rows(&h)[1].1, "the row is not marked VIP at once");
+    right_click(&mut h, &vip);
+    h.get_by_label("un-VIP").click();
+    settle(&mut h);
+    assert!(!rows(&h)[1].1, "the mark stays");
+    tall(&mut h);
+    right_click(&mut h, &parked);
+    h.get_by_label("Park").click();
+    settle(&mut h);
+    let after = rows(&h);
+    assert_eq!(after.len(), before.len() - 1, "the parked row stays");
+    assert!(!after.iter().any(|(t, _)| t.starts_with(&parked)));
+}

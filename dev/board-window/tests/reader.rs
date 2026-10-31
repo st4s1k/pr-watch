@@ -61,6 +61,7 @@ fn holds_of(want: &Value) -> Holds {
         lanes: map(&want["lane_pauses"]).into_iter().map(|(k, v)| (k, Ok(text(&v)))).collect(),
         here: map(&want["pause_at"]).into_iter().map(|(k, v)| (k, text(&v))).collect(),
         bad: vec![],
+        stops: BTreeMap::new(), // node does not make them for the window
         stop: want["stop"].as_object().map(|s| Stop {
             how: if s["how"] == "after" { How::After } else { How::Now },
             since: text(&s["since"]),
@@ -324,18 +325,8 @@ fn a_release_a_rerun_and_a_planned_restart() {
     let tree = under(&table, vec!["20".into()]);
     let none = HashSet::new();
     let bug = releasing(&table, &tree, true, &none).unwrap();
-    assert_eq!(
-        (
-            bug["version"].as_str(),
-            bug["minutes"].as_u64(),
-            bug["seconds"].as_u64()
-        ),
-        (Some("v1.2.3"), Some(3), Some(185))
-    );
-    assert_eq!(
-        releasing(&table, &tree, false, &none).unwrap()["version"],
-        "v2.0.0"
-    );
+    assert_eq!((bug.version.as_str(), bug.minutes, bug.seconds), ("v1.2.3", 3, 185));
+    assert_eq!(releasing(&table, &tree, false, &none).unwrap().version, "v2.0.0");
     assert!(releasing(&table, &tree, true, &tree).is_none());
     assert_eq!(rerunning(&table).unwrap()["what"], "2 tests");
     assert_eq!(

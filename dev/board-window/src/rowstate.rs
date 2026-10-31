@@ -1,8 +1,9 @@
 // A runner's row in the Runners card: whether you paused it, and the state word and colour it shows. The pause comes
 // first (the maintainer, 2026-10-30, quiz "Queue all three (Recommended)"): the Pause stops the session now, so a
 // paused runner is not finishing its item. One colour per meaning: green builds, amber is paused or stopping, grey waits.
-use crate::read::{holds, text};
+use crate::read::holds;
 use crate::reader::holds::{At, By};
+use crate::reader::runner::{Runner, State};
 use crate::theme::Tone;
 use serde_json::Value;
 
@@ -25,23 +26,14 @@ pub fn all_paused(r: &Value) -> bool {
     LANES.iter().all(|lane| paused_by_you(r, lane).is_some())
 }
 
-fn capital(s: &str) -> String {
-    let mut words = s.to_string();
-    words[..1].make_ascii_uppercase();
-    words
-}
-
-/// A runner's state word, its tone, and whether a session of its own runs. `key` is the runner's key in the read (""
-/// for the main one, whose read has no state word: its flags say stopping and restarting); `v` is its node
-pub fn state(r: &Value, key: &str, v: &Value) -> (String, Tone, bool) {
-    let lane = if key.is_empty() { "queue" } else { key };
-    let flag = |name: &str| key.is_empty() && v[name].as_bool() == Some(true);
-    let word = match text(v, "state") {
-        "" if flag("stopping") => "stopping",
-        "" if flag("restarting") => "restarting",
-        s => s,
+/// A runner's state word, its tone, and whether a session of its own runs. `lane` is the runner's lane key in the read
+/// (queue, bugs, testfix, tools, rust); `runner` is what the reader made of it: one it could not read says why, in red
+pub fn state(r: &Value, lane: &str, runner: &Result<Runner, String>) -> (String, Tone, bool) {
+    let runner = match runner {
+        Ok(runner) => runner,
+        Err(why) => return (why.clone(), Tone::Bad, false),
     };
-    if v["running"].as_bool() != Some(true) {
+    if !runner.running {
         return ("Not running".into(), Tone::Warn, false);
     }
     match paused_by_you(r, lane) {
@@ -50,13 +42,15 @@ pub fn state(r: &Value, key: &str, v: &Value) -> (String, Tone, bool) {
         Some(Err(why)) => return (format!("Paused by you · {why}"), Tone::Bad, false),
         None => {}
     }
-    match word {
-        "stopping" | "restarting" => (capital(word), Tone::Warn, false),
-        "building" | "shipping" | "running" => (capital(word), Tone::Good, word == "building"),
-        "paused" => ("Waits for room".into(), Tone::Plain, false),
-        _ if !text(&v["paused"], "until").is_empty() => ("Waits for room".into(), Tone::Plain, false),
-        "" if key.is_empty() => ("Waiting for an item".into(), Tone::Plain, false),
-        "" => ("Waiting".into(), Tone::Plain, false),
-        s => (capital(s), Tone::Plain, false),
+    match runner.state {
+        State::Restarting => ("Restarting".into(), Tone::Warn, false),
+        State::Stopping => ("Stopping".into(), Tone::Warn, false),
+        State::Building => ("Building".into(), Tone::Good, true),
+        State::Shipping => ("Shipping".into(), Tone::Good, false),
+        State::Running => ("Running".into(), Tone::Good, false),
+        State::Paused => ("Waits for room".into(), Tone::Plain, false),
+        State::Waiting if lane == "queue" => ("Waiting for an item".into(), Tone::Plain, false),
+        State::Waiting => ("Waiting".into(), Tone::Plain, false),
+        State::Stopped | State::Off => ("Not running".into(), Tone::Warn, false), // a runner that runs is neither
     }
 }

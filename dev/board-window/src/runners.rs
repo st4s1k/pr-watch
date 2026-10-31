@@ -8,8 +8,9 @@ use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::rowstate;
 use crate::parts::{callout, fact, facts, grid, row};
-use crate::read::{holds, num, runner_session, text, watchdog as watchdog_of};
+use crate::read::{holds, num, runner as runner_of, runner_session, watchdog as watchdog_of};
 use crate::reader::doctors::MOST;
+use crate::reader::lanes::GatePause;
 use crate::reader::watchdog::Watchdog;
 use crate::run::cmd;
 use crate::settings::settings;
@@ -30,14 +31,6 @@ pub const RUNNERS: [(&str, &str); 5] = [
     ("tools", "Tools runner"),
     ("rust", "Rust runner"),
 ];
-
-fn runner<'a>(r: &'a Value, key: &str) -> &'a Value {
-    if key.is_empty() {
-        &r["runner"]
-    } else {
-        &r[key]["runner"]
-    }
-}
 
 pub fn runners(ui: &mut Ui, b: &mut Board) {
     section(
@@ -93,9 +86,11 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .iter()
         .map(|(key, name)| {
             let id = if key.is_empty() { "runner" } else { key };
+            let lane = if key.is_empty() { "queue" } else { key };
             let (words, share) = share(&b.read, id);
-            let state = rowstate::state(&b.read, key, runner(&b.read, key));
-            let running = runner(&b.read, key)["running"].as_bool() == Some(true);
+            let runner = runner_of(&b.read, lane);
+            let state = rowstate::state(&b.read, lane, &runner);
+            let running = runner.as_ref().is_ok_and(|r| r.running);
             (*key, *name, state, words, share, running)
         })
         .collect();
@@ -232,18 +227,18 @@ fn watchdog(ui: &mut Ui, b: &mut Board) {
     });
 }
 
+/// What the band says while the gate holds the builds: when the room comes and when the gate looks again; none while the
+/// gate names no time of room
+pub fn band_words(p: &GatePause) -> Option<String> {
+    (!p.until.is_empty()).then(|| format!("Room about {}, looks again {}", p.until, p.next_look))
+}
+
 /// While the gate holds the builds: "Builds wait for room", when, and when it looks again
 pub fn band(ui: &mut Ui, b: &mut Board) {
-    let p = &b.read["runner"]["paused"];
-    if text(p, "until").is_empty() {
-        return;
+    let pause = runner_of(&b.read, "queue").ok().and_then(|r| r.paused);
+    if let Some(detail) = pause.as_ref().and_then(band_words) {
+        callout(ui, Tone::Warn, Icon::Pause, "Builds wait for room", &detail);
     }
-    let detail = format!(
-        "Room about {}, looks again {}",
-        text(p, "until"),
-        text(p, "next_look")
-    );
-    callout(ui, Tone::Warn, Icon::Pause, "Builds wait for room", &detail);
 }
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session

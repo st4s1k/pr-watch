@@ -1,10 +1,19 @@
 // What a runner's block takes from the process table (part 3 of the item): a release being cut, a test rerun, a planned
 // restart. Twin of devboard/hooks/reader/building.ts's releasing, rerunning and planned.
 use super::procs::Proc;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
+
+/// A release being cut: its version, and how long it has run
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Releasing {
+    pub version: String,
+    pub minutes: u64,
+    pub seconds: u64,
+}
 
 /// bin/release.sh cutting a release now: one of `tree`'s runner (`bugs`), or one of no runner's but the feature runner's,
 /// not under `not` (the other runners' trees)
@@ -13,14 +22,14 @@ pub fn releasing(
     tree: &HashSet<String>,
     bugs: bool,
     not: &HashSet<String>,
-) -> Option<Value> {
+) -> Option<Releasing> {
     let found = table.iter().find(|p| {
         tree.contains(&p.pid) == bugs
             && !not.contains(&p.pid)
             && release_version(&p.command).is_some()
     })?;
-    let version = release_version(&found.command)?;
-    Some(json!({ "version": version, "minutes": found.secs / 60, "seconds": found.secs }))
+    let version = release_version(&found.command)?.to_string();
+    Some(Releasing { version, minutes: found.secs / 60, seconds: found.secs })
 }
 
 /// The version after `bin/release.sh` in a command ("v" and a digit), else none

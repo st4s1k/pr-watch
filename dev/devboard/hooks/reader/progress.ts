@@ -10,7 +10,6 @@ import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from '
 import { cloneWait } from './clonewait.ts'
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
-import { timed } from './buildtime.ts'
 import { heldOf } from './holdsread.ts'
 import { building, inbox, laneRunner, planned, releasing, rerunning, RUST_FILES, suites, TESTS_FILES, testing, testsJob } from './building.ts'
 import { doctors, down } from './doctors.ts'
@@ -22,7 +21,7 @@ import { originLock } from './originlock.ts'
 import { ownCosts } from './owncost.ts'
 import { asRecord, exists, out, pastLogLines, readJson, type Io } from './io.ts'
 import { modeOf } from './gatemode.ts'
-import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
+import { failing, holds, lanes, notApplied, paused, RUST, stopped, tagged, TESTFIX } from './lanes.ts'
 import { lanePark } from './lanepark.ts'
 import { lockWait } from './lockwait.ts'
 import { after } from './text.ts'
@@ -35,7 +34,7 @@ import { boardReleases } from './boardreleases.ts'
 import { sessions } from './sessions.ts'
 import { shares } from './shares.ts'
 import { readSettings } from './sessionsettings.ts'
-import { bugBuildMinutes, buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
+import { buildMinutes, builtWaiting, shipping, sizeKind } from './shipping.ts'
 import { quiet, stop } from './stop.ts'
 import { notes, SLEEP_FILE } from './sleep.ts'
 import { costs, stuck } from './stuck.ts'
@@ -210,9 +209,6 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     }
     data.stuck = stuck(data)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
-    const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items),
-      testfix: bugBuildMinutes(testLines, items), rust: bugBuildMinutes(rustLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
-    timed(data, usual, built)                              // and how long each takes to build, for the pause line
     const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
     data.shares = own.shares
     ownCosts(data, own.answered, built)                    // each In flight card's build alone

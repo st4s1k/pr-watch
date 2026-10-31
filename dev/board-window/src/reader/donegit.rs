@@ -14,7 +14,7 @@ pub struct Commit {
 }
 
 /// What git printed, or the first line it said when it failed
-fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, String> {
+pub(crate) fn git(repo: &Path, args: &[&str], what: &str) -> Result<String, String> {
     let out = Command::new("git")
         .arg("-C")
         .arg(repo)

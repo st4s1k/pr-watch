@@ -2,10 +2,10 @@
 // an older board may lack is optional here.
 import type { ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
-import type { Flaky, Groom, Queue, QueueItem } from './queuemodel.ts'
+import type { Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
-export type { Flaky, Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
+export type { Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'

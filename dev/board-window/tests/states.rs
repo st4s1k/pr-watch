@@ -3,6 +3,8 @@
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
 use board_window::reader::holds::How;
+use board_window::reader::runner::{self, State};
+use board_window::theme::Tone;
 use board_window::{Board, Recorder};
 use common::*;
 use eframe::egui::{accesskit::Role, Color32, Rect};
@@ -13,6 +15,7 @@ const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
 const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
 const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 
+const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "rust"];
 const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Rust runner"];
 
 fn read() -> Value {
@@ -60,11 +63,9 @@ fn says(h: &H, name: &str, words: &str, colour: Color32) {
 fn the_maintainers_case_reads_paused_by_you_in_amber() {
     let mut r = read();
     set_lane_pauses(&mut r, &[("queue", "17:48"), ("bugs", "00:37"), ("testfix", "00:37")]);
-    for lane in ["bugs", "testfix"] {
-        r[lane]["runner"]["state"] = json!("stopping");
+    for lane in ["queue", "bugs", "testfix"] {
+        common::runner(&mut r, lane, |x| (x.state, x.paused) = (State::Stopping, None));
     }
-    r["runner"]["stopping"] = json!(true);
-    r["runner"]["paused"] = Value::Null;
     let h = rows(r, WIDE);
     says(&h, "Runner", "Paused by you · 17:48", AMBER);
     says(&h, "Bug runner", "Paused by you · 00:37", AMBER);
@@ -76,9 +77,8 @@ fn the_maintainers_case_reads_paused_by_you_in_amber() {
 #[test]
 fn without_its_pause_a_stopping_runner_reads_stopping() {
     let mut r = read();
-    r["bugs"]["runner"]["state"] = json!("stopping");
-    r["runner"]["stopping"] = json!(true);
-    r["runner"]["paused"] = Value::Null;
+    common::runner(&mut r, "bugs", |x| x.state = State::Stopping);
+    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Stopping, None));
     let h = rows(r, WIDE);
     says(&h, "Bug runner", "Stopping", AMBER);
     says(&h, "Runner", "Stopping", AMBER);
@@ -106,45 +106,64 @@ fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
 
 #[test]
 fn each_state_has_one_colour() {
-    // (what the bug runner's node says, the words, the colour); the pause gate's "until" is cleared unless the case sets it
+    // (what the bug runner is, the words, the colour); its gate pause is cleared unless the case sets it
     let cases = [
-        ("building", "Building", GREEN),
-        ("shipping", "Shipping", GREEN),
-        ("running", "Running", GREEN),
-        ("waiting", "Waiting", TEXT2),
-        ("stopping", "Stopping", AMBER),
-        ("restarting", "Restarting", AMBER),
-        ("idle", "Idle", TEXT2),
+        (State::Building, "Building", GREEN),
+        (State::Shipping, "Shipping", GREEN),
+        (State::Running, "Running", GREEN),
+        (State::Waiting, "Waiting", TEXT2),
+        (State::Stopping, "Stopping", AMBER),
+        (State::Restarting, "Restarting", AMBER),
     ];
     for (state, words, colour) in cases {
         let mut r = read();
-        r["bugs"]["runner"]["state"] = json!(state);
-        r["bugs"]["runner"]["paused"] = Value::Null;
+        common::runner(&mut r, "bugs", |x| (x.state, x.paused) = (state, None));
         says(&rows(r, WIDE), "Bug runner", words, colour);
     }
-    // the usage gate holds: node's word, or its "until" alone
+    // the usage gate holds
     let mut r = read();
-    r["bugs"]["runner"]["state"] = json!("paused");
+    common::runner(&mut r, "bugs", |x| x.state = State::Paused);
     says(&rows(r, WIDE), "Bug runner", "Waits for room", TEXT2);
+    // the main runner waits for an item, or the gate holds it
     let mut r = read();
-    r["bugs"]["runner"]["state"] = json!("waiting");
-    says(&rows(r, WIDE), "Bug runner", "Waits for room", TEXT2);
-    // the main runner has no state word
-    let mut r = read();
-    r["runner"]["paused"] = Value::Null;
+    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Waiting, None));
     says(&rows(r, WIDE), "Runner", "Waiting for an item", TEXT2);
     says(&rows(read(), WIDE), "Runner", "Waits for room", TEXT2);
     let mut r = read();
-    r["runner"]["paused"] = Value::Null;
-    r["runner"]["restarting"] = json!(true);
+    common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Restarting, None));
     says(&rows(r, WIDE), "Runner", "Restarting", AMBER);
     // not running, and paused by you
     let mut r = read();
-    r["bugs"]["runner"]["running"] = json!(false);
+    common::runner(&mut r, "bugs", |x| x.running = false);
     says(&rows(r, WIDE), "Bug runner", "Not running", AMBER);
     let mut r = read();
     set_lane_pauses(&mut r, &[("bugs", "10:00")]);
     says(&rows(r, WIDE), "Bug runner", "Paused by you · 10:00", AMBER);
+}
+
+#[test]
+fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
+    let red = Tone::Bad.colour();
+    let why = "ps: exit 1: operation not permitted";
+    let mut r = read();
+    for lane in LANES {
+        r["runners"][lane] = json!({ "Err": why });
+    }
+    let all: Vec<(&'static str, Result<runner::Runner, String>)> = LANES.iter().map(|l| (*l, Err(why.to_string()))).collect();
+    r["unread"] = json!(runner::unread(&all));
+    let h = rows(r, WIDE);
+    for name in NAMES {
+        says(&h, name, why, red);
+    }
+    assert!(h.query_by_label("Not running").is_none(), "not five 'Not running'");
+    h.get_by_label("5 not read");
+    // one runner unread, the others fine
+    let mut r = read();
+    r["runners"]["rust"] = json!({ "Err": "state/queue.log is not there" });
+    let h = rows(r, WIDE);
+    says(&h, "Rust runner", "state/queue.log is not there", red);
+    says(&h, "Bug runner", "Waits for room", TEXT2);
+    h.get_by_label_contains("Not read"); // the lane's pill, where nothing is in flight
 }
 
 #[test]
@@ -226,10 +245,9 @@ fn waits_in_lane_headings_are_grey() {
         texts.iter().find(|t| t.words == words).unwrap_or_else(|| panic!("no {words}")).colour
     };
     let mut r = read();
-    r["bugs"]["runner"]["paused"] = Value::Null;
-    r["testfix"]["runner"]["bugs_wait"] = json!(3);
+    common::runner(&mut r, "bugs", |x| x.paused = None);
+    common::runner(&mut r, "testfix", |x| (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None));
     r["testfix"]["flight"] = Value::Null;
-    r["testfix"]["runner"]["state"] = json!("waiting");
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
     // the saved read has a lane that goes on when the gate has room

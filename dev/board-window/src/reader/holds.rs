@@ -4,7 +4,7 @@
 // Rust, part 3).
 use super::{hm_of, record, Kept};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -19,8 +19,6 @@ pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("suite", "tests"),
 ];
 pub(crate) const RUNNERS: usize = 5;
-/// The runners' keys in the read, whose stop the board's Stop makes quiet
-const RUNNER_KEYS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"];
 
 /// A time as "HH:MM", or why it is none
 pub type At = Result<String, String>;
@@ -59,12 +57,15 @@ pub struct Stop {
 }
 
 /// Every hold: the pause, each runner's and the tests job's own pause (by its state name: queue, bugs, testfix, tools,
-/// rust, tests), each runner's "pause here" title (by state name), and the Stop
+/// rust, tests), each runner's "pause here" title (by state name), each runner's own stop after its item (by state name,
+/// with why: "" when you stopped it, else the rule that did), and the Stop
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Holds {
     pub pause: Option<Pause>,
     pub lanes: BTreeMap<String, At>,
     pub here: BTreeMap<String, String>,
+    #[serde(default)]
+    pub stops: BTreeMap<String, String>,
     pub stop: Option<Stop>,
     /// What it could not read in holds.json (not JSON, or a paused value that is no text)
     #[serde(default)]
@@ -195,12 +196,29 @@ fn here(kept: &mut Kept, state: &Path, moved: bool) -> BTreeMap<String, String> 
     out
 }
 
+/// Each runner stopped after its item (by state name): holds.json's "stopped" (by lane id, its why) and the old STOP and
+/// STOP-<state> files (no why), as holds.ts's held() reads them
+fn stops(kept: &mut Kept, state: &Path) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    let json = kept.json(&state.join("holds.json"));
+    for (id, name) in &PAUSE_ROWS[..RUNNERS] {
+        if let Some(v) = record(json.as_ref().and_then(|j| j.get("stopped"))).get(*id) {
+            out.insert((*name).to_string(), v.get("why").and_then(Value::as_str).unwrap_or("").to_string());
+        }
+        let file = if *name == "queue" { "STOP".to_string() } else { format!("STOP-{name}") };
+        if kept.read(&state.join(file)).is_some() {
+            out.entry((*name).to_string()).or_default();
+        }
+    }
+    out
+}
+
 /// The board's Stop: how, since when, what it waits for, when it ended; None when not stopped
 fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
     let text = kept.read(&state.join("STOPPED"))?;
     let lines: Vec<&str> = text.lines().collect();
     let first: Vec<&str> = lines.first().copied().unwrap_or("").split(' ').collect();
-    let after = |p: &str| lines.iter().filter_map(|l| l.strip_prefix(p)).last();
+    let after = |p: &str| lines.iter().filter_map(|l| l.strip_prefix(p)).next_back();
     let ended = after("ended ");
     let waits = if ended.is_some() {
         ""
@@ -224,23 +242,5 @@ pub fn read(kept: &mut Kept, state: &Path) -> Holds {
         .iter()
         .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?))))
         .collect();
-    Holds { pause: pause(kept, state, &held), lanes, here: here(kept, state, moved), stop: stop(kept, state), bad }
-}
-
-/// Stopped by you: no runner's own stop is an alarm, and one that ended says "off"
-pub fn quiet(read: &mut Map<String, Value>) {
-    for key in RUNNER_KEYS {
-        let runner = if key == "runner" {
-            read.get_mut("runner")
-        } else {
-            read.get_mut(key).and_then(|b| b.get_mut("runner"))
-        };
-        let Some(Value::Object(r)) = runner else {
-            continue;
-        };
-        r.insert("stopped".into(), Value::Null);
-        if r.get("state") == Some(&json!("stopped")) {
-            r.insert("state".into(), json!("off"));
-        }
-    }
+    Holds { pause: pause(kept, state, &held), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad }
 }

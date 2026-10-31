@@ -22,7 +22,7 @@ fn world() -> Value {
     for x in r["sessions"]["away"].as_array_mut().unwrap() {
         x["folder"] = json!(PATH);
     }
-    r["queue"]["next"][2]["title"] = json!(long("queue"));
+    common::queue(&mut r, "queue", |q| q.rows[2].title = long("queue"));
     r["done"]["queue"]["Ok"][0]["title"] = json!(long("done"));
     r["parked"]["queue"]["rows"][0]["title"] = json!(long("parked"));
     r["later"] = json!({"queue": {"rows": [{"title": long("later"), "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]}});

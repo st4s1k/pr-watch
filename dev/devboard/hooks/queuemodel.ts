@@ -11,14 +11,12 @@ export type QueueItem = {
   md?: string                                         // its text as Markdown, for the devboard (reader/queuefolder.ts)
   spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
   cost?: number                                       // what it is expected to cost, M units (reader/expected.ts)
-  window_pct?: number                                 // the same in ≈ % of the 5-hour window
   spent?: number                                      // the item being built: what its build spent so far, M units
-  minutes?: number                                    // how long its build is expected to take, each part (reader/buildtime.ts)
+  minutes?: number                                    // how long its build is expected to take, each part (the devboard's reader/queue.rs; node no longer makes it)
   ran?: number                                        // the item being built: how long its build ran so far, minutes
 }
-export type Flaky = { time: string; commit: string; test: string }
 
 // The groom (run-queue.sh groom): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
-export type Queue = { next: QueueItem[]; count: number; flaky: Flaky[]; groom?: Groom | null }
+export type Queue = { next: QueueItem[]; count: number; groom?: Groom | null }

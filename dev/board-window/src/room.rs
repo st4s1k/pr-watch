@@ -7,7 +7,8 @@
 use crate::budget::{allowed_at, reaches_at};
 use crate::gate::{builds_of, calendar_of, mode_now, own_mode, resume_on, used_of};
 use crate::pause::{pause_at, pause_mark, room_at};
-use crate::read::{holds, lanes, list, points, settings};
+use crate::read::{holds, lanes, points, settings};
+use crate::reader::queue::QueueRow;
 use crate::{rowstate, sources};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -29,45 +30,38 @@ fn on_agy(read: &Value, lane: &str) -> bool {
 }
 
 /// What a build in flight still spends, M units: its cost less what it spent; past its cost a quarter of it more
-fn still_spends(i: &Value) -> f64 {
-    let cost = i["cost"].as_f64().unwrap_or(0.0);
-    (cost - i["spent"].as_f64().unwrap_or(0.0)).max(cost / 4.0)
+fn still_spends(i: &QueueRow) -> f64 {
+    let cost = i.cost.unwrap_or(0.0);
+    (cost - i.spent.unwrap_or(0.0)).max(cost / 4.0)
 }
 
 /// What the builds in flight in the five lanes still spend, M units
 fn in_flight(read: &Value) -> f64 {
     lanes(read)
-        .iter()
+        .into_iter()
         .filter(|l| !on_agy(read, l.key))
-        .flat_map(|l| list(&l.queue["next"]))
-        .filter(|i| i["building"] == true)
-        .map(still_spends)
+        .flat_map(|l| l.queue.rows)
+        .filter(|i| i.building)
+        .map(|i| still_spends(&i))
         .sum()
 }
 
 /// The next build the gate looks at: the first waiting item of a runner with no build in flight (it asks the gate now),
 /// else the first waiting item of any, in the runners' order. A runner stopped, off, paused by you or on Antigravity
 /// takes no turn, and none of its items from its "pause here" on
-fn next_build(read: &Value) -> Option<&Value> {
+fn next_build(read: &Value) -> Option<QueueRow> {
     let (held, own) = (rowstate::top_paused(read), holds(read));
-    let turns: Vec<(Option<&Value>, bool)> = lanes(read)
-        .iter()
-        .filter(|l| l.runner["running"] == true && !held && !own.lanes.contains_key(l.key) && !on_agy(read, l.key))
+    let turns: Vec<(Option<QueueRow>, bool)> = lanes(read)
+        .into_iter()
+        .filter(|l| l.runner.as_ref().is_ok_and(|r| r.running) && !held && !own.lanes.contains_key(l.key) && !on_agy(read, l.key))
         .map(|l| {
-            let items = list(&l.queue["next"]);
+            let items = l.queue.rows;
             let at = own.here.get(l.key)
                 .map(String::as_str)
                 .filter(|t| !t.is_empty())
-                .and_then(|t| {
-                    items
-                        .iter()
-                        .position(|i| plain(i["title"].as_str().unwrap_or("")) == plain(t))
-                });
+                .and_then(|t| items.iter().position(|i| plain(&i.title) == plain(t)));
             let items = &items[..at.unwrap_or(items.len())];
-            (
-                items.iter().find(|i| i["building"] != true),
-                !items.iter().any(|i| i["building"] == true),
-            )
+            (items.iter().find(|i| !i.building).cloned(), !items.iter().any(|i| i.building))
         })
         .collect();
     let waiting = |idle: bool| {
@@ -75,7 +69,7 @@ fn next_build(read: &Value) -> Option<&Value> {
             .iter()
             .find(|(next, free)| next.is_some() && (*free || !idle))
     };
-    waiting(true).or_else(|| waiting(false))?.0
+    waiting(true).or_else(|| waiting(false))?.0.clone()
 }
 
 /// The room at now as the Day view says it: running, cost, minutes, fits, at, opens (and budget: true against the
@@ -89,15 +83,12 @@ pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
     let Some(next) = next_build(read) else {
         return Value::Null;
     };
-    let (running, cost) = (
-        in_flight(read) / unit,
-        next["cost"].as_f64().unwrap_or(0.0) / unit,
-    );
+    let (running, cost) = (in_flight(read) / unit, next.cost.unwrap_or(0.0) / unit);
     let used = points(&u["series"]["points"])
         .last()
         .map_or_else(|| used_of(u), |p| p[1]);
     let room = |fits: bool, at: Option<f64>, budget: bool| {
-        let mut room = json!({ "running": running, "cost": cost, "minutes": next["minutes"].as_f64(), "fits": fits,
+        let mut room = json!({ "running": running, "cost": cost, "minutes": next.minutes, "fits": fits,
             "at": at, "opens": u["gate_opens"].as_str().unwrap_or("") });
         if budget {
             room["budget"] = json!(true);
@@ -140,16 +131,22 @@ pub fn room_of(read: &Value, tz: &TimeZone) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::reader::lanes::GatePause;
+    use crate::reader::runner::{Runner, State};
     use crate::reader::settings::{Settings, Source};
+
+    fn runner() -> Result<Runner, String> {
+        Ok(Runner { running: true, state: State::Waiting, paused: None::<GatePause>, stopped: None, bugs_wait: 0, building: None, ship: None })
+    }
 
     /// The features runner (key "queue", settings key "") builds `a` and waits with `b`; the bug runner builds `x`
     fn world(features_on_agy: bool, switch: bool) -> Value {
-        let item = |t: &str, building: bool| json!({"title": t, "building": building, "cost": 30.0, "spent": 10.0});
+        let item = |t: &str, building: bool| QueueRow { title: t.into(), building, cost: Some(30.0), spent: Some(10.0), ..QueueRow::default() };
         let mut set = Settings { antigravity_on: switch, ..Settings::default() };
         set.lanes.get_mut("").unwrap().source = Ok(if features_on_agy { Source::Antigravity } else { Source::Subscription });
         json!({
-            "runner": {"running": true}, "queue": {"next": [item("a", true), item("b", false)]},
-            "bugs": {"runner": {"running": true}, "queue": {"next": [item("x", true)]}},
+            "runners": {"queue": runner(), "bugs": runner()},
+            "queues": {"queue": {"rows": [item("a", true), item("b", false)]}, "bugs": {"rows": [item("x", true)]}},
             "settings": set,
         })
     }
@@ -161,7 +158,7 @@ mod tests {
         assert!(next_build(&on).is_none(), "the bug runner has no waiting item, the features runner takes no turn");
         let off = world(true, false);
         assert_eq!(in_flight(&off), 40.0, "the switch off: the subscription, a counts");
-        assert_eq!(next_build(&off).unwrap()["title"], "b");
+        assert_eq!(next_build(&off).unwrap().title, "b");
         assert_eq!(in_flight(&world(false, true)), 40.0, "picked another source: a counts");
     }
 }

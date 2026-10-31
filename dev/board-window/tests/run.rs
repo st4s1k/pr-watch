@@ -53,7 +53,7 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     let rec = Recorder::new();
     let mut r = read();
     set_lane_pauses(&mut r, &[("bugs", "09:00")]);
-    r["bugs"]["runner"]["running"] = json!(false);
+    common::runner(&mut r, "bugs", |x| x.running = false);
     let mut h = running(r, &rec, WIDE);
     // the rows: runner, bugs, tests, tools, rust
     click(&mut h, "Pause", 1); // the tests runner (a row's is called Pause, Resume or Start)
@@ -868,7 +868,7 @@ fn each_link_opens_its_page() {
     r["releases"][2]["kind"] = json!(null); // a release of PR Watch: its tag's page
     r["tools"]["flight"]["pushed"] = json!("abc1234");
     r["tools"]["flight"]["commit"] = json!("abc1234");
-    r["tools"]["queue"]["next"][1]["spec"] = json!("/x/specs/a b.md");
+    common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
     let queued = first(&r["tools"]["queue"]["next"][1]);
     let mut h = common::drawn_from(board_window::Board::new(r.clone()), WIDE);
     fold(&mut h, "Tools");

@@ -688,10 +688,9 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
     })));
     states.push(("stopped", with(&|r| common::set_stop(r, board_window::reader::holds::How::After))));
     states.push(("no runner runs", with(&|r| {
-        for k in ["bugs", "testfix", "tools", "rust"] {
-            r[k]["runner"]["running"] = json!(false);
+        for k in ["queue", "bugs", "testfix", "tools", "rust"] {
+            common::runner(r, k, |x| x.running = false);
         }
-        r["runner"]["running"] = json!(false);
     })));
     states.push(("the tests job off", with(&|r| r["tests_job"]["state"] = json!("off"))));
     states.push(("later items in every lane", with(&|r| {
@@ -718,8 +717,9 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
 fn an_open_rows_markdown_draws_formatted() {
     // the maintainer, 2026-10-29, "yes to all five and the split": an item's text shows as formatted Markdown
     let mut read = board_window::saved();
-    read["queue"]["next"][0]["md"] =
-        "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into();
+    common::queue(&mut read, "queue", |q| {
+        q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into()
+    });
     let title: String = read["queue"]["next"][0]["title"]
         .as_str()
         .unwrap()

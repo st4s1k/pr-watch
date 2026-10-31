@@ -31,7 +31,7 @@ const SPEC: BoardData = {
     flight: { item: 'The groom runs once a day', stages: [], stage: 'build', since: '', note: '', branch: 'b' } },
   bugs: { runner: { running: false, state: 'stopped', stopped: { time: '04:05', why: 'a rebase failed on "test_changed … fails on v1.92.0"' } },
     queue: { next: [], count: 11 }, inbox: Array.from({ length: 9 }, (_, i) => 'Bug ' + i) },
-  queue: { next: [], count: 3, flaky: [], groom: { when: 'Wed 03:10', dropped: 0, asks: [
+  queue: { next: [], count: 3, groom: { when: 'Wed 03:10', dropped: 0, asks: [
     { list: 'bugs', title: 'stage line draws its circles over the line', why: 'fixed in 37281a8' },
     { list: 'bugs', title: 'test_send_to_my_session … fails on v1.97.0', why: 'it has passed every run since v1.98.0' }] } },
   usage: { window: 5, window_resets: '', week: 96, week_resets: '', calendar: 33, pace: '63 % ahead', gate_points: 0, gate_on: false },

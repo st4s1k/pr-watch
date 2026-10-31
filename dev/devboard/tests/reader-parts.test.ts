@@ -1,6 +1,6 @@
 // An item built in parts: the In flight card says which part and what it does (while it builds, from the item's own
-// file in dev/queue/; once handed to its check, from its commit's title), the Queue says how many parts and how many
-// shipped; an item with no parts as before. Made-up item files and git answers only.
+// file in dev/queue/; once handed to its check, from its commit's title); an item with no parts as before. Made-up item
+// files and git answers only.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
@@ -98,15 +98,10 @@ const MOVES = {
   [Q + 'app/move-b.item']: '**' + MOVE_B + '** *(L · feature)* Built in three parts. Part 1 built\n   2026-10-09: its api. Next, part 2: reviews hooks.\n',
 }
 
-test('items that share the words before their colon: only the one in parts says so, with its own parts shipped', async () => {
-  const released = ['Move-out, part 1: reviews api', 'Move-out, part 3: health docs', 'Move-out, part 2: health hooks',
-    'Move-out, part 1: health api'].join('\n')                                   // newest first: health's three, then reviews' first
-  const w = io(MOVES, '', released)
-  expect((await queue(w, filesOf(w), null, null)).next.map((i) => i.parts)).toEqual([undefined, { total: 3, shipped: 1 }])
+test('items that share the words before their colon: only the one in parts is split in the In flight card', async () => {
+  const w = io(MOVES)
   expect((await flight(w, [], input({ building: building(MOVE_B) })))?.item).toBe('Move-out, part 2 of 3: reviews hooks')
   expect((await flight(w, [], input({ building: building(MOVE_A) })))?.item).toBe('Move-out: health into a plugin')
-  const before = io(MOVES, '', released.split('\n').slice(1).join('\n'))        // only health's parts released yet
-  expect((await queue(before, filesOf(before), null, null)).next[1]?.parts).toEqual({ total: 3, shipped: 0 })
 })
 
 test('an item with no parts keeps its title, building or shipped', async () => {
@@ -115,16 +110,6 @@ test('an item with no parts keeps its title, building or shipped', async () => {
   expect((await flight(w, SHIPPED, input({ ship: await shipping(w, SHIPPED, '', null) })))?.item).toBe(TITLE.slice(0, -1))
   const first = io({ [Q + 'app/one-look.item']: '**' + TITLE + '** *(L · polish)* Text.\n' })      // part 1 builds: not split yet
   expect((await flight(first, [], input({ building: building(TITLE) })))?.item).toBe(TITLE.slice(0, -1))
-})
-
-test('the Queue: "5 parts · 1 shipped" from its file and the released commits that name a part', async () => {
-  const released = [PART_1, PART_1, 'Other item, part 3: x', 'One look across the app, at last'].join('\n')   // part 1, twice
-  const w = io(files(ITEM), '', released)
-  const q = await queue(w, filesOf(w), TITLE, null)
-  expect(q.next.map((i) => [i.title, i.building, i.parts])).toEqual([[TITLE.slice(0, -1), true, { total: 5, shipped: 1 }],
-    ['Another item', false, undefined]])
-  const none = io(files(ITEM))
-  expect((await queue(none, filesOf(none), null, null)).next.find((i) => i.size === 'L')?.parts).toEqual({ total: 5, shipped: 0 })
 })
 
 test('how many parts, in words or digits; the title before its colon', () => {

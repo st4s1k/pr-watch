@@ -3,7 +3,8 @@
 use crate::cards::Head;
 use crate::icons::Icon;
 use crate::parts::{fact, Fact};
-use crate::read::{count, gate_wait, text, Lane};
+use crate::read::{gate_wait, text, Lane};
+use crate::reader::runner::State;
 use crate::theme::Tone;
 use serde_json::Value;
 
@@ -33,7 +34,7 @@ pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
         .facts(vec![
-            fact(count(l.queue, "count"), "waiting", Tone::Plain),
+            fact(l.queue.rows.len(), "waiting", Tone::Plain),
             done_fact(l),
             fact(
                 l.parked.rows.len(),
@@ -75,11 +76,14 @@ fn state(l: &Lane) -> (String, Tone, bool) {
     if let Some(words) = step(l.flight) {
         return (words, Tone::Good, true);
     }
-    if !l.flight.is_null() || text(l.runner, "state") == "building" {
+    let Ok(runner) = &l.runner else {
+        return ("Not read".into(), Tone::Bad, false); // its reason is on the Runners card and in the header's count
+    };
+    if !l.flight.is_null() || runner.state == State::Building {
         return ("Building".into(), Tone::Good, true);
     }
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
-    match count(l.runner, "bugs_wait") {
+    match runner.bugs_wait {
         0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
         0 => ("Idle".into(), Tone::Plain, false),
         _ => ("Waits for Bugs".into(), Tone::Plain, false),

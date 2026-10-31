@@ -189,10 +189,10 @@ test("the bug build's usual time is the middle of past builds of its size and ki
   expect((await wholeRead()).bugs?.building?.expected).toBe(15)             // none: the bug runner's builds
 })
 
-test("one whole read: each queued item with its runner's usual build, the bug being built with how long it ran", async () => {
+test("one whole read: the bug being built with how long it ran; the queue rows' minutes are the devboard's now", async () => {
   const data = await wholeRead()                                             // the bug runner's build: 15 min, 2 min in
-  expect(data.bugs?.queue?.next.map((i) => [i.minutes, i.ran])).toEqual([[15, 2], [15, undefined]])
-  expect(data.queue?.next.map((i) => [i.minutes, i.ran])).toEqual([[30, undefined]])   // the feature runner's: 30 min
+  expect(data.bugs?.building?.minutes).toBe(2)
+  expect(data.bugs?.queue?.next.map((i) => [i.minutes, i.ran])).toEqual([[undefined, undefined], [undefined, undefined]])   // the devboard makes them
 })
 
 test('a doctor whose prompt names run-queue.sh push keeps no stopped runner running; a push by hand does', async () => {
@@ -295,7 +295,7 @@ test("the Bugs row says the bug runner's state, and what waits when it builds no
 test('Needs your answer says what the daily groom asks you, the question first and then its proof', () => {
   const groom = { when: 'Mon 03:10', dropped: 1, asks: [{ list: 'queue', title: 'Maybe shipped.', why: 'v1.89.0 has it?' },
     { list: 'bugs', title: 'Old bug', why: 'fixed in 37281a8' }] }
-  expect(said({ queue: { next: [], count: 0, flaky: [], groom } }, 'Needs your answer'))
+  expect(said({ queue: { next: [], count: 0, groom } }, 'Needs your answer'))
     .toBe('Needs your answer\n  1. Drop item "Maybe shipped"? v1.89.0 has it?\n  2. Drop bug "Old bug"? Fixed in 37281a8.')
 })
 

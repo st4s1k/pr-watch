@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.269.7 · 2026-10-31
 
 ### Ask for reviewers also asks on a ticket whose story moved on to its next subtask
 - **Fixed** A subtask's PR now gets its reviewer even when the story's session has already started the next subtask.

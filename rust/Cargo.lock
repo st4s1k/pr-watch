@@ -1987,6 +1987,7 @@ dependencies = [
  "prw-core",
  "prw-firstrun",
  "prw-install",
+ "prw-settings",
  "serde",
  "serde_json",
  "tokio",

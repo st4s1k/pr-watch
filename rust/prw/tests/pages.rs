@@ -26,11 +26,11 @@ const SECTIONS: [(&str, usize, usize); 14] = [
     ("reviews", 3, 9),
     ("usage", 3, 1),
     ("mine", 1, 0),
-    ("tickets", 1, 4),
-    ("repos", 5, 1),
-    ("jira", 4, 1),
+    ("tickets", 0, 3),
+    ("repos", 2, 1),
+    ("jira", 2, 1),
     ("updates", 1, 3),
-    ("claude", 4, 2),
+    ("claude", 0, 0),
     ("phone", 1, 0),
     ("advanced", 1, 0),
 ];
@@ -66,22 +66,24 @@ fn toggle(server: &Server, section: &str, open: &str) -> Reply {
     server.ask("POST", &path, &headers, &format!("open={open}"))
 }
 
-/// The two parts of a section's page: the names before the Advanced fold, and those inside it.
+/// The names a section shows before its Advanced fold, and those inside it (a line that waits for Jira is not one).
 fn names(html: &str) -> (Vec<String>, Vec<String>) {
     let items = |part: &str| -> Vec<String> {
-        part.split("<li>")
+        part.split("<div class=\"field")
             .skip(1)
-            .map(|item| item.split("</li>").next().unwrap().to_string())
+            .filter(|field| !field.starts_with(" jira-line"))
+            .filter_map(|field| field.split("data-name=\"").nth(1))
+            .map(|name| name.split('"').next().unwrap().to_string())
             .collect()
     };
-    match html.split_once("<details") {
+    match html.split_once("<details class=\"advanced\"") {
         Some((first, fold)) => (items(first), items(fold)),
         None => (items(html), vec![]),
     }
 }
 
 fn is_open(html: &str) -> bool {
-    html.split_once("<details")
+    html.split_once("<details class=\"advanced\"")
         .is_some_and(|(_, fold)| fold.split('>').next().unwrap().contains(" open"))
 }
 
@@ -101,7 +103,10 @@ fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered
         assert!(reply.body.contains(&format!(r#"id="section-{key}""#)));
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
-    assert_eq!(shown, 39);
+    assert_eq!(
+        shown, 29,
+        "39 names less the nine that come with later parts, 38 less those"
+    );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));
     assert_eq!(page(&server, "/settings/nowhere").code, 404);
@@ -191,7 +196,7 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     assert!(before.contains("data-event-stream"), "a folder is watched");
     assert!(!before.contains("<h1>Edited"));
     let reload = stream_after(&server, || {
-        let file = copy.join("settings.html");
+        let file = copy.join("settings_main.html");
         let text = fs::read_to_string(&file).unwrap();
         fs::write(&file, text.replace("<h1>", "<h1>Edited ")).unwrap();
     });
@@ -208,7 +213,7 @@ fn templates_from_the_folder_the_packed_copy_and_the_live_reload() {
     // A name the code does not give fails the render, never a blank.
     let file = copy.join("settings.html");
     let text = fs::read_to_string(&file).unwrap();
-    fs::write(&file, text.replace("<h1>Edited ", "<h1>{{ nothere }} ")).unwrap();
+    fs::write(&file, text.replace("Take the tour", "{{ nothere }}")).unwrap();
     std::thread::sleep(Duration::from_millis(800));
     let typo = page(&server, "/settings/general");
     assert_eq!(typo.code, 500, "{}", typo.body);

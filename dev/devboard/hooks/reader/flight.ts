@@ -1,7 +1,7 @@
 // The item furthest along, as four stages (Build, Check, Push, Release: ../stages.ts), each waits, running, done or failed, with its
 // number, its words and its weight on the journey bar; and the build after it (running, built or held). The check is
-// that the item's scripts parse, and test_docs when it changed the docs; the full suite runs in the tests job, on each
-// release.
+// that the item's scripts parse, cargo and the changed files' tests pass, and test_docs when it changed the docs; the full
+// suite runs in the tests job, on each release.
 import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
 import { buildSpan } from './buildspan.ts'
 import { hm, plusMinutes, round, secondsBetween } from './clock.ts'
@@ -37,6 +37,9 @@ const checkedWords = (line: string) => (line.includes('passes test_docs') ? 'scr
 // This lane's runner sessions (the feature runner's lane is '')
 const ownSessions = (d: FlightInput) => (d.sessions?.runner || []).filter((r) => (r.lane || '') === (d.lane || ''))
 
+// What a running Check says of its step
+const STEP_WORDS: Record<string, string> = { scripts: 'scripts being parsed', cargo: 'cargo runs', tests: "the changed files' tests run" }
+
 // The Check stage of an item handed to its check: that its scripts parse, and test_docs (seconds); an item checked
 // before 2026-10-06 shows its full suite, as it ran then
 function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixing: boolean, now: Date): Stage {
@@ -51,10 +54,10 @@ function checkStage(t: Testing | null, rerun: Rerun | null, s: Ship | null, fixi
     return { name: 'Check', state: 'running', value: String(rerun.minutes), unit: 'min', fraction: 0.5,
       detail: 'rerunning ' + rerun.what + ' alone', weight: 35 }
   }
-  if (s?.check === 'running') {                    // its ship runs and wrote no line yet
+  if (s?.check === 'running') {                    // its ship runs: its check goes on
     const secs = s.running_secs || 0
     return { name: 'Check', state: 'running', value: String(Math.floor(secs / 60)), unit: 'min', fraction: 0.5,
-      detail: 'scripts being parsed · since ' + hm(new Date(now.getTime() - secs * 1000)), weight: 1 }
+      step: s.step, detail: (STEP_WORDS[s.step ?? ''] ?? 'checking') + ' · since ' + hm(new Date(now.getTime() - secs * 1000)), weight: 1 }
   }
   const line = s?.checked || ''
   const suite = /suite \w{7}: ALL CHECKS PASSED.*· (\d+) min$/.exec(line)
@@ -93,7 +96,7 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   stages.push({ name: 'Push', state: p, value: pushedLine ? pushedLine.slice(11, 16) : '–', unit: '', detail: PUSH_WORDS[p]!, weight: push })
   if (r === 'running' && rel) {
     stages.push({ name: 'Release', state: 'running', value: String(rel.minutes), unit: 'of ~' + release + ' min',
-      fraction: Math.min(0.95, rel.seconds / (release * 60)), detail: rel.version + ' · being cut', weight: Math.max(release, rel.minutes) })
+      fraction: Math.min(0.95, rel.seconds / (release * 60)), detail: rel.version + ' · being cut', weight: Math.max(release, rel.minutes), step: rel.version })
   } else {
     const words: Record<string, string> = { waits: version ? 'next ' + kind + ', ' + version : RELEASE.waits, running: 'being cut',
       done: RELEASE.done, failed: 'see the release log' }

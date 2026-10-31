@@ -52,7 +52,11 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 ## The window (2026-10-29)
 
 - **Open it:** `/devboard` runs `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
-  `state/board-window.pid`, and a second `/devboard` says "open already". The program missing, cargo builds it first
+  `state/board-window.pid`. One window (the maintainer, 2026-10-31, quiz: "Bring it to the front"): the window holds
+  `state/board-window.lock` while it runs (`once.rs`; the OS drops the lock when the process ends, so a stale one blocks
+  nothing). A second `/devboard` or start opens nothing, brings the open window to the front (it writes
+  `state/board-window.front`, which the open one watches) and says "The devboard is already open: brought it to the
+  front." Restart to update's new window waits for the old one's lock. The program missing, cargo builds it first
   (`dev/setup.sh` builds it too). It runs apart from the session; its words go to `state/board-window.log`.
 - **The Mac's load** (the maintainer, 2026-10-30: "I wanna see mac load here", "B, cells up to 20"): in the header, left
   of Live, "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit (twice the cores, or `testfix.load` of
@@ -69,7 +73,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one), checked after each `git fetch`, the button shows beside
   Live. It runs `board-window restart <x,y,w,h>`: cargo builds, a good build opens the new window at this one's size and
   place and the old one closes; a failed build is a line in Notifications and the old window stays. While it builds the
-  button says "Building…". The old window removes the pid file only while it holds its own pid.
+  button says "Building…". The old window removes the pid file only while it holds its own pid. The new window
+  waits for the old one's lock (`state/board-window.lock`), then opens.
 - **It reads** with `run-queue.sh progress --peek --json --kept` (`live.rs`) on a thread: at the start, when a file
   changes in `state/`, `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for a moment,
   never twice within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read
@@ -101,6 +106,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   pause, else the top Pause); "Stopping" or "Restarting" (amber); "Building", "Shipping", "Running" (green); "Waits for
   room" (grey); "Waiting" or, on the main runner, "Waiting for an item" (grey). Any other word is grey. The dot has the
   word's colour (`rowstate.rs`).
+- **A lane's pill names its step** (the maintainer, 2026-10-31): "Building · since 04:04", "Checking · cargo", "Pushing",
+  "Releasing v1.270.0" ("Merging", "Going live" on the Tools lane), from the first running stage of its flight
+  (`lanehead.rs::step`, `tests/lanehead.rs`). Check runs until the scripts parse, cargo passes and the changed files'
+  tests pass, and names its step in the reader (`reader/shipping.ts`, `reader/flight.ts`).
 - **The lanes' look (2026-10-30, "Queue C2"):** a lane's parts sit one step (20 pt) in under its header, a 1 pt guide line
   down from the header's fold arrow (`tree.rs`), 10 pt more between lanes. A 16 pt icon before each lane's name: Features
   a window, Bugs a bug, Tests a flask, Tools a wrench, Rust a cog; no colour per lane (`lanehead.rs`). While you scroll in

@@ -20,7 +20,7 @@ list is shared by every worktree): set work aside with a WIP commit.
    queue folder (dev/queue/tools/, one pair per item: its <id>.json holds its fields and names its words, a file under
    dev/queue/items/); its title and the path of its file are at the end of this task.
    Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
-2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item), with the house rules:
+2. Build it, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item (a fold, an item with several content files, is built whole in one session, XL too)), with the house rules:
    - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the
      maintainer's words quoted with their date where a choice came from them. run-queue.sh's style: a short plain
      comment at the end of a line.

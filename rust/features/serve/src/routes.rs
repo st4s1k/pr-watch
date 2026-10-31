@@ -64,6 +64,12 @@ pub fn router(app: App) -> Router {
         .route("/api/ui", axum::routing::post(save_look))
         .route("/api/phone", get(phone).post(phone_switch))
         .route("/api/quit", axum::routing::post(quit))
+        .merge(prw_pages::router(
+            app.shared.templates.clone(),
+            &app.shared.token,
+            app.shared.state_dir.clone(),
+            app.shared.pages.clone(),
+        ))
         .merge(crate::action::routes())
         .merge(crate::cards::routes())
         .merge(crate::chatroutes::routes())

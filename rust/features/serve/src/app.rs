@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_loop::Watcher;
+use prw_pages::Templates;
 use tokio::sync::{broadcast, watch};
 
 use crate::phone::Phone;
@@ -15,6 +16,8 @@ pub struct Shared {
     pub token: String,
     pub state_dir: PathBuf,
     pub pages: PathBuf,
+    /// The htmx pages' templates, and their live reload while a folder is read.
+    pub templates: Arc<Templates>,
     /// The one connection that writes; readers open their own.
     pub db: Mutex<Connection>,
     pub hub: broadcast::Sender<String>,

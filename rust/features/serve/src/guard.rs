@@ -31,7 +31,7 @@ pub const FONTS: [&str; 4] = [
     "noto-sans-cyrillic-variable.woff2",
 ];
 const POLICY: &str =
-    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; \
+    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; \
                       connect-src 'self'; img-src data:; frame-ancestors 'none'";
 
 /// The host of a Host header or an Origin's netloc: no port, no brackets, lower case.
@@ -101,6 +101,11 @@ fn own_origin(headers: &HeaderMap, host: &str) -> bool {
         .is_some_and(|netloc| netloc.eq_ignore_ascii_case(host.trim()))
 }
 
+/// The live reload's stream: open to the page without the token, and only while templates are read from a folder.
+fn is_live(app: &App, method: &Method, path: &str) -> bool {
+    method == Method::GET && path == prw_pages::LIVE_STREAM && app.shared.templates.live().is_some()
+}
+
 fn is_font(method: &Method, path: &str) -> bool {
     method == Method::GET
         && path
@@ -159,7 +164,10 @@ pub async fn check(
         )
             .into_response();
     }
-    if !same(&given, token) && !is_font(request.method(), &path) {
+    if !same(&given, token)
+        && !is_font(request.method(), &path)
+        && !is_live(&app, request.method(), &path)
+    {
         return (
             StatusCode::FORBIDDEN,
             axum::Json(serde_json::json!({"error": "forbidden"})),

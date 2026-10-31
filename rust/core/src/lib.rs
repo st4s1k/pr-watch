@@ -13,6 +13,7 @@ pub mod keep;
 pub mod log;
 pub mod machine;
 pub mod macwait;
+pub mod memory;
 pub mod notify;
 pub mod open;
 pub mod paths;

@@ -1,0 +1,22 @@
+[package]
+name = "prw-pages"
+description = "The setup screens and Settings as HTML and CSS with htmx: minijinja templates, the live reload and the page's small memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+prw-core.workspace = true
+axum.workspace = true
+minijinja.workspace = true
+minijinja-autoreload.workspace = true
+minijinja-embed.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tower-livereload.workspace = true
+
+[build-dependencies]
+minijinja.workspace = true
+minijinja-embed.workspace = true

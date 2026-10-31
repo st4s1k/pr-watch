@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ section.label }} · Settings · PR Watch{% endblock %}
+{% block body %}
+<div class="frame">
+  <nav id="sections">
+    {% for s in sections %}<a href="/settings/{{ s.key }}?t={{ token }}"{% if s.key == section.key %} class="here"{% endif %}>{{ s.label }}</a>
+    {% endfor %}
+  </nav>
+  <main id="section-{{ section.key }}">
+    <h1>{{ section.label }}</h1>
+    <ul class="names" id="first-{{ section.key }}">
+      {% for name in section.first %}<li>{{ name }}</li>
+      {% endfor %}
+    </ul>
+    {% if section.advanced %}
+    <details class="advanced" id="advanced-{{ section.key }}"{% if open %} open{% endif %}>
+      {% include "fold_summary.html" %}
+      <ul class="names">
+        {% for name in section.advanced %}<li>{{ name }}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}

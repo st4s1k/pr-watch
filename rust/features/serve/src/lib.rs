@@ -80,6 +80,7 @@ async fn serve(
         token: token.clone(),
         state_dir: state_dir.to_path_buf(),
         pages,
+        templates: Arc::new(prw_pages::Templates::new(prw_pages::Source::chosen())),
         db: Mutex::new(conn),
         hub: hub.clone(),
         phone: phone::Phone::default(),

@@ -15,6 +15,7 @@ prw-errors.workspace = true
 prw-fix.workspace = true
 prw-reviews.workspace = true
 prw-merge.workspace = true
+prw-pages.workspace = true
 prw-newticket.workspace = true
 prw-health.workspace = true
 prw-loop.workspace = true

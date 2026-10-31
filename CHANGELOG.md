@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The pages' plumbing for the new first run and Settings
+
+- **Added** Nothing changes for you yet. `prw serve` serves the base of the new Settings at `/settings`. Its 14
+  sections list their settings. The rarely used ones sit under a closed Advanced fold. The fold stays as you left it,
+  also on your phone.
+- **Added** The pages are minijinja templates. A development build reads them from their folder and reloads the open
+  page when one changes. A release serves them packed into the program. A name a template uses that the code does not
+  give fails with a message, never a blank.
+- **Added** `pr-watch.db` has a small `memory` table for the page's own state, such as which folds are open.
+
 ### My tickets opens on the last list
 
 - **Changed** My tickets now shows the last list at once when you open it, with its time ("as of 14:41"). While Jira is read again it says "checking now" and updates the list in place.

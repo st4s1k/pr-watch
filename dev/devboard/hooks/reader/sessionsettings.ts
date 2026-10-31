@@ -34,6 +34,16 @@ function lane(settings: unknown, name: string): SessionSetting {
     source: sourceOf(got) }
 }
 
+// By size: the effort each item size takes (state/sessions.json's top-level bySize, beside keepLogsDays), each size
+// checked; a missing or bad one is its default (medium for an S item, high for a larger one)
+export const SIZES = ['S', 'M', 'L', 'XL']
+export const BY_SIZE: Record<string, string> = { S: 'medium', M: 'high', L: 'high', XL: 'high' }
+const SIZE_EFFORTS = EFFORTS.filter((e) => e !== 'default' && e !== 'by-size')
+export function bySizeFrom(json: unknown): Record<string, string> {
+  const got = asRecord(asRecord(json).bySize)
+  return Object.fromEntries(SIZES.map((size) => [size, SIZE_EFFORTS.includes(got[size] as string) ? got[size] as string : BY_SIZE[size]!]))
+}
+
 // The four lanes of state/sessions.json as read (undefined: none, or no JSON); the runner's settings tool reads the same
 export const settingsFrom = (settings: unknown): Settings =>
   Object.fromEntries(LANES.map((name) => [name, lane(settings, name)])) as Settings

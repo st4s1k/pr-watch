@@ -251,11 +251,19 @@ fn the_source_list_offers_three_and_the_foot_has_no_cloud() {
     assert!(h.query_all(By::new().label("cloud").role(Role::Switch)).next().is_none(), "the cloud switch is still there");
 }
 
-/// The time `ahead` seconds from now, as the foot says it
-fn hm_in(ahead: i64) -> (i64, String) {
-    let at = jiff::Timestamp::now().as_second() + ahead;
-    let hm = jiff::Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M");
-    (at, hm.to_string())
+/// The moment `ahead` seconds from now, and how the foot and the hover word it (sources.rs `back`): "at 18:41" and
+/// "18:41" on today's date, "Fri 6 Nov 18:41" for both on another
+fn when_in(ahead: i64) -> (i64, String, String) {
+    let now = jiff::Zoned::now();
+    let at = now.timestamp().as_second() + ahead;
+    let end = jiff::Timestamp::from_second(at).unwrap().to_zoned(jiff::tz::TimeZone::system());
+    let time = end.strftime("%H:%M").to_string();
+    if end.date() == now.date() {
+        (at, format!("at {time}"), time)
+    } else {
+        let date = format!("{} {time}", end.strftime("%a %-d %b"));
+        (at, date.clone(), date)
+    }
 }
 
 fn on_antigravity(on: bool, until: i64) -> Value {
@@ -266,26 +274,57 @@ fn on_antigravity(on: bool, until: i64) -> Value {
     r
 }
 
-/// The line under a runner's row is painted, so no screen reader or test reads it: sources.rs tests its words
 fn has(h: &common::H, words: &str) -> bool {
     h.query_all(By::new().label_contains(words)).next().is_some()
 }
 
+/// What a runner's Source says on hover (its accessible description), None when it says nothing
+fn hover_of(h: &common::H, name: &str) -> Option<String> {
+    h.get_by_label(name).accesskit_node().description()
+}
+
 #[test]
 fn the_antigravity_note_shows_a_time_ahead_only() {
-    let (ahead, hm) = hm_in(3600);
+    let (ahead, foot, until) = when_in(3600);
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!("Out of quota, back at {hm}"));
+    h.get_by_label(&format!("Out of quota, back {foot}"));
     assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
-    let (past, _) = hm_in(-3600);
+    // the Source says why on hover, and no line under its row makes the row taller than the one before it
+    assert_eq!(
+        hover_of(&h, "source tools"),
+        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {until}."))
+    );
+    let y = |name: &str| h.get_by_label(name).rect().min.y;
+    let (before, after) = (y("source tools") - y("source testfix"), y("source rust") - y("source tools"));
+    assert!((before - after).abs() < 0.5, "the Tools row is {after} high, the one before it {before}");
+    let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     assert!(!has(&h, "Out of quota"), "a time gone shows no note");
     assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Antigravity"));
+    assert_eq!(hover_of(&h, "source tools"), None, "it runs as picked: nothing to say");
     let mut h = running(on_antigravity(false, 0), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     assert_eq!(h.get_by_label("source tools").value().as_deref(), Some("Subscription"));
+    assert_eq!(
+        hover_of(&h, "source tools").as_deref(),
+        Some("Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on.")
+    );
+}
+
+#[test]
+fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
+    // a week's wait (the quota's) is never today's: its date is said, in the foot and on the hover
+    let week = jiff::Timestamp::now().as_second() + 6 * 86_400;
+    let date = jiff::Timestamp::from_second(week).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%a %-d %b %H:%M");
+    let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    h.get_by_label(&format!("Out of quota, back {date}"));
+    assert_eq!(
+        hover_of(&h, "source tools"),
+        Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {date}."))
+    );
 }
 
 #[test]
@@ -847,4 +886,31 @@ fn each_link_opens_its_page() {
     h.get_by_label("abc1234").click();
     h.step();
     assert_eq!(opened_urls(&h), [format!("{web}/commit/abc1234")]);
+}
+
+#[test]
+fn a_size_pick_saves_its_effort() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    choose(&mut h, "by size s", "high");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-setting by-size S high"]);
+}
+
+#[test]
+fn the_by_size_hover_says_the_saved_values() {
+    let mut r = read();
+    r["settings"]["tools"]["build"]["effort"] = json!("by-size");
+    let mut h = running(r.clone(), &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    assert_eq!(
+        hover_of(&h, "tools build effort").as_deref(),
+        Some("By size: medium effort for an S item, high for M, L and XL. Set it under the table.")
+    );
+    r["by_size"] = json!({"S": "high", "M": "high", "L": "high", "XL": "high"});
+    let mut h = running(r, &Recorder::new(), WIDE);
+    fold(&mut h, "Settings");
+    let said = hover_of(&h, "tools build effort").unwrap();
+    assert!(said.contains("high effort for every item size"), "{said}");
 }

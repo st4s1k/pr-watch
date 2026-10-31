@@ -73,7 +73,7 @@ by-size because the maintainer's "choose apropriate efforts" replaces the one ef
 new shape at its next save. A bad or missing value is its stage's default.
 
 `runner/settings.py <lane> --stage plan|build --size S|M|L|XL [--says-default]` prints `<model> <effort> <workflows>`
-as today, "by-size" resolved (S medium, else high), so session.ts's settingsOf is unchanged.
+as today, "by-size" resolved from sessions.json's `bySize` (S medium, M, L and XL high till set; no size said: M's), so session.ts's settingsOf is unchanged.
 
 ## Cost and the check after a week
 

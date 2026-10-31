@@ -77,6 +77,7 @@ pub fn overlay(kept: &mut Kept, tools: &Path, read: &mut Value) {
     }
     read.insert("stop".into(), stop);
     read.insert("settings".into(), settings::settings(kept, &state));
+    read.insert("by_size".into(), settings::by_size(kept, &state));
     match settings::credit(kept, &state) {
         Some(c) => read.insert("credit".into(), c),
         None => read.remove("credit"),

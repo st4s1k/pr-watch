@@ -15,6 +15,9 @@ const LANES: [(&str, &str); 5] = [
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
+/// The efforts a size can take, and what each takes till set: medium for an S item, high for a larger one
+const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+const BY_SIZE: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "high"), ("XL", "high")];
 const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
 
 /// A /config name: no space, nothing a shell would read
@@ -71,6 +74,22 @@ pub fn settings(kept: &mut Kept, state: &Path) -> Value {
         out.insert(name.into(), lane(&got));
     }
     Value::Object(out)
+}
+
+/// What each item size takes, By size: sessions.json's top-level bySize, each size checked, a missing or bad one its
+/// default (twin of sessionsettings.ts `bySizeFrom`)
+pub fn by_size(kept: &mut Kept, state: &Path) -> Value {
+    let all = record(kept.json(&state.join("sessions.json")).as_ref());
+    let got = record(all.get("bySize"));
+    let one = |(size, default): &(&str, &str)| {
+        let effort = got
+            .get(*size)
+            .and_then(Value::as_str)
+            .filter(|e| SIZE_EFFORTS.contains(e))
+            .unwrap_or(default);
+        ((*size).to_string(), json!(effort))
+    };
+    Value::Object(BY_SIZE.iter().map(one).collect())
 }
 
 /// The API credit line; None when the file is missing

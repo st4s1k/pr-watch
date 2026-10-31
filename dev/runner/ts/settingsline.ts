@@ -11,7 +11,8 @@
 //
 //   model      Claude Code's own name for it, from its /config list ("default": Claude Code's default, no --model)
 //   effort     default, by-size, low, medium, high, xhigh or max (claude --effort; "default": none, Claude Code's own);
-//              by-size: medium for an S item, high for a larger one (and when --size is not said)
+//              by-size: the effort the Settings card's By size table gives the item's size (state/sessions.json's bySize;
+//              medium for S and high for M, L and XL till set), M's when --size is not said
 //   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 //
 //   source     subscription, api or antigravity (--source prints it alone): what the runner's sessions run on, its
@@ -24,14 +25,14 @@
 // source api. The file read as the board reads it (devboard/hooks/reader/sessionsettings.ts: each part checked, a lane
 // from before the split read in the new shape). Pure: the file's JSON is given (tools/settings.mjs reads it).
 import type { RunnerEnv } from '../../devboard/hooks/reader/lanetable.ts'
-import { settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
+import { BY_SIZE, bySizeFrom, SIZES, settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
 import { inEffect, LANES } from '../../devboard/hooks/settings.ts'
 
 const STAGES = ['plan', 'build'] as const
 type Lane = RunnerEnv
 
-// by-size as the effort claude takes: medium for an S item, high otherwise
-export const resolved = (effort: string, size: string) => (effort === 'by-size' ? (size === 'S' ? 'medium' : 'high') : effort)
+// by-size as the effort claude takes: the map's for the item's size, M's when no size is said
+export const resolved = (effort: string, size: string, map = BY_SIZE) => (effort === 'by-size' ? map[size] ?? map.M! : effort)
 
 // The value after <flag> in the command line when it is one of <allowed>, else <fallback>
 function option(args: string[], flag: string, allowed: readonly string[], fallback: string) {
@@ -47,7 +48,7 @@ export function settingsLine(args: string[], json: unknown, masters = NONE): str
   const src = inEffect(s.source, masters.api, masters.agy)
   if (args.includes('--source')) return src
   const part = s[option(args, '--stage', STAGES, 'build') as (typeof STAGES)[number]]
-  let effort = resolved(part.effort, option(args, '--size', ['S', 'M', 'L', 'XL'], ''))
+  let effort = resolved(part.effort, option(args, '--size', SIZES, ''), bySizeFrom(json))
   if (effort === 'default' && !args.includes('--says-default')) effort = 'xhigh'   // a runner loop started before
   // 2026-10-07 passes what it reads as --effort, and claude takes no "default": its old default, till its restart
   return `${part.model} ${effort} ${s.workflows ? 'on' : 'off'}`

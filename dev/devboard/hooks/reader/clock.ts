@@ -39,6 +39,9 @@ export function iso(text: unknown): Date | null {
 export const hm = (at: Date) => pad(at.getHours()) + ':' + pad(at.getMinutes())
 export const dayHm = (at: Date) => DAYS[at.getDay()] + ' ' + hm(at)   // "Tue 09:00", as usage.ts says the gate's times
 export const ymd = (at: Date) => at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate())
+// When something ends: "at 18:41" on <now>'s date, "Fri 6 Nov 18:41" on another
+export const backAt = (at: Date, now = new Date()) => ymd(at) === ymd(now) ? 'at ' + hm(at)
+  : DAYS[at.getDay()] + ' ' + at.getDate() + ' ' + MONTHS[at.getMonth()]!.slice(0, 3) + ' ' + hm(at)
 export const ymdhm = (at: Date) => ymd(at) + ' ' + hm(at)
 export const mdhm = (at: Date) => pad(at.getMonth() + 1) + '-' + pad(at.getDate()) + ' ' + hm(at)   // "10-24 15:30", a Done row's
 export const isoMinutes = (at: Date) => ymd(at) + 'T' + hm(at)

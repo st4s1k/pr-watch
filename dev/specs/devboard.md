@@ -207,7 +207,8 @@ RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now 
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.
-SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at HH:MM". A runner
-picked on Antigravity that cannot run (the switch off, or out of quota) shows Subscription, with a line under its row
-("Antigravity is off for all: back to it when on", "Antigravity is out of quota: back to it at HH:MM"); a runner on
+SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
+18:41" on another date). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
+Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table,
+its S, M, L and XL efforts saved in sessions.json's `bySize` (`set-setting by-size <size> <effort>`). A runner on
 Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (`turnLists`).

@@ -2132,6 +2132,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: pr-watch is macOS-only; Electron would bundle Chrome and Node (about 150 MB), Tauri needs Rust; a DMG is how
   Mac apps install, so a developer only downloads it.
   Then (2026-10-29): no longer macOS-only: the window moves to Tauri ("PR Watch runs on Windows, Linux and macOS").
+  Then (2026-10-31): Swift on the Mac and Tauri elsewhere was weighed and dropped: two shells means every menu, panel,
+  notification and update built and fixed twice, for no gain in the page (Tauri uses the same WKWebView). The
+  maintainer: "ok tauri then". The Swift app stays until Tauri matches it, then goes.
 - **Two ways to install, both kept: the DMG app, and a git checkout with `install.sh`** (or `Install PR Watch.command`).
   The DMG stays unsigned until there is an Apple Developer ID: macOS asks once (Open Anyway).
   Why: the maintainer wants both; signing costs a paid Apple account, left for later.

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket the New ticket chat creates under your story is yours
+
+- **Fixed** A ticket the New ticket chat creates under your story is now assigned to you. It shows in My tickets, and PR Watch can start it. Under someone else's story it stays unassigned, and the draft says so.
+- **Fixed** The chat no longer copies all of the sibling's labels. `prw jira create` keeps a label only when the new text names it, lists the others as left out, and takes `--labels A,B` to choose them.
+
 ### prw installs itself: `prw install`, `prw uninstall` and `prw setup`
 
 - **Added** Nothing changes for you yet. `prw install` writes `config.json` from your GitHub sign-in and links the

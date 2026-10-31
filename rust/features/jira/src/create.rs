@@ -1,7 +1,8 @@
-//! `prw jira create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--dry-run]`:
+//! `prw jira create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run]`:
 //! an issue from a markdown body. The summary is the body's `# ` title. From `--like` it copies every field of the
-//! type's create screen that the sibling has set, except assignee, sprint, rank and estimates; the parent defaults to
-//! the sibling's.
+//! type's create screen that the sibling has set, except assignee, labels, sprint, rank and estimates; the parent
+//! defaults to the sibling's. The assignee is the user when the parent story is theirs, else nobody. A sibling label is
+//! kept only when the text names it (or `--labels A,B` says which); the others are listed.
 use std::fs;
 use std::path::Path;
 
@@ -10,7 +11,8 @@ use serde_json::{json, Value};
 
 use crate::{adf, failure, open};
 
-const SKIP: [&str; 13] = [
+const SKIP: [&str; 14] = [
+    "labels",
     "summary",
     "description",
     "issuetype",
@@ -95,6 +97,50 @@ fn bold(text: &str) -> String {
         at += 1;
     }
     out
+}
+
+/// (kept, left out): the sibling's labels the text names as a whole word, or exactly `chosen` when the caller gave them.
+fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String>, Vec<String>) {
+    let named = |label: &str| {
+        text.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '_'))
+            .any(|word| word == label)
+    };
+    if let Some(chosen) = chosen {
+        let kept = chosen.split(',').map(str::trim).filter(|l| !l.is_empty());
+        return (kept.map(String::from).collect(), Vec::new());
+    }
+    sibling
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(String::from)
+        .partition(|label| named(label))
+}
+
+/// The user's account when the parent story is assigned to them; the draft line says which case it is.
+fn story_assignee(
+    jira: &prw_core::jira::Jira,
+    parent: Option<&str>,
+) -> (Option<String>, &'static str) {
+    let Some(parent) = parent else {
+        return (None, "assignee: nobody (no story)");
+    };
+    let account = |path: &str| {
+        jira.get(path).ok().and_then(|one| {
+            one["accountId"].as_str().map(String::from).or_else(|| {
+                one["fields"]["assignee"]["accountId"]
+                    .as_str()
+                    .map(String::from)
+            })
+        })
+    };
+    let owner = account(&format!("/rest/api/3/issue/{parent}?fields=assignee"));
+    match (owner, account("/rest/api/3/myself")) {
+        (Some(owner), Some(me)) if owner == me => (Some(me), "assignee: you"),
+        (Some(_), Some(_)) => (None, "assignee: nobody (the story is not yours)"),
+        _ => (None, "assignee: nobody (the story's assignee is unknown)"),
+    }
 }
 
 pub fn create_value(schema: &Value, value: &Value) -> Option<Value> {
@@ -209,12 +255,26 @@ pub fn run(state_dir: &Path, args: &Args, file: &str) -> Reply {
     if let Some(all) = fields.as_object_mut() {
         all.extend(copied_fields);
     }
-    left.extend(["assignee".into(), "sprint".into()]);
+    let (kept, dropped) = pick_labels(
+        &like["labels"],
+        &format!("{summary}\n{text}"),
+        args.flag("--labels"),
+    );
+    if !kept.is_empty() {
+        fields["labels"] = json!(kept);
+    }
+    let (me, assignee_line) = story_assignee(&jira, parent.as_deref());
+    if let Some(me) = me {
+        fields["assignee"] = json!({"accountId": me});
+    }
+    left.push("sprint".into());
     let mut out = format!(
-        "summary: {summary}\nparent: {} | copied from {sibling}: {}\nnot copied (planning or unknown format): {}\n",
+        "summary: {summary}\nparent: {} | copied from {sibling}: {}\nnot copied (planning or unknown format): {}\n{assignee_line}\nlabels kept: {}\nlabels left out: {}\n",
         parent.clone().unwrap_or_default(),
         copied.join(", "),
-        left.join(", ")
+        left.join(", "),
+        kept.join(", "),
+        dropped.join(", ")
     );
     if args.has("--dry-run") {
         let shown = serde_json::to_string_pretty(&fields["description"]).unwrap_or_default();

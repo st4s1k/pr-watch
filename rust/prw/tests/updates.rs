@@ -174,6 +174,32 @@ impl Setup {
 }
 
 #[test]
+fn a_release_shaped_as_the_job_makes_it_is_found_as_the_update() {
+    let up = Setup::new(CONFIG);
+    let tag = "v1.1.0";
+    let names = [
+        format!("PR-Watch-{tag}.dmg"),
+        format!("PR-Watch-{tag}.dmg.sha256"),
+        format!("PR-Watch-{tag}.zip"),
+        format!("PR-Watch-{tag}.zip.sha256"),
+        format!("prw-{tag}"),
+        format!("prw-{tag}.sha256"),
+    ];
+    let assets: Vec<Value> = names.iter().map(|name| asset(name)).collect();
+    let list = json!([{"tag_name": tag, "draft": false, "prerelease": false,
+        "published_at": "2026-10-30T10:00:00Z", "body": "### A better thing", "html_url": "https://example.test/v1.1.0",
+        "assets": assets}]);
+    up.w.s.world(
+        &json!({"answers": [
+            {"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": list.to_string()}]})
+        .to_string(),
+    );
+    let answer = up.prw(&["update", "check", "--json"]).json();
+    assert_eq!(answer["update"]["newVersion"], tag, "{answer}");
+    assert_eq!(answer["message"], "v1.1.0 is available");
+}
+
+#[test]
 fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     let up = Setup::new(CONFIG);
     let s = &up.w.s;

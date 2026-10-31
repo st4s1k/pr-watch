@@ -2273,7 +2273,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Dashboard ⌘1, Logs ⌘L, Errors; PR: Check Now ⌘R and the interval, Manual first; Window); the window comes up
   painted in the theme; no web context menu in the app; only content selects (PR titles, findings, errors, logs,
   code, fields), the rest has the arrow; a hidden page runs nothing (no timers, no stream, so no GitHub reads for
-  it) and reads once when it shows; a server's first answer is the cards the last check wrote. Budgets as tests: the DMG 5 MB, the server 60 MB, the page's JS heap 20 MB, first paint 300 ms.
+  it) and reads once when it shows; a server's first answer is the cards the last check wrote. Budgets as tests: the DMG 12 MB (5 MB until prw and the host came in it, both CPUs: 8.6 MB on 2026-11-01), the server 60 MB, the page's JS heap 20 MB, first paint 300 ms.
   The page's side lives in `dashboard/native.js` and `native.css` (every page); the menu commands reach the page
   through one table (`prwatchMenu`). View → Reload is gone (the page reconnects by itself).
   Why: the maintainer: "people often hate on electron apps, this is very much like it, I want to avoid that hate".

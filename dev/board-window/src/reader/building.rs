@@ -29,6 +29,9 @@ pub struct Building {
     pub pid: String,
     /// What the session cost so far, or why that is not known
     pub cost: Result<Cost, String>,
+    /// The session's last words, from its own transcript (else the live log's last note); "" when it has said none
+    #[serde(default)]
+    pub note: String,
 }
 
 /// The build or plan session of the runner whose lane is `lane` ("" for the feature runner) and the item of the runner's
@@ -39,5 +42,20 @@ pub fn of(lane: &str, sessions: &[RunnerSession], lines: &[String], table: &[Pro
     let seconds = table.iter().find(|p| p.pid == s.pid).map_or(s.minutes * 60, |p| p.secs);
     let ran = stamp_at(start).map_or(0, |at| u64::try_from(now.as_second() - at.as_second()).unwrap_or(0) / 60);
     let stage = if s.label == "plan" { Session::Plan } else { Session::Build };
-    Some(Building { item: start_item(start), minutes: s.minutes, seconds, ran, stage, label: s.label.clone(), pid: s.pid.clone(), cost: s.cost.clone() })
+    Some(Building { item: start_item(start), minutes: s.minutes, seconds, ran, stage, label: s.label.clone(), pid: s.pid.clone(), cost: s.cost.clone(), note: String::new() })
+}
+
+/// The last note in the live log (state/live.log, its last megabyte): each step of the running sessions, a note among them; "" when
+/// it has none. For a build whose transcript is not there, when only one session writes the log
+pub fn live_note(state: &std::path::Path) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(state.join("live.log")) else { return String::new() };
+    let size = file.metadata().map_or(0, |m| m.len());
+    let mut bytes = Vec::new();
+    if file.seek(SeekFrom::Start(size.saturating_sub(1_000_000))).is_err() || file.read_to_end(&mut bytes).is_err() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let note = text.lines().rev().find(|l| l.chars().take(12).collect::<String>().contains(" note "));
+    note.map_or(String::new(), |l| l.chars().skip(12).collect::<String>().trim().to_string())
 }

@@ -27,6 +27,11 @@ pub fn pause_at(u: &Usage, minutes: f64, tz: &TimeZone) -> Option<f64> {
     (at < l.to as f64 - FREE_MS).then(|| pause_y(&sh, l.x(l.from as f64), l.x(at), drop_of(u)))
 }
 
+/// The pause line where the calendar is at `cal` %, the line a build must fit under (the resume line's while a wait holds)
+pub fn pause_point(u: &Usage, cal: f64) -> f64 {
+    pause_cal(&shape_of(&u.gate), cal, drop_of(u))
+}
+
 /// The pause line where the calendar is at `cal` %, the mark the card says ("pause 55 %"), to a tenth
 pub fn pause_mark(u: &Usage, cal: f64) -> f64 {
     (pause_cal(&shape_of(&u.gate), cal, 0.0) * 10.0).round() / 10.0

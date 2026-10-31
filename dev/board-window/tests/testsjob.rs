@@ -232,3 +232,41 @@ fn log_opens_the_lines_under_the_card_and_runs_no_command() {
     let lines = h.state().unread();
     assert!(lines.iter().any(|l| l.starts_with("Suite log: git rev-list of v9.9.9 failed")), "{lines:?}");
 }
+
+/// The same read as of a made-up moment (2026-10-07 10:50) with `latest` the newest release
+fn job_at(t: &Tools, file: serde_json::Value, latest: &str) -> TestsJob {
+    t.file("state/tests-job.json", &file.to_string());
+    let table: Result<Vec<Proc>, String> = Ok(ps_lines(JOB));
+    let now = jiff::civil::date(2026, 10, 7).at(10, 50, 0, 0).to_zoned(jiff::tz::TimeZone::system()).unwrap().timestamp();
+    let around = testsjob::Around { now, latest, failing_now: 0, rerunning: None };
+    testsjob::read_at(&mut Kept::default(), &t.path().join("state/tests-job.json"), &[], &table, &around).unwrap()
+}
+
+#[test]
+fn what_the_runner_writes_for_a_failed_run_is_read_back_with_its_minutes_and_when() {
+    let t = Tools::new("readback");
+    let file = json!({"state": "idle", "at": "2026-10-07T10:45:00", "tag": "v1.0.1", "failed": ["a.A.test_one"], "queued": ["a.A.test_one"], "minutes": 41,
+        "lastDone": {"tag": "v1.0.1", "state": "failed", "at": "2026-10-07T10:41:00"}});
+    let got = job_at(&t, file, "v1.0.1");
+    assert_eq!((got.state, got.tag.as_str(), got.result, got.minutes, got.at.as_str()), (JobState::Idle, "v1.0.1", Some(Outcome::Failed), Some(41), "10:41"));
+    assert_eq!(got.failed, [test("a.A.test_one", "", Queued::Yes)]);
+    assert_eq!(got.next, "", "no newer release");
+}
+
+#[test]
+fn an_idle_job_after_a_cut_suite_names_the_last_one_that_ended_and_the_newer_release_is_next() {
+    let t = Tools::new("cutsuite");
+    let file = json!({"state": "idle", "at": "2026-10-07T05:21:00", "tag": "v1.125.1", "lastDone": {"tag": "v1.125.1", "state": "passed", "at": "2026-10-07T04:38:00"}});
+    let got = job_at(&t, file, "v1.126.0");
+    assert_eq!((got.tag.as_str(), got.result, got.next.as_str()), ("v1.125.1", Some(Outcome::Passed), "v1.126.0"));
+}
+
+#[test]
+fn an_idle_job_shows_the_kind_of_the_run_it_names() {
+    let t = Tools::new("kinds");
+    let file = json!({"state": "idle", "kind": "nightly", "tag": "v1.0.1", "lastDone": {"tag": "v1.0.1", "state": "passed", "at": "2026-10-07T10:03:00", "kind": "changed"}});
+    assert_eq!(job_at(&t, file, "").kind, "changed");
+    let running = json!({"state": "running", "kind": "nightly", "tag": "v1.0.2", "since": "2026-10-07T10:40:00", "lastDone": {"tag": "v1.0.1", "state": "passed", "at": "2026-10-07T10:03:00", "kind": "changed"}});
+    let got = job_at(&t, running, "");
+    assert_eq!((got.kind.as_str(), got.state, got.minutes, got.since.as_str()), ("nightly", JobState::Running, Some(10), "10:40"));
+}

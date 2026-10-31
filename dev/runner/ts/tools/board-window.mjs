@@ -63,7 +63,7 @@ export function open(tools, start = spawn, home = process.env.HOME || homedir())
 }
 
 // The last error line of cargo's words: the last one that starts "error", else the last that says anything
-const lastError = (said) => {
+export const lastError = (said) => {
   const lines = String(said || '').split('\n').map((l) => l.trim()).filter(Boolean)
   return [...lines].reverse().find((l) => l.startsWith('error')) || lines.at(-1) || 'the build failed'
 }

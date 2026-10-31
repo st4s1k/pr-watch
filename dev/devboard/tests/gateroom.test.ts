@@ -5,7 +5,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { fits, gateRoom, stillSpends, type Claims } from '../hooks/gateroom.ts'
-import type { Built } from '../hooks/reader/buildcosts.ts'
+import type { Built } from '../hooks/reader/expected.ts'
 import { price } from '../hooks/reader/expected.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
 import { DEFAULT, shown } from '../hooks/settings.ts'

@@ -134,9 +134,9 @@ pub(crate) fn now_hm() -> String {
 
 /// Since when a hold written as `value` in `file`: its "HH:MM"; an empty file is now (as node reads it); a time it cannot
 /// read is an error naming the file and the value
-fn since((value, file): &(String, String)) -> At {
+fn since((value, file): &(String, String), now: &jiff::Zoned) -> At {
     if value.is_empty() {
-        return Ok(now_hm());
+        return Ok(now.strftime("%H:%M").to_string());
     }
     match iso(value) {
         Some(_) => Ok(hm_of(value)),
@@ -159,13 +159,13 @@ pub(crate) fn iso(text: &str) -> Option<jiff::Timestamp> {
 }
 
 /// The runners' pause: by you, or by the health check (a health.json younger than 5 min that is not green); None when neither
-fn pause(kept: &mut Kept, state: &Path, paused: &Paused) -> Option<Pause> {
+fn pause(kept: &mut Kept, state: &Path, paused: &Paused, now: &jiff::Zoned) -> Option<Pause> {
     let h = record(kept.json(&state.join("health.json")).as_ref());
     let fresh = h
         .get("at")
         .and_then(Value::as_str)
         .and_then(iso)
-        .is_some_and(|at| (jiff::Timestamp::now() - at).get_seconds() < 300);
+        .is_some_and(|at| (now.timestamp() - at).get_seconds() < 300);
     let red: Vec<String> = match (
         fresh
             && h.get("green")
@@ -179,7 +179,7 @@ fn pause(kept: &mut Kept, state: &Path, paused: &Paused) -> Option<Pause> {
         _ => vec![],
     };
     if let Some(at) = paused.get(ALL) {
-        return Some(Pause { by: By::You, since: since(at), waiting_for: red });
+        return Some(Pause { by: By::You, since: since(at, now), waiting_for: red });
     }
     if red.is_empty() {
         return None;
@@ -277,12 +277,17 @@ fn off(kept: &mut Kept, state: &Path) -> Vec<String> {
 
 /// Every hold, from the files in `state`
 pub fn read(kept: &mut Kept, state: &Path) -> Holds {
+    read_at(kept, state, &jiff::Zoned::now())
+}
+
+/// The same as of `now`
+pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
     let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut bad = vec![];
     let held = paused(kept, state, moved, &mut bad);
     let lanes = PAUSE_ROWS
         .iter()
-        .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?))))
+        .filter_map(|(id, name)| Some(((*name).to_string(), since(held.get(*id)?, now))))
         .collect();
-    Holds { pause: pause(kept, state, &held), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
+    Holds { pause: pause(kept, state, &held, now), lanes, here: here(kept, state, moved), stops: stops(kept, state), stop: stop(kept, state), bad, off: off(kept, state) }
 }

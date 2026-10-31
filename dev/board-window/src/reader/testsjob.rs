@@ -6,9 +6,14 @@
 // error shown red; a field missing is the job's own default, not red. Twin of block() in devboard/hooks/reader/testsjob.ts,
 // which /progress and the runner's watchdog still use (parts 14 and 15 take the rest: its minutes, ends, rerunning, kind, flaky
 // tests and the next release): the job's log patterns and rules live twice, and a change goes in both.
-use super::jobs::{walk, Ran, Run};
+use super::flight::hm;
+use super::holds::iso;
+use super::jobs::{newer, suite_minutes, tests_run, walk, Ran, Run};
 use super::procs::Proc;
+use super::when;
 use super::{text, Kept};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -51,7 +56,10 @@ pub struct FailedTest {
 }
 
 /// The tests job: its state, the release it ran last ("" before a run ended), how that run ended, the tests that failed and the
-/// SonarQube note ("" for none)
+/// SonarQube note ("" for none); and what /progress says besides (the read in Rust, part 14): the run's kind, its minutes, how
+/// long the full suite usually takes and when it ends, since when it runs, when the last run ended, how many tests it ran and
+/// passed on the rerun (flaky), the rerun and the failures so far of the suite that runs, whether the job stopped during a
+/// run, and a newer release it has not tested
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct TestsJob {
     pub state: JobState,
@@ -59,6 +67,42 @@ pub struct TestsJob {
     pub result: Option<Outcome>,
     pub failed: Vec<FailedTest>,
     pub sonar: String,
+    /// "changed" (the changed files' tests), "nightly" (the full suite), or "" when it does not say
+    #[serde(default)]
+    pub kind: String,
+    /// Minutes the running suite has run, or the last run took
+    #[serde(default)]
+    pub minutes: Option<u64>,
+    /// Minutes the full suite usually takes; none for a changed run or with no full suite in the log
+    #[serde(default)]
+    pub expected: Option<u64>,
+    /// "HH:MM": when the running suite is expected to end
+    #[serde(default)]
+    pub ends: String,
+    /// "HH:MM": when the running suite began
+    #[serde(default)]
+    pub since: String,
+    /// When the last run ended, in words ("14:05", "yesterday 02:14")
+    #[serde(default)]
+    pub at: String,
+    /// How many tests the run ran
+    #[serde(default)]
+    pub tests: Option<u64>,
+    /// How many tests failed in the suite and passed on the rerun
+    #[serde(default)]
+    pub flaky: usize,
+    /// How many failed tests the rerun that runs now has
+    #[serde(default)]
+    pub rerunning: Option<usize>,
+    /// How many tests the suite that runs now has failed so far
+    #[serde(default)]
+    pub failing_now: usize,
+    /// The job's process is gone while a suite was running
+    #[serde(default)]
+    pub stopped: bool,
+    /// A release newer than the one it tests ("" for none)
+    #[serde(default)]
+    pub next: String,
 }
 
 impl TestsJob {
@@ -109,10 +153,30 @@ fn failed_tests(file: &Value, run: Option<&Run>) -> Vec<FailedTest> {
     names.iter().map(|t| FailedTest { test: t.clone(), error: error(t), queued: how(t) }).collect()
 }
 
+/// What the read knows besides the files: the time, the newest release and what the suite that runs now has so far
+pub struct Around<'a> {
+    pub now: Timestamp,
+    /// The newest release tag ("" for none)
+    pub latest: &'a str,
+    /// The tests the suite that runs now has failed so far, and the failed tests its rerun runs
+    pub failing_now: usize,
+    pub rerunning: Option<usize>,
+}
+
 /// The tests job from its state file, its lines in the log and the process table: `alive` is whether `run-queue.sh tests` runs
 pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>) -> Result<TestsJob, String> {
+    read_from(kept, &state.join("tests-job.json"), log, table)
+}
+
+/// The same with the job's state file given (a check of a state names another)
+pub fn read_from(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, String>) -> Result<TestsJob, String> {
+    read_at(kept, path, log, table, &Around { now: Timestamp::now(), latest: "", failing_now: 0, rerunning: None })
+}
+
+/// The same as of `around`: the time, the newest release and what the suite that runs now has so far
+pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<Proc>, String>, around: &Around) -> Result<TestsJob, String> {
     let alive = table.as_ref().map_err(String::clone)?.iter().any(|p| p.command.contains("run-queue.sh tests"));
-    let file = match kept.read(&state.join("tests-job.json")) {
+    let file = match kept.read(path) {
         None => Value::Null,
         Some(said) => serde_json::from_str::<Value>(&said).map_err(|e| format!("{FILE} is not JSON: {e}"))?,
     };
@@ -132,11 +196,48 @@ pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Pr
         })
     });
     let sonar = text(&file, "sonar");
-    if said == Some(JobState::Running) {
-        let state = if alive { JobState::Running } else { JobState::Off };
-        return Ok(TestsJob { state, tag, result: None, failed: vec![], sonar });
-    }
     let last = &file["lastDone"];
+    let kind = text(if matches!(said, Some(JobState::Running | JobState::Passed | JobState::Failed)) { &file } else { last }, "kind");
+    let kind = if kind == "changed" || kind == "nightly" { kind } else { String::new() };
+    let changed = kind == "changed";
+    let expected = if changed { None } else { suite_minutes(log) };
+    let tests = if changed { run.and_then(|r| r.tests) } else { run.and_then(|r| r.tests).filter(|t| *t != 0).or_else(|| tests_run(log)) };
+    let flaky = run.map_or(0, |r| r.flaky);
+    let next = if newer(around.latest, &tag) { around.latest.to_string() } else { String::new() };
+    let now = around.now;
+    let at_of = |t: Timestamp| when::said(t, &now.to_zoned(TimeZone::system()));
+    let base = TestsJob {
+        state: JobState::Idle,
+        tag: tag.clone(),
+        result: None,
+        failed: vec![],
+        sonar: sonar.clone(),
+        kind,
+        minutes: None,
+        expected,
+        ends: String::new(),
+        since: String::new(),
+        at: String::new(),
+        tests,
+        flaky,
+        rerunning: None,
+        failing_now: 0,
+        stopped: false,
+        next,
+    };
+    if said == Some(JobState::Running) {
+        let began = iso(&text(&file, "since")).or_else(|| run.and_then(|r| r.start));
+        let mut job = TestsJob { state: if alive { JobState::Running } else { JobState::Off }, rerunning: around.rerunning, failing_now: around.failing_now, stopped: !alive, ..base };
+        if let Some(began) = began {
+            job.minutes = Some(((now.as_second() - began.as_second()).max(0) / 60) as u64);
+            job.since = hm(began);
+            if let Some(exp) = job.expected {
+                let end = began + SignedDuration::from_mins(exp as i64);
+                job.ends = hm(end.max(now));
+            }
+        }
+        return Ok(job);
+    }
     let ran = |s: JobState| match s {
         JobState::Passed => "passed",
         JobState::Failed => "failed",
@@ -152,7 +253,33 @@ pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Pr
     let result = word.as_deref().and_then(outcome);
     let failed = if result == Some(Outcome::Failed) { failed_tests(&file, run) } else { vec![] };
     let state = if alive { said.unwrap_or(JobState::Idle) } else { JobState::Off };
+    let finished = matches!(said, Some(JobState::Passed | JobState::Failed));
+    let ended = iso(&text(if finished { &file } else { last }, "at")).or_else(|| run.and_then(|r| r.end));
+    let at = ended.filter(|_| result.is_some()).map_or(String::new(), at_of);
+    let minutes = file["minutes"].as_f64().map(|m| m as u64).or_else(|| run.and_then(|r| r.minutes));
     // idle and nothing done yet: no tag to show
     let tag = if result.is_none() { String::new() } else { tag };
-    Ok(TestsJob { state, tag, result, failed, sonar })
+    Ok(TestsJob { state, tag, result, failed, minutes, at, ..base })
+}
+
+/// What the suite the tests job runs now has so far, for /progress's Tests row: how many tests it has failed (its full run still
+/// goes on: the failures in sessions/suite-<sha7>.log of the test checkout's commit), or how many failed tests its rerun runs
+/// again. Nothing when the job runs no suite. `test` is the test checkout
+pub fn live(tools: &Path, test: &Path, table: &[Proc], log: &[String]) -> Result<(usize, Option<usize>), String> {
+    let jobs = super::procs::job_suites_in(table, test)?;
+    let Some(job) = jobs.first() else { return Ok((0, None)) };
+    if walk(log).0.last().is_some_and(Run::rerunning) {
+        let words = job.command.split_once("run.sh ").map_or("", |(_, rest)| rest);
+        return Ok((0, Some(words.split_whitespace().count())));
+    }
+    let sha = super::donegit::git(test, &["rev-parse", "--short", "HEAD"], "git rev-parse of the test checkout")?;
+    let text = std::fs::read_to_string(tools.join("sessions").join(format!("suite-{}.log", sha.trim()))).unwrap_or_default();
+    let root = format!("{}/", test.display());
+    Ok((super::suitelog::failures(&text.lines().collect::<Vec<_>>(), &root).len(), None))
+}
+
+/// The newest release tag of the clone ("v1.106.2"), "" for none or when git cannot say
+pub fn newest_release(repo: &Path) -> String {
+    let tags = super::donegit::git(repo, &["tag", "--sort=-v:refname"], "git tag").unwrap_or_default();
+    tags.lines().find(|t| super::shipping::RELEASE.is_match(t)).unwrap_or("").to_string()
 }

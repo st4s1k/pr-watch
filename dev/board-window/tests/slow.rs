@@ -1,12 +1,23 @@
-// The slow calls (slow.rs) never hold the read: stand-in calls in a temp folder sleep or print, and the window's read
-// goes on. The usage call's second line and the series are kept in state/ for the read, each run wakes the read, and a
+// The slow calls (slow.rs) never hold the read or a button: stand-in calls in a temp folder sleep or print, and the window's
+// read goes on and a press (run.rs) runs at once. The usage call's second line and the series are kept in state/ for the read, each run wakes the read, and a
 // change of gate.json runs the usage call again. No real git, no real run-queue.sh and no window.
 mod common;
-use board_window::live;
+use board_window::live::{self, Reading};
+use board_window::reader::Kept;
+use board_window::{Runner, Shell};
 use board_window::slow::{self, Calls};
 use common::World;
+use serde_json::json;
 use std::fs;
+use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::{Duration, Instant};
+
+/// A read that counts its runs
+fn counting() -> impl Fn(&Path, &mut Kept) -> Reading + Send + 'static {
+    let runs = AtomicI64::new(0);
+    move |_, _| Ok(json!({"n": runs.fetch_add(1, Ordering::SeqCst) + 1}))
+}
 
 fn sh(script: &str) -> Vec<String> {
     ["sh", "-c", script].map(String::from).to_vec()
@@ -26,7 +37,7 @@ fn lines(w: &World, name: &str) -> usize {
 }
 
 #[test]
-fn a_read_never_waits_on_fetch_or_usage() {
+fn ten_second_stand_ins_hold_nothing() {
     let w = World::new("slow-wait");
     let calls = Calls {
         fetch: sh("sleep 10; touch fetched"),
@@ -36,14 +47,24 @@ fn a_read_never_waits_on_fetch_or_usage() {
         quota_dir: w.path().to_path_buf(),
         newer: |_| false,
     };
-    let live = live::start(w.path(), None);
+    fs::write(w.path().join("ps.txt"), "    1     0 20-00:00:00 /sbin/launchd\n").unwrap(); // this Mac's processes are not what is timed
+    fs::write(w.path().join("panes.txt"), "").unwrap();
+    std::env::set_var("PRW_PS", w.path().join("ps.txt"));
+    std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
+    let live = live::start(w.path(), None); // the real read, on a folder with nothing in it
     let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
     let started = Instant::now();
-    live.rx.recv_timeout(Duration::from_secs(2)).expect("the first read within 2 s").unwrap();
-    assert!(started.elapsed() < Duration::from_secs(2));
-    std::thread::sleep(Duration::from_millis(2200));
-    w.touch("x");
-    live.rx.recv_timeout(Duration::from_secs(2)).expect("a second read within 2 s").unwrap();
+    live.rx.recv_timeout(Duration::from_secs(1)).expect("the first reading within 1 s").unwrap();
+    assert!(started.elapsed() < Duration::from_secs(1));
+    std::thread::sleep(Duration::from_millis(350));
+    w.touch("queue.log");
+    fs::write(w.path().join("state/queue.log"), "2026-10-31 09:00 start: x\n").unwrap();
+    live.rx.recv_timeout(Duration::from_secs(1)).expect("a second reading within 1 s").unwrap();
+    // a press runs at once, while both calls still sleep
+    let pressed = Instant::now();
+    let said = Shell { tools: w.path().to_path_buf() }.run(&["pause".to_string()]).expect("the press");
+    assert!(pressed.elapsed() < Duration::from_secs(1), "{:?}", pressed.elapsed());
+    assert!(said.contains("\"n\""), "{said}");
     // no sleep is left behind for the check's left-behind test
     let markers = ["fetched", "used", "serieds"];
     assert!(until(12, || markers.iter().all(|m| w.path().join(m).exists())));
@@ -60,12 +81,12 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
         quota_dir: w.path().to_path_buf(),
         newer: |_| false,
     };
-    let live = live::start(w.path(), None);
+    let live = live::start_with(w.path(), None, counting());
     let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
     assert!(until(3, || kept(".progress-usage") == "line two" && kept(".progress-series") == "{\"s\":1}"));
-    let end = Instant::now() + Duration::from_secs(6); // the read waits 2 s between two, and a read of the machine's processes takes some
+    let end = Instant::now() + Duration::from_secs(6);
     let mut most = 0;
     while most < 2 && Instant::now() < end {
         if let Ok(r) = live.rx.recv_timeout(Duration::from_millis(200)) {

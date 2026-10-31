@@ -1,6 +1,5 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
-import type { ParkRows } from './reader/lanepark.ts'
 import type { RunnerState } from './reader/lanetable.ts'
 import type { Groom, Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage } from './usagemodel.ts'
@@ -64,19 +63,13 @@ export type Ship = {
   step?: string                                    // what a running check is on: scripts, cargo or tests (empty: between steps)
 }
 
-// An item's own full suite (the runner before 2026-10-06), a rerun of failed tests alone, a release being cut
+// An item's own full suite (the runner before 2026-10-06)
 export type Testing = {
   commit: string; title: string; minutes: number; seconds: number; expected: number | null; ends: string; failed: FailedTest[]
 }
-export type Rerun = { what: string; minutes: number }
-export type Releasing = { version: string; minutes: number; seconds: number }
 
 export type Stopped = { item?: string; why?: string; said?: string; time?: string }
 export type GatePause = { until?: string; next_look: string }
-// What a runner waits for at the ship lock (reader/lockwait.ts): whose step ("the bug runner's release v1.154.3"), what
-// it does then ("pushes the queue change"), since when ("13:25")
-export type LockWait = { holder: string; then: string; since: string }
-
 export type Runner = {
   running: boolean
   last?: string
@@ -93,7 +86,6 @@ export type BugRunner = Runner & { state: string }
 export type Bugs = {
   runner: BugRunner
   building?: Building | null
-  ship?: Ship | null
   waiting?: string | null
   inbox?: string[]
   queue?: { next: QueueItem[]; count: number }
@@ -115,8 +107,6 @@ export type Pause = { by: string; since: string; waiting_for: string[] }
 // Each runner paused by you on its own (its In flight card's Pause), and the tests job (its card's): since when
 // ("21:04"), by its name (queue, bugs, testfix, tools, rust, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
 export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; rust?: string; tests?: string }
-// Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
-export type PauseAts = Partial<Record<RunnerState, string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }
@@ -216,19 +206,14 @@ export type BoardData = {
   antigravity_until?: number | null   // seconds since 1970 Antigravity rests until after a refusal (state/antigravity-until)
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
-  settled?: string[]            // parked or shipped past a flaky test, since you last looked
   building?: Building | null
-  waiting?: string | null       // built, next to ship
   ship?: Ship | null
   testing?: Testing | null
-  rerunning?: Rerun | null
-  releasing?: Releasing | null
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null
   pause?: Pause | null
   lane_pauses?: LanePauses
-  pause_at?: PauseAts                 // each runner's "pause here": the title it waits before (the lane's "pause-here" mark)
   stop?: Stop | null
   bugs?: Bugs | null
   testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/queue/tests/
@@ -241,6 +226,5 @@ export type BoardData = {
   errors?: ErrorRow[]           // newest first
   errors_counts?: ErrorCounts | null
   tools?: Tools | null
-  parked?: ParkRows                              // each lane's Parked part (reader/lanepark.ts)
   settings?: Partial<Settings> | null
 }

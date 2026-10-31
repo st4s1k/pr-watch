@@ -75,6 +75,29 @@ pub(super) fn next_version(repo: &Path, sha: &str) -> Result<Option<String>, Str
     Ok(Some(if unreleased.contains("**Added**") { format!("minor, v{}.{}.0", n[0], n[1] + 1) } else { format!("patch, v{}.{}.{}", n[0], n[1], n[2] + 1) }))
 }
 
+/// When the release is expected, "HH:MM", of an item handed to its check: the release being cut and what is left of its usual
+/// time; else, while the release waits, the end of the item's own suite (or now, when its check is done) and the push and
+/// release that follow; "" when it goes out with the next release, or its check is not done
+fn release_eta(own: &Ship, check: &Stage, t: Option<&Testing>, u: &hang::Usual, now: jiff::Timestamp) -> String {
+    let after = |from: jiff::Timestamp, minutes: f64| hm(from + SignedDuration::from_secs_f64(minutes.max(0.0) * 60.0));
+    if let (StageState::Running, Some(cut)) = (own.release, &own.cut) {
+        return after(now, u.release - cut.minutes as f64);
+    }
+    if own.release != StageState::Waits || own.later {
+        return String::new();
+    }
+    let both = u.push + u.release;
+    match t.filter(|t| !t.ends.is_empty()) {
+        Some(t) => {
+            let (h, m) = t.ends.split_once(':').map_or((0, 0), |(h, m)| (h.parse().unwrap_or(0), m.parse().unwrap_or(0)));
+            let today = now.to_zoned(jiff::tz::TimeZone::system());
+            today.with().hour(h).minute(m).second(0).subsec_nanosecond(0).build().map_or(String::new(), |end| after(end.timestamp(), both))
+        }
+        None if check.state == StageState::Done => after(now, (if own.push != StageState::Done { u.push } else { 0.0 }) + u.release),
+        None => String::new(),
+    }
+}
+
 /// The item furthest along, handed to its check: its four stages, and what it is
 pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&Ship>, t: Option<&Testing>, rerun: Option<&Rerun>) -> Result<Flight, String> {
     let repo = c.with.tools.join("..");
@@ -101,6 +124,7 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let next = if own.release == StageState::Waits && !own.later && !own.nothing { next_version(&repo, &commit)? } else { None };
     let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
     mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
+    let release_eta = release_eta(&own, &all[1], t, u, c.now);
     let (size, kind, md) = item_file(kept, c, &item);
     let sized = (size.map_or("", Size::word), kind.map_or("", Kind::word));
     Ok(Flight {
@@ -114,5 +138,6 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
         stages: all,
         since: String::new(),
         by: None,
+        release_eta,
     })
 }

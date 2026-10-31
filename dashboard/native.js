@@ -23,14 +23,14 @@ document.addEventListener("contextmenu", e => {
   e.preventDefault();
 });
 
-function focusSearch() {                               // the search field that shows (Settings', the Events filter)
+function focusSearch() {                               // the search field that shows (the Events filter)
   const field = [...document.querySelectorAll('input[type="search"]')]
     .find(el => el.getClientRects().length && !el.closest("[inert]"));
   if (field) { field.focus(); field.select(); }
   return !!field;
 }
 const MENU = {                                         // the app's menu bar: what each command does in the page
-  find: () => focusSearch() || typeof openSettings === "function" && (openSettings(), focusSearch()),
+  find: () => focusSearch() || typeof openSettings === "function" && (openSettings(), true),   // no search here: Settings has one
   logs: () => typeof logSheet === "object" && (logSheet.open("events"), true),   // the Logs sheet (ui/logsheet/)
   updates: () => !!document.getElementById("checkUpd") && (document.getElementById("checkUpd").click(), true),
 };

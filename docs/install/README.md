@@ -16,7 +16,6 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
 The setup checks what a DMG cannot hold, each with a **Fix** button:
 
 - `gh` and its login.
-- Python 3: Apple's Command Line Tools. When they are missing, the app offers to install them before anything else.
 - Claude Code (optional, for automatic reviews).
 
 ### Its menus and keys
@@ -143,7 +142,6 @@ The setup page checks all of this for you. For reference:
 | Dependency | Needed for | How to set it up |
 |---|---|---|
 | **macOS** | the background job (launchd) and notifications | — |
-| **Python 3** (the system one, 3.9+) | every script | `xcode-select --install` (Apple's Command Line Tools) |
 | **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **gh logged in** to every host you watch | reading PRs, posting reviews | `gh auth login --hostname <host>` |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |

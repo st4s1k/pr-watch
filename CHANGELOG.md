@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch runs on prw
+
+- **Changed** PR Watch now runs on `prw`, its new program. The app starts `prw serve`, so it needs no Python and no Apple Command Line Tools.
+- **Changed** Settings and the setup are pages of their own. The ⚙ button, Re-run setup and My tickets' Connect Jira open them, and the tour's Settings chapter is two stops at the gear.
+- **Changed** The first start takes over from the old app once. It keeps what you set per PR, and the old LaunchAgent goes. Going back to the previous release works until its first update.
+- **Changed** Your history starts empty. Older history stays in the old app's logs until the next update deletes them.
+
 ## v1.272.0 · 2026-10-31
 
 ### The switch's install, in prw

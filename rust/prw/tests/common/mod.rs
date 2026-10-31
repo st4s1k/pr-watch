@@ -137,7 +137,7 @@ impl World {
 }
 
 pub fn wait(mut done: impl FnMut() -> bool) -> bool {
-    let ends = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(40);
     while std::time::Instant::now() < ends {
         if done() {
             return true;

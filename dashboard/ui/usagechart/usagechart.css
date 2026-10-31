@@ -1,9 +1,0 @@
-/* Settings › Usage's chart (ui/usagechart/usagechart.js; the accepted pictures specs/usage-*-accepted.png) */
-@layer components {
-  .uchartbox { margin: 6px 0 4px; }
-  .uchartbox .ddbox { min-width: 96px; margin-bottom: 4px; }
-  .uchart { display: block; margin: 8px 0 2px; max-width: 100%; height: auto; }
-  .uchart text { font-size: var(--size-tiny); }
-  .uchartbox .small { color: var(--muted); font-size: var(--size-small); margin-top: 2px; }
-  .uchartbox .small.out { color: var(--red); }
-}

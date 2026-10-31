@@ -1,5 +1,5 @@
 // ---------- tipplace: a tooltip at the end of the page (position: fixed: no scrolling box cuts it), centred under its
-// element (above where the window has no room), kept inside the window. ui/switchhelp/, ui/rulegrid/ ----------
+// element (above where the window has no room), kept inside the window. ui/switchhelp/ ----------
 const tipPlace = (tip, el, gap, edge) => {             // px: from the element, and from the window's edges
   const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
   const below = r.bottom + gap + h <= innerHeight - edge || r.top - gap - h < edge;

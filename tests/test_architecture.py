@@ -323,17 +323,13 @@ class Components(unittest.TestCase):
     def test_no_list_of_the_systems_is_left(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos". Every select and type-ahead list of the dashboard is ours
-        (ui/dropdown/): the page's, the time fields' (ui/timefield/) and the setup page's, which loads the component.
-        One exception, asked for: the runs' pick of "What the review did" is the system's select on a phone (the
+        (ui/dropdown/). One exception, asked for: the runs' pick of "What the review did" is the system's select on a phone (the
         maintainer, 2026-10-21: "on a phone a native select")."""
         found = {os.path.relpath(path, DASHBOARD) for path in glob.glob(os.path.join(DASHBOARD, "**", "*"), recursive=True)
                  if path.endswith((".js", ".html", ".py")) and os.sep + "vendor" + os.sep not in path
                  and not path.endswith(os.path.join("ui", "didpanel", "didpanel.js"))
                  and re.search(r"<(select|datalist)\b|\slist=\"", read(os.path.relpath(path, REPO)))}
         self.assertEqual(found, set(), "a choice opens ui/dropdown/'s list, never the system's")
-        setup = pages.page("setup.html", {}, "PR Watch")
-        for name in pages.SETUP_UI_JS + pages.SETUP_UI_CSS:
-            self.assertIn(f"/* {name} */", setup, "the setup page loads the dropdown and the time field")
 
     def test_htm_templates_use_dollar_braces(self):
         for path in ui_files(".js"):
@@ -349,7 +345,7 @@ class Components(unittest.TestCase):
                 self.assertNotIn('class="swhelp"', handle.read(), f"{path} draws switchHelp.Circle, not its own circle")
 
     def test_every_component_is_served_and_every_ui_file_is_listed(self):
-        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + pages.SETUP_UI_JS + pages.SETUP_UI_CSS + (pages.BUTTON_CSS,)) - set(pages.VENDORED)
+        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + (pages.BUTTON_CSS,)) - set(pages.VENDORED)
         on_disk = {os.path.relpath(path, DASHBOARD) for path in ui_files(".js") + ui_files(".css")}
         self.assertEqual(on_disk - {"ui/tokens.css"}, listed, "dashboard/pages.py lists every ui/ file, in order")
 
@@ -371,7 +367,7 @@ class Components(unittest.TestCase):
 
     def test_the_buttons_look_comes_before_every_page_s_own_css(self):
         """A page's own button rule (a panel row's, a stepper's) wins over ui/button/ by coming after it."""
-        for name in ("index.html", "setup.html", "gallery.html"):
+        for name in ("index.html", "gallery.html"):
             with self.subTest(page=name):
                 served = pages.page(name, {}, "PR Watch")
                 self.assertIn("button.primary {", served)

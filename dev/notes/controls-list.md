@@ -24,7 +24,6 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls
 - Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls
 - Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page
-- Banner, Undo last save (button) · same as Undo in Replaced · rust-settings · test: settings
 
 ### PRs of others (All and the repo tabs)
 - Approve and Approve again (button) · `POST /api/approve` · rust-reviews · test: act_review_post
@@ -200,6 +199,7 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - How a skill works and Show file (button), now Claude Code then How it works · /api/setup/skill and /api/setup/reveal-skill are not served; now POST /settings/claude/how and /settings/claude/reveal · rust-install · test: settings_page
 - The ticket board's picture (read), now Claude Code then Ticket board · /api/setup/board-preview is not served; the picture is in the page · rust-install · test: settings_page
 - Jira site, email, token and Test (input), now Jira then Test and Save · /api/setup/jira is not served; now POST /settings/jira/test and /settings/jira/login · rust-install · test: settings_page
+- Banner, Undo last save (button), now Undo of each section on /settings; the banner keeps Open Settings · opens /settings · rust-install · test: settings_page
 
 ### The old setup screen (setup.html), now /setup
 - The checks and Check again (button), now the checks of /setup · /api/setup/state is not served; now GET /setup/before · rust-install · test: first_run
@@ -216,6 +216,8 @@ The page reads /api/status, /api/stream and its parts from prw; Missing is what 
 - Replaced › Usage chart (Week and Day: the use against the budget): prw sends `chart: null` and /settings Usage draws the numbers only; the chart needs its data in prw-usage first · rust-settings
 
 ## Built
+Built by part 9 (`prw/tests/switch_app.rs`):
+- The page opens the new screens: the gear, `#settings` and `#settings/<section>`, Re-run setup and My tickets' Connect Jira leave the page for `/settings`, `/settings/<section>` and `/setup` with the token; the old Settings dialog, Team presets manager and `dashboard/setup.html` are gone with the components only they used; the tour's Settings chapter is the gear's two stops
 Built by part 8 (`prw/tests/switch.rs`, `prw/tests/act_switch.rs`):
 - Replaced › Import its settings: `prw install --switch` takes the old state once, at prw serve's first start or by hand: the LaunchAgent booted out and its plist removed, the old tmux server ended once no session works, the release's skills over the old copies (your edits stay), the hook and the permission rules in prw's words, wait marks, merge-after marks, each PR's Auto-fix and Auto-push and your final marks on findings copied into pr-watch.db (the lock, the timer and the Mac marks are not); `switch-version` and `switch-time` are kept in the memory table
 Built by part 7 (`prw/tests/settings_screens.rs`, `prw/tests/controls_own.rs`):

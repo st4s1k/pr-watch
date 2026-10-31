@@ -17,7 +17,7 @@
 #   app         the desktop app: built with the real swiftc (skipped without it), its DMG, the dashboard run from
 #               inside it, its update (download, SHA-256, signature, swap), its install and notifications, the
 #               release workflow
-#   pages       the pages themselves: the dashboard and the setup page in headless Chrome (tests/browser.py), and
+#   pages       the pages themselves: the dashboard in headless Chrome (tests/browser.py), and
 #               the README pictures (docs/development/make-screenshots.sh); that part is skipped without Google
 #               Chrome
 #   architecture the guard tests: the big files only shrink, gh and the clock through their module, colours in the
@@ -95,7 +95,7 @@ for file in install.sh uninstall.sh "Install PR Watch.command" bin/*.sh docs/dev
   bash -n "$file" || { echo "FAIL $file"; FAIL=1; }
 done
 if command -v node > /dev/null; then
-  for page in dashboard/index.html dashboard/setup.html; do
+  for page in dashboard/index.html; do
     work="$RUN_TMP/page"; mkdir -p "$work"
     { cat dashboard/common.js                           # inlined before the page's own script: no name may clash
       "$PY" -c 'import re, sys; print("\n".join(re.findall(r"<script>(.*?)</script>", open(sys.argv[1]).read(), re.S)))' \

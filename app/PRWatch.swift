@@ -1,12 +1,12 @@
 // PR Watch, the desktop app: a window with the dashboard and a menu-bar item with the "your turn" count. A click on
 // the item opens its panel (the server's /panel page in a panel under the icon); a right click or Control-click the plain menu.
 //
-// The dashboard is the local Python server (dashboard/server.py): the app starts it, or finds the one already
-// running (the server prints its address either way), and shows it in a WKWebView. The watcher stays a
-// LaunchAgent; the app reads /api/summary at each change the server's event stream says (Stream.swift; every 30 s
-// while the stream is down) and presses the same buttons as the page.
+// The dashboard is prw serve (bin/prw): the app starts it, or finds the one already running (it prints its address
+// either way), and shows it in a WKWebView. prw serve runs the checks itself; the app reads /api/summary at each
+// change the server's event stream says (Stream.swift; every 30 s while the stream is down) and presses the same
+// buttons as the page.
 // The pr-watch files are Contents/Resources/pr-watch (a release app), or the git checkout named by PRWatchHome
-// in Info.plist (the app install.sh puts on the Desktop; PRWatchConfig is its config.json).
+// in Info.plist (the app bin/build-app.sh --link puts on the Desktop; PRWatchConfig is its config.json).
 //
 //   PR Watch                         the app
 //   PR Watch --notify --title T --message M [--subtitle S] [--url U] [--card C] [--group G]
@@ -27,7 +27,7 @@ let bundleName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? St
 let checkoutHome = Bundle.main.object(forInfoDictionaryKey: "PRWatchHome") as? String
 let home = checkoutHome ?? (Bundle.main.resourcePath ?? "") + "/pr-watch"
 let configOverride = Bundle.main.object(forInfoDictionaryKey: "PRWatchConfig") as? String
-let python = "/usr/bin/python3"
+let prw = home + "/bin/prw"                              // PR Watch's program: the server and every word the app presses
 let relaunched = option("--relaunched", in: CommandLine.arguments)
 
 // ---------- --notify: one notification, posted in the app's name ----------
@@ -109,11 +109,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var uninstalling = false                              // Uninstall PR Watch… runs: its server stops, none starts again
     var uninstalled = false                               // it ran: any quit (or closing the window) ends the app
     var trashOnQuit = false                               // it ran from this app's page: the quit moves the app to the Trash
-    var quitting = false                                  // Quit stops everything first (pr-watch-ctl.sh quit), then quits
+    var quitting = false                                  // Quit stops everything first (prw quit), then quits
     var quitAsked = false                                 // the panel already asked about the running review: no second question
     var stopped = false                                   // that stop is done: the quit goes now
     var serverTask: Process?                              // the dashboard it started: Quit stops it, also with no config
-    var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, uninstall.sh) tells it so
+    var uninstallSignals: [DispatchSourceSignal] = []     // an uninstall run elsewhere (a browser, prw uninstall) tells it so
     let binary = Bundle.main.executablePath ?? ""
     lazy var binaryStamp = stamp(of: binary)
     let logFile = FileManager.default.homeDirectoryForCurrentUser
@@ -137,11 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         if !toolsInstalled() {
             let alert = NSAlert()
-            alert.messageText = "\(bundleName) needs Python 3 from Apple's Command Line Tools"
-            alert.informativeText = "They are free, from Apple. Install them, then open \(bundleName) again."
-            alert.addButton(withTitle: "Install")
+            alert.messageText = "\(bundleName) cannot find its program"
+            alert.informativeText = "bin/prw is missing from this copy. Download \(bundleName) again, then open it."
             alert.addButton(withTitle: "Quit")
-            if alert.runModal() == .alertFirstButtonReturn { run("/usr/bin/xcode-select", ["--install"]) }
+            alert.runModal()
             NSApp.terminate(nil)
             return
         }
@@ -193,10 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // ---------- the dashboard server ----------
 
-    func toolsInstalled() -> Bool {
-        // /usr/bin/python3 is only a stub until the Command Line Tools (or Xcode) are installed
-        run("/usr/bin/xcode-select", ["-p"]) == 0 && FileManager.default.isExecutableFile(atPath: python)
-    }
+    func toolsInstalled() -> Bool { FileManager.default.isExecutableFile(atPath: prw) }
 
     @discardableResult
     func run(_ tool: String, _ args: [String]) -> Int32 {
@@ -215,7 +211,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let user = FileManager.default.homeDirectoryForCurrentUser.path
         // a Finder launch has a bare PATH: gh and claude live in Homebrew's folders or ~/.local/bin
         env["PATH"] = "\(user)/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + (env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
-        env["PYTHONDONTWRITEBYTECODE"] = "1"             // nothing is written into the app
         if let config = configOverride { env["PR_WATCH_CONFIG"] = config }
         return env
     }
@@ -230,15 +225,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return handle
     }
 
-    /// Starts dashboard/server.py, or finds the one already running: either way it prints its address.
-    /// Anything else (a Python error, a licence to accept) is logged; a server that ends without an address is
-    /// shown by its last line (a traceback's says what went wrong), once until a start works.
+    /// Starts prw serve, or finds the one already running: either way it prints its address.
+    /// Anything else it says is logged; a server that ends without an address is shown by its last line (what went
+    /// wrong), once until a start works.
     func startServer(then done: @escaping @MainActor () -> Void) {
         if starting || uninstalling || quitting { return }   // an uninstall or Quit stopped it: it stays stopped
         starting = true
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: python)
-        task.arguments = [home + "/dashboard/server.py"]
+        task.executableURL = URL(fileURLWithPath: prw)
+        task.arguments = ["serve"]
         task.environment = environment()
         task.currentDirectoryURL = URL(fileURLWithPath: home)
         let pipe = Pipe()
@@ -420,7 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     /// relaunch and an uninstall go at once, on their own paths.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if relaunching || uninstalled || uninstalling || stopped || window == nil { return .terminateNow }   // nil: it
-        // never started (moved out of the disk image first, no Command Line Tools)
+        // never started (moved out of the disk image first, no program)
         if quitting { return .terminateLater }            // its stop runs: that one answers
         let asked = quitAsked
         quitAsked = false
@@ -461,7 +456,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
     }
 
-    /// pr-watch-ctl.sh quit, out of sight: the app's windows, panel and icon go at once; it quits when the stop is
+    /// prw quit, out of sight: the app's windows, panel and icon go at once; it quits when the stop is
     /// done (a running check is waited for, up to 45 s), or after 2 min whatever it still does.
     func stopEverything(then done: @escaping @MainActor () -> Void) {
         quitting = true
@@ -470,8 +465,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         // removed, never isVisible = false: macOS keeps that in the app's defaults and the next launch had no icon
         NSStatusBar.system.removeStatusItem(status)
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/bash")
-        task.arguments = [home + "/bin/pr-watch-ctl.sh", "quit"]
+        task.executableURL = URL(fileURLWithPath: prw)
+        task.arguments = ["quit"]
         var env = environment()
         env["PR_WATCH_ANY_CONFIG"] = "1"                  // a config.json with a typo: everything stops all the same
         task.environment = env
@@ -499,11 +494,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     /// The app's start (by hand or at login): a watcher its last Quit turned off goes on again; one you shut down
-    /// yourself stays off until Power on (pr-watch-ctl.sh reopen tells them apart).
+    /// yourself stays off until Power on (prw reopen tells them apart).
     func reopenWatcher() {
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/bash")
-        task.arguments = [home + "/bin/pr-watch-ctl.sh", "reopen"]
+        task.executableURL = URL(fileURLWithPath: prw)
+        task.arguments = ["reopen"]
         task.environment = environment()
         task.currentDirectoryURL = URL(fileURLWithPath: home)
         task.standardOutput = log ?? FileHandle.nullDevice
@@ -782,9 +777,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         rebuildMenu()
     }
 
-    /// An uninstall run from a browser or ./uninstall.sh (prwatch.py stop-running) sends SIGUSR1 (Keep my settings) or
-    /// SIGUSR2 (everything goes) instead of stopping the app: it does its part as after its own dialog and quits, but
-    /// stays in place (uninstall.sh may still run from inside it; it then says to drag the app to the Trash).
+    /// An uninstall run from a browser or `prw uninstall` sends SIGUSR1 (Keep my settings) or SIGUSR2 (everything
+    /// goes) instead of stopping the app: it does its part as after its own dialog and quits, but stays in place
+    /// (prw uninstall may still run from inside it; it then says to drag the app to the Trash).
     func listenForUninstall() {
         for (number, keep) in [(SIGUSR1, true), (SIGUSR2, false)] {
             signal(number, SIG_IGN)
@@ -942,21 +937,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                hint: "Turn \(bundleName) \(way) in System Settings → General → Login Items.")
     }
 
-    /// A failure of the app's own goes to the dashboard's Errors panel (prwatch.py report), as the scripts' do,
-    /// and to its log.
+    /// A failure of the app's own goes to the dashboard's Errors panel (prw report), as the words' do, and to its log.
     func report(_ severity: String, _ message: String, detail: String, hint: String) {
         log?.write(Data("\(message): \(detail)\n".utf8))
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("pr-watch-report-\(UUID().uuidString)")
-        try? detail.write(to: file, atomically: true, encoding: .utf8)
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: python)
-        task.arguments = [home + "/bin/prwatch.py", "report", "desktop app", severity, message, hint, file.path]
+        task.executableURL = URL(fileURLWithPath: prw)
+        task.arguments = ["report", "\(message). \(hint)", "--detail", detail]
         task.environment = environment()
         task.currentDirectoryURL = URL(fileURLWithPath: home)
         task.standardOutput = FileHandle.nullDevice
         task.standardError = log ?? FileHandle.nullDevice
-        task.terminationHandler = { _ in try? FileManager.default.removeItem(at: file) }
-        if (try? task.run()) == nil { try? FileManager.default.removeItem(at: file) }
+        try? task.run()
     }
 
     // ---------- notifications ----------

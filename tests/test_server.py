@@ -393,9 +393,6 @@ class Dashboard(ReadOnly):
         self.assertIn("htmPreact", html, "the components' library, inlined")
         self.assertIn('data-theme', html, "the theme is set in the <head>, before the page paints")
         self.assertLess(html.index("function applyTheme"), html.index("<body>"))
-        code, html = self.api.call("/setup")
-        self.assertEqual(code, 200)
-        self.assertIn("You and your repos", html)
 
     def test_support_details_come_from_support_json(self):
         with open(os.path.join(os.path.dirname(TESTS), "support.json")) as source:
@@ -1718,7 +1715,7 @@ class UiKept(unittest.TestCase):
             finally:
                 hold.close()
             self.assertNotEqual(other, base)
-            for path in ("/", "/panel", "/setup"):
+            for path in ("/", "/panel"):
                 code, html = Client(other, token).call(path)
                 self.assertIn('const UI_SAVED = {"theme": "cosmic"};', html, path)
                 self.assertLess(html.index("UI_SAVED"), html.index("<body"), "before the page paints")
@@ -1733,7 +1730,7 @@ class UiKept(unittest.TestCase):
             self.assertEqual(api.call("/api/ui", {"theme": "cosmic"})[0], 200)
             self.assertEqual(api.call("/api/ui", {"motion": "full"}),
                              (200, {"ok": True, "ui": {"theme": "cosmic", "motion": "full"}}))
-            for path in ("/", "/panel", "/setup"):
+            for path in ("/", "/panel"):
                 self.assertIn('"motion": "full"', api.call(path)[1], path)
 
     def test_a_start_takes_its_saved_port_back_once_it_frees_up(self):
@@ -3438,8 +3435,6 @@ class Wizard(unittest.TestCase):
         with Sandbox(config=False, seed=False) as box:
             proc, base, token = box.start_server("--setup")
             api = Client(base, token)
-            code, page = api.call("/")
-            self.assertIn("Set up", page, "no config: / shows the wizard")
             code, state = api.call("/api/setup/state")
             self.assertFalse(state["configured"])
             config = dict(state["defaults"], github_host="github.com", me="octo-reviewer", title="Wizard PR watch",

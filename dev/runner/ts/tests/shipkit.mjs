@@ -104,6 +104,8 @@ export function shipKit() {
       step(`item tests ${tests.join(' ')} · ${log}`)
       return tests.filter((t) => w.failingTests.includes(t))
     },
+    failLines: (log) => (w.lines[log] ?? []),         // the failure lines per log, when a test sets them
+    lines: {},
     itemsLog: (sha) => `/t/sessions/items-${sha.slice(0, 7)}.log`,
     changedTests: (sha) => w.tests[sha] ? (w.noTree ? null : w.tests[sha]) : [],
     testsLog: (sha) => `/t/sessions/tests-${sha.slice(0, 7)}.log`,

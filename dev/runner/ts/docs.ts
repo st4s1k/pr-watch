@@ -5,6 +5,7 @@
 // as the tests job's suite: a run that hangs is the watchdog's. Pure: the runner's world comes in as a DocsWorld, the
 // real one in shipworld.mjs.
 import { isPageTest } from './bugitems.ts'
+import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { short } from './names.ts'
 
 // Browser tests the page-test list does not name; left out of the before-push run like the page tests
@@ -14,6 +15,11 @@ const leftOut = (t: string) => isPageTest(t) || BROWSER.some((p) => t.startsWith
 // More changed-file tests than this (a change in bin/core maps to 231 modules) are left to the tests job, which runs the
 // full suite on every release; the push does not wait for them while the ship lock is held
 export const MAX_TESTS = 12
+
+// The failure lines of a test log: each failed test and check (failedLines) and each entry a message lists, like
+// `rust/features/tickets/src/claims.rs:151: API-5121`
+export const failureLines = (lines: string[]) =>
+  [...new Set([...failedLines(lines), ...lines.filter((l) => /^[\p{L}\p{N}_./-]+:\d+: \S/u.test(l))])]
 
 export const DOCS = /^(README\.md$|docs\/)/         // the files that start it
 
@@ -25,6 +31,7 @@ export type DocsWorld = {
   testDocs(log: string): boolean                    // tests/run.sh test_docs in the fix folder, into <log>; true: passed
   failOnMain?(tests: string[], log: string): string[]   // of these failing tests, the ones that fail on origin/main too
   itemTests?(tests: string[], log: string): string[] | null   // tests/run.sh in the fix folder; the ones failing
+  failLines?(log: string): string[]                 // the failure lines of a test log: failed tests and the entries they list
   docsLog(sha: string): string                      // sessions/docs-<sha>.log
   testsLog?(sha: string): string                    // sessions/tests-<sha>.log
   say(line: string): void                           // a queue.log line
@@ -58,7 +65,7 @@ export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; l
     w.say(`  the fix folder could not be put at ${short(sha)} for its tests: stopping`)
     return null
   }
-  const tests = raw.filter((t) => t !== 'ALL' && t !== 'test_docs' && !leftOut(t))
+  const tests = raw.filter((t) => t && t !== 'ALL' && t !== 'test_docs' && !leftOut(t))
   if (!tests.length) return { bad: [], log: '' }
   if (tests.length > MAX_TESTS) {
     w.say(`  ${short(sha)} changes ${tests.length} test modules' worth of files: left to the tests job`)
@@ -71,10 +78,17 @@ export function changedTestsCheck(w: DocsWorld, sha: string): { bad: string[]; l
   const log = w.testsLog ? w.testsLog(sha) : `sessions/tests-${short(sha)}.log`
   w.say(`  ${short(sha)} runs its changed files' tests: ${tests.join(' ')}`)   // the watchdog times them apart from the Push
   let bad = w.itemTests(tests, log) ?? tests
-  const onMain = bad.length && w.failOnMain ? w.failOnMain(bad, log.replace(/\.log$/, '-main.log')) : []
+  const mainLog = log.replace(/\.log$/, '-main.log')
+  const onMain = bad.length && w.failOnMain ? w.failOnMain(bad, mainLog).filter(Boolean) : []
   if (onMain.length) {                              // red on main already: not this commit's to fix (the tests job queues it)
-    w.say(`  ${short(sha)} fails on main too, not held against it: ${onMain.join(' ')}`)
-    bad = bad.filter((t) => !onMain.includes(t))
+    // a failure line only the item has holds it (the maintainer, 2026-10-30: "Clean main, then hold new breaks")
+    const had = new Set(w.failLines ? w.failLines(mainLog) : [])
+    const added = (w.failLines ? w.failLines(log) : []).filter((l) => !had.has(l))
+    if (added.length) w.say(`  ${short(sha)} fails on main too, and adds: ${added.join(' | ')}`)
+    else {
+      w.say(`  ${short(sha)} fails on main too, not held against it: ${onMain.join(' ')}`)
+      bad = bad.filter((t) => !onMain.includes(t))
+    }
   }
   if (!bad.length) {
     w.say(`  ${short(sha)} passes its changed files' tests (${tests.join(' ')})`)

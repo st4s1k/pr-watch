@@ -9,21 +9,28 @@ commits or pushes (the maintainer, 2026-10-27: "Yes, PR Watch pushes").
 
 ## What it takes
 
-- From core: `core.git` (git in PR Watch's clone). From the rebase feature's api: `clone_holding` (the clone with the head
+- From core: `core.git` (git in PR Watch's clone), `core.log`, `core.files`, `core.clock`. From the rebase feature's api: `clone_holding` (the clone with the head
   reviewed), `steps.push` (the push with a lease), `steps.committer`, `localbranch.follow` (your own branch moved when it
   sits clean). From `branchhold`: the push job takes the branch and gives it back. From `fixpush`: the file it writes.
-- From the top: `bin/localreview.py` (the work the review read; `landed()` moves the review to the pushed head and
-  `bin/pushseen.py` posts the replies there), `bin/commentreport.py` (the place of a fix), `bin/takeover.py`.
+  From the reviews' api: the private review's record (`private_record`, `private_record_path`) and `localgit` (the git
+  reads of the work, its patch id). From the host: `report`.
+- From the top, as a `Top` (`top.py`; the app's is `PUSH_TOP` in `bin/pushfixes.py`): the work the review read
+  (`current`, `in_place`, `SENT`), `landed` (moves the review to the pushed head; `bin/pushseen.py` posts the replies
+  there), `announce` (a call on the card), `who`, `refusal` (`bin/takeover.py`), `empty`, `card_pr` and `fix_place`
+  (`bin/commentreport.py`), and `off` (the switch that keeps PR Watch from pushing).
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
-| `run(host, config, repo, number, record, now)` | pushes the staged fixes when the branch is free; True when pushed |
-| `after_rebase(config, repo, number, result, now)` | a rebase ended: its wait cleared; staged fixes that are another change on the new head are read again |
-| `staged.py` | the command `fixes-staged`: keeps the staged work, tells the review to read it, gives the branch back |
+| `run(host, top, config, repo, number, record, now)` | pushes the staged fixes when the branch is free; True when pushed |
+| `after_rebase(host, top, config, repo, number, result, now)` | a rebase ended: its wait cleared; staged fixes that are another change on the new head are read again |
+| `stage(top, config, repo, number, note, …)` | keeps the staged work, tells the review to read it, gives the branch back |
+| `USAGE` | the usage text of `fixes-staged` |
+| `Top` | the type of what the top hands over |
 
-`bin/pushfixes.py` calls `run()` from the threads' turn (`push_settled()`), after its checks of your checkout.
+`bin/pushfixes.py` calls `run()` from the threads' turn (`push_settled()`), after its checks of your checkout, and its
+`main()` is the command line of `fixes-staged`.
 
 ## The file it writes
 
@@ -36,6 +43,7 @@ meanwhile: the review reads the new head".
 | File | Job |
 |---|---|
 | `api.py` | the names others may use |
-| `staged.py` | `fixes-staged`: the session's word that every fix is staged |
+| `top.py` | `Top`: what the push takes from the top |
+| `staged.py` | `stage()`: the session's word that every fix is staged (`fixes-staged`'s work) |
 | `rebased.py` | after a rebase: the review's read of the staged work kept or taken back |
 | `push.py` | the push: a worktree at the head reviewed, the change applied and folded, pushed with a lease, the note posted |

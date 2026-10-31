@@ -190,8 +190,8 @@ class Move(unittest.TestCase):
         with mock.patch.object(fixmove.apppush, "after_rebase") as after:
             self.move()
             fixmove.move(self.config, API, 199, {"state": "skipped", "why": "conflicts", "main": self.main}, T0)
-        self.assertEqual([call.args[1:3] for call in after.call_args_list], [("api", 199), ("api", 199)])
-        self.assertEqual([call.args[3]["state"] for call in after.call_args_list], ["rebased", "skipped"])
+        self.assertEqual([call.args[3:5] for call in after.call_args_list], [("api", 199), ("api", 199)])
+        self.assertEqual([call.args[5]["state"] for call in after.call_args_list], ["rebased", "skipped"])
 
     def test_a_skip_takes_the_branch_s_base_back(self):
         grants = devhands.grants_path(self.config, "s1")

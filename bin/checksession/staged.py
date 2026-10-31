@@ -23,6 +23,7 @@ from core import caller  # noqa: E402
 from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
 import prwatch  # noqa: E402
+import pushfixes  # noqa: E402
 import threadcarry  # noqa: E402
 from apppush.api import stage  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
@@ -53,7 +54,7 @@ def staged(config, repo, number, session, note, now=None):
     kept = of_session(config["state_dir"], repo["name"], number, session)
     if not kept:
         return 1, NOT_YOURS.format(repo=repo["name"], pr=number)
-    code, said = stage(config, repo["name"], number, note, now, folder=kept["where"], by=kept["name"], job=JOB)
+    code, said = stage(pushfixes.PUSH_TOP, config, repo["name"], number, note, now, folder=kept["where"], by=kept["name"], job=JOB)
     if code == 0:
         finish(config, repo["name"], number, "staged", "fix staged", now)
         prwatch.log_action(config["state_dir"], f"{repo['name']} #{number}: the check session staged the fix of "

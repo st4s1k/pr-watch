@@ -74,7 +74,7 @@
 #                   change-done <repo> <pr> <h-id> "<what it did>" [--folder <path> | --diff <file>|-]   the fix
 #                                        session staged it there: the review reads it
 #                   fixes-staged <repo> <pr> [--note <file>] [--folder <path> | --diff <file>|-]   every fix staged
-#                                        (bin/apppush/staged.py): the review reads it, then PR Watch folds it into
+#                                        (bin/pushfixes.py): the review reads it, then PR Watch folds it into
 #                                        the PR's one commit, pushes with a lease and posts the note and the replies
 #                   conflicts-solved <repo> <pr>         the conflict session staged every file: PR Watch continues the
 #                                        rebase and pushes with a lease (bin/conflictsession/solved.py)
@@ -320,7 +320,7 @@ case "$1" in
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
-  fixes-staged) shift; "$PY" -B "$HERE/apppush/staged.py" "$@" ;;
+  fixes-staged) shift; "$PY" -B "$HERE/pushfixes.py" "$@" ;;
   conflicts-solved) shift; "$PY" -B "$HERE/conflictsession/solved.py" solved "$@" ;;
   conflicts-call) shift; "$PY" -B "$HERE/conflictsession/solved.py" call "$@" ;;
   check-staged) shift; "$PY" -B "$HERE/checksession/staged.py" staged "$@" ;;

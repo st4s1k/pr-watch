@@ -41,6 +41,7 @@ import devhands  # noqa: E402
 import handgrants  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
+import pushfixes  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import selfreview  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -166,7 +167,7 @@ def move(config, repo, number, result, now):
                        f"rebase: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        state_dir=config["state_dir"])
     finally:
-        apppush.after_rebase(config, repo["name"], number, result, now)   # after the worktree followed
+        apppush.after_rebase(prwatch.HOST, pushfixes.PUSH_TOP, config, repo["name"], number, result, now)   # after the worktree followed
 
 
 def tell(config, repo_name, number, outcome, text, new, detail, now, when):

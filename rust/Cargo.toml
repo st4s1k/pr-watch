@@ -29,6 +29,7 @@ members = [
     "features/tickets",
     "features/updates",
     "features/usage",
+    "features/writing",
     "prw",
     "testkit",
 ]
@@ -98,6 +99,7 @@ prw-sessions = { path = "features/sessions" }
 prw-tickets = { path = "features/tickets" }
 prw-updates = { path = "features/updates" }
 prw-usage = { path = "features/usage" }
+prw-writing = { path = "features/writing" }
 
 [profile.release]
 lto = true

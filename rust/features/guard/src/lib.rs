@@ -21,7 +21,7 @@ use prw_core::wire::{json, usage, Args, Reply};
 use prw_core::{clock, home, macwait};
 use serde_json::{json, Value};
 
-pub use kinds::Kind;
+pub use kinds::{says, Kind};
 pub use words::{block, permissions};
 
 /// The hook: `limits` is the JSON in the settings' command, the call is on stdin.

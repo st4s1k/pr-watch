@@ -6235,3 +6235,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   config.json (Uninstall, Jira's Test and Save, the switches, the rules, the instructions, a skill's file shown) is on
   the guard's local-only list: the phone sees the page and presses none of it. Why: the item rust-install, part 6; the
   old Settings and setup step 4, with the least code that keeps every feature.
+- **The shipped skills in prw's words wait in `skills-prw/`, and a skill names only words its sessions may run
+  (2026-10-31).** Each skill there has every command as a `prw` word (`prw step`, `prw review start-pass`, `prw read
+  refs`, `prw jira fetch`, `prw config`), no script and no PR Watch file or folder; writing-std's check is `prw writing
+  check <file>...`. `skills/` stays for the old app; prw's install takes `skills-prw/` when a release has it, and the
+  switch drops `skills/`. `prw <word> --help` exits 0 for a word of prw and 2 for any other, so a test can ask. The
+  kind tables gained what the skills use: `config` and `writing check` (review, fix, plan, build, chat; `writing
+  check` also conflict and check), a read-only `jira` (review, fix, chat), `step` (fix), `now` and `chat` (plan,
+  build), `open`, `wait` and `unwait` (build). pr-review follows the pass prw runs: `start-pass` claims and locks,
+  `heartbeat --step --detail` shows the progress, `post` sends the findings, `end-pass` gives the verdict and the
+  triage note. A review session resolves a thread and folds a review away; it cannot reply to or delete a comment, so
+  "What the review checked", the status loop and the plan script are not ported. The generic rules of the old copies
+  are in: "released" means published and registered; a QA query is run once before it is posted; write-ticket reads
+  the team's ticket rules (TEAM.md, "Creating a ticket (write-ticket)") and names no production environment its
+  sources do not name; PR Watch adds the AI note to every GitHub comment, so a session writes none. Why: the item
+  rust-install, part 8 (the maintainer, 2026-10-30: "Every script that ships with the app becomes a `prw` command");
+  at the switch the installed skills must name only words prw has and the kind's guard allows.

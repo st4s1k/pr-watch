@@ -1,6 +1,6 @@
 """A required check still red after one rerun gets its own check session (bin/checksession/): the threads' turn
 (due.py: the rerun, the claim), the start (start.run), the session's two words (staged.py), the call and the tidy-up
-(api.py). The rerun, the host's clone and Claude Code's window are swapped at their modules; the state folder is a
+(api.py). The rerun is swapped at its module and the top is a fake Top (core/sessiontop.py); the state folder is a
 temporary one."""
 import os
 import shutil
@@ -13,9 +13,6 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import commentreport  # noqa: E402
-import devhands  # noqa: E402
-import owners  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from checksession import api, due, record, staged, start, tools  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
@@ -27,18 +24,61 @@ MIN = timedelta(minutes=1)
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
 URL = "https://github.com/acme/api/actions/runs/123/job/9"
 RED = {"name": "test", "required": True, "url": URL, "at": "2026-10-29T08:50:00Z"}
+PR = {"number": 230, "head": "a" * 40, "branch": "feature"}
 
 
-class Hands:
-    """devhands.Hands' steps, as said: what was launched is kept; `refuse` makes ready() refuse."""
+class Push:
+    """apppush's Top, as said: the PR as the last check read it, the folder the fix is kept in, no switch off."""
+
+    def refusal(self, config, repo_name, number, session):
+        return None
+
+    def empty(self, diff):
+        return ""
+
+    def card_pr(self, config, repo_name, number):
+        return PR
+
+    def fix_place(self, config, repo_name, head, review, branch, diff, folder, here):
+        return "/work/api-230-feature", ""
+
+    def off(self, config, repo_name, number):
+        return None
+
+
+class Top:
+    """core/sessiontop.Top, as said: what was launched and spawned is kept; `refuse` makes ready() refuse."""
+
+    class Refused(Exception):
+        pass
 
     def __init__(self, refuse=None):
-        self.launched, self.refuse, self.skill = [], refuse, None
+        self.launched, self.spawned, self.refuse, self.skill, self.ruled = [], [], refuse, None, []
+        self.host, self.push = mock.Mock(), Push()
 
-    def ready(self, config, now, skill=devhands.SKILL):
+    def spawn(self, job, state_dir, repo_name, number):
+        self.spawned.append((job, state_dir, repo_name, number))
+
+    def watched(self, config, repo_name):
+        return API
+
+    def branch_of(self, review):
+        return review["branch"]
+
+    def review(self, config, repo_name, number):
+        return {"branch": "feature"}
+
+    def ticket_key(self, config, repo_name, number, review):
+        return "API-12"
+
+    def rules(self, skill, words, bash, where, starts):
+        self.ruled.append((skill, words, bash, where, starts))
+        return ["--rules"]
+
+    def ready(self, config, now, skill):
         self.skill = skill
         if self.refuse:
-            raise devhands.Refused(self.refuse)
+            raise self.Refused(self.refuse)
 
     def worktree(self, config, repo, number, branch):
         return f"/work/{repo['name']}-{number}-{branch}"
@@ -53,15 +93,10 @@ class Case(unittest.TestCase):
         self.state = tempfile.mkdtemp(prefix="checksession-")
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state, "repos": [API]}
-        self.hands = Hands()
-        for target, name, value in ((start.selfreview, "read", {"branch": "feature"}),
-                                    (start.devhands, "watched", API),
-                                    (start.ticketsession, "of_pr", {"key": "api#230", "ticket": "API-12"}),
-                                    (start.buildcommands, "of", ["pytest"]),
-                                    (start.tools, "rules", ["--rules"])):
-            patcher = mock.patch.object(target, name, return_value=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        self.top = Top()
+        patcher = mock.patch.object(start.buildcommands, "of", return_value=["pytest"])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def red(self, **more):
         failingchecks.change(self.state, "api", 230, {"head": "abc1234", "mine": True, "failing": [dict(RED, **more)]})
@@ -70,13 +105,13 @@ class Case(unittest.TestCase):
         """What due() claimed at `now`: [(repo, PR number, record key, check)]."""
         claimed = []
         take = lambda config, repo_name, pr, key, name, at: claimed.append((repo_name, pr, key, name))   # noqa: E731
-        due.due(self.config, now, claim=take, **options)
+        due.due(self.top, self.config, now, claim=take, **options)
         return claimed
 
     def run_start(self, key="abc1234@test"):
         record.put(self.state, "api", 230, {"key": key, "check": key.split("@")[1], "state": "starting",
                                             "at": "2026-10-29T09:00:00Z"})
-        return start.run(self.config, "api", 230, T0, self.hands)
+        return start.run(self.top, self.config, "api", 230, T0)
 
 
 class Turn(Case):
@@ -94,6 +129,15 @@ class Turn(Case):
         self.assertEqual(reruns, ["123"], "once")
         self.assertEqual([m for m in thread.of(self.state, "api", 230).get("log") or [] if m["kind"] == thread.CHECK], [],
                          "no check is told to a session")
+
+    def test_the_turn_hands_the_top_to_the_claim_which_has_it_spawn_the_run(self):
+        self.red()
+        failingchecks.change(self.state, "api", 230, {"reruns": {"test": {
+            "head": "abc1234", "at": "2026-10-29T08:40:00Z", "run": "123", "ok": True, "why": ""}}})
+        self.assertEqual(due.due(self.top, self.config, T0), [
+            "api PR 230: test is still red after its rerun: it goes to a check session"])
+        self.assertEqual(self.top.spawned, [("check", self.state, "api", 230)])
+        self.assertEqual(record.of(self.state, "api", 230)["state"], "starting")
 
     def test_a_check_green_on_its_rerun_starts_none(self):
         self.red()
@@ -153,7 +197,7 @@ class Turn(Case):
             claimed.append(name)
             record.put(self.state, repo_name, number, {"key": key, "check": name, "state": "starting", "at": "x"})
         for turn in range(4):
-            due.due(self.config, T0 + turn * MIN, claim=take)
+            due.due(self.top, self.config, T0 + turn * MIN, claim=take)
             record.change(self.state, "api", 230, {"state": "call"})   # each ends as a call (or is refused)
         self.assertEqual(claimed, ["a", "b"], "each check once for this head")
 
@@ -179,8 +223,8 @@ class Starts(Case):
             "failing": [RED]})
         ok, said = self.run_start()
         self.assertTrue(ok, said)
-        [launched] = self.hands.launched
-        self.assertEqual((launched["name"], launched["window"], self.hands.skill),
+        [launched] = self.top.launched
+        self.assertEqual((launched["name"], launched["window"], self.top.skill),
                          ("check-API-12-api-230", "check-API-12-api-230", "pr-check"))
         self.assertEqual(launched["where"], "/work/api-230-feature")
         self.assertIn("test", launched["text"])
@@ -194,8 +238,7 @@ class Starts(Case):
         with mock.patch.object(api.tmux, "alive", return_value=True):
             on_it = api.owner(self.config, "api", 230)
         self.assertEqual((on_it["id"], on_it["who"]), ("check:test", "check-API-12-api-230"))
-        shown = owners.of("api", {}, {}, {}, None, failing=["test"], checking=on_it)
-        self.assertEqual(shown["check:test"], {"kind": "on it", "who": "check-API-12-api-230", "since": "2026-10-29T09:00:00Z"})
+        self.assertEqual(self.top.ruled, [(tools.SKILL, tools.WORDS, tools.BASH, "/work/api-230-feature", ["pytest"])])
         with mock.patch.object(api.tmux, "alive", return_value=False):
             self.assertIsNone(api.owner(self.config, "api", 230), "its window is gone")
 
@@ -204,10 +247,10 @@ class Starts(Case):
         ok, said = self.run_start()
         self.assertFalse(ok)
         self.assertEqual(record.of(self.state, "api", 230)["state"], "waits")
-        self.assertEqual(self.hands.launched, [])
+        self.assertEqual(self.top.launched, [])
 
     def test_claude_code_not_ready_is_a_call_and_the_branch_is_given_back(self):
-        self.hands.refuse = "Claude Code is not logged in"
+        self.top.refuse = "Claude Code is not logged in"
         ok, said = self.run_start()
         self.assertFalse(ok)
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "")
@@ -221,14 +264,9 @@ class Words(Case):
         self.red()
         self.run_start()
         self.record = record.of(self.state, "api", 230)
-        self.pr = {"number": 230, "head": "a" * 40, "branch": "feature"}
-        for name, value in (("card_pr", self.pr), ("fix_place", ("/work/api-230-feature", ""))):
-            patcher = mock.patch.object(commentreport, name, return_value=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
 
     def test_check_staged_leads_to_the_push(self):
-        code, said = staged.staged(self.config, API, 230, self.record["session"], "", T0)
+        code, said = staged.staged(self.top, self.config, API, 230, self.record["session"], "", T0)
         self.assertEqual(code, 0, said)
         self.assertEqual(fixpush.of(self.state, "api", 230)["staged"]["folder"], self.record["where"])
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "push")
@@ -237,8 +275,8 @@ class Words(Case):
         self.assertTrue([m for m in thread.of(self.state, "api", 230)["log"] if m["to"] == thread.REVIEW])
 
     def test_only_the_check_session_may_say_it(self):
-        self.assertEqual(staged.staged(self.config, API, 230, "another", "", T0)[0], 1)
-        self.assertEqual(staged.staged(self.config, API, 230, None, "", T0)[0], 1)
+        self.assertEqual(staged.staged(self.top, self.config, API, 230, "another", "", T0)[0], 1)
+        self.assertEqual(staged.staged(self.top, self.config, API, 230, None, "", T0)[0], 1)
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "check")
 
     def test_check_call_is_a_call(self):

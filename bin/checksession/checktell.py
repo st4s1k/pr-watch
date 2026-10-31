@@ -10,13 +10,16 @@ running one.
 """
 import os
 import re
+import shlex
 import sys
 
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # bin/
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, HERE)
-import prwatch  # noqa: E402
+from core.clock import clock  # noqa: E402
+from core.github import gh_text  # noqa: E402
+from core.log import one_line  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 RUN = re.compile(r"/actions/runs/(\d+)")               # a check's Details link of a GitHub Actions run
@@ -46,18 +49,23 @@ def run_of(url):
 def rerun(repo, run):
     """(True, "") when GitHub took the re-run of the run's failed jobs, else (False, why)."""
     try:
-        prwatch.gh_text(repo["host"], "run", "rerun", str(run), "--failed", "-R", repo["repo"], timeout=60)
+        gh_text(repo["host"], "run", "rerun", str(run), "--failed", "-R", repo["repo"], timeout=60)
         return True, ""
     except RuntimeError as failure:
-        return False, prwatch.one_line(failure, 160)
+        return False, one_line(failure, 160)
+
+
+def ctl(word, repo_name, number):
+    """A pr-watch-ctl.sh command about one PR as a session runs it: `<pr-watch-ctl.sh> <word> <repo> <pr>` (the one
+    place that spells it: bin/devtell.py's ctl is this)."""
+    return f"{shlex.quote(reviews.ctl_script(HERE))} {word} {repo_name} {int(number)}"
 
 
 def message(repo_name, number, name, check, one, head):
-    import devtell                                        # here: devtell reaches the session list, this needs only words
     read = READ.format(verdict=one["verdict"], details=one.get("details") or "") if one.get("verdict") else ""
     return TELL.format(name=name, required=" (required)" if check.get("required") else "", head=head,
                        whose=WHOSE[bool(check.get("required"))], read=read,
-                       ack=devtell.ctl("ack", repo_name, number), not_mine=devtell.ctl("not-mine", repo_name, number),
+                       ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
                        item=thread.check_id(name))
 
 
@@ -77,7 +85,7 @@ def resend(config, repo_name, number, ids, now=None):
     for name in (one[len(thread.check_id("")):] for one in ids if thread.is_check(one)):
         if name in failing:
             tell(config, repo_name, number, name, failing[name], found.get(name) or {}, kept.get("head") or "",
-                 now or prwatch.clock(), fresh=False)
+                 now or clock(), fresh=False)
 
 
 def rerun_of(kept, name, head):

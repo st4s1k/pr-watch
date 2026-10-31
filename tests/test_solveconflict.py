@@ -33,7 +33,7 @@ class Solve(unittest.TestCase):
         self.config = {"state_dir": self.state, "repos": [{"name": "api"}]}
         self.spawned = []
         for target, name, value in ((solveconflict.rebase, "conflict_card", CONFLICT),
-                                    (solveconflict.conflictsession.start.devhands, "spawn", None)):
+                                    (solveconflict.devhands, "spawn", None)):
             patcher = mock.patch.object(target, name, return_value=value,
                                         side_effect=(lambda *args: self.spawned.append(args)) if name == "spawn" else None)
             patcher.start()

@@ -11,17 +11,22 @@ auto mode (ticket_rules()). Each starts with PR Watch's guard (bin/guard/): it w
 temp folder, pushes only to its own branches with a lease, never merges and never writes to Jira, whatever a finding,
 a comment or a ticket says. Each step raises Refused with why, in the card's or the row's words. The tests give the
 starters fakes of Hands.
+
+The check and conflict sessions (bin/checksession/, bin/conflictsession/) take SESSION_TOP, a Hands that gives the rest of
+their Top too (core/sessiontop.py). Their start and their words run here: `devhands.py run check|conflict <repo> <pr>
+<state folder>` (SessionTop.spawn()) and `devhands.py check|conflict <word> …` (pr-watch-ctl.sh).
 """
 import json
 import os
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import dockerenv, home, launchsettings, ownmodes, sessionenv, tmux, tools  # noqa: E402
+from core import caller, dockerenv, home, launchsettings, ownmodes, sessionenv, tmux, tools  # noqa: E402
 from devsession.api import branchholder  # noqa: E402
 from guard.api import buildcommands  # noqa: E402
 from core.git import clone_folder, credentials  # noqa: E402
@@ -271,3 +276,123 @@ class Hands:
             firstprompt.drop(config, session)
             ownmodes.drop(config["state_dir"], session)
             raise Refused("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 160))
+
+
+class SessionTop(Hands):
+    """What the check and conflict sessions take of the top (core/sessiontop.py): Hands' ready, worktree and launch and
+    the rest by module at call time, so a test's patch reaches them."""
+    Refused = Refused
+
+    @property
+    def host(self):
+        return prwatch.HOST
+
+    @property
+    def push(self):
+        import pushfixes                                  # here: it imports this module
+        return pushfixes.PUSH_TOP
+
+    def spawn(self, job, state_dir, repo_name, number):
+        return spawn(os.path.abspath(__file__), state_dir, job, repo_name, str(int(number)))
+
+    def watched(self, config, repo_name):
+        return watched(config, repo_name)
+
+    def branch_of(self, review):
+        return branch_of(review)
+
+    def review(self, config, repo_name, number):
+        import selfreview
+        return selfreview.read(config, repo_name, number) or {}
+
+    def ticket_key(self, config, repo_name, number, review):
+        import devstart, ticketsession                    # noqa: E401  here: devstart imports this module
+        return devstart.key_of(ticketsession.of_pr(config, repo_name, number, review))
+
+    def rules(self, skill, words, bash, where, starts):
+        """Claude Code's flags: don't-ask mode, reads, searches, git's reads, its `skill`, the `bash` commands, PR Watch's
+        command with only its `words`, the build and test commands of `starts` (buildcommands.of()), writing only in
+        its folder `where`, what it may never run; the Bash rules twinned as pr_rules()'s."""
+        import background
+        spelled = fixtools.quoted_too(background.spelled)
+        allowed = ["Read", "Grep", "Glob", f"Skill({skill})", *fixtools.commands(starts), *guard.searches(), *guard.git_reads(),
+                   *[f"Bash({rule})" for rule in bash],
+                   *[rule for word in words for rule in jobfiles.ctl_tools(HERE, spelled, word)],
+                   *fixtools.writes([where])]
+        denied = [rule for start in starts for word in buildcommands.NEVER for rule in fixtools.as_word(start, word)] \
+            + guard.git_reads_refused() + guard.searches_refused()
+        return reviews.twinned(["--permission-mode", "dontAsk", "--add-dir", where, "--allowedTools", *allowed,
+                                "--disallowedTools", *denied],
+                               background.pane_path(tools.find("claude") or ""))
+
+
+SESSION_TOP = SessionTop()
+
+
+def word_caller(job, repo_name, number):
+    """(config, repo, the session that says it) of a word of the check or conflict session; not the review's."""
+    import closedpr
+    if health.is_review(os.environ.get("PR_WATCH_BACKGROUND")):
+        sys.exit(f"pr-watch: the {job} words are the {job} session's, not the review's")
+    config = prwatch.load()
+    repo = prwatch.find_repo(config, repo_name)
+    closedpr.refuse(config, repo, int(number))
+    return config, repo, (caller.who(health) or {}).get("session")
+
+
+def check_words(args):
+    """`check staged <repo> <pr> [--note <file>]` and `check call <repo> <pr> "<why>"`: the check session's two words
+    (checksession.USAGE says them whole)."""
+    import fixplace, threadcarry                          # noqa: E401
+    from checksession import api as checksession
+    from thread import api as thread
+    rest, note_file = fixplace.split_option(args[1:], "--note")
+    word = args[0] if args else ""
+    if word not in ("staged", "call") or len(rest) < 2 or not rest[1].isdigit() or note_file == "" \
+            or (word == "call") != (len(rest) == 3) or (word == "call" and note_file):
+        sys.exit(checksession.USAGE)
+    config, repo, session = word_caller("check", rest[0], rest[1])
+    number = int(rest[1])
+    if word == "call":
+        code, said = checksession.give_up(config, repo, number, session, rest[2])
+    else:
+        note = Path(note_file).read_text(encoding="utf-8", errors="replace") if note_file else ""
+        code, said = checksession.staged(SESSION_TOP, config, repo, number, session, note)
+        if code == 0 and thread.claim(config["state_dir"], repo["name"], number, prwatch.clock()):
+            threadcarry.spawn(repo["name"], number)       # given to the review now; one run already on it: the next turn does
+    print(said)
+    sys.exit(code)
+
+
+def conflict_words(args):
+    """`conflict solved <repo> <pr>` and `conflict call <repo> <pr> "<why>"`: the conflict session's two words
+    (conflictsession.USAGE says them whole)."""
+    from conflictsession import api as conflictsession
+    if len(args) < 3 or args[0] not in ("solved", "call") or not args[2].isdigit() \
+            or (args[0] == "call") != (len(args) == 4):
+        sys.exit(conflictsession.USAGE)
+    config, repo, session = word_caller("conflict", args[1], args[2])
+    code, said = conflictsession.solved(SESSION_TOP, config, repo, int(args[2]), session) if args[0] == "solved" else \
+        conflictsession.give_up(config, repo, int(args[2]), session, args[3])
+    print(said)
+    sys.exit(code)
+
+
+def main():
+    """`run check|conflict <repo> <pr> <state folder>`: the start SessionTop.spawn() ran in a process of its own;
+    `check <word> …` and `conflict <word> …`: the two sessions' words."""
+    args = sys.argv[1:]
+    if len(args) == 5 and args[0] == "run" and args[1] in ("check", "conflict") and args[3].isdigit():
+        from checksession import api as checksession
+        from conflictsession import api as conflictsession
+        config = prwatch.load()
+        if same_state(config, args[4]):
+            {"check": checksession, "conflict": conflictsession}[args[1]].run(SESSION_TOP, config, args[2], int(args[3]))
+    elif args[:1] in (["check"], ["conflict"]):
+        (check_words if args[0] == "check" else conflict_words)(args[1:])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

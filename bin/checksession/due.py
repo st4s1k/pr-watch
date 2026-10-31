@@ -7,12 +7,13 @@ with Check pass on (investigate_checks):
   3. still red after the rerun: its check session starts (start.claim): one per PR, once per head and check (its rerun
      entry keeps "session"), never while another job holds the PR's branch.
 Nothing goes to a session that is already working: a check session is a session of its own."""
+import functools
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import prwatch  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from checksession import checktell, record, start  # noqa: E402
+from core.clock import STAMP  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from settings import api as settings  # noqa: E402
 
@@ -25,7 +26,7 @@ def rerun_once(repo, kept, check, head, now, rerun_it):
         return None
     run = checktell.run_of(check.get("url"))
     ok, why = (rerun_it or checktell.rerun)(repo, run) if run else (False, "not a GitHub Actions run")
-    return {"head": head, "at": now.strftime(prwatch.STAMP), "run": run, "ok": ok, "why": why}
+    return {"head": head, "at": now.strftime(STAMP), "run": run, "ok": ok, "why": why}
 
 
 def blocked(config, repo_name, number, name, head, reruns, now):
@@ -39,13 +40,15 @@ def blocked(config, repo_name, number, name, head, reruns, now):
         or branchhold.holder(config["state_dir"], repo_name, number, now) not in ("", start.JOB)
 
 
-def due(config, now, rerun_it=None, claim=None):
-    """The turn: each red required check rerun once, then the first still red given its session. Returns what to log."""
+def due(top, config, now, rerun_it=None, claim=None):
+    """The turn: each red required check rerun once, then the first still red given its session (by claim, start.claim
+    on `top`). Returns what to log."""
+    claim = claim or functools.partial(start.claim, top)
     said = []
     for repo in config.get("repos") or []:
         for key, kept in failingchecks.read(config["state_dir"], repo["name"]).items():
             if key.isdigit() and kept.get("mine") and settings.pr_settings(config, repo, repo["me"])[SETTING]:
-                said += turn(config, repo, int(key), kept, now, rerun_it, claim or start.claim)
+                said += turn(config, repo, int(key), kept, now, rerun_it, claim)
     return said
 
 

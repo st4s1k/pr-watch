@@ -1,14 +1,16 @@
 """A conflict with main gets its own session (README.md beside it: what it takes, what it gives, the files it owns). It
 hooks nothing: Solve (bin/solveconflict.py) claims a start, the card and the needs-your-call read the record, and the
-watcher's step tidies (bin/minesteps.py)."""
+watcher's step tidies (bin/minesteps.py). What it needs of the top comes in as a Top (core/sessiontop.py), which the
+top hands over (bin/devhands.py SESSION_TOP)."""
 import sys
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from conflictsession import record, start  # noqa: E402
+from conflictsession import record, solved as words, start  # noqa: E402
 from core import tmux  # noqa: E402
 from core import clock  # noqa: E402
+from core.sessiontop import Top  # noqa: E402,F401
 from rebase import api as rebase  # noqa: E402
 from thread.api import pr_of  # noqa: E402
 
@@ -18,8 +20,10 @@ LEAVES = timedelta(minutes=1)                          # a session that is done 
 WHO = "PR Watch's conflict session"
 CALL = "The conflict session could not settle the conflict with main: {why}"
 
-# claim(config, repo, pr, key, now); run(config, repo, number); of(state_dir, repo, number)
+# claim(top, config, repo, pr, key, now); run(top, config, repo, number); of(state_dir, repo, number); the session's
+# words: solved(top, config, repo, number, session), give_up(config, repo, number, session, why) (bin/devhands.py)
 claim, run, of = start.claim, start.run, record.of
+solved, give_up, USAGE = words.solved, words.give_up, words.__doc__
 
 
 def on_it(config: Dict[str, Any], repo_name: str, number: int, now: datetime) -> Optional[Dict[str, Any]]:

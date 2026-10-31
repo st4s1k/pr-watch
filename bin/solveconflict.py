@@ -20,6 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import devhands  # noqa: E402
 import prwatch  # noqa: E402
 from conflictsession import api as conflictsession  # noqa: E402
 from rebase import api as rebase  # noqa: E402
@@ -65,7 +66,7 @@ def solve(config, repo_name, pr, now=None):
     kept = conflictsession.on_it(config, repo_name, number, now)
     if kept:
         return True, f"{repo_name} #{number}: {conflictsession.card(kept)['who']} is on it already"
-    conflictsession.claim(config, repo_name, pr, key, now)
+    conflictsession.claim(devhands.SESSION_TOP, config, repo_name, pr, key, now)
     return True, f"{repo_name} #{number}: its conflict goes to a conflict session"
 
 

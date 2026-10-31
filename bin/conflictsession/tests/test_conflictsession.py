@@ -1,6 +1,7 @@
 """A conflict with main gets its own session (bin/conflictsession/): the start (start.run), the session's two words
 (solved.py), the call and the tidy-up (api.py). The rebase, the host's clone and Claude Code's window are swapped at
-their modules (the rebase itself: bin/rebase/tests/test_conflictrebase.py); the state folder is a temporary one."""
+their modules (the rebase itself: bin/rebase/tests/test_conflictrebase.py), the top is a fake Top
+(core/sessiontop.py); the state folder is a temporary one."""
 import os
 import shutil
 import sys
@@ -12,7 +13,6 @@ from unittest import mock
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import devhands  # noqa: E402
 from branchhold import api as branchhold  # noqa: E402
 from conflictsession import api, record, solved, start, tools  # noqa: E402
 
@@ -22,16 +22,39 @@ API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "lena"}
 REBASED = {"state": "rebased", "newHead": "f" * 40, "text": "rebased on main"}
 
 
-class Hands:
-    """devhands.Hands' steps, as said: what was launched is kept; `refuse` makes ready() refuse."""
+class Top:
+    """core/sessiontop.Top, as said: what was launched and spawned is kept; `refuse` makes ready() refuse."""
+
+    class Refused(Exception):
+        pass
 
     def __init__(self, refuse=None):
-        self.launched, self.refuse, self.skill = [], refuse, None
+        self.launched, self.spawned, self.refuse, self.skill, self.ruled = [], [], refuse, None, []
+        self.host = mock.Mock()
 
-    def ready(self, config, now, skill=devhands.SKILL):
+    def spawn(self, job, state_dir, repo_name, number):
+        self.spawned.append((job, state_dir, repo_name, number))
+
+    def watched(self, config, repo_name):
+        return API
+
+    def branch_of(self, review):
+        return review["branch"]
+
+    def review(self, config, repo_name, number):
+        return {"branch": "feature"}
+
+    def ticket_key(self, config, repo_name, number, review):
+        return "API-12"
+
+    def rules(self, skill, words, bash, where, starts):
+        self.ruled.append((skill, words, bash, where, starts))
+        return ["--rules"]
+
+    def ready(self, config, now, skill):
         self.skill = skill
         if self.refuse:
-            raise devhands.Refused(self.refuse)
+            raise self.Refused(self.refuse)
 
     def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
         self.launched.append({"window": window, "where": where, "name": name, "text": text, "limits": limits,
@@ -43,7 +66,7 @@ class Case(unittest.TestCase):
         self.state = tempfile.mkdtemp(prefix="conflictsession-")
         self.addCleanup(shutil.rmtree, self.state, True)
         self.config = {"state_dir": self.state, "repos": [API]}
-        self.hands = Hands()
+        self.top = Top()
         record.put(self.state, "api", 230, {"key": KEY, "state": "starting", "at": "2026-10-28T09:00:00Z"})
         self.rebase = mock.Mock(conflict_start=mock.Mock(return_value=(["src/a.py"], None)),
                                 conflict_solved=mock.Mock(), conflict_drop=mock.Mock(),
@@ -54,28 +77,20 @@ class Case(unittest.TestCase):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        for name, value in (("read", {"branch": "feature"}),):
-            patcher = mock.patch.object(start.selfreview, name, return_value=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        for target, name, value in ((start.devhands, "watched", API),
-                                    (start.ticketsession, "of_pr", {"key": "api#230", "ticket": "API-12"}),
-                                    (start.buildcommands, "of", ["pytest"]),
-                                    (start.tools, "rules", ["--rules"])):
-            patcher = mock.patch.object(target, name, return_value=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(start.buildcommands, "of", return_value=["pytest"])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def run_start(self):
-        return start.run(self.config, "api", 230, T0, self.hands)
+        return start.run(self.top, self.config, "api", 230, T0)
 
 
 class Starts(Case):
     def test_the_session_is_named_conflict_ticket_repo_pr(self):
         ok, said = self.run_start()
         self.assertTrue(ok, said)
-        [launched] = self.hands.launched
-        self.assertEqual((launched["name"], launched["window"], self.hands.skill),
+        [launched] = self.top.launched
+        self.assertEqual((launched["name"], launched["window"], self.top.skill),
                          ("conflict-API-12-api-230", "conflict-API-12-api-230", "pr-conflict"))
         self.assertEqual(launched["where"], "/work/api-230")
         self.assertIn("src/a.py", launched["text"])
@@ -84,11 +99,12 @@ class Starts(Case):
         self.assertEqual((kept["state"], kept["name"], kept["branch"]), ("started", "conflict-API-12-api-230", "feature"))
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "conflict", "kept until it says solved")
         self.assertEqual(api.card(kept)["who"], "conflict-API-12-api-230")
+        self.assertEqual(self.top.ruled, [(tools.SKILL, tools.WORDS, tools.BASH, "/work/api-230", ["pytest"])])
 
     def test_a_resolution_replayed_needs_no_session_and_gives_the_branch_back(self):
         self.rebase.conflict_start.return_value = ([], REBASED)
         ok, said = self.run_start()
-        self.assertEqual((ok, said, self.hands.launched), (True, "replayed", []))
+        self.assertEqual((ok, said, self.top.launched), (True, "replayed", []))
         self.assertEqual(record.of(self.state, "api", 230)["state"], "solved")
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "")
 
@@ -102,7 +118,7 @@ class Starts(Case):
     def test_the_branch_from_the_card_needs_no_private_review(self):
         record.put(self.state, "api", 230, {"key": KEY, "state": "starting", "at": "2026-10-28T09:00:00Z",
                                             "branch": "from-the-card"})
-        with mock.patch.object(start.selfreview, "read", return_value=None):
+        with mock.patch.object(self.top, "review", return_value={}):
             self.run_start()
         self.assertEqual(self.rebase.conflict_start.call_args[0][3]["branch"], "from-the-card")
 
@@ -115,14 +131,23 @@ class Starts(Case):
         self.rebase.conflict_start.assert_not_called()
 
     def test_claude_code_not_ready_is_a_call_and_the_branch_is_given_back(self):
-        self.hands.refuse = "Claude Code is not logged in"
+        self.top.refuse = "Claude Code is not logged in"
         ok, said = self.run_start()
         self.assertFalse(ok)
         self.assertEqual(record.of(self.state, "api", 230)["state"], "call")
         self.assertEqual(branchhold.holder(self.state, "api", 230, T0), "")
         [row] = api.call(self.config, "api", 230)
         self.assertIn("Claude Code is not logged in", row["text"])
-        self.assertEqual(self.hands.launched, [])
+        self.assertEqual(self.top.launched, [])
+
+
+class Claims(Case):
+    def test_a_claim_keeps_the_start_and_has_the_top_spawn_its_run(self):
+        pr = {"number": 231, "head": "a1b2c3d4e5", "branch": "other"}
+        start.claim(self.top, self.config, "api", pr, KEY, T0)
+        self.assertEqual(record.of(self.state, "api", 231), {"key": KEY, "state": "starting", "at": "2026-10-28T09:00:00Z",
+                                                             "branch": "other"})
+        self.assertEqual(self.top.spawned, [("conflict", self.state, "api", 231)])
 
 
 class Words(Case):
@@ -133,7 +158,7 @@ class Words(Case):
         self.record = record.of(self.state, "api", 230)
 
     def solved(self, session="x"):
-        return solved.solved(self.config, API, 230, self.record["session"] if session == "x" else session, T0)
+        return solved.solved(self.top, self.config, API, 230, self.record["session"] if session == "x" else session, T0)
 
     def test_solved_pushes_and_gives_the_branch_back(self):
         self.rebase.conflict_solved.return_value = ([], REBASED)

@@ -15,19 +15,27 @@ GitHub) is a call, never an overwrite. The session is closed a minute after it e
 
 ## What it takes
 
-- From core: `core.files` (written whole, one writer at a time), `core.tmux` (close a window), `core.clock`.
+- From core: `core.files` (written whole, one writer at a time), `core.tmux` (close a window), `core.clock`,
+  `core.log`, `core.installed` (PR Watch's folder).
 - From the rebase feature's api: `conflict_start`, `conflict_solved`, `conflict_drop`, `conflict_folder` (the rebase and
   its push, `bin/rebase/conflictrebase.py`), `default_branch`. From `branchhold`: the conflict job takes the branch and
   gives it back. From `sessions`: the session's name. From `guard` and `reviews`: its limits and its model.
-- From the top: `bin/devhands.py` (Claude Code's window), `bin/devstart.py` (the ticket in a name), `bin/ticketsession.py`,
-  `bin/selfreview.py`, `bin/myprs/selfcarry.py` (the private review after the push).
+- From `myprs`' api: `selfcarry` (the private review after the push).
+- From the top, as a `Top` (`core/sessiontop.py`; the app's is `SESSION_TOP` in `bin/devhands.py`, which the check
+  session takes too): the host (the rebase's calls), `Refused`, `spawn` (the start's own process), `watched`,
+  `branch_of`, `review`, `ticket_key`, `rules` (the session's permission flags), `ready` and `launch` (Claude Code's
+  window).
 
 ## What it gives
 
 | Name | What it does |
 |---|---|
-| `claim(config, repo, pr, key, now)` | keeps the start "starting" for the conflict `key` and spawns its run |
-| `run(config, repo, number, now, hands)` | the start: the rebase, then the session when files conflict |
+| `claim(top, config, repo, pr, key, now)` | keeps the start "starting" for the conflict `key` and has the top spawn its run |
+| `run(top, config, repo, number, now)` | the start: the rebase, then the session when files conflict |
+| `solved(top, config, repo, number, session)` | `conflicts-solved`: the rebase continued and pushed with a lease |
+| `give_up(config, repo, number, session, why)` | `conflicts-call`: the rebase abandoned, a call for the maintainer |
+| `USAGE` | what `conflicts-solved` and `conflicts-call` print when said wrong |
+| `Top` | the shape of what it takes of the top (`core/sessiontop.py`) |
 | `on_it(config, repo, number, now)` | the record while a session has the PR's conflict (whatever main did since: it finishes the conflict it started for), else None: a start over 20 min old, or a window gone, is not on it |
 | `card(record)` | the conflict row's `{who, at}` while the session is on it |
 | `call(config, repo, number)` | the needs-your-call row of a conflict given back or not pushed |
@@ -46,6 +54,6 @@ again.
 |---|---|
 | `api.py` | the names others may use |
 | `record.py` | the file |
-| `start.py` | the claim and the run (`start.py run <repo> <pr> <state folder>`) |
-| `solved.py` | `conflicts-solved` and `conflicts-call` |
-| `tools.py` | the session's fixed list of commands |
+| `start.py` | the claim and the run (the top runs it: `bin/devhands.py run conflict <repo> <pr> <state folder>`) |
+| `solved.py` | `conflicts-solved` and `conflicts-call` (the top runs them: `bin/devhands.py conflict solved\|call …`) |
+| `tools.py` | the session's skill, its two words and its Bash rules; the top makes the flags |

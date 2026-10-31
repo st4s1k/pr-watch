@@ -74,6 +74,19 @@ class Borrowed(unittest.TestCase):
         lines = [one["text"] for one in self.thread(kit, chat, "status")]
         self.assertEqual(lines.count("No session runs for this ticket."), 1)
 
+    def test_a_chat_with_no_start_at_all_holds_with_the_old_line(self):
+        api.add_spec(specs.Spec(name="moving", skill="writing-std", kind="planning", tools=("note",),
+                                borrow=specs.Borrow(session=lambda config, args: None, told=BORROWER.borrow.told,
+                                                    deliver=BORROWER.borrow.deliver, waiting=lambda config, args: bool(args.get("on")))))
+        self.addCleanup(specs.SPECS.pop, "moving", None)
+        kit = self.kit()
+        none = self.open(kit, "moving", key="A-1")
+        self.assertEqual((none["state"], none["hold"]), ("held", "nosession"))
+        self.assertEqual([one["text"] for one in self.thread(kit, none)], ["No session runs for this ticket."])
+        coming = self.open(kit, "moving", key="A-2", on=True)
+        self.assertEqual((coming["state"], coming["hold"]), ("held", "moving"))
+        self.assertEqual(self.thread(kit, coming), [], "a session on its way is not said to be missing")
+
     def test_borrowed_chat_finds_its_session_again(self):
         kit = self.kit()
         chat = self.open(kit, key="A-1", on=False)

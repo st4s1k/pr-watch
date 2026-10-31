@@ -5,7 +5,7 @@ use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
 use crate::parts::cut;
-use crate::read::{folder, text, Lane};
+use crate::read::{folder, holds, text, Lane};
 use crate::room::plain;
 use crate::run::{cmd, now_iso, or_else, Cmd, Then};
 use crate::tables::{PauseMark, Row};
@@ -23,7 +23,7 @@ pub fn tests_job(ui: &mut Ui, b: &mut Board) {
         text(job, "result") == "failed",
         text(job, "tag").to_string(),
     );
-    let held = !text(&b.read["lane_pauses"], "tests").is_empty();
+    let held = holds(&b.read).lanes.contains_key("tests");
     if failed && action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
         b.run("Log tests job", cmd(&["progress", "--suite", &tag]), Then::Suite);
     }
@@ -81,7 +81,8 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
 /// here by you", the maintainer, 2026-10-13); `items` is the queue as shown; none when the lane has no mark or its
 /// item is gone
 pub fn pause_at(l: &Lane, read: &Value, items: &[&Value]) -> Option<usize> {
-    let title = text(&read["pause_at"], l.key);
+    let here = holds(read).here;
+    let title = here.get(l.key).map_or("", String::as_str);
     items.iter().position(|x| !title.is_empty() && plain(text(x, "title")) == plain(title))
 }
 

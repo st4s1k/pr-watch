@@ -98,7 +98,7 @@ parks, and items stopped. Report to the maintainer in %.
   `ship.test.mjs`, `toolsland.test.mjs`.
 - `prompt.md` and `prompt-tools.md` step 4: the review subagent's call carries `model: "opus"` and `effort: "high"`.
 - The board: `settings.ts`, `reader/sessionsettings.ts`, `components/SessionSettings.tsx` (a block a runner, two lines),
-  `reader/defaultmodel.ts` and `components/Watch.tsx` (the stage first in the `.how`), `reader/sessionlane.ts` (a plan
+  `components/Watch.tsx` (the stage first in the `.how`), `reader/sessionlane.ts` (a plan
   session is its runner's), `reader/buildcosts.ts` and `usage/buildcost.py` (a build's cost adds its plan and failed
   builds). Version 1.49.0.
 - Left as the spec allows: an S item has no plan session; the feature and bug runners' In flight rows show no stage of

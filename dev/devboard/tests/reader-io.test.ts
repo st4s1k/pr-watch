@@ -1,11 +1,9 @@
-// What the reader reads with: each command once per read, a file's lines, a log past what one read takes read from
-// its end, and the .how files kept between reads.
+// What the reader reads with: each command once per read, a file's lines, and a log past what one read takes read from
+// its end.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { DEFAULT } from '../hooks/settings.ts'
-import { defaults } from '../hooks/reader/defaultmodel.ts'
 import { logLines, memo, replace, splitLines } from '../hooks/reader/io.ts'
-import { fakeIo, STATE, TOOLS } from './world.ts'
+import { fakeIo, STATE } from './world.ts'
 
 test('a read runs each command once: the same command again gets the first answer', async () => {
   let n = 0
@@ -45,21 +43,6 @@ test('a big log with the same size and time is not read from its end again; a ch
   const grown = big('one!', 6)
   expect(await logLines(grown, log)).toEqual(['one!'])
   expect([tails(first), tails(same), tails(grown)]).toEqual([1, 0, 1])
-})
-
-test('a .how file is read once and kept between reads; one written again under its name is read again', async () => {
-  const how = TOOLS + '/sessions/20261007-090000-build.txt.how'
-  const files = { [how]: 'default · default · workflows off\nrunner\n', [how.replace('.how', '.model')]: 'claude-opus-5-5\n' }
-  const set = { '': DEFAULT, bugs: DEFAULT, testfix: DEFAULT, tools: DEFAULT, rust: DEFAULT }
-  const first = fakeIo({ files })
-  expect((await defaults(first, TOOLS + '/sessions', set)).model['']).toBe('Opus 5.5')
-  expect(first.seen.filter((p) => p === how).length).toBe(1)
-  const again = fakeIo({ files })
-  await defaults(again, TOOLS + '/sessions', set)
-  expect(again.seen).not.toContain(how)
-  const rewritten = fakeIo({ files: { ...files, [how]: 'opus · default · workflows off\nrunner\n' } })
-  expect((await defaults(rewritten, TOOLS + '/sessions', set)).model['']).toBe('')
-  expect(rewritten.seen).toContain(how)
 })
 
 test('a file written whole: a temp file moved over it; a move that fails leaves the old file and no temp', async () => {

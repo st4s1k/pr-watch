@@ -78,13 +78,18 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 - **It reads** with `run-queue.sh progress --peek --json --kept` (`live.rs`) on a thread: at the start, when a file
   changes in `state/`, `queue/`, `sessions/` or `inbox/` (the `notify` crate) once it has been quiet for a moment,
   never twice within 2 s, and every 30 s for the clock. A read that fails keeps the last board; the header says "Read
-  failed". Folds, sorts, the open row and the picks stay across reads. `git fetch` (every 5 min) and
-  `run-queue.sh usage` (every minute, or when `gate.json` changes) run on threads of their own (`slow.rs`); the
-  usage line and the week's series are kept in `state/.progress-usage` and `.progress-series`, the read takes them
+  failed". Folds, sorts, the open row and the picks stay across reads. `git fetch` (every 5 min),
+  `run-queue.sh usage` (every minute, or when `gate.json` changes) and `agy -p "/usage"` (every 5 min) run on threads of
+  their own (`slow.rs`); the usage line and the week's series are kept in `state/.progress-usage` and `.progress-series`, the read takes them
   (`--kept`: no fetch, no usage call), and each run asks for a read. A read never waits on them.
   The window makes some fields itself, in Rust, from files kept in memory and read again only when they change
-  (`reader/`): the pause, each runner's pause and "pause here", the Stop, the settings and the API credit; they
-  replace node's (`tests/reader.rs` holds both to the same data). `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` (part 3, begun) reads ps and tells the processes under a runner, under the tests job, the session labels and a running ship; `reader/ship.rs` reads queue.log for what builds, pushes and releases take and the item built and not pushed yet. `reader/runners.rs` takes a release being cut, a test rerun and a planned restart from the table. `reader/watchdog.rs` takes what the watchdog said (last, since the last look) from queue.log. `reader/doctors.rs` takes the doctors each lane used in 12 h from the lanes' files. The runners' other blocks (building, shipping, tests job), the queue, sessions and the rest follow.
+  (`reader/`). Part 3 is done: the pauses, the Stop, the watchdog, Settings and the quota come typed, each under one key
+  of the read (`holds`, `watchdog`, `settings`, `quota`: `reader/holds.rs`, `watchdog.rs`, `settings.rs` with `models.rs`,
+  `quota.rs`), and the cards use the types, no field is looked up by name. A value the reader does not know (a model, an
+  effort, a source, a time, a ps that could not run) is an error: it is drawn red where it belongs, with the file and the
+  value, and the header counts it. It is never a default; a missing value is the runner's own default, not red.
+  Node still makes its own pause, stop, settings and watchdog for /progress and the runner's gate (parts 14 and 15).
+  `tests/reader.rs` holds the holds and the lanes' settings to node's. `reader/log.rs` reads queue.log with its archive days. `reader/usage.rs` makes usage's file-only fields (the gate's points, gap, resume and hold, the week and window units); `reader/usageline.rs` the numbers of usage's kept line. Part 2 is done. `reader/procs.rs` reads ps (a ps that cannot run is an error, not an empty table) and tells the processes under a runner, under the tests job, the session labels and a running ship; `reader/ship.rs` reads queue.log for what builds, pushes and releases take and the item built and not pushed yet. `reader/runners.rs` takes a release being cut, a test rerun and a planned restart from the table. `reader/watchdog.rs` makes the Watchdog (running when `run-queue.sh watch` is in the table, red when ps could not say, its last line from queue.log); `reader/doctors.rs` the doctors each lane used in 12 h, from the lanes' files. The runners' other blocks (building, shipping, tests job), the queue, sessions and the rest follow.
 - **It acts** by `run-queue.sh` commands (`run.rs`; `PRW_BY=board`, so queue.log says a press from the board), one
   after the other on one thread, and never writes a file but its own settings (eframe's: what `kept.rs` names) and the read's kept usage. A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Runners' Pause all `pause`; Resume all
@@ -198,7 +203,12 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
-- Waiting on the side: Inbox, Groom and Docs are read by `reader/waiting.rs` (Doctors stays node's until part 3). A row
+- Waiting on the side: Inbox, Groom and Docs are read by `reader/waiting.rs`, Doctors by `reader/watchdog.rs` (the doctors used
+  of 3, and the watchdog's last line). `waiting.needs` is "Needs your answer", the list /progress prints until part 14 takes
+  it: the groom's asks first, then each lane's parked rows (the lanes' order, newest first) that wait on you. A cut item,
+  a parked item the groom asks about (it is listed once, as its ask) and one that waits for the switch or for another item
+  are left out: its why starts "after the switch", or says "waits for" and not "waits for the maintainer" (judged on the
+  words before the " · waits: " tail). Those stay under Parked, with their why. A row
   that cannot be read (a groom.json or docsweep.json that is no JSON) has "?" and its reason in red, counted in the header.
   Docs says "No sweep yet" before the first sweep; a time is said by `reader/when.rs` (14:41, yesterday 14:41, Sat 14:41,
   26 Sept 14:41).
@@ -217,7 +227,12 @@ holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.
 SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
-18:41" on another date). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
+18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours
+or the week, red at 0 %, plain otherwise. A click opens a popup, "Antigravity quota" and "read HH:MM", with a row for the
+Claude models, one for Gemini and one for each model with a limit of its own (Gemini 4 Argon), each with its 5 hours and
+week as "49 % left · 04:41" (a refill on another date: "23 % left · Fri 6 Nov 18:41"). `slow.rs` runs `agy -p "/usage"` every
+5 min from the home folder and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
+parses it, and a line it cannot read, or an agy that failed, is a red line with its words (and counted in the header). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
 Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table,
 its S, M, L and XL efforts saved in sessions.json's `bySize` (`set-setting by-size <size> <effort>`). A runner on
 Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (`turnLists`).

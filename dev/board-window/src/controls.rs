@@ -268,7 +268,7 @@ fn face<S: AsRef<str>>(
     let before = ui.style().clone(); // flat for this face alone: whatever is drawn after it keeps the window's style
     flat(ui.style_mut());
     let res = egui::ComboBox::from_id_salt(name)
-        .selected_text(RichText::new(shown).color(TEXT))
+        .selected_text(RichText::new(shown).color(ui.visuals().override_text_color.unwrap_or(TEXT))) // red when the value is not known
         .icon(|ui, rect, _, open| {
             let icon = if open { Icon::Up } else { Icon::Down };
             icon.image(12.0, TEXT)

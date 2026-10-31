@@ -8,7 +8,9 @@ use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::rowstate;
 use crate::parts::{callout, fact, facts, grid, row};
-use crate::read::{count, num, runner_session, text};
+use crate::read::{holds, num, runner_session, text, watchdog as watchdog_of};
+use crate::reader::doctors::MOST;
+use crate::reader::watchdog::Watchdog;
 use crate::run::cmd;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
@@ -46,7 +48,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         |ui, b| {
             // Stop asks how, and Start takes its place once stopped; Pause is Resume while every runner is paused by you
             // (switches.ts). The words say "all": the buttons act on every runner
-            if b.read["stop"].is_null() {
+            if holds(&b.read).stop.is_none() {
                 let ways = vec![
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
@@ -208,19 +210,19 @@ fn share(r: &Value, key: &str) -> (String, f32) {
     (words, x as f32)
 }
 
+/// The watchdog row's mark, tone and words: On, Off, or the reason ps could not say (never "Off" for that)
+pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
+    match &w.running {
+        Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
+        Ok(false) => (Icon::Alert, Tone::Bad, "Off".into()),
+        Err(why) => (Icon::Alert, Tone::Bad, why.clone()),
+    }
+}
+
 fn watchdog(ui: &mut Ui, b: &mut Board) {
-    let w = &b.read["watchdog"];
-    let on = w["running"].as_bool() == Some(true);
-    let doctors = fact(
-        format!("{} of {}", count(w, "doctors"), count(w, "doctors_max")),
-        "doctors in 12 h",
-        Tone::Plain,
-    );
-    let (icon, tone, words) = if on {
-        (Icon::Fine, Tone::Good, "On")
-    } else {
-        (Icon::Alert, Tone::Bad, "Off")
-    };
+    let w = watchdog_of(&b.read);
+    let doctors = fact(format!("{} of {MOST}", w.doctors), "doctors in 12 h", Tone::Plain);
+    let (icon, tone, words) = watchdog_words(&w);
     grid(ui, "watchdog", 2, |ui| {
         row(ui, "Watchdog", |ui| {
             ui.add(icon.image(16.0, tone.colour()));

@@ -36,6 +36,15 @@ fn wait_label(waits: &[String]) -> String {
     }
 }
 
+/// Whether a parked row waits on you, by its why (DECISIONS "Needs your answer lists only what waits on you"): judged on the
+/// words before the wait's tail (" · waits: ..." or " · can't check '...'"), in any case. It does not when it says "after
+/// the switch", or "waits for" something but not "waits for the maintainer": it waits for an event or another item
+pub fn waits_on_you(why: &str) -> bool {
+    let start = why.split(" · waits: ").next().unwrap_or(why);
+    let start = start.split(" · can't check '").next().unwrap_or(start).trim().to_lowercase();
+    !(start.starts_with("after the switch") || (start.contains("waits for") && !start.contains("waits for the maintainer")))
+}
+
 /// When and why the item was parked, or cut ("cut: <why>")
 fn parked_or_cut(item: &Item) -> Option<(&str, String)> {
     match (&item.parked, &item.cut) {

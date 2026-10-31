@@ -8,7 +8,8 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
-use crate::read::{count, list, num, text, waiting as waiting_of};
+use crate::read::{count, list, num, text, waiting as waiting_of, watchdog as watchdog_of};
+use crate::reader::doctors::MOST;
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
@@ -18,7 +19,7 @@ use eframe::egui::{
 };
 
 pub fn waiting(ui: &mut Ui, b: &mut Board) {
-    let (w, mine) = (&b.read["watchdog"], waiting_of(&b.read));
+    let (w, mine) = (watchdog_of(&b.read), waiting_of(&b.read));
     // a row that could not be read shows "?" and its reason, in red
     let row = |name, shown: Result<(String, String), String>| match shown {
         Ok((n, words)) => (name, n, words, false),
@@ -26,13 +27,14 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
     };
     let rows = [
         row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
-        (
-            "Doctors",
-            format!("{} of {}", count(w, "doctors"), count(w, "doctors_max")),
-            text(w, "last").to_string(),
-            false,
+        ("Doctors", format!("{} of {MOST}", w.doctors), w.last.clone(), false),
+        row(
+            "Groom",
+            mine.groom.map(|asks| {
+                let titles: Vec<&str> = asks.iter().map(|a| a.title.as_str()).collect();
+                (asks.len().to_string(), format!("Asks: {}", titles.join("; ")))
+            }),
         ),
-        row("Groom", mine.groom.map(|asks| (asks.len().to_string(), format!("Asks: {}", asks.join("; "))))),
         row(
             "Docs",
             mine.docs.map(|docs| match docs {

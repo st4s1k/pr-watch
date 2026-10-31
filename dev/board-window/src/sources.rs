@@ -4,31 +4,31 @@
 use crate::cards::split;
 use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
-use crate::read::text;
+use crate::read::quota as quota_of;
+use crate::reader::settings::{Settings, Source};
 use crate::run::{cmd, Cmd};
-use crate::settings::owner;
-use crate::theme::{TEXT2, TEXT3};
-use crate::Board;
-use eframe::egui::{RichText, Ui};
+use crate::settings::{owner, red_pick};
+use crate::theme::{RED, TEXT2, TEXT3};
+use crate::{quota, Board};
+use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use serde_json::Value;
 
-pub const SOURCES: [(&str, &str); 3] = [
-    ("subscription", "Subscription"),
-    ("api", "API credit"),
-    ("antigravity", "Antigravity"),
+pub const SOURCES: [(Source, &str, &str); 3] = [
+    (Source::Subscription, "subscription", "Subscription"),
+    (Source::Api, "api", "API credit"),
+    (Source::Antigravity, "antigravity", "Antigravity"),
 ];
 
 /// When Antigravity's refusal wait ends, if it is still ahead (the read's `antigravity_until`, seconds since 1970),
 /// worded for the foot ("back at 18:41") and the hover ("until 18:41"): a time of today's date follows `at`; a time of
 /// another date has its date instead ("back Fri 6 Nov 18:41"), as the wait is the week's and a bare 18:41 reads as today's
-pub fn back(r: &Value, at: &str) -> Option<String> {
-    when(r["antigravity_until"].as_i64()?, Timestamp::now(), &TimeZone::system(), at)
+pub fn back(s: &Settings, at: &str) -> Option<String> {
+    when(s.antigravity_until.clone().ok()??, Timestamp::now(), &TimeZone::system(), at)
 }
 
 /// `back` for the moment `until`, seen at `now` in `zone`; the date in the form week.rs uses
-fn when(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String> {
+pub(crate) fn when(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String> {
     if until <= now.as_second() {
         return None;
     }
@@ -42,19 +42,24 @@ fn when(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String>
 }
 
 /// Antigravity can run: its master switch is on and no refusal wait is ahead
-pub fn agy_runs(r: &Value) -> bool {
-    r["antigravity_on"] == true && back(r, "").is_none()
+pub fn agy_runs(s: &Settings) -> bool {
+    s.antigravity_on && back(s, "").is_none()
 }
 
 /// A runner (its key in the settings, "" for the features runner) picked Antigravity and it runs
-pub fn on_agy(r: &Value, settings_key: &str) -> bool {
-    text(&r["settings"][settings_key], "source") == "antigravity" && agy_runs(r)
+pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
+    picked(s, settings_key) == Some(Source::Antigravity) && agy_runs(s)
+}
+
+/// The source a runner picked; none when it is unreadable
+fn picked(s: &Settings, key: &str) -> Option<Source> {
+    s.lanes.get(key)?.source.clone().ok()
 }
 
 /// What a runner's pick runs on: Antigravity only while it can run, else the subscription
-fn runs_on<'a>(r: &Value, pick: &'a str) -> &'a str {
-    if pick == "antigravity" && !agy_runs(r) {
-        "subscription"
+fn runs_on(s: &Settings, pick: Source) -> Source {
+    if pick == Source::Antigravity && !agy_runs(s) {
+        Source::Subscription
     } else {
         pick
     }
@@ -63,34 +68,37 @@ fn runs_on<'a>(r: &Value, pick: &'a str) -> &'a str {
 /// What a runner's Source says on hover while its pick, Antigravity, does not run: why its face reads Subscription, and
 /// until when. It is said on the face and once for all in the foot's Antigravity line, not under every row (the
 /// maintainer, 2026-10-31: "maybe it should be in the antigravity line? given that it is the same message")
-pub fn source_hover(r: &Value, key: &str) -> Option<String> {
-    if text(&r["settings"][key], "source") != "antigravity" {
+pub fn source_hover(s: &Settings, key: &str) -> Option<String> {
+    if picked(s, key) != Some(Source::Antigravity) {
         return None;
     }
-    if r["antigravity_on"] != true {
+    if !s.antigravity_on {
         return Some(
             "Your pick is Antigravity. It is off for all, so this runner runs on the subscription until you turn it on."
                 .to_string(),
         );
     }
-    back(r, "").map(|when| {
+    back(s, "").map(|when| {
         format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {when}.")
     })
 }
 
-/// A runner's source dropdown
-pub fn source_pick(ui: &mut Ui, b: &mut Board, r: &Value, key: &str) {
-    let runs = runs_on(r, text(&r["settings"][key], "source"));
-    let read = SOURCES
-        .iter()
-        .find(|(value, _)| *value == runs)
-        .map_or("", |(_, words)| *words);
+/// A runner's source dropdown; a source it does not know is shown red as it is stored, with the reason on hover
+pub fn source_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     let id = format!("source {}", owner(key));
-    let hover = source_hover(r, key);
-    pick(ui, b, &id, read, &SOURCES.map(|(_, words)| words), &[], hover.as_deref(), |label| {
-        let value = SOURCES.iter().find(|(_, w)| *w == label).map_or("", |s| s.0);
+    let run = |label: &str| {
+        let value = SOURCES.iter().find(|(_, _, w)| *w == label).map_or("", |s| s.1);
         cmd(&["set-setting", owner(key), "source", value])
-    });
+    };
+    let words = SOURCES.map(|(_, _, words)| words);
+    let own = s.lanes.get(key).map(|l| l.source.clone()).unwrap_or(Ok(Source::Api));
+    match own {
+        Ok(source) => {
+            let read = SOURCES.iter().find(|(v, ..)| *v == runs_on(s, source)).map_or("", |(.., words)| *words);
+            pick(ui, b, &id, read, &words, &[], source_hover(s, key).as_deref(), run);
+        }
+        Err(why) => red_pick(ui, b, &id, &why, &words, run),
+    }
 }
 
 /// `api-credit on|off`, `antigravity on|off`
@@ -98,27 +106,42 @@ fn on_off(what: &str, on: bool) -> Cmd {
     cmd(&[what, if on { "on" } else { "off" }])
 }
 
+/// A note in red, one line, its words on hover
+fn red_note(ui: &mut Ui, why: &str) {
+    ui.add(Label::new(RichText::new(why).color(RED)).truncate()).on_hover_text(why);
+}
+
 /// The card's foot: each switch in a row of its own, in a grid with its name before it and its note or link after.
 /// A hairline splits it from the table over it
-pub fn foot(ui: &mut Ui, b: &mut Board, r: &Value) {
+pub fn foot(ui: &mut Ui, b: &mut Board, s: &Settings) {
     split(ui);
     grid(ui, "credit and antigravity", 3, |ui| {
         ui.label(RichText::new("API credit").color(TEXT2));
-        flip(ui, b, "API credit", r["api_credit"] == true, |on| on_off("api-credit", on));
+        flip(ui, b, "API credit", s.api_credit, |on| on_off("api-credit", on));
         ui.horizontal(|ui| {
             fill(ui);
-            let used_up = text(&r["credit"], "used_up");
-            ui.label(RichText::new(format!("Used up at {used_up}")).color(TEXT3));
+            match &s.used_up {
+                Ok(Some(at)) => {
+                    ui.label(RichText::new(format!("Used up at {at}")).color(TEXT3));
+                }
+                Ok(None) => {}
+                Err(why) => red_note(ui, why),
+            }
             web_link(ui, "Billing", "https://platform.claude.com/settings/billing");
         });
         ui.end_row();
         ui.label(RichText::new("Antigravity").color(TEXT2));
-        flip(ui, b, "antigravity", r["antigravity_on"] == true, |on| on_off("antigravity", on));
+        flip(ui, b, "antigravity", s.antigravity_on, |on| on_off("antigravity", on));
         ui.horizontal(|ui| {
             fill(ui);
-            if let Some(when) = back(r, "at ") {
-                ui.label(RichText::new(format!("Out of quota, back {when}")).color(TEXT3));
+            match (&s.antigravity_until, back(s, "at ")) {
+                (Err(why), _) => red_note(ui, why),
+                (Ok(_), Some(when)) => {
+                    ui.label(RichText::new(format!("Out of quota, back {when}")).color(TEXT3));
+                }
+                (Ok(_), None) => {}
             }
+            quota::link(ui, &quota_of(&b.read));
         });
         ui.end_row();
     });
@@ -127,11 +150,11 @@ pub fn foot(ui: &mut Ui, b: &mut Board, r: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
-    fn read(on: bool, until: i64) -> Value {
-        json!({"settings": {"tools": {"source": "antigravity"}, "bugs": {"source": "api"}},
-               "antigravity_on": on, "antigravity_until": until})
+    fn read(on: bool, until: i64) -> Settings {
+        let mut s = Settings { antigravity_on: on, antigravity_until: Ok(Some(until).filter(|u| *u != 0)), ..Settings::default() };
+        s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
+        s
     }
 
     #[test]

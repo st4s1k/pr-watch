@@ -2,6 +2,7 @@
 // by you says so, in amber, before anything else; one colour per meaning (green builds, amber is paused or stopping,
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
+use board_window::reader::holds::How;
 use board_window::{Board, Recorder};
 use common::*;
 use eframe::egui::{accesskit::Role, Color32, Rect};
@@ -58,7 +59,7 @@ fn says(h: &H, name: &str, words: &str, colour: Color32) {
 #[test]
 fn the_maintainers_case_reads_paused_by_you_in_amber() {
     let mut r = read();
-    r["lane_pauses"] = json!({"queue": "17:48", "bugs": "00:37", "testfix": "00:37"});
+    set_lane_pauses(&mut r, &[("queue", "17:48"), ("bugs", "00:37"), ("testfix", "00:37")]);
     for lane in ["bugs", "testfix"] {
         r[lane]["runner"]["state"] = json!("stopping");
     }
@@ -86,8 +87,8 @@ fn without_its_pause_a_stopping_runner_reads_stopping() {
 #[test]
 fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "09:00"});
-    r["lane_pauses"] = json!({"tools": "08:15"});
+    set_top_pause(&mut r, "09:00");
+    set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let h = rows(r, WIDE);
     for name in ["Runner", "Bug runner", "Tests runner", "Rust runner"] {
         says(&h, name, "Paused by you · 09:00", AMBER);
@@ -142,7 +143,7 @@ fn each_state_has_one_colour() {
     r["bugs"]["runner"]["running"] = json!(false);
     says(&rows(r, WIDE), "Bug runner", "Not running", AMBER);
     let mut r = read();
-    r["lane_pauses"] = json!({"bugs": "10:00"});
+    set_lane_pauses(&mut r, &[("bugs", "10:00")]);
     says(&rows(r, WIDE), "Bug runner", "Paused by you · 10:00", AMBER);
 }
 
@@ -154,22 +155,22 @@ fn the_header_names_what_it_acts_on() {
     assert!(!has(&h, "Resume all") && !has(&h, "Start all"));
 
     let mut r = read();
-    r["lane_pauses"] = json!({"bugs": "10:00"});
+    set_lane_pauses(&mut r, &[("bugs", "10:00")]);
     let h = rows(r, WIDE);
     assert!(has(&h, "Pause all") && !has(&h, "Resume all"), "one runner paused still gives Pause all");
 
     let mut r = read();
-    r["lane_pauses"] = json!({"queue": "1", "bugs": "1", "testfix": "1", "tools": "1", "rust": "1"});
+    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("rust", "1")]);
     let h = rows(r, WIDE);
     assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "all five paused on their own");
 
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "09:00"});
+    set_top_pause(&mut r, "09:00");
     let h = rows(r, WIDE);
     assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "the top pause");
 
     let mut r = read();
-    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    set_stop(&mut r, How::Now);
     let h = rows(r, WIDE);
     assert!(has(&h, "Start all") && !has(&h, "Stop all"));
 }
@@ -186,18 +187,18 @@ fn the_header_runs_its_calls() {
     assert_eq!(press(read(), "Pause all", 1), ["pause"]);
 
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "09:00"});
+    set_top_pause(&mut r, "09:00");
     assert_eq!(press(r, "Resume all", 1), ["resume"]);
 
     let mut r = read();
-    r["lane_pauses"] = json!({"queue": "1", "bugs": "1", "testfix": "1", "tools": "1", "rust": "1"});
+    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("rust", "1")]);
     assert_eq!(
         press(r, "Resume all", 5),
         ["resume queue", "resume bugs", "resume testfix", "resume tools", "resume rust"]
     );
 
     let mut r = read();
-    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    set_stop(&mut r, How::Now);
     assert_eq!(press(r, "Start all", 1), ["start"]);
 }
 
@@ -239,7 +240,7 @@ fn waits_in_lane_headings_are_grey() {
 #[test]
 fn paused_rows_fit_the_least_width() {
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "23:59"});
+    set_top_pause(&mut r, "23:59");
     for width in [640.0, 1100.0] {
         let mut board = Board::new(r.clone());
         board.left = 0.0; // clamps to the least
@@ -273,8 +274,8 @@ fn paused_rows_fit_the_least_width() {
 fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     let rec = Recorder::new();
     let mut r = read();
-    r["pause"] = json!({"by": "you", "since": "09:00"});
-    r["lane_pauses"] = json!({"tools": "08:15"});
+    set_top_pause(&mut r, "09:00");
+    set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let mut h = running(r, &rec, WIDE);
     click(&mut h, "Resume", 1); // the bug runner's row
     wait_for(&mut h, &rec, 1);

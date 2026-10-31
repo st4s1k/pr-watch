@@ -1,8 +1,16 @@
 // What a press shows at once (the maintainer, 2026-10-29: "shouldn't the queue be loaded in-memory for fast operations?"):
 // the window changes its own copy of the read as the press is made; the next read replaces it with the real state.
-use crate::reader::holds::now_hm;
-use crate::rowstate::{top_paused, LANES};
+use crate::read::holds;
+use crate::reader::holds::{now_hm, By, Holds, Pause};
+use crate::rowstate::LANES;
 use serde_json::{json, Value};
+
+/// Changes the holds in `read` (reader/holds.rs) and writes them back
+fn hold(read: &mut Value, change: impl FnOnce(&mut Holds)) {
+    let mut held = holds(read);
+    change(&mut held);
+    read["holds"] = json!(held);
+}
 
 /// Drops from the list at `path` (a JSON pointer, when the read has one) the rows that `gone` says
 fn drop_rows(read: &mut Value, path: &str, gone: impl Fn(&Value) -> bool) {
@@ -49,43 +57,31 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
                 *done = json!({"Ok": []}); // read, and nothing new
             }
         }
-        "pause" if args.len() == 1 => read["pause"] = json!({"by": "you", "since": now_hm()}),
-        "resume" if args.len() == 1 => read["pause"] = Value::Null,
-        "pause" if LANES.contains(&lane) => {
-            if !read["lane_pauses"].is_object() {
-                read["lane_pauses"] = json!({});
-            }
-            read["lane_pauses"][lane] = json!(now_hm());
-        }
-        "resume" if LANES.contains(&lane) => {
+        "pause" if args.len() == 1 => hold(read, |h| {
+            h.pause = Some(Pause { by: By::You, since: Ok(now_hm()), waiting_for: vec![] })
+        }),
+        "resume" if args.len() == 1 => hold(read, |h| h.pause = None),
+        "pause" if LANES.contains(&lane) => hold(read, |h| {
+            h.lanes.insert(lane.to_string(), Ok(now_hm()));
+        }),
+        "resume" if LANES.contains(&lane) => hold(read, |h| {
             // the 2026-10-27 rule: the top Pause ends and the other runners are paused on their own
-            if top_paused(read) {
-                let since = read["pause"]["since"].clone();
-                if !read["lane_pauses"].is_object() {
-                    read["lane_pauses"] = json!({});
-                }
+            if let Some(since) = h.pause.as_ref().filter(|p| p.by == By::You).map(|p| p.since.clone()) {
+                h.pause = None;
                 for other in LANES.iter().filter(|l| **l != lane) {
-                    if read["lane_pauses"][*other].as_str().unwrap_or("").is_empty() {
-                        read["lane_pauses"][*other] = since.clone(); // its own time wins
-                    }
-                }
-                read["pause"] = Value::Null;
-            }
-            if let Some(held) = read["lane_pauses"].as_object_mut() {
-                held.remove(lane);
-            }
-        }
-        "pause-at" if LANES.contains(&lane) => {
-            if !read["pause_at"].is_object() {
-                read["pause_at"] = json!({});
-            }
-            match args.get(2) {
-                Some(title) => read["pause_at"][lane] = json!(title),
-                None => {
-                    read["pause_at"].as_object_mut().map(|held| held.remove(lane));
+                    h.lanes.entry(other.to_string()).or_insert_with(|| since.clone()); // its own time wins
                 }
             }
-        }
+            h.lanes.remove(lane);
+        }),
+        "pause-at" if LANES.contains(&lane) => hold(read, |h| match args.get(2) {
+            Some(title) => {
+                h.here.insert(lane.to_string(), title.clone());
+            }
+            None => {
+                h.here.remove(lane);
+            }
+        }),
         "vip" | "unvip" if LANES.contains(&lane) => {
             let on = word(0) == "vip";
             let rows = read.pointer_mut(&queue_of(lane)).and_then(Value::as_array_mut);

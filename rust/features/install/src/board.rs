@@ -15,7 +15,7 @@ const PLUGIN: &str = "ticketboard@pr-watch";
 const LINKED: &str = "ticket board: linked from your copy";
 const LIMIT: Duration = Duration::from_secs(120);
 
-#[derive(PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Board {
     /// `~/.claude/skills/ticketboard` is a link: a developer's copy.
     Linked,

@@ -1,0 +1,21 @@
+<div id="instructions-box" class="yours">
+  {% for i in data.items %}
+  {% if data.editing and data.editing.id == i.id|string %}{% set e = data.editing %}{% include "yours_editor.html" %}
+  {% else %}
+  <div class="irow" data-id="{{ i.id }}">
+    <span class="iw{{ ' off' if i.off else '' }}"{% if i.off %} title="No longer watched: it applies to no start."{% endif %}>{{ i.place }}</span>
+    <span class="ik">{{ i.kind }}</span>
+    <span class="iv{{ ' gone' if i.gone else '' }}"{% if i.gone %} title="{{ i.gone }}"{% endif %}>{{ i.shown }}</span>
+    <button type="button" class="linkbtn" hx-get="/settings/claude/instructions?edit={{ i.id }}&amp;t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">Edit</button>
+    <button type="button" class="xmark" aria-label="Remove {{ i.shown }}" hx-post="/settings/claude/instructions/remove?t={{ token }}" hx-vals='{"i_id": "{{ i.id }}"}' hx-target="#instructions-box" hx-swap="outerHTML">×</button>
+  </div>
+  {% endif %}
+  {% endfor %}
+  {% if data.editing and not data.editing.id %}{% set e = data.editing %}{% include "yours_editor.html" %}{% endif %}
+  {% if not data.items and not data.editing %}<span class="meta">None yet.</span>{% endif %}
+  <div class="iadd">
+    {% for k in [["file", "Add a file"], ["skill", "Add a skill"], ["text", "Add text"]] %}<button type="button" hx-get="/settings/claude/instructions?add={{ k[0] }}&amp;t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">{{ k[1] }}</button>{% endfor %}
+  </div>
+  <div class="meta">Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.</div>
+  <div class="err">{{ data.error }}</div>
+</div>

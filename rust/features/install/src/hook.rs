@@ -79,6 +79,17 @@ fn drop_ours(settings: &mut Value) {
     }
 }
 
+/// True while our hook is in Claude's settings.
+pub fn on() -> bool {
+    claude::settings_path()
+        .and_then(|path| claude::read_settings(&path).ok())
+        .is_some_and(|settings| {
+            EVENTS
+                .iter()
+                .any(|event| !found(&settings, event).is_empty())
+        })
+}
+
 /// Put the hook in (`remove` false) or take it out. Status: added, present, removed, absent, would add, would
 /// remove; Err says why the file was left alone.
 pub fn change(state_dir: &Path, remove: bool, dry: bool) -> Result<Done, String> {

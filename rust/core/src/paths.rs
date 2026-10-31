@@ -8,11 +8,16 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 17] = [
+pub const ENTRIES: [Entry; 18] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
         lifetime: "kept; a key's rows go N days after its end state",
+    },
+    Entry {
+        path: "serve.lock",
+        owner: "prw-serve's single start",
+        lifetime: "locked while prw serve runs; the system drops the lock with the process",
     },
     Entry {
         path: "logs/<name>.log",
@@ -98,6 +103,10 @@ pub const ENTRIES: [Entry; 17] = [
 
 pub fn config(state_dir: &Path) -> PathBuf {
     state_dir.join("config.json")
+}
+
+pub fn serve_lock(state_dir: &Path) -> PathBuf {
+    state_dir.join("serve.lock")
 }
 
 pub fn db(state_dir: &Path) -> PathBuf {

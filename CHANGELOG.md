@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A second PR Watch on the same settings folder opens the running one
+
+- **Added** Starting `prw serve` again on the same settings folder starts nothing. It opens the running page and
+  prints "PR Watch is already running: opened it."
+- **Added** A copy with another `PRW_STATE_DIR` still runs. A lock left by a dead process does not block a start.
+
 ### Fixed test servers left running after the tests
 
 - **Fixed** Nothing changes for you, only the tests. The tests' `prw serve` now ends with its test, also after a failed test or a panic, so none is left running.

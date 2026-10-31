@@ -667,6 +667,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "then maybe those aren't ACs, to not confuse them with ACs from actual ticket".
   Then (2026-10-22): no shared label column; part names are small headings over full-width content ("Cards are calm:
   each thing shows once, no label column, one click opens one thing", below).
+  Then (2026-10-31): the Review button's count says "N of M met" on every card ("5 of 5 met"), with no "AC" and no list
+  name (was "AC 2 of 3 met", or "Definition of done: 2 of 2 met" for another heading); the list's own name stays inside
+  the opened review, in its source line. It is built with the htmx cards after the switch, with its mockup then (app
+  item review-count-n-of-m, parked); the Python page's criteria.js stays as it is until the switch removes it. Why: the
+  maintainer, quiz "5 of 5 met": the same words on every card, never "AC" for a list the ticket never called that.
 - **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** Self-start
   prints the head reviewed and the range since it (`git diff`, or `git range-diff` after a rebase); the pass reads the
   changed lines and the code they call and that calls them, checks each earlier finding (fixed, still there, no
@@ -1218,6 +1223,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the session that made the fix says where it is.
   Then (2026-10-12): a teammate's comment said fixed named no place, so a round with only a comment fixed was never
   read: the review asked where the fix was, and your session had no reply to answer with.
+  Then (2026-10-31): a review carried to a new head with no pass names the new head in its summary, "At <new head>, read
+  before the push: …" (was "At <head read>, before the push: …"). It applies where the review is carried over a push;
+  prw does not do that yet, and the old app's bin/localreview.py stays as it is until the switch removes it. Why: the
+  maintainer, quiz "the new head": the old head's sha looked stale next to the PR's new head.
 - **Send to my session on a My PRs finding tells the PR's ticket's session; a finding told has an owner and a
   clock.** Next to Copy as prompt (Send all to my session next to Copy all as prompt), on the Mac only: the findings,
   by id, in the words of Copy as prompt, with the commands that answer them, go to the PR's ticket's session (the
@@ -6096,9 +6105,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   settings-flat-dropdowns).
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
-  is) and Read problems; the Watchdog row leaves the Runners card. Why: the maintainer, "maybe a more general name like
-  Status, that opens a (something) when you click it, instead of Nothing stuck", "I still to this day don't know what
-  watchdog is", quiz "Build as drawn" (tools item devboard-status).
+  is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:
+  which Mac holds the build lock (the bullet "The old board's losses", below). Why: the maintainer, "maybe a more
+  general name like Status, that opens a (something) when you click it, instead of Nothing stuck", "I still to this day
+  don't know what watchdog is", quiz "Build as drawn" (tools item devboard-status).
 - **The dev tools' loops leave tmux with their move to Rust; PR Watch's sessions keep it for now (2026-10-31).** One
   Rust supervisor, started by launchd at login, owns the runners, the watchdog and the other loops as its children and
   starts each again on a crash or on new code (the supervisor pattern of supervisord and Erlang's supervisors), so no
@@ -6138,3 +6148,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   release's skills and marketplace are found from prw, or `PRW_RELEASE_DIR`. Not carried from install.sh: the
   LaunchAgent, the Desktop app and the clean-up of repos (prw never wrote there). Why: the item
   rust-install, part 2, from the spec's "Shell scripts" and "What differs per system".
+- **The old board's losses: the build lock and the costly-build note come back (2026-10-31).** The Status popup gets a
+  Builds row between Watchdog and Read: "Here" in green while this Mac holds the build lock, "On <host> since HH:MM" in
+  plain words (not counted in Status's number) while another Mac does, "No lock held" with none, and an amber, counted
+  "No network" when origin cannot be reached; its hover says what the lock is (tools item devboard-status).
+  Notifications tells a costly build once per build, in amber, after the red notes and before the green: "Tools: <item>
+  has cost 9.0 M, twice a usual build (3.0 M)" (tools item costly-build-note). The Flaky row stays gone (nothing has
+  been marked flaky since 6 Oct, and the Python tests it could mark go with the switch), and so do the failed-test
+  notice (Notifications and Status already show failed tests), the API credit's spending and the calm-week fold. Weaker
+  side, accepted: nothing shows at rest; you open Status to learn why nothing builds. Why: the maintainer, choosing from
+  what the old board lost, "Another Mac's builds" and "Costly build"; of the Flaky row and the failed-test notice, "why
+  not 3 and 4", then "Drop both"; quiz "Build as drawn" (dev/mockups/old-board-back/sheet.png).

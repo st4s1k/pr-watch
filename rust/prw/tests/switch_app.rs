@@ -190,16 +190,12 @@ fn the_app_the_script_builds_holds_no_script() {
 #[test]
 fn the_release_notes_say_the_history_starts_empty() {
     let changelog = read("CHANGELOG.md");
-    let unreleased = changelog
+    let release = changelog
         .split("\n## ")
-        .find(|section| section.starts_with("Unreleased"))
-        .expect("an Unreleased section");
+        .find(|section| section.contains("### PR Watch runs on prw"))
+        .expect("the switch release's section");
     assert!(
-        unreleased.contains("### PR Watch runs on prw"),
-        "the switch release's section"
-    );
-    assert!(
-        unreleased.contains(
+        release.contains(
             "- **Changed** Your history starts empty. Older history stays in the old app's logs until the next update deletes them."
         ),
         "the Changed line about the empty history"

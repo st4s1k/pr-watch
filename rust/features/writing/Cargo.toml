@@ -1,0 +1,10 @@
+[package]
+name = "prw-writing"
+description = "prw writing check: each sentence over 25 words and the reading grade of a text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The shipped skills in prw's words
+
+- **Added** Nothing changes for you yet. The new app brings its own copy of each shipped skill in `skills-prw/`, which names only commands `prw` has. The old app keeps `skills/`.
+- **Added** `prw writing check <file>...` lists each sentence over 25 words and prints the reading grade. It exits 1 while a sentence is too long, and 2 when a file cannot be read.
+- **Added** `prw <word> --help` exits 0 for a word of `prw` and 2 for any other.
+- **Changed** A session may now run `prw config`, `prw writing check` and a read-only `prw jira`, and `prw step`, `prw now`, `prw chat`, `prw open`, `prw wait` and `prw unwait` where its skills call them.
+- **Changed** The pr-review skill follows the pass `prw` runs: `start-pass` locks, `heartbeat` shows progress, `post` sends the findings and `end-pass` gives the verdict. A review session resolves a thread; it cannot reply to or delete a comment.
+- **Added** The skills carry the rules found since. "Released" means published and registered, a QA query is run once before it is posted, and write-ticket reads the team's ticket rules.
+
 ## v1.269.14 · 2026-10-31
 
 ### prw checks for new releases and updates itself

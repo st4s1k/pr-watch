@@ -68,6 +68,35 @@ const QUESTION: Word = word(
 );
 const DECIDED: Word = word("decided", &[""], "record a choice the rules settled");
 const CHANGE: Word = word("change", &[""], "hand a change to the PR's fix session");
+const CONFIG: Word = word("config", &[""], "read one value of the settings: `<key>`");
+const WRITING: Word = word(
+    "writing",
+    &["check"],
+    "check a text against the writing rules: the sentences over 25 words and the reading grade",
+);
+const NOW: Word = word("now", &[""], "set the line the card shows");
+const OPEN: Word = word("open", &[""], "list the open items of the PR");
+const WAIT: Word = word("wait", &[""], "wait for something");
+const UNWAIT: Word = word("unwait", &[""], "stop waiting");
+const CHAT_SAY: Word = word(
+    "chat",
+    &[""],
+    "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
+);
+/// A ticket read, never written: a write is a word of the kinds that may make one (JIRA).
+const JIRA_READS: Word = word(
+    "jira",
+    &[
+        "fetch",
+        "root",
+        "text",
+        "render",
+        "attachments",
+        "changes",
+        "description",
+    ],
+    "read a ticket",
+);
 const JIRA: Word = word(
     "jira",
     &[
@@ -90,6 +119,9 @@ const REVIEW: Spec = Spec {
     words: &[
         REPORT,
         LIBFILE,
+        CONFIG,
+        WRITING,
+        JIRA_READS,
         word(
             "read",
             &["refs", "code", "pr-checks"],
@@ -134,7 +166,7 @@ const FIX: Spec = Spec {
     words: &[
         word("ack", &[""], "mark a finding as read"),
         word("not-mine", &[""], "say a finding is not for this PR"),
-        word("open", &[""], "list the open items of the PR"),
+        OPEN,
         word("reply", &[""], "answer a finding or a teammate's comment"),
         word("comment", &[""], "give your word on a teammate's comment"),
         CHANGE,
@@ -149,11 +181,15 @@ const FIX: Spec = Spec {
         word("post-replies", &[""], "post the replies you wrote"),
         word("net-failed", &[""], "say a step failed on the network"),
         word("unask", &[""], "take a question back"),
-        word("now", &[""], "set the line the card shows"),
+        NOW,
         word("ticket-needed", &[""], "ask for a ticket"),
         word("ticket-needed-done", &[""], "say the ticket was made"),
-        word("wait", &[""], "wait for something"),
-        word("unwait", &[""], "stop waiting"),
+        WAIT,
+        UNWAIT,
+        STEP,
+        CONFIG,
+        WRITING,
+        JIRA_READS,
         QUESTION,
         DECIDED,
         REPORT,
@@ -187,6 +223,7 @@ const CONFLICT: Spec = Spec {
             &[""],
             "ask the maintainer to decide a conflict",
         ),
+        WRITING,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -210,6 +247,7 @@ const CHECK: Spec = Spec {
             &[""],
             "ask the maintainer to decide a failing check",
         ),
+        WRITING,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -230,6 +268,10 @@ const PLAN: Spec = Spec {
         TICKET_NEEDED_DONE,
         QUESTION,
         DECIDED,
+        NOW,
+        CHAT_SAY,
+        CONFIG,
+        WRITING,
         word("repo", &[""], "name the one repo the ticket belongs to"),
         JIRA,
         REPORT,
@@ -266,6 +308,13 @@ const BUILD: Spec = Spec {
             "say your change is staged, for PR Watch to push",
         ),
         JIRA,
+        NOW,
+        CHAT_SAY,
+        OPEN,
+        WAIT,
+        UNWAIT,
+        CONFIG,
+        WRITING,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -296,11 +345,7 @@ const BUILD: Spec = Spec {
 const CHAT: Spec = Spec {
     name: "chat",
     words: &[
-        word(
-            "chat",
-            &[""],
-            "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
-        ),
+        CHAT_SAY,
         word(
             "sessions",
             &[""],
@@ -311,6 +356,9 @@ const CHAT: Spec = Spec {
             &[""],
             "keep the draft of a ticket: `<id> set|body|edit|needs|like|show`",
         ),
+        CONFIG,
+        WRITING,
+        JIRA_READS,
         word(
             "read",
             &["list", "/api/", "refs", "code", "log", "board", "prs", "pr", "ticket"],
@@ -366,4 +414,12 @@ impl Kind {
     pub fn names() -> String {
         ALL.map(|(_, spec)| spec.name).join(", ")
     }
+}
+
+/// What a word says it does, from the first kind whose table has it: for `prw <word> --help`.
+pub fn says(word: &str) -> Option<&'static str> {
+    ALL.iter()
+        .flat_map(|(_, spec)| spec.words)
+        .find(|one| one.name == word)
+        .map(|one| one.says)
 }

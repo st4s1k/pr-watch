@@ -1,0 +1,73 @@
+//! `prw writing check <file>...`: each sentence over 25 words and the reading grade of a text, by the writing-std
+//! skill's rules. A sentence ends at a full stop, a question mark or an exclamation mark, and at a blank line, a
+//! heading, a list item or a table cell; a colon or a semicolon does not end it. Front matter, HTML comments, code
+//! blocks, block quotes and URLs are skipped; a name in backticks and a quote count as one word each. Exit 0 when no
+//! sentence is over the limit, 1 while one is, 2 when a file cannot be read.
+mod blocks;
+mod grade;
+mod plain;
+mod sentences;
+
+use prw_core::wire::{refused, usage, Failure, Reply};
+
+/// Words in a sentence (writing-std's rule 2).
+const LIMIT: usize = 25;
+/// The reading grade to aim for.
+const AIM: usize = 8;
+
+/// The lines printed for one file, and whether a sentence is over the limit.
+pub fn report(path: &str, text: &str) -> (Vec<String>, bool) {
+    let found = sentences::sentences(text);
+    let long: Vec<_> = found
+        .iter()
+        .filter(|(_, words)| words.len() > LIMIT)
+        .collect();
+    let mut lines: Vec<String> = long
+        .iter()
+        .map(|(line, words)| {
+            let start = words.iter().take(8).cloned().collect::<Vec<_>>().join(" ");
+            format!("{path}:{line}: {} words, starting {start} …", words.len())
+        })
+        .collect();
+    let count = match long.len() {
+        0 => format!("no sentence over {LIMIT} words"),
+        1 => format!("1 sentence over {LIMIT} words"),
+        many => format!("{many} sentences over {LIMIT} words"),
+    };
+    let level = match grade::grade(&found) {
+        Some(level) => format!("Reading grade {level:.1} (aim for {AIM} or under)."),
+        None => "No words to grade.".into(),
+    };
+    lines.push(format!("{path}: {count}. {level}"));
+    (lines, !long.is_empty())
+}
+
+/// The check of each file, in order. What can be read is printed as it goes; the answer is the exit code.
+pub fn run(paths: &[&str]) -> Reply {
+    if paths.is_empty() {
+        return Err(usage("usage: prw writing check <file>..."));
+    }
+    let (mut long, mut unread) = (false, Vec::new());
+    for path in paths {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let (lines, over) = report(path, &String::from_utf8_lossy(&bytes));
+                println!("{}", lines.join("\n"));
+                long |= over;
+            }
+            Err(why) => unread.push(format!(
+                "writing check: cannot read {path} ({why}). Give the path of a text file."
+            )),
+        }
+    }
+    if !unread.is_empty() {
+        return Err(Failure {
+            code: 2,
+            line: unread.join("\nprw: "),
+        });
+    }
+    if long {
+        return Err(refused("a sentence is over 25 words: shorten it"));
+    }
+    Ok(String::new())
+}

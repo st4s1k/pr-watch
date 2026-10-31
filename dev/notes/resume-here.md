@@ -1,6 +1,7 @@
 # Now (2026-10-31 04:35 EET, pr-watch-dev)
 
 - Queued 04:40 (39cd724): tools lane-pill-names-the-step, tools devboard-one-instance, rust prw-one-instance, rust sandbox-server-ends; part 7's Check test edited to match.
+- Folded 04:45 (c07c861), the maintainer: "not parallel, but in the same building session": tools devboard-looks (times-never-cut, week-hover-line, sessions-gap-chevron, hover-texts-vague-buttons) and devboard-behaviour (devboard-one-instance, lane-pill-names-the-step), each M, the parts' .md files kept as written. Only the testfix lane batches by itself (testbatch.ts).
 - Devboard: never start or restart it myself (memory devboard-restart-is-theirs; a waiter of mine on 10-30 opened a second window).
 - htmx example opened for the maintainer: rust/features/pages/templates/setup_repos.html.
 

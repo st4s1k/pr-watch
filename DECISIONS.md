@@ -6086,6 +6086,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, "I want tooltips on vague buttons, like Pause is not vague, Watch, Clean up, what else is vague?", "can
   Remove pause be called Unpause or Resume? it's too... verbose", and the quiz "Keep Session, drop Watch" (tools item
   hover-texts-vague-buttons).
+  Then (2026-10-31): one hover text at a time. Over a row's control only the control's text shows; over a cut title only
+  the full title; the row's own tip shows only where neither is. Why: the maintainer, "there are two conflicting
+  tooltips in queues, vip, park, pause and the full text". The fix is queued in tools/hover-texts-vague-buttons.
 - **My tickets shows the last list at once, with its time, and updates it in place after the check (2026-10-30).**
   Stale-while-revalidate (RFC 5861): prw keeps the last read with its time; the page shows it at once with "as of
   HH:MM" and "checking now" while a check runs; "Reading your tickets…" only when no read was ever kept; a failed check
@@ -6172,3 +6175,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   something blocks and keeps showing, with Continue on, once the last blocker is fixed. Start watching on a run again
   keeps every other key of config.json and only sets the host, the login, the ticked repos and Automatic review; a first
   run writes config.json.bak as a copy of the first version. Why: the item rust-install, part 3.
+- **The Sessions card's groups have air above them, and its fold looks like the devboard's other folds (2026-10-31).**
+  Runners, Your pr-watch sessions and the fold of the other Claude sessions each have 6 px more above them (the sheet's
+  other try, 10 px, was not chosen); a heading stays 3 px above its first row, and rows stay 22 px. The fold has the
+  card headers' chevron (› closed, ⌄ open) and its words in the subheadings' grey, not egui's white triangle and white
+  words, and its whole row opens it. Why: the maintainer, "a little bit of space above runners and your pr-watch
+  sessions plz", then of the fold "▼ 1 other Claude session on this Mac": "inconsistent spoiler, plz use a chevron and
+  not white text"; the sheet dev/mockups/sessions-gap/sheet.png, quiz "A + gap above fold" (tools item
+  sessions-gap-chevron).

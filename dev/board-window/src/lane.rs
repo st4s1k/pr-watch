@@ -36,7 +36,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         ui,
         b,
         first,
-        lane_head(l),
+        lane_head(l, &b.read),
         |ui, b| {
             if l.key == "testfix" {
                 tests_job(ui, b);

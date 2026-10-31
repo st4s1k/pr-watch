@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ask again also asks a teammate who only commented
+
+- **Fixed** A teammate who only commented is now asked to review again. This happens once a push carries the fixes
+  of all their comments and each has your reply. Before, only someone whose approval a push lost was asked.
+- **Changed** `Ask again after fixes` skips a teammate GitHub already asks, a draft, a bot and you.
+
 ## v1.269.8 · 2026-10-31
 
 ### A teammate's comment after your PR merged makes the session ask you first

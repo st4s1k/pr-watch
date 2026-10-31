@@ -1,15 +1,17 @@
 """A required check still red after one rerun gets its own session (README.md beside it: what it takes, what it gives,
 the files it owns). It hooks nothing: the threads' turn (bin/threadcarry.py) calls due(), the card and the
-needs-your-call read the record, and the watcher's step tidies (bin/minesteps.py)."""
+needs-your-call read the record, and the watcher's step tidies (bin/minesteps.py). What it needs of the top comes in as
+a Top (core/sessiontop.py), which the top hands over (bin/devhands.py SESSION_TOP)."""
 import sys
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from checksession import record  # noqa: E402
+from checksession import due as turn, record, start, staged as words  # noqa: E402
 from core import moved  # noqa: E402
 from core import tmux  # noqa: E402
 from core import clock  # noqa: E402
+from core.sessiontop import Top  # noqa: E402
 from thread.api import check_id, pr_of  # noqa: E402
 
 LEAVES = timedelta(minutes=1)                          # a session that is done is closed this long after its end
@@ -20,12 +22,14 @@ CALL = "The check session could not fix {check}: {why}"
 MODULES = ("checktell",)
 __getattr__ = moved.reach(__name__, MODULES)
 
+# run(top, config, repo, number): the start claim() spawned; staged(top, config, repo, number, session, note) and
+# give_up(config, repo, number, session, why): the session's words (bin/devhands.py runs all three)
+run, staged, give_up, USAGE = start.run, words.staged, words.give_up, words.__doc__
 
-def due(config: Dict[str, Any], now: datetime, **swapped: Any) -> List[str]:
-    """The threads' turn: each red required check of your PRs rerun once, then given its session (due.py). Returns
-    what to log. The start, which reaches the top of bin/, is loaded here, never when the api is."""
-    from checksession import due as turn
-    return turn.due(config, now, **swapped)
+
+def due(top: Top, config: Dict[str, Any], now: datetime, **swapped: Any) -> List[str]:
+    """The threads' turn: each red required check rerun once, then given its session (due.py). Returns what to log."""
+    return turn.due(top, config, now, **swapped)
 
 
 def owner(config: Dict[str, Any], repo_name: str, number: int, now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:

@@ -128,6 +128,13 @@ class Setup(unittest.TestCase):
 
 class Protocol(Setup):
 
+    def test_a_check_session_on_the_check_shows_on_it(self):
+        """The check session's owner line (checksession.owner(): {id, who, since}) makes its check "on it" on the card."""
+        checking = {"id": "check:test", "who": "check-API-12-api-230", "since": "2026-10-29T09:00:00Z"}
+        shown = owners.of("api", {}, {}, {}, None, failing=["test"], checking=checking)
+        self.assertEqual(shown["check:test"], {"kind": "on it", "who": "check-API-12-api-230",
+                                               "since": "2026-10-29T09:00:00Z"})
+
     def test_an_owner_line_names_a_session_without_its_repo_and_with_what_tells_it_from_a_twin(self):
         self.assertEqual([owners.short(name, "web") for name in ("API-12-web", "API-12-web · web-2", "", "web")],
                          ["API-12", "API-12 · web-2", "your session", "web"])

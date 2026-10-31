@@ -6,7 +6,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
 import { laneRunner, planned } from '../hooks/reader/building.ts'
-import { holds, lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
+import { lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
 import { read } from '../hooks/reader/progress.ts'
@@ -139,7 +139,7 @@ test('the bug runner waits, builds, stops, is off or waits at the ship lock', as
   const idle = fakeIo({ files: { ...ITEMS, [STATE + '/.bugs-idle']: '' } })   // left from its last look
   expect((await laneRunner(idle, bugs, [FEATURE_LOOP, LOOP], tree, [], items)).runner.state).toBe('waiting')
   const atLock = await laneRunner(idle, [...bugs, lock], [FEATURE_LOOP, LOOP], tree, [], items)
-  expect([atLock.runner.state, atLock.runner.waits?.holder]).toEqual(['running', "the runner's queue change"])   // not "waiting for a bug"
+  expect(atLock.runner.state).toBe('running')   // at the ship lock: not "waiting for a bug"
   const b = await laneRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
   expect(b.building?.item).toBe('Another bug.')
   const q = await queue(io, filesOf(io), null, b.building!.item)
@@ -281,13 +281,3 @@ test('Needs your answer says what the daily groom asks you, the question first a
     .toBe('Needs your answer\n  1. Drop item "Maybe shipped"? v1.89.0 has it?\n  2. Drop bug "Old bug"? Fixed in 37281a8.')
 })
 
-test('a runner holds for a ticket session until "goes on" or an item starts: its words, with no time', () => {
-  const log = ['2026-10-21 13:17   holds: ABC-101 waits for the Mac since 13:17', '2026-10-21 13:18   released v1.9.0']
-  expect(holds(log)).toBe('ABC-101 waits for the Mac')
-  expect(holds([...log, '2026-10-21 13:20   holds: ABC-101, ABC-202 wait for the Mac since 13:05'])).toBe('ABC-101, ABC-202 wait for the Mac')
-  expect(holds([...log, '2026-10-21 13:30   goes on: no ticket waits'])).toBe('')
-  expect(holds([...log, '2026-10-21 13:30 start: An item'])).toBe('')
-  expect(holds([])).toBe('')
-  const mixed = ['2026-10-21 13:17 [tools] ' + '  holds: ABC-101 waits for the Mac since 13:17', '2026-10-21 13:17   holds: ABC-202 waits for the Mac']
-  expect(holds(tagged(mixed, TOOLS))).toBe('ABC-101 waits for the Mac')      // each runner reads its own lines
-})

@@ -7,7 +7,7 @@
 // and the pause itself, in Rust (board-window/src/reader/tools.rs, queue.rs).
 import type { QueueItem, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
 import { readJson, exists, str, type Io } from './io.ts'
-import { holds, paused, stopped, tagged, TOOLS } from './lanes.ts'
+import { paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
 import { heldOf } from './holdsread.ts'
 import { procs, type Proc } from './procs.ts'
@@ -67,7 +67,7 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
   else if (record && by === 'runner' && ['build', 'check', 'merge'].includes(str(record.stage))) state = 'building'
   else state = (await exists(io, f.at('.tools-idle'))) ? 'waiting' : 'running'
   return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '',
-    paused: gate, holds: holds(lines) }
+    paused: gate }
 }
 
 // The dev board's Tools lane and its NOW card

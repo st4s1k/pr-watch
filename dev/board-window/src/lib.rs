@@ -64,7 +64,7 @@ mod side;
 mod spin;
 pub mod slow;
 pub mod stamp;
-mod stuck;
+mod status;
 mod suite;
 mod tables;
 mod tablesort;
@@ -84,7 +84,8 @@ pub use links::web;
 pub use pin::heads;
 pub use tables::hovered_row;
 pub use run::{cmd, or_else, Cmd, Recorder, Runner, Shell};
-pub use runners::{band_words, watchdog_words};
+pub use runners::band_words;
+pub use status::{summary, watchdog_words};
 
 use eframe::egui::{self, Ui};
 use reader::suitelog::SuiteLog;

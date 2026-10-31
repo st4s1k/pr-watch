@@ -6,36 +6,80 @@ use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
 use crate::lane::unread_lines;
 use crate::run::cmd;
-use crate::parts::{cut, fact};
-use crate::read::{errors as errors_of, released, systems, tests_job};
+use crate::parts::fact;
+use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
+use crate::reader::flight::InFlight;
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
-use crate::theme::{regular, Tone, BODY, TEXT};
+use crate::theme::{Tone, CONTROL_HIGH, TEXT};
 use crate::Board;
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{vec2, Align, Label, Layout, RichText, TextStyle, Ui};
+
+/// One note: the key it is dismissed by, its words and its tone. The key is the words, but a costly build's is its lane and
+/// its item (part): its number moves on while it builds, and one dismissal holds for the whole build
+struct Note {
+    key: String,
+    words: String,
+    tone: Tone,
+}
+
+impl Note {
+    fn new(words: String, tone: Tone) -> Self {
+        Note { key: words.clone(), words, tone }
+    }
+}
+
+/// M units as the old toast wrote them, one decimal ("9.0"); a small build, two ("0.32"), or 0.32 and 0.07 would read as 0.3
+/// and 0.1, which is not twice
+fn millions(x: f64) -> String {
+    if x < 1.0 { format!("{x:.2}") } else { format!("{x:.1}") }
+}
+
+/// An item's title as one build: "One look across the app, part 2" for "One look across the app, part 2 of 5: ...", the same
+/// while the part builds and ships though its words change; any other title as it is (the old board's partKey)
+fn part_key(item: &str) -> &str {
+    let Some(at) = item.find(", part ") else { return item };
+    let from = at + ", part ".len();
+    match item[from..].bytes().take_while(u8::is_ascii_digit).count() {
+        0 => item,
+        n => &item[..from + n],
+    }
+}
 
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
-fn notes(b: &Board) -> Vec<(String, Tone)> {
+fn notes(b: &Board) -> Vec<Note> {
     let r = &b.read;
-    let mut all: Vec<(String, Tone)> = b.failed.iter().map(|f| (f.clone(), Tone::Bad)).collect();
+    let mut all: Vec<Note> = b.failed.iter().map(|f| Note::new(f.clone(), Tone::Bad)).collect();
     if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(JobOutcome::Failed)) {
-        all.push((format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
+        all.push(Note::new(format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
+    }
+    // a build at twice its usual cost, once per build (the maintainer, 2026-10-31, "yes" to a note for it after one cost
+    // 29.9 M against a usual 5.4 M and nobody saw it until it was done): the lane, the item whole, what it has cost so far and
+    // what a build like it usually costs, both in M units as the lane's flight carries them (units: its session's own cost,
+    // usual: the median of the last ten builds of its size and kind). The old board's toast, lost with it
+    for l in lanes(r) {
+        let Ok(InFlight::Item(f)) = &l.flight else { continue };
+        let (Some(units), Some(usual)) = (f.units, f.usual) else { continue };
+        if usual > 0.0 && units >= 2.0 * usual {
+            let words = format!("{}: {} has cost {} M, twice a usual build ({} M)", l.name, f.item, millions(units), millions(usual));
+            all.push(Note { key: format!("costly:{}:{}", l.key, part_key(&f.item)), words, tone: Tone::Warn });
+        }
     }
     let back = errors_of(r).map_or(0, |e| e.counts.came_back);
     if back > 0 {
-        all.push((format!("{back} error came back"), Tone::Warn));
+        all.push(Note::new(format!("{back} error came back"), Tone::Warn));
     }
     for x in released(r).rows.iter().take(2) {
-        all.push((format!("Released {} at {}", x.tag, x.when), Tone::Good));
+        all.push(Note::new(format!("Released {} at {}", x.tag, x.when), Tone::Good));
     }
     // a system the daily run found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
     // progress as possible on mac first": told, not queued as a fix)
     for s in systems(r) {
-        all.push((format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
+        all.push(Note::new(format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
     }
-    all.retain(|(words, _)| !b.dismissed.contains(words));
+    all.retain(|n| !b.dismissed.contains(&n.key));
     all
 }
 
@@ -47,7 +91,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
         return;
     }
     let open = !b.folded.contains("NOTIFICATIONS");
-    let seen: Vec<String> = all.iter().map(|(words, _)| words.clone()).collect();
+    let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
     let head = Head::new("NOTIFICATIONS", "Notifications").facts(vec![fact(
         all.len(),
         "new",
@@ -75,15 +119,22 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
             }
         },
         |ui, b| {
-            for (words, tone) in all {
-                ui.horizontal(|ui| {
-                    dot(ui, tone.colour(), true);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // a note wraps, its mark and its Dismiss on its first line: a costly build's item can be a hundred characters and a
+            // cut line would lose the cost at its end (the old board wrapped them, the maintainer, 2026-10-13: "can't see
+            // what's written when lines are long")
+            let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
+            for Note { key, words, tone } in all {
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(vec2(8.0, CONTROL_HIGH), Layout::left_to_right(Align::Center), |ui| {
+                        dot(ui, tone.colour(), true);
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                         if quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
-                            b.dismissed.insert(words.clone());
+                            b.dismissed.insert(key.clone());
                         }
-                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                            cut(ui, &words, regular(BODY), TEXT);
+                        ui.vertical(|ui| {
+                            ui.add_space(lift);
+                            ui.add(Label::new(RichText::new(&words).color(TEXT)).wrap());
                         });
                     });
                 });

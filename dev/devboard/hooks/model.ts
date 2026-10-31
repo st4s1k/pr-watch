@@ -84,9 +84,6 @@ export type Runner = {
   stopped?: Stopped | null
   stopping?: boolean
   restarting?: boolean
-  unstuck?: string                                 // "unstuck at 02:31 (Check ran 4 h)", for an hour after the watchdog
-  waits?: LockWait | null                          // it waits for the ship lock now
-  holds?: string                                   // it holds for a ticket session's wait for the Mac: "API-4817 waits for the Mac"
   bugs_wait?: number                               // the feature runner waits for Bugs: how many are queued (its own count)
 }
 
@@ -204,21 +201,16 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 export type ToolsFlight = { item: string; stage: string; note: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
-export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null
-  holds?: string }                                  // as the runner's
+export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null }
 export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; runner?: ToolsRunner | null }
 
 // An inbox file a runner could not put in the queue: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }
 
-// The clone cannot take main (state/live-wait.json): its reason, the commits it is behind, since when (HH:MM)
-export type CloneWait = { why: string; behind: number; since: string }
-
 export type BoardData = {
   now: string
   runner: Runner
   watchdog: Watchdog
-  clone_wait?: CloneWait | null  // the clone waits for main (reader/clonewait.ts); none when it has main
   api_credit?: boolean          // the runners' sessions run on the API credit (state/api-key.on), not on the subscription
   antigravity_on?: boolean      // the Antigravity master switch (state/antigravity.on)
   antigravity_until?: number | null   // seconds since 1970 Antigravity rests until after a refusal (state/antigravity-until)
@@ -231,7 +223,6 @@ export type BoardData = {
   testing?: Testing | null
   rerunning?: Rerun | null
   releasing?: Releasing | null
-  suite_minutes?: number | null
   failing?: FailedTest[]
   not_applied?: NotApplied[]    // the last day's, oldest first
   usage?: Usage | null
@@ -239,7 +230,6 @@ export type BoardData = {
   lane_pauses?: LanePauses
   pause_at?: PauseAts                 // each runner's "pause here": the title it waits before (the lane's "pause-here" mark)
   stop?: Stop | null
-  origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null
   testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/queue/tests/
   rust?: Bugs | null            // the Rust runner's: the same block, its queue dev/queue/rust/

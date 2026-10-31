@@ -5,6 +5,7 @@ use crate::reader::errors::Errors;
 use crate::reader::flight::InFlight;
 use crate::reader::holds::Holds;
 use crate::reader::lanes::GatePause;
+use crate::reader::originlock::BuildLock;
 use crate::reader::items::Listed;
 use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
@@ -15,6 +16,7 @@ use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
 use crate::reader::shares::Shares;
+use crate::reader::stuck::StuckRow;
 use crate::reader::systems::RedSystem;
 use crate::reader::testsjob::TestsJob;
 use crate::reader::usage::Usage;
@@ -211,6 +213,27 @@ pub fn lanes(r: &Value) -> Vec<Lane> {
         lane("tools", "TOOLS", "Tools"),
         lane("rust", "RUST", "Rust"),
     ]
+}
+
+/// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so
+pub fn stuck(r: &Value) -> Result<Vec<StuckRow>, String> {
+    match &r["stuck"] {
+        Value::Null => Ok(vec![]),
+        v => serde_json::from_value(v.clone()).map_err(|e| format!("stuck: {e}")),
+    }
+}
+
+/// The build lock (reader/originlock.rs): none held before it is made, and one that is odd or could not be read is a reason
+pub fn build_lock(r: &Value) -> Result<BuildLock, String> {
+    match &r["build_lock"] {
+        Value::Null => Ok(BuildLock::NoneHeld),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(format!("build_lock: {e}"))),
+    }
+}
+
+/// What the reader could not read, one line each: the reason
+pub fn unread(r: &Value) -> Vec<String> {
+    list(&r["unread"]).iter().filter_map(|x| x.as_str().map(String::from)).collect()
 }
 
 /// The usage gate's pause of a lane's runner, when it has one

@@ -6,22 +6,34 @@
 // where it runs out; while builds wait, a thin amber line from their dot to the green ring where they go on. The
 // pointer shows that hour's values; on a day the chart offers (the week's first to today's) it lights that day and
 // shows its use by who (the maintainer, 2026-10-29: "there's no hover on day to view usage split by who used what"),
-// and a click opens that day in the Day view.
+// and a click opens that day in the Day view. Across the chart runs a dashed line at that hour's Week used, in the
+// week's colour, and its value is written on the percent axis (the maintainer, 2026-10-30: "I want a horizontal
+// line, let it be week used color red/green depending, dashed, whole chart width length, showing the hovered
+// vertical percentage value in the week used color in the percentages axis"); past now it is the dotted week's value,
+// and where neither has one there is no line and no value.
 use crate::area;
 use crate::parts::record;
 use crate::read::{list, num, point, points, text};
-use crate::theme::{semibold, BUILDS, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
+use crate::theme::{semibold, BUILDS, CONTROL_CORNER, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
 use crate::usage::{tone, Swatch};
 use crate::week::{date, days, when};
 use crate::Board;
-use eframe::egui::{self, vec2, RichText, Ui};
+use eframe::egui::{
+    self, pos2, vec2, Color32, CornerRadius, Rect, RichText, Stroke, StrokeKind, Ui,
+};
 use egui_plot::{
-    GridMark, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span, Text, VLine,
+    GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span, Text,
+    VLine,
 };
 use serde_json::Value;
+use std::cell::Cell;
 
 const CHART_HIGH: f32 = 200.0;
 const DAY_X: f64 = 100.0 / 7.0;
+/// The percent axis's width, as "100 %" makes it: the plot keeps its width when the pointer's number takes that one's place
+const AXIS: f32 = 46.0;
+/// How near a number on the axis is to the pointer's, in %, before it is left out: about their half heights together
+const NEAR: f64 = 10.0;
 
 /// What each line is, for the legend over the chart
 pub fn legend(u: &Value) -> Vec<Swatch> {
@@ -79,10 +91,22 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
     let now = used.last().copied();
     let out = runs_out(u);
     let plan = &u["chart"]["plan"];
+    // the week from now, to the reset or to where it runs out
+    let ahead = match points(&plan["path"]) {
+        path if path.len() > 1 => path,
+        _ => now
+            .map(|[x, y]| {
+                let end = out.unwrap_or(100.0);
+                vec![[x, y], [end, y * end / x.max(1e-6)]]
+            })
+            .unwrap_or_default(),
+    };
     let lit = ui
         .ctx()
         .data(|d| d.get_temp::<f64>(lit_id()))
         .and_then(|x| day_at(u, x).cloned());
+    // what the week used at the pointer's hour, set while the chart is built, read by the axis drawn after it
+    let held = Cell::new(None::<f64>);
     ui.visuals_mut().override_text_color = Some(TEXT3);
     let shown = Plot::new("week")
         .height(CHART_HIGH)
@@ -94,7 +118,7 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
         .allow_double_click_reset(false)
         .show_crosshair(false)
         .grid_color(LINE)
-        .y_axis_min_width(36.0)
+        .y_axis_min_width(AXIS)
         .include_x(0.0)
         .include_x(100.0)
         .include_y(0.0)
@@ -124,12 +148,17 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
                 .map(|d| d.1.to_string())
                 .unwrap_or_default()
         })
-        .y_axis_formatter(|m, _| format!("{:.0} %", m.value))
+        .y_axis_formatter(|m, _| match held.get() {
+            Some(y) if (y - m.value).abs() < NEAR => String::new(), // the pointer's number goes there
+            _ => percent(m.value),
+        })
         .show(ui, |p| {
             let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
             if let Some(d) = &lit {
                 p.span(
-                    Span::new("", num(d, "from").max(0.0)..=num(d, "to").min(100.0)).fill(RAISED),
+                    // see-through, so the grid shows in the day
+                    Span::new("", num(d, "from").max(0.0)..=num(d, "to").min(100.0))
+                        .fill(Color32::from_white_alpha(22)),
                 );
             }
             p.line(
@@ -157,18 +186,8 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
             p.line(line(series(u, "builds")).color(BUILDS).width(1.5));
             area::under(p, &used, week, 0.14);
             p.line(line(used.clone()).color(week).width(2.0));
-            // the week from now, to the reset or to where it runs out
-            let ahead = match points(&plan["path"]) {
-                path if path.len() > 1 => path,
-                _ => now
-                    .map(|[x, y]| {
-                        let end = out.unwrap_or(100.0);
-                        vec![[x, y], [end, y * end / x.max(1e-6)]]
-                    })
-                    .unwrap_or_default(),
-            };
             p.line(
-                line(ahead)
+                line(ahead.clone())
                     .color(week.gamma_multiply(0.7))
                     .width(1.5)
                     .style(LineStyle::Dotted { spacing: 5.0 }),
@@ -206,6 +225,17 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
             if let Some(at) = at {
                 if (0.0..=100.0).contains(&at.x) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
+                    // across the whole chart at what the week used by then, in the week's colour
+                    if let Some(y) = used_at(&used, &ahead, at.x) {
+                        held.set(Some(y));
+                        p.hline(
+                            HLine::new("", y)
+                                .color(week)
+                                .width(1.0)
+                                .style(LineStyle::Dashed { length: 8.0 })
+                                .allow_hover(false),
+                        );
+                    }
                 }
             }
             at
@@ -214,6 +244,11 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Value) {
     let rect = shown.response.rect;
     record(ui, "WEEK CHART", rect, rect);
     let at = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
+    // that value again on the percent axis, at the line's height
+    if let Some(y) = held.get() {
+        let height = shown.transform.position_from_point_y(y);
+        on_axis(ui, rect, height, &percent(y), week);
+    }
     // the day under the pointer is lit in the next frame: the chart is drawn before the pointer is read
     let hovered = at.and_then(|at| day_at(u, at.x).map(|_| at.x));
     let was = ui
@@ -250,6 +285,45 @@ fn lit_id() -> egui::Id {
     egui::Id::unique("board-window-week-day-lit")
 }
 
+/// "43 %": a value on the percent axis, and the one the pointer's line gets there
+fn percent(v: f64) -> String {
+    format!("{v:.0} %")
+}
+
+/// What the week used at `x`: along its line so far, else along the dotted week from now; none where neither goes
+fn used_at(used: &[[f64; 2]], ahead: &[[f64; 2]], x: f64) -> Option<f64> {
+    let along = |path: &[[f64; 2]]| {
+        path.windows(2)
+            .find(|w| (w[0][0]..=w[1][0]).contains(&x))
+            .map(|w| {
+                let (a, b) = (w[0], w[1]);
+                if b[0] > a[0] {
+                    a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+                } else {
+                    b[1]
+                }
+            })
+    };
+    along(used).or_else(|| along(ahead))
+}
+
+/// `words` on the percent axis at the screen height `y`, as a trading chart writes its cursor's price: in `colour`, on
+/// the surface a step up and with a hairline of its own, over the axis, where the numbers it would cover are left out
+fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32) {
+    let paint = ui.painter();
+    let galley = paint.layout_no_wrap(words.to_string(), semibold(SMALL), colour);
+    let size = galley.size() + vec2(8.0, 2.0);
+    let tag = Rect::from_min_size(pos2(chart.left() - size.x - 2.0, y - size.y / 2.0), size);
+    paint.rect(
+        tag,
+        CornerRadius::same(CONTROL_CORNER),
+        RAISED,
+        Stroke::new(1.0, colour),
+        StrokeKind::Inside,
+    );
+    paint.galley(tag.min + vec2(4.0, 1.0), galley, colour);
+}
+
 /// While builds wait: their dot in blue (when they go on is said once, in the builds' callout)
 fn waits(p: &mut egui_plot::PlotUi<'_>, plan: &Value) {
     let Some(dot) = point(&plan["dot"]) else {
@@ -262,4 +336,18 @@ fn waits(p: &mut egui_plot::PlotUi<'_>, plan: &Value) {
             .filled(true)
             .color(BUILDS),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::used_at;
+
+    #[test]
+    fn used_at_follows_the_week_then_the_dotted_week_then_nothing() {
+        let used = [[0.0, 0.0], [10.0, 20.0], [20.0, 30.0]];
+        let ahead = [[20.0, 30.0], [60.0, 50.0]];
+        assert_eq!(used_at(&used, &ahead, 5.0), Some(10.0), "on the line");
+        assert_eq!(used_at(&used, &ahead, 40.0), Some(40.0), "past now, on ahead");
+        assert_eq!(used_at(&used, &ahead, 80.0), None, "past ahead's end");
+    }
 }

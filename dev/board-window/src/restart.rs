@@ -34,9 +34,9 @@ pub struct Restart {
 /// The button, left of Live: greyed "Building…" while the build runs, else "Restart to update" when main is newer
 pub fn button(ui: &mut Ui, b: &mut Board) {
     if b.restart.building {
-        ui.add_enabled_ui(false, |ui| action_button(ui, Icon::Restart, "Building…", Kind::Plain));
+        ui.add_enabled_ui(false, |ui| action_button(ui, Icon::Restart, "Building…", "", Kind::Plain));
     } else if b.restart.newer.load(Ordering::Relaxed)
-        && action_button(ui, Icon::Restart, "Restart to update", Kind::Plain).clicked()
+        && action_button(ui, Icon::Restart, "Restart to update", "", Kind::Plain).clicked()
     {
         b.restart.building = true;
         let mut words = vec!["board-window", "restart"];

@@ -3,7 +3,7 @@
 // recorder keeps, joined by a space.
 mod common;
 use board_window::Recorder;
-use common::{choose, click, click_in, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
+use common::{choose, click, click_in, first, fold, hover, right_click, running, settle, tall, texts_and_dots, title, wait_for, READ, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::{json, Value};
@@ -66,16 +66,10 @@ fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Tools"); // folded at first
-    click_in(&mut h, "TOOLS IN FLIGHT", "Watch");
     click_in(&mut h, "TOOLS IN FLIGHT", "Session");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause");
-    click_in(&mut h, "FEATURES IN FLIGHT", "Watch"); // the features runner runs no session: said, not run
-    wait_for(&mut h, &rec, 3);
-    assert_eq!(
-        rec.calls(),
-        ["session-window 84603 build", "session-window 84603 build", "pause tools"]
-    );
-    assert!(h.state().failed.iter().any(|f| f.contains("no session runs")));
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["session-window 84603 build", "pause tools"]);
 }
 
 #[test]
@@ -428,8 +422,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Sessions"); // folded at first
     assert!(h.query_by_label(names[0].as_str()).is_none(), "folded until pressed");
-    h.get_by_label_contains("other Claude sessions on this Mac").click();
-    settle(&mut h);
+    fold(&mut h, &format!("{} other Claude sessions on this Mac", names.len()));
     for n in &names {
         assert!(h.query_by_label(n.as_str()).is_some(), "{n} shows once pressed");
     }
@@ -447,8 +440,7 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     }).collect());
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Sessions");
-    h.get_by_label_contains("other Claude sessions on this Mac").click();
-    settle(&mut h);
+    fold(&mut h, "10 other Claude sessions on this Mac");
     let first = h.get_by_label("away-0").rect();
     let last = h.get_by_label("away-9").rect();
     let _ = last;
@@ -830,7 +822,7 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     fold(&mut h, "Tools");
     tall(&mut h);
     right_click(&mut h, &first(queued));
-    click(&mut h, "Remove pause", 0);
+    click(&mut h, "Unpause", 0);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["pause-at tools"]);
 }
@@ -913,4 +905,51 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     let said = hover_of(&h, "tools build effort").unwrap();
     assert!(said.contains("high effort for every item size"), "{said}");
+}
+
+/// Hovers the `nth` button called `name` (in the card `key` when given) and says whether `text` is painted once
+fn says(h: &mut common::H, key: Option<&str>, name: &str, text: &str) {
+    let frame = key.map(|k| common::card(h, k).frame);
+    let at = h
+        .query_all(By::new().label(name).role(Role::Button))
+        .find(|n| frame.is_none_or(|f| f.contains(n.rect().center())))
+        .unwrap_or_else(|| panic!("no {name} button"))
+        .rect()
+        .center();
+    h.hover_at(at);
+    h.run_steps(8);
+    let shown = texts_and_dots(h).0.iter().filter(|t| t.words == text).count();
+    assert_eq!(shown, 1, "{name} on hover shows {text:?}");
+}
+
+/// The maintainer, 2026-10-30: "I want tooltips on vague buttons": each says what it does when the pointer is on it
+#[test]
+fn vague_buttons_say_what_they_do() {
+    let mut r = read();
+    r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
+    r["errors"][0]["done"] = json!(true);
+    let mut h = running(r.clone(), &Recorder::new(), WIDE);
+    says(&mut h, None, "Stop all", "Ends every runner: now, or after the items they are on. Pause keeps their place instead.");
+    says(&mut h, None, "Clean up", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev.");
+    says(&mut h, Some("TESTS"), "Log", "Shows the tests job's log of this release.");
+    says(&mut h, Some("FEATURES DONE"), "Mark all seen", "Empties this lane's Done. What finishes after this shows again.");
+    fold(&mut h, "Sessions");
+    tall(&mut h);
+    says(&mut h, Some("SESSIONS"), "Log", "Shows the runners' last log lines under this card.");
+    fold(&mut h, "Tools");
+    tall(&mut h);
+    says(&mut h, Some("TOOLS IN FLIGHT"), "Session", "Opens the runner's session in its own window.");
+    fold(&mut h, "Later");
+    tall(&mut h);
+    hover(&mut h, "A later card");
+    says(&mut h, Some("TOOLS LATER"), "Queue it", "Back into its lane's queue, as newly queued.");
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    says(&mut h, Some("ERRORS"), "Clear done", "Takes the errors marked done off this list.");
+    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    says(&mut h, None, "VIP", "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it.");
+    says(&mut h, None, "Pause here", "The runner stops before this item; the items above it still build.");
+    r["stop"] = json!({"how": "now", "since": "09:00", "waits": "", "ended": ""});
+    let mut h = running(r, &Recorder::new(), WIDE);
+    says(&mut h, None, "Start all", "Starts every loop that does not run: the five runners, the tests job, the watchdog, and the health and errors loops.");
 }

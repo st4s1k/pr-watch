@@ -2,7 +2,7 @@
 // where Live is"): a check and "Nothing stuck", or a red-outlined "N stuck" button that opens the list, one line each.
 // Left of it, in red, "N not read" when a read of the reader's failed (the lane's Done, the Sonar words): its hover
 // lists each reason (the item "The devboard reads every lane's Done itself in Rust").
-use crate::controls::{action_button, Kind};
+use crate::controls::{plain_button, Kind};
 use crate::icons::Icon;
 use crate::read::{list, text};
 use crate::theme::{regular, Tone, BODY, CONTROL_CORNER, RED, TEXT};
@@ -69,7 +69,7 @@ fn stuck_part(ui: &mut Ui, b: &Board) {
                 state.bg_stroke = edge;
                 state.corner_radius = CONTROL_CORNER.into();
             }
-            action_button(ui, Icon::Alert, &words(all.len()), Kind::Danger)
+            plain_button(ui, Icon::Alert, &words(all.len()), Kind::Danger)
         })
         .inner
         .on_hover_text("What is stuck");

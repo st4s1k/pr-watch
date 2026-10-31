@@ -7,6 +7,7 @@
 // runs on a press (Board::press); a command of no words is a press that only changes what the board shows.
 use crate::icons::Icon;
 use crate::run::Cmd;
+use crate::tips::{switch_tip, tip};
 use crate::theme::{regular, ACCENT, BODY, CONTROL_HIGH, RAISED, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
@@ -24,8 +25,18 @@ pub enum Kind {
     Danger,
 }
 
-/// An action's button: its icon before its words, red for Danger
-pub(crate) fn action_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
+/// An action's button: its icon before its words, red for Danger; its hover text from `tips.rs`, when its words do not
+/// say all it does
+pub(crate) fn action_button(ui: &mut Ui, icon: Icon, words: &str, owner: &str, kind: Kind) -> Response {
+    let res = plain_button(ui, icon, words, kind);
+    match tip(words, owner) {
+        "" => res,
+        tip => res.on_hover_text(tip),
+    }
+}
+
+/// The same with no hover text of its own: for a button whose words are made on the spot (the stuck button)
+pub(crate) fn plain_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
     let colour = match kind {
         Kind::Plain => TEXT,
         Kind::Danger => RED,
@@ -47,7 +58,7 @@ pub fn action(
     kind: Kind,
     cmd: Cmd,
 ) -> bool {
-    let pressed = action_button(ui, icon, words, kind).clicked();
+    let pressed = action_button(ui, icon, words, owner, kind).clicked();
     if pressed {
         b.press(format!("{words} {owner}").trim_end(), cmd);
     }
@@ -65,7 +76,7 @@ pub fn menu_action(
     kind: Kind,
     ways: Vec<(&str, Cmd)>,
 ) {
-    let res = action_button(ui, icon, words, kind);
+    let res = action_button(ui, icon, words, "", kind);
     let picked = egui::Popup::menu(&res)
         .show(|ui| {
             ways.iter()
@@ -91,7 +102,13 @@ pub fn row_action(
         egui::Button::image_and_text(icon.image(ICON, TEXT2), RichText::new(words).color(TEXT2))
             .image_tint_follows_text_color(true)
             .frame_when_inactive(false);
-    let pressed = ui.add(button).clicked();
+    let mut res = ui.add(button);
+    match tip(words, "") {
+        "" => {}
+        tip => res = res.on_hover_text(tip),
+    }
+    crate::rowmenu::own_tip(&res); // the row's tip stays away while this has its own text
+    let pressed = res.clicked();
     if pressed {
         b.press(format!("{words} {owner}").trim_end(), cmd);
     }
@@ -166,7 +183,7 @@ pub fn quiet_why(
 
 /// An on/off switch, from egui_demo_lib's demo/toggle_switch.rs (`toggle_ui`, MIT or Apache-2.0, as egui): the
 /// accent when on, the raised surface when off, its knob sliding
-pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
+pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     let size = vec2(28.0, 16.0);
     let (rect, mut res) = ui.allocate_exact_size(size, Sense::click());
     if res.clicked() {
@@ -189,7 +206,7 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
         let knob = lerp_colour(TEXT2, Color32::WHITE, how_on);
         p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
     }
-    res.on_hover_text(name)
+    res.on_hover_text(hover)
 }
 
 fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -201,7 +218,7 @@ fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
 /// and its command, from the new state, run
 pub fn flip(ui: &mut Ui, b: &mut Board, name: &str, read: bool, cmd: impl Fn(bool) -> Cmd) {
     let mut on = b.switches.get(name).copied().unwrap_or(read);
-    if switch(ui, &mut on, name).changed() {
+    if switch(ui, &mut on, name, switch_tip(name)).changed() {
         b.press(format!("{name}: {}", if on { "on" } else { "off" }), cmd(on));
     }
     b.switches.insert(name.to_string(), on);

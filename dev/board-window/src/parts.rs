@@ -3,10 +3,11 @@
 // are in cards.rs. The record of where each card was drawn is for the tests.
 use crate::icons::Icon;
 use crate::theme::{
-    semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
+    regular, semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL, TEXT, TEXT2, TEXT3,
 };
+use crate::widths::width;
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Color32, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
+    self, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
 };
 
@@ -73,7 +74,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         };
         ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
         if !f.what.is_empty() {
-            ui.add(Label::new(RichText::new(&f.what).color(TEXT3)).truncate());
+            cut(ui, &f.what, regular(BODY), TEXT3);
         }
     }
 }
@@ -108,7 +109,7 @@ pub fn callout(ui: &mut Ui, tone: Tone, icon: Icon, title: &str, detail: &str) {
         ui.add(icon.image(16.0, tone.colour()));
         ui.add(Label::new(RichText::new(title).font(semibold(BODY)).color(tone.colour())).extend());
         if !detail.is_empty() {
-            ui.add(Label::new(RichText::new(detail).color(TEXT2)).truncate());
+            cut(ui, detail, regular(BODY), TEXT2);
         }
     });
 }
@@ -141,14 +142,88 @@ pub fn figure(
     });
     ui.horizontal(|ui| {
         fill(ui);
-        quiet(ui, note, TEXT3); // cut with … where it does not fit, so a second pill never widens the card
+        quiet(ui, note, TEXT3); // cut with … where it does not fit (not its time), so a second pill never widens the card
     });
     ui.end_row();
 }
 
-/// A line in the second or third text colour, cut with … where it does not fit (whole on hover)
+/// A line in the second or third text colour, cut with … where it does not fit (whole on hover), its time never
 pub fn quiet(ui: &mut Ui, words: impl Into<String>, colour: Color32) {
-    ui.add(Label::new(RichText::new(words.into()).color(colour)).truncate());
+    cut(ui, &words.into(), regular(BODY), colour);
+}
+
+/// Where a time or a date at the end of `words` starts (a byte): "14:41", "Mon 07:00", "yesterday 14:41", "26 Sept 14:41",
+/// "Thu 4 Oct 07:00", or a date alone ("26 Sept"); a ")" or "." after it is part of it. None when the words end in neither
+fn time_tail(words: &str) -> Option<usize> {
+    const DAYS: [&str; 10] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "today", "yesterday", "tomorrow"];
+    const MONTHS: [&str; 13] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec"];
+    let mut words_at: Vec<(usize, &str)> = vec![];
+    let mut from = 0;
+    for w in words.split(' ') {
+        if !w.is_empty() {
+            words_at.push((from, w));
+        }
+        from += w.len() + 1;
+    }
+    let bare = |i: usize| words_at.get(i).map_or("", |(_, w)| w.trim_end_matches([')', '.']));
+    let is = |i: usize, list: &[&str]| list.contains(&bare(i));
+    let is_date = |i: usize| // "26 Sept": a day number then a month
+        i > 0 && is(i, &MONTHS) && bare(i - 1).len() <= 2 && bare(i - 1).bytes().all(|c| c.is_ascii_digit());
+    let last = words_at.len().checked_sub(1)?;
+    let clock = bare(last);
+    let b = clock.as_bytes();
+    let is_clock = b.len() == 5 && b[2] == b':' && [0, 1, 3, 4].iter().all(|&i| b[i].is_ascii_digit());
+    let (mut first, before) = match (is_clock, last) {
+        (true, 0) => (0, None),
+        (true, l) => (l, Some(l - 1)),
+        (false, l) if is_date(l) => (l - 1, Some(l - 1)),
+        _ => return None,
+    };
+    if let Some(i) = before {
+        if is(i, &DAYS) {
+            first = i;
+        } else if is_date(i) {
+            first = i - 1;
+        }
+    }
+    if first > 0 && is(first - 1, &DAYS) && !is(first, &DAYS) {
+        first -= 1; // the day's name before a date: "Thu 4 Oct"
+    }
+    Some(words_at[first].0)
+}
+
+const AIR: f32 = 3.0; // between the cut head's … and the end that stays
+
+/// `words` on one line, cut with … where it does not fit (whole on hover) but never in its time or date: that end
+/// gives way last, the words before it first (the maintainer, 2026-10-31: a cut "Resets Mon 07:…" tells nothing).
+/// Says whether it was cut
+pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response, bool) {
+    let label = |w: &str| Label::new(RichText::new(w).font(font.clone()).color(colour));
+    let room = ui.available_width();
+    let fits = width(ui.ctx(), words, font.clone()) <= room;
+    let Some(at) = time_tail(words).filter(|_| !fits) else {
+        return (ui.add(label(words).truncate()), !fits);
+    };
+    let (head, tail) = words.split_at(at);
+    let left = room - width(ui.ctx(), tail, font.clone()) - AIR;
+    if left < 0.0 {
+        return (ui.add(label(words).truncate()), true); // not even the end fits: cut as any text
+    }
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let res = ui
+        .scope_builder(egui::UiBuilder::new().layout(layout), |ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            if left >= width(ui.ctx(), "…", font.clone()) {
+                ui.allocate_ui_with_layout(vec2(left, 0.0), layout, |ui| {
+                    ui.add(label(head).truncate().show_tooltip_when_elided(false))
+                });
+                ui.add_space(AIR);
+            }
+            ui.add(label(tail).extend())
+        })
+        .response
+        .on_hover_text(words);
+    (res, true)
 }
 
 /// Facts as the egui demo's widget gallery has them: a grid, a name at the left of each row, its value after it, the
@@ -184,4 +259,53 @@ pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
 /// The last cell of a grid row: as wide as what is left of the grid, so its stripe runs to the edge
 pub fn fill(ui: &mut Ui) {
     ui.set_min_width(ui.available_width());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{cut, time_tail};
+    use crate::theme::{regular, BODY};
+    use eframe::egui::{vec2, Color32};
+    use egui_kittest::kittest::Queryable;
+    use egui_kittest::Harness;
+
+    /// What `cut` makes of `words` in a room 90 pt wide: whether it was cut, and the harness to look at
+    fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
+        let cut_it = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = cut_it.clone();
+        let mut h = Harness::builder().with_size(vec2(90.0, 30.0)).build_ui(move |ui| {
+            seen.set(cut(ui, words, regular(BODY), Color32::WHITE).1);
+        });
+        h.run();
+        (cut_it.get(), h)
+    }
+
+    #[test]
+    fn a_time_at_the_end_stays_whole_in_a_small_room_and_a_note_without_one_is_cut() {
+        let (was_cut, h) = in_a_small_room("Queued, last 14:41");
+        assert!(was_cut);
+        assert!(h.query_by_label("14:41").is_some(), "the time is a label of its own, whole");
+        let (was_cut, h) = in_a_small_room("at this week's pace and a good deal more");
+        assert!(was_cut);
+        assert!(h.query_by_label("at this week's pace and a good deal more").is_some());
+    }
+
+    #[test]
+    fn time_tail_finds_the_time_and_its_day() {
+        fn tail(w: &str) -> Option<&str> {
+            time_tail(w).map(|at| &w[at..])
+        }
+        assert_eq!(tail("Queued, last 14:41"), Some("14:41"));
+        assert_eq!(tail("Resets Mon 07:00"), Some("Mon 07:00"));
+        assert_eq!(tail("yesterday 14:41"), Some("yesterday 14:41"));
+        assert_eq!(tail("26 Sept 14:41"), Some("26 Sept 14:41"));
+        assert_eq!(tail("Thu 4 Oct 07:00"), Some("Thu 4 Oct 07:00"));
+        assert_eq!(tail("(out till 07:26)"), Some("07:26)"));
+        assert_eq!(tail("Resets 26 Sept"), Some("26 Sept"));
+        assert_eq!(tail("Resets Thu 4 Oct"), Some("Thu 4 Oct"));
+        assert_eq!(tail("(back 26 Sept)"), Some("26 Sept)"));
+        assert_eq!(tail("at this week's pace"), None);
+        assert_eq!(tail("12 waiting"), None);
+        assert_eq!(tail(""), None);
+    }
 }

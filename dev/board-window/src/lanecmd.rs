@@ -4,13 +4,14 @@
 use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
+use crate::parts::cut;
 use crate::read::{folder, text, Lane};
 use crate::room::plain;
 use crate::run::{cmd, now_iso, or_else, Cmd, Then};
 use crate::tables::{PauseMark, Row};
 use crate::theme::{regular, SMALL, TEXT3};
 use crate::Board;
-use eframe::egui::{Label, RichText, Ui};
+use eframe::egui::Ui;
 use serde_json::Value;
 
 /// The tests job's buttons (LaneGroup.tsx testsButtons): Start while the job is off, else Pause (Resume once you paused it);
@@ -50,7 +51,7 @@ pub fn suite_log(ui: &mut Ui, b: &mut Board) {
         },
         |ui, _| {
             for line in lines {
-                ui.add(Label::new(RichText::new(line).font(regular(SMALL)).color(TEXT3)).truncate());
+                cut(ui, &line, regular(SMALL), TEXT3);
             }
         },
     );
@@ -69,7 +70,7 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
             cmd(&["queuedir", "parkinbox", title, BY_YOU]),
             &["park", "-", BY_YOU, title, folder(lane)],
         ),
-        "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]), // Remove pause
+        "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]), // Unpause
         "Pause here" => cmd(&["pause-at", lane, title]),
         "VIP" => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
         _ => vec![],

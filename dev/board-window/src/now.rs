@@ -104,12 +104,12 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
         }
         "unpark" => {
             for l in LANES {
-                drop_rows(read, &format!("/parked/{l}"), |x| x["title"] == word(2));
+                drop_rows(read, &format!("/parked/{l}/rows"), |x| x["title"] == word(2));
             }
         }
         "queuedir" if word(1) == "queue-it" => {
             for l in LANES {
-                drop_rows(read, &format!("/later/{l}"), |x| x["id"] == word(3));
+                drop_rows(read, &format!("/later/{l}/rows"), |x| x["id"] == word(3));
             }
         }
         "gate-set" => {

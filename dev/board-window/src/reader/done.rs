@@ -35,7 +35,7 @@ pub struct Read {
 const TOOLS: &str = "tools";
 
 /// A lane's name in the words of a red line
-fn name(key: &str) -> &'static str {
+pub(crate) fn name(key: &str) -> &'static str {
     match key {
         "queue" => "Features",
         "bugs" => "Bugs",

@@ -35,9 +35,9 @@ pub fn lane_head<'a>(l: &Lane<'a>) -> Head<'a> {
             fact(count(l.queue, "count"), "waiting", Tone::Plain),
             done_fact(l),
             fact(
-                l.parked.len(),
+                l.parked.rows.len(),
                 "parked",
-                if l.parked.is_empty() {
+                if l.parked.rows.is_empty() {
                     Tone::Plain
                 } else {
                     Tone::Warn

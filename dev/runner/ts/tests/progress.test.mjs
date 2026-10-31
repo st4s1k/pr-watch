@@ -19,13 +19,12 @@ test('a typo goes to progress.mjs, which says how and reads nothing; its exit st
 
 const run = (...args) => spawnSync(process.execPath, ['--no-warnings', CLI, 'progress', ...args], { encoding: 'utf8' })
 
-test('--json carries what the board window draws: the sessions Clean up ends and each lane\'s later items', () => {
+test('--json carries what the board window draws: the sessions Clean up ends', () => {
   const r = run('--peek', '--json')
   assert.equal(r.status, 0, r.stderr)
   const read = JSON.parse(r.stdout)
   assert.ok(Array.isArray(read.sessions.cleanup))
   if (read.usage) assert.ok(read.usage.series.points.length > 0, 'the week hour by hour, for the window\'s chart')
-  assert.deepEqual(Object.keys(read.later), ['queue', 'bugs', 'testfix', 'tools', 'rust'])
 })
 
 test('--suite TAG prints that release\'s suite log as JSON, for the window\'s Log', () => {

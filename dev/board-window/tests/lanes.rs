@@ -35,11 +35,11 @@ fn world(after: bool) -> Value {
     ];
     next.extend((9..20).map(|n| item(&format!("rust-more-{n}"), n, &[])));
     r["rust"]["queue"] = json!({"count": next.len(), "next": next});
-    r["parked"]["tools"] = json!([
+    r["parked"]["tools"] = json!({"rows": [
         {"id": "p1", "day": "10-30 00:32", "title": "First parked one", "why": "waits for the switch"},
         {"id": "p2", "day": "10-30 00:33", "title": "Second parked one", "why": "waits for the switch"},
         {"id": "p3", "day": "10-30 00:34", "title": "Third parked one", "why": "waits for the switch"},
-    ]);
+    ]});
     r
 }
 
@@ -249,8 +249,8 @@ fn all_five_lanes_show_the_same_four_headings() {
             r[part]["queue"] = queue;
         }
         r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
-        r["parked"][key] = json!([{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]);
-        r["later"][key] = json!([{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]);
+        r["parked"][key] = json!({"rows": [{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]});
+        r["later"][key] = json!({"rows": [{"id": "l", "day": "10-30 00:32", "title": format!("{key} later"), "valuable": "kept"}]});
     }
     let mut b = Board::new(r);
     b.folded.remove("TOOLS"); // folded at first

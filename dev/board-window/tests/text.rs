@@ -24,8 +24,8 @@ fn world() -> Value {
     }
     r["queue"]["next"][2]["title"] = json!(long("queue"));
     r["done"]["queue"]["Ok"][0]["title"] = json!(long("done"));
-    r["parked"]["queue"][0]["title"] = json!(long("parked"));
-    r["later"] = json!({"queue": [{"title": long("later"), "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]});
+    r["parked"]["queue"]["rows"][0]["title"] = json!(long("parked"));
+    r["later"] = json!({"queue": {"rows": [{"title": long("later"), "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]}});
     r["testfix"]["flight"]["item"] = json!(long("flight"));
     r
 }

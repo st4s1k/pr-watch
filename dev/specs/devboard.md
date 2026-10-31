@@ -24,7 +24,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   No opens nothing). `/progress` is the progress skill, which runs `run-queue.sh progress`.
 - **One reader** (`hooks/reader/`, TypeScript): it reads the runners' files and processes and gives every number the
   board shows, typed (`hooks/model.ts`). `devboard/progress.mjs --json` is the window's read: the same read, plus
-  `sessions.cleanup` (the sessions Clean up ends) and `later` (each lane's later items). The window computes all of
+  `sessions.cleanup` (the sessions Clean up ends). The window computes all of
   `usage.chart` itself (the gate's room, where builds stop, the builds' line and each day; `board-window/src/chart.rs`). `--suite TAG` gives a release's suite log. The runner's state files as it writes them are
   described once, `hooks/statefiles.ts`, shared with the runner's parts in TypeScript (`runner/ts/`,
   specs/runner-typescript.md).
@@ -176,7 +176,10 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'
   parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`;
-  `hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The row
+  `hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The window reads Parked itself, typed, from
+  the item files (`board-window/src/reader/parked.rs`, with `items.rs` for the file and its checks): a cut item says
+  "cut: <why>", a wait adds " · waits: <a>; <b>", or " · can't check '<text>'" for one it does not know. A file that fails its checks
+  shows its reason in red where its row would be and counts in the header's "N not read". The row
   under the pointer ends with [ Unpark ] when its text is kept (the
   maintainer, 2026-10-24: "un park on hover"); a click on its last columns puts it back: a tools item through
   `run-queue.sh unpark tools <title>` (the file back in `dev/queue/tools/`), the others through `run-queue.sh unpark
@@ -185,6 +188,11 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   tools <title> "parked by you"`, the others through `run-queue.sh park - "parked by you" <title>` (nothing built).
   Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
+- Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
+- Waiting on the side: Inbox, Groom and Docs are read by `reader/waiting.rs` (Doctors stays node's until part 3). A row
+  that cannot be read (a groom.json or docsweep.json that is no JSON) has "?" and its reason in red, counted in the header.
+  Docs says "No sweep yet" before the first sweep; a time is said by `reader/when.rs` (14:41, yesterday 14:41, Sat 14:41,
+  26 Sept 14:41).
 
 ## The Tests lane (2026-10-22)
 

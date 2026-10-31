@@ -262,3 +262,47 @@ pub fn texts_and_dots(h: &Harness<'static, Board>) -> (Vec<Text>, Vec<(Pos2, f32
     }
     out
 }
+
+/// A tools folder (`<dir>/dev`) in the target's tmp folder with real queue, items, state and inbox files; its parent is a
+/// git repo with no commit, so the read's git calls fail at once and never reach a real repo
+pub struct Tools(PathBuf);
+
+impl Tools {
+    pub fn new(name: &str) -> Tools {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tools-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dev")).unwrap();
+        let init = std::process::Command::new("git").args(["init", "-q"]).arg(&dir).status().unwrap();
+        assert!(init.success());
+        Tools(dir.join("dev"))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
+    /// A file under the tools folder, its folders made
+    pub fn file(&self, rel: &str, text: &str) {
+        let at = self.0.join(rel);
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(at, text).unwrap();
+    }
+
+    /// An item pair: queue/`sub`/`id`.json (the fields of `extra` over the usual ones) and queue/items/`id`.md
+    pub fn item(&self, sub: &str, id: &str, extra: Value) {
+        let lane = sub.rsplit('/').next().unwrap();
+        let mut item = serde_json::json!({"id": id, "title": format!("Title of {id}."), "size": "S", "kind": "feature",
+            "lane": lane, "content": [format!("items/{id}.md")], "queued": "2026-10-20 10:00"});
+        for (key, value) in extra.as_object().unwrap() {
+            item[key] = value.clone();
+        }
+        self.file(&format!("queue/{sub}/{id}.json"), &item.to_string());
+        self.file(&format!("queue/items/{id}.md"), &format!("Why: {id} text.\n"));
+    }
+}
+
+impl Drop for Tools {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(self.0.parent().unwrap());
+    }
+}

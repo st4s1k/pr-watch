@@ -7,45 +7,35 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
 use crate::parts::{fact, fill, grid};
-use crate::read::{count, list, num, text};
+use crate::read::{count, list, num, text, waiting as waiting_of};
 use crate::links::{commit, named, release};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
-use crate::theme::{regular, semibold, Tone, BODY, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
 
 pub fn waiting(ui: &mut Ui, b: &mut Board) {
-    let r = b.read.clone();
-    let (q, w) = (&r["queue"], &r["watchdog"]);
-    let asks: Vec<String> = list(&q["groom"]["asks"])
-        .iter()
-        .map(|a| text(a, "title").to_string())
-        .collect();
-    let inbox = list(&r["inbox"]).len();
+    let (w, mine) = (&b.read["watchdog"], waiting_of(&b.read));
+    // a row that could not be read shows "?" and its reason, in red
+    let row = |name, shown: Result<(String, String), String>| match shown {
+        Ok((n, words)) => (name, n, words, false),
+        Err(why) => (name, "?".to_string(), why, true),
+    };
     let rows = [
-        (
-            "Inbox",
-            inbox.to_string(),
-            if inbox == 0 {
-                "Empty".to_string()
-            } else {
-                "To apply".into()
-            },
-        ),
+        row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
         (
             "Doctors",
             format!("{} of {}", count(w, "doctors"), count(w, "doctors_max")),
             text(w, "last").to_string(),
+            false,
         ),
-        (
-            "Groom",
-            asks.len().to_string(),
-            format!("Asks: {}", asks.join("; ")),
-        ),
-        (
+        row("Groom", mine.groom.map(|asks| (asks.len().to_string(), format!("Asks: {}", asks.join("; "))))),
+        row(
             "Docs",
-            count(&q["docs"], "queued").to_string(),
-            format!("Queued, last {}", text(&q["docs"], "when")),
+            mine.docs.map(|docs| match docs {
+                Some(d) => (d.queued.to_string(), format!("Queued, last {}", d.when)),
+                None => ("0".to_string(), "No sweep yet".to_string()),
+            }),
         ),
     ];
     section(
@@ -56,12 +46,12 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         |_, _| {},
         |ui, _| {
             grid(ui, "waiting", 3, |ui| {
-                for (name, n, words) in rows {
+                for (name, n, words, red) in rows {
                     ui.label(RichText::new(name).color(TEXT2));
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        ui.add(Label::new(RichText::new(words).color(TEXT3)).truncate());
+                        ui.add(Label::new(RichText::new(words).color(if red { RED } else { TEXT3 })).truncate());
                     });
                     ui.end_row();
                 }

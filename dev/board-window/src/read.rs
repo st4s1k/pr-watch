@@ -1,6 +1,11 @@
 // What the cards say, picked from the read (`run-queue.sh progress --json`, the terminal board's own read): a lane
 // gathered from its parts, and the small getters every card uses.
 use crate::reader::done::LaneDone;
+use crate::reader::items::Listed;
+use crate::reader::later::LaterRow;
+use crate::reader::parked::ParkedRow;
+use crate::reader::waiting::Waiting;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
@@ -32,8 +37,8 @@ pub fn point(v: &Value) -> Option<[f64; 2]> {
     Some([v[0].as_f64()?, v[1].as_f64()?])
 }
 
-/// One lane: its key, its heading's key and its name, its runner, what it builds or ships, its queue, its parked and
-/// its done
+/// One lane: its key, its heading's key and its name, its runner, what it builds or ships, its queue, its parked, its
+/// later and its done
 pub struct Lane<'a> {
     pub key: &'static str,
     pub title: &'static str,
@@ -42,7 +47,8 @@ pub struct Lane<'a> {
     pub flight: &'a Value,
     pub ship: &'a Value,
     pub queue: &'a Value,
-    pub parked: &'a [Value],
+    pub parked: Listed<ParkedRow>,
+    pub later: Listed<LaterRow>,
     pub done: LaneDone,
 }
 
@@ -51,6 +57,26 @@ fn done_of(r: &Value, key: &str) -> LaneDone {
     match &r["done"][key] {
         Value::Null => Err("not read".into()),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Err(e.to_string())),
+    }
+}
+
+/// A lane's Parked or Later rows as the reader made them (reader/parked.rs, later.rs): a lane the reader did not make is
+/// an empty one, an odd one a red line
+fn listed<T: DeserializeOwned>(r: &Value, what: &str, key: &str) -> Listed<T> {
+    match &r[what][key] {
+        Value::Null => Listed::default(),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| Listed { rows: vec![], bad: vec![format!("{what}: {e}")] }),
+    }
+}
+
+/// The Waiting card's rows as the reader made them (reader/waiting.rs); the default before it is made
+pub fn waiting(r: &Value) -> Waiting {
+    match &r["waiting"] {
+        Value::Null => Waiting::default(),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
+            let why = format!("waiting: {e}");
+            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), docs: Err(why) }
+        }),
     }
 }
 
@@ -67,7 +93,8 @@ pub fn lanes(r: &Value) -> Vec<Lane<'_>> {
             flight: &own["flight"],
             ship: &own["ship"],
             queue: &own["queue"],
-            parked: list(&r["parked"][key]),
+            parked: listed(r, "parked", key),
+            later: listed(r, "later", key),
             done: done_of(r, key),
         }
     };

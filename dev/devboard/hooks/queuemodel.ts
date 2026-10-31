@@ -1,5 +1,5 @@
 // The runners' lists as the reader (reader/queue.ts) gives them, typed: each item, the flaky tests, the groom
-// and docs sweep, what waits for the maintainer. model.ts gives them on with the rest.
+// and what waits for the maintainer. model.ts gives them on with the rest.
 
 export type QueueItem = {
   n: number; title: string; size: string; kind: string; building: boolean
@@ -21,7 +21,4 @@ export type Flaky = { time: string; commit: string; test: string }
 // The groom (run-queue.sh groom): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
-// The daily docs sweep (run-queue.sh docsweep): when it looked, how many pages it queued a fix for
-export type DocsSweep = { when: string; queued: number }
-
-export type Queue = { next: QueueItem[]; count: number; flaky: Flaky[]; groom?: Groom | null; docs?: DocsSweep | null }
+export type Queue = { next: QueueItem[]; count: number; flaky: Flaky[]; groom?: Groom | null }

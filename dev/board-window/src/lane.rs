@@ -10,7 +10,7 @@ use crate::later::later;
 use crate::flight::flight;
 use crate::icons::Icon;
 use crate::lanehead::lane_head;
-use crate::parts::fact;
+use crate::parts::{fact, Fact};
 use crate::read::{count, goes_on, lanes, list, num, text, Lane};
 use crate::links::{file, named};
 use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
@@ -90,13 +90,13 @@ fn queued(x: &Value) -> Vec<String> {
     if x["building"].as_bool() == Some(true) {
         more.push(format!("Building for {}\u{a0}min so far.", count(x, "ran")));
     }
-    more.extend(text_line(x));
+    more.extend(text_line(text(x, "md")));
     more
 }
 
 /// A row's last line: where the item's text is, unless the read brings it as Markdown (`md`)
-pub fn text_line(x: &Value) -> Vec<String> {
-    if text(x, "md").is_empty() {
+pub fn text_line(md: &str) -> Vec<String> {
+    if md.is_empty() {
         vec![ITEM_TEXT.into()]
     } else {
         vec![]
@@ -223,9 +223,7 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
 /// A Done that could not be read: its reason in red where the rows would be, and no Mark all seen (honest state)
 fn unread_done(ui: &mut Ui, b: &mut Board, key: &str, why: &str) {
     let head = Head::new(key, "Done").facts(vec![fact("not read", "", Tone::Bad)]);
-    part(ui, b, false, head, |_, _| {}, |ui, _| {
-        ui.add(Label::new(RichText::new(why).color(RED)).wrap());
-    });
+    part(ui, b, false, head, |_, _| {}, |ui, _| unread_lines(ui, &[why.to_string()]));
 }
 
 const PARKED: [Col; 3] = [
@@ -234,32 +232,44 @@ const PARKED: [Col; 3] = [
     col("Waits for", Cell::Quiet),
 ];
 
+/// The item files a card could not read: each reason in red under its rows, and a "not read" fact in its head
+pub fn unread_lines(ui: &mut Ui, bad: &[String]) {
+    for why in bad {
+        ui.add(Label::new(RichText::new(why).color(RED)).wrap());
+    }
+}
+
+/// The facts of a Parked or Later head: its count, and the files not read when there are some
+pub fn count_facts(rows: usize, bad: usize, tone: Tone) -> Vec<Fact> {
+    let mut facts = vec![fact(rows, "", tone)];
+    if bad > 0 {
+        facts.push(fact(bad, "not read", Tone::Bad));
+    }
+    facts
+}
+
 fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
-    if l.parked.is_empty() {
+    let (all, bad) = (&l.parked.rows, &l.parked.bad);
+    if all.is_empty() && bad.is_empty() {
         return;
     }
     let key = format!("{} PARKED", l.title);
-    let rows = l
-        .parked
+    let rows = all
         .iter()
         .map(|x| Row {
-            cells: vec![
-                text(x, "day").into(),
-                text(x, "title").into(),
-                text(x, "why").into(),
-            ],
-            title: text(x, "title").into(),
+            cells: vec![x.day.clone(), x.title.clone(), x.why.clone()],
+            title: x.title.clone(),
             building: false,
             vip: false,
             pause: PauseMark::None,
             goes_on: String::new(),
             under: String::new(),
-            more: [vec![text(x, "why").into()], text_line(x)].concat(),
-            md: text(x, "md").into(),
+            more: [vec![x.why.clone()], text_line(&x.md)].concat(),
+            md: x.md.clone(),
             link: None,
         })
         .collect();
-    let head = Head::new(&key, "Parked").facts(vec![fact(l.parked.len(), "", Tone::Warn)]);
+    let head = Head::new(&key, "Parked").facts(count_facts(all.len(), bad.len(), Tone::Warn));
     part(
         ui,
         b,
@@ -275,7 +285,10 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 act: &|_, row| unpark_command(l, row),
                 first: 4,
             };
-            table(ui, b, t, rows);
+            if !all.is_empty() {
+                table(ui, b, t, rows);
+            }
+            unread_lines(ui, bad);
         },
     );
 }

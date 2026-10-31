@@ -86,7 +86,7 @@ pub fn pause_at(l: &Lane, read: &Value, items: &[&Value]) -> Option<usize> {
 
 /// Unpark: the item back in its queue; an app item by its file, the tools lane's by its title alone (parkio.ts)
 pub fn unpark_command(l: &Lane, row: &Row) -> Cmd {
-    let file = l.parked.iter().find(|x| text(x, "title") == row.title).map(|x| text(x, "file"));
+    let file = l.parked.rows.iter().find(|x| x.title == row.title).map(|x| x.file.as_str());
     match (l.key, file) {
         ("tools", _) => cmd(&["unpark", "tools", &row.title]),
         (_, Some(file)) if !file.is_empty() => cmd(&["unpark", folder(l.key), &row.title, file]),

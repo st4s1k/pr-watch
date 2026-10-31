@@ -16,6 +16,6 @@
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs, side-by-side or parity checks
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
-- [Devboard restart is theirs](devboard-restart-is-theirs.md) — never start or restart the devboard after a tools ship; they press Restart to update
+- [Devboard restart](devboard-restart-is-theirs.md) — after every tools push: kill the old window first, then board-window restart at its place
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch

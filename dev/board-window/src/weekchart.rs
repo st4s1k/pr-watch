@@ -6,11 +6,11 @@
 // where it runs out; while builds wait, a thin amber line from their dot to the green ring where they go on. The
 // pointer shows that hour's values; on a day the chart offers (the week's first to today's) it lights that day and
 // shows its use by who (the maintainer, 2026-10-29: "there's no hover on day to view usage split by who used what"),
-// and a click opens that day in the Day view. Across the chart runs a dashed line at that hour's Week used, in the
-// week's colour, and its value is written on the percent axis (the maintainer, 2026-10-30: "I want a horizontal
+// and a click opens that day in the Day view. Across the chart runs a dashed line at the pointer's height, in the
+// week's colour, and its value is written on the percent axis (the maintainer, 2026-10-31: "the line showing
+// percentage follows the horizontal axis not vertical") (the maintainer, 2026-10-30: "I want a horizontal
 // line, let it be week used color red/green depending, dashed, whole chart width length, showing the hovered
-// vertical percentage value in the week used color in the percentages axis"); past now it is the dotted week's value,
-// and where neither has one there is no line and no value.
+// vertical percentage value in the week used color in the percentages axis").
 use crate::area;
 use crate::parts::record;
 use crate::read::{list, num, point, points};
@@ -236,8 +236,9 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
             if let Some(at) = at {
                 if (0.0..=100.0).contains(&at.x) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
-                    // across the whole chart at what the week used by then, in the week's colour
-                    if let Some(y) = used_at(&used, &ahead, at.x) {
+                    // across the whole chart at the pointer's height, in the week's colour
+                    {
+                        let y = at.y.max(0.0);
                         held.set(Some(y));
                         p.hline(
                             HLine::new("", y)
@@ -301,23 +302,6 @@ fn percent(v: f64) -> String {
     format!("{v:.0} %")
 }
 
-/// What the week used at `x`: along its line so far, else along the dotted week from now; none where neither goes
-fn used_at(used: &[[f64; 2]], ahead: &[[f64; 2]], x: f64) -> Option<f64> {
-    let along = |path: &[[f64; 2]]| {
-        path.windows(2)
-            .find(|w| (w[0][0]..=w[1][0]).contains(&x))
-            .map(|w| {
-                let (a, b) = (w[0], w[1]);
-                if b[0] > a[0] {
-                    a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
-                } else {
-                    b[1]
-                }
-            })
-    };
-    along(used).or_else(|| along(ahead))
-}
-
 /// `words` on the percent axis at the screen height `y`, as a trading chart writes its cursor's price: in `colour`, on
 /// the surface a step up and with a hairline of its own, over the axis, where the numbers it would cover are left out
 fn on_axis(ui: &Ui, chart: Rect, y: f32, words: &str, colour: Color32) {
@@ -347,18 +331,4 @@ fn waits(p: &mut egui_plot::PlotUi<'_>, plan: &Value) {
             .filled(true)
             .color(BUILDS),
     );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::used_at;
-
-    #[test]
-    fn used_at_follows_the_week_then_the_dotted_week_then_nothing() {
-        let used = [[0.0, 0.0], [10.0, 20.0], [20.0, 30.0]];
-        let ahead = [[20.0, 30.0], [60.0, 50.0]];
-        assert_eq!(used_at(&used, &ahead, 5.0), Some(10.0), "on the line");
-        assert_eq!(used_at(&used, &ahead, 40.0), Some(40.0), "past now, on ahead");
-        assert_eq!(used_at(&used, &ahead, 80.0), None, "past ahead's end");
-    }
 }

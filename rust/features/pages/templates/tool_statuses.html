@@ -1,0 +1,10 @@
+{% if data.loaded %}
+<div id="jira-statuses" class="statuses">
+  {% if data.error %}<div class="err">{{ data.error }}</div>{% endif %}
+  {% if data.at %}<span class="meta">Statuses read from Jira, project {{ data.projects|join(", ") }}, at {{ data.at }}: {{ data.names|join(", ") }}.</span>
+  {% else %}<span class="meta">Statuses not read from Jira yet.</span>{% endif %}
+  <button type="button" class="linkbtn" hx-post="/settings/tickets/statuses/read?t={{ token }}" hx-target="#jira-statuses" hx-swap="outerHTML">Read again</button>
+</div>
+{% else %}
+<div id="jira-statuses" class="statuses" hx-get="/settings/tickets/statuses?t={{ token }}" hx-trigger="load" hx-swap="outerHTML"><span class="meta">Reading…</span></div>
+{% endif %}

@@ -2,7 +2,11 @@
 //! developing, packed in a release), the live reload of the open page and the page's small memory.
 mod claude;
 mod jiralogin;
+mod jirastatuses;
 mod look;
+mod presetedit;
+mod presetform;
+mod refsbox;
 mod routes;
 mod rules;
 mod rulesview;
@@ -12,6 +16,7 @@ mod setup;
 mod table;
 mod templates;
 mod tools;
+mod usagenumbers;
 mod values;
 mod view;
 mod yours;

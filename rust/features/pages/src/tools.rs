@@ -5,13 +5,13 @@ use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
-use prw_settings::{apply, presetapply, presets};
+use prw_settings::{apply, presetapply};
 use serde_json::{json, Map, Value};
 
 use crate::look::Pages;
 use crate::sections::{self, Section};
 use crate::settings::{blocking, failed, one, own, patched, read, render, Page, Sent};
-use crate::{claude, jiralogin, yours};
+use crate::{claude, jiralogin, jirastatuses, presetedit, refsbox, usagenumbers, yours};
 
 const SCRIPT: &str = include_str!("../static/settings.js");
 
@@ -24,22 +24,20 @@ pub fn routes() -> Router<Pages> {
         .merge(jiralogin::routes())
         .merge(claude::routes())
         .merge(yours::routes())
+        .merge(presetedit::routes())
+        .merge(refsbox::routes())
+        .merge(jirastatuses::routes())
+        .merge(usagenumbers::routes())
 }
 
 /// What the tools of a section list: the presets, the skills and the one picked.
 pub fn data(pages: &Pages, section: &Section) -> Value {
     match section.key {
         "repos" => {
-            let listed = presets::answer(&pages.state_dir, &pages.setup.presets);
-            let titles: Vec<Value> = listed["presets"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|p| json!({"title": p["title"], "repos": p["repos"].as_array().map_or(0, Vec::len)}))
-                .collect();
-            json!({"presets": titles})
+            json!({"presets": presetedit::listed(pages), "refs": refsbox::data(&pages.state_dir, "")})
         }
-        "tickets" => json!({"mine": mine(pages, "")}),
+        "usage" => json!({"usage_numbers": {"loaded": false}}),
+        "tickets" => json!({"mine": mine(pages, ""), "statuses": {"loaded": false}}),
         "jira" => jiralogin::data(),
         "claude" => claude::data(pages),
         _ => json!({}),

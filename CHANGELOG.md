@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The old Settings dialog's last controls, in prw's Settings
+
+- **Added** Nothing changes for you yet. The new app `prw` now has four controls of the old Settings dialog that its Settings page lacked. They are Team presets, Reference repos, Usage numbers and Jira statuses.
+- **Added** Team presets has New preset, New from your config, Edit, Duplicate, Delete (Hide for a built-in one) and Restore built-ins. A wrong field says why under it. A change made in another tab is told before it is lost.
+- **Added** Reference repos show when each one was fetched and which commit is read. Fetch now fetches them.
+- **Added** Usage shows what PR Watch used. With the read on, it also shows your plan's numbers and a row per kind of session.
+- **Added** Jira moves list the project's statuses and when they were read. Read again asks Jira now.
+- **Changed** Nothing changes for you, only tests. Seven controls each have a test of their own now. They are Wait for someone, a story's Jira comments and Stop. They are also End chat session, taking a link off a new ticket, the rules' check and the Logs folder.
+
 ## v1.271.0 · 2026-10-31
 
 ### What it did and the run picker, in prw

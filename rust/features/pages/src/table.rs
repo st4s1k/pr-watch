@@ -154,11 +154,11 @@ const THEMES: Choices = &[
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
 
 macro_rules! jira_moves {
-    ($($when:literal $label:literal),*) => {
+    ($($when:literal $label:literal),*; $extra:expr) => {
         &[$(
             part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Text),
             part(concat!($label, " · how"), concat!("tickets.jira_moves.", $when, ".how"), Kind::Pick(HOW)),
-        )*]
+        )* $extra]
     };
 }
 
@@ -258,7 +258,18 @@ pub static SETTINGS: &[Setting] = &[
         ],
     },
     // Usage
-    switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else."),
+    Setting {
+        name: "Read my plan's usage",
+        section: "usage",
+        advanced: false,
+        group: "",
+        jira: false,
+        help: "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else.",
+        parts: &[
+            part("", "tools.usage_numbers", Kind::Tool("usage_numbers")),
+            part("", "usage.read", Kind::Switch),
+        ],
+    },
     Setting {
         name: "PR Watch may use",
         section: "usage",
@@ -305,7 +316,7 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: true,
         help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you.",
-        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"),
+        parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"; part("", "tools.statuses", Kind::Tool("statuses"))),
     },
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
@@ -317,7 +328,18 @@ pub static SETTINGS: &[Setting] = &[
     one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
     one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover a cell to see the rule that decided it."),
     one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name and its logins, one group per line: team: alice, bob."),
-    one!("Reference repos", "repos", true, "reference_repos", Kind::Lines(Lines::Plain), "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed."),
+    Setting {
+        name: "Reference repos",
+        section: "repos",
+        advanced: true,
+        group: "",
+        jira: false,
+        help: "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main; your files are never changed.",
+        parts: &[
+            part("", "reference_repos", Kind::Lines(Lines::Plain)),
+            part("", "tools.refs", Kind::Tool("refs")),
+        ],
+    },
     // Jira
     one!("Site", "jira", false, "jira_site", Kind::Text, "For the review skills, e.g. https://acme.atlassian.net."),
     one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),

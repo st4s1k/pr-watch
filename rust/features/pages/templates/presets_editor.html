@@ -1,0 +1,19 @@
+<div id="preset-editor" class="pedit">
+  <div class="agroup">{{ e.heading }}</div>
+  <input type="hidden" name="p_was" value="{{ e.was }}">
+  <input type="hidden" name="p_base" value="{{ e.base }}">
+  <input type="hidden" name="p_carry" value="{{ e.carry }}">
+  {% for f in e.fields %}
+  <div class="pfield"><label for="{{ f.name }}">{{ f.label }}</label><input type="text" name="{{ f.name }}" id="{{ f.name }}" value="{{ f.value }}" autocomplete="off">
+    {% if f.help %}<span class="meta">{{ f.help }}</span>{% endif %}
+    {% if f.error %}<div class="err">{{ f.error }}</div>{% endif %}</div>
+  {% endfor %}
+  <div class="pfield"><label for="p_repos">Repos</label><textarea name="p_repos" id="p_repos" rows="4" spellcheck="false" placeholder="acme/api | api | | off | why it is the team's">{{ e.repos }}</textarea>
+    <span class="meta">One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.</span>
+    {% if e.repos_error %}<div class="err">{{ e.repos_error }}</div>{% endif %}
+    {% for why in e.row_errors %}<div class="err">{{ why }}</div>{% endfor %}</div>
+  <div class="pact">
+    <button type="button" class="primary" hx-post="/settings/repos/presets/save?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Save</button>
+    <button type="button" class="linkbtn" hx-get="/settings/repos/presets?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Cancel</button>
+  </div>
+</div>

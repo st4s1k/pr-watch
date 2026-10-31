@@ -45,9 +45,8 @@ impl Server {
         }
     }
 
-    pub fn stop(mut self) {
-        self.child.kill().expect("kill");
-        self.child.wait().expect("wait");
+    pub fn stop(self) {
+        drop(self);
     }
 
     pub fn get(&self, path: &str) -> Reply {
@@ -71,6 +70,14 @@ impl Server {
             headers,
             body,
         )
+    }
+}
+
+/// The server ends with its test: on a pass, a failed assert and a panic.
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 

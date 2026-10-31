@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed test servers left running after the tests
+
+- **Fixed** Nothing changes for you, only the tests. The tests' `prw serve` now ends with its test, also after a failed test or a panic, so none is left running.
+
 ### Settings' tools in prw: Rules, Effective settings, Team presets and Uninstall
 
 - **Added** Nothing changes for you yet: the old Settings stays until the switch. `prw serve` now draws Rules,

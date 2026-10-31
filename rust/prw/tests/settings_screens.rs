@@ -24,6 +24,7 @@ const PRESETS: &str = "/settings/repos/presets";
 
 fn git(folder: &Path, args: &[&str]) {
     let run = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.test"])
         .args(args)
         .current_dir(folder)
         .output()

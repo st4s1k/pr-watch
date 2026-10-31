@@ -11,17 +11,24 @@ const REST = 5 * 3600                               // seconds of rest when the 
 // A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\'s state, then go on.'
 
-// agy's model id: "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku, default) Sonnet 5.5, with the
-// effort in the id: low, medium or high (agy has no id above high)
-export function agyModel(s: Settings) {
+// Antigravity's two quota pools (the maintainer, 2026-10-31: "Grooms and docs on Gemini Flash"): the grooms and the docs
+// sweep use the Gemini pool, everything else the Claude one; each has its own refusal wait
+export type Pool = 'claude' | 'gemini'
+export const poolOf = (label: string): Pool => label === 'groom' || label === 'docsweep' ? 'gemini' : 'claude'
+export const FLASH = 'gemini-3.8-flash'
+
+// agy's model id: Gemini Flash for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet,
+// haiku, default) Sonnet 5.5; the effort in the id: low, medium or high (agy has no id above high)
+export function agyModel(s: Settings, pool: Pool = 'claude') {
   const effort = ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
+  if (pool === 'gemini') return `${FLASH}-${effort}`
   return `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5-${effort}`
 }
 
 // agy's arguments: the prompt, the conversation to go on in, no approvals, no slash commands, the stream, the model
-export const agyArgs = (prompt: string, conversation: string, s: Settings) => ['-p', prompt,
+export const agyArgs = (prompt: string, conversation: string, s: Settings, pool: Pool = 'claude') => ['-p', prompt,
   ...(conversation ? ['--conversation', conversation] : []), '--dangerously-skip-permissions', '--disable-slash-commands',
-  '--output-format', 'stream-json', '--model', agyModel(s)]
+  '--output-format', 'stream-json', '--model', agyModel(s, pool)]
 
 // agy gave up: an "AGY_ERROR:" line (a model or API failure, the quota the usual one) or a sign-in line, in the last 5
 // lines of its stderr; '' when it did not

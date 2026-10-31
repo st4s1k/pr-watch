@@ -5,53 +5,56 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const file = (stateDir, name) => join(stateDir, name)
-const secondsOf = (stateDir) => Number(readFileSync(file(stateDir, 'antigravity-until'), 'utf8').trim()) || 0
+// <name>'s file in state/; the Gemini pool's has "gemini-" before its last word (antigravity-gemini-until)
+const file = (stateDir, name, pool = 'claude') => join(stateDir, pool === 'gemini' ? name.replace('antigravity-', 'antigravity-gemini-') : name)
+const secondsOf = (stateDir, pool) => Number(readFileSync(file(stateDir, 'antigravity-until', pool), 'utf8').trim()) || 0
 
 // The switch on (the flag, and no wait: a press means try now) or off (no flag)
 export function setAntigravity(stateDir, on) {
   if (on) {
     writeFileSync(file(stateDir, 'antigravity.on'), 'x')
-    rmSync(file(stateDir, 'antigravity-until'), { force: true })
-    noMiss(stateDir)
+    for (const pool of ['claude', 'gemini']) {
+      rmSync(file(stateDir, 'antigravity-until', pool), { force: true })
+      noMiss(stateDir, pool)
+    }
   } else rmSync(file(stateDir, 'antigravity.on'), { force: true })
 }
 
-// The switch is on and no wait runs at <now> (a Date)
-export function agyReady(stateDir, now) {
+// The switch is on and no wait of <pool> runs at <now> (a Date)
+export function agyReady(stateDir, now, pool = 'claude') {
   if (!existsSync(file(stateDir, 'antigravity.on'))) return false
   try {
-    return secondsOf(stateDir) * 1000 <= now.getTime()
+    return secondsOf(stateDir, pool) * 1000 <= now.getTime()
   } catch {
     return true                                     // no wait file
   }
 }
 
-// Antigravity rests until <until> (seconds since 1970), the later of that and a wait already there; true when no wait
+// <pool> rests until <until> (seconds since 1970), the later of that and a wait already there; true when no wait
 // was ahead before (the one that says it)
-export function rest(stateDir, until, now = new Date()) {
+export function rest(stateDir, until, now = new Date(), pool = 'claude') {
   let before = 0
   try {
-    before = secondsOf(stateDir)
+    before = secondsOf(stateDir, pool)
   } catch {
     before = 0
   }
-  writeFileSync(file(stateDir, 'antigravity-until'), `${Math.round(Math.max(before, until))}\n`)
-  noMiss(stateDir)
+  writeFileSync(file(stateDir, 'antigravity-until', pool), `${Math.round(Math.max(before, until))}\n`)
+  noMiss(stateDir, pool)
   return before * 1000 <= now.getTime()
 }
 
 // One more session in a row that ended with no result and no refusal: the count so far
-export function missed(stateDir) {
+export function missed(stateDir, pool = 'claude') {
   let count = 0
   try {
-    count = Number(readFileSync(file(stateDir, 'antigravity-misses'), 'utf8').trim()) || 0
+    count = Number(readFileSync(file(stateDir, 'antigravity-misses', pool), 'utf8').trim()) || 0
   } catch {
     count = 0
   }
-  writeFileSync(file(stateDir, 'antigravity-misses'), `${count + 1}\n`)
+  writeFileSync(file(stateDir, 'antigravity-misses', pool), `${count + 1}\n`)
   return count + 1
 }
 
 // A session on Antigravity answered: the run of misses ends
-export const noMiss = (stateDir) => rmSync(file(stateDir, 'antigravity-misses'), { force: true })
+export const noMiss = (stateDir, pool = 'claude') => rmSync(file(stateDir, 'antigravity-misses', pool), { force: true })

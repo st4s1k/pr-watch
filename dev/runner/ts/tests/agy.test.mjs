@@ -56,3 +56,15 @@ test('the words of a session that stopped partway, the tokens of its line', () =
   assert.equal(tokensLine(8562), 'Antigravity 8.6k tokens')
   assert.equal(tokensLine(950), 'Antigravity 950 tokens')
 })
+
+test('the Gemini pool rests apart from the Claude one', async (it) => {
+  const { writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { agyReady, rest } = await import('../antigravity.mjs')
+  const { tempDir } = await import('./tempdir.mjs')
+  const dir = tempDir(it, 'agy')
+  writeFileSync(join(dir, 'antigravity.on'), 'x')
+  const now = new Date()
+  rest(dir, Math.round(now.getTime() / 1000) + 3600, now, 'gemini')
+  assert.deepEqual([agyReady(dir, now, 'gemini'), agyReady(dir, now, 'claude')], [false, true])
+})

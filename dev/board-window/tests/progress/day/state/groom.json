@@ -1,0 +1,1 @@
+{"at":"2026-10-31T06:00:00","dropped":[],"asks":[{"list":"bugs","title":"stage line draws its circles over the line","why":"Fixed in 37281a8"},{"list":"bugs","title":"test_send_to_my_session … fails on v1.97.0","why":"it has passed every run since v1.98.0"}]}

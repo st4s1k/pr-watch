@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Usage follows your plan: a plan with no 5-hour limit reads and shows right
+
+- **Fixed** On a plan with no 5-hour limit, such as Ultra, Settings › Usage now reads your plan. It failed before with "the answer changed" whenever Anthropic's answer had no `five_hour`.
+- **Added** The tab's first plan line starts with your plan's name, read from Claude Code's login, for example "Max · Your whole week: 37 % used". Without a name it reads as before.
+- **Changed** A plan without a 5-hour limit shows no 5-hour line, and no 5-hour limit holds a pass of PR Watch's.
+
 ## v1.275.2 · 2026-11-01
 
 ### Updates download from your GitHub host

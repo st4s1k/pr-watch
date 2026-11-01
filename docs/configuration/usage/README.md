@@ -9,8 +9,9 @@ Open it with ⚙, or the link `#settings/usage`.
 ### What the tab shows
 
 With the read on, the tab shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". Under it
-come your plan's numbers as `/usage` shows them: the week's %, when it resets, the 5-hour window's % and when they were
-read. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never
+come your plan's numbers as `/usage` shows them, led by the plan's name (read from Claude Code's login): the week's %,
+when it resets, the 5-hour window's % and when they were read. A plan with no 5-hour limit, such as Ultra, has no window
+in its answer: the tab shows no window, and no 5-hour limit holds anything. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never
 held. "Model per review" opens the model and effort per kind, to spend less.
 
 A share is PR Watch's use on this Mac since the plan last reset, over what one % of your plan costs here. PR Watch
@@ -37,7 +38,8 @@ A grid of four lists, a 5-hour window and a week each, greyed until the read is 
 share: No limit, 5, 10, 20, 30 or 50 % of the window or of the week. The week's share is spread over the week with one
 day's head start, so on Monday it is a little, and it reaches the whole share before the reset. The window's is a plain
 cap. "Stop PR Watch when I'm at" counts everything: your sessions, the web and the phone. Off, 70, 80 or 90 %. Turning the
-read on with no limit set picks a week share of 20 % and both stops at 90 %.
+read on with no limit set picks a week share of 20 % and both stops at 90 %. On a plan with no 5-hour limit the window
+lists do nothing.
 
 A pass of PR Watch's own starts only if it fits under each limit: its use so far, plus what the passes that run now still
 cost, plus one average pass of its kind (the last 7 days). The stops hold in the week's last 12 hours; the shares do not.

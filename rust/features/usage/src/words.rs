@@ -63,19 +63,34 @@ pub fn at(secs: i64, now: i64) -> String {
     }
 }
 
-/// "Your whole week: 37 % used · resets Mon 07:59 · 5 h window 52 % · read 01:20"; a reading made of the last one says so.
+/// "Max · Your whole week: 37 % used · resets Mon 07:59 · 5 h window 52 % · read 01:20": the plan's name when the login
+/// names one, the 5-hour window only on a plan that has it; a reading made of the last one says so.
 pub fn head(reading: &Reading, now: i64) -> String {
     let came = if reading.estimated {
         format!("estimated from the read at {}", at(reading.at, now))
     } else {
         format!("read {}", at(reading.at, now))
     };
+    let name = reading.kind.as_deref().map(plan_name);
+    let window = reading
+        .window
+        .map(|window| format!(" · 5 h window {} %", percent(window)));
     format!(
-        "Your whole week: {} % used · resets {} · 5 h window {} % · {came}",
+        "{}Your whole week: {} % used · resets {}{} · {came}",
+        name.map_or_else(String::new, |name| format!("{name} · ")),
         percent(reading.week),
         at(reading.week_reset, now),
-        percent(reading.window)
+        window.unwrap_or_default()
     )
+}
+
+/// The plan type as the screen says it: "max" is "Max".
+fn plan_name(kind: &str) -> String {
+    let mut letters = kind.chars();
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
 }
 
 /// "PR Watch: about 6 % of your week on this Mac, 2 % of the window"; the parts it can tell (None: unknown yet).

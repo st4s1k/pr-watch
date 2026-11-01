@@ -88,8 +88,10 @@ pub fn period_start(reading: &Reading, span: Span) -> Option<i64> {
 /// Learns the units a % costs from `reading`, for each period at 10 % or more.
 pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
     for span in Span::ALL {
-        let Some(start) = period_start(reading, span).filter(|_| reading.used(span) >= LEAST)
-        else {
+        let (Some(start), Some(used)) = (
+            period_start(reading, span),
+            reading.used(span).filter(|used| *used >= LEAST),
+        ) else {
             continue;
         };
         let logs: Vec<PathBuf> = units::all_logs()
@@ -98,7 +100,7 @@ pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
             .collect();
         let here = units::since(&logs, start);
         if here > 0.0 {
-            let per_point = here / reading.used(span);
+            let per_point = here / used;
             keep::note_put(conn, KIND, span.name(), &per_point.to_string())?;
         }
     }

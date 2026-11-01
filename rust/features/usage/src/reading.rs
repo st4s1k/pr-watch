@@ -27,22 +27,25 @@ const MESSAGE: &str = "Can't read your Claude plan's usage";
 pub struct Reading {
     pub week: f64,
     pub week_reset: i64,
-    pub window: f64,
+    /// None on a plan with no 5-hour limit.
+    pub window: Option<f64>,
     pub window_reset: Option<i64>,
+    /// The plan type Claude Code's login names ("max"), when it names one.
+    pub kind: Option<String>,
     pub at: i64,
     pub estimated: bool,
 }
 
 impl Reading {
-    /// % used of a period.
-    pub fn used(&self, span: Span) -> f64 {
+    /// % used of a period; None for a period the plan does not have.
+    pub fn used(&self, span: Span) -> Option<f64> {
         match span {
-            Span::Week => self.week,
+            Span::Week => Some(self.week),
             Span::Window => self.window,
         }
     }
 
-    /// When the period resets; None for an idle window.
+    /// When the period resets; None for an idle window, or no window.
     pub fn reset(&self, span: Span) -> Option<i64> {
         match span {
             Span::Week => Some(self.week_reset),
@@ -85,6 +88,7 @@ fn of_plan(plan: &Plan, at: i64) -> Option<Reading> {
             Some(text) => Some(moment(text)?),
             None => None,
         },
+        kind: plan.kind.clone(),
         at,
         estimated: false,
     })
@@ -96,8 +100,9 @@ fn kept(conn: &Connection) -> Result<Option<Reading>, Failure> {
         Some(Reading {
             week: found["week"].as_f64()?,
             week_reset: found["week_reset"].as_i64()?,
-            window: found["window"].as_f64()?,
+            window: found["window"].as_f64(),
             window_reset: found["window_reset"].as_i64(),
+            kind: found["kind"].as_str().map(String::from),
             at: found["at"].as_i64()?,
             estimated: false,
         })
@@ -110,7 +115,7 @@ fn put_kept(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
         KIND,
         "last",
         &json!({"week": reading.week, "week_reset": reading.week_reset, "window": reading.window,
-            "window_reset": reading.window_reset, "at": reading.at}),
+            "window_reset": reading.window_reset, "kind": reading.kind, "at": reading.at}),
     )
 }
 
@@ -210,9 +215,12 @@ pub fn estimate(
         ..last.clone()
     };
     for (span, per_point) in Span::ALL.into_iter().zip(per_point) {
+        let Some(used) = last.used(span) else {
+            continue;
+        };
         let reset = last.reset(span);
         let gone = reset.filter(|reset| *reset <= now);
-        let (base, since) = gone.map_or((last.used(span), last.at), |reset| (0.0, reset));
+        let (base, since) = gone.map_or((used, last.at), |reset| (0.0, reset));
         if let Some(reset) = gone {
             match span {
                 Span::Week => found.week_reset = reset + span.length(),
@@ -224,7 +232,7 @@ pub fn estimate(
         });
         match span {
             Span::Week => found.week = grown,
-            Span::Window => found.window = grown,
+            Span::Window => found.window = Some(grown),
         }
     }
     found
@@ -238,8 +246,9 @@ mod tests {
         Reading {
             week: 30.0,
             week_reset: 1_000_000,
-            window: 10.0,
+            window: Some(10.0),
             window_reset: Some(100_000),
+            kind: None,
             at: 90_000,
             estimated: false,
         }
@@ -252,9 +261,9 @@ mod tests {
             500.0
         });
         assert!(found.estimated);
-        assert_eq!((found.week, found.window), (35.0, 15.0));
+        assert_eq!((found.week, found.window), (35.0, Some(15.0)));
         let capped = estimate(&last(), 95_000, [Some(1.0), None], |_| 1000.0);
-        assert_eq!((capped.week, capped.window), (100.0, 10.0));
+        assert_eq!((capped.week, capped.window), (100.0, Some(10.0)));
     }
 
     #[test]
@@ -266,7 +275,7 @@ mod tests {
                 9_999.0
             }
         });
-        assert_eq!((found.window, found.window_reset), (2.0, None));
+        assert_eq!((found.window, found.window_reset), (Some(2.0), None));
         assert_eq!(found.week, 100.0);
         let week_over = estimate(&last(), 1_000_500, [Some(100.0), None], |since| {
             assert_eq!(since, 1_000_000);
@@ -274,5 +283,20 @@ mod tests {
         });
         assert_eq!(week_over.week, 3.0);
         assert_eq!(week_over.week_reset, 1_000_000 + 7 * 86_400);
+    }
+
+    #[test]
+    fn a_plan_with_no_window_grows_only_its_week() {
+        let ultra = Reading {
+            window: None,
+            window_reset: None,
+            kind: Some("ultra".into()),
+            ..last()
+        };
+        let found = estimate(&ultra, 95_000, [Some(100.0), Some(100.0)], |_| 500.0);
+        assert_eq!(
+            (found.week, found.window, found.window_reset),
+            (35.0, None, None)
+        );
     }
 }

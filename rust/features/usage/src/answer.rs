@@ -74,7 +74,7 @@ fn head(
             limits::budget_at(week, start, found.week_reset, now),
         ));
     }
-    if let (Some(window), Some(per_point)) = (limits.window, per_point[1]) {
+    if let (Some(window), Some(per_point), Some(_)) = (limits.window, per_point[1], found.window) {
         let use_ = share::period_start(found, Span::Window)
             .map_or(0.0, |start| passes.total(start) / per_point);
         parts.push(words::window_part(use_, window));

@@ -96,12 +96,12 @@ fn periods(
     let (owed, one) = (owed_units(passes, &rows), average(&rows, kind));
     let mut made = [None, None];
     for (slot, span) in made.iter_mut().zip(Span::ALL) {
-        let Some(per_point) = share::learned(conn, span)? else {
+        let (Some(plan), Some(per_point)) = (found.used(span), share::learned(conn, span)?) else {
             continue;
         };
         let start = share::period_start(&found, span);
         *slot = Some(Period {
-            plan: found.used(span),
+            plan,
             use_: start.map_or(0.0, |start| passes.total(start) / per_point),
             running: owed / per_point,
             one: one / per_point,

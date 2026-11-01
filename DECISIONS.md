@@ -6149,6 +6149,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   wish those dropdowns didn't look like buttons", "'By size' unclear ... configurability", "the first column values
   need to stand out", "how about a header and a table under it?", quiz "a: sizes across" (tools item
   settings-flat-dropdowns).
+- **By size has a Plan row and a Build row (2026-11-01).** The devboard's By size table keeps S, M, L and XL across,
+  centred, with two rows: Plan (medium, high, xhigh, max) and Build (medium, medium, high, xhigh). A runner on By size
+  plans at the Plan row's effort for the item's size and builds at the Build row's; an old one-row setting is the Plan
+  row. Why: the maintainer, "two rows in by size table, one for plan another for build", "a well planned plan on max
+  [doesn't need] a sonnet 5.5 on max as well", "also center the SML XL labels", "my yes" (tools item
+  by-size-plan-and-build-rows).
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:

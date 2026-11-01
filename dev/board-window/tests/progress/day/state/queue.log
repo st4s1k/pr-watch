@@ -1,0 +1,34 @@
+2026-10-30 21:40 start: The log lists every tab newest on top
+2026-10-30 21:51   build session: READY {sha:v1.105.8} The log lists every tab newest on top · 0.8 M
+2026-10-30 21:52   {sha:v1.105.8} parses
+2026-10-30 21:53   pushed {sha:v1.105.8} to main
+2026-10-30 21:58   released v1.105.8
+2026-10-31 02:00 tests v1.105.8: the full suite, the night's run, beside the builds
+2026-10-31 02:14   suite 0a1b2c3: ALL CHECKS PASSED (Ran 412 tests in 800.0s) · 14 min
+2026-10-31 02:14 tests v1.105.8: passed
+2026-10-31 03:50 [bugs] start: test_changed … fails on v1.92.0
+2026-10-31 04:05 [bugs] stopping: a rebase failed on "test_changed … fails on v1.92.0"
+2026-10-31 08:40 start: Settings keeps its Uninstall at the foot
+2026-10-31 08:51   build session: READY {sha:v1.105.9} Settings keeps its Uninstall at the foot · 0.9 M
+2026-10-31 08:52   {sha:v1.105.9} parses
+2026-10-31 08:54   pushed {sha:v1.105.9} to main
+2026-10-31 09:10   released v1.105.9
+2026-10-31 12:10 start: Events, Activity and Errors become one sheet
+2026-10-31 12:23   build session: READY {sha:v1.106.0} Events, Activity and Errors become one sheet · 1.1 M
+2026-10-31 12:24   {sha:v1.106.0} parses
+2026-10-31 12:26   pushed {sha:v1.106.0} to main
+2026-10-31 12:35   released v1.106.0
+2026-10-31 15:00 start: A fix of Check and Undo
+2026-10-31 15:12   build session: READY {sha:v1.106.1} A fix of Check and Undo · 0.7 M
+2026-10-31 15:13   {sha:v1.106.1} parses
+2026-10-31 15:15   pushed {sha:v1.106.1} to main
+2026-10-31 15:33   released v1.106.1
+2026-10-31 15:35 start: A running review shows its steps in the ring
+2026-10-31 15:40 [tools] started: the tools runner
+2026-10-31 15:41 [tools] start: The groom runs once a day
+2026-10-31 15:47   build session: READY {sha:v1.106.2} A running review shows its steps in the ring · 0.9 M
+2026-10-31 15:48   {sha:v1.106.2} parses
+2026-10-31 15:49   pushed {sha:v1.106.2} to main
+2026-10-31 15:53   released v1.106.2
+2026-10-31 15:54 start: Logs: every tab newest on top
+2026-10-31 16:05 tests v1.106.2: the full suite, the night's run, beside the builds

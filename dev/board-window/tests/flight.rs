@@ -241,3 +241,20 @@ fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
     let with = flight::Inputs { tools: w.t.path(), test_dir: &w.test, runners: &runners, apart: &[], log: &[], table: &[], panes: &[], sessions: &w.sessions, held: &w.held, built: &[], usual: &[], watchdog: &w.watchdog };
     assert!(flight::read(&mut Default::default(), &with, w.now).is_empty(), "its card already says why");
 }
+
+#[test]
+fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_lane_builds() {
+    let mut w = Lanes::new("next", &format!("{LOOPS}  350     1    10:00 /bin/bash /x/run-queue.sh loop\n  351   350  0:20 claude -p go\n"));
+    commit_files(&w.t, "First", &[("a.txt", "x"), ("CHANGELOG.md", CHANGELOG)]);
+    tag_head(&w.t, "v1.2.3");
+    let sha = commit_files(&w.t, "Fix a test. More", &[("b.txt", "y")]);
+    w.panes.push(("pr-watch-testfix".into(), "350".into()));
+    w.sessions.runner = vec![session("testfix", "build", "351", 1, "")];
+    let s7 = &sha[..7];
+    let pushed = [format!("10:20 [testfix]   {s7} parses"), format!("10:21 [testfix]   pushed {sha} to main")];
+    let waiting: Vec<&str> = pushed.iter().map(String::as_str).collect();
+    assert_eq!(item_of(&w.flights(&waiting), "testfix").item, "Fix a test", "nothing newer started: the pushed one");
+    let next = [waiting[0], waiting[1], "10:29 [testfix] start: Next test."];
+    let f = item_of(&w.flights(&next), "testfix");
+    assert_eq!((f.item.as_str(), f.commit.as_str()), ("Next test", ""), "the next item is in flight");
+}

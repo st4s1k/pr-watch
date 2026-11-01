@@ -1,0 +1,14 @@
+2026-10-31 07:00 start: Settings keeps its Uninstall at the foot
+2026-10-31 07:11   build session: READY {sha:v1.105.9} Settings keeps its Uninstall at the foot · 0.9 M
+2026-10-31 07:12   {sha:v1.105.9} parses
+2026-10-31 07:14   pushed {sha:v1.105.9} to main
+2026-10-31 07:30   released v1.105.9
+2026-10-31 09:00 start: The Status popup lists what is stuck
+2026-10-31 09:15   inbox not applied: 2026-10-31-bad.item has no bold title
+2026-10-31 09:15 [bugs]   not queued: a bug that is already queued
+2026-10-31 10:00 [bugs] start: Fix the stage line's circles
+2026-10-31 10:40   parked "The Status popup lists what is stuck": the build broke on the popup
+2026-10-31 10:45   flaky: test_card_order passed on the second run
+2026-10-31 10:50     FAIL tests.test_changed.TestA.test_moves: expected 3, got 4
+2026-10-31 10:50     ERROR tests.test_card.TestB.test_draws: boom
+2026-10-31 11:10 watchdog: the bug runner has not moved for 40 min, restarted it

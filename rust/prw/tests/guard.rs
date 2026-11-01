@@ -331,3 +331,27 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
     assert_eq!(ls.code, 0);
     assert!(started.elapsed() < Duration::from_secs(2));
 }
+
+#[test]
+fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
+    let (s, folder) = world();
+    let tickets = s.home().join("t");
+    fs::create_dir_all(tickets.join("X")).expect("a ticket folder");
+    let limits =
+        |kind: &str| json!({"kind": kind, "folders": [folder], "tickets_dir": "~/t"}).to_string();
+    let write = |kind: &str, path: &Path| {
+        // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may write in
+        let call = json!({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits(kind)],
+        )
+    };
+    assert_eq!(write("review", &tickets.join("X/WORK.md")).code, 0);
+    assert!(refused(&write(
+        "review",
+        &s.home().join("t-beside/WORK.md")
+    )));
+    assert!(refused(&write("fix", &tickets.join("X/WORK.md"))));
+}

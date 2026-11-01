@@ -167,7 +167,7 @@ fn run(
     }
     command.extend([
         "--settings".into(),
-        settings_json(&prw, options, job, id).to_string(),
+        settings_json(&prw, state_dir, options, job, id).to_string(),
     ]);
     // the conversation already has its first prompt: a resumed session hears only what the job brings
     let prompt = if resume { job.input } else { &options.prompt };
@@ -219,11 +219,12 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 /// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
 /// (`prw event`), what the kind's table allows, the attribution off
 /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
-fn settings_json(prw: &Path, options: &Options, job: &Job, id: &str) -> Value {
+fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id: &str) -> Value {
     let limits = json!({
         "kind": options.words.spec().name,
         "folders": [options.folder],
         "jira_keys": [job.ticket],
+        "tickets_dir": settings::setting(state_dir, "tickets_dir"),
         "prw": prw,
     });
     let guard = format!(

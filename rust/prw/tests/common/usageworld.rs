@@ -81,6 +81,11 @@ pub fn api(server: &Server, path: &str) -> Value {
 
 /// `prw serve` at `now`, reading the plan from `address`.
 pub fn usage_server(w: &World, now: &str, address: &str) -> Server {
+    usage_server_of(w, now, address, None)
+}
+
+/// The same, with the plan type Claude Code's login names (`PRW_PLAN_TYPE`, the stand-in for its `subscriptionType`).
+pub fn usage_server_of(w: &World, now: &str, address: &str, plan_type: Option<&str>) -> Server {
     let notify = w.log("notified");
     let (args, log) = (w.log("yours-args"), w.log("yours"));
     let mut env = tag_env(&args, &log).to_vec();
@@ -91,5 +96,8 @@ pub fn usage_server(w: &World, now: &str, address: &str) -> Server {
         ("PRW_ZONE_OFFSET_MINUTES", "0"),
         ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
     ]);
+    if let Some(plan_type) = plan_type {
+        env.push(("PRW_PLAN_TYPE", plan_type));
+    }
     Server::start(&w.s, &env)
 }

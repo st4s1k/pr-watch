@@ -3,7 +3,7 @@
 //! Linux; Claude Code's `.credentials.json` where it keeps the login in a file) and the address Claude Code itself
 //! calls is asked over HTTPS. The address is not published: a changed answer is a failed read, never a crash. The token
 //! stays in a local of `read`: never written, never refreshed. `PRW_PLAN_ADDRESS` (with `PRW_PLAN_TOKEN`) is the
-//! stand-in for tests; with it the secret store is never touched.
+//! stand-in for tests (`PRW_PLAN_TYPE` for the plan type); with it the secret store is never touched.
 use std::time::Duration;
 
 use reqwest::blocking::Client;
@@ -14,22 +14,35 @@ use crate::home;
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
 const TIMEOUT: Duration = Duration::from_secs(15);
+/// The test stand-in for the login's `subscriptionType`.
+const TYPE_STAND_IN: &str = "PRW_PLAN_TYPE";
 
-/// The plan's two periods: % used, and the reset of each (a window with none is not running).
+/// The plan's periods: % used, and the reset of each (a window with none is not running). A plan with no 5-hour limit
+/// (Ultra) has no `window`. `kind` is the plan type Claude Code's login names ("max"), when it names one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Plan {
     pub week: f64,
     pub week_reset: String,
-    pub window: f64,
+    pub window: Option<f64>,
     pub window_reset: Option<String>,
+    pub kind: Option<String>,
 }
 
 /// The plan now; the error says why not in a few words ("not logged in to Claude Code", "HTTP 401", "the answer
 /// changed", "no network").
 pub fn read() -> Result<Plan, String> {
-    let (address, token) = match std::env::var("PRW_PLAN_ADDRESS") {
-        Ok(address) => (address, std::env::var("PRW_PLAN_TOKEN").unwrap_or_default()),
-        Err(_) => (ADDRESS.to_string(), token()?),
+    let (address, token, kind) = match std::env::var("PRW_PLAN_ADDRESS") {
+        Ok(address) => (
+            address,
+            std::env::var("PRW_PLAN_TOKEN").unwrap_or_default(),
+            std::env::var(TYPE_STAND_IN)
+                .ok()
+                .filter(|kind| !kind.is_empty()),
+        ),
+        Err(_) => {
+            let (token, kind) = login()?;
+            (ADDRESS.to_string(), token, kind)
+        }
     };
     let client = Client::builder()
         .timeout(TIMEOUT)
@@ -45,12 +58,14 @@ pub fn read() -> Result<Plan, String> {
         return Err(format!("HTTP {}", answer.status().as_u16()));
     }
     let body: Value = answer.json().map_err(|_| "no network".to_string())?;
-    parse(&body).ok_or_else(|| "the answer changed".into())
+    parse(&body, kind).ok_or_else(|| "the answer changed".into())
 }
 
-/// The plan in the usage address's answer; None when it is not the shape it was (a week has a reset).
-pub fn parse(body: &Value) -> Option<Plan> {
-    let (window, week) = (body.get("five_hour")?, body.get("seven_day")?);
+/// The plan in the usage address's answer; None when it is not the shape it was (a week has a reset). A period the
+/// answer lacks, or gives as null, is a limit the plan does not have.
+pub fn parse(body: &Value, kind: Option<String>) -> Option<Plan> {
+    let week = body.get("seven_day")?;
+    let window = body.get("five_hour").filter(|window| !window.is_null());
     let reset = |period: &Value| {
         period["resets_at"]
             .as_str()
@@ -64,14 +79,18 @@ pub fn parse(body: &Value) -> Option<Plan> {
     Some(Plan {
         week: used(week)?,
         week_reset: reset(week)?,
-        window: used(window)?,
-        window_reset: reset(window),
+        window: match window {
+            Some(window) => Some(used(window)?),
+            None => None,
+        },
+        window_reset: window.and_then(reset),
+        kind,
     })
 }
 
-/// Claude Code's access token: the secret store's item (a JSON text with `claudeAiOauth.accessToken`, or the token
-/// itself), else Claude Code's file.
-fn token() -> Result<String, String> {
+/// Claude Code's access token and plan type: the secret store's item (a JSON text with `claudeAiOauth.accessToken` and
+/// `.subscriptionType`, or the token itself), else Claude Code's file.
+fn login() -> Result<(String, Option<String>), String> {
     let user = std::env::var("USER")
         .or_else(|_| std::env::var("USERNAME"))
         .unwrap_or_default();
@@ -79,9 +98,10 @@ fn token() -> Result<String, String> {
         .and_then(|entry| entry.get_password())
         .ok()
         .or_else(credentials_file);
+    let stored = stored.as_deref();
     stored
-        .as_deref()
         .and_then(token_in)
+        .map(|token| (token, stored.and_then(kind_in)))
         .ok_or_else(|| "not logged in to Claude Code".into())
 }
 
@@ -102,4 +122,45 @@ fn token_in(raw: &str) -> Option<String> {
         Some(raw.to_string())
     };
     found.filter(|token| !token.is_empty())
+}
+
+/// The plan type in the login's JSON text ("max"), None for a bare token or a login that names none.
+fn kind_in(raw: &str) -> Option<String> {
+    serde_json::from_str::<Value>(raw.trim()).ok()?["claudeAiOauth"]["subscriptionType"]
+        .as_str()
+        .filter(|kind| !kind.is_empty())
+        .map(String::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn week() -> Value {
+        json!({"utilization": 99, "resets_at": "2026-11-09T07:00:00+00:00"})
+    }
+
+    #[test]
+    fn a_period_the_answer_lacks_is_a_limit_the_plan_does_not_have() {
+        let named = |body: &Value| parse(body, Some("ultra".into())).unwrap();
+        let missing = named(&json!({"seven_day": week()}));
+        assert_eq!((missing.window, missing.window_reset), (None, None));
+        assert_eq!(missing.kind.as_deref(), Some("ultra"));
+        let null = named(&json!({"five_hour": null, "seven_day": week()}));
+        assert_eq!(null.window, None);
+        let idle = named(
+            &json!({"five_hour": {"utilization": null, "resets_at": null}, "seven_day": week()}),
+        );
+        assert_eq!((idle.window, idle.window_reset), (Some(0.0), None));
+        assert_eq!(parse(&json!({"five_hour": null}), None), None);
+    }
+
+    #[test]
+    fn the_plan_type_is_the_logins_subscription_type() {
+        let login = r#"{"claudeAiOauth": {"accessToken": "t", "subscriptionType": "max"}}"#;
+        assert_eq!(kind_in(login).as_deref(), Some("max"));
+        assert_eq!(kind_in("a-bare-token"), None);
+        assert_eq!(kind_in(r#"{"claudeAiOauth": {"accessToken": "t"}}"#), None);
+    }
 }

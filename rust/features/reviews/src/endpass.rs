@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
+use prw_pr::done;
 use prw_pr::engine::Ctx;
+use prw_pr::pr::Pr;
 use prw_push::key_of;
 use serde::{Deserialize, Serialize};
 
@@ -198,6 +200,7 @@ pub fn pending(ctx: &Ctx, key: &str) -> bool {
 
 /// Pending posts nobody is doing any more, done by the check.
 pub fn resume(ctx: &mut Ctx, state_dir: &Path) {
+    move_stuck(ctx);
     let Ok(ends) = keep::notes(ctx.conn, END) else {
         return;
     };
@@ -296,6 +299,33 @@ pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Res
     if pass::state(ctx, key)?.as_deref() == Some("running") {
         pass::go(ctx, key, "done", &format!("session:{session}"))?;
         pass::ended_on(ctx, key, head)?;
+        let word = if runs::posted(ctx.conn, key)? > 0 {
+            "findings"
+        } else {
+            "nothing"
+        };
+        review_over(ctx, key, word)?;
     }
     Ok(())
+}
+
+/// The PR's In review job (not a private review of yours) ends with the pass: the PR goes where its picture says.
+fn review_over(ctx: &mut Ctx, key: &str, word: &str) -> Result<(), Failure> {
+    let Ok((kept, state)) = ctx.row(key) else {
+        return Ok(());
+    };
+    if state == Pr::InReview && kept.job.starts_with("review-") && !ctx.picture(key)?.mine {
+        done::apply(ctx, key, word, &kept.job)?;
+    }
+    Ok(())
+}
+
+/// Passes that ended while their PR stayed In review on the same head (before this move existed): the PR moves on.
+fn move_stuck(ctx: &mut Ctx) {
+    for key in pass::keys_in(ctx, "ended").unwrap_or_default() {
+        let same = ctx.picture(&key).ok().map(|picture| picture.head);
+        if same.is_some() && pass::ended_head(ctx, &key).ok().flatten() == same {
+            let _ = review_over(ctx, &key, "nothing");
+        }
+    }
 }

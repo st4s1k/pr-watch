@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A review that ended moves its PR on
+
+- **Fixed** A PR no longer stays in "In review" after its review ended. Once the comments are posted it moves to the
+  author's turn, or to ready when nothing is outstanding. PRs already stuck there move on at the next check, with no
+  new review.
+
+### A review that ended moves its PR on
+
+- **Fixed** A PR no longer stays in "In review" after its review ended. Once the comments are posted it moves to the
+  author's turn, or to ready when nothing is outstanding. PRs already stuck there move on at the next check, with no
+  new review.
+
 ### The review's note on the PR comes back whole
 
 - **Fixed** The note a review leaves on the PR says what it said before the switch. The head line gives the result

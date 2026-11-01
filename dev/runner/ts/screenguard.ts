@@ -1,6 +1,6 @@
 // run-queue.sh screenguard: a PreToolUse hook on Bash and Monitor in every runner session (runner/ts/screen.ts gives
 // it to claude with --settings). It refuses a command that could put something on the maintainer's screen: one that
-// names NSWindow or NSApplication, or one that runs open (open -a, open on a file, a folder or a link) or osascript.
+// names NSWindow or NSApplication, or one that runs open (open -a, open on a file, a folder or a link), osascript or docker run.
 // Refused: exit 2 and the reason on stderr, which Claude reads. Anything else, or input it cannot read: exit 0, the
 // command runs. The maintainer, 2026-10-07, when a build's Swift probe opened a window over the terminal: "caught me
 // off guard".
@@ -19,12 +19,16 @@ const PLACE = '(?:^|[;&|(){}`\\n!]|\\$\\()'                 // where a command s
 const LEAD = '(?:\\s*(?:then|do|else|if|while|until|time|nohup|sudo|command|exec|env|xargs|\\w+=\\S*|-\\S+|\\d+)(?=\\s))*'
 const RUNS = new RegExp(PLACE + LEAD + '\\s*(?:\\S*/)?(open|osascript)(?=\\s|$)')   // not "--state open", not a fake's path
 
-// What <command> runs of open and osascript ('' when neither): a commit message or a heredoc's text runs nothing, the
-// text after sh -c or eval does
-export function runs(command: string) {
-  const text = command.replace(HEREDOC, '$1').replace(INNER, (_, single?: string, double?: string) => `; ${single || double || ''} ;`)
-  return RUNS.exec(text.replace(QUOTED, "''").replace(COMMENT, '$1'))?.[1] ?? ''
-}
+const DOCKER = new RegExp(PLACE + LEAD + '\\s*(?:\\S*/)?docker\\s+(?:-\\S+\\s+)*(run|create)(?=\\s|$)')   // a container of its own
+
+// What <command> runs, as the words that start a command: a commit message or a heredoc's text runs nothing, the text
+// after sh -c or eval does
+const commands = (command: string) =>
+  command.replace(HEREDOC, '$1').replace(INNER, (_, single?: string, double?: string) => `; ${single || double || ''} ;`)
+    .replace(QUOTED, "''").replace(COMMENT, '$1')
+
+// What <command> runs of open and osascript ('' when neither)
+export const runs = (command: string) => RUNS.exec(commands(command))?.[1] ?? ''
 
 // Why <command> is refused, or '' when it may run
 export function refusal(command: string) {
@@ -40,6 +44,11 @@ export function refusal(command: string) {
     return `Refused: ${ran} can put a window or an app on the maintainer's screen; a runner session shows ` +
       "nothing there. Check pages and pictures through PR Watch's tests/browser.py or the tools' " +
       'pictures/shoot.py, or write the check down as a note for the maintainer.'
+  }
+  if (DOCKER.test(commands(command))) {
+    return "Refused: a build session starts no container of its own (the maintainer, 2026-10-31: an unnamed one ran on and " +
+      'was found). Test on Linux only through `run-queue.sh linux-test <your build folder>`: it names the container and ' +
+      'always removes it.'
   }
   return ''
 }

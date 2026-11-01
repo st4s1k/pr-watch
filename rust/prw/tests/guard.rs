@@ -355,3 +355,38 @@ fn a_review_may_write_in_the_tickets_folder_and_no_other_kind_may() {
     )));
     assert!(refused(&write("fix", &tickets.join("X/WORK.md"))));
 }
+
+#[test]
+fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
+    let (s, folder) = world();
+    let claude = s.home().join(".claude");
+    let own = claude.join("projects/p/s1/tool-results");
+    fs::create_dir_all(&own).expect("its tool-results");
+    fs::create_dir_all(claude.join("projects/p/s2/tool-results")).expect("a sibling's");
+    fs::write(own.join("big.txt"), "diff\n").expect("a saved output");
+    fs::write(claude.join("settings.json"), "{}").expect("settings");
+    for kind in KINDS {
+        let limits = limits(kind, &folder, &[]);
+        let run = |tool: &str, path: &Path| {
+            // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
+            let call = json!({"tool_name": tool, "tool_input": {"file_path": path},
+                "cwd": folder, "session_id": "s1"});
+            s.prw_with(
+                &[("TMPDIR", "/var/empty")],
+                &call.to_string(),
+                &["guard", &limits],
+            )
+        };
+        assert_eq!(run("Read", &own.join("big.txt")).code, 0, "{kind}");
+        assert!(refused(&run("Write", &own.join("big.txt"))), "{kind}");
+        assert!(refused(&run(
+            "Read",
+            &claude.join("projects/p/s2/tool-results/big.txt")
+        )));
+        assert!(refused(&run(
+            "Read",
+            &claude.join("projects/p/s1/other.txt")
+        )));
+        assert!(refused(&run("Read", &claude.join("settings.json"))));
+    }
+}

@@ -44,4 +44,7 @@ test('a setting change says its name, old and new, and who', async (t) => {
   main(['bugs', 'workflows', 'true'])
   assert.match(log(), /setting: bugs build\.effort: \S+ → high, by you, on the board/)
   assert.match(log(), /setting: bugs workflows: off → on, by you, on the board/)
+  main(['by-size', 'build', 'XL', 'max'])                           // by-size <stage> <size> <effort>
+  assert.match(log(), /setting: by size build XL: xhigh → max, by you, on the board/)
+  assert.throws(() => main(['by-size', 'S', 'high']), /usage/)       // the old form with no stage
 })

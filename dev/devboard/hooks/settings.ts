@@ -17,9 +17,9 @@ export const STAGES: RunStage[] = ['plan', 'build']
 export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'source'
 export const SOURCES: Source[] = ['subscription', 'api', 'antigravity']
 
-// "by-size" is stored; the board says "by size (S medium, else high)"
+// "by-size" is stored; the board says "by size"
 export const EFFORTS = ['default', 'by-size', 'low', 'medium', 'high', 'xhigh', 'max']
-export const BY_SIZE = 'by size (S medium, else high)'
+export const BY_SIZE = 'by size'
 // The plan line on Opus and the build line on Sonnet, each by size (the maintainer, 2026-10-15: "those lower models
 // can be good with a good plan, and faster and cheaper", "choose apropriate efforts")
 export const DEFAULT_STAGE: Record<RunStage, StageSetting> = { plan: { model: 'opus', effort: 'by-size' },
@@ -43,7 +43,7 @@ export function options(part: 'model' | 'effort', versions: Versions, now: strin
   }
   return (EFFORTS.includes(now) ? EFFORTS : [now, ...EFFORTS]).map((value) =>
     value === 'default' ? { value, label: 'default (' + (which || 'not known yet') + ')' }
-      : value === 'by-size' ? { value, label: BY_SIZE, short: 'by size: S medium, else high' } : { value })
+      : value === 'by-size' ? { value, label: BY_SIZE, short: BY_SIZE } : { value })
 }
 
 // What a runner's sessions really run on: its pick, the subscription while the pick's master switch is off

@@ -41,8 +41,12 @@ export const setSetting = (t, lane, part, value) => edit(t, (json, all) => {
 // The days the dev logs' archive is kept, <days> (a whole number from 7 to 365: logtable.ts's keepDays)
 export const setKeepDays = (t, days) => edit(t, (json, all) => ({ ...all, keepLogsDays: days }))
 
-// The effort an item of <size> (S, M, L or XL) takes, <effort>, in By size (the other sizes as they are read)
-export const setBySize = (t, size, effort) => edit(t, (json, all) => ({ ...all, bySize: { ...bySizeFrom(json), [size]: effort } }))
+// The effort an item of <size> (S, M, L or XL) takes, <effort>, in By size's <stage> row (plan or build); always written as
+// the two rows, every other cell as it is read (an old flat bySize becomes the Plan row)
+export const setBySize = (t, stage, size, effort) => edit(t, (json, all) => {
+  const rows = bySizeFrom(json)
+  return { ...all, bySize: { ...rows, [stage]: { ...rows[stage], [size]: effort } } }
+})
 
 // The file with every lane under its id, as the move to the ids does (laneids.mjs)
 export const rekey = (t) => edit(t, (json, all) => all, true)

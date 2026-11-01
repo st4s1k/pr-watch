@@ -34,14 +34,21 @@ function lane(settings: unknown, name: string): SessionSetting {
     source: sourceOf(got) }
 }
 
-// By size: the effort each item size takes (state/sessions.json's top-level bySize, beside keepLogsDays), each size
-// checked; a missing or bad one is its default (medium for an S item, high for a larger one)
+// By size: the effort each item size takes, a Plan row and a Build row (state/sessions.json's top-level bySize, beside
+// keepLogsDays: { plan: { S.. }, build: { S.. } }), each cell checked; a missing or bad one is its default. A bySize
+// from before the rows (flat, sizes only) is the Plan row; the Build row then has its defaults.
 export const SIZES = ['S', 'M', 'L', 'XL']
-export const BY_SIZE: Record<string, string> = { S: 'medium', M: 'high', L: 'high', XL: 'high' }
+export const BY_SIZE: Record<'plan' | 'build', Record<string, string>> = {
+  plan: { S: 'medium', M: 'high', L: 'xhigh', XL: 'max' },
+  build: { S: 'medium', M: 'medium', L: 'high', XL: 'xhigh' },
+}
 const SIZE_EFFORTS = EFFORTS.filter((e) => e !== 'default' && e !== 'by-size')
-export function bySizeFrom(json: unknown): Record<string, string> {
+const row = (got: Record<string, unknown>, defaults: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(SIZES.map((size) => [size, SIZE_EFFORTS.includes(got[size] as string) ? got[size] as string : defaults[size]!]))
+export function bySizeFrom(json: unknown): Record<'plan' | 'build', Record<string, string>> {
   const got = asRecord(asRecord(json).bySize)
-  return Object.fromEntries(SIZES.map((size) => [size, SIZE_EFFORTS.includes(got[size] as string) ? got[size] as string : BY_SIZE[size]!]))
+  const flat = !('plan' in got) && !('build' in got)
+  return { plan: row(asRecord(flat ? got : got.plan), BY_SIZE.plan), build: row(flat ? {} : asRecord(got.build), BY_SIZE.build) }
 }
 
 // The four lanes of state/sessions.json as read (undefined: none, or no JSON); the runner's settings tool reads the same

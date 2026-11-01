@@ -152,7 +152,7 @@ pub fn request(
 ) -> Reply {
     let mut stream = TcpStream::connect(to).unwrap_or_else(|why| panic!("connect {to}: {why}"));
     stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
+        .set_read_timeout(Some(Duration::from_secs(60)))
         .unwrap();
     let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
     for (name, value) in headers {
@@ -164,14 +164,31 @@ pub fn request(
     ));
     stream.write_all(text.as_bytes()).unwrap();
     let mut raw = Vec::new();
-    let _ = stream.read_to_end(&mut raw);
+    // a busy machine can make an answer slow: 60 s, and a reply that never came says why;
+    // an answer that does not end (the event stream) is read as far as its head and the first chunk
+    let mut read = Ok(());
+    let mut chunk = [0u8; 8192];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+            Err(why) => {
+                read = Err(why);
+                break;
+            }
+        }
+        let seen = String::from_utf8_lossy(&raw).to_ascii_lowercase();
+        if seen.contains("\r\n\r\n") && seen.contains("text/event-stream") {
+            break;
+        }
+    }
     let raw = String::from_utf8_lossy(&raw).into_owned();
     let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
     let code = head
         .split_whitespace()
         .nth(1)
         .and_then(|code| code.parse().ok())
-        .unwrap_or_else(|| panic!("no status in {head:?}"));
+        .unwrap_or_else(|| panic!("no status in {head:?} for {method} {path} (read: {read:?})"));
     Reply {
         code,
         head: head.to_string(),
@@ -238,7 +255,7 @@ impl Server {
         );
         stream.write_all(text.as_bytes()).unwrap();
         stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
+            .set_read_timeout(Some(Duration::from_secs(60)))
             .unwrap();
         let mut raw = Vec::new();
         let mut chunk = [0u8; 1];

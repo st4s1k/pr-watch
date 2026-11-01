@@ -1,61 +1,100 @@
 //! The lock of a pass: a change request on the PR, "Reviewing · step N of 6", that holds the merge while the review
 //! runs, refreshed about every minute. At the end it gets its final body and is dismissed; it stays shown as the
 //! record of what the pass did.
-use prw_core::clock;
+use std::path::Path;
+
 use prw_core::settings::Repo;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
 use crate::claim::{self, Lock};
-use crate::github;
+use crate::lockbody::{self, Ended, Running};
+use crate::passsteps::{self, Ending, Pass};
+use crate::{github, lockqa, runs};
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
 /// How often the body is refreshed.
 pub const REFRESH: i64 = 60;
 const OFF: &str = "Lock off: this review no longer holds the merge.";
-const FOLD: &str = "<details><summary>How this review works</summary>\n\nThe review reads the PR, its ticket and the code around it, then leaves comments the author can act on. This message holds the merge while the review runs and comes off when it is done. If a comment is wrong, resolve its thread: the review will not raise it again.\n\n</details>";
 
-fn utc(secs: i64) -> String {
-    format!("{} UTC", &clock::stamp(secs)[11..16])
+fn line(why: Failure) -> String {
+    why.line
 }
 
-fn short(head: &str) -> &str {
-    &head[..head.len().min(7)]
-}
-
-/// The lock while the pass runs.
-pub fn running(lock: &Lock, now: i64) -> String {
-    let step = lock.step.clamp(1, 6);
-    let what = if lock.detail.is_empty() {
-        STEPS[step as usize - 1]
-    } else {
-        &lock.detail
+/// The lock while the pass runs, with the questions it has asked so far.
+fn running(
+    conn: &Connection,
+    key: &str,
+    lock: &Lock,
+    now: i64,
+    state_dir: &Path,
+) -> Result<String, String> {
+    let plan = lockqa::load(conn, key).map_err(line)?;
+    let pass = Running {
+        step: lock.step.clamp(1, 6) as usize,
+        detail: &lock.detail,
+        waiting: &lock.waiting,
+        skips: &lock.skips,
+        minutes: (now - lock.began) / 60,
     };
-    let minutes = (now - lock.began) / 60;
-    let took = if minutes > 0 {
-        format!(" · {minutes} min")
-    } else {
-        String::new()
-    };
-    format!(
-        "Reviewing · step {step} of 6 · {what}{took}\n\n{FOLD}\n\nUpdated {}.",
-        utc(now)
-    )
+    Ok(lockbody::running(
+        &pass,
+        &plan,
+        &lockqa::sources(state_dir),
+        now,
+    ))
 }
 
-/// The lock once the pass is over.
-pub fn finished(head: &str, now: i64) -> String {
-    format!("Reviewed {} · finished {}\n\n{FOLD}", short(head), utc(now))
+/// The lock once the pass is over: what it did, what it skipped and what it checked.
+fn finished(
+    conn: &Connection,
+    key: &str,
+    lock: &Lock,
+    now: i64,
+    state_dir: &Path,
+) -> Result<String, String> {
+    let plan = lockqa::load(conn, key).map_err(line)?;
+    let moves = runs::moves(conn, key).map_err(line)?;
+    let comments = runs::counted(conn, key).map_err(line)?;
+    let why: Vec<(usize, &str)> = lock
+        .skips
+        .iter()
+        .map(|(step, short)| (*step, short.as_str()))
+        .collect();
+    let pass = Pass {
+        moves: &moves,
+        skips: &why,
+    };
+    let ending = Ending::Finished {
+        last: STEPS.len(),
+        comments: comments.unwrap_or_default(),
+    };
+    let skipped: Vec<usize> = passsteps::steps(&pass, &[], &ending)
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| step["state"] == "skipped")
+        .map(|(at, _)| at + 1)
+        .collect();
+    let ended = Ended {
+        head: &lock.head,
+        comments,
+        skipped: &skipped,
+        at: now,
+    };
+    Ok(lockbody::finished(
+        &ended,
+        &plan,
+        &lockqa::sources(state_dir),
+    ))
 }
 
 /// Put the lock up for `session`. Err: why GitHub did not take it.
 pub fn put_up(
     conn: &mut Connection,
     (repo, number, key): (&Repo, u64, &str),
-    session: &str,
-    head: &str,
-    now: i64,
+    (session, head): (&str, &str),
+    (now, state_dir): (i64, &Path),
 ) -> Result<Lock, String> {
     let mut lock = Lock {
         session: session.into(),
@@ -65,15 +104,9 @@ pub fn put_up(
         at: now,
         ..Lock::default()
     };
-    lock.id = github::review(
-        repo,
-        number,
-        "REQUEST_CHANGES",
-        head,
-        &running(&lock, now),
-        &[],
-    )?;
-    claim::put_lock(conn, key, &lock).map_err(|why: Failure| why.line)?;
+    let body = running(conn, key, &lock, now, state_dir)?;
+    lock.id = github::review(repo, number, "REQUEST_CHANGES", head, &body, &[])?;
+    claim::put_lock(conn, key, &lock).map_err(line)?;
     Ok(lock)
 }
 
@@ -82,11 +115,16 @@ pub fn refresh(
     conn: &mut Connection,
     (repo, number, key): (&Repo, u64, &str),
     lock: &mut Lock,
-    now: i64,
+    (now, state_dir): (i64, &Path),
 ) -> Result<(), String> {
-    github::edit(repo, number, &lock.id, &running(lock, now))?;
+    github::edit(
+        repo,
+        number,
+        &lock.id,
+        &running(conn, key, lock, now, state_dir)?,
+    )?;
     lock.at = now;
-    claim::put_lock(conn, key, lock).map_err(|why: Failure| why.line)
+    claim::put_lock(conn, key, lock).map_err(line)
 }
 
 /// The final body, then the dismissal; the lock's record goes only when both were taken.
@@ -94,9 +132,14 @@ pub fn take_off(
     conn: &mut Connection,
     (repo, number, key): (&Repo, u64, &str),
     lock: &Lock,
-    now: i64,
+    (now, state_dir): (i64, &Path),
 ) -> Result<(), String> {
-    github::edit(repo, number, &lock.id, &finished(&lock.head, now))?;
+    github::edit(
+        repo,
+        number,
+        &lock.id,
+        &finished(conn, key, lock, now, state_dir)?,
+    )?;
     github::dismiss(repo, number, &lock.id, OFF)?;
-    claim::drop_lock(conn, key).map_err(|why: Failure| why.line)
+    claim::drop_lock(conn, key).map_err(line)
 }

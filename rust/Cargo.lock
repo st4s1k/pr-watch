@@ -2051,6 +2051,7 @@ dependencies = [
  "prw-pr",
  "prw-push",
  "prw-sessions",
+ "prw-settings",
  "prw-usage",
  "serde",
  "serde_json",

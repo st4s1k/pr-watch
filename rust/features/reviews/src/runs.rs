@@ -41,7 +41,7 @@ pub struct Ended<'a> {
     pub how: How,
 }
 
-fn moves(conn: &Connection, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
+pub(crate) fn moves(conn: &Connection, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
     Ok(keep::note_get(conn, MOVES, key)?
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default())
@@ -78,9 +78,12 @@ pub fn commented(ctx: &mut Ctx, key: &str, more: usize) -> Result<(), Failure> {
 
 /// How many comments the pass posted.
 pub fn posted(conn: &Connection, key: &str) -> Result<usize, Failure> {
-    Ok(keep::note_get(conn, COMMENTS, key)?
-        .and_then(|text| text.parse().ok())
-        .unwrap_or_default())
+    Ok(counted(conn, key)?.unwrap_or_default())
+}
+
+/// The same, none when no pass is counting (it ended, or none began here).
+pub(crate) fn counted(conn: &Connection, key: &str) -> Result<Option<usize>, Failure> {
+    Ok(keep::note_get(conn, COMMENTS, key)?.and_then(|text| text.parse().ok()))
 }
 
 fn plural(count: usize) -> String {

@@ -3,13 +3,13 @@
 // then its plan model and effort, build model and effort, source (dropdowns, one of several) and workflows (a
 // switch); a narrower one, as the top's left column (quiz "Two columns"), two rows, a model over its effort. A row's
 // name (a runner's lane) is semibold in the text colour, as a table's row header (the maintainer, 2026-10-30: "the
-// first column values need to stand out somehow"). Under the table, after a gap and a heading, By size: the effort each
-// item size takes, in a small table of its own. Then the API credit and Antigravity, as a grid of facts
-// (sources.rs). Words as the terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made
+// first column values need to stand out somehow"). Under the table, after a gap, By size: the effort each item size
+// takes, in a small table of its own: a Plan row and a Build row, the sizes centred across the top. Then the API credit
+// and Antigravity, as a grid of facts (sources.rs). Words as the terminal board's SessionSettings.tsx. What is drawn is the typed Settings the reader made
 // (reader/settings.rs): a value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{face_width, flip, pick};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{Known, LaneSet, Settings};
+use crate::reader::settings::{BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::sources::{self, source_pick};
@@ -129,7 +129,7 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
             Ok(e) => {
                 let shown = effort(e);
                 let by_size = b.picks.get(&id).unwrap_or(&shown) == "By size";
-                let hover = by_size.then(|| by_size_hover(s));
+                let hover = by_size.then(|| by_size_hover(s, part));
                 pick(ui, b, &id, &shown, &EFFORTS.map(effort), &[], hover.as_deref(), |label| run(&effort_value(label)));
             }
             Err(why) => red_pick(ui, b, &id, why, &EFFORTS.map(effort), |label| run(&effort_value(label))),
@@ -150,74 +150,84 @@ fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
 /// The item sizes, across the By size table
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 
-/// What By size gives each item size till one is set, as the runner reads it (runner/ts/settingsline.ts `resolved`)
-const BY_SIZE_DEFAULT: [&str; 4] = ["medium", "high", "high", "high"];
-
-/// The efforts a size can take: a runner's own list less "By size" (it would point at itself) and "default"
-const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-
-/// What the heading says on hover
+/// What the heading cell says on hover
 const BY_SIZE_HEADING: &str =
     "The effort a plan or build session takes when its runner's effort is By size, for each item size.";
 
-/// The air, over the table's own spacing, between the runners' table and By size's heading: By size is a part of its
-/// own, not the table's last row
+/// The air, over the table's own spacing, between the runners' table and By size: By size is a part of its own, not the
+/// table's last row
 const BY_SIZE_GAP: f32 = 10.0;
 
 /// By size, under the runners' table (the maintainer, 2026-10-30, on its first look, one row under the table: "looks
-/// like it's part of the table above, and also looks like By size S together"): after a gap a heading, as the Sessions
-/// card's sub-headings ("Runners": semibold, dim), its hover text saying what the effort is; then a small table of its
-/// own, a column for each size: its name over its dropdown, as the runners' table names its columns over theirs
+/// like it's part of the table above, and also looks like By size S together"): after a gap a small table of its own,
+/// "By size" in its top-left cell, the sizes centred across the top, and two rows, Plan and Build, each size a dropdown
 fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings) {
     ui.add_space(BY_SIZE_GAP);
-    ui.label(RichText::new("By size").font(semibold(BODY)).color(TEXT2))
-        .on_hover_text(BY_SIZE_HEADING);
     TableBuilder::new(ui)
         .id_salt(("by size", "across"))
         .vscroll(false)
         .striped(true)
         .cell_layout(Layout::left_to_right(Align::Center))
-        .columns(Column::auto(), SIZES.len())
+        .columns(Column::auto(), 1 + SIZES.len())
         .header(HEAD_HIGH, |mut h| {
+            h.col(|ui| {
+                head_cell(ui);
+                ui.label(RichText::new("By size").font(semibold(BODY)).color(TEXT2))
+                    .on_hover_text(BY_SIZE_HEADING);
+            });
             for size in SIZES {
-                h.col(|ui| head_name(ui, size, true));
+                h.col(|ui| head_centred(ui, size));
             }
         })
         .body(|mut body| {
-            body.row(CONTROL_HIGH, |mut row| {
-                for size in SIZES {
-                    row.col(|ui| size_pick(ui, b, size, s.by_size.get(size)));
-                }
-            });
+            for (stage, name) in [("plan", "Plan"), ("build", "Build")] {
+                body.row(CONTROL_HIGH, |mut row| {
+                    row.col(|ui| {
+                        ui.label(row_name(name));
+                    });
+                    for size in SIZES {
+                        row.col(|ui| size_pick(ui, b, stage, size, s.by_size.row(stage).get(size)));
+                    }
+                });
+            }
         });
 }
 
-/// The dropdown of the effort a size takes (`got` is what the reader made of it: red when it is not an effort)
-fn size_pick(ui: &mut Ui, b: &mut Board, size: &str, got: Option<&Known>) {
-    let id = format!("by size {}", size.to_lowercase());
-    let run = |value: &str| cmd(&["set-setting", "by-size", size, value]);
-    match got.cloned().unwrap_or_else(|| Ok(default_effort(size))) {
+/// A column's name in the middle of its column (not centred_and_justified: it would grow an auto column)
+fn head_centred(ui: &mut Ui, name: &str) {
+    head_cell(ui);
+    ui.add_space(((ui.available_width() - text_width(ui, name, regular(BODY))) / 2.0).max(0.0));
+    ui.label(RichText::new(name).color(TEXT3));
+}
+
+/// The dropdown of the effort a size takes in a stage's row (`got` is what the reader made of it: red when it is not
+/// an effort)
+fn size_pick(ui: &mut Ui, b: &mut Board, stage: &str, size: &str, got: Option<&Known>) {
+    let id = format!("by size {stage} {}", size.to_lowercase());
+    let run = |value: &str| cmd(&["set-setting", "by-size", stage, size, value]);
+    match got.cloned().unwrap_or_else(|| Ok(default_effort(stage, size))) {
         Ok(effort) => pick(ui, b, &id, &effort, &SIZE_EFFORTS, &[], None, run),
         Err(why) => red_pick(ui, b, &id, &why, &SIZE_EFFORTS, run),
     }
 }
 
-/// What a size takes till one is set
-fn default_effort(size: &str) -> String {
-    let at = SIZES.iter().position(|s| *s == size).unwrap_or(0);
-    BY_SIZE_DEFAULT[at].to_string()
+/// What a size takes in a stage's row till one is set
+fn default_effort(stage: &str, size: &str) -> String {
+    BySize::default().row(stage).get(size).and_then(|k| k.clone().ok()).unwrap_or_default()
 }
 
-/// The effort a size takes as read (the reader checks it); its default when it is not a good one: the red face says so
-fn size_effort(s: &Settings, size: &str) -> String {
-    s.by_size.get(size).and_then(|k| k.clone().ok()).unwrap_or_else(|| default_effort(size))
+/// The effort a size takes in a stage's row as read (the reader checks it); its default when it is not a good one: the
+/// red face says so
+fn size_effort(s: &Settings, stage: &str, size: &str) -> String {
+    s.by_size.row(stage).get(size).and_then(|k| k.clone().ok()).unwrap_or_else(|| default_effort(stage, size))
 }
 
-/// What a face that reads "By size" says on hover: the saved effort of each size, sizes with the same effort together
-fn by_size_hover(s: &Settings) -> String {
+/// What a face that reads "By size" says on hover: the saved effort of each size in the stage's row, sizes with the same
+/// effort together
+fn by_size_hover(s: &Settings, stage: &str) -> String {
     let mut groups: Vec<(String, Vec<&str>)> = vec![];
     for size in SIZES {
-        let effort = size_effort(s, size);
+        let effort = size_effort(s, stage, size);
         match groups.iter_mut().find(|(e, _)| *e == effort) {
             Some((_, sizes)) => sizes.push(size),
             None => groups.push((effort, vec![size])),

@@ -21,9 +21,11 @@ const LANES: [(&str, &str); 5] = [
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
-/// The efforts a size can take, and what each takes till set: medium for an S item, high for a larger one
-const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
-const BY_SIZE: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "high"), ("XL", "high")];
+/// The efforts a size can take
+pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+/// What each size takes till set: the Plan row and the Build row
+pub const BY_SIZE_PLAN: [(&str, &str); 4] = [("S", "medium"), ("M", "high"), ("L", "xhigh"), ("XL", "max")];
+pub const BY_SIZE_BUILD: [(&str, &str); 4] = [("S", "medium"), ("M", "medium"), ("L", "high"), ("XL", "xhigh")];
 const FILE: &str = "state/sessions.json";
 
 /// A value that is right, or why it is not: the file, what it is and its value in quotes
@@ -62,12 +64,36 @@ impl Default for LaneSet {
     }
 }
 
+/// The effort each item size takes, a Plan row and a Build row: S, M, L, XL
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct BySize {
+    pub plan: BTreeMap<String, Known>,
+    pub build: BTreeMap<String, Known>,
+}
+
+impl BySize {
+    /// The row of a stage: "plan" is the Plan row, anything else the Build row
+    pub fn row(&self, stage: &str) -> &BTreeMap<String, Known> {
+        if stage == "plan" { &self.plan } else { &self.build }
+    }
+}
+
+/// A row as the runner has it till set
+fn defaults(row: &[(&str, &str)]) -> BTreeMap<String, Known> {
+    row.iter().map(|(size, effort)| ((*size).to_string(), Ok((*effort).to_string()))).collect()
+}
+
+impl Default for BySize {
+    fn default() -> Self {
+        BySize { plan: defaults(&BY_SIZE_PLAN), build: defaults(&BY_SIZE_BUILD) }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
     /// By the settings key: "" (the features runner), bugs, testfix, tools, rust
     pub lanes: BTreeMap<String, LaneSet>,
-    /// The effort each item size takes: S, M, L, XL
-    pub by_size: BTreeMap<String, Known>,
+    pub by_size: BySize,
     pub api_credit: bool,
     pub antigravity_on: bool,
     /// When Antigravity's refusal wait ends (seconds since 1970); None for none
@@ -81,7 +107,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             lanes: LANES.iter().map(|(key, _)| ((*key).to_string(), LaneSet::default())).collect(),
-            by_size: BY_SIZE.iter().map(|(size, effort)| ((*size).to_string(), Ok((*effort).to_string()))).collect(),
+            by_size: BySize::default(),
             api_credit: false,
             antigravity_on: false,
             antigravity_until: Ok(None),
@@ -152,24 +178,36 @@ fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     LaneSet { plan, build, workflows, source: source(got, id) }
 }
 
-/// What each item size takes, By size: sessions.json's top-level bySize, each size checked
-fn by_size(all: &Map<String, Value>) -> BTreeMap<String, Known> {
-    let got = record(all.get("bySize"));
+/// One row of By size: each size of `got` checked, `defaults` where it is not there
+fn row(got: &Map<String, Value>, stage: &str, defaults: &[(&str, &str)]) -> BTreeMap<String, Known> {
     let one = |(size, default): &(&str, &str)| {
-        let effort = known(&got, size, &format!("by size {size}"), |e| SIZE_EFFORTS.contains(&e), default);
+        let effort = known(got, size, &format!("by size {stage} {size}"), |e| SIZE_EFFORTS.contains(&e), default);
         ((*size).to_string(), effort)
     };
-    BY_SIZE.iter().map(one).collect()
+    defaults.iter().map(one).collect()
+}
+
+/// What each item size takes, By size: sessions.json's top-level bySize, each cell checked. A bySize from before the
+/// rows (sizes only) is the Plan row; the Build row then has its defaults
+fn by_size(all: &Map<String, Value>) -> BySize {
+    let got = record(all.get("bySize"));
+    if !got.contains_key("plan") && !got.contains_key("build") {
+        return BySize { plan: row(&got, "plan", &BY_SIZE_PLAN), build: row(&Map::new(), "build", &BY_SIZE_BUILD) };
+    }
+    BySize {
+        plan: row(&record(got.get("plan")), "plan", &BY_SIZE_PLAN),
+        build: row(&record(got.get("build")), "build", &BY_SIZE_BUILD),
+    }
 }
 
 /// sessions.json's lanes and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
-fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BTreeMap<String, Known>) {
+fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BySize) {
     let broken = |why: String| {
         let stage = Stage { model: Err(why.clone()), effort: Err(why.clone()) };
         let lane = LaneSet { plan: stage.clone(), build: stage, workflows: false, source: Err(why.clone()) };
         let lanes = LANES.iter().map(|(key, _)| ((*key).to_string(), lane.clone())).collect();
-        let sizes = BY_SIZE.iter().map(|(size, _)| ((*size).to_string(), Err(why.clone()))).collect();
-        (lanes, sizes)
+        let red = |row: &[(&str, &str)]| row.iter().map(|(size, _)| ((*size).to_string(), Err(why.clone()))).collect();
+        (lanes, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD) })
     };
     let Some(text) = kept.read(&state.join("sessions.json")) else { return (Settings::default().lanes, Settings::default().by_size) };
     match serde_json::from_str::<Value>(&text) {
@@ -233,7 +271,9 @@ impl Settings {
             bad.extend(known.into_iter().filter_map(|k| k.as_ref().err()));
             bad.extend(l.source.as_ref().err());
         }
-        bad.extend(self.by_size.values().filter_map(|k| k.as_ref().err()));
+        for row in [&self.by_size.plan, &self.by_size.build] {
+            bad.extend(row.values().filter_map(|k| k.as_ref().err()));
+        }
         bad.extend(self.antigravity_until.as_ref().err());
         bad.extend(self.used_up.as_ref().err());
         let mut lines: Vec<String> = vec![];

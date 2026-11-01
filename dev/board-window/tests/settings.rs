@@ -58,7 +58,7 @@ fn an_unknown_source_is_red_not_api_credit() {
 fn a_bad_model_and_effort_are_red() {
     let t = Tools::new("set-bad");
     put(&t, json!({"tools": {"build": {"model": "bad model", "effort": "x"}, "plan": {"model": "opus", "effort": "max"}},
-        "bySize": {"M": "x"}}));
+        "bySize": {"plan": {"M": "x"}}}));
     let s = read_in(&t);
     let tools = &s.lanes["tools"];
     assert_eq!(tools.plan.model, Ok("opus".to_string()));
@@ -67,9 +67,10 @@ fn a_bad_model_and_effort_are_red() {
     assert!(model.contains("tools build model \"bad model\""), "{model}");
     let effort = tools.build.effort.clone().unwrap_err();
     assert!(effort.contains("tools build effort \"x\""), "{effort}");
-    let size = s.by_size["M"].clone().unwrap_err();
+    let size = s.by_size.plan["M"].clone().unwrap_err();
     assert!(size.contains("\"x\""), "{size}");
-    assert_eq!(s.by_size["S"], Ok("medium".to_string()));
+    assert_eq!(s.by_size.plan["S"], Ok("medium".to_string()));
+    assert_eq!(s.by_size.build["M"], Ok("medium".to_string()));
 }
 
 #[test]
@@ -82,10 +83,19 @@ fn a_missing_value_is_the_runners_default() {
         assert_eq!((lane.build.model.as_deref(), lane.build.effort.as_deref()), (Ok("sonnet"), Ok("by-size")));
         assert_eq!((lane.workflows, lane.source.clone()), (false, Ok(Source::Api)));
     }
-    let sizes: Vec<_> = s.by_size.values().cloned().collect();
-    assert_eq!(sizes.len(), 4);
-    assert_eq!(s.by_size["XL"], Ok("high".to_string()));
+    assert_eq!((s.by_size.plan.len(), s.by_size.build.len()), (4, 4));
+    assert_eq!(s.by_size.plan["XL"], Ok("max".to_string()));
+    assert_eq!(s.by_size.build["XL"], Ok("xhigh".to_string()));
     assert_eq!((s.api_credit, s.antigravity_on, s.antigravity_until, s.used_up), (false, false, Ok(None), Ok(None)));
+}
+
+#[test]
+fn an_old_flat_by_size_is_the_plan_row() {
+    let t = Tools::new("set-flat");
+    put(&t, json!({"bySize": {"XL": "low"}}));
+    let s = read_in(&t);
+    assert_eq!(s.by_size.plan["XL"], Ok("low".to_string()));
+    assert_eq!(s.by_size.build["XL"], Ok("xhigh".to_string()));
 }
 
 #[test]

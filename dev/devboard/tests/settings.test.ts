@@ -10,7 +10,7 @@ import { DEFAULT } from '../hooks/settings.ts'
 import { changed, inEffect, options, shown, type Lane, type Part } from '../hooks/settings.ts'
 import { MODEL_ROWS } from '../hooks/models.ts'
 import { RUNNING, WATCHED } from './fixtures.ts'
-const BY_SIZE = 'by size (S medium, else high)'
+const BY_SIZE = 'by size'
 const lane = (plan: [string, string], build: [string, string], workflows = false, source: Source = 'api') =>
   ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, source })
 
@@ -33,7 +33,7 @@ test('the model list is /model\'s five in order, each with its version and line'
 
 test('the effort options: default, by size, low to max, the one set kept; a pick sets it', () => {
   expect(options('effort', {}, 'by-size', 'xhigh')).toEqual([{ value: 'default', label: 'default (xhigh)' },
-    { value: 'by-size', label: BY_SIZE, short: 'by size: S medium, else high' }, { value: 'low' }, { value: 'medium' }, { value: 'high' }, { value: 'xhigh' }, { value: 'max' }])
+    { value: 'by-size', label: BY_SIZE, short: 'by size' }, { value: 'low' }, { value: 'medium' }, { value: 'high' }, { value: 'xhigh' }, { value: 'max' }])
   expect(options('effort', {}, 'gone', '').map((o) => o.value)[0]).toBe('gone')
   const s = DEFAULT
   expect(changed(s, 'plan.model', 'sonnet').plan).toEqual({ model: 'sonnet', effort: 'by-size' })

@@ -905,13 +905,14 @@ fn each_link_opens_its_page() {
 }
 
 #[test]
-fn a_size_pick_saves_its_effort() {
+fn both_by_size_rows_show_and_a_pick_writes_one_cell() {
     let rec = Recorder::new();
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Settings");
-    choose(&mut h, "by size s", "high");
+    assert!(h.query_by_label("by size plan s").is_some());
+    choose(&mut h, "by size build xl", "max");
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting by-size S high"]);
+    assert_eq!(rec.calls(), ["set-setting by-size build XL max"]);
 }
 
 #[test]
@@ -922,9 +923,9 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
-        Some("By size: medium effort for an S item, high for M, L and XL. Set it under the table.")
+        Some("By size: medium effort for S and M items, high for L, xhigh for XL. Set it under the table.")
     );
-    set(&mut r, |s| s.by_size.values_mut().for_each(|e| *e = Ok("high".into())));
+    set(&mut r, |s| s.by_size.build.values_mut().for_each(|e| *e = Ok("high".into())));
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
     let said = hover_of(&h, "tools build effort").unwrap();

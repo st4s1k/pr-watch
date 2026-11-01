@@ -257,6 +257,6 @@ Claude models, one for Gemini and one for each model with a limit of its own (Ge
 week as "49 % left · 04:41" (a refill on another date: "23 % left · Fri 6 Nov 18:41"). `slow.rs` runs `agy -p "/usage"` every
 5 min from the home folder and keeps its output, or why it failed, in `state/.progress-quota.json`; `reader/quota.rs`
 parses it, and a line it cannot read, or an agy that failed, is a red line with its words (and counted in the header). A runner picked on Antigravity that cannot run (the switch off, or out of quota) shows
-Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table,
-its S, M, L and XL efforts saved in sessions.json's `bySize` (`set-setting by-size <size> <effort>`). A runner on
+Subscription, with no line under its row: its Source's hover says the pick and until when. By size sits under the table: a Plan row and a Build row, S M L XL across with the sizes centred, saved in sessions.json's
+`bySize` as `{plan:{…}, build:{…}}` (`set-setting by-size <plan|build> <size> <effort>`). An old flat bySize is read as the Plan row. A runner on
 Antigravity that runs spends none of the week, so its lane has no week line and leaves the gate's room (`turnLists`).

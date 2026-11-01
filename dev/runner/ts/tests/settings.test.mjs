@@ -1,5 +1,5 @@
 // The runners' session settings as the settings tool says them (runner/ts/settingsline.ts): the stage and the size
-// pick the line, "by size" resolved to medium for an S item and high for a larger one, "default" said only to a caller
+// pick the line, "by size" resolved from the Plan or Build row of the By size table, "default" said only to a caller
 // that passes none, a lane from before the split read in the new shape. The read of
 // each part: devboard/tests/reader-settings.test.ts. Made-up file contents only. Run by node's own test runner
 // (devboard/check.sh runner):
@@ -16,15 +16,15 @@ import { tempDir } from './tempdir.mjs'
 
 test('the stage and the size pick the line; "default" effort is said only to a caller that passes none', () => {
   const none = undefined                                            // nothing written: build, size unknown
-  assert.equal(settingsLine(['', '--says-default'], none), 'sonnet high off')
+  assert.equal(settingsLine(['', '--says-default'], none), 'sonnet medium off')
   assert.equal(settingsLine(['', '--stage', 'plan'], none), 'opus high off')
   assert.equal(settingsLine(['bugs', '--stage', 'build', '--size', 'S'], none), 'sonnet medium off')
   assert.equal(settingsLine(['bugs', '--stage', 'plan', '--size', 'S'], none), 'opus medium off')
-  assert.equal(settingsLine(['', '--stage', 'build', '--size', 'XL'], none), 'sonnet high off')
+  assert.equal(settingsLine(['', '--stage', 'build', '--size', 'XL'], none), 'sonnet xhigh off')
   const tools = { tools: { plan: { model: 'opus', effort: 'xhigh' }, build: { model: 'default', effort: 'by-size' }, workflows: true } }
   assert.equal(settingsLine(['tools', '--stage', 'plan', '--size', 'S'], tools), 'opus xhigh on')   // a set effort stays
-  assert.equal(settingsLine(['tools', '--stage', 'build', '--size', 'M', '--says-default'], tools), 'default high on')
-  assert.equal(settingsLine(['', '--stage', 'build'], tools), 'sonnet high off')                   // another lane: its own
+  assert.equal(settingsLine(['tools', '--stage', 'build', '--size', 'M', '--says-default'], tools), 'default medium on')
+  assert.equal(settingsLine(['', '--stage', 'build'], tools), 'sonnet medium off')                   // another lane: its own
   const x = { '': { build: { model: 'x', effort: 'default' } } }
   assert.equal(settingsLine(['', '--says-default'], x), 'x default off')
   assert.equal(settingsLine([''], x), 'x xhigh off')                // a loop from before: claude takes no --effort default
@@ -34,9 +34,9 @@ test('a lane from before the split: its model for the build, effort by size; "de
   const old = { tools: { model: 'opus', effort: 'low', workflows: true }, bugs: { model: 'default', effort: 'max' } }
   assert.equal(settingsLine(['tools', '--stage', 'build', '--size', 'S'], old), 'opus medium on')
   assert.equal(settingsLine(['tools', '--stage', 'plan'], old), 'opus high on')
-  assert.equal(settingsLine(['bugs', '--stage', 'build'], old), 'sonnet high off')
+  assert.equal(settingsLine(['bugs', '--stage', 'build'], old), 'sonnet medium off')
   assert.deepEqual([resolved('by-size', 'S'), resolved('by-size', 'M'), resolved('by-size', ''), resolved('low', 'S')],
-    ['medium', 'high', 'high', 'low'])
+    ['medium', 'medium', 'medium', 'low'])
 })
 
 test('the source is each runner\'s own: its pick, the subscription while its master switch is off', () => {
@@ -75,28 +75,37 @@ test('sessions.json is read by the id or the old key; written by the old key unt
   assert.deepEqual(keys(), ['app', 'bugs', 'tests', 'tools', 'rust'])
 })
 
-test('by size reads the saved map: each size its own effort, a bad one its default', () => {
-  const by = (bySize) => ({ tools: { build: { model: 'sonnet', effort: 'by-size' } }, bySize })
-  assert.equal(settingsLine(['tools', '--size', 'S'], by({ S: 'high' })), 'sonnet high off')
-  assert.equal(settingsLine(['tools', '--size', 'M'], by({ S: 'high' })), 'sonnet high off')
-  assert.equal(settingsLine(['tools', '--size', 'S'], by({ S: 'x' })), 'sonnet medium off')   // a bad one: its default
-  assert.equal(settingsLine(['tools', '--size', 'XL'], by({ XL: 'max' })), 'sonnet max off')
-  assert.equal(settingsLine(['tools'], by({ M: 'low' })), 'sonnet low off')                   // no size said: M's
-  assert.equal(resolved('by-size', 'S', { ...BY_SIZE, S: 'low' }), 'low')
+test('by size reads the saved rows: a Plan row and a Build row, an old flat map is the Plan row, a bad cell its default', () => {
+  const by = (bySize) => ({ tools: { plan: { model: 'opus', effort: 'by-size' }, build: { model: 'sonnet', effort: 'by-size' } }, bySize })
+  const line = (stage, size, bySize) => settingsLine(['tools', '--stage', stage, ...(size ? ['--size', size] : [])], by(bySize))
+  assert.equal(line('plan', 'XL'), 'opus max off')                      // no bySize: the defaults
+  assert.equal(line('build', 'XL'), 'sonnet xhigh off')
+  assert.equal(line('plan', 'XL', { XL: 'high' }), 'opus high off')     // an old flat map: the Plan row
+  assert.equal(line('build', 'XL', { XL: 'high' }), 'sonnet xhigh off')
+  assert.equal(line('build', 'S', { build: { S: 'x' } }), 'sonnet medium off')   // a bad cell: its default
+  assert.equal(line('build', 'L', { build: { L: 'max' } }), 'sonnet max off')
+  assert.equal(line('plan', 'L', { build: { L: 'max' } }), 'opus xhigh off')     // the other row as it is
+  assert.equal(line('plan', ''), 'opus high off')                       // no size said: M's
+  assert.equal(line('build', ''), 'sonnet medium off')
+  assert.equal(resolved('by-size', 'S', { ...BY_SIZE.build, S: 'low' }), 'low')
 })
 
-test('set-setting by-size writes the map and keeps the lanes', (t) => {
+test('set-setting by-size writes both rows and keeps the lanes', (t) => {
   const dir = tempDir(t, 'settings')
   mkdirSync(join(dir, 'state'))
   const file = join(dir, 'state', 'sessions.json')
   const read = () => JSON.parse(readFileSync(file, 'utf8'))
   writeFileSync(file, JSON.stringify({ tools: { workflows: true }, keepLogsDays: 30 }))
-  setBySize(dir, 'XL', 'max')
-  assert.deepEqual(read().bySize, { ...BY_SIZE, XL: 'max' })
+  setBySize(dir, 'build', 'XL', 'max')
+  assert.deepEqual(read().bySize, { plan: BY_SIZE.plan, build: { ...BY_SIZE.build, XL: 'max' } })
   assert.equal(read().keepLogsDays, 30)
   assert.equal(read().tools.workflows, true)
-  setSetting(dir, 'tools', 'workflows', 'false')                    // a later setting keeps the map
-  assert.equal(read().bySize.XL, 'max')
+  setSetting(dir, 'tools', 'workflows', 'false')                    // a later setting keeps the rows
+  assert.equal(read().bySize.build.XL, 'max')
+  writeFileSync(file, JSON.stringify({ bySize: { S: 'low' } }))     // an old flat map: the Plan row
+  setBySize(dir, 'build', 'M', 'high')
+  assert.equal(read().bySize.plan.S, 'low')
+  assert.equal(read().bySize.build.M, 'high')
 })
 
 test('backAt: "at 18:41" today, "Fri 6 Nov 18:41" on another day', () => {

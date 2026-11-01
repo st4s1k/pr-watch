@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A review of a big PR reads its whole diff
+
+- **Fixed** A session can read the big command output Claude Code saved for it. The guard refused that file as outside
+  the session's folders, so a long `gh pr diff` could not be read. Only the session's own `tool-results` folder under
+  `~/.claude/projects/` opens, to read; a sibling session's folder and `~/.claude/settings.json` stay closed.
+
 ### Review sessions can use the tickets folder again
 
 - **Fixed** A review can again read its earlier records and write the ticket's `WORK.md` in the `tickets_dir` folder.

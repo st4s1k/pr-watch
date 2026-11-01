@@ -41,19 +41,21 @@ pub fn check(call: &Value, limits: &Limits) -> Result<bool, String> {
         "Bash" | "Monitor" => {
             bash::check(input["command"].as_str().unwrap_or_default(), &cwd, limits)
         }
-        t if READERS.contains(&t) => read(input, &cwd, limits).map(|()| false),
+        t if READERS.contains(&t) => {
+            read(input, &cwd, call["session_id"].as_str(), limits).map(|()| false)
+        }
         t if WRITERS.contains(&t) => write(input, &cwd, limits).map(|()| false),
         t if t.starts_with("mcp__") => server(t).map(|()| false),
         _ => Ok(false),
     }
 }
 
-fn read(input: &Value, cwd: &Path, limits: &Limits) -> Result<(), String> {
+fn read(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> Result<(), String> {
     let path = input["file_path"]
         .as_str()
         .or(input["path"].as_str())
         .unwrap_or(".");
-    if limits.may_read(path, cwd) {
+    if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, session) {
         Ok(())
     } else {
         Err(format!(

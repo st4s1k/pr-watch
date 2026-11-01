@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::claim::{self, Claim};
 use crate::github::{self, Inline};
-use crate::{endpass, level, lock, runs};
+use crate::{endpass, level, lock, lockqa, runs};
 
 type Said = Result<String, Failure>;
 
@@ -94,12 +94,12 @@ pub fn start_pass(
     if approved && !level.comments_only() {
         claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
     }
+    lockqa::clear(ctx.conn, &key)?;
     let lock = match lock::put_up(
         ctx.conn,
         (repo, number, &key),
-        session,
-        &facts.head,
-        ctx.now,
+        (session, &facts.head),
+        (ctx.now, state_dir),
     ) {
         Ok(lock) => lock,
         Err(line) => {
@@ -120,24 +120,61 @@ pub fn start_pass(
     ))
 }
 
+/// What a session says at a heartbeat: the step it is at, the words about it, what it waits for, the steps it skips
+/// (`<step>=<why in a few words>`, each given again keeps the same).
+pub struct Beat<'a> {
+    pub session: &'a str,
+    pub step: Option<&'a str>,
+    pub detail: Option<&'a str>,
+    pub waiting: Option<&'a str>,
+    pub skips: Vec<&'a str>,
+}
+
+fn skip_of(word: &str) -> Result<(usize, String), Failure> {
+    let (step, short) = word.split_once('=').unwrap_or((word, ""));
+    step.trim()
+        .parse::<usize>()
+        .ok()
+        .filter(|step| (1..=6).contains(step))
+        .map(|step| (step, short.trim().to_string()))
+        .ok_or_else(|| usage(format!("{word} is not a skipped step (<1 to 6>=<why>)")))
+}
+
 pub fn heartbeat(
     ctx: &mut Ctx,
-    repo: &Repo,
-    number: u64,
-    (session, step, detail): (&str, Option<&str>, Option<&str>),
+    state_dir: &Path,
+    (repo, number): (&Repo, u64),
+    beat: &Beat,
 ) -> Said {
+    let session = beat.session;
     let key = key_of(&repo.name, number);
     held(ctx, &key, session)?;
     let mut lock = claim::lock(ctx.conn, &key)?
         .filter(|lock| lock.session == session)
         .ok_or_else(|| refused(format!("{key} has no lock of session {session}")))?;
-    if let Some(step) = step {
+    for word in &beat.skips {
+        let (step, short) = skip_of(word)?;
+        lock.skips.retain(|(one, _)| *one != step);
+        lock.skips.push((step, short));
+    }
+    if let Some(step) = beat.step {
         lock.step = step
             .parse()
             .map_err(|_| usage(format!("{step} is not a step (1 to 6)")))?;
     }
-    lock.detail = detail.map_or(lock.detail.clone(), str::to_string);
-    lock::refresh(ctx.conn, (repo, number, &key), &mut lock, ctx.now).map_err(refused)?;
+    // a step the pass skips counts as the next one it does not
+    while lock.step < 6 && lock.skips.iter().any(|(one, _)| *one == lock.step as usize) {
+        lock.step += 1;
+    }
+    lock.detail = beat.detail.map_or(lock.detail.clone(), str::to_string);
+    lock.waiting = beat.waiting.unwrap_or_default().to_string();
+    lock::refresh(
+        ctx.conn,
+        (repo, number, &key),
+        &mut lock,
+        (ctx.now, state_dir),
+    )
+    .map_err(refused)?;
     let _ = runs::moved(ctx, &key, lock.step as usize);
     Ok(format!(
         "{key}: lock at step {} of 6\n",
@@ -201,14 +238,19 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
 }
 
 /// The pass ends early: its lock comes off, its claim is free, its worker too.
-pub fn release(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str) -> Said {
+pub fn release(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    (number, session): (u64, &str),
+) -> Said {
     let key = key_of(&repo.name, number);
     let held = claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
     if held.is_some() && !endpass::pending(ctx, &key) {
         runs::stopped(ctx, &key, false);
     }
     let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-        Some(lock) => lock::take_off(ctx.conn, (repo, number, &key), &lock, ctx.now),
+        Some(lock) => lock::take_off(ctx.conn, (repo, number, &key), &lock, (ctx.now, state_dir)),
         None => Ok(()),
     };
     claim::release(ctx.conn, &key, session)?;
@@ -255,9 +297,16 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
         if live && !endpass::pending(ctx, &key) {
             let mut lock = lock;
             if ctx.now - lock.at >= lock::REFRESH {
-                let _ = lock::refresh(ctx.conn, (&repo, number, &key), &mut lock, ctx.now);
+                let _ = lock::refresh(
+                    ctx.conn,
+                    (&repo, number, &key),
+                    &mut lock,
+                    (ctx.now, state_dir),
+                );
             }
-        } else if !live && lock::take_off(ctx.conn, (&repo, number, &key), &lock, ctx.now).is_ok() {
+        } else if !live
+            && lock::take_off(ctx.conn, (&repo, number, &key), &lock, (ctx.now, state_dir)).is_ok()
+        {
             off += 1;
         }
     }

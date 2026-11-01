@@ -11,6 +11,8 @@ mod holds;
 mod level;
 mod limit;
 mod lock;
+mod lockbody;
+mod lockqa;
 pub mod mark;
 pub mod mine;
 mod pass;
@@ -79,6 +81,7 @@ const MOVES: [Move<Pass>; 9] = [
 pub use endpass::{finish, run as end_pass, Ask};
 /// How many passes started today: Automatic review's count against its daily limit.
 pub use limit::today as started_today;
+pub use lockqa::command as plan;
 pub use view::{background, held_prompt};
 
 pub fn register(registry: &mut Registry) {

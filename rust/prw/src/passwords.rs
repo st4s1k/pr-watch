@@ -1,5 +1,5 @@
 //! The words of a review session: `prw review claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|
-//! status|tidy`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
+//! status|tidy`, and the plan's `ask|answer|searched|limit`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
 //! prw-reviews.
 use std::path::Path;
 
@@ -9,9 +9,12 @@ use prw_core::wire::{refused, usage, Args, Reply};
 use prw_core::{clock, paths, store};
 use prw_pr::engine::Ctx;
 use prw_push::{key_of, number};
-use prw_reviews::{session, Ask};
+use prw_reviews::{
+    session::{self, Beat},
+    Ask,
+};
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|status|self-start|self-end> <repo> <pr> ..., prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end> <repo> <pr> ..., prw review tidy";
 
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
@@ -74,14 +77,23 @@ fn on_pr(
         }
         ("heartbeat", []) => session::heartbeat(
             ctx,
-            repo,
-            pr,
-            (id, args.flag("--step"), args.flag("--detail")),
+            state_dir,
+            (repo, pr),
+            &Beat {
+                session: id,
+                step: args.flag("--step"),
+                detail: args.flag("--detail"),
+                waiting: args.flag("--waiting"),
+                skips: args.all("--skip"),
+            },
         ),
+        ("ask" | "answer" | "searched" | "limit", more) => {
+            prw_reviews::plan(ctx.conn, &key_of(&repo.name, pr), word, more)
+        }
         ("threads", []) => session::threads(repo, pr),
         ("hide", [review]) => session::hide(repo, pr, review),
         ("post", [file]) => session::post(ctx, repo, pr, id, file),
-        ("release", []) => session::release(ctx, repo, pr, id),
+        ("release", []) => session::release(ctx, state_dir, repo, (pr, id)),
         ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
         ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &key_of(&repo.name, pr), id),
         ("self-end", []) => prw_reviews::mine::end(

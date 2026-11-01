@@ -598,7 +598,9 @@ prw review heartbeat <repo> <pr> --step 3 --detail 'reading the code, 9 of 19 fi
 ```
 
 The steps are 1 Lock (done by `start-pass`), 2 Ticket (skipped when the PR names none: start at 3), 3 Code, 4 Find,
-5 Comments, 6 Verdict. The detail says **progress only**, in plain words — `3 reading the code, 9 of 19 files`, `4
+5 Comments, 6 Verdict. Name a step you skip from the start in the same call, `--skip '2=no ticket'` (the step, `=`,
+why in a few words; once per step): the lock greys it with the reason, and a status at a skipped step counts as the next
+one. A pass that waits for something of its own adds `--waiting '<what>'`; leave it out when the wait ends. The detail says **progress only**, in plain words — `3 reading the code, 9 of 19 files`, `4
 checking 6 findings`, `5 posting comments`. Never a finding, a verdict or a recap of the PR: text in a
 `REQUEST_CHANGES` body reads as an objection, and a finding belongs in an inline comment on its line.
 
@@ -620,6 +622,22 @@ for many minutes on a queued security scan before posting its verdict).
   will be dismissed".
 
 **A pass ends when its review is done**: the verdict, then the lock off. It never stays open for CI (above).
+
+**Say what the review checked.** Why: the maintainer, 2026-10-09: "I want to be able to communicate the AI algorithm and
+thinking for the author, for transparency". The lock shows, in one closed fold under its bar, the questions the review
+set itself, the broad search it made and what it did not check. Write them as you go, one plain command per call:
+
+```bash
+prw review ask <repo> <pr> '<source: AC 1, ticket Logs, the change>' '<question>'
+prw review answer <repo> <pr> <n> yes '<one line: what decided it>'
+prw review answer <repo> <pr> <n> no '<one line: what decided it>' <comment link>
+prw review searched <repo> <pr> <files> <lines> <found> ['<earlier comments, one line>']
+prw review limit <repo> <pr> '<what was not checked>'
+```
+
+Never a finding's text beyond the one line that says what decided a question: it is the answer, not the comment. The
+lock shows them at its next refresh (within a minute); a pass with none shows no fold. Ask at Ticket and Code, answer at
+Find, note the search and each limit before the verdict.
 
 **Say what the pass is waiting for.** Why: "put somewhere in the reviewing status
 what is it waiting for currently, cause Find step 4 is insufficient". The pass waits only for what it runs

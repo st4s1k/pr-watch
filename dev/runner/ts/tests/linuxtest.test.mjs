@@ -3,11 +3,11 @@
 // Run alone: node --no-warnings --test runner/ts/tests/linuxtest.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { containerName, linuxTest } from '../linuxtest.ts'
+import { tempDir } from './tempdir.mjs'
 
 function world({ status = 0, timedOut = false, up = true, image = true, log = 'a\nb' } = {}) {
   const w = {
@@ -53,8 +53,8 @@ test('a lane name with odd characters still makes a valid container name', () =>
 
 // The real command with a stand-in docker on PATH: it records containers in a folder, `run` stays up until killed
 const CLI = new URL('../cli.mjs', import.meta.url).pathname
-function standIn(runBody) {
-  const root = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), 'lt-'))
+function standIn(t, runBody) {
+  const root = tempDir(t, 'lt')
   const bin = join(root, 'bin'), live = join(root, 'live')
   mkdirSync(bin); mkdirSync(live); mkdirSync(join(root, 'work', 'rust'), { recursive: true })
   writeFileSync(join(bin, 'docker'), `#!/bin/bash
@@ -72,24 +72,24 @@ const runCli = (s, env = {}) => spawn('node', ['--no-warnings', CLI, 'linux-test
   { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, LANE: 'rust', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 const ended = (child) => new Promise((done) => { let out = ''; child.stdout.on('data', (c) => { out += c }); child.on('close', (code) => done({ code, out })) })
 
-test('the command ends green and the container is gone', async () => {
-  const s = standIn('echo test ok; exit 0')
+test('the command ends green and the container is gone', async (t) => {
+  const s = standIn(t, 'echo test ok; exit 0')
   const { code, out } = await ended(runCli(s))
   assert.equal(code, 0)
   assert.match(out, /Linux: green/)
   assert.deepEqual(readdirSync(s.live), [])
 })
 
-test('the command fails and the container is gone', async () => {
-  const s = standIn('echo boom; exit 101')
+test('the command fails and the container is gone', async (t) => {
+  const s = standIn(t, 'echo boom; exit 101')
   const { code, out } = await ended(runCli(s))
   assert.equal(code, 1)
   assert.match(out, /Linux: fails/)
   assert.deepEqual(readdirSync(s.live), [])
 })
 
-test('the command stopped by a signal removes the container before it exits', async () => {
-  const s = standIn('sleep 30')
+test('the command stopped by a signal removes the container before it exits', async (t) => {
+  const s = standIn(t, 'sleep 30')
   const child = runCli(s)
   const done = ended(child)
   for (let i = 0; i < 100 && !existsSync(join(s.live, 'prw-linux-test-rust')); i++) await new Promise((r) => setTimeout(r, 50))

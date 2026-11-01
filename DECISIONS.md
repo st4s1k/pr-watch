@@ -6155,6 +6155,21 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   row. Why: the maintainer, "two rows in by size table, one for plan another for build", "a well planned plan on max
   [doesn't need] a sonnet 5.5 on max as well", "also center the SML XL labels", "my yes" (tools item
   by-size-plan-and-build-rows).
+- **Chats settle by topic, not by size (2026-11-01).** Each topic has its own notes file (dev/topics/), kept in a
+  done folder when finished; a new chat in the clone starts with only the open topics, one line each, like the skills
+  list, and reads one topic's file when named. /settle checks the decision is recorded and the item queued, saves the
+  topic, then clears the chat and resumes by itself (Ghostty's scripting, as resume does); Claude runs it when the
+  maintainer's message opens a new topic, and the fresh chat answers that message. Not at the queue itself: that night,
+  after By size was queued, the maintainer still asked "what about the build row numbers?". Ghostty now; T3 Code
+  threads later, where settling is a new thread. Why: the maintainer, "start any chat from scratch in the pr watch
+  directory and automatically have all the required context to address one single issue", "a single command that
+  does handover+clear+resume ... or somehow do it yourself", "notes could be split in separate files by
+  topics/threads, after they're finished"; quiz "On a new topic", "Ghostty now, T3 later" (tools items topic-files,
+  settle-command).
+- **The devboard is an app a developer installs by choice (2026-11-01).** No DMG and not in dev/setup.sh: one dev
+  command builds it into ~/Applications from the clone (it reads the clone's state, so a developer has the clone), and
+  it restarts itself on new devboard code; /devboard goes. Why: the maintainer, "Can devboard be an actual installer
+  app", quiz "App, no DMG, but only by choice. I just wanted to exclude it from setup" (tools item devboard-app).
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:

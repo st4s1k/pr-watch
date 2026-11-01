@@ -19,3 +19,4 @@
 - [Devboard restart](devboard-restart-is-theirs.md) — after every tools push: kill the old window first, then board-window restart at its place
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
+- [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: save, then "Settled: <topic>. Time to /clear."

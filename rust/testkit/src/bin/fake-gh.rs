@@ -3,6 +3,7 @@
 //! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
 //! it hangs, as a device login says its code), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
 //! `release download -p name -D folder` copies the file at `path` into the folder as `name`).
+//! A `release` call with `--hostname` fails as real gh does.
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -16,6 +17,13 @@ fn main() -> ExitCode {
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
             let _ = file.write_all(format!("{}\n", Value::from(args.clone())).as_bytes());
         }
+    }
+    if args.first().is_some_and(|word| word == "release")
+        && args.iter().any(|arg| arg == "--hostname")
+    {
+        // As real gh: only `api` and `auth` take it, and the usage follows the error.
+        eprintln!("unknown flag: --hostname\n\nUsage:  gh release download [<tag>] [flags]");
+        return ExitCode::from(1);
     }
     let world: Value = std::env::var_os("FAKE_GH_WORLD")
         .and_then(|path| std::fs::read_to_string(path).ok())

@@ -353,6 +353,30 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
 }
 
 #[test]
+fn the_download_from_another_github_host_has_no_hostname_flag() {
+    let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
+    let s = &up.w.s;
+    gh_world(s, &put_archive(&s.root().join("assets"), false));
+    fs::write(
+        up.app.join(INSIDE).join("UPSTREAM"),
+        "git.example.com/acme/pr-watch",
+    )
+    .unwrap();
+    assert_eq!(
+        up.prw(&["update", "check", "--json"]).json()["update"]["behind"],
+        1
+    );
+    let installed = up.prw(&["update", "auto", "--json"]).json();
+    assert_eq!(
+        installed["action"],
+        "updated",
+        "{installed}{}",
+        up.actions()
+    );
+    assert_eq!(up.marker(), "new");
+}
+
+#[test]
 fn the_automatic_update_waits_for_a_job_then_installs_and_says_so() {
     let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
     let s = &up.w.s;

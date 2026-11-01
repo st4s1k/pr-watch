@@ -51,13 +51,15 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, F
         });
     }
     let err = err.join().unwrap_or_default();
-    Err(Failed::Said(
-        err.lines()
-            .last()
-            .unwrap_or(&format!("{name} failed"))
-            .trim()
-            .to_string(),
-    ))
+    Err(Failed::Said(reason(&err, name)))
+}
+
+/// Why a program failed: the first non-empty line of its stderr that is not usage (gh prints the error, then usage).
+fn reason(err: &str, name: &str) -> String {
+    err.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("Usage:"))
+        .map_or_else(|| format!("{name} failed"), str::to_string)
 }
 
 fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
@@ -68,4 +70,20 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String>
         }
         text
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reason;
+
+    #[test]
+    fn the_reason_is_the_error_line_not_the_blank_line_or_usage_after_it() {
+        let err = "unknown flag: --hostname\n\nUsage:  gh release download [<tag>] [flags]\n\nFlags:\n  -D, --dir string\n\n";
+        assert_eq!(reason(err, "gh"), "unknown flag: --hostname");
+    }
+
+    #[test]
+    fn a_silent_failure_says_the_program_failed() {
+        assert_eq!(reason("\n  \n", "gh"), "gh failed");
+    }
 }

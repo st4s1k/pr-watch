@@ -32,6 +32,8 @@ import { markPushedIn } from './shipmark.ts'
 import { shipWorld } from './shipworld.mjs'
 import { sonarCheck } from './sonarcheck.ts'
 import { sonarCheckWorld } from './sonarcheckworld.mjs'
+import { containerName, linuxTest } from './linuxtest.ts'
+import { linuxWorld } from './linuxtestworld.mjs'
 import { startAgain, stopAll, stopWait } from './stop.ts'
 import { stopWorld } from './stopworld.mjs'
 import { systemsDay } from './systemsday.ts'
@@ -227,6 +229,18 @@ export const COMMANDS = {
   'sonar-check': { args: '<worktree>',
     help: 'the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0.',
     run: ([dir]) => { sonarCheck(sonarCheckWorld(f, dir)) } },
+  'linux-test': { args: '<worktree>',
+    help: "cargo test of the folder's rust/ on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not.",
+    run: async ([dir]) => {
+      const name = containerName(process.env.LANE ?? '')
+      const w = linuxWorld(dir, name)
+      const stop = (signal) => () => { try { w.remove(name) } finally { process.exit(128 + signal) } }
+      process.on('SIGTERM', stop(15))
+      process.on('SIGINT', stop(2))
+      process.on('SIGHUP', stop(1))
+      const last = await linuxTest(w, process.env.LANE ?? '')
+      return last === 'Linux: green' ? 0 : 1
+    } },
   loop: by('the runner loop for LANE (feature, bug, tests, Rust or tools), one queue item at a time; start runs it in tmux.',
     loop),
 }

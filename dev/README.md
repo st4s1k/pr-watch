@@ -43,6 +43,11 @@ login):
   maintainer, 2026-10-24: "run sonar before every release". The first scan sets the baseline (`state/sonar-seen.json`);
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
+- Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
+  `runner/ts/linuxtest.ts` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
+  runs `cargo test` of the folder's `rust/` with `--rm` and a 30 minute limit, and removes it on every way out, a stop
+  signal too. The screen guard refuses a session's own `docker run`.
+
 The Rust lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Rust item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
 `run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `rust/` since the

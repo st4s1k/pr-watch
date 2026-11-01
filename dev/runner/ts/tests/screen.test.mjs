@@ -47,6 +47,15 @@ test('the guard: open is refused wherever it runs', () => {
   }
 })
 
+test('the guard: a docker run or create of a session is refused, linux-test and a docker word in text go through', () => {
+  for (const command of ['docker run --rm rust cargo test', 'cd x && docker run -it myoung34/github-runner', 'sudo docker create foo']) {
+    assert.match(guarded(command), /^Refused: a build session starts no container of its own.*run-queue\.sh linux-test/, command)
+  }
+  for (const command of ['run-queue.sh linux-test ../x', 'docker ps', 'git commit -m "no docker run here"', 'grep -n docker run.sh']) {
+    assert.equal(guarded(command), '', command)
+  }
+})
+
 test('the guard: osascript is refused where it runs, its fake as a file goes through', () => {
   assert.match(guarded("osascript -e 'display dialog \"hi\"'"), /^Refused: osascript can put a window/)
   assert.match(guarded("/usr/bin/osascript -e 'beep'"), /^Refused: osascript/)

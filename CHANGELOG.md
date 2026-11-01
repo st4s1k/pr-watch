@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Updates download from your GitHub host
+
+- **Fixed** Updates now install by themselves on our GitHub host. `gh release download` has no `--hostname` flag, so
+  the download failed. The host is now passed with `GH_HOST`; only `gh api` and `gh auth` get `--hostname`.
+- **Fixed** When gh fails, the log and the Update card now show gh's own reason, such as "unknown flag: --hostname".
+  Before, the reason was empty.
+
 ## v1.275.1 · 2026-11-01
 
 ### A review of a big PR reads its whole diff

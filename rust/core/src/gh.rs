@@ -39,14 +39,65 @@ impl Gh {
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(limit, Duration::from_millis);
+        crate::process::run(self.command(host, args), "gh", limit)
+    }
+
+    /// The command for `host`. Only `gh api` and `gh auth` take `--hostname`; every other command (`release download`
+    /// says "unknown flag") is told the host by `GH_HOST`.
+    fn command(&self, host: &str, args: &[String]) -> Command {
         let mut command = Command::new(&self.program);
         command.args(args);
         if !host.is_empty() && host != "github.com" {
-            command.args(["--hostname", host]);
+            if matches!(args.first().map(String::as_str), Some("api" | "auth")) {
+                command.args(["--hostname", host]);
+            } else {
+                command.env("GH_HOST", host);
+            }
         }
         command
             .env("GH_PROMPT_DISABLED", "1")
             .env("GH_NO_UPDATE_NOTIFIER", "1");
-        crate::process::run(command, "gh", limit)
+        command
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Gh;
+    use std::ffi::OsStr;
+
+    fn said(host: &str, args: &[&str]) -> (Vec<String>, Option<String>) {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        let command = Gh {
+            program: "gh".into(),
+        }
+        .command(host, &args);
+        let host_env = command
+            .get_envs()
+            .find(|(name, _)| *name == OsStr::new("GH_HOST"))
+            .and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()));
+        let args = command.get_args().map(|a| a.to_string_lossy().into_owned());
+        (args.collect(), host_env)
+    }
+
+    #[test]
+    fn a_release_download_names_the_host_by_environment_not_by_flag() {
+        let (args, host_env) = said("git.example.com", &["release", "download", "v1"]);
+        assert!(!args.iter().any(|arg| arg == "--hostname"));
+        assert_eq!(host_env.as_deref(), Some("git.example.com"));
+    }
+
+    #[test]
+    fn api_and_auth_take_the_hostname_flag() {
+        let (args, host_env) = said("git.example.com", &["api", "user"]);
+        assert_eq!(args, ["api", "user", "--hostname", "git.example.com"]);
+        assert_eq!(host_env, None);
+    }
+
+    #[test]
+    fn github_com_adds_nothing() {
+        let (args, host_env) = said("github.com", &["release", "download"]);
+        assert_eq!(args, ["release", "download"]);
+        assert_eq!(host_env, None);
     }
 }

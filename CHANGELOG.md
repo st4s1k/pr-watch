@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.275.0 · 2026-11-01
 
 ### Rust builds can test on Linux through one command
 - **Added** Nothing changes for you, a dev tool only. `run-queue.sh linux-test <folder>` runs `cargo test` of that

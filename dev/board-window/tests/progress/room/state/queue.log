@@ -1,0 +1,21 @@
+2026-10-31 07:00 start: Settings keeps its Uninstall at the foot
+2026-10-31 07:11   build session: READY {sha:v1.105.9} Settings keeps its Uninstall at the foot · 0.9 M
+2026-10-31 07:12   {sha:v1.105.9} parses
+2026-10-31 07:14   pushed {sha:v1.105.9} to main
+2026-10-31 07:30   released v1.105.9
+2026-10-31 09:00 start: Events, Activity and Errors become one sheet
+2026-10-31 09:13   build session: READY {sha:v1.106.0} Events, Activity and Errors become one sheet · 1.1 M
+2026-10-31 09:14   {sha:v1.106.0} parses
+2026-10-31 09:16   pushed {sha:v1.106.0} to main
+2026-10-31 09:40   released v1.106.0
+2026-10-31 11:00 start: A fix of Check and Undo
+2026-10-31 11:12   build session: READY {sha:v1.106.1} A fix of Check and Undo · 0.7 M
+2026-10-31 11:13   {sha:v1.106.1} parses
+2026-10-31 11:15   pushed {sha:v1.106.1} to main
+2026-10-31 11:40   released v1.106.1
+2026-10-31 13:40 tests v1.106.1: the changed files' tests (3 files since v1.106.0), beside the builds
+2026-10-31 13:44   changed tests ab12cd3: ALL CHECKS PASSED (Ran 40 tests in 90.0s) · 4 min
+2026-10-31 13:44 tests v1.106.1: passed
+Build waits for room: the week is 12 points ahead. Room about 18:40
+2026-10-31 14:00 paused by the usage gate; looking again about 14:30
+2026-10-31 14:11 [bugs] start: Fix the stage line's circles

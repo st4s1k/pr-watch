@@ -144,7 +144,9 @@ fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, String> {
     let u = hang::usuals(c.lines);
     let ship = c.runner.ship.as_ref();
     let (testing, rerun) = if c.row.key == "queue" { own_suites(c)? } else { (None, None) };
-    let finishing = ship.is_some_and(|s| !s.parked && (s.shipping() || s.nothing));
+    // A pushed item that only waits for its release is a line, not the flight, once the lane builds a newer one
+    let waits_only = |s: &super::shipping::Ship| s.push == StageState::Done && s.secs.is_none() && s.cut.is_none();
+    let finishing = ship.is_some_and(|s| !s.parked && (s.shipping() || s.nothing) && !(c.runner.building.is_some() && waits_only(s)));
     if testing.is_some() || (ship.is_some() && (rerun.is_some() || finishing)) {
         return shipped(kept, c, &u, ship, testing.as_ref(), rerun.as_ref()).map(InFlight::Item);
     }

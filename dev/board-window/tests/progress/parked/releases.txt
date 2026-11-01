@@ -1,0 +1,2 @@
+v1.105.8	21:58	The Log lists every day
+v1.105.9	07:30	Settings keeps its Uninstall at the foot

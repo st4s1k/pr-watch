@@ -79,6 +79,23 @@ impl Limits {
     }
 }
 
+impl Limits {
+    /// True when `path` is in the `tool-results` folder Claude Code keeps for this session, `~/.claude/projects/<project>/<session>/tool-results/`:
+    /// where a big output is saved and the Read tool is pointed. Nothing else under `~/.claude` is.
+    pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+        let (Some(session), Some(home)) = (session.filter(|id| !id.is_empty()), dirs_home()) else {
+            return false;
+        };
+        let projects = resolve(&home.join(".claude/projects"), Path::new("/"));
+        let resolved = resolve(&expand(path), cwd);
+        let Ok(rest) = resolved.strip_prefix(&projects) else {
+            return false;
+        };
+        let parts: Vec<_> = rest.components().collect();
+        parts.len() > 3 && parts[1].as_os_str() == session && parts[2].as_os_str() == "tool-results"
+    }
+}
+
 fn inside(path: &Path, folders: &[PathBuf]) -> bool {
     folders.iter().any(|folder| path.starts_with(folder))
 }

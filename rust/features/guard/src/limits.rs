@@ -16,6 +16,9 @@ struct Raw {
     read: Vec<String>,
     #[serde(default)]
     jira_keys: Vec<String>,
+    /// The tickets folder (`~` is home): a review writes its records and the ticket's `WORK.md` there.
+    #[serde(default)]
+    tickets_dir: String,
     /// The path `prw` was started from, so a file of that name in a worktree is no `prw`.
     #[serde(default)]
     prw: String,
@@ -41,7 +44,11 @@ impl Limits {
             .chain(std::iter::once(
                 &std::env::temp_dir().to_string_lossy().into_owned(),
             ))
-            .map(|folder| resolve(Path::new(folder), Path::new("/")))
+            .chain(
+                Some(&raw.tickets_dir)
+                    .filter(|dir| !dir.is_empty() && matches!(kind, Kind::Review)),
+            )
+            .map(|folder| resolve(&expand(folder), Path::new("/")))
             .collect();
         let readable = folders
             .iter()

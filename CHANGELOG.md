@@ -8,6 +8,28 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The review's note on the PR comes back whole
+
+- **Fixed** The note a review leaves on the PR says what it said before the switch. The head line gives the result
+  ("nothing to fix", "2 comments", "3 steps skipped") and the finish time in UTC and in your own time zone. The six-step
+  bar shows each step as done, running, waiting or skipped, while the review runs and when it is finished.
+- **Added** The note's fold "What the review checked" lists the review's questions with their answers, the files and
+  lines it searched, and what it did not check. "How this review works" under it names the six steps and the main commit
+  of each reference repo the review read.
+- **Added** A review session writes those facts with `prw review ask`, `answer`, `searched` and `limit`. It names a
+  skipped step with `--skip` and what it waits for with `--waiting` on `prw review heartbeat`.
+
+### The review's note on the PR comes back whole
+
+- **Fixed** The note a review leaves on the PR says what it said before the switch. The head line gives the result
+  ("nothing to fix", "2 comments", "3 steps skipped") and the finish time in UTC and in your own time zone. The six-step
+  bar shows each step as done, running, waiting or skipped, while the review runs and when it is finished.
+- **Added** The note's fold "What the review checked" lists the review's questions with their answers, the files and
+  lines it searched, and what it did not check. "How this review works" under it names the six steps and the main commit
+  of each reference repo the review read.
+- **Added** A review session writes those facts with `prw review ask`, `answer`, `searched` and `limit`. It names a
+  skipped step with `--skip` and what it waits for with `--waiting` on `prw review heartbeat`.
+
 ### The app finds its updates again
 
 - **Added** Check for updates finds the newest release again and installs it. Each release now carries the app archive

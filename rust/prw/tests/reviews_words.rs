@@ -135,10 +135,10 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
     let locks = with(&lock, "event=REQUEST_CHANGES");
     assert_eq!(locks.len(), 1, "{lock:?}");
     let body = body_of(locks[0]);
-    assert!(body.contains("Reviewing · step 1 of 6"), "{body}");
+    assert!(body.contains("**Reviewing** · step 1 of 6"), "{body}");
     assert!(
-        body.contains("<details><summary>How this review works") && !body.contains("<details open"),
-        "{body}"
+        !body.contains("<details"),
+        "no question yet, no fold: {body}"
     );
     assert!(
         body.trim_end().ends_with(SHORT) && footers(&body) == 1,

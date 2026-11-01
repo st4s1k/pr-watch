@@ -10,6 +10,7 @@ publish.workspace = true
 prw-core.workspace = true
 prw-guard.workspace = true
 prw-pr.workspace = true
+prw-settings.workspace = true
 prw-push.workspace = true
 prw-sessions.workspace = true
 prw-usage.workspace = true

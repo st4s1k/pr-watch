@@ -44,6 +44,10 @@ pub struct Lock {
     pub head: String,
     pub step: u32,
     pub detail: String,
+    /// What the pass waits for, if it does.
+    pub waiting: String,
+    /// The steps it skips from its start, each with why in a few words.
+    pub skips: Vec<(usize, String)>,
     pub began: i64,
     pub at: i64,
 }

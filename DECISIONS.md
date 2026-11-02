@@ -6168,6 +6168,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   does handover+clear+resume ... or somehow do it yourself", "notes could be split in separate files by
   topics/threads, after they're finished"; quiz "On a new topic", "Ghostty now, T3 later" (tools items topic-files,
   settle-command).
+  Then (2026-11-02): /settle shipped first (39915d8) and writes the topic files, moves a finished one to done and
+  saves the hand-over; topic-files keeps only the rest: the open topics listed when a chat starts, the chat named
+  after its topic, resume-here.md gone. The maintainer, quiz: "Cut it to what /settle lacks".
 - **The devboard is an app a developer installs by choice (2026-11-01).** No DMG and not in dev/setup.sh: one dev
   command builds it into ~/Applications from the clone (it reads the clone's state, so a developer has the clone), and
   it restarts itself on new devboard code; /devboard goes. Why: the maintainer, "Can devboard be an actual installer
@@ -6326,3 +6329,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ran 3,160 Python tests after each release (89 min). The maintainer, 2026-11-02: "yes to all three" (port both to
   Rust and send app and bug work to the Rust lane; pause the tests job and the tests runner and queue "The Python
   goes"; fold the two Settings items into the decided layout).
+
+- **An item that waits for another item is queued with `needs`, never parked; what waited for "the switch" moved
+  (2026-11-02).** A park waits only on what the watchdog can read (`Waits:` a state machine step, maintenance mode, the
+  maintainer's word). The 21 page items parked "until the switch" change the old page, which moves to htmx card by
+  card: they go to Later, each marked for the htmx move of its card, and come back with that card's item. devtools-rust
+  (the dev tools' move to Rust) goes back to the tools queue and waits for python-goes: the app's Rust is done right
+  first, then the dev tools start by themselves. Why: after the switch 23 parks had no way back and hid the real ones;
+  the maintainer, quiz 2026-11-02: "Tools after python-goes; 22 to Later" (21: the docs sweep is a real park).
+
+- **Linux and Windows gate a release from the start of the Windows work (2026-11-02).** The maintainer's yes of
+  2026-11-01 00:10 (linux-test-command: "Linux and Windows run once per release cut ... a release whose Linux or
+  Windows run fails is not cut") starts with the Windows work, after the Rust done right. Until then Linux and Windows
+  run once a day on main's head and never block a release, as "PR Watch's backend is rebuilt in Rust" (1) says;
+  linux-test-command's part 2 stays parked until the Windows work is queued, and goes with it. Why: on the last run
+  (2026-11-01 19:38) Linux and macOS were red and Windows did not answer, so a gate now would stop every release, the
+  live bugs' fixes too. The maintainer, quiz 2026-11-02: "Record it, start with the Windows work".

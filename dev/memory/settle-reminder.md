@@ -26,9 +26,8 @@ Then (2026-11-02): "make sure to descern new topics by yourself, until I mention
 triggered, and we covered multiple areas in this chat" (keychain prompt, auto-approve, build lock: three new topics,
 no /settle). Since then a UserPromptSubmit hook in .claude/settings.local.json asks the topic question on every message.
 
-Then (2026-11-03): "if I throw in new topics during another topic before settle, just queue them somewhere in a topic
-folder file with images if present, and remove after settleled", and "make sure resuming after settle checks pending
-topics". So a new topic while one is open waits in `dev/topics/<name>.md` (State: waiting, words word for word,
+Then (the maintainer, 2026-11-03): a new topic while one is open waits in a topic file with its pictures and goes once
+settled, and the resume after /settle checks the waiting topics. So it waits in `dev/topics/<name>.md` (State: waiting, words word for word,
 pictures in dev/topics/images/); /settle comes only once the open topic settles, and its hand-over points at every
 waiting file. The steps are in dev/skills/settle/SKILL.md. The hook listing open topics by itself is the tools item
 topic-files.

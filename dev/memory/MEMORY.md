@@ -20,3 +20,4 @@
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures
+- [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quote the maintainer only in a Confirmed line, a carried message, a waiting topic

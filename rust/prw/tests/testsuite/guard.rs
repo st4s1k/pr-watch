@@ -194,20 +194,46 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     assert!(refused(&jira));
 }
 
-#[test]
-fn a_refusal_answers_in_under_twenty_milliseconds() {
-    let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
-    let best = (0..7)
+/// The fastest of seven runs of `act`: the best run is the one the load disturbed least.
+fn best_of(mut act: impl FnMut()) -> Duration {
+    (0..7)
         .map(|_| {
             let start = Instant::now();
-            let run = bash(&s, &fix, &folder, "git push");
-            assert!(refused(&run));
+            act();
             start.elapsed()
         })
         .min()
-        .unwrap();
-    assert!(best < Duration::from_millis(20), "{best:?}");
+        .unwrap()
+}
+
+/// What a refusal may cost beyond starting `prw` at all; the same load slows both the same way.
+const REFUSAL_EXTRA: Duration = Duration::from_millis(8);
+
+/// A refusal is quick when it costs at most `REFUSAL_EXTRA` more than `prw version`, which does nothing.
+fn refusal_is_quick(refuse: impl FnMut(), start_only: impl FnMut()) -> bool {
+    let start = best_of(start_only);
+    best_of(refuse) <= start + REFUSAL_EXTRA
+}
+
+#[test]
+fn a_refusal_costs_no_more_than_starting_prw_does() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let refuse = || assert!(refused(&bash(&s, &fix, &folder, "git push")));
+    let start_only = || assert_eq!(s.prw(&["version"]).code, 0);
+    assert!(refusal_is_quick(refuse, start_only));
+}
+
+#[test]
+fn a_guard_that_sleeps_twenty_milliseconds_on_a_refusal_is_caught() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+    let slow = || {
+        std::thread::sleep(Duration::from_millis(20));
+        assert!(refused(&bash(&s, &fix, &folder, "git push")));
+    };
+    let start_only = || assert_eq!(s.prw(&["version"]).code, 0);
+    assert!(!refusal_is_quick(slow, start_only));
 }
 
 #[test]

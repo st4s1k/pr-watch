@@ -25,3 +25,4 @@ old/findings-to-channel.log
 
 # The progress cases (board-window/tests/progress/) are test worlds: their state, inbox, sessions and parked folders belong to them
 !/board-window/tests/progress/**
+topics/images/

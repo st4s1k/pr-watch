@@ -10,6 +10,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFi
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { takeCargoLock } from './cargoworld.mjs'
 import { clashWorld } from './clashworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
@@ -192,7 +193,17 @@ export function toolsWorld(f) {
     ahead: (branch) => Number(gitOut(repo, 'rev-list', '--count', `${MAIN}..${branch}`)) || 0,
     onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', MAIN, 'HEAD'),
     ...clashWorld(wt, inTree(), MAIN, pass.say),   // the rebase on main, a clash in the board's version settled
-    check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: inTree(), env: ownEnv() }).status === 0,
+    // the check in two runs, one log: all but the window; then the window's cargo tests, under the cargo lock
+    check: (log) => {
+      const how = { cwd: inTree(), env: ownEnv() }
+      const first = runInto(log, './devboard/check.sh', ['--no-update', 'tests', 'types', 'plugin', 'readers', 'runner', 'strings'], how)
+      const free = takeCargoLock(f, 'devboard window tests', log)
+      try {
+        return runInto(log, './devboard/check.sh', ['--no-update', 'window'], how, 'a').status === 0 && first.status === 0
+      } finally {
+        free()
+      }
+    },
     // the landing: the push, under the land lock and the ship lock
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
       { who: f.who, what: 'tools item onto main', next: 'puts its item on main' }),

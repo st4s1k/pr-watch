@@ -20,9 +20,10 @@ const ITEMS = {                                      // the queue folder's files
 }
 
 const CHECK = `#!/bin/bash
+# the runner runs it twice: all but the window, then the window (which passes here)
 cd "$(dirname "$0")/.."
 echo checked >> "$HOME/checks"
-[ -f BROKEN ] && { echo "FAIL  tests"; echo "FAILED: tests"; exit 1; }
+[ -f BROKEN ] && [ "$2" != window ] && { echo "FAIL  tests"; echo "FAILED: tests"; exit 1; }
 echo "ALL BOARD CHECKS PASSED (fake)"
 `
 

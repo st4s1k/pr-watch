@@ -8,7 +8,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CUT_WAIT, fixPrompt, land, notesOnly, settleLive } from '../toolsland.ts'
+import { CUT_WAIT, failedChecks, fixPrompt, land, notesOnly, settleLive } from '../toolsland.ts'
 import { PLUGIN } from '../versionclash.ts'
 import { T, toolsKit, WT } from './toolskit.mjs'
 
@@ -375,4 +375,13 @@ test('a park with no file in the queue folder: said, nothing pushed, no commit',
   await land(w, ITEM, BRANCH)
   assert.ok(w.said.includes(`  park: no item "${ITEM}" in the queue folder`))
   assert.ok(!w.steps.some((s) => s.startsWith('queue parked') || s === 'push' || s.startsWith('commit') || s.startsWith('tools-work')))
+})
+
+test('failedChecks names the failed parts of both runs', () => {
+  assert.equal(failedChecks('x\nFAILED: tests types\ny\nFAILED: window\n'), 'tests types window')
+})
+
+test('the fix prompt asks only for the failing parts', () => {
+  const p = fixPrompt(T, WT, ITEM, BRANCH, 'why', LOG)
+  assert.ok(p.includes('only the parts that failed') && !p.includes('check.sh --no-update until it passes'))
 })

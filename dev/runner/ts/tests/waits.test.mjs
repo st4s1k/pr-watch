@@ -245,3 +245,10 @@ test('a wait by a rule is given to the runner\'s holds, once, and ends with it; 
   ready(yours, '', '')
   assert.deepEqual(yours.gave, ['', ''])           // a Pause of yours ends any wait, and is none
 })
+
+test('a waiter names since when the holder has the lock', () => {
+  const w = lock({ there: true, pid: '41', note: "the Rust runner: cargo tests of abc1234", alive: ['41'] })
+  w.since = () => '13:01'
+  hold(w, '/s/.cargo.lock', '77', { who: 'the tools runner', what: 'cargo tests of def5678', next: 'runs cargo tests of def5678' })
+  assert.deepEqual(w.said, ["  waits for the Rust runner's cargo tests of abc1234 (since 13:01), then runs cargo tests of def5678"])
+})

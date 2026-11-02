@@ -268,14 +268,14 @@ class Parallel(unittest.TestCase):
                              capture_output=True, text=True, timeout=120)
         said = textwrap.indent(run.stdout + run.stderr, "    ")     # indented: its FAIL lines are not this run's
         self.assertEqual(run.returncode, 1, said)
-        self.assertIn("-- test_harness.Parallel.Notifies · 1 test · ", run.stdout)
-        self.assertIn(" · FAILED, its output is at the end", run.stdout)
-        self.assertIn("\nFAIL: notifications (tests.test_harness.Parallel.Notifies)\n", run.stdout,
-                      "in unittest's words: the runner's failed-tests.py names it")
+        self.assertTrue("-- test_harness.Parallel.Notifies · 1 test · " in run.stdout, said)
+        self.assertTrue(" · FAILED, its output is at the end" in run.stdout, said)
+        self.assertTrue("\nFAIL: notifications (tests.test_harness.Parallel.Notifies)\n" in run.stdout,
+                        "in unittest's words: the runner's failed-tests.py names it\n" + said)
         shown = re.findall(r"^AssertionError: a test would have shown a notification on the Mac's screen: (\S+) .*$",
                            run.stdout, flags=re.M)
         self.assertEqual(shown, ["terminal-notifier", "osascript"], said)
-        self.assertIn("api #199: a test notification", run.stdout)
+        self.assertTrue("api #199: a test notification" in run.stdout, said)
         self.assertEqual(os.listdir(folder), [], "the job's records are removed with its folder")
 
     def test_a_job_writes_its_notifications_to_a_log_of_its_own(self):

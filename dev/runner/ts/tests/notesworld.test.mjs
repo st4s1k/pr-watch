@@ -37,7 +37,7 @@ function world() {
     run(clone, 'fetch', '-q', 'origin')
   }
   const tree = join(root, 'work', 'tools-notes')
-  return { root, clone, origin, ahead, tree, done: () => rmSync(root, { recursive: true, force: true }) }
+  return { root, clone, origin, other, ahead, tree, done: () => rmSync(root, { recursive: true, force: true }) }
 }
 
 test('an edited and a new file under memory and notes: one commit holding only those, pushed; the clone then fast-forwards', () => {
@@ -73,7 +73,26 @@ test('an edit elsewhere (dev/README.md) is not committed; with no notes edit not
   }
 })
 
-test('a file main changed meanwhile: the edit stays as it was, and the reason names the file', () => {
+test('a note both sides edited in different places: one commit with both, pushed, no wait', () => {
+  const w = world()
+  try {
+    put(w.other, 'dev/notes/n.md', 'top\nmiddle\nbottom\n')     // a note of three lines on main
+    run(w.other, 'add', '-A')
+    run(w.other, 'commit', '-q', '-m', 'three lines')
+    run(w.other, 'push', '-q', 'origin', 'HEAD:main')
+    run(w.clone, 'pull', '-q', '--ff-only', 'origin', 'main')
+    w.ahead('dev/notes/n.md', 'top main\nmiddle\nbottom\n')
+    put(w.clone, 'dev/notes/n.md', 'top\nmiddle\nbottom mine\n')
+    assert.equal(notesToMain(w.clone, DIRS, 'origin/main', w.tree), '')
+    assert.equal(run(w.origin, 'show', 'main:dev/notes/n.md').stdout, 'top main\nmiddle\nbottom mine\n')
+    assert.equal(run(w.origin, 'log', '-1', '--format=%s', 'main').stdout.trim(), NOTES_COMMIT)
+    assert.ok(!existsSync(join(w.tree, '.notes-base')))
+  } finally {
+    w.done()
+  }
+})
+
+test('the same line changed on both sides: the edit stays as it was, and the reason names the file', () => {
   const w = world()
   try {
     w.ahead('dev/notes/n.md', 'main changed\n')
@@ -83,6 +102,20 @@ test('a file main changed meanwhile: the edit stays as it was, and the reason na
     assert.equal(readFileSync(join(w.clone, 'dev/notes/n.md'), 'utf8'), 'my edit\n')
     assert.ok(existsSync(join(w.clone, 'dev/memory/b.md')))
     assert.equal(run(w.clone, 'log', '-1', '--format=%s', 'origin/main').stdout.trim(), 'ahead dev/notes/n.md')
+    assert.ok(!existsSync(w.tree))
+  } finally {
+    w.done()
+  }
+})
+
+test('dev/memory/checks.md new in the clone and on main: both rows kept', () => {
+  const w = world()
+  try {
+    w.ahead('dev/memory/checks.md', '| Rule | By |\n| main row | hook |\n')
+    put(w.clone, 'dev/memory/checks.md', '| Rule | By |\n| clone row | guard |\n')
+    assert.equal(notesToMain(w.clone, DIRS, 'origin/main', w.tree), '')
+    const merged = run(w.origin, 'show', 'main:dev/memory/checks.md').stdout
+    assert.ok(merged.includes('main row') && merged.includes('clone row'), merged)
   } finally {
     w.done()
   }

@@ -16,7 +16,7 @@
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
 # board   the dev board: node 22.18 or newer, TypeScript's tsc, the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
-#         session size reminder, resume after /clear, /settle's Stop hook, and the runner's commands allowed
+#         guard (dev-guard) before a tool call, the topic check, the session size reminder, resume after /clear, /settle's Stop hook, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
 #         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
@@ -178,6 +178,8 @@ except (OSError, ValueError):
     settings = {}
 before = json.dumps(settings, sort_keys=True)
 hooks = settings.setdefault("hooks", {})
+TOPIC_CHECK = ("echo 'Topic check: is this message about another thing than the topic in hand (a new bug, screen, setting or "
+               "question), even without the word topic? Then run /settle first and carry the message word for word.'")
 
 def put(event, matcher, scripts, command, timeout):
     """One hook of ours: a hook naming that script (here or in another folder; its Python file before the dev side
@@ -194,8 +196,10 @@ def put(event, matcher, scripts, command, timeout):
     entries.append(entry)
 
 put("PreToolUse", "Workflow", ("usage/usage.py --gate", "run-queue.sh usage --gate"), f"{tools}/run-queue.sh usage --gate", 120)
+put("PreToolUse", "Bash|Glob|Edit|Write|Agent", ("dev-guard",), f"{tools}/board-window/target/release/dev-guard", 10)
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
+put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
 put("SessionStart", "clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear"),
     f"{tools}/run-queue.sh resume-after-clear", 10)
 put("Stop", None, ("board-window settle stop",), f"{tools}/board-window/target/release/board-window settle stop {tools}", 10)
@@ -210,7 +214,7 @@ else:
         json.dump(settings, out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
-    print("  written: the usage gate, the session size reminder, resume after /clear, /clear after /settle, the runner's commands allowed")
+    print("  written: the usage gate, the dev guard, the session size reminder, the topic check, resume after /clear, /clear after /settle, the runner's commands allowed")
 EOF
 }
 

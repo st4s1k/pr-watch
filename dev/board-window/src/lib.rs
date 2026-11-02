@@ -25,6 +25,7 @@ mod gate;
 mod gatebox;
 mod gaterow;
 mod gatewords;
+pub mod guard;
 pub mod header;
 mod hold;
 mod icons;

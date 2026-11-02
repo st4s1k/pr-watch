@@ -10,7 +10,9 @@
 // week's colour, and its value is written on the percent axis (the maintainer, 2026-10-31: "the line showing
 // percentage follows the horizontal axis not vertical") (the maintainer, 2026-10-30: "I want a horizontal
 // line, let it be week used color red/green depending, dashed, whole chart width length, showing the hovered
-// vertical percentage value in the week used color in the percentages axis").
+// vertical percentage value in the week used color in the percentages axis") (the maintainer, 2026-11-02: "don't lock
+// horizontal usage line indicator at 100, but also don't let it expand the horizontal axis to infinity, let it cover
+// all visible range").
 use crate::area;
 use crate::parts::record;
 use crate::read::{list, num, point, points};
@@ -23,7 +25,7 @@ use eframe::egui::{
     self, pos2, vec2, Color32, CornerRadius, Rect, RichText, Stroke, StrokeKind, Ui,
 };
 use egui_plot::{
-    GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span, Text,
+    GridMark, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span, Text,
     VLine,
 };
 use serde_json::Value;
@@ -236,18 +238,9 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
             if let Some(at) = at {
                 if (0.0..=100.0).contains(&at.x) {
                     p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
-                    // across the whole chart at the pointer's height, in the week's colour
-                    {
-                        let y = at.y.clamp(0.0, 100.0); // above 100 the line would grow the chart, and the chart the line
-                        held.set(Some(y));
-                        p.hline(
-                            HLine::new("", y)
-                                .color(week)
-                                .width(1.0)
-                                .style(LineStyle::Dashed { length: 8.0 })
-                                .allow_hover(false),
-                        );
-                    }
+                    // its value, wherever the pointer is in the chart; the line itself is painted after the plot, as an
+                    // HLine would join the plot's bounds and the chart would grow with it
+                    held.set(Some(at.y));
                 }
             }
             at
@@ -259,6 +252,15 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
     // that value again on the percent axis, at the line's height
     if let Some(y) = held.get() {
         let height = shown.transform.position_from_point_y(y);
+        // across the chart's whole frame, dashed as egui_plot dashes a LineStyle::Dashed { length: 8.0 }
+        let frame = *shown.transform.frame();
+        if (frame.top()..=frame.bottom()).contains(&height) {
+            let dash = 8.0;
+            let line = [pos2(frame.left(), height), pos2(frame.right(), height)];
+            let gap = dash * (std::f32::consts::GOLDEN_RATIO - 1.0);
+            let shapes = egui::Shape::dashed_line(&line, Stroke::new(1.0, week), dash, gap);
+            ui.painter().with_clip_rect(frame).extend(shapes);
+        }
         on_axis(ui, rect, height, &percent(y), week);
     }
     // the day under the pointer is lit in the next frame: the chart is drawn before the pointer is read

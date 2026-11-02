@@ -316,8 +316,8 @@ class Installer(unittest.TestCase):
             links = os.path.join(box.home, ".claude", "skills")
             self.assertEqual(os.readlink(os.path.join(links, "pr-review")), os.path.join(box.state, "skills", "pr-review"))
             self.assertFalse(os.path.lexists(os.path.join(links, "open-channel")), "no longer installed")
-            os.remove(os.path.join(links, "simple-message"))                # an older install's link into the repo
-            os.symlink(os.path.join(REPO, "skills", "simple-message"), os.path.join(links, "simple-message"))
+            os.remove(os.path.join(links, "writing-std"))                   # an older install's link into the repo
+            os.symlink(os.path.join(REPO, "skills", "writing-std"), os.path.join(links, "writing-std"))
             os.makedirs(os.path.join(links, "mine"))                        # a skill of your own
             dry = box.run(["./uninstall.sh", "--dry-run"]).stdout
             self.assertIn("Dry run: nothing was removed.", dry)

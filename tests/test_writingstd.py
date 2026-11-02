@@ -241,27 +241,33 @@ class Skills(unittest.TestCase):
             for words in (*RULE_11, BLUNT):
                 self.assertNotIn(words, text, name)
 
-    def test_simple_message_is_a_short_pointer_to_writing_std(self):
-        text = read("skills", "simple-message", "SKILL.md")
-        body = text.split("-->", 1)[1].strip().split("\n")
-        self.assertEqual(body[0], "This moved to writing-std; use that.")
-        self.assertLessEqual(len(body), 3)
-        self.assertNotIn("when_to_use", text, "it no longer offers itself for messages")
-
-    def test_no_shipped_file_names_simple_message_but_its_own_pointer(self):
+    def test_no_shipped_file_names_simple_message(self):
         named = []
         for part in SHIPPED:
             path = os.path.join(REPO, part)
             found = [path] if os.path.isfile(path) else [os.path.join(top, name) for top, _, names in os.walk(path)
                                                          if "__pycache__" not in top for name in names]
             for file in found:
-                if os.path.relpath(file, SKILLS).startswith("simple-message" + os.sep) \
-                        or os.path.relpath(file, SKILLS) == ".taken.json":   # hashes by file, no text for people
-                    continue
                 with open(file, "rb") as source:
                     if b"simple-message" in source.read():
                         named.append(os.path.relpath(file, REPO))
         self.assertEqual(named, [])
+
+    def test_no_shipped_skill_folder_is_left_for_simple_message(self):
+        for top in ("skills", "skills-prw"):
+            self.assertFalse(os.path.exists(os.path.join(REPO, top, "simple-message")), top)
+
+    def test_each_shipped_skill_loads_at_most_400_characters_of_description(self):
+        for top in ("skills", "skills-prw"):
+            for name in sorted(os.listdir(os.path.join(REPO, top))):
+                path = os.path.join(REPO, top, name, "SKILL.md")
+                if not os.path.isfile(path):
+                    continue
+                head = read(top, name, "SKILL.md").split("\n---\n", 1)[0]
+                fields = {key: value for key, value in re.findall(r"^(description|when_to_use): (.*)$", head, re.M)}
+                loaded = sum(len(value.strip("'")) for value in fields.values())
+                self.assertTrue(fields.get("description"), f"{top}/{name}")
+                self.assertLessEqual(loaded, 400, f"{top}/{name} loads {loaded} characters")
 
     def test_setup_and_the_reviews_page_name_writing_std(self):
         self.assertIn('"writing-std": "', read("bin", "skills", "skillfiles.py"), "its line in the setup's Check step")

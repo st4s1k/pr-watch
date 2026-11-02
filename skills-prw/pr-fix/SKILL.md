@@ -1,7 +1,7 @@
 ---
 name: pr-fix
-description: Fix and push your user's pull requests of one story as the Claude session PR Watch started for it, when no session of theirs is on it, each in the worktree PR Watch names. Covers the review's findings, teammates' comments and failing checks; reading the ticket and the reference repos first; the smallest fix in the repo's style, with a test that fails without it; one reply per item; then the fixes staged and said so, for PR Watch to fold into the PR's one commit and push with a lease. Never another branch, your user's checkout, a merge or Jira. Use when PR Watch started this session itself (only then), whenever it tells you about a finding, a comment, a failing check or a pushed fix, even if it does not name this skill again.
-when_to_use: 'The first prompt says PR Watch started this session for a PR (Auto-fix), or a message from PR Watch brings findings, a teammate''s comment, a failing check, or that it pushed your fixes. Not for a session your user opened: theirs follows their own workflow.'
+description: 'Fix your user''s PRs of one story in the worktree PR Watch names: review findings, comments, failing checks; smallest fix with a test, one reply per item, staged, never pushed.'
+when_to_use: PR Watch started this session (Auto-fix), or its message brings findings, a teammate's comment, a failing check or a pushed fix. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"

@@ -1,7 +1,7 @@
 ---
 name: pr-implement
-description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, settling by rule what a rule answers and asking your user on PR Watch's page only what blocks, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and its PR, ready for review, on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
-when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
+description: 'Implement one Jira ticket your user started in PR Watch: plan per criterion, wait for Build it, test first, smallest change, PR on your own branch.'
+when_to_use: Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
   skill-docs-version: "9"

@@ -1,7 +1,7 @@
 ---
 name: pr-review
-description: Review one pull request in any service repo and leave comments the author can act on — plain short English, one problem per comment, a small snippet showing the fix. Locks the PR with a REQUEST_CHANGES before reading it, its body a "Reviewing · step N of 6" status refreshed about every minute, so the merge cannot land mid-review and the pass can take the time it needs. Covers the author/state gates, picking the smallest open PR, reading the ticket, finding and disproving, anchoring comments GitHub accepts, the triage note (what is green-but-wrong, reposted fresh each round with the previous one deleted), keeping old comments honest across rounds, the verdict (claim with a "reviewing" REQUEST_CHANGES, always dismiss it at the end, approve when nothing is outstanding), and the review record. Use when asked to "review PR N", "recheck PR N", "comment on the PR", or "which PR next".
-when_to_use: User asks to review a PR, recheck a PR after a push, leave or resolve PR comments, approve a PR, or asks whether a PR matches its ticket. Also before posting any GitHub review comment.
+description: 'Review one pull request: leave comments the author can act on, claim with a REQUEST_CHANGES, dismiss it at the end, approve when nothing is outstanding.'
+when_to_use: Asked to "review PR N", "recheck PR N", "comment on the PR", "which PR next", approve a PR, resolve comments, or whether a PR matches its ticket. Before posting any GitHub review comment.
 allowed-tools: Bash(gh *) Bash(git *) Bash(prw *) Read Write Edit Grep Glob
 metadata:
   skill-docs-version: "9"

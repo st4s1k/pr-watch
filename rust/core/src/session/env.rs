@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde_json::{json, Map, Value};
 
-use crate::home;
+use crate::{home, programs};
 
 /// Where claude lives when it is not on PATH (under your home folder, and Homebrew's place).
 const PLACES: [&str; 3] = [
@@ -50,11 +50,14 @@ pub fn new_claude_id() -> Result<String, String> {
     ))
 }
 
-/// The claude program: PATH first, then the places the installers use.
+/// The claude program: PATH first, then the places the installers use (`PRW_PLACES` replaces them, for tests).
 pub fn claude() -> Result<PathBuf, String> {
     which::which("claude")
         .ok()
         .or_else(|| {
+            if std::env::var_os("PRW_PLACES").is_some() {
+                return programs::find("claude");
+            }
             let (home, brew) = (home::user_dir(), Path::new("/opt/homebrew/bin/claude"));
             home.into_iter()
                 .flat_map(|home| PLACES.map(|place| home.join(place)))

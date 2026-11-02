@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Reading your plan's usage asks for no keychain password
+
+- **Fixed** On macOS, reading your plan's usage no longer asks for your keychain password, after an update too. PR Watch
+  reads Claude Code's login through Apple's `/usr/bin/security` command again, as before the switch.
+- **Changed** Windows and Linux keep reading the login through the system's secret store.
+
 ## v1.282.1 · 2026-11-03
 
 ### PR Watch runs the new code after it updates itself

@@ -207,7 +207,8 @@ fn the_sessions_sheet_and_a_cards_session_lines_as_the_page_reads_them() {
     );
 
     // a host no record owns is a red row; End it names it by the window's name and ends it; a session of PR Watch is not ended so
-    assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
+    let rogue = w.s.prw(&["host", "rogue1", "--", "claude"]);
+    assert_eq!(rogue.code, 0, "{}", rogue.err);
     let sessions = sheet(&server);
     let red = row(&sessions, "rogue1").expect("the rogue row");
     assert!(

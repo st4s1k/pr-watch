@@ -23,7 +23,9 @@ pub struct Listener {
 }
 
 impl Listener {
-    /// Binds the session's socket; a live host with that id makes it fail, a dead one's socket is replaced.
+    /// Binds the session's socket; a live host with that id makes it fail, a dead one's socket is replaced. The socket
+    /// is bound under another name and renamed into place already listening: a `<id>.sock` that refuses is always a
+    /// dead host's, so a list that forgets it never takes a starting host's socket away.
     pub fn bind(state_dir: &Path, id: &str) -> io::Result<Listener> {
         let folder = folder(state_dir);
         DirBuilder::new()
@@ -32,17 +34,17 @@ impl Listener {
             .create(&folder)?;
         std::fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
         let path = marker(state_dir, id);
-        if path.exists() {
-            if connect(state_dir, id).is_ok() {
-                return Err(io::Error::new(
-                    io::ErrorKind::AddrInUse,
-                    format!("session {id} is running"),
-                ));
-            }
-            std::fs::remove_file(&path)?;
+        if path.exists() && connect(state_dir, id).is_ok() {
+            return Err(io::Error::new(
+                io::ErrorKind::AddrInUse,
+                format!("session {id} is running"),
+            ));
         }
-        let socket = tokio::net::UnixListener::bind(&path)?;
-        std::fs::set_permissions(&path, Permissions::from_mode(0o600))?;
+        let fresh = path.with_extension("new");
+        let _ = std::fs::remove_file(&fresh);
+        let socket = tokio::net::UnixListener::bind(&fresh)?;
+        std::fs::set_permissions(&fresh, Permissions::from_mode(0o600))?;
+        std::fs::rename(&fresh, &path)?;
         Ok(Listener { socket, path })
     }
 

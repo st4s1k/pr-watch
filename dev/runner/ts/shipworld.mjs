@@ -193,6 +193,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       const done = toolLogged(f.log, 'queuedir', 'done', fl, names[0], sha.slice(0, 7))
       return done.ok ? '' : 'the queue folder did not take it (see queue.log)'
     },
+    parkedSlug: (title) => (queuedir.find(fl, title, 'parked', true) ? slugOf(title) : null),
     itemText: (item) => {                            // null when no queued item has that title (gone or parked)
       const names = queuedir.exact(fl, item)
       return names.length === 1 ? (queuedir.items(fl).find((i) => i.name === names[0])?.text ?? null) : null

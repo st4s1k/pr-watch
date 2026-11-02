@@ -76,6 +76,12 @@ impl Repo {
         all.into_iter().find(|(key, _)| *key == lane).unwrap().1
     }
 
+    /// A commit's time as a row shows it ("10-24 15:30", this Mac's)
+    fn shown(&self, rev: &str) -> String {
+        let said = git(&self.dir, &ago(0), &["log", "-1", "--format=%cI", rev]);
+        said.parse::<jiff::Timestamp>().unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%m-%d %H:%M").to_string()
+    }
+
     /// The lane's Mark all seen, as the board's press writes it
     fn press(&self, file: &str, time: &str) {
         fs::write(self.tools().join("state").join(file), json!({ "doneSeen": time }).to_string()).unwrap();
@@ -132,11 +138,46 @@ fn a_push_that_changed_the_sha_is_found_by_its_title() {
     // the runner names the commit it built; main got the same commit rebased, with a sha of its own
     let r = Repo::new("rebased");
     r.queue("done: A item (1234567)", &[("done/app/a.json", "{}")], 10 * DAY);
-    r.queue("part: A item", &[("app/b.json", "{}")], 10 * DAY - 1); // a part names no commit at all
     let rows = r.rows("queue");
-    assert_eq!(rows.len(), 2);
-    assert!(rows.iter().all(|x| x.sha == r.a[..7]), "main's commit is the one shown: {rows:?}");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].sha, r.a[..7], "main's commit is the one shown: {rows:?}");
     assert_eq!(rows[0].sonar, "2 fixed");
+}
+
+#[test]
+fn a_part_that_names_no_commit_is_found_by_its_title() {
+    let r = Repo::new("part-by-title");
+    r.queue("part: A item", &[("app/b.json", "{}")], 10 * DAY);
+    let rows = r.rows("queue");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].sha, r.a[..7], "main's commit is the one shown: {rows:?}");
+}
+
+#[test]
+fn one_push_is_one_row_though_the_queue_branch_names_it_three_times() {
+    // as 2cef4c4 was: the queued item's text was rewritten twice by hand ("part:", no commit named) before its build, main's
+    // commit has the item's title for subject so the title finds it for each, and the done mark came after the release
+    let r = Repo::new("thrice");
+    r.queue("part: A item", &[("app/a.json", "{}")], 10 * DAY + 300);
+    r.queue("part: A item", &[("app/a.json", "{\"again\": true}")], 10 * DAY + 299);
+    r.done("app", "a", "A item", &r.a, 10 * DAY);
+    let rows = r.rows("queue");
+    assert_eq!(titles(&rows), ["A item"], "{rows:?}");
+    assert_eq!(rows[0].sha, r.a[..7]);
+    assert_eq!(rows[0].day, r.shown("queue"), "the time of the done mark, not of the release that carried it");
+    assert_eq!(rows[0].sonar, "2 fixed");
+}
+
+#[test]
+fn parts_that_each_name_their_own_push_are_a_row_each() {
+    let r = Repo::new("own-pushes");
+    let (a7, b7) = (r.a[..7].to_string(), r.b[..7].to_string());
+    r.queue(&format!("part: X ({a7})"), &[("tools/x.json", "{}")], 30);
+    r.queue(&format!("part: X ({b7})"), &[("tools/x.json", "{\"two\": true}")], 20);
+    r.queue("done: X (1234567)", &[("done/tools/x.json", "{}")], 10);
+    let rows = r.rows("tools");
+    let shas: Vec<&str> = rows.iter().map(|x| x.sha.as_str()).collect();
+    assert_eq!(shas, ["1234567", b7.as_str(), a7.as_str()], "newest first: {rows:?}");
 }
 
 #[test]

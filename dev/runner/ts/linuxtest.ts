@@ -1,4 +1,4 @@
-// run-queue.sh linux-test <folder>: `cargo test` of <folder>/rust/ on Linux, in one Docker container this code owns
+// run-queue.sh linux-test <folder>: `cargo nextest run` and `cargo test --doc` of <folder>/rust/ on Linux, in one Docker container this code owns
 // (the maintainer, 2026-10-31: "make sure the owner of the container opens and closes it in code"). The container is
 // named prw-linux-test-<lane>, runs with --rm from an image that already has Rust (built once, kept), and is removed on
 // every way out: the test ends, fails, runs past its limit, or the command is stopped (stop() below, from a signal).

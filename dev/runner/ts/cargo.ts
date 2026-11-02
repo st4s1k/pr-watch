@@ -1,5 +1,5 @@
 // The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under rust/ ships only
-// when cargo fmt, clippy and test pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
+// when cargo fmt, clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
 // Rust lane ships only what cargo accepts). A commit that changes nothing there runs nothing. Pure: the runner's world
 // comes in as a CargoWorld, the real one in shipworld.mjs.
 import { short } from './names.ts'
@@ -21,6 +21,16 @@ export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-w
   "comment or review post, a Jira write), each written first and seen failing, as the item's Act tests list them. Write " +
   'unit tests only for the state machine and time math. Your push is not released, no version bump; only the item named ' +
   'rust-switch releases.'
+
+// The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
+export function failedTests(log: string): string[] {
+  const found = new Set<string>()
+  for (const line of log.split('\n')) {
+    const m = /^ *(?:FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|ABORT|EXEC-FAIL) +\[[^\]]*\] +(?:\( *\d+\/\d+\) +)?(\S+ \S+)/.exec(line)
+    if (m) found.add(m[1]!)
+  }
+  return [...found]
+}
 
 export type CargoWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main

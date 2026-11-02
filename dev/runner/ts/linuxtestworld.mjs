@@ -6,7 +6,9 @@ import { IMAGE } from './linuxtest.ts'
 
 const ASK_SECONDS = 30
 const BUILD_MINUTES = 15
-const DOCKERFILE = 'FROM rust:1\nRUN apt-get update && apt-get install -y --no-install-recommends git pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*\n'
+const NEXTEST = '0.9.150'                       // the pinned cargo-nextest, a prebuilt binary
+const DOCKERFILE = 'FROM rust:1\nRUN apt-get update && apt-get install -y --no-install-recommends git pkg-config libssl-dev curl && rm -rf /var/lib/apt/lists/*\n' +
+  `RUN curl -LsSf https://get.nexte.st/${NEXTEST}/linux | tar zxf - -C /usr/local/cargo/bin\n`
 const docker = (args, options = {}) => spawnSync('docker', args, { encoding: 'utf8', timeout: ASK_SECONDS * 1000, ...options })
 
 export function linuxWorld(folder, name, say = console.log) {
@@ -21,7 +23,7 @@ export function linuxWorld(folder, name, say = console.log) {
     remove: (n) => { docker(['rm', '-f', n], { stdio: 'ignore' }) },
     run: (n, limitMinutes) => new Promise((done) => {
       const child = spawn('docker', ['run', '--rm', '--name', n, '-v', `${rust}:/src:ro`, '-e', 'CARGO_TARGET_DIR=/target',
-        '-w', '/src', IMAGE, 'cargo', 'test'], { stdio: ['ignore', 'pipe', 'pipe'] })
+        '-w', '/src', IMAGE, 'sh', '-c', 'cargo nextest run && cargo test --doc'], { stdio: ['ignore', 'pipe', 'pipe'] })
       let log = ''
       let timedOut = false
       const add = (chunk) => { log += chunk }

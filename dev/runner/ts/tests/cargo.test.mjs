@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cargoCheck, CARGO_MISSING } from '../cargo.ts'
+import { cargoCheck, CARGO_MISSING, failedTests } from '../cargo.ts'
 import { runCargo } from '../cargoworld.mjs'
 
 const SHA = 'abcdef1234567'
@@ -65,12 +65,12 @@ test('cargo is not installed: null, a line, no fix session to start', () => {
 })
 
 // A stand-in cargo that fails on the step named in FAIL; the steps it ran go to the log
-function standIn(t, fail) {
+function standIn(t, fail, body = '') {
   const dir = mkdtempSync(join(tmpdir(), 'cargo-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(join(dir, 'fix', 'rust'), { recursive: true })
   const cargo = join(dir, 'cargo')
-  writeFileSync(cargo, `#!/bin/sh\necho "ran $1"\n[ "$1" = "${fail}" ] && exit 1\nexit 0\n`)
+  writeFileSync(cargo, `#!/bin/sh\necho "ran $*"\n${body}[ "$1" = "${fail}" ] && exit 1\nexit 0\n`)
   chmodSync(cargo, 0o755)
   return { fix: join(dir, 'fix'), log: join(dir, 'sessions', 'cargo.log'), cargo }
 }
@@ -85,6 +85,22 @@ test('runCargo: the first failing step stops the rest, every step is in the log'
 test('runCargo: all pass, none named; no cargo at all names it', (t) => {
   const k = standIn(t, 'nothing')
   assert.deepEqual(runCargo(k.fix, k.log, k.cargo), [])
-  assert.ok(readFileSync(k.log, 'utf8').includes('ran test'))
+  const log = readFileSync(k.log, 'utf8')
+  assert.ok(log.includes('ran nextest run') && log.includes('ran test --doc'))
   assert.deepEqual(runCargo(k.fix, k.log, join(k.fix, 'no-cargo')), [CARGO_MISSING])
+})
+
+test('runCargo: a failing test and a timed out test are named after the step', (t) => {
+  const out = 'echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"; echo "     TIMEOUT [ 180.0s] ( 4/9) prw::serve a_test_hangs"; echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"\n'
+  const k = standIn(t, 'nextest', out)
+  assert.deepEqual(runCargo(k.fix, k.log, k.cargo), ['test', 'prw::jobs a_job_fails', 'prw::serve a_test_hangs'])
+})
+
+test('runCargo: the doctests are their own step, after nextest', (t) => {
+  const k = standIn(t, 'test')
+  assert.deepEqual(runCargo(k.fix, k.log, k.cargo), ['doctest'])
+})
+
+test('failedTests: nothing named when no test failed', () => {
+  assert.deepEqual(failedTests('     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n'), [])
 })

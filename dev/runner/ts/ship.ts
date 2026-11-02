@@ -46,11 +46,11 @@ export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({
   todo: 'fix the syntax there and amend the commit there; run no tests (the tests job tests each release)',
   still: `it still does not parse after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
 
-// The cargo check's: a commit under rust/ that cargo fmt, clippy or test refuses
+// The cargo check's: a commit under rust/ that cargo fmt, clippy, nextest or the doctests refuses
 export const cargoFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'cargo',
   said: `Cargo fails on commit ${sha} (${bad.join(' ')}; log: ${log}).`,
   todo: 'fix the code or the test there and amend the commit there; in rust/ run `$HOME/.cargo/bin/cargo fmt --check`, ' +
-    '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo test` there and no other ' +
+    '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo nextest run` and `$HOME/.cargo/bin/cargo test --doc` there and no other ' +
     'test (the tests job tests each release)',
   still: `its cargo check still fails after a fix session (${bad.join(' ')}; log ${log})`, log })
 

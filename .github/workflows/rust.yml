@@ -36,6 +36,12 @@ jobs:
             || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
           "$HOME/.cargo/bin/rustup" component add rustfmt clippy
 
+      - name: Nextest                                # a pinned prebuilt binary, not a long cargo install
+        run: |
+          case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=mac ;; *) os=windows-tar ;; esac
+          mkdir -p "$HOME/.cargo/bin"
+          curl -LsSf "https://get.nexte.st/0.9.150/$os" | tar zxf - -C "$HOME/.cargo/bin"
+
       - name: Format
         run: '"$HOME/.cargo/bin/cargo" fmt --check'
 
@@ -43,4 +49,7 @@ jobs:
         run: '"$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings'
 
       - name: Test
-        run: '"$HOME/.cargo/bin/cargo" test'
+        run: '"$HOME/.cargo/bin/cargo" nextest run'
+
+      - name: Doctests                               # nextest runs none
+        run: '"$HOME/.cargo/bin/cargo" test --doc'

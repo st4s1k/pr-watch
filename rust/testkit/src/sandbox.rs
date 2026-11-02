@@ -146,6 +146,7 @@ impl Sandbox {
             .env("PRW_BIN", &self.prw)
             .env("PRW_UPDATE_TICK", "off")
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
+            .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW");
         command

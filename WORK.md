@@ -2,7 +2,8 @@
 
 The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the hand-over is
 `dev/notes/resume-here.md`. Why things are the way they are: `DECISIONS.md` (add a decision the day the maintainer
-settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
+settles it, with its reason, when it passes the bar at the top of that file). What shipped: `CHANGELOG.md` and
+`git log`.
 
 ## Resume here
 
@@ -36,6 +37,12 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
   300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- Remove before you add: first delete the code, file or step the item makes unneeded, then build the rest. Same
+  features, less code.
+- Every step gives the same result when run twice: a runner step, a `prw` command, a write to saved state. A rerun
+  after a crash or a timeout finds the work done and goes on; it never posts, pushes or adds a thing twice.
+- Two writers on one piece of saved state: split it first (one file or key per writer), then lock only what is still
+  shared.
 - A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens and
   lowers `tests/architecture.json`'s `raw_spacing` with `python3 tests/test_architecture.py --lower`.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.

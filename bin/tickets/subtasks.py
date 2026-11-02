@@ -104,7 +104,7 @@ def waits(kept: dict, story: str, record: dict, worked: set) -> bool:
 
 
 def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict, on: Callable[[dict], dict],
-              acts: start.Acts, why: str, later: list, opened: dict | None = None, again: list = ()) -> None:
+              acts: start.Acts, why: str, later: list, opened: dict | None = None, again: list | tuple = ()) -> None:
     """The first waiting subtask that may start takes the story's session, else the first of `again` (left at its
     plan, stalled.ready()), else the first of `later` (assigned_since()); the waiting ones that may not drop out, the
     others stay as they are. opened: the record's ticket's PR while still open (over())."""

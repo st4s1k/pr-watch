@@ -74,14 +74,21 @@ class Door(unittest.TestCase):
         api.step(self.state, KEY, "pr", T0)
         self.assertEqual(self.kept()["state"], "pr")
 
-    def test_done_is_refused_before_the_merge_and_kept_after_it(self):
+    def test_done_from_pr_goes_through_finishing_before_the_merge(self):
+        """30f76d6b7: a session's done at pr is no longer refused; it moves pr -> finishing -> done."""
+        self.done_from_pr(merged=False)
+
+    def test_done_from_pr_goes_through_finishing_after_the_merge(self):
+        self.done_from_pr(merged=True)
+
+    def done_from_pr(self, merged):
         self.steps("read", "plan", "planned", "build", "test", "pr")
-        with self.assertRaises(states.Refused) as refused:
-            api.step(self.state, KEY, "done", T0)
-        self.assertEqual(str(refused.exception), "ABC-11 is in pr: done is not a step from there")
-        files.write_json(finish.path(self.state), {KEY: {"story": KEY, "merged": {"number": 1}}})
+        if merged:
+            files.write_json(finish.path(self.state), {KEY: {"story": KEY, "merged": {"number": 1}}})
         api.step(self.state, KEY, "done", T0)
         self.assertEqual((self.kept()["state"], work.record(self.state, KEY)["step"]), ("done", "done"))
+        self.assertEqual([(one["from"], one["to"]) for one in self.kept()["moves"][-2:]],
+                         [("pr", "finishing"), ("finishing", "done")])
 
     def test_ask_in_a_working_step_counts_a_version_and_in_done_is_refused(self):
         self.steps("read", "plan")

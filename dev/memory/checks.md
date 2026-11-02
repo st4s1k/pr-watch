@@ -1,0 +1,18 @@
+| Rule | Enforced by | The past mistake |
+|---|---|---|
+| Look before asking: check what a thing is and who uses it, dry-run first, then act or ask with a pick | dev/memory/talking-to-the-maintainer.md | asked whether to delete an inbox draft that was a log line of a shipped item |
+| After a stack switch, every lane builds into what ships | DECISIONS.md:6320 | the app lane, bug runner and tests runner built into the dead Python app for two days; I resumed the tests runner at 07:02 |
+| A yes that changes a rule or passes DECISIONS.md's bar: DECISIONS.md the same day | dev/memory/queuing.md | the 11-01 Linux and Windows release gate lived only in linux-test-command |
+| zsh loops need arrays, not a space-separated string | dev/memory/machine-and-tools.md | the first VIP reorder changed nothing |
+| A tools push that says Live after dev/setup.sh <part> gets that part run right after | dev/memory/devboard-restart-is-theirs.md | /settle shipped 12:01, live only at 12:55 |
+| A new lane or stack follows the machine-load rules from its first build: one full suite at a time, builders run only their own tests | DECISIONS.md:4017 | the Rust lane ran full cargo suites side by side against The Mac stays cool; 7 of 9 Rust checks failed on 2026-11-02 |
+| Grep the code that writes a file for its path before searching folders; never glob ** over ~/Workspace | dev/memory/machine-and-tools.md | a ** glob for the cargo check logs ran past 2 min and was stopped |
+| Discern a new topic yourself: a message about another thing (a new bug, screen, setting or question) opens one, even without the word topic; /settle first, carrying it | .claude/settings.local.json | 2026-11-02 the keychain prompt, auto-approve and build-lock questions each opened a new topic; /settle ran only when the maintainer wrote 'another topic' |
+| Stop a finished agent once its report is checked | dev/memory/dev-chat-role.md | the Settings fold agent resent the same report four times before TaskStop |
+| A ref delete on origin is refused by auto mode: give the maintainer the ! line or wait the 30 min | dev/memory/auto-mode-refusals.md | freeing the stale build lock (refs/runner/lock) by hand was refused as Git Destructive |
+| A pointer's mark on an egui_plot chart is painted over the plot frame, never added as a plot item: an item joins the auto bounds and the chart grows with the pointer | dev/board-window/tests/usage.rs | 2026-10-31 I clamped the week chart's pointer line to 0..100 (d8234c75e) instead of taking it out of the plot's bounds; the maintainer, 2026-11-02: don't lock it at 100, let it cover all visible range |
+| While the maintainer drives (backpack mode), no quizzes: take my Recommended pick when it can be undone and report it in one line | dev/memory/talking-to-the-maintainer.md | I sent a Ship it quiz in backpack mode; the maintainer: no quizzes, ship what you can |
+| A cd stays for the next Bash call: start each call at the repo's absolute path, or cd in a subshell | dev/memory/machine-and-tools.md | cd dev/runner/ts in one call stayed; the next call's git -C dev/queue found no such folder |
+| Never edit a queued item's file while a runner builds it | dev/memory/queuing.md | edited the keychain item while its build ran; restored it from the queue branch |
+| A UX opinion needs the picture: when it was cleared, ask for it again before answering | dev/memory/talking-to-the-maintainer.md | answered from the hand-over's description of Image #324; half the findings changed once Image #325 came |
+| Check a button works before asking the maintainer to press it | dev/memory/talking-to-the-maintainer.md | Asked for Stop on auth #279, merged at 21:09; Stop refused it |

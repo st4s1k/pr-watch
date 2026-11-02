@@ -96,3 +96,33 @@ pick, and when the other would win. Then the quiz, one line of gist per option.
 educate me". The explanation then settled it at once.
 
 **How to apply:** never send a bare recommendation between names; the maintainer must be able to say why in a meeting.
+
+## Look before asking
+
+A question to the maintainer comes after the facts are checked: what the thing is, who made it, whether anything still
+uses it, and a dry run where there is one.
+
+**Why:** 2026-11-02 I asked whether to delete an "inbox draft"; they: "why are you asking me, did you investigate if it
+is ok to delete?". It was a log line of an item queued a minute later and already shipped: nothing to delete.
+
+**How to apply:** grep, read, dry-run first; then act when it is mine to do, or ask with the facts and a pick.
+
+## While they drive: no quizzes
+
+In backpack mode, while the maintainer drives, no AskUserQuestion: take my Recommended pick when it stays within what
+they asked and can be undone, do it, and report in one line. Anything that cannot be undone or reaches outside waits.
+
+**Why:** 2026-11-02 16:30, after I sent a "Ship it?" quiz on the week chart line: "I'm driving so switching to backpack
+mode", "no quizzes", "ship what you can".
+
+**How to apply:** a choice that would be a quiz becomes "Went with <pick>: <why>" in the reply; open choices that
+cannot wait for my pick are kept for when they are back, listed in the hand-over.
+
+## Check a button works before asking them to press it
+
+Before asking the maintainer to press a button, read the state the button checks (the PR open, the session alive).
+
+**Why:** 2026-11-02 23:20 I asked them to press Stop on three stuck reviews; auth #279 was merged at 21:09 and Stop
+refused it ("auth #279 is not an open PR"), costing them a second round.
+
+**How to apply:** read `states` in ~/.pr-watch/pr-watch.db for each PR first; name the button per row that works.

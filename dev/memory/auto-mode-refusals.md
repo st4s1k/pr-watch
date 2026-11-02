@@ -12,3 +12,10 @@ In this repo's auto mode (2026-10-16):
   by auto mode (2026-10-23); the dev chat pushes it only on the maintainer's word.
 - `git push personal --delete cloud/...` goes through (refused in the morning of 2026-10-16).
 - Releases are cut through `./dev/run-queue.sh release` (AGENTS.md), never by hand.
+- Deleting a ref on origin is refused ([Git Destructive], 2026-11-02): freeing a stale build lock with
+  `git push origin --force-with-lease=refs/runner/lock:<sha> :refs/runner/lock`. Give the maintainer that line with
+  `!`, or wait: a lock not renewed for 30 min is free by itself (dev/runner/ts/originlock.ts).
+- Ending a runner's fix session and its test run (`kill <pid>`) together with parking its in-flight item is refused
+  ([Interfere With Workloads], 2026-11-02 18:15, the Rust fix session crawling on macOS's first-start check). Ask the
+  maintainer for a yes first (their "yes" let the same command through a minute later), or leave it to the runner:
+  two failed fix sessions park the item by themselves.

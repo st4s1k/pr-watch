@@ -21,3 +21,7 @@ build row numbers?".
 fresh chat). When a topic settles with no new one, end with "Settled: <topic>. Time to /settle." The 15 MB size
 reminder stays as a backstop.
 Related: [[talking-to-the-maintainer]], [[queuing]].
+
+Then (2026-11-02): "make sure to descern new topics by yourself, until I mentioned the word topic, this skill never
+triggered, and we covered multiple areas in this chat" (keychain prompt, auto-approve, build lock: three new topics,
+no /settle). Since then a UserPromptSubmit hook in .claude/settings.local.json asks the topic question on every message.

@@ -130,7 +130,9 @@ fn valid(given: &Value) -> Map<String, Value> {
         .collect()
 }
 
-fn on(config: &Value, key: &str, default: bool) -> bool {
+/// Everyone's switch as Settings saves it, `"auto_approve": {"on": true}`; `default` when it is not there. The reviews
+/// read Approve by itself through this too, so the two never read it differently.
+pub fn on(config: &Value, key: &str, default: bool) -> bool {
     config[key]["on"].as_bool().unwrap_or(default)
 }
 

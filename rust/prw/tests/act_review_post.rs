@@ -2,7 +2,9 @@
 //! PR's rule says Comments only (also when no rule answers) a full pass posts its comments and the closing note, and
 //! GitHub sees no approval and, once the lock is dismissed, no change request; end-pass refuses an approval or a
 //! change request there and posts nothing. With Full review and Approve by itself off, no approval is posted until you
-//! press Approve, and then once, at the head the pass offered. Each comment is posted once with its one footer.
+//! press Approve, and then once, at the head the pass offered. With it on for everyone, as Settings saves it
+//! (`{"on": true}`), a clear pass approves once at the head; a rule's or a repo's own plain true or false wins over
+//! it. Each comment is posted once with its one footer.
 mod common;
 
 use common::ghworld::answer;
@@ -15,8 +17,20 @@ const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
 const COMMENTS_ONLY: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 const FULL_MANUAL: &str = r#"{"me": "me", "review_level": "full",
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-const FULL_AUTO: &str = r#"{"me": "me", "review_level": "full", "auto_approve": true,
+// Settings saves Approve by itself for everyone as an object, {"on": true}.
+// A rule's and a repo's own switch is a plain true or false.
+const FULL_AUTO: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+const FULL_SAVED_OFF: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": false},
+    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+const RULE_OFF_OVER_ON: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
+    "rules": [{"repo": "orders", "auto_approve": false}],
+    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+const RULE_ON_OVER_OFF: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": false},
+    "rules": [{"repo": "orders", "auto_approve": true}],
+    "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+const REPO_OFF_OVER_ON: &str = r#"{"me": "me", "review_level": "full", "auto_approve": {"on": true},
+    "repos": [{"repo": "acme/orders", "name": "orders", "auto_approve": false}]}"#;
 
 fn world(s: &Sandbox) {
     s.world(
@@ -205,4 +219,50 @@ fn full_review_with_approve_by_itself_on_approves_once_at_the_head() {
             .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=h301")),
         "{all:?}"
     );
+}
+
+/// A clear full review ends with `approve` under `config`: that run, and how many approvals GitHub got.
+fn approve_under(config: &str) -> (Run, usize) {
+    let s = Sandbox::new(PRW);
+    s.config(config);
+    world(&s);
+    started(&s);
+    let run = end(&s, "approve");
+    (run, count(&posts(&s), "event=APPROVE"))
+}
+
+#[test]
+fn approve_by_itself_saved_off_for_everyone_approves_nothing() {
+    let (run, approvals) = approve_under(FULL_SAVED_OFF);
+    refused(&run);
+    assert_eq!(approvals, 0);
+}
+
+#[test]
+fn a_rules_or_a_repos_own_switch_wins_over_the_saved_everyone_switch() {
+    for (config, code, approvals) in [
+        (RULE_OFF_OVER_ON, 1, 0),
+        (REPO_OFF_OVER_ON, 1, 0),
+        (RULE_ON_OVER_OFF, 0, 1),
+    ] {
+        let (run, posted) = approve_under(config);
+        assert_eq!(
+            (run.code, posted),
+            (code, approvals),
+            "{config}: {} {}",
+            run.out,
+            run.err
+        );
+    }
+}
+
+#[test]
+fn the_switch_of_these_tests_is_the_shape_settings_saves() {
+    let s = Sandbox::new(PRW);
+    s.config(FULL_MANUAL);
+    prw_settings::set::key(&s.state(), &["auto_approve", "on"], json!(true), "the test").unwrap();
+    let saved = std::fs::read_to_string(s.state().join("config.json")).unwrap();
+    let saved: Value = serde_json::from_str(&saved).unwrap();
+    let used: Value = serde_json::from_str(FULL_AUTO).unwrap();
+    assert_eq!(saved["auto_approve"], used["auto_approve"]);
 }

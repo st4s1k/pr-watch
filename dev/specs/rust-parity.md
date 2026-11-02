@@ -308,6 +308,7 @@ settings | Config that does not parse: app keeps running on last good (.bak) | u
 settings | Rules: four groups, resolved per repo and author, most specific wins | in Rust: reviews/src/level.rs, settings/src/rows.rs | level.rs
 settings | Rules check while editing + effective grid (POST /api/rules/check) | in Rust: settings/src/rulecheck.rs, effective.rs | rulecheck.rs
 settings | Working hours and their words | in Rust: settings/src/switches.rs `hours`, actions.rs | switches.rs
+settings | Save, first run and the switch keep every key the form leaves out (groups, rules, reference_repos, each repo's switches, folder, host, short name) | in Rust: settings/src/keep.rs, apply.rs; the switch writes no config | tests settings_keep.rs, first_run.rs
 settings | Switch table (names, step, key, words) + flipping by page, panel, command | in Rust: settings/src/switches.rs, serve/data/switch_help.json, prw `<switch>` words | switches.rs
 settings | Older config shapes (boolean switches, enabled) moved | in Rust: settings/src/file.rs `moved` | file.rs
 settings | Phone may not change risky keys | in Rust: settings/src/apply.rs RISKY | apply.rs

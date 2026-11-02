@@ -145,8 +145,11 @@ pub fn restart(state_dir: &Path, id: &str, text: &str) -> Reply {
     let session = record::get(&conn, id)
         .map_err(usage)?
         .ok_or_else(|| refused(format!("no session {id} is kept")))?;
-    let went = end::close(&mut conn, state_dir, &session)
-        .and_then(|()| launch::resume_with(state_dir, id, text));
+    let went = end::close(&mut conn, state_dir, &session).and_then(|()| {
+        // nobody waits on this helper: on a busy Mac the old host gets longer to go than a resume's own wait
+        end::wait_gone(state_dir, &session.host, std::time::Duration::from_secs(30));
+        launch::resume_with(state_dir, id, text)
+    });
     if let Err(why) = &went {
         let mut error =
             prw_errors::Report::new("tickets", "error", "A ticket's session did not start again");

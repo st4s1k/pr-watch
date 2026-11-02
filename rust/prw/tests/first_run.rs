@@ -667,3 +667,45 @@ fn the_setup_pages_come_from_the_packed_copy_too() {
     assert_eq!(page(&server, "/setup/before").code, 200);
     server.stop();
 }
+
+#[test]
+fn start_watching_again_keeps_groups_rules_reference_repos_and_a_ticked_repos_own_settings() {
+    let w = First::new(&world(true, true, vec![]));
+    w.s.install("fake-tty", "claude");
+    let reference = w.s.home().join("arch");
+    fs::create_dir_all(&reference).unwrap();
+    let before = json!({
+        "me": "octo-reviewer",
+        "groups": {"mobile": ["bo", "bea"]},
+        "rules": [{"repo": "web", "review_level": "none"}],
+        "reference_repos": [reference.to_string_lossy()],
+        "repos": [
+            {"repo": "acme/api", "name": "gateway", "auto_review": false, "review_level": "comments",
+             "auto_approve": true, "suggest_conflicts": false, "investigate_checks": true,
+             "auto_rebase": {"check": "make test"}},
+            {"repo": "acme/gone", "name": "gone"}
+        ],
+    });
+    w.s.config(&before.to_string());
+    let server = w.serve();
+    let body = "repo=acme%2Fapi&repo=acme%2Fweb&review=on";
+    let end = part(&server, "POST", "/setup/start", body);
+    assert_eq!(end.code, 200, "{}", end.body);
+    let config: Value =
+        serde_json::from_str(&fs::read_to_string(w.s.state().join("config.json")).unwrap())
+            .unwrap();
+    for key in ["groups", "rules", "reference_repos"] {
+        assert_eq!(config[key], before[key], "{key}");
+    }
+    assert_eq!(
+        config["repos"][0], before["repos"][0],
+        "a ticked repo keeps its own"
+    );
+    assert_eq!(config["repos"][1]["repo"], "acme/web");
+    assert_eq!(
+        config["repos"].as_array().unwrap().len(),
+        2,
+        "an unticked repo goes"
+    );
+    server.stop();
+}

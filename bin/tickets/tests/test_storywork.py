@@ -75,6 +75,17 @@ class StoryRow(Setup):
                           [{"key": "ABC-12", "text": "Does the retry count the first try?", "answer": None}]),
                          "under its key, None: the page draws the box")
 
+    def test_a_subtasks_round_and_marks_reach_the_story(self):
+        self.held()
+        work.step(self.state, "ABC-12", "plan", T0 + timedelta(hours=4))
+        work.ask(self.state, "ABC-12", [{"question": "Which table?", "recommended": "void_event", "why": "the only one"}],
+                 T0 + timedelta(hours=5))
+        work.keep_marks(self.state, "ABC-12", "Which table?", [{"text": "void_event", "accepted": True}])
+        asked = self.shown()["card"]["questions"][0]
+        self.assertEqual((asked["key"], asked["round"], asked["left"]),
+                         ("ABC-12", [{"n": 0, "text": "Which table?", "recommended": "void_event", "why": "the only one",
+                                      "said": "Accepted: void_event"}], 0), "under its key, with its mark")
+
     def test_each_open_question_under_its_key_the_row_counts_them(self):
         self.held()
         work.ask(self.state, "ABC-1", LOCK, T0 + timedelta(minutes=1))

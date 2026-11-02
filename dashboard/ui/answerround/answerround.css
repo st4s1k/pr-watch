@@ -1,0 +1,14 @@
+/* A round of questions (ui/answerround/answerround.js): under each question a box with the recommended answer, its why
+   and Accept, then "Write your own"; "Accept all" and what is left under them. Values from mockups/accept-recommended
+   (extra.css: .mk-rec the box, .mk-ok and .mk-own the marks, .mk-own-btn the link), its px as the theme's spacing. */
+@layer components {
+  .arrec { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); padding: var(--space-s);
+    margin-top: var(--space-xs); border: 1px solid var(--line); border-radius: var(--radius-m);
+    background: color-mix(in srgb, var(--text) 3%, transparent); }
+  .arrec > div { display: flex; flex-direction: column; min-width: 0; }
+  .arrec b { color: var(--muted); font-weight: 600; font-size: var(--size-small); }
+  .arrec button { flex: none; }
+  .arok { color: var(--tk-green); font-weight: 600; } .arown { color: var(--text); font-weight: 600; }
+  .arown-btn { margin: 0 0 0 calc(-1 * var(--space-xs)); }
+  .answerround-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+}

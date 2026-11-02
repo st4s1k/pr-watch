@@ -65,8 +65,13 @@ subtask in two lines: its key, title and status; then where it is, or who acts. 
 for the side column. A Jira move asked of you shows **Move** and **Not now** right after its words. **My PRs** (when it
 has a PR or its session runs) and **Stages** (when it has a step kept) sit at the top of the side column. A ticket with
 nothing in its card (no subtasks, no session of PR Watch's before the handover) has no chevron, and a click shows it in
-the side column. The card on My PRs shows the question
-with an answer box and **Send** (from the phone too). A question that names a draft, such as a
+the side column. The card of a ticket shows the question
+with an answer box and **Send** (from the phone too). When the session asks a round of questions, each one shows the
+recommended answer, one line of why and **Accept**, and *Write your own* opens the answer box (**Save**). **Accept all**
+accepts every open question that has a recommendation and never overwrites one you wrote; *N left* counts the open ones.
+An answer shows as *"Accepted: …"* or *"Your answer: …"* and has **Change** until the last question is answered. Your
+answers are kept, a reload shows them, and the session hears nothing until the last question has one: then the whole
+round goes as one message, each question with its answer and whether you accepted it. A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
 it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried

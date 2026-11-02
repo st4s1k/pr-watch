@@ -233,6 +233,66 @@ class Components(ReadOnly):
             self.assertEqual(count(), 0, f"Esc in {field} closes it")
         self.assertEqual(page.errors(), [])
 
+    def test_a_round_of_questions_shows_accept_under_each_recommended_answer(self):
+        """A ticket's round of questions (ui/answerround/): Accept under each recommended answer, Accept all with what is
+        left, the marks as "Accepted:" and "Your answer:", no Accept on a question with no recommendation; a press calls
+        onMark once with what it did."""
+        page = self.page("/gallery?only=answerround", "document.querySelectorAll('.gstate').length > 0")
+
+        def seen(state):
+            return page.js(f"(f => ({{accept: f.querySelectorAll('button[data-accept]').length, all: !!f.querySelector('[data-acceptall]'),"
+                           f" left: (f.querySelector('.arleft') || {{}}).textContent || '', text: f.textContent}}))("
+                           f"document.querySelector('[data-state=\"{state}\"]'))")
+        arrives = seen("a round arrives")
+        self.assertEqual((arrives["accept"], arrives["all"], arrives["left"]), (3, True, "3 left"))
+        mixed = seen("one accepted, one written")
+        self.assertEqual((mixed["accept"], mixed["all"], mixed["left"]), (1, True, "1 left"))
+        self.assertIn("Accepted: 3 times", mixed["text"])
+        self.assertIn("Your answer: Yes, but a new key", mixed["text"])
+        done = seen("all answered")
+        self.assertEqual((done["accept"], done["all"], done["left"]), (0, False, ""))
+        self.assertNotIn("Change", done["text"], "the round went: nothing to change")
+        plain = seen("one has no recommended answer")
+        self.assertEqual(plain["accept"], 1, "Accept only under the question with a recommendation")
+        self.assertEqual(page.js("document.querySelectorAll('[data-state=\"one has no recommended answer\"] textarea').length"), 1)
+        page.js("window.marked = []; answerRound.draw(document.querySelector('[data-state=\"a round arrives\"] .around').parentNode,"
+                " {q: answerRound.states['a round arrives'].q, onMark: marks => window.marked.push(marks)}); 0")
+        page.click('[data-state="a round arrives"] button[data-accept="1"]')
+        page.click('[data-state="a round arrives"] [data-acceptall]')
+        self.assertEqual(page.js("window.marked"), [[{"n": 1, "accept": True}],
+                                                    [{"n": 0, "accept": True}, {"n": 1, "accept": True}, {"n": 2, "accept": True}]])
+        self.assertEqual(page.errors(), [])
+
+    def test_a_round_of_questions_on_a_ticket_card_goes_through_the_row_and_the_tour(self):
+        """A round of questions on a ticket (ui/ticketcard/ticketcard.js draws ui/answerround/answerround.js; ui/mytickets/mytickets.js
+        sends the press as the act "mark" with the marks; ui/tourchapters/tourchapters.js shows one in the tour): the card holds
+        the round, not the single box; Accept calls onMark with the question and the marks; the row posts them."""
+        page = self.page("/gallery?only=ticketcard", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.marked = []; (box => { box.id = 'rbox'; document.body.append(box);"
+                " ticketCard.draw(box, Object.assign({}, ticketCard.states['a round of questions'],"
+                " {onMark: (q, marks) => window.marked.push([q.key, marks])})); })(document.createElement('div')); 0")
+        page.wait("!!document.querySelector('#rbox .around')")
+        self.assertEqual(page.js("document.querySelectorAll('#rbox .around button[data-accept]').length"), 1)
+        self.assertEqual(page.js("document.querySelectorAll('#rbox .tqone .tq + textarea, #rbox .tqone > textarea').length"), 0,
+                         "the single box is not drawn for a round")
+        page.click("#rbox .around button[data-accept]")
+        self.assertEqual(page.js("window.marked"), [["API-191", [{"n": 0, "accept": True}]]])
+        page = self.page("/gallery?only=mytickets", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.acts = []; (box => { box.id = 'mbox'; document.body.append(box);"
+                " const state = Object.assign({}, parts.mytickets.states['a card opened: it asks you']);"
+                " state.answer = JSON.parse(JSON.stringify(state.answer));"
+                " state.answer.groups.forEach(g => g.rows.forEach(r => { if (r.key === 'API-191') r.card = ticketCard.samples.round; }));"
+                " myTickets.draw(box, Object.assign(state, {onAct: async (key, act, more) => (window.acts.push([key, act, more]), {ok: true})})); })"
+                "(document.createElement('div')); 0")
+        page.wait("!!document.querySelector('#mbox .around button[data-accept]')")
+        page.click("#mbox .around button[data-accept]")
+        page.wait("window.acts.length > 0")
+        self.assertEqual(page.js("window.acts"), [["API-191", "mark", {"marks": [{"n": 0, "accept": True}]}]])
+        page = self.dashboard()
+        chapter = page.js("(TOUR.flatMap(c => c.stops || []).find(s => s.title === 'Its questions.') || {}).at")
+        self.assertEqual(chapter, "#prs .around")
+        self.assertEqual(page.errors(), [])
+
     def test_the_repos_slice(self):
         """The rows the list shows: one repo's tab or all, the ones with an error first, "as of" only when stale."""
         page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")

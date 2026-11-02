@@ -176,6 +176,13 @@ const TOUR = (() => {
         }}},
       {at: "#prs .tkrow", title: "A ticket.", text: "Click to open its card. Grey line: its step.",
         example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
+      {at: "#prs .around", title: "Its questions.", text: "Accept its recommended answer or write your own. The round goes once all have an answer.",
+        example: {say: "a round of questions on a ticket's card.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+          const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain line
+          if (typeof answerRound === "undefined") { box.className = "around"; box.textContent = "A round of questions"; }
+          else answerRound.draw(box, answerRound.states["a round arrives"]);
+          return box;
+        }}},
       {at: "#ticketSide", title: "The ticket.", text: "Open a row to see its ticket, decisions and comments here, as in Jira."},
       {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",
         example: {say: "a ticket's owner line.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},

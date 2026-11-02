@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 import unittest
@@ -129,7 +130,8 @@ class Parallel(unittest.TestCase):
                 pass
 
     class Notifies(unittest.TestCase):
-        """A test with no notifier log that notifies, as test_channelauto's failed join did, for the run below."""
+        """A test with no notifier log and no system-notifier switch that notifies, as test_channelauto's failed join
+        did, for the run below."""
 
         def test_notifies(self):
             if shutil.which("osascript") != os.path.join(TESTS, "noscreen", "osascript"):   # else on the screen
@@ -138,6 +140,7 @@ class Parallel(unittest.TestCase):
             self.addCleanup(shutil.rmtree, state, True)
             with mock.patch.dict(os.environ):
                 os.environ.pop("PR_WATCH_NOTIFIER_LOG")
+                os.environ.pop("PR_WATCH_NO_SYSTEM_NOTIFIER", None)
                 prwatch.notify({"state_dir": state}, "api #199: a test notification")
 
     class Fixture(unittest.TestCase):
@@ -263,14 +266,15 @@ class Parallel(unittest.TestCase):
         run = subprocess.run([sys.executable, os.path.join(TESTS, "parallel.py"), "test_harness.Parallel.Notifies"],
                              cwd=REPO, env=dict(os.environ, TMPDIR=folder, PR_WATCH_TEST_COUNTS=""),
                              capture_output=True, text=True, timeout=120)
-        self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+        said = textwrap.indent(run.stdout + run.stderr, "    ")     # indented: its FAIL lines are not this run's
+        self.assertEqual(run.returncode, 1, said)
         self.assertIn("-- test_harness.Parallel.Notifies · 1 test · ", run.stdout)
         self.assertIn(" · FAILED, its output is at the end", run.stdout)
         self.assertIn("\nFAIL: notifications (tests.test_harness.Parallel.Notifies)\n", run.stdout,
                       "in unittest's words: the runner's failed-tests.py names it")
         shown = re.findall(r"^AssertionError: a test would have shown a notification on the Mac's screen: (\S+) .*$",
                            run.stdout, flags=re.M)
-        self.assertEqual(shown, ["terminal-notifier", "osascript"], run.stdout)
+        self.assertEqual(shown, ["terminal-notifier", "osascript"], said)
         self.assertIn("api #199: a test notification", run.stdout)
         self.assertEqual(os.listdir(folder), [], "the job's records are removed with its folder")
 

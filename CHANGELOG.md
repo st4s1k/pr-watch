@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The guard's refusal speed test no longer fails when the Mac is busy
+
+- **Fixed** Nothing changes for you, only a test. `a_refusal_answers_in_under_twenty_milliseconds` failed when the Mac
+  was loaded, because it held a refusal to a fixed 20 ms.
+- **Changed** The test now compares a refusal with `prw version` in the same run. A refusal may cost at most 8 ms more.
+  A second test shows a guard that sleeps 20 ms is still caught.
+
 ## v1.282.0 · 2026-11-02
 
 ### The Rust tests build as one test program

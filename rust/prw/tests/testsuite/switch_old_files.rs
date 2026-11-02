@@ -373,6 +373,9 @@ fn the_first_update_after_the_switch_deletes_the_old_apps_files_once() {
     );
     assert!(old.memory("old-files-deleted").is_none());
     assert!(old_files_lines(&old).is_empty());
+    // the update starts on a later day: its daily step would move this day's log to the archive while the clean-up
+    // writes to it, and the first lines would be in the archive, not in actions.log
+    fs::remove_file(old.state("logs/actions.log")).unwrap();
 
     // a back-out brings the old LaunchAgent, a tmux server and the old rules in Claude's settings again
     old.launch_agent();

@@ -1,7 +1,7 @@
 ---
 name: ux-check
-description: Check a PR Watch screen design with a UX method before you propose or defend it. List the tasks, where on screen each need is noticed, the path to the control (clicks, measured px, what leaves the screen, what you must remember), the UX laws that bite, and a verdict table that goes into the proposal. Use when you are about to draw a mockup, change a screen spec or answer a design question for PR Watch's dashboard (My PRs cards, bands, My tickets, popups, the side chat, the menu-bar panel, the dev board), and whenever a placement or layout is questioned or you are about to defend one, even if nobody says "UX".
-when_to_use: 'Before drawing a mockup, writing or changing a screen spec, answering "where should X go", "is A or B better", "why is the button there", comparing variants, or replying when the maintainer questions a layout. Also on "Jakob''s law", "Fitts", "heuristics", "usability", "cognitive walkthrough", "use cases for this screen".'
+description: UX method for a PR Watch screen design before you propose or defend it.
+when_to_use: 'Before drawing a mockup, changing a screen spec, "where should X go", "is A or B better", comparing variants, a questioned layout. Jakob''s law, Fitts, heuristics, usability, use cases.'
 metadata:
   skill-docs-version: "10"
 ---

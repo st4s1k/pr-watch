@@ -26,8 +26,7 @@ each sentence it lists, and say what changed.
 3. Use everyday words. If a term is needed, explain it in five words the first time. (GOV.UK;
    references/govuk/clear-language.md)
 4. One word for one thing, every time. A "finding" never becomes an "issue". (STE; references/ste100/SOURCE.md)
-5. Write active and name who does what: "the review skips the file", not "the file is skipped". (Google;
-   references/google/voice.md)
+5. Write active and name who does what (unslop 29, below). (Google; references/google/voice.md)
 6. Use verbs, not nouns made from verbs: "decide", not "make a decision". (plain language;
    references/us-plain-language/guidelines.md)
 7. Never stack more than three nouns. (plain language; references/us-plain-language/guidelines.md)
@@ -35,7 +34,7 @@ each sentence it lists, and say what changed.
 9. For a problem, say what happens now, then what should happen. (Google; references/google/error-messages-summary.md)
 10. Put steps in a numbered list, one action each. A warning comes before its step. (STE, Google;
    references/ste100/SOURCE.md, references/google/procedures.md)
-11. Join ideas with words (because, but, so, if), not colons or dashes. (plain language;
+11. Join ideas with words (because, but, so, if), not colons or dashes (unslop 13 and 14, below). (plain language;
    references/us-plain-language/guidelines.md)
 12. Cut whatever doesn't change what the reader does: history, hedging, apologies. (plain language;
    references/us-plain-language/guidelines.md)
@@ -58,8 +57,8 @@ each sentence it lists, and say what changed.
   references/iso-24495/SOURCE.md, and the section below). Write for a reader with no context. Put the ask first. Write
   each problem as what happens now and what is expected. End with who must do what. Use the Jira and Slack formats and
   the shape of one item as the section below has them.
-- **PR descriptions** (our own rule). Say what changes for the user or the system first, then how, then how it was
-  tested. Leave out the story of the work.
+- **PR descriptions** (our own rule; the template is the section "The PR body" below). A one-minute briefing, the
+  change first, never the story of the work.
 - **Tickets** (our own rule). Write the behaviour as Given / When / Then with real numbers.
 - **Docs** (Diátaxis; references/diataxis/compass.md). Each page is one kind, never mixed. It is a tutorial (learn by
   doing), a how-to (one task), a reference (facts to look up) or an explanation (why it works this way).
@@ -76,7 +75,7 @@ The message must work with zero context.
 
 - Short words, short sentences. One idea per sentence.
 - No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
-  names from shared contracts (e.g. `OrderPlaced`) are allowed — they are the shared language.
+  names from shared contracts (e.g. `OrderPlaced`) are allowed, because they are the shared language.
   Questions to the architect are the exception: see "Cite the architecture as named links" below.
 - No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
   five words the first time ("PARTIAL means some items shipped and some did not").
@@ -87,10 +86,10 @@ The message must work with zero context.
 - End the message with who must do what: which items need a decision, which need an owner,
   which are information only.
 - Cut everything that does not change what the reader will do. History, effort, apologies,
-  hedging — all out.
+  hedging: all out.
 - **Blunt. Lead with the conclusion as a flat fact, in the strongest true words.** "The exception is
   never thrown. The try/catch is useless." Say it first, then the one fact the reader needs to act.
-  Never walk the reader through the mechanism to arrive at the point — they should know what is wrong
+  Never walk the reader through the mechanism to arrive at the point, because they should know what is wrong
   from the first sentence. Words like "never runs", "dead", "useless", "wrong", "does nothing" are
   the right words when they are true; do not soften them to "may not", "in some cases", "could".
 - Never mention Claude or AI anywhere in the message. No footers, no attribution.
@@ -108,16 +107,16 @@ The message must work with zero context.
 
 ```
 *1. <One-line claim, plain words.>*
-<What happens now, 1–2 sentences.>
+<What happens now, 1 to 2 sentences.>
 Expected: <what should happen, 1 sentence>.
 <Optional: one note for QA or one question.>
 ```
 
 ### Anti-patterns
 
-- "As per the cache rework driven by ADR-0412 D2…" — the reader has no idea what that is.
-- "We might want to consider possibly aligning…" — say "Expected: X".
-- Explaining the investigation ("I unzipped the jar and checked…") — state only the fact
+- "As per the cache rework driven by ADR-0412 D2…". The reader has no idea what that is.
+- "We might want to consider possibly aligning…". Say "Expected: X".
+- Explaining the investigation ("I unzipped the jar and checked…"). State only the fact
   ("The newest library version still does not have these events").
 - One giant paragraph. Numbered items or it will not be read.
 - Building up to the point: "save calls merge. It does not flush. The update runs at commit, and
@@ -125,13 +124,128 @@ Expected: <what should happen, 1 sentence>.
   catch." Four sentences before the reader learns anything. Blunt: "save never throws here. The
   catch never runs. The rollback code inside it is dead." Same facts, conclusion first.
 
+## The PR body
+
+A reviewer reads it in one minute. Use these five parts, in this order, each a heading or a bold label:
+
+1. **Why.** What changes for the user or the system, and the reason, in one or two sentences.
+2. **What changed.** The change itself, as a short list.
+3. **Scope.** What this PR leaves out, so nobody looks for it.
+4. **Blast radius.** What breaks if it is wrong, and whether the step is a one-way door (cannot be undone, such as a
+   migration or a deleted field) or a two-way door (a revert undoes it).
+5. **Verification.** The test that failed before the change and passes now, and how you ran it.
+
+Link logs, never paste them. `pr-implement` uses this body for every PR it opens.
+
+## Questions for others
+
+For an architect, a business analyst or any person who must answer. Pattern from Pocock's grilling, as `pr-implement`'s
+question round has it.
+
+- Put the most important question first.
+- Say what you need back: a yes, a choice between two, a number, a name, a date.
+- Give each question your recommended answer, worded so that one "yes" settles it: "I will keep the limit at 5
+  retries. Yes?"
+- Ask only what is unblocked now. A question that depends on another open answer waits for the next message.
+
+## AI tells (unslop)
+
+Edit text to remove AI patterns: scan for the patterns below, then rewrite. Keep the meaning and match the tone.
+The number after "unslop" is the rule's stable id, so other skills can cite it. Five ids (1, 2, 4, 6, 21) are not
+used. (Source: pstack's unslop, MIT; references/unslop/SOURCE.md. Rules 2, 3, 12, 13, 14, 24 of the numbered list
+above and the learned rules on colons are the same ground: this section has the examples and word lists.)
+
+### Content
+
+- **Superficial -ing phrases (unslop 3).** "highlighting...", "ensuring...", "reflecting...", "showcasing...",
+  "fostering...". Delete them or expand with real sources.
+- **Vague attributions (unslop 5).** "Experts believe", "Industry reports suggest", "Some critics argue". Name the
+  source or delete.
+
+### Language
+
+- **AI vocabulary (unslop 7).** Additionally, crucial, delve, enduring, enhance, fostering, garner, interplay,
+  intricate, landscape (abstract), pivotal, showcase, tapestry (abstract), testament, underscore, vibrant. Replace
+  with plain words.
+- **Fancy ways to say "is" (unslop 8).** "serves as", "stands as", "boasts", "features". Say "is" or "has".
+- **"Not just X, but Y." (unslop 9).** State the point directly instead.
+- **Rule of three (unslop 10).** Do not force ideas into groups of three. Use the natural number.
+- **Synonym cycling (unslop 11).** Protagonist, main character, central figure and hero in one paragraph. Pick one
+  and repeat it. Same as the numbered rule 4: one word for one thing.
+- **False ranges (unslop 12).** "from X to Y" where X and Y are not on a meaningful scale. List the topics directly.
+
+### Style
+
+- **Long dashes (unslop 13).** No em dash, no en dash, no parentheses and no hyphen used as a dash. Use a period or a
+  comma. If a thought needs separation, end the sentence or join with a word (because, but, so, if).
+- **Colon overuse (unslop 14).** A colon is fine before a list or an example, not as a mid-sentence connector. "If
+  you're coming from traditional automation: instead of registering event handlers, you describe conditions" gains
+  nothing from the colon. Let the point stand without the comparison: "Describing when the scheduler should fire
+  works best as plain English." Same meaning, no crutch punctuation.
+- **Boldface overuse (unslop 15).** Do not bold every proper noun or acronym.
+- **Inline-header lists (unslop 16).** The tell is a bold label and a colon that restates the line: "**Performance:**
+  Performance improved...". Convert it to prose. A bold lead-in that ends in a period, names the item and is
+  followed by new detail ("**Schema in TypeScript.** Tables live in one file.") is fine.
+- **Sentence case headings (unslop 17).** Every heading is in sentence case, in docs, tickets and PR bodies as well
+  as on screen: "Release notes follow the standard", not "Release Notes Follow The Standard".
+- **Decorative emojis (unslop 18).** Remove them from headings and bullets.
+- **Curly quotes (unslop 19).** Use straight quotes.
+
+### Communication artifacts
+
+- **Chatbot phrases (unslop 20).** "I hope this helps!", "Let me know if...", "Of course!", "Certainly!", "Found the
+  smoking gun!". Remove.
+- **Sycophantic tone (unslop 22).** "Great question! You're absolutely right!" Answer directly.
+
+### Filler
+
+- **Filler phrases (unslop 23).** "In order to" becomes "To". "Due to the fact that" becomes "Because". Delete "It is
+  important to note that".
+- **Excessive hedging (unslop 24).** "could potentially possibly be argued that it might" becomes "may".
+- **Generic conclusions (unslop 25).** "The future looks bright." State the specific plan or fact, or end the text
+  where the facts end.
+
+### Jargon
+
+- **Abstract metaphor nouns (unslop 26).** Substrate (base), wedge, wedge in (add), vector (way, method), locus,
+  vantage, nexus, primitive as a noun, harness as a metaphor, surface as in "API surface", bedrock, scaffolding as a
+  metaphor, modality, paradigm, gold-plating (more than the job needs), ratchet as a metaphor (the mechanism's real
+  name, or a limit that only tightens), evacuate for moving code (move out), endgame (the last phase), north star,
+  flywheel. These read as technical but usually have a plainer, concrete word. Pick it.
+
+### Plain speech
+
+- **Say what it does, not how it feels (unslop 27).** "the database stays close at hand", "SQL you can read", "types
+  that follow your schema" name a feeling. Name the mechanism or a number: "`.toSQL()` returns the exact string sent
+  to the database", "a column rename fails the build". Ask what the sentence tells the reader to do or know, then
+  write that. If you cannot restate it as a concrete instruction, fact or number, cut it. One more check: if the
+  sentence could appear unchanged in another project's docs, it says nothing about this one. Cut it.
+- **Shorten or split dense sentences (unslop 28).** If the reader has to backtrack to parse a sentence, break it in
+  two or drop clauses. One idea per sentence (numbered rule 2).
+- **Active voice (unslop 29).** Catch "is/are/was/were + past participle" and name the actor: "queries are validated"
+  becomes "the compiler validates queries", "the file is parsed by the loader" becomes "the loader parses the
+  file", "the file is skipped" becomes "the review skips the file". Passive is fine only when the actor is unknown or
+  does not matter.
+- **Cut adverbs, or use a stronger verb (unslop 30).** "runs quickly" becomes "is fast" or the number. "significantly
+  improves" becomes the measured delta. An adverb propping up a weak verb means the verb is wrong.
+- **Prefer the plain word (unslop 31).** "utilize" and "leverage" become "use", "facilitate" becomes "help",
+  "numerous" becomes "many", "in the event that" becomes "if". The fancier synonym is rarely clearer.
+- **Mannered prose (unslop 32).** A metaphor or flourish where a literal phrase exists: aphorisms ("wire it or delete
+  it"), rhetorical fragments for effect, personified code ("the plan holds it"), figurative verbs ("rides along",
+  "stands on"), stock framing phrases. "A dial worth turning" becomes "a parameter worth varying". Say what you mean.
+  Unslop 26 covers the metaphor nouns.
+- **Over-compression and symbol-speak (unslop 33).** Dropped articles, verbless fragments, arrows and abbreviations
+  make the reader decode instead of read. "Parser rejects bad date → exit 2, no write" becomes "The parser rejects a
+  bad date, exits with code 2, and writes nothing." Write whole sentences with their articles and verbs, and spell
+  out arrows and abbreviations. This holds for every text a person reads, not only the long ones.
+
 ## The check
 
 ```bash
 prw writing check <file>...     # one or more files
 ```
 
-It prints each sentence over 25 words with its line, then the text's reading grade (Flesch–Kincaid: the school
+It prints each sentence over 25 words with its line, then the text's reading grade (Flesch-Kincaid: the school
 years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words matter more than the
 number. A sentence ends at a full stop, a question mark or an exclamation mark, at a blank line, a heading, a list
 item or a table cell, but a colon or a semicolon does not end it. Front matter, HTML comments, code blocks, block
@@ -156,7 +270,8 @@ messages and the learned rules below come from the maintainer's corrections, so 
   links, names in code, error messages. `references/google/`
 - **Microsoft Writing Style Guide**: voice, steps, screen text, bias-free words. `references/microsoft/`
 - **Diátaxis**: the four kinds of docs, and the compass that tells which kind a text is. `references/diataxis/`
-- **Reading grade** (Flesch–Kincaid): the formula the check uses. `references/reading-grade/`
+- **Reading grade** (Flesch-Kincaid): the formula the check uses. `references/reading-grade/`
+- **unslop** (pstack, MIT): the 28 rules against AI-sounding text. `references/unslop/`
 
 Each folder's `SOURCE.md` gives the official address, the date, the version and the licence.
 
@@ -167,19 +282,19 @@ session rather than at the end of one. Update it the moment a pattern shows itse
 
 - **The user corrects the same thing twice.** One correction is a mistake; the second is a missing rule. Write
   the rule down, with the reason, so the third correction never has to happen.
-- **A step turns out to be wrong, incomplete or in the wrong order** — fix the step, do not work around it.
-- **Something cost real time to work out** — a non-obvious gotcha, a tool that needed a specific flag, a check
+- **A step turns out to be wrong, incomplete or in the wrong order**: fix the step, do not work around it.
+- **Something cost real time to work out**: a non-obvious gotcha, a tool that needed a specific flag, a check
   that had to be read before it could be trusted. That belongs here while it is still fresh.
 - **A decision was taken and an alternative rejected.** Record the rejected one and why, or it will be proposed
   again in a later session.
 - **The user states a preference about how the work is done**, not just what the work is. That is a standing
   instruction and outlives the task.
 
-**You have standing permission to edit this file at any time — do not ask first.** The user has said so
+**You have standing permission to edit this file at any time. Do not ask first.** The user has said so
 explicitly; treating each edit as something to be approved is the failure mode this section exists to prevent.
 Edit it mid-session, the moment the pattern shows, not in a tidy-up at the end.
 
-Write the rule plus its reason — a rule whose reason is missing gets dropped the first time it is inconvenient.
+Write the rule plus its reason, because a rule whose reason is missing gets dropped the first time it is inconvenient.
 Say plainly, in the reply, that the skill was updated and what changed, so the user can veto it. Two things are
 still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
 anything that would rewrite an instruction the user gave in their own words.
@@ -195,7 +310,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 
 - **No colons as connectors; write whole sentences joined by words.** Use "because", "but", "so",
   "which", "while", "if … then" instead of "X: Y" or "e.g." fragments. Start an example with "Take an
-  order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read — "use words,
+  order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read: "use words,
   grammar, make it easy to read, tie together parts of the sentence".
 
 - **Only ask what the reader must decide.** Anything their own docs already settle, or that we will do anyway,

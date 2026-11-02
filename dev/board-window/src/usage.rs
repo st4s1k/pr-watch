@@ -1,4 +1,4 @@
-// The Usage card: four figures as label and value rows (the 5-hour window, the week, the calendar, when the
+// The Usage card: up to four figures as label and value rows (the 5-hour window, the week, the calendar, when the
 // week runs out), "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
 // or one day of it (dayview.rs; the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), then what the
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
@@ -133,14 +133,9 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
         Some(x) => (when(x), Tone::Bad),
         None => ("Not this week".to_string(), Tone::Good),
     };
-    let all: [Figure; 4] = [
-        (
-            "5-hour window",
-            format!("{:.0} %", line.window),
-            Tone::Plain,
-            vec![],
-            format!("Resets {}", line.window_resets),
-        ),
+    // a plan with no 5-hour limit has no such figure
+    let window = line.window.map(|w| ("5-hour window", format!("{w:.0} %"), Tone::Plain, vec![], format!("Resets {}", line.window_resets)));
+    let all: Vec<Figure> = window.into_iter().chain([
         (
             "This week",
             format!("{:.1} %", line.week_used.unwrap_or(line.week)),
@@ -162,7 +157,8 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             vec![],
             "at this week's pace".into(),
         ),
-    ];
+    ]).collect();
+    let half = all.len().div_ceil(2);
     let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
         grid(ui, id, 3, |ui| {
             for (name, value, tone, beside, note) in rows {
@@ -175,14 +171,14 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     } else {
         // the left column is as wide as its rows need when that is over half, so a time in a note is never cut
         let (gap, total) = (ui.spacing().item_spacing.x, ui.available_width());
-        let left = need(ui, &all[..2]).max((total - gap) / 2.0).min(total - gap - 160.0);
+        let left = need(ui, &all[..half]).max((total - gap) / 2.0).min(total - gap - 160.0);
         let side = |ui: &mut Ui, width: f32, id: &str, part: &[Figure]| {
             let layout = egui::Layout::top_down(egui::Align::Min);
             ui.allocate_ui_with_layout(vec2(width, 0.0), layout, |ui| rows(ui, id, part));
         };
         ui.horizontal_top(|ui| {
-            side(ui, left, "figures left", &all[..2]);
-            side(ui, total - gap - left, "figures right", &all[2..]);
+            side(ui, left, "figures left", &all[..half]);
+            side(ui, total - gap - left, "figures right", &all[half..]);
         });
     }
 }

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Listed what the old app did that Rust lacks
+
+- **Added** Nothing changes for you, only a list. `dev/specs/rust-parity.md` marks what the old app did as "in Rust" or "missing".
+  Sixteen items for the gaps are queued, and nine questions wait for the maintainer.
+
 ### Usage follows your plan, part 2: the tools read a plan with no 5-hour limit
 
 - **Changed** Nothing changes for you in the app. `run-queue.sh usage` and the devboard's Usage card now read an

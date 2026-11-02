@@ -91,18 +91,45 @@ pub fn parse(body: &Value, kind: Option<String>) -> Option<Plan> {
 /// Claude Code's access token and plan type: the secret store's item (a JSON text with `claudeAiOauth.accessToken` and
 /// `.subscriptionType`, or the token itself), else Claude Code's file.
 fn login() -> Result<(String, Option<String>), String> {
-    let user = std::env::var("USER")
-        .or_else(|_| std::env::var("USERNAME"))
-        .unwrap_or_default();
-    let stored = keyring::Entry::new(ENTRY, &user)
-        .and_then(|entry| entry.get_password())
-        .ok()
-        .or_else(credentials_file);
+    let stored = secret_store_item().or_else(credentials_file);
     let stored = stored.as_deref();
     stored
         .and_then(token_in)
         .map(|token| (token, stored.and_then(kind_in)))
         .ok_or_else(|| "not logged in to Claude Code".into())
+}
+
+/// macOS: Apple's own `security` command reads the item, as Claude Code does, so the Keychain asks for no password
+/// (prw is ad-hoc signed: read by prw itself, every update would be a new app to ask). The secret stays in the
+/// returned text. `PRW_SECURITY_COMMAND` is the stand-in for the command's path in tests.
+#[cfg(target_os = "macos")]
+fn secret_store_item() -> Option<String> {
+    let command =
+        std::env::var("PRW_SECURITY_COMMAND").unwrap_or_else(|_| "/usr/bin/security".into());
+    security_item(&command)
+}
+
+#[cfg(target_os = "macos")]
+fn security_item(command: &str) -> Option<String> {
+    let out = std::process::Command::new(command)
+        .args(["find-generic-password", "-s", ENTRY, "-w"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()
+        .filter(|out| out.status.success())?;
+    String::from_utf8(out.stdout).ok()
+}
+
+/// Windows and Linux: the secret store through the keyring crate.
+#[cfg(not(target_os = "macos"))]
+fn secret_store_item() -> Option<String> {
+    let user = std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .unwrap_or_default();
+    keyring::Entry::new(ENTRY, &user)
+        .and_then(|entry| entry.get_password())
+        .ok()
 }
 
 fn credentials_file() -> Option<String> {
@@ -154,6 +181,33 @@ mod tests {
         );
         assert_eq!((idle.window, idle.window_reset), (Some(0.0), None));
         assert_eq!(parse(&json!({"five_hour": null}), None), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn stand_in(dir: &std::path::Path, body: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("security");
+        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path.to_str().unwrap().to_string()
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn on_macos_the_login_is_read_through_the_security_command() {
+        let dir = std::env::temp_dir().join(format!("prw-security-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ok = stand_in(
+            &dir,
+            r#"[ "$*" = "find-generic-password -s Claude Code-credentials -w" ] && echo '{"claudeAiOauth": {"accessToken": "t1", "subscriptionType": "max"}}'"#,
+        );
+        let raw = security_item(&ok).unwrap();
+        assert_eq!(token_in(&raw).as_deref(), Some("t1"));
+        assert_eq!(kind_in(&raw).as_deref(), Some("max"));
+        let failing = stand_in(&dir, "exit 44");
+        assert_eq!(security_item(&failing), None);
+        assert_eq!(security_item("/nonexistent/security"), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

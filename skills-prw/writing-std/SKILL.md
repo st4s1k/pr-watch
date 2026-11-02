@@ -1,7 +1,7 @@
 ---
 name: writing-std
-description: The writing standard for every text people read, such as messages, Jira and PR comments, PR descriptions, tickets, docs, screen text and what scripts print. Plain short words, the point first, what happens now and what is expected, no code or file references in a message. Its check lists sentences over 25 words and the reading grade. Use when a finding, question or inconsistency must leave the repo and be read by someone who has not seen the code, or when any text must be easy to understand.
-when_to_use: User asks to "write a jira comment", "write a message for the architect", "ask the architect", "make it simple / low IQ / stupid simple", "explain it to someone out of context", "write the PR description", "write the ticket text", "write the docs", "the screen text", "rewrite this plainly", or wants findings turned into something paste-able. Also `/writing-std <file>`, to rewrite a file to the rules and check it.
+description: 'The writing standard for every text people read: messages, Jira and PR comments, PR descriptions, tickets, docs, screen text.'
+when_to_use: '"write a jira comment", "write a message for the architect", "make it simple", "explain it out of context", "write the PR description", "the docs", "the screen text", "rewrite this plainly", `/writing-std <file>`.'
 argument-hint: [topic or file]
 metadata:
   skill-docs-version: "8"

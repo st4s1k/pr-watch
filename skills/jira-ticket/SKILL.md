@@ -1,7 +1,7 @@
 ---
 name: jira-ticket
-description: Read a Jira issue and its parent from the team's Jira site (jira_site in the pr-watch config), save the XML exports into <tickets_dir>/<service>/<EPIC-KEY>/<ROOT-KEY>/ (grouped by service, then epic; another team’s tickets go under _external/), and keep a WORK.md there tracking either the implementation or the review. Use whenever a ticket key (ABC-123) or a Jira URL appears and the actual ticket text is needed.
-when_to_use: A ticket key or Jira link is mentioned ("ABC-123", "check the ticket", "does the PR match the ticket", "read the ticket", "download the ticket", "start ABC-123", "look at the screenshots", "download the attachments"). Also before claiming a PR does or does not follow its ticket — never answer that from the PR title alone.
+description: Read a Jira issue and its parent, save the XML exports under <tickets_dir>, keep a WORK.md there.
+when_to_use: 'A ticket key (ABC-123) or Jira link appears: "check the ticket", "read the ticket", "download the ticket / attachments", "start ABC-123", "does the PR match the ticket". Never answer that from the PR title alone.'
 allowed-tools: Bash(curl *) Bash(python3 *) Bash(mkdir *) Bash(ls *) Bash(grep *) Bash(chmod *) Read Write Edit
 metadata:
   skill-docs-version: "1"

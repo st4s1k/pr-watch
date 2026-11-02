@@ -1,7 +1,7 @@
 ---
 name: pr-conflict
-description: Solve one conflict of your user's pull request with main, as the Claude session PR Watch started for it, in the worktree PR Watch names where its rebase stopped. Read the conflicted files and both sides' changes, solve each keeping the intent of both, run the repo's tests, stage each file, then say so for PR Watch to continue the rebase and push with a lease. Never a commit, a push, a rebase --continue or --abort. Use when PR Watch started this session for a conflict with main (only then), even if its first prompt does not name this skill.
-when_to_use: 'The first prompt says PR Watch started this session for the conflict of a PR with main, in a worktree where a rebase stopped. Not for a session your user opened: theirs follows their own workflow.'
+description: Solve one conflict of your user's PR with main in the worktree where PR Watch's rebase stopped; stage each file, never commit or push.
+when_to_use: Only when PR Watch started this session for a conflict with main. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"

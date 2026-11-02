@@ -1,7 +1,7 @@
 ---
 name: check-reference
-description: Answer questions from the reference repos in the pr-watch config (reference_repos, e.g. an architecture repo with decision records, per-service docs, event schemas and OpenAPI contracts, or a shared platform library), always at their latest main, fetched first, never from the local folder's files. Use when asked to check the architecture, read the ADRs or decision records, look up an event schema or an API contract, find which service owns something, or whether the reference repos are up to date.
-when_to_use: User asks to "check the architecture", "consult the reference repos", "read the ADRs", "what does the decision record say", "what does the event schema say", "what does the API contract say", "which service owns X", "is the architecture up to date", or "fetch the reference repos". Any question whose answer depends on a reference repo.
+description: Answer from the reference repos in the pr-watch config (architecture, decision records, schemas, API contracts), at their latest main, fetched first.
+when_to_use: '"check the architecture", "read the ADRs", "what does the decision record / event schema / API contract say", "which service owns X", "are the reference repos up to date".'
 allowed-tools: Bash(prw read refs *)
 metadata:
   skill-docs-version: "1"

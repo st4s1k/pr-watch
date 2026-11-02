@@ -42,8 +42,7 @@ note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `n
 printed by its fetch. Only pr-fix, tests, diagnose, check-reference and writing-std load as skills. A command it needs and is refused,
 it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
 
-`simple-message` moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. For one release it stays as a pointer that names
-`writing-std`; a later release removes it.
+The old message skill moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.
 
 `open-channel` no longer comes with pr-watch: pr-watch carries each finding's thread itself ([My PRs](../using/my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)).
 A copy installed by an older version stays, as yours, until you delete it; updates leave it alone. The first update

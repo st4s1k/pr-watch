@@ -1,6 +1,6 @@
 ---
 name: tests
-description: Writing or fixing a test, test first, TDD, red-green, mocks, a test that passes for the wrong reason. The rules for a test that proves something: red first for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary.
+description: 'Writing or fixing a test, test first, TDD, red-green, mocks, a test that passes for the wrong reason. The rules for a test that proves something: red first for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary.'
 metadata:
   skill-docs-version: "9"
 ---

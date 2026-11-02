@@ -1,7 +1,7 @@
 ---
 name: pr-check
-description: Fix one required check of your user's pull request that stays red after PR Watch ran it again, as the Claude session PR Watch started for it, in the PR's worktree PR Watch names. Read the failed run's log, find why it fails, make the smallest fix with a test, run the repo's tests, stage the files, then say so for PR Watch to push. Never a commit, a push, a rerun, a comment or a Jira write. Use when PR Watch started this session for a failing check (only then), even if its first prompt does not name this skill.
-when_to_use: 'The first prompt says PR Watch started this session for one required check of a PR that is still red after PR Watch ran it again. Not for a session your user opened: theirs follows their own workflow.'
+description: 'Fix one required check of your user''s PR that stays red after PR Watch reran it: smallest fix with a test, staged, never committed or pushed.'
+when_to_use: Only when PR Watch started this session for a failing check. Not for a session your user opened.
 allowed-tools: Read Edit Grep Glob
 metadata:
   skill-docs-version: "9"

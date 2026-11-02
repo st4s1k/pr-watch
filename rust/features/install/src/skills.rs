@@ -207,24 +207,119 @@ fn install_one(
     Ok(format!("{said}skill {name} installed"))
 }
 
+/// Skills a release no longer ships: taken out of an install once (their text moved into another skill).
+const RETIRED: [(&str, &str); 1] = [("simple-message", "writing-std")];
+
+/// True when the two folders hold the same files with the same bytes.
+fn same_tree(a: &Path, b: &Path) -> bool {
+    let list = |dir: &Path| -> Option<Vec<(String, PathBuf)>> {
+        let mut found: Vec<_> = fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .map(|entry| {
+                (
+                    entry.file_name().to_string_lossy().into_owned(),
+                    entry.path(),
+                )
+            })
+            .filter(|(name, _)| name != ".DS_Store")
+            .collect();
+        found.sort();
+        Some(found)
+    };
+    let (Some(left), Some(right)) = (list(a), list(b)) else {
+        return false;
+    };
+    left.len() == right.len()
+        && left.iter().zip(&right).all(|((n, x), (m, y))| {
+            n == m
+                && if x.is_dir() {
+                    same_tree(x, y)
+                } else {
+                    fs::read(x).ok() == fs::read(y).ok()
+                }
+        })
+}
+
+/// A retired skill taken out: its link, its copy and its base. A copy you edited, or a real folder, is moved aside.
+fn retire_one(
+    state_dir: &Path,
+    name: &str,
+    into: &str,
+    dry: bool,
+) -> Result<Option<String>, String> {
+    let at = link_path(name)?;
+    let copy = copy_dir(state_dir, name);
+    let now = state(state_dir, name)?;
+    let ours_elsewhere =
+        matches!(&now, Link::Elsewhere(to) if to.file_name().is_some_and(|f| f == name));
+    if matches!(now, Link::Missing) && !copy.is_dir() {
+        return Ok(None);
+    }
+    if matches!(now, Link::Elsewhere(_)) && !ours_elsewhere {
+        return Ok(None); // a link of your own to something else
+    }
+    if dry {
+        return Ok(Some(format!(
+            "skill {name}: would be removed (moved into {into})"
+        )));
+    }
+    let mut said = format!("skill {name}: removed (moved into {into})");
+    match now {
+        Link::Folder => {
+            let to = move_aside(name, &at)?;
+            said = format!("{said}; your folder moved to {}", to.display());
+        }
+        Link::Copy | Link::Elsewhere(_) => {
+            unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
+        }
+        Link::Missing => {}
+    }
+    if copy.is_dir() {
+        let edited = !same_tree(&copy, &base_dir(state_dir, name));
+        if edited {
+            let to = move_aside(name, &copy)?;
+            said = format!("{said}; your edited copy moved to {}", to.display());
+        } else {
+            fs::remove_dir_all(&copy)
+                .map_err(|why| format!("skill {name}: the copy is not removed: {why}"))?;
+        }
+    }
+    let _ = fs::remove_dir_all(base_dir(state_dir, name));
+    Ok(Some(said))
+}
+
+/// The summary lines of the retired skills taken out.
+fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
+    let mut lines = Vec::new();
+    for (name, into) in RETIRED {
+        lines.extend(retire_one(state_dir, name, into, dry)?);
+    }
+    Ok(lines)
+}
+
 /// The skills asked for, one line each. An optional skill only when named in `extras`.
 pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
     let release = release::folder()?;
-    names(&release)
-        .iter()
-        .filter(|name| {
-            let optional = OPTIONAL.contains(&name.as_str());
-            if optional {
-                ask.extras.contains(&name.as_str())
-            } else {
-                ask.review
-            }
-        })
-        .map(|name| {
-            let optional = OPTIONAL.contains(&name.as_str());
-            install_one(state_dir, &release, name, ask, optional)
-        })
-        .collect()
+    let mut lines = retire(state_dir, ask.dry)?;
+    lines.extend(
+        names(&release)
+            .iter()
+            .filter(|name| {
+                let optional = OPTIONAL.contains(&name.as_str());
+                if optional {
+                    ask.extras.contains(&name.as_str())
+                } else {
+                    ask.review
+                }
+            })
+            .map(|name| {
+                let optional = OPTIONAL.contains(&name.as_str());
+                install_one(state_dir, &release, name, ask, optional)
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+    );
+    Ok(lines)
 }
 
 /// Which of the skill links to take out.
@@ -294,4 +389,78 @@ pub fn review_on(state_dir: &Path) -> bool {
 /// True when skill `name` is linked to its copy in the state folder.
 pub fn installed(state_dir: &Path, name: &str) -> bool {
     matches!(state(state_dir, name), Ok(Link::Copy))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One test only touches HOME: a throwaway home under target/, with the state folder in it.
+    fn home(name: &str) -> (PathBuf, PathBuf, std::sync::MutexGuard<'static, ()>) {
+        static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let guard = ONE_AT_A_TIME
+            .lock()
+            .unwrap_or_else(|held| held.into_inner());
+        let home = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../target/{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        let state = home.join("state");
+        fs::create_dir_all(home.join(".claude/skills")).unwrap();
+        fs::create_dir_all(&state).unwrap();
+        std::env::set_var("HOME", &home);
+        (home, state, guard)
+    }
+
+    fn stale(state: &Path, name: &str, mine: bool) {
+        for top in ["skills", "skills-base"] {
+            fs::create_dir_all(state.join(top).join(name)).unwrap();
+            fs::write(
+                state.join(top).join(name).join("SKILL.md"),
+                "Moved into writing-std.\n",
+            )
+            .unwrap();
+        }
+        if mine {
+            fs::write(state.join("skills").join(name).join("SKILL.md"), "mine\n").unwrap();
+        }
+        link(&state.join("skills").join(name), &link_path(name).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn an_install_removes_a_retired_skill_once_and_leaves_the_others() {
+        let (home, state, _one) = home("retire");
+        stale(&state, "simple-message", false);
+        stale(&state, "pr-review", false);
+        let lines = retire(&state, false).unwrap();
+        assert_eq!(
+            lines,
+            ["skill simple-message: removed (moved into writing-std)"]
+        );
+        assert!(fs::symlink_metadata(link_path("simple-message").unwrap()).is_err());
+        assert!(!state.join("skills/simple-message").exists());
+        assert!(!state.join("skills-base/simple-message").exists());
+        assert!(installed(&state, "pr-review"), "the other skills stay");
+        assert!(
+            retire(&state, false).unwrap().is_empty(),
+            "once, not at every install"
+        );
+        let _ = fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn an_edited_copy_of_a_retired_skill_is_moved_aside_not_lost() {
+        let (home, state, _one) = home("retire-edited");
+        stale(&state, "simple-message", true);
+        let lines = retire(&state, false).unwrap();
+        assert!(lines[0].contains("your edited copy moved to"), "{lines:?}");
+        let backups = home.join(".claude/skill-backups");
+        let kept: Vec<_> = fs::read_dir(&backups).unwrap().flatten().collect();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(
+            fs::read_to_string(kept[0].path().join("SKILL.md")).unwrap(),
+            "mine\n"
+        );
+        assert!(fs::symlink_metadata(link_path("simple-message").unwrap()).is_err());
+        let _ = fs::remove_dir_all(home);
+    }
 }

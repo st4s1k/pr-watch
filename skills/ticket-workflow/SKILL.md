@@ -1,7 +1,7 @@
 ---
 name: ticket-workflow
-description: How a Jira ticket gets delivered in your team's services, start to finish — read the ticket, brief it, check the reference repos, survey the repo, order the subtasks, write WORK.md, branch per subtask, code, test, verify, hand over. Points at the other skills at the step where each applies. Use when starting a subtask AND at any point during it when the next move is unclear.
-when_to_use: Starting or resuming work — "let's work on <KEY>", "start the ticket", "continue with <subtask>", "pick up <number>". Also mid-implementation whenever direction is lost — "what's next", "where were we", "am I done", "how do we do this here", "which branch should this go on", "is this in scope", "can I merge this yet" — or when a change has sprawled across layers and it is unclear what is still in scope.
+description: 'How a Jira ticket is delivered in your team''s services, start to finish: brief, survey, order subtasks, WORK.md, branch per subtask, test, hand over.'
+when_to_use: '"let''s work on <KEY>", "start the ticket", "continue with <subtask>", "pick up <number>", "what''s next", "where were we", "am I done", "which branch", "is this in scope", "can I merge this yet".'
 metadata:
   skill-docs-version: "1"
 ---

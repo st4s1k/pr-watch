@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The shipped skills load less
+- **Changed** Every shipped skill now loads at most about 350 characters of description and trigger words, down from up to 1,074.
+  Every phrase you can say to start one still works.
+- **Changed** The `simple-message` skill is gone; `writing-std` holds its rules. An install or update removes the old copy
+  and its link in `~/.claude/skills`, and says so. A copy you edited is moved to `~/.claude/skill-backups`.
+
 ## v1.279.0 · 2026-11-02
 
 ### My tickets: Accept the recommended answer

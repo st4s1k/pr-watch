@@ -6198,11 +6198,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (portable-pty, with the page's xterm.js). Why: the maintainer, "maybe we shouldn't use tmux anymore? ... pros, cons",
   quiz "Loops off it with the Rust tools". That night the paused runners kept code from 02:30 in their tmux sessions,
   ignored VIP and pause here, and auto mode refused to end one.
-- **The week chart's hover line (2026-10-31).** While the pointer is over the Usage card's week chart, a dashed line
-  runs across the plot at the hovered hour's Week used % (past now, the dotted week's), in the week line's own colour
-  (grey, amber or red), and that % is written on the axis in the same colour. Why: the maintainer, "I want a
-  horizontal line ... dashed, whole chart width length, showing the hovered vertical percentage value in the week used
-  color in the percentages axis", quiz "Build as drawn" (tools item week-hover-line).
+- **The week chart's hover line (2026-10-31, 2026-11-02).** While the pointer is over the Usage card's week chart, a
+  dashed line runs across the plot at the pointer's height, in the week line's own colour (grey, amber or red), and
+  that height's % is written on the axis in the same colour. It reaches the chart's top and bottom edges (103 % above
+  the 100 line, -3 % under 0) and is painted over the chart, never as a plot item, so the chart never grows with it.
+  Why: the maintainer, "I want a horizontal line ... dashed, whole chart width length, showing the hovered vertical
+  percentage value in the week used color in the percentages axis", quiz "Build as drawn" (tools item
+  week-hover-line); "the line showing percentage follows the horizontal axis not vertical" (2026-10-31); "don't lock
+  horizontal usage line indicator at 100, but also don't let it expand the horizontal axis to infinity, let it cover
+  all visible range", then "Ship it" on the two pictures (2026-11-02).
 - **A runner's session row says where it runs and on which model (2026-10-31).** Each running session's row in
   Sessions › Runners and its lane's In flight line say where it runs and on which model at its effort ("Antigravity ·
   Sonnet 5.5 high", "Claude · Sonnet 5.5 high"); a Claude session that took over from a refused Antigravity one adds

@@ -90,7 +90,7 @@ class FakeActs:
     def prompted(self, record):
         return record.get("session") in self.prompts
 
-    def live(self, state_dir, record):
+    def live(self, state_dir, record, stage=None):
         return None
 
     def dialog(self, record):

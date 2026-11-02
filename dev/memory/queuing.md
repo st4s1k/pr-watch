@@ -116,3 +116,11 @@ three-step change, four building rules) never reached the quiz and were not queu
 `queuedir replace` does not take personal strings out of an item as queue-add does: write the text with no path that
 holds the username (use a `ls -d` pattern instead). **Why:** 2026-11-03 the unslop item's first replace carried a
 scratchpad path with the username into the queue branch's history.
+
+## Check DECISIONS before queuing a change to a flow
+
+An item that changes how a flow works (sessions, passes, retries, limits) is checked against DECISIONS.md before it is
+queued, not after. **Why:** 2026-11-03 fix 1 for the hung re-reviews was queued keeping a session resume that
+DECISIONS.md:542 rules out (a new head always gets a new session); the check came back after the build had started
+at 01:38, and a follow-up item was needed. **How to apply:** grep DECISIONS for the flow's words first; the brief to a
+queuing agent names the lines it must follow.

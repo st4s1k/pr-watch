@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions share one tests skill and one diagnose skill
+- **Added** Sessions that write or fix code now read two shared skills, `tests` and `diagnose`. `tests` holds the
+  test-first rules: red first, the two-edit test, mocks only at a boundary. `diagnose` holds how to find a cause.
+- **Changed** `pr-implement`, `pr-fix`, `pr-check` and `ticket-workflow` point at them instead of repeating their
+  own test-first text. `pr-implement` and `pr-fix` read one rules file, `pr-implement/references/rules.md`.
+
 ### Fixed the release zip so the app installs itself
 
 - **Fixed** The app can install a new release by itself again. Before, `bin/build-app.sh` put hidden `._` files into the

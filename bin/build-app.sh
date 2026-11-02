@@ -45,12 +45,12 @@ say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 
 # What a release app carries from this copy (tracked or new, as they are here; never config.json or state): the files
-# prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin.
+# prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin (the tests skill, skills-prw/tests/, ships).
 release_files() {
   (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw presets .claude-plugin \
       plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md) |
     while IFS= read -r -d '' file; do
-      case "/$file" in */tests/*|*.py|*.sh) continue ;; esac
+      case "$file" in skills-prw/tests/*) ;; */tests/*|*.py|*.sh) continue ;; esac
       [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"
     done
 }

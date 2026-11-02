@@ -20,8 +20,9 @@ the first prompt, and `$CTL` is `"$PRW/bin/pr-watch-ctl.sh"` (quote it: the desk
 
 1. Read why it fails: `gh run view <run> --log-failed` (the run id is in the check's Details link in the prompt), and
    `gh pr checks $PR` for the rest. If the prompt has the failing-check pass's reading, start from it, but check it.
-2. A red required check is yours to fix, whoever broke it: the PR's code, main's, a flaky test. Find the cause in this
-   checkout and make the smallest fix, with a test that fails without it when the fix is code.
+2. A red required check is yours to fix, whoever broke it: the PR's code, main's, a flaky test. Find the cause by the
+   `diagnose` skill (`../diagnose/SKILL.md`) and make the smallest fix, with a test by the `tests` skill when the fix
+   is code.
 3. Run the repo's tests for what you changed. A failure that came from your fix: fix it.
 4. `git add` each file you changed (`git rm` one that is deleted). Stage nothing else.
 5. Write a short note for the PR (what failed, what you changed, in plain words) into a file in the temp folder,

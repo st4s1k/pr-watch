@@ -45,6 +45,8 @@ impl World {
         let release = s.root().join("release");
         for (name, extra) in [
             ("pr-fix", None),
+            ("tests", None),
+            ("diagnose", None),
             ("write-ticket", None),
             ("ticket-workflow", Some("TEAM.example.md")),
         ] {
@@ -165,6 +167,19 @@ fn install_writes_the_config_and_the_skills_once() {
         .join("pr-fix")
         .join("SKILL.md")
         .is_file());
+    for name in ["tests", "diagnose"] {
+        assert_eq!(
+            fs::read_link(skill_link(&w, name)).unwrap(),
+            w.s.state().join("skills").join(name)
+        );
+        assert!(w
+            .s
+            .state()
+            .join("skills-base")
+            .join(name)
+            .join("SKILL.md")
+            .is_file());
+    }
     assert_eq!(
         fs::read_to_string(own.join("SKILL.md")).unwrap(),
         "mine\n",

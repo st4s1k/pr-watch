@@ -6,3 +6,8 @@
 retries = 0
 slow-timeout = { period = "60s", terminate-after = 3 }
 leak-timeout = "200ms"
+
+# A timing test runs with no other test beside it: under the full suite's load a process start alone can pass 20 ms.
+[[profile.default.overrides]]
+filter = 'test(=a_refusal_answers_in_under_twenty_milliseconds)'
+threads-required = "num-cpus"

@@ -200,7 +200,14 @@ const FIX: Spec = Spec {
         LIBFILE,
         READ_REFS,
     ],
-    skills: &["pr-fix", "check-reference", "jira-ticket", "writing-std"],
+    skills: &[
+        "pr-fix",
+        "tests",
+        "diagnose",
+        "check-reference",
+        "jira-ticket",
+        "writing-std",
+    ],
     git_writes: &["add", "rm", "mv"],
     gh: &[
         "pr view",
@@ -256,7 +263,7 @@ const CHECK: Spec = Spec {
         LIBFILE,
         READ_REFS,
     ],
-    skills: &["pr-check", "writing-std"],
+    skills: &["pr-check", "tests", "diagnose", "writing-std"],
     git_writes: &["add", "rm", "mv"],
     gh: &["pr view", "pr checks", "run view", "run list", "api"],
     builds: true,
@@ -284,6 +291,7 @@ const PLAN: Spec = Spec {
     ],
     skills: &[
         "pr-implement",
+        "tests",
         "jira-ticket",
         "check-reference",
         "ticket-workflow",
@@ -326,6 +334,8 @@ const BUILD: Spec = Spec {
     skills: &[
         "pr-implement",
         "pr-fix",
+        "tests",
+        "diagnose",
         "jira-ticket",
         "check-reference",
         "ticket-workflow",

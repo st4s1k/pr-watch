@@ -146,7 +146,7 @@ class DevCheckouts(devstart_tests.Setup):
         self.assertEqual(later.made, [("api", 200, DB)], "tried again at the next check")
 
     def test_after_a_clear_its_new_id_in_its_window_is_still_pr_watchs_own(self):
-        cleared = session("ABC-120 · Auto-fix", self.where, sid="id-after-clear", tmux="pr-watch+dev-api-199")
+        cleared = session("ABC-120 · Auto-fix", self.where, sid="id-after-clear", tmux=self.hands.launched[0]["window"])
         text = devcheckouts.with_folder(self.config, "api", 200, cleared, "the message", T0, self.hands)
         self.assertTrue(text.startswith(f"Work on api #200 only in {self.other}"), text)
         self.assertEqual(self.grants(), {"api#200": {"folder": self.other, "branch": DB}},

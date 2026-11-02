@@ -3,7 +3,7 @@
 // the day before and back to the week; a day on the week chart shows who used how much of it, and a click opens it.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
-use common::{board, card, drawn_from, picture, settle, WIDE};
+use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
 
 use board_window::{saved, Board};
 use eframe::egui::{self, accesskit::Role, PointerButton};
@@ -191,6 +191,44 @@ fn the_week_chart_lights_a_day_only_while_the_pointer_is_inside() {
     assert!(chart_asks(&mut h) >= 1, "a pointer inside the chart lights no day");
     settle(&mut h);
     assert!(shows(&h, "Tue 27 Oct"), "a pointer on Tuesday shows no day");
+}
+
+/// The percent the tag on the week chart's axis reads (a number and " %", left of the chart), nearest to height `y`
+fn axis_tag(h: &Harness<'static, Board>, chart: egui::Rect, y: f32) -> f64 {
+    let (texts, _) = texts_and_dots(h);
+    let tag = texts
+        .iter()
+        .filter(|t| t.words.ends_with(" %") && t.rect.max.x <= chart.left() + 1.0)
+        .min_by(|a, b| (a.rect.center().y - y).abs().total_cmp(&(b.rect.center().y - y).abs()))
+        .expect("no tag on the percent axis");
+    tag.words.trim_end_matches(" %").parse().expect("a number")
+}
+
+#[test]
+fn the_week_chart_line_follows_the_pointer_to_the_edges_and_the_chart_does_not_grow() {
+    // the maintainer, 2026-11-02: "don't lock horizontal usage line indicator at 100, but also don't let it expand the
+    // horizontal axis to infinity, let it cover all visible range"
+    let mut h = board(WIDE);
+    settle(&mut h);
+    let chart = card(&h, "WEEK CHART").frame;
+    let x = chart.center().x;
+    for (name, y, above) in [
+        ("week-line-top", chart.top() + 1.0, true),
+        ("week-line-bottom", chart.bottom() - 1.0, false),
+    ] {
+        h.hover_at(egui::pos2(x, y));
+        h.step();
+        let first = axis_tag(&h, chart, y);
+        h.run_steps(10);
+        let later = axis_tag(&h, chart, y);
+        assert_eq!(first, later, "{name}: the chart grew under the line ({first} then {later})");
+        assert!(
+            if above { later > 100.0 } else { later < 0.0 },
+            "{name}: the tag reads {later} %, not past the edge"
+        );
+        // the tag sits left of the chart: the picture takes in its width
+        picture(&mut h, name, Some(chart.union(chart.translate(egui::vec2(-30.0, 0.0)))));
+    }
 }
 
 #[test]

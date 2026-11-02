@@ -126,16 +126,45 @@ def step_words(listed_steps: list, listed: list) -> list:
     return [dict(one, words=words(one)) for one in listed_steps]
 
 
+def round_of(said: dict) -> list:
+    """[{"n", "text", "recommended", "why", "said"}] of a round of questions with your marks so far ("said": "Accepted: x",
+    "Your answer: x", or "" while it is open)."""
+    marks = said.get("marks") or []
+    marks = marks if len(marks) == len(said["questions"]) else [None] * len(said["questions"])
+    return [{"n": n, "text": one["question"], "recommended": one.get("recommended") or "", "why": one.get("why") or "",
+             "said": f"{'Accepted' if mark['accepted'] else 'Your answer'}: {mark['text']}" if mark else ""}
+            for n, (one, mark) in enumerate(zip(said["questions"], marks))]
+
+
+def answered_round(said: dict) -> list:
+    """round_of()'s items for an answered round (work.answered()'s "round"): all said."""
+    return [{"n": n, "text": one["question"], "recommended": "", "why": "",
+             "said": f"{'Accepted' if one['accepted'] else 'Your answer'}: {one['answer']}"}
+            for n, one in enumerate(said["round"])]
+
+
 def question(said: dict) -> dict | None:
     """{"text", "answer": your answer's line or None (then the box, "unsent": your words back in it when they did not
-    reach the session)}, or None when it asks nothing."""
+    reach the session)}, or None when it asks nothing. A round of questions adds "round" (round_of(): each with its
+    recommended answer and your mark), "left" (the open ones), "acceptAll" (an open one has a recommended answer);
+    once answered, "round" has all said (answered_round()) and "note" says to approve them while they are held."""
     if said.get("question"):
         unsent = said.get("unsent") or {}
-        return {"text": said["question"], "answer": None,
-                **({"unsent": unsent["text"]} if unsent.get("question") == said["question"] else {})}
+        asked = {"text": said["question"], "answer": None,
+                 **({"unsent": unsent["text"]} if unsent.get("question") == said["question"] else {})}
+        if not said.get("questions"):
+            return asked
+        listed = round_of(said)
+        open_ones = [one for one in listed if not one["said"]]
+        return {**asked, "round": listed, "left": len(open_ones),
+                "acceptAll": any(one["recommended"] for one in open_ones)}
     if said.get("answer"):
         held = " · approve it in its session" if said.get("answerHeld") else ""
-        return {"text": said.get("asked") or "", "answer": f"Your answer: {said['answer']}{held}"}
+        asked = {"text": said.get("asked") or "", "answer": f"Your answer: {said['answer']}{held}"}
+        if not said.get("round"):
+            return asked
+        return {**asked, "round": answered_round(said),
+                **({"note": "Approve your answers in its session."} if said.get("answerHeld") else {})}
     return None
 
 

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets: Accept the recommended answer
+
+- **Added** A round of questions from PR Watch's session now shows, under each question, its recommended answer, one
+  line of why and **Accept**. **Write your own** still opens the answer box. **Accept all** accepts every open question
+  that has a recommendation.
+- **Changed** Your answers are kept until the last question has one, and you can **Change** them until then. The session
+  hears nothing before that. Then the whole round goes as one message, each question with its answer.
+
 ## v1.278.0 · 2026-11-02
 
 ### pr-implement asks every blocking question in one round

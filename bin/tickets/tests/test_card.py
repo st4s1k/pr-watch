@@ -164,6 +164,27 @@ class OneTable(unittest.TestCase):
 
 class Parts(unittest.TestCase):
 
+    def test_a_round_shows_each_recommended_answer_its_mark_and_whats_left(self):
+        asked = [{"question": "Which table?", "recommended": "void_event", "why": "the only one"},
+                 {"question": "Keep the old column?", "recommended": "", "why": ""}]
+        got = of(step="plan", question="1. Which table? 2. Keep the old column?", questions=asked)["questions"][0]
+        self.assertEqual((got["round"], got["left"], got["acceptAll"]), (
+            [{"n": 0, "text": "Which table?", "recommended": "void_event", "why": "the only one", "said": ""},
+             {"n": 1, "text": "Keep the old column?", "recommended": "", "why": "", "said": ""}], 2, True))
+        marked = of(step="plan", question="q", questions=asked, marks=[None, {"text": "Drop it", "accepted": False}])
+        got = marked["questions"][0]
+        self.assertEqual(([one["said"] for one in got["round"]], got["left"], got["acceptAll"]),
+                         (["", "Your answer: Drop it"], 1, True))
+        done = of(step="plan", question="q", questions=asked, marks=[{"text": "void_event", "accepted": True},
+                                                                   {"text": "Drop it", "accepted": False}])
+        self.assertEqual((done["questions"][0]["left"], done["questions"][0]["acceptAll"]), (0, False))
+        no_rec = of(step="plan", question="q", questions=asked[1:])["questions"][0]
+        self.assertEqual((no_rec["acceptAll"], no_rec["round"][0]["recommended"]), (False, ""), "no Accept to draw")
+        sent = of(step="plan", asked="q", answer="1. …", answerHeld="held",
+                  round=[{"question": "Which table?", "answer": "void_event", "accepted": True}])["questions"][0]
+        self.assertEqual((sent["round"][0]["said"], sent["note"], "acceptAll" in sent),
+                         ("Accepted: void_event", "Approve your answers in its session.", False))
+
     def test_the_question_with_its_box_then_your_answer_in_its_place(self):
         self.assertEqual(of(step="plan", question="Voided only?")["questions"],
                          [{"key": "ABC-8", "text": "Voided only?", "answer": None}],

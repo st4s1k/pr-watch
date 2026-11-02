@@ -26,6 +26,8 @@ FILE = "answer.md"                                     # a longer one, in the ti
 MARK = "(answer {id})"                                 # in the message's first line: the answer's mark
 ANSWER = ("PR Watch: your user answered your question on My tickets {mark}.\nYour question: {question}\nTheir answer: "
           "{text}\nGo on with {key} by the pr-implement skill.")
+ROUND = ("PR Watch: your user answered your round of questions on My tickets {mark}.\n{text}\nGo on with {key} by the "
+         "pr-implement skill.")
 LONG = ("PR Watch: your user answered your question on My tickets {mark}.\nYour question: {question}\nTheir answer is "
         "long, so it is in {path}: read all of it.\nGo on with {key} by the pr-implement skill.")
 _sending, _lock = set(), threading.Lock()             # the tickets whose answer is on its way: a second press waits
@@ -37,35 +39,50 @@ def answer(host: Host, state_dir: str, acts: start.Acts, key: str, text: str) ->
     text = (text or "").strip()
     if not text or len(text) > LONGEST:
         return 400, start.no(f"An answer is 1 to {LONGEST} characters")
-    # a story's session asks under a subtask's key too
-    _, record = starts.holding(state_dir, key, read.story_of(state_dir, key))
-    if not record or record.get("state") != "started":
-        return 409, start.no(f"PR Watch's session is not on {key}")
+    record, refused = session_of(state_dir, key)
+    if refused:
+        return refused
     question = work.record(state_dir, key).get("question")
     if not question:
         return 409, start.no("It asks you nothing now")
+    return once(key, lambda: told(host, state_dir, acts, record, key, question, text))
+
+
+def session_of(state_dir: str, key: str) -> tuple:
+    """(the start's record of the session on ticket `key`, None), or (None, the 409 refusal) when none runs. A story's
+    session asks under a subtask's key too."""
+    _, record = starts.holding(state_dir, key, read.story_of(state_dir, key))
+    if not record or record.get("state") != "started":
+        return None, (409, start.no(f"PR Watch's session is not on {key}"))
+    return record, None
+
+
+def once(key: str, press) -> tuple:
+    """press() for ticket `key`, or the refusal "Your answer is on its way" while another press on it runs."""
     with _lock:
         if key in _sending:
             return 409, start.no("Your answer is on its way")
         _sending.add(key)
     try:
-        return told(host, state_dir, acts, record, key, question, text)
+        return press()
     finally:
         with _lock:
             _sending.discard(key)
 
 
-def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, question: str, text: str) -> tuple:
+def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, question: str, text: str,
+         round: list | None = None) -> tuple:
+    """`text` to the session; kept in the question's place (work.answered(), `round`: answerround.py's) once it got it."""
     try:
-        status, notice = acts.tell(start.config_of(host, state_dir), record, message(state_dir, key, question, text),
-                                   once=mark(key, question, text))
+        status, notice = acts.tell(start.config_of(host, state_dir), record,
+                                   message(state_dir, key, question, text, round), once=mark(key, question, text))
     except Exception as failure:                          # the messenger broke, or the file was not written: nothing told
         status, notice = "failed", log.one_line(failure, 160)
     if status not in start.TOLD:
         work.unsent(state_dir, key, question, text)       # the box keeps it till it arrives
         return 409, start.no(f"Its session did not get your answer: {notice}")
     held = (notice or "it waits for your approval") if status == start.HELD else ""
-    kept = work.answered(state_dir, key, question, text, host.clock(), held)   # False: it moved on meanwhile
+    kept = work.answered(state_dir, key, question, text, host.clock(), held, round)   # False: it moved on meanwhile
     if kept:
         flowtables.answered(state_dir, key, states.BY_YOU)
     host.log(state_dir, f"{key}: your answer on My tickets went to PR Watch's session" +
@@ -78,11 +95,11 @@ def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, q
     return 200, {"ok": True}
 
 
-def message(state_dir: str, key: str, question: str, text: str) -> str:
+def message(state_dir: str, key: str, question: str, text: str, round: list | None = None) -> str:
     """The message to its session: the answer in it, or one longer than INLINE written to the ticket's folder and
-    named. OSError when that file cannot be written."""
+    named. A round of questions (answerround.py) has its own words. OSError when that file cannot be written."""
     if len(text) <= INLINE:
-        return ANSWER.format(mark=mark(key, question, text), question=question, text=text, key=key)
+        return (ROUND if round else ANSWER).format(mark=mark(key, question, text), question=question, text=text, key=key)
     path = os.path.join(work.folder(state_dir, key), FILE)
     files.write_text(path, text)
     return LONG.format(mark=mark(key, question, text), question=question, key=key, path=path)

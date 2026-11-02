@@ -22,7 +22,8 @@ from typing import Callable, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, architectask, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
+from tickets import (answer as answers, answerround, architectask, autobuild, automode, autoplan, autoswitch, branches,  # noqa: E402
+                     buildwait, claims,
                      decisions, dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow,
                      flowtables, groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move,
                      mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, reminders, repomove, reviewers,
@@ -40,6 +41,7 @@ TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
 AUTO = "/api/tickets/auto"                             # the card's Fully automatic switch (autoswitch.py)
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
+MARK = "/api/tickets/mark"                             # the card's Accept, Write your own and Accept all (answerround.py)
 QUESTION = "/api/tickets/question"                     # Send under a question for others (questions.py)
 DECISION = "/api/tickets/decision"                     # Add a decision: an agreement with its link (decisions.py)
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
@@ -116,7 +118,7 @@ def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Call
     return handle
 
 
-CLICKS = (ANSWER,)                                     # the press that is a message: checked for the page's version only
+CLICKS = (ANSWER, MARK)                                # the press that is a message: checked for the page's version only
 PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
     START: lambda host, state_dir, on, acts, key, asked: storystart.start(   # "full": the dialog's choice (automode.py)
         host, state_dir, on, acts, key, full=asked["full"] if isinstance(asked.get("full"), bool) else None,
@@ -127,6 +129,8 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
                                                                      version=asked.get("version"), clicked=True),
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
+    MARK: lambda host, state_dir, on, acts, key, asked: answerround.mark(host, state_dir, acts, key,
+                                                                         asked.get("marks") or []),
     STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key, asked.get("version")),
     QUESTION: lambda host, state_dir, on, acts, key, asked: questions.answer(
         host, state_dir, acts, key, str(asked.get("id") or ""), str(asked.get("text") or ""), str(asked.get("link") or "")),
@@ -149,6 +153,9 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/auto    Fully automatic on {"key", "on"}: the story's choice and its open PRs' switches
         POST /api/tickets/build   Build it on {"key"}: its session told
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
+        POST /api/tickets/mark    Accept, Write your own or Accept all on {"key", "marks": [{"n", "accept" | "text" |
+                                  "clear"}]}: answers kept; the whole round goes as one message with the last one
+                                  (answerround.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
         POST /api/tickets/question  Send under a question for others on {"key", "id", "text", "link"}: their answer,
                                   with the link to where it was decided, to the session that asked (questions.py)

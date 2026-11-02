@@ -182,9 +182,9 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         on = said["on"]                                   # the ticket whose step the card shows
         its_own = said if on == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(on) or {}).get("pr")              # its PR
-        said = dict(said, **delivery.facts(state_dir, on, said.get("step")),   # the merge
-                    blocking=[one for key in dict.fromkeys((on, record["key"]))
-                               for one in questions.blocking(state_dir, key)])   # questions for others that stop it
+        said = {**said, **delivery.facts(state_dir, on, said.get("step")),   # the merge
+                "blocking": [one for key in dict.fromkeys((on, record["key"]))
+                             for one in questions.blocking(state_dir, key)]}   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         holding = starts.holds(record, its_own)

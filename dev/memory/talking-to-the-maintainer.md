@@ -27,6 +27,9 @@ mind, not an executor.
 - Quiz: once the debate has settled the options, every decision the maintainer must make goes to them as AskUserQuestion
   (a quiz): my pick first, marked Recommended, one line each. An open choice at the end of a reply goes in the quiz,
   never in prose. Explanations they asked for still go in text first (see "Answer every question"), then the quiz.
+  Rounds, from Pocock's grilling (2026-11-03, "can we maybe be inspired by it"): one quiz holds every decision that
+  is unblocked now, each worded so a yes takes my pick; a decision that hangs on an open answer waits for the next
+  round; a fact is mine to find (an agent looks it up), never a question; the topic is settled when nothing is open.
   The maintainer, 2026-10-24: "if you need decisions give me a quiz", after a prose answer that ended with an open
   question.
 

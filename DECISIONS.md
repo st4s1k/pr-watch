@@ -2160,6 +2160,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   A write-ticket you already have stays yours and is used: PR Watch's is not installed over it, even with
   `--force-skills`. Setup says so in one line.
   Why: the maintainer's own write-ticket is the skill PR Watch's was made from (2026-10-17, "yes queue it").
+  Then (2026-11-01): four skills stay out of this link: pr-check, pr-conflict, pr-fix and pr-implement load only in the
+  sessions PR Watch starts. See "PR Watch's session-only skills load only in its sessions" (the end of this file).
 - **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
   finding's thread itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
   up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.
@@ -6283,3 +6285,31 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sources do not name; PR Watch adds the AI note to every GitHub comment, so a session writes none. Why: the item
   rust-install, part 8 (the maintainer, 2026-10-30: "Every script that ships with the app becomes a `prw` command");
   at the switch the installed skills must name only words prw has and the kind's guard allows.
+- **Outside skills: we take seven changes, not the sets (2026-11-01).** 97 skills from pstack (MIT) and mattpocock/skills
+  (MIT) were checked against our 23 skills, this file and the maintainer's notes (https://claude.ai/artifact/9B9LPgV5VSChCahQM8eWyg). We take seven
+  changes: (1) two shared skills, tests and diagnose; (2) pr-review's two checks (spec, standards) and blast radius; (3)
+  writing-std married with unslop; (4) one question round with recommended answers; (5) lessons become checks, in
+  /settle and in one pass over the memory notes; (6) short skill descriptions, with the session-only skills loading
+  only in PR Watch's sessions; (7) the clean-up (simple-message goes, pr-implement and pr-fix share their rules).
+  Skipped: second-model panels (every session runs on Claude), Cursor-only skills, TypeScript-only skills, heavy
+  fan-out, and Pocock's plain-chat questions (we keep the quiz tool). Each change is a queued item.
+  Why: the maintainer, quiz 2026-11-01 about 18:05: picks 1 to 4 "all 4 and writing-std should incorporate unslop, it
+  seems very useful, the information density in this skill is high, gotta marry them somehow"; picks 6 to 8 "6 One
+  question round, 7 Lessons become checks, 8 Clean-up"; the Accept button for recommended answers: "A, one message
+  (Recommended)".
+- **PR Watch's session-only skills load only in its sessions (2026-11-01).** pr-check, pr-conflict, pr-fix and
+  pr-implement are no longer linked into `~/.claude/skills`; their descriptions (3,564 characters) stop loading in the
+  maintainer's own sessions. They load in the sessions PR Watch starts in tmux. The builder picks the mechanism after
+  checking it works there: a plugin folder passed to those sessions, or typed-only skills the first prompt invokes. An
+  earlier link is removed once. Amends "The installed skills are your copy..." (a Then line there points here).
+  Why: the maintainer, quiz 2026-11-01 about 18:05, pick 1: "all 4"; the skills are only for sessions PR Watch starts,
+  and every description in every request costs tokens and wrong skill picks.
+- **writing-std and unslop are one standard (2026-11-01).** pstack's unslop (MIT) is merged into writing-std without
+  repeating rules writing-std already has; its copyright notice is kept, as "writing-std keeps the standards behind its
+  rules in `references/`, copied only where the licence allows" asks. Its mechanical rules (long dashes, a colon in the
+  middle of a sentence, symbol-speak such as arrows, its banned word list) become checks in `prw writing check`, beside
+  the 25-word and reading-grade checks; its judgement rules join writing-std's text. The PR body template (Why, What
+  changed, Scope, Blast radius, Verification) and questions for others (most important first, say what you need back)
+  join it.
+  Why: the maintainer, 2026-11-01: "writing-std should incorporate unslop, it seems very useful, the information
+  density in this skill is high, gotta marry them somehow".

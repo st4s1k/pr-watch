@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed My tickets showing every ticket as Nobody's
+
+- **Fixed** Your tickets and subtasks show as yours again, and another person's subtask shows their name. In `prw`, the
+  Jira search never asked for `assignee`, so every ticket read as unassigned and "not yours".
+
 ### The guard's refusal speed test no longer fails when the Mac is busy
 
 - **Fixed** Nothing changes for you, only a test. `a_refusal_answers_in_under_twenty_milliseconds` failed when the Mac

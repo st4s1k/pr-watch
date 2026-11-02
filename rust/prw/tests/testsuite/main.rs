@@ -61,6 +61,7 @@ mod status_threads;
 mod switch;
 mod switch_app;
 mod switch_old_files;
+mod tickets_assignee;
 mod tickets_auto;
 mod tickets_choose;
 mod tickets_finish;

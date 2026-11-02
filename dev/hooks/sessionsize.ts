@@ -1,6 +1,6 @@
 // run-queue.sh session-size-reminder: a UserPromptSubmit hook for sessions opened in the pr-watch clone. When this
 // session's transcript passes 15 MB it adds one reminder to Claude's context: save progress first (the tools' resume-here.md,
-// memory), then suggest /clear to the maintainer. Again only after 5 MB more. Never blocks,
+// memory), then suggest /settle to the maintainer. Again only after 5 MB more. Never blocks,
 // always exit 0. The maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some
 // kind ... but before suggesting always save progress somewhere, so that info isn't lost". Pure: sessionsize.mjs reads
 // the hook's JSON, the transcript's size and what was said before (state/.session-size-reminded.json).
@@ -20,7 +20,7 @@ export function reminder(sizeMb: number, last: number | undefined, notes: string
   return `This session's transcript is ${whole(sizeMb)} MB (the limit is ${FIRST_MB} MB, then every ${STEP_MB} MB more): ` +
     'every reply rereads it. Before answering, save progress so nothing is lost: what is in flight and what ' +
     `waits for the maintainer into ${notes}, replacing its one '# Now' block, ` +
-    'and memory for anything settled. Then, at the end of this reply, suggest /clear in one ' +
+    'and memory for anything settled. Then, at the end of this reply, suggest /settle in one ' +
     'line and say where the notes are.'
 }
 

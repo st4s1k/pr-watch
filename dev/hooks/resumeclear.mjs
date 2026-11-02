@@ -1,9 +1,9 @@
 // The resume after /clear's reads and the child it starts (resumeclear.ts says what it does): the hook's JSON on stdin,
 // Claude Code's session records (<CLAUDE_CONFIG_DIR or ~/.claude>/sessions/<pid>.json), this hook's parent processes,
-// the notes. Run as run-queue.sh resume-after-clear [notes] (runner/ts/tools/resume-after-clear.mjs); the child is the
+// the notes, /settle's hand-over (state/settle-handover.md, removed once handed). Run as run-queue.sh resume-after-clear [notes] (runner/ts/tools/resume-after-clear.mjs); the child is the
 // same tool with --send. Anything failing: nothing said, exit 0
 import { spawn, spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,8 +61,12 @@ export function main(args) {
   try {
     const hook = JSON.parse(readFileSync(0, 'utf8'))
     if (hook.source !== 'clear' || ownName(hook.session_id || '', records(), ancestors()) !== NAME) return 0
-    const notes = join(folders().t, 'notes', 'resume-here.md')
-    console.log(resumeOutput(notes, topBlock(readFileSync(args[0] ?? notes, 'utf8'))))
+    const { t, s } = folders()
+    const notes = join(t, 'notes', 'resume-here.md')
+    const settled = join(s, 'settle-handover.md')
+    const handover = existsSync(settled) ? readFileSync(settled, 'utf8') : ''
+    console.log(resumeOutput(notes, topBlock(readFileSync(args[0] ?? notes, 'utf8')), handover))
+    if (handover) rmSync(settled, { force: true })
     startSender()
   } catch {
     // never blocks

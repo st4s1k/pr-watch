@@ -1,0 +1,34 @@
+---
+name: settle
+description: Settle the topic: check its decision and item, sort its lessons, save the hand-over, clear and resume. Use on /settle, or when the maintainer's message opens a new topic while the current one is settled.
+allowed-tools: Bash(dev/board-window/target/release/board-window settle save *)
+metadata:
+  skill-docs-version: "6"
+---
+
+The maintainer (2026-11-01): "we don't need to clear based on chat size, but based on topic lifecycle, then persist the
+decisions before clear". This saves the topic, then the chat clears by itself and resumes.
+
+1. The topic's decision is a line in DECISIONS.md and its item is in `dev/queue/<lane>/` (grep both). One missing: say
+   which in one line and stop.
+2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
+   test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
+   line: `"fix": "decision"` or `"memory"`, `"by"` that file.
+3. The topic's file `dev/topics/<name>.md` (make the folder if it is not there): a header (name, one line, state,
+   opened), then the notes. Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
+   DECISIONS line and the items, not at it).
+4. Save:
+
+   ```
+   dev/board-window/target/release/board-window settle save dev <<'JSON'
+   {"topic": "<name>", "done": false, "points": ["DECISIONS.md:<line>", "dev/topics/<name>.md"],
+    "carried": "", "lessons": [{"rule": "...", "seen": 1, "fix": "memory", "by": "dev/memory/<note>.md",
+    "mistake": "..."}]}
+   JSON
+   ```
+
+   Points are paths only (`path`, `path:line` or `path#anchor`, from the repo's top), never copied text. On a new
+   topic, `carried` is the maintainer's message word for word; do not answer it here. A refusal names what to fix:
+   fix it and save again.
+5. Last line: "Settled: <topic>. Clearing." The Stop hook types /clear; the resume after it answers the carried
+   message.

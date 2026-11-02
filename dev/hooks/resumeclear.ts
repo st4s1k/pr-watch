@@ -1,5 +1,6 @@
 // run-queue.sh resume-after-clear [notes]: a SessionStart hook (matcher "clear") for sessions opened in the pr-watch
-// clone. After /clear in the pr-watch-dev session it hands Claude the top block of resume-here.md and starts a detached
+// clone. After /clear in the pr-watch-dev session it hands Claude the top block of resume-here.md (and /settle's
+// hand-over, state/settle-handover.md, once) and starts a detached
 // child that, about 2 s later, types "resume" + Enter into the session's Ghostty terminal, so the maintainer types only
 // /clear. Other sessions get nothing. Never blocks, always exit 0.
 // Claude Code ignores "initialUserMessage" in an interactive session (seen 2026-10-20), so the hook cannot start a turn
@@ -46,8 +47,10 @@ export function topBlock(notes: string) {
   return block.join('\n').trim()
 }
 
-// What the hook prints after /clear in the dev session: the hand-over as context for Claude
-export const resumeOutput = (notesPath: string, block: string) => JSON.stringify({ hookSpecificOutput: {
+// What the hook prints after /clear in the dev session: the hand-over as context for Claude, and /settle's when it
+// left one (board-window settle save writes it; it may carry the maintainer's message that opened a new topic)
+export const resumeOutput = (notesPath: string, block: string, handover = '') => JSON.stringify({ hookSpecificOutput: {
   hookEventName: 'SessionStart', additionalContext: 'The maintainer ran /clear; this hook types "resume" for them in a ' +
     `moment. The hand-over from before /clear, the top of ${notesPath}:\n\n${block}\n\nThis session's crons outlive /clear ` +
-    '(CronList shows them): what they check needs no checking again now. Answer in a few short lines, then go on.' } })
+    '(CronList shows them): what they check needs no checking again now. Answer in a few short lines, then go on.' +
+    (handover ? '\n\nThe hand-over of /settle (answer the maintainer\'s message in it first):\n\n' + handover : '') } })

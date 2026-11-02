@@ -1,0 +1,237 @@
+// `board-window settle`: /settle's save (the checks, the hand-over, the lessons' table, the flag) and its Stop hook,
+// which types /clear once when the flag is set. A temp repo with its tools folder (`<dir>/dev`) in the target's tmp
+// folder; SETTLE_SENT stands for the typing into Ghostty, so no osascript ever runs here.
+use board_window::settle::{handover, refusals, Fix, Lesson, Settle};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+/// A repo folder with DECISIONS.md and its tools folder dev/state, removed at the end
+struct Repo(PathBuf);
+
+impl Repo {
+    fn new(name: &str) -> Repo {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("settle-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("dev/state")).unwrap();
+        fs::write(dir.join("DECISIONS.md"), "- **Chats settle by topic, not by size.** ...\n").unwrap();
+        Repo(dir)
+    }
+
+    fn tools(&self) -> PathBuf {
+        self.0.join("dev")
+    }
+
+    fn flag(&self) -> PathBuf {
+        self.tools().join("state/.settle-clear")
+    }
+
+    /// `board-window settle <cmd> <tools>` with `input` on stdin, typing into `sent`
+    fn run(&self, cmd: &str, input: &str, sent: &Path) -> Output {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_board-window"))
+            .args(["settle", cmd])
+            .arg(self.tools())
+            .env("SETTLE_DELAY", "0")
+            .env("SETTLE_SENT", sent)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child.wait_with_output().unwrap()
+    }
+}
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn settle(points: &[&str], carried: &str, lessons: Vec<Lesson>) -> Settle {
+    Settle {
+        topic: "build-rows".into(),
+        done: false,
+        points: points.iter().map(|p| p.to_string()).collect(),
+        carried: carried.into(),
+        lessons,
+    }
+}
+
+fn lesson(seen: u32, fix: Fix, by: &str) -> Lesson {
+    Lesson {
+        rule: "Rows by number".into(),
+        seen,
+        fix,
+        by: by.into(),
+        mistake: "the build row lost its number".into(),
+    }
+}
+
+/// What the sender typed, waited for up to `ms`
+fn typed(sent: &Path, ms: u64) -> String {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(ms) {
+        if let Ok(text) = fs::read_to_string(sent) {
+            return text;
+        }
+        sleep(Duration::from_millis(50));
+    }
+    String::new()
+}
+
+#[test]
+fn flag_set_types_clear_once_and_clears_flag() {
+    let repo = Repo::new("flag");
+    let sent = repo.0.join("sent.txt");
+    fs::write(repo.flag(), "").unwrap();
+    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
+    assert_eq!(typed(&sent, 5000), "/clear\n");
+    assert!(!repo.flag().exists());
+    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
+    sleep(Duration::from_secs(1));
+    assert_eq!(fs::read_to_string(&sent).unwrap(), "/clear\n");
+}
+
+#[test]
+fn no_flag_types_nothing() {
+    let repo = Repo::new("noflag");
+    let sent = repo.0.join("sent.txt");
+    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
+    sleep(Duration::from_secs(1));
+    assert!(!sent.exists());
+}
+
+#[test]
+fn carried_message_in_handover() {
+    let repo = Repo::new("carried");
+    let sent = repo.0.join("sent.txt");
+    let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], "what about the build row numbers?", vec![])).unwrap();
+    let out = repo.run("save", &json, &sent);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
+    let hand = fs::read_to_string(repo.tools().join("state/settle-handover.md")).unwrap();
+    assert!(hand.contains("what about the build row numbers?"), "{hand}");
+    assert!(repo.flag().exists());
+    assert!(!sent.exists()); // save types nothing: the Stop hook does
+}
+
+#[test]
+fn lesson_seen_twice_as_memory_refused() {
+    let repo = Repo::new("twice");
+    let sent = repo.0.join("sent.txt");
+    let s = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Memory, "memory/queuing.md")]);
+    let said = refusals(&s, &repo.0);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("Rows by number") && said[0].contains("needs a check"), "{said:?}");
+    let out = repo.run("save", &serde_json::to_string(&s).unwrap(), &sent);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(!repo.flag().exists());
+    assert!(!repo.tools().join("state/settle-handover.md").exists());
+    assert!(!repo.tools().join("memory/checks.md").exists());
+}
+
+#[test]
+fn check_lesson_kept_in_the_table() {
+    let repo = Repo::new("check");
+    let sent = repo.0.join("sent.txt");
+    let named_nothing = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Check, "a test somewhere")]);
+    assert_eq!(refusals(&named_nothing, &repo.0).len(), 1);
+    let s = settle(&["DECISIONS.md:1"], "", vec![lesson(2, Fix::Check, "DECISIONS.md")]);
+    assert!(refusals(&s, &repo.0).is_empty());
+    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap(), &sent).status.code(), Some(0));
+    let table = fs::read_to_string(repo.tools().join("memory/checks.md")).unwrap();
+    assert!(table.starts_with("| Rule | Enforced by | The past mistake |"), "{table}");
+    assert!(table.contains("| Rows by number | DECISIONS.md | the build row lost its number |"), "{table}");
+}
+
+#[test]
+fn handover_holds_paths_only() {
+    let repo = Repo::new("paths");
+    fs::write(repo.0.join("DECISIONS.md"), "x\n".repeat(7000)).unwrap();
+    let good = settle(&["DECISIONS.md:6160", "DECISIONS.md#chats"], "", vec![]);
+    assert!(refusals(&good, &repo.0).is_empty());
+    let copied = settle(&["Chats settle by topic, not by size"], "", vec![]);
+    let said = refusals(&copied, &repo.0);
+    assert_eq!(said.len(), 1);
+    assert!(said[0].contains("not a path"), "{said:?}");
+    assert_eq!(refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(), 1); // no such file
+    let text = handover(&settle(&["DECISIONS.md:6160"], "and the rows?", vec![]));
+    let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+    assert_eq!(
+        lines,
+        [
+            "# Settled: build-rows",
+            "Read when needed:",
+            "- DECISIONS.md:6160",
+            "The maintainer's message, answer it first:",
+            "and the rows?"
+        ]
+    );
+}
+
+#[test]
+fn done_topic_moves_to_done() {
+    let repo = Repo::new("done");
+    let sent = repo.0.join("sent.txt");
+    fs::create_dir_all(repo.tools().join("topics")).unwrap();
+    fs::write(repo.tools().join("topics/build-rows.md"), "# build-rows\n").unwrap();
+    let mut s = settle(&["DECISIONS.md:1"], "", vec![]);
+    s.done = true;
+    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap(), &sent).status.code(), Some(0));
+    assert!(repo.tools().join("topics/done/build-rows.md").exists());
+    assert!(!repo.tools().join("topics/build-rows.md").exists());
+}
+
+#[test]
+fn stale_flag_types_nothing() {
+    let repo = Repo::new("stale");
+    let sent = repo.0.join("sent.txt");
+    let flag = fs::File::create(repo.flag()).unwrap();
+    flag.set_modified(std::time::SystemTime::now() - Duration::from_secs(600)).unwrap(); // an Esc'd reply's, 10 min old
+    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
+    sleep(Duration::from_secs(1));
+    assert!(!sent.exists());
+    assert!(!repo.flag().exists());
+}
+
+#[test]
+fn bad_topic_names_and_a_done_topics_own_file_refused() {
+    let repo = Repo::new("names");
+    fs::create_dir_all(repo.tools().join("topics")).unwrap();
+    fs::write(repo.tools().join("topics/build-rows.md"), "# build-rows\n").unwrap();
+    for name in ["", "a/b", "../x"] {
+        let mut s = settle(&["DECISIONS.md:1"], "", vec![]);
+        s.topic = name.into();
+        assert_eq!(refusals(&s, &repo.0).len(), 1, "{name:?}");
+    }
+    assert_eq!(refusals(&settle(&[], "", vec![]), &repo.0).len(), 1); // no points
+    let mut s = settle(&["dev/topics/build-rows.md"], "", vec![]);
+    assert!(refusals(&s, &repo.0).is_empty());
+    s.done = true;
+    assert_eq!(refusals(&s, &repo.0).len(), 1); // it moves to topics/done/
+}
+
+#[test]
+fn a_pipe_or_line_break_keeps_its_table_row() {
+    let repo = Repo::new("pipes");
+    let sent = repo.0.join("sent.txt");
+    let mut l = lesson(1, Fix::Memory, "DECISIONS.md");
+    l.mistake = "a | b\nc".into();
+    let s = settle(&["DECISIONS.md:1"], "", vec![l]);
+    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap(), &sent).status.code(), Some(0));
+    let table = fs::read_to_string(repo.tools().join("memory/checks.md")).unwrap();
+    assert!(table.contains("| Rows by number | DECISIONS.md | a \\| b c |\n"), "{table}");
+}
+
+#[test]
+fn a_mistyped_field_is_refused() {
+    let repo = Repo::new("typo");
+    let sent = repo.0.join("sent.txt");
+    let out = repo.run("save", r#"{"topic": "x", "point": ["DECISIONS.md:1"]}"#, &sent);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(!repo.flag().exists());
+}

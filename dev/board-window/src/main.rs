@@ -1,7 +1,7 @@
 // board-window <tools folder>: the dev board's window (`run-queue.sh board-window` starts it). It reads the board itself, from
 // the files (live.rs and reader/; git fetch and the usage call run beside it, slow.rs), runs every button as a run-queue.sh
 // command (run.rs), and keeps its pid in state/board-window.pid while it runs, for board-window.mjs. `board-window progress
-// <tools> [flags]` is /progress, no window (progress/). The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
+// <tools> [flags]` is /progress, no window (progress/); `board-window settle ...` is /settle's save and Stop hook (settle.rs). The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
 // hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
 use board_window::{live, once, restart, slow, Board, Shell};
@@ -14,6 +14,10 @@ fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "progress") {
         std::process::exit(board_window::progress::main(&args[1..]));
+    }
+    // `board-window settle save|stop|send`: /settle's hand-over and the /clear after it (settle.rs), no window
+    if args.first().is_some_and(|a| a == "settle") {
+        std::process::exit(board_window::settle::main(&args[1..]));
     }
     let Some(tools) = std::env::args().nth(1).map(PathBuf::from) else {
         eprintln!("usage: board-window <tools folder>");

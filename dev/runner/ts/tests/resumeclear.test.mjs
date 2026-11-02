@@ -1,7 +1,7 @@
 // The dev session's hook after /clear (run-queue.sh resume-after-clear, dev/hooks/resumeclear.ts): in the pr-watch-dev
 // session it has "resume" typed into the terminal and hands Claude the top block of resume-here.md; other sessions, and
 // starts other than /clear, get nothing. The records sit in a temp CLAUDE_CONFIG_DIR; a made-up sender stands for the
-// AppleScript call into Ghostty. Run by node's own test runner (devboard/check.sh runner):
+// AppleScript call into Ghostty; /settle's hand-over (state/settle-handover.md, board-window settle) is read once. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -37,12 +37,15 @@ function world(it) {
   const sender = join(cfg, 'sender.sh')
   writeFileSync(sender, `#!/bin/sh\necho "$@" >> '${typed}'\n`)
   chmodSync(sender, 0o755)
+  const tools = join(cfg, 'dev')                     // PR_WATCH_TOOLS: its state/ holds /settle's hand-over
+  mkdirSync(join(tools, 'state'), { recursive: true })
   return {
+    handover: join(tools, 'state', 'settle-handover.md'),
     record: (pid, sessionId, name) => writeFileSync(join(cfg, 'sessions', `${pid}.json`), JSON.stringify({ pid, sessionId, name })),
     run: (source = 'clear', sid = 'new-id') => {
       const r = spawnSync(process.execPath, ['--no-warnings', CLI, 'resume-after-clear', join(cfg, 'resume-here.md')],
         { input: JSON.stringify({ hook_event_name: 'SessionStart', source, session_id: sid }), encoding: 'utf8',
-          env: { ...process.env, CLAUDE_CONFIG_DIR: cfg, RESUME_SENDER: sender, RESUME_DELAY: '0' } })
+          env: { ...process.env, CLAUDE_CONFIG_DIR: cfg, PR_WATCH_TOOLS: tools, RESUME_SENDER: sender, RESUME_DELAY: '0' } })
       assert.equal(r.status, 0, r.stderr)
       return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput : {}
     },
@@ -84,4 +87,17 @@ test('another session gets nothing, and only /clear counts', async (it) => {
   const dev = world(it)
   dev.record(4242, 'new-id', 'pr-watch-dev')
   assert.deepEqual(dev.run('startup'), {})
+})
+
+test('the hand-over of /settle is handed once, then gone', async (it) => {
+  const w = world(it)
+  w.record(4242, 'new-id', 'pr-watch-dev')
+  writeFileSync(w.handover, "# Settled: rows\n\nThe maintainer's message, answer it first:\nwhat about the build row numbers?\n")
+  const out = w.run()
+  for (const said of ['The hand-over of /settle', 'what about the build row numbers?', 'Cron ae49b8ae checks the PRs.']) {
+    assert.ok(out.additionalContext.includes(said), said)
+  }
+  assert.equal(existsSync(w.handover), false)
+  assert.ok(!w.run().additionalContext.includes('/settle'))    // without it: as before
+  await w.typed()
 })

@@ -1,7 +1,7 @@
 ---
 name: write-ticket
-description: Write or rewrite a Jira ticket body (story, standalone ticket, subtask, bug) as one markdown file in a fixed structure — user story, words used here, context with a real example, behaviour, API change, numbered Given/When/Then criteria with real numbers, dependencies, open questions, references — in plain words, every line traceable to a source. Use when the user asks for ticket text, a ticket body, a subtask description, a QA version of a ticket, or to make a ticket cleaner, "eloquent", "beautiful" or "best practice BA", even if they don't mention a template. Never on your own initiative.
-when_to_use: '"open a ticket for it", "create the follow-up ticket", "write the ticket", "give me the body", "generate the ticket text", "write the subtask", "rewrite ABC-123", "is this best practice BA", "make the ticket look better", "QA version of the ticket". Not for explaining a ticket (ticket-briefing), delivering it (ticket-workflow) or fetching it (jira-ticket).'
+description: Write or rewrite a Jira ticket body (story, subtask, bug) as one markdown file. Never on your own initiative.
+when_to_use: '"write the ticket", "give me the body", "open a ticket for it", "create the follow-up ticket", "write the subtask", "rewrite ABC-123", "QA version". Not for explaining (ticket-briefing), delivering (ticket-workflow), fetching (jira-ticket).'
 argument-hint: [ABC-123 or topic]
 metadata:
   skill-docs-version: "4"

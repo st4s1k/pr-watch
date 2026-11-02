@@ -1375,7 +1375,7 @@ class SkillEdits(Copies):
             out.write("\nA line from v1.1.0.\n")
         self.v11 = self.commit("v2", V110, V100, tag="v1.1.0", push=True)
         self.review, self.message = (os.path.join(self.installed, "skills", name, "SKILL.md")
-                                     for name in ("pr-review", "simple-message"))
+                                     for name in ("pr-review", "writing-std"))
         for path in (self.review, self.message):
             with open(path, "a") as out:
                 out.write("\nmy edit\n")

@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: A bug, a failing test or check, a flaky test, works after a restart, two fixes already failed, find the cause. The order for finding why something is wrong: a command that fails on the bug first, ranked hypotheses, one change at a time, the cause in code, a regression test.
+description: 'A bug, a failing test or check, a flaky test, works after a restart, two fixes already failed, find the cause. The order for finding why something is wrong: a command that fails on the bug first, ranked hypotheses, one change at a time, the cause in code, a regression test.'
 metadata:
   skill-docs-version: "9"
 ---

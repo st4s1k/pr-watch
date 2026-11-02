@@ -10,7 +10,7 @@ metadata:
 
 Clear by topic, not by chat size. A topic is settled when its decision is in DECISIONS.md, its item is queued, and the
 maintainer's last reply raises nothing more on it. Then write the hand-over first (resume-here.md today; the topic's
-own file once [[topics-and-settle]] ships), and end the reply with one line: "Settled: <topic>. Time to /clear."
+own file once /settle ships), and end the reply with one line: "Settled: <topic>. Time to /clear."
 
 **Why:** the maintainer, 2026-11-01: "we don't need to clear based on chat size, but based on topic lifecycle, then
 persist the decisions before clear, and you could memorize to remind me to clear once a decision has been made and an

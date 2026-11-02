@@ -101,8 +101,9 @@ class Acts(Protocol):
         open_in()), or None."""
         ...
 
-    def live(self, state_dir: str, record: dict) -> dict | None:
-        """The {text, title} line of the record's session while it runs (bin/sessionlive.py: of()), else None."""
+    def live(self, state_dir: str, record: dict, stage: str | None = None) -> dict | None:
+        """The {text, title} line of the record's session while it runs (bin/sessionlive.py: of()), else None.
+        stage: "Planning" or "Building", the step it is at (own.stage())."""
         ...
 
     def press(self, record: dict, keys: list) -> bool:

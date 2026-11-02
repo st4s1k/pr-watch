@@ -1,14 +1,16 @@
 // Every lane's Done, read from the queue branch (the item "The devboard reads every lane's Done itself in Rust", the
 // read in Rust, part 1; the maintainer, 2026-10-30: "done is never cleared automatically"): each item and part
 // finished since the lane's last Mark all seen, from the "done: <title> (<sha>)" and "part: <title> (<sha>)" commits,
-// one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else its title). Only Mark all seen empties it:
-// the lane's file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
+// one path for all five lanes. An app lane's item shows once a release carried it live (found on main by its sha, else
+// its title). One push of one item is one row, however many commits name it. Only Mark all seen empties it: the lane's
+// file keeps the time. A read that fails is an Err with its reason, drawn in red (donegit.rs holds the git calls).
 use super::donegit::{live_on_main, queue_commits, sonar_words, Commit, Live};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::Kept;
 use crate::room::plain;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::path::Path;
 
 /// One finished item or part: its time ("10-24 15:30", this Mac's), title, commit, Sonar word and text ("" when none)
@@ -134,6 +136,10 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
                 }
             }
             rows.sort_by(|a, b| b.0.cmp(&a.0)); // newest first, equal times as git gave them
+            // one push of one item is one row: the newest commit that names it (its done mark). A part that names no
+            // commit finds main's commit by the item's title, the same one the done mark names by its sha
+            let mut pushed = HashSet::new();
+            rows.retain(|(_, sha, c)| sha.is_empty() || pushed.insert((plain(&c.title), sha.clone())));
             Ok(rows.into_iter().map(|(at, sha, c)| DoneRow { md: text_of(kept, tools, id, &c.file), ..row(at, sha, c) }).collect())
         });
         out.push((*key, done));

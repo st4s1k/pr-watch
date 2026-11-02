@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.276.1 · 2026-11-02
 
 ### Nine tests that failed after the switch pass again
 - **Fixed** Nothing changes for you, only tests. Nine tests failed on `dc4c8d4`, and all nine pass from `81392165e` on.

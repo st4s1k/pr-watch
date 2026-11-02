@@ -51,7 +51,8 @@ test('a lane name with odd characters still makes a valid container name', () =>
   assert.equal(containerName(''), 'prw-linux-test-dev')
 })
 
-// The real command with a stand-in docker on PATH: it records containers in a folder, `run` stays up until killed
+// The real command with a stand-in docker on PATH: it records containers in a folder, each with the pid of its `run`;
+// `rm` ends that `run`, as docker rm -f ends the container and with it the docker run client
 const CLI = new URL('../cli.mjs', import.meta.url).pathname
 function standIn(t, runBody) {
   const root = tempDir(t, 'lt')
@@ -60,8 +61,8 @@ function standIn(t, runBody) {
   writeFileSync(join(bin, 'docker'), `#!/bin/bash
 case "$1" in
   info|image) exit 0 ;;
-  rm) rm -f "${live}/$3"; exit 0 ;;
-  run) shift; [ "$1" = --rm ] || { echo no --rm >&2; exit 9; }; touch "${live}/$3"
+  rm) kill "$(cat "${live}/$3" 2>/dev/null)" 2>/dev/null; rm -f "${live}/$3"; exit 0 ;;
+  run) shift; [ "$1" = --rm ] || { echo no --rm >&2; exit 9; }; echo $$ > "${live}/$3"
        ${runBody} ;;
 esac
 `)
@@ -89,7 +90,7 @@ test('the command fails and the container is gone', async (t) => {
 })
 
 test('the command stopped by a signal removes the container before it exits', async (t) => {
-  const s = standIn(t, 'sleep 30')
+  const s = standIn(t, 'exec sleep 30')   // exec: the recorded pid is the sleep itself
   const child = runCli(s)
   const done = ended(child)
   for (let i = 0; i < 100 && !existsSync(join(s.live, 'prw-linux-test-rust')); i++) await new Promise((r) => setTimeout(r, 50))

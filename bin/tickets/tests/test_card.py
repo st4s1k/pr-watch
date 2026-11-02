@@ -240,7 +240,7 @@ class TheRowsCard(unittest.TestCase):
         self.addCleanup(shutil.rmtree, state, True)
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11", waiting=["ABC-12"])})
         said = {"text": "Implementing \u00b7 idle", "title": ""}
-        got = own.lines(state, {}, live=lambda state_dir, record: said)
+        got = own.lines(state, {}, live=lambda state_dir, record, stage: said)
         self.assertEqual(got["ABC-11"]["live"], said)
         self.assertNotIn("live", got["ABC-12"], "a ticket that waits has no session of its own yet")
 

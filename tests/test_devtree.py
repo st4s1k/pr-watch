@@ -30,6 +30,8 @@ class DevTree(unittest.TestCase):
     def test_the_app_ships_its_own_folders_and_never_dev_or_plugins(self):
         listed = shipped()
         self.assertIn("dashboard", listed)
+        self.assertIn("skills-prw", listed)
+        self.assertNotIn("bin", listed, "since the switch the app carries only what prw reads: no script of the old app")
         self.assertEqual([name for name in listed if name.split("/")[0] in OUTSIDE and name != SHIPPED_PLUGIN], [])
 
     def test_install_the_release_and_the_update_name_neither_folder(self):

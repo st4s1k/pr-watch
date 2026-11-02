@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Nine tests that failed after the switch pass again
+- **Fixed** Nothing changes for you, only tests. Nine tests failed on `dc4c8d4`, and all nine pass from `81392165e` on.
+- **Changed** `test_devtree` now checks that the app ships `skills-prw` and no `bin/`. Since the switch, the app carries only what `prw` reads.
+
 ## v1.276.0 · 2026-11-01
 
 ### Usage follows your plan: a plan with no 5-hour limit reads and shows right

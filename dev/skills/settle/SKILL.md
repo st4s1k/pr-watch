@@ -9,8 +9,8 @@ metadata:
 The maintainer (2026-11-01): "we don't need to clear based on chat size, but based on topic lifecycle, then persist the
 decisions before clear". This saves the topic, then the chat clears by itself and resumes.
 
-1. The topic's decision is a line in DECISIONS.md and its item is in `dev/queue/<lane>/` (grep both). One missing: say
-   which in one line and stop.
+1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its
+   item is in `dev/queue/<lane>/` (grep both). One missing: say which in one line and stop.
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
    test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
    line: `"fix": "decision"` or `"memory"`, `"by"` that file.

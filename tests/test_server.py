@@ -357,6 +357,7 @@ class Dashboard(ReadOnly):
                  "auto_review.at_once.prs": 9,
                  "auto_review.at_once.mine": 0, "merged_keep": 59, "auto_review.when_busy": "sometimes",
                  "auto_merge.method": "fast-forward", "tickets.at_once": 5,
+                 "keep_logs_days": 0, "tickets.remind_hours": 0,
                  **{f"auto_review.models.{kind}.{field}": "gpt" for kind in KINDS for field in ("model", "effort")}}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         code, answer = self.api.call("/api/config", {"config": config(wrong), "check": True})
@@ -370,7 +371,8 @@ class Dashboard(ReadOnly):
                       "auto_review.at_once.prs": 8, "auto_review.at_once.mine": 1, "auto_review.when_busy": "pause",
                       "auto_review.models.full.model": "default", "auto_review.models.mine_recheck.model": "opus",
                       "auto_review.models.channel.effort": "max", "auto_review.models.conflict.effort": "default",
-                      "auto_merge.method": "rebase", "tickets.at_once": 4},
+                      "auto_merge.method": "rebase", "tickets.at_once": 4,
+                      "keep_logs_days": 90, "tickets.remind_hours": 168},
                      {"check_interval": 0, "update_check_interval": 0, "auto_review.max_lines": 0, "after_hours_interval": 0,
                       "merged_keep": 0}):
             code, answer = self.api.call("/api/config", {"config": config(edge), "check": True})
@@ -407,9 +409,9 @@ class Dashboard(ReadOnly):
     def test_the_health_command_prints_it(self):
         result = self.box.run(["bin/prwatch.py", "health"])
         self.assertEqual(result.returncode, 1, "a red line")
-        self.assertEqual(result.stdout.splitlines()[:2], ["FAIL  Watcher: not installed: nothing is checked",
-                                                          "      fix: ⚙ Settings → Re-run setup → Install."])
-        self.assertIn("ok    gh on github.com: logged in as octo-reviewer", result.stdout.splitlines())
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines[0], "Watcher: not installed: nothing is checked · app · watcher")
+        self.assertFalse([line for line in lines if line.endswith(" · login")], "the gh login is fine")
 
     def test_no_unknown_gh_calls(self):
         self.assertEqual(self.box.unhandled(), [])
@@ -1592,7 +1594,7 @@ class Logs(unittest.TestCase):
             self.assertEqual(([l["number"] for l in before["lines"]], before["older"]), ([209, 205], True))
             _, first = api.call(f"/api/logs?name=events&limit=5&before={before['lines'][0]['n']}")
             self.assertEqual(([l["number"] for l in first["lines"]], first["older"]), ([81, 80], False))
-            os.replace(os.path.join(box.state, "events.log"), os.path.join(box.state, "events.old"))
+            os.remove(os.path.join(box.state, "events.log"))
             _, missing = api.call("/api/logs?name=events")
             self.assertEqual((missing["lines"], missing["total"]), ([], 0))
             with open(os.path.join(box.state, "events.log"), "w") as log:

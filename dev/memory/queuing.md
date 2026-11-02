@@ -104,3 +104,15 @@ Never edit a queued item's file while a runner builds it: the ship compares the 
 nothing when it changed (dev/runner/ts/shipmark.ts itemChanged). **Why:** 2026-11-02 I edited the keychain item while
 its build ran and had to restore it from the queue branch. **How to apply:** check `dev/run-queue.sh status` and the
 log's last "start:" first; a change for a building item waits, or goes in a new item.
+
+## Every pick on a proposal page reaches the quiz
+
+Each pick a proposal page makes, in its cards or its tables, goes into the quiz, or the DECISIONS entry names it as
+dropped. **Why:** 2026-11-03, three picks that sat only in the 11-01 skills page's tables (the goal line, the
+three-step change, four building rules) never reached the quiz and were not queued until the maintainer asked.
+
+## queuedir replace keeps personal strings
+
+`queuedir replace` does not take personal strings out of an item as queue-add does: write the text with no path that
+holds the username (use a `ls -d` pattern instead). **Why:** 2026-11-03 the unslop item's first replace carried a
+scratchpad path with the username into the queue branch's history.

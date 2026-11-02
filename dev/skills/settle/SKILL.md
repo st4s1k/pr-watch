@@ -15,7 +15,9 @@ decisions before clear". This saves the topic, then the chat clears by itself an
    test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
    line: `"fix": "decision"` or `"memory"`, `"by"` that file.
 3. The topic's file `dev/topics/<name>.md` (make the folder if it is not there): a header (name, one line, state,
-   opened), then the notes. Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
+   opened), then the notes. Pictures: a session's pasted images stay in its own folder, which the session after the
+   clear cannot find. Copy each image the topic or the carried message still needs from `images/<N>.png` beside the
+   session's scratchpad folder to `dev/topics/images/<N>.png` (git ignores it), and put that path in `points`. Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
    DECISIONS line and the items, not at it).
 4. Save:
 

@@ -31,7 +31,7 @@ DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
 # the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
 PR_FIX_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "fixes-staged", "claim", "unclaim", "post-replies", "net-failed", "unask",
-                "report", "now", "ticket-needed", "ticket-needed-done", "wait", "unwait", "question", "decided")
+                "report", "now", "ticket-needed", "ticket-needed-done", "wait", "unwait", "question", "decided", "step")
 # each with what pr-fix gives it
 PR_FIX_ANSWERS = ("ack api 199", "open api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
                   'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x',
@@ -41,7 +41,7 @@ PR_FIX_ANSWERS = ("ack api 199", "open api 199", 'not-mine api 199 "another stor
                   'ticket-needed-done ABC-7 1a2b3c4d --why "in PR 172"',
                   'wait api 199 "the architect" "the limit"', "unwait api 199",
                   "question ABC-7 --for architect --blocks none --file /tmp/q.json",
-                  'decided ABC-7 q1 "refund the stake"')
+                  'decided ABC-7 q1 "refund the stake"', "step ABC-7 done")
 # commands of pr-watch-ctl.sh pr-fix never needs: a teammate's comment could ask for any of them
 OTHER_CTL_COMMANDS = ("auto-merge-on", "auto-merge-on api", "shutdown", "auto-push-on", "auto-fix-off", "quit",
                       "review-now api 199", "errors-ack 3", "claim-ticket ABC-121", "notify-off",

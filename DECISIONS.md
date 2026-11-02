@@ -4604,6 +4604,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   process and settings, for new users, some of it may be overwhelming"; 2026-10-30, on where to build it, quiz: "Rust
   setup item" (not a Python change first). Was: the 5-step setup page and Settings with all 99 settings shown, a section
   at a time.
+  Then (2026-11-02): the Rust Settings item builds Your instructions in Claude Code and the grey lines behind a "?"
+  (the Thens of 2026-10-27 and 2026-10-29), not as the pictures draw them. Why: the maintainer, quiz 2026-11-02: "Fold
+  both".
 
 - **Every script that ships with the app becomes a `prw` command, the skills' Python helpers too; `watch-events.sh` goes
   (2026-10-30).** Each shell script of the app (install.sh, uninstall.sh, Install PR Watch.command, the words of

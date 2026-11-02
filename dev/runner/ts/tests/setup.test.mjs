@@ -40,8 +40,11 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
   const hook = (event, i = 0) => settings.hooks[event][i]
   assert.deepEqual(hook('PreToolUse'), { matcher: 'Workflow', hooks: [{ type: 'command', command: `${t}/run-queue.sh usage --gate`,
     timeout: 120 }] })
-  assert.deepEqual(settings.hooks.UserPromptSubmit.map((e) => e.hooks[0].command), ['echo mine',
-    `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
+  assert.deepEqual(hook('PreToolUse', 1), { matcher: 'Bash|Glob|Edit|Write|Agent', hooks: [{ type: 'command',
+    command: `${t}/board-window/target/release/dev-guard`, timeout: 10 }] })
+  const prompt = settings.hooks.UserPromptSubmit.map((e) => e.hooks[0].command)
+  assert.deepEqual(prompt.slice(0, 2), ['echo mine', `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
+  assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 3, prompt.join('\n'))
   assert.deepEqual(hook('SessionStart'), { matcher: 'clear', hooks: [{ type: 'command',
     command: `${t}/run-queue.sh resume-after-clear`, timeout: 10 }] })
   assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',

@@ -1,0 +1,139 @@
+// The dev session's guard (`dev-guard`, a PreToolUse hook): a tool call that repeats a known mechanical mistake is
+// refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
+// --list` prints. Anything it cannot read is allowed (the maintainer, 2026-11-02: mechanical rules become checks).
+use regex::Regex;
+use serde_json::Value;
+
+/// (name, why): one line each for `dev-guard --list`
+pub const RULES: &[(&str, &str)] = &[
+    ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
+    ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
+    ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
+    ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
+    ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queue-add"),
+    ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
+];
+
+/// The reason to refuse this tool call, or None to allow it
+pub fn refusal(hook: &Value) -> Option<String> {
+    let input = hook.get("tool_input")?;
+    let text = |k: &str| input.get(k).and_then(Value::as_str);
+    match hook.get("tool_name")?.as_str()? {
+        "Bash" => bash(text("command")?),
+        "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
+        "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
+            "queue-edit: never edit a file under dev/queue/. Remove it and run `run-queue.sh queue-add`.".to_string()
+        }),
+        "Agent" => agent(input),
+        _ => None,
+    }
+}
+
+fn bash(cmd: &str) -> Option<String> {
+    if cmd.contains("-getairportnetwork") {
+        return Some("airport: it says Wi-Fi is off on working Wi-Fi. Use `curl -sS -m 8 -o /dev/null -w \"%{http_code}\" https://<GitHub host>/api/v3/`.".into());
+    }
+    if cmd.contains("Workspace/**") {
+        return Some(wide_glob_message());
+    }
+    segments(cmd).iter().find_map(|words| {
+        let first = words.iter().find(|w| !w.contains('='))?.as_str();
+        match first {
+            "git" => stash(words),
+            "pkill" | "pgrep" => pkill_self(words, cmd),
+            _ => None,
+        }
+    })
+}
+
+fn wide_glob_message() -> String {
+    "wide-glob: a ** over the whole Workspace folder runs for minutes. Grep the writer's code for the path.".into()
+}
+
+fn glob(path: &str, pattern: &str) -> Option<String> {
+    let path = path.trim_end_matches('/');
+    let home = std::env::var("HOME").unwrap_or_default();
+    let wide = (!home.is_empty() && path == format!("{home}/Workspace"))
+        || path.ends_with("/pr-watch-work")
+        || path.ends_with("/pr-watch-work.noindex");
+    (wide && pattern.contains("**")).then(wide_glob_message)
+}
+
+fn agent(input: &Value) -> Option<String> {
+    let kind = input.get("subagent_type").and_then(Value::as_str);
+    let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
+    (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {
+        "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
+    })
+}
+
+// `git [-C x] stash ...`: a bare stash, pop, and push without -m are refused
+fn stash(words: &[String]) -> Option<String> {
+    let mut i = 1;
+    while i < words.len() && words[i].starts_with('-') {
+        i += if matches!(words[i].as_str(), "-C" | "-c") { 2 } else { 1 };
+    }
+    if words.get(i)? != "stash" {
+        return None;
+    }
+    let rest = &words[i + 1..];
+    let has_message = |w: &[String]| w.iter().any(|a| a == "-m" || a == "--message" || a.starts_with("--message="));
+    let bad = match rest.first().map(String::as_str) {
+        None => true,
+        Some("pop") => true,
+        Some("push") => !has_message(&rest[1..]),
+        Some(a) if a.starts_with('-') => !has_message(rest),
+        Some(_) => false,
+    };
+    bad.then(|| {
+        "stash: the stash is shared by every worktree and session. Set work aside with a WIP commit; if you must, `git stash push -m <tag>`, then `git stash apply <sha>`, never pop.".into()
+    })
+}
+
+// `pkill -f <pattern>`: refused when the pattern, as a regex, matches the whole command text
+fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
+    let has_f = words.iter().skip(1).any(|w| w.starts_with('-') && !w.starts_with("--") && w.contains('f'));
+    if !has_f {
+        return None;
+    }
+    let pattern = words.iter().skip(1).find(|w| !w.starts_with('-'))?;
+    let hit = match Regex::new(pattern) {
+        Ok(re) => re.is_match(cmd),
+        Err(_) => cmd.contains(pattern.as_str()),
+    };
+    hit.then(|| {
+        "pkill-self: the pattern matches this command's own text, so it kills the calling shell. Write one letter in brackets, `pkill -f '[b]oard-window/...'`, or `kill $(cat dev/state/board-window.pid)`.".into()
+    })
+}
+
+// The command's words, split at ; & | and newlines outside quotes; quotes removed
+fn segments(cmd: &str) -> Vec<Vec<String>> {
+    let (mut out, mut words, mut word) = (Vec::new(), Vec::new(), String::new());
+    let (mut quote, mut has_word) = (None::<char>, false);
+    let end_word = |words: &mut Vec<String>, word: &mut String, has: &mut bool| {
+        if *has {
+            words.push(std::mem::take(word));
+        }
+        *has = false;
+    };
+    for c in cmd.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => word.push(c),
+            (None, '\'' | '"') => (quote, has_word) = (Some(c), true),
+            (None, ' ' | '\t') => end_word(&mut words, &mut word, &mut has_word),
+            (None, ';' | '&' | '|' | '\n' | '(' | ')') => {
+                end_word(&mut words, &mut word, &mut has_word);
+                if !words.is_empty() {
+                    out.push(std::mem::take(&mut words));
+                }
+            }
+            (None, c) => (word.push(c), has_word = true).1,
+        }
+    }
+    end_word(&mut words, &mut word, &mut has_word);
+    if !words.is_empty() {
+        out.push(words);
+    }
+    out
+}

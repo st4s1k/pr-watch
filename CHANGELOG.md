@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Rust tests let nothing real out
+
+- **Fixed** Nothing changes for you, only the tests. A test run opened Finder windows and left real `claude` sessions running.
+  Every test sandbox now logs the system's opener in `PRW_OPEN_LOG`, finds only the fake `claude`, and ends its session hosts.
+
 ### Reading your plan's usage asks for no keychain password
 
 - **Fixed** On macOS, reading your plan's usage no longer asks for your keychain password, after an update too. PR Watch

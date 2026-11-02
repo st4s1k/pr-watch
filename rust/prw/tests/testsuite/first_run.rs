@@ -119,6 +119,7 @@ struct First {
 impl First {
     fn new(world: &str) -> First {
         let s = Sandbox::new(PRW);
+        s.remove("claude"); // a machine without Claude Code
         fs::remove_file(s.state().join("config.json")).unwrap();
         s.world(world);
         let release = s.root().join("release");

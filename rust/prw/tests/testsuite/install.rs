@@ -431,6 +431,7 @@ fn the_page_uninstalls_and_setup_opens_the_page() {
 #[cfg(any(target_os = "macos", windows))]
 fn a_missing_tool_is_installed_by_the_systems_installer() {
     let w = World::new(&signed_in());
+    w.s.remove("claude");
     let name = if cfg!(windows) { "winget" } else { "brew" };
     w.s.install("fake-installer", name);
     let fixed = w.prw(&["install", "--fix", "claude"]);

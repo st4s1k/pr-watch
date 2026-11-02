@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -257,6 +258,30 @@ class InstallSh(unittest.TestCase):
         self.assertIn(".claude-plugin", text)
         self.assertIn("plugins/ticketboard/ticketboard", text)
         self.assertNotIn("plugins/ticketboard/WORK.md", text)
+
+
+class BuildAppZip(unittest.TestCase):
+    """bin/build-app.sh: the release zip the updater unpacks must hold no AppleDouble `._` entries."""
+
+    @unittest.skipUnless(shutil.which("ditto") and shutil.which("xattr"), "needs macOS ditto and xattr")
+    def test_the_zip_has_no_dot_underscore_entries(self):
+        with open(os.path.join(REPO, "bin", "build-app.sh")) as source:
+            line = next(l for l in source if l.lstrip().startswith("ditto -c -k"))
+        with tempfile.TemporaryDirectory() as tmp:
+            app = os.path.join(tmp, "PR Watch.app", "Contents", "MacOS")
+            os.makedirs(app)
+            binary = os.path.join(app, "PR Watch")
+            with open(binary, "w") as out:
+                out.write("x")
+            subprocess.run(["xattr", "-w", "com.apple.test", "1", binary], check=True)
+            zip_path = os.path.join(tmp, "out.zip")
+            command = line.strip().replace('"$OUT/$NAME.app"', '"$APP"').replace('"$ZIP"', '"$ZIP_PATH"')
+            subprocess.run(["bash", "-c", command], check=True,
+                           env={**os.environ, "APP": os.path.join(tmp, "PR Watch.app"), "ZIP_PATH": zip_path})
+            with zipfile.ZipFile(zip_path) as archive:
+                names = archive.namelist()
+            self.assertIn("PR Watch.app/Contents/MacOS/PR Watch", names)
+            self.assertEqual([n for n in names if "/._" in n or n.startswith("._")], [])
 
 
 class InstallFlags(unittest.TestCase):

@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cargoCheck, CARGO_MISSING, failedTests } from '../cargo.ts'
+import { cargoCheck, CARGO_MISSING, failedTests, RUST_NOTE } from '../cargo.ts'
+import { cargoFailing } from '../ship.ts'
 import { runCargo } from '../cargoworld.mjs'
 
 const SHA = 'abcdef1234567'
@@ -103,4 +104,23 @@ test('runCargo: the doctests are their own step, after nextest', (t) => {
 
 test('failedTests: nothing named when no test failed', () => {
   assert.deepEqual(failedTests('     Summary [ 1s] 9 tests run: 9 passed\n        PASS [ 1s] ( 1/9) a b\n'), [])
+})
+
+test('runCargo: only nextest and the doctests run under the lock', (t) => {
+  const bad = standIn(t, 'nothing')
+  let calls = 0
+  const around = (run) => { calls++; return run() }
+  assert.deepEqual(runCargo(bad.fix, bad.log, '/usr/bin/false', around), ['fmt'])   // fmt fails: the lock is never asked for
+  assert.equal(calls, 0)
+  const k = standIn(t, 'nothing')
+  assert.deepEqual(runCargo(k.fix, k.log, '/usr/bin/true', around), [])
+  assert.equal(calls, 1)
+  const log = readFileSync(k.log, 'utf8')
+  assert.ok(log.indexOf('$ cargo clippy') < log.indexOf('$ cargo nextest run') && log.includes('$ cargo test --doc'))
+})
+
+test('the builder and fix notes ask only for tests by name', () => {
+  assert.ok(!RUST_NOTE.includes('`cargo test` must pass') && RUST_NOTE.includes('by name'))
+  const todo = cargoFailing('abc', ['test', 'prw t1'], 'l').todo
+  assert.ok(!todo.includes('`$HOME/.cargo/bin/cargo nextest run` and') && todo.includes('never the whole suite'))
 })

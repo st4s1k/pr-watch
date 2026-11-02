@@ -1,7 +1,8 @@
 // The lock's world (runner/ts/hold.ts), read and written for real: the lock folders, their pid and what their holder
 // does, the processes alive, the waiter's queue.log line; state/STOPPED and the clock are the waits' (waitsworld.mjs).
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { sleep, waitsWorld } from './waitsworld.mjs'
 import { alive, readText, sayer } from './world.mjs'
 
@@ -31,6 +32,13 @@ export function lockWorld(f) {
     holder: (lock) => readText(join(lock, 'pid')).trim(),
     noted: (lock) => readText(join(lock, 'for')).trim(),
     alive,
+    since: (lock) => {
+      try {
+        return hm(statSync(lock).mtime)
+      } catch {
+        return ''
+      }
+    },
     drop: (lock) => rmSync(lock, { recursive: true, force: true }),
   }
 }

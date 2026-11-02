@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
-import { runCargo } from './cargoworld.mjs'
+import { runCargo, takeCargoLock } from './cargoworld.mjs'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
@@ -126,7 +126,14 @@ export function shipWorld(f, end = '', queueLane = '') {
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
     // the cargo check: fmt, clippy and test in the fix folder's rust/ (fixTree put the commit there)
-    cargo: (_sha, log) => runCargo(f.fix, log),
+    cargo: (sha, log) => runCargo(f.fix, log, undefined, (run) => {
+      const free = takeCargoLock(f, `cargo tests of ${sha.slice(0, 7)}`, log)
+      try {
+        return run()
+      } finally {
+        free()
+      }
+    }),
     cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
     itemTests,
     failLines: (log) => (existsSync(log) ? failureLines(logLines(log)) : []),

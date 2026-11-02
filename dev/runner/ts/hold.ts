@@ -26,6 +26,7 @@ export type LockWorld = Pick<WaitsWorld, 'stopped' | 'sleep' | 'say'> & {
   noted(lock: string): string                       // what it does, '' when none
   alive(pid: string): boolean
   drop(lock: string): void                          // the folder gone
+  since?(lock: string): string                      // when it was taken ("13:01"), '' when unknown
 }
 
 // A lock's note: "the bug runner: release v1.154.3"
@@ -59,7 +60,8 @@ export function hold(w: LockWorld, lock: string, pid: string, step: Step) {
       continue
     }
     if (p && p !== told) {
-      w.say(`  ${waiter(step.who)}waits for ${theirs(w.noted(lock), p)}, then ${step.next}`)
+      const since = w.since?.(lock)                 // "since 13:01" when the world knows
+      w.say(`  ${waiter(step.who)}waits for ${theirs(w.noted(lock), p)}${since ? ` (since ${since})` : ''}, then ${step.next}`)
       told = p
     }
     w.sleep(LOOK)

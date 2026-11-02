@@ -287,7 +287,7 @@ again from scratch. Kept: the queues, the inbox, the logs, the branches. Never t
 The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-rust`) is the bug runner's loop on
 `dev/queue/rust/`; each item moves one piece of PR Watch into `prw` (`specs/rust-migration.md`). A commit that touches
 `rust/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
-on main's head, never before a ship (above).
+on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
 ## The tools runner (2026-10-07)
 

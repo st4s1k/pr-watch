@@ -5,7 +5,8 @@
 # the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
 # runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo test
-# in board-window/, the Rust program /devboard opens) and the personal and company
+# in board-window/, the Rust program /devboard opens: the full suite; the runner takes the cargo lock for it, builders run
+# their own tests by name) and the personal and company
 # strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the

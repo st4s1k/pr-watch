@@ -135,9 +135,9 @@ export const toolLogged = (log, name, ...args) => intoLog(log, (fd) => runTool(n
 
 // <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
 // not start)
-export function runInto(log, cmd, args, how) {
+export function runInto(log, cmd, args, how, flag = 'w') {
   mkdirSync(dirname(log), { recursive: true })
-  const fd = openSync(log, 'w')
+  const fd = openSync(log, flag)
   try {
     return spawnSync(cmd, args, { ...how, stdio: ['ignore', fd, fd] })
   } finally {

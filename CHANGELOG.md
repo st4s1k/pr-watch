@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.277.0 · 2026-11-02
 
 ### Sessions share one tests skill and one diagnose skill
 - **Added** Sessions that write or fix code now read two shared skills, `tests` and `diagnose`. `tests` holds the

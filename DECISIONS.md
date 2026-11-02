@@ -4000,7 +4000,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   bottom", "I hoped it would be automated", then "I thought the queue would be the first thing to go, the visibility
   for me of what is happening".
 - **The Mac stays cool: one full suite at a time, `TEST_JOBS=4`, four runners, `nice -n 10`, ticket sessions first
-  (2026-09-26; numbers read 2026-10-27).** At most one full `tests/run.sh` at a time, which is the tests job (a
+  (2026-09-26; numbers read 2026-10-27; Rust 2026-11-02).** At most one full `tests/run.sh` at a time, which is the tests job (a
   release is tested on its changed files, the full suite runs nightly). Four runners build side by side: app, bugs,
   tools and tests (the lanes in dev/state/sessions.json); no fifth. Builders run only the test they wrote (features)
   or none (bug and tools builds). The tests runner runs one test file at most, `TEST_JOBS=4 nice -n 10 tests/run.sh
@@ -4014,6 +4014,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   failed and the night shipped nothing; "yes" to 4. `nice -n 10` since 2026-10-03: a suite at full load made the
   installed dashboard's 20 s GitHub read take 5 min ("I get this often"). 2026-10-21, a fourth runner for the tests
   job's failing tests: "to run in parallel, and not pile up"; and "ticket flow never waits on the dev pipeline".
+  Rust (2026-11-02): the same rule for cargo. One full Rust test run at a time on this Mac, prw's and the
+  devboard's alike: the checks take one lock for their test steps and wait for it; builders run only the tests they
+  wrote and a fix session only the failing test, never the full suite (cargo-tests-one-at-a-time). Why: on
+  2026-11-02, 7 of 9 Rust checks failed, each on a different test, while the Rust builder, the Rust check and the
+  devboard builder ran cargo test at once (a green run 2.5 min, failed ones up to 11 min). The maintainer, quiz
+  2026-11-02: "One suite at a time".
 - **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
   with no answer in it, is "not logged in" and its fix; a check that does not answer in 30 s is "did not answer its
   login check", with no login fix, and the PRs wait for the next check. A good answer is kept 10 min

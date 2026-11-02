@@ -54,6 +54,8 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   (2026-10-10: a hand fix in a test file and a plugin version bump). Wait for the build to ship, or rebase the parked
   branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
   over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
+- An item's Why is in plain words with the date; the maintainer's words, word for word, go only in its Confirmed
+  line (the maintainer, 2026-11-03).
 - Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. behaviour: works differently.
   feature: new. docs: words only, a skill's text included (an S docs item builds first). polish: looks only.
 

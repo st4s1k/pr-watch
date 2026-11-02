@@ -1,13 +1,14 @@
 // The order a runner picks the items of a queue folder in (the maintainer, 2026-10-21: "I want a weighted round robin on
 // the queues, to avoid item starvation"). Twin of devboard/hooks/reader/order.ts, which the runner's queuedir.ts and the
 // groom also use, so the rule lives twice until the dev tools move: a change goes in both.
-// An item Pinned goes first, in file order. One queued over 3 days ago goes next, the oldest first (the maintainer,
+// An item Pinned goes first, in file order. An S item of kind docs goes next, the oldest first (the maintainer,
+// 2026-11-03: "small change, no tests, should be quick, those kind of items should be prioritized"). One queued over 3 days ago goes next, the oldest first (the maintainer,
 // 2026-10-22: "if it stays too long our priority algo saves it from starvation"). The rest take turns over size, S S S M M L
 // round and round, from the lane's saved turn; a size with no item passes its turn on (S, M, L, S); an XL takes an L's turn,
 // after the L's. Inside a size: bug, behaviour, feature, docs, polish, a "Move-out:" title last, then the oldest queued
 // first (none first), then file order. A pin named in an item's text ("Pinned: after", "Placed: last") is not read: the
 // item files hold only `pinned`, and no queued item has another.
-use super::items::{Item, Size};
+use super::items::{Item, Kind, Size};
 use super::{record, Kept};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -39,8 +40,9 @@ pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
     let first: Vec<usize> = (0..items.len()).filter(|i| items[*i].pinned == Some(true)).collect();
     let free: Vec<usize> = (0..items.len()).filter(|i| !first.contains(i)).collect();
     let overdue = |i: usize| queued(&items[i]).is_some_and(|at| at < now.as_second() - JUMP);
-    let mut jumped: Vec<usize> = free.iter().copied().filter(|i| overdue(*i)).collect();
-    jumped.sort_by_key(|i| (queued(&items[*i]), *i));
+    let small = |i: usize| items[i].size == Size::S && items[i].kind == Kind::Docs; // words only: right after the pinned
+    let mut jumped: Vec<usize> = free.iter().copied().filter(|i| small(*i) || overdue(*i)).collect();
+    jumped.sort_by_key(|i| (!small(*i), queued(&items[*i]), *i));
     let mut sizes: [Vec<usize>; 3] = Default::default();
     for i in free.iter().copied().filter(|i| !jumped.contains(i)) {
         sizes[bucket(items[i].size)].push(i);

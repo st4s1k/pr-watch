@@ -118,3 +118,9 @@ test('a pin with a quoted note after its title still names that title', () => {
     item(2, 'Plain title', 'M · feature'), item(3, 'S1', 'S · bug')]
   expect(titles(blocks)).toEqual(['S1', 'Plain title', 'Follower'])
 })
+
+test('an S docs item queued last goes right after the pinned ones; an M docs item keeps its turn', () => {
+  const blocks = [item(1, 'S1', 'S · feature'), item(2, 'P', 'S · feature', 'Pinned: first'), item(3, 'M1', 'M · docs'),
+    item(4, 'D1', 'S · docs').concat([stamp(2)]), item(5, 'D0', 'S · docs').concat([stamp(5)])]
+  expect(titles(blocks)).toEqual(['P', 'D0', 'D1', 'S1', 'M1'])
+})

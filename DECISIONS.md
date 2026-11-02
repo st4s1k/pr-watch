@@ -6358,3 +6358,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   linux-test-command's part 2 stays parked until the Windows work is queued, and goes with it. Why: on the last run
   (2026-11-01 19:38) Linux and macOS were red and Windows did not answer, so a gate now would stop every release, the
   live bugs' fixes too. The maintainer, quiz 2026-11-02: "Record it, start with the Windows work".
+
+- **Test programs start without macOS's first-start check: the Rust tests are one program, and a developer's terminal
+  is listed under Developer Tools (2026-11-02).** rust/prw/tests is one test program (tests/testsuite/), and a test
+  refuses any other top-level file there. A developer adds their terminal under System Settings › Privacy & Security ›
+  Developer Tools; no script can do it, so `dev/setup.sh` times a freshly built small program and, when its first start
+  takes over a second, prints one line saying where to add the terminal (item setup-checks-developer-tools). Why: on
+  2026-11-02 each Rust ship compiled in 2.5 min, then waited about an hour while macOS checked 82 new test programs,
+  and test runs timed out at launch; after the maintainer added Ghostty a new program started in 0.13 s (nextest docs,
+  nexte.st/docs/installation/macos/). The maintainer, 2026-11-02: "yes".

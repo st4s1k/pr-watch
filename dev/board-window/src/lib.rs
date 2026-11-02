@@ -58,6 +58,7 @@ mod rowstate;
 mod run;
 mod runners;
 pub mod settings;
+pub mod settle;
 mod sources;
 mod sessionrow;
 pub mod setup;

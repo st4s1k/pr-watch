@@ -1,7 +1,8 @@
 // dev/setup.sh hooks: the dev session's hooks in the clone's .claude/settings.local.json, the usage gate before a
-// workflow, the session size reminder and resume after /clear, each run as run-queue.sh <tool>; a hook of ours
-// already there (its Python file before the dev side was TypeScript, or from another folder) replaced in its place,
-// none doubled, a hook of yours kept; the runner's commands allowed once; run again, it changes nothing and says so.
+// workflow, the session size reminder and resume after /clear, each run as run-queue.sh <tool>, and /settle's Stop
+// hook (board-window settle stop); a hook of ours already there (its Python file before the dev side was
+// TypeScript, or from another folder) replaced in its place, none doubled, a hook of yours kept; the runner's
+// commands allowed once; run again, it changes nothing and says so.
 // A copy of setup.sh in a temp clone, a temp HOME; never the real ~/.claude. It was devboard/tests/test_setup.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -43,6 +44,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
     `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
   assert.deepEqual(hook('SessionStart'), { matcher: 'clear', hooks: [{ type: 'command',
     command: `${t}/run-queue.sh resume-after-clear`, timeout: 10 }] })
+  assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',
+    command: `${t}/board-window/target/release/board-window settle stop ${t}`, timeout: 10 }] })
   assert.deepEqual(settings.permissions.allow, [`Bash(${t}/run-queue.sh:*)`, `Edit(${t}/**)`])
   const before = read(file)
   const again = setup()

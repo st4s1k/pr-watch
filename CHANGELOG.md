@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The writing standard holds every rule against AI-sounding text
+
+- **Added** `writing-std` now holds all 28 rules of pstack's unslop, each with its examples, word lists and id
+  (for example "unslop 27"). The licence is in `references/unslop/`.
+- **Added** A template for the PR body and a pattern for questions to others, with a recommended answer for each.
+- **Changed** The rules on long dashes, headings, filler phrases, conclusions and over-compression are now stronger.
+  The skill's own text has no long dash left.
+
 ### The Rust tests let nothing real out
 
 - **Fixed** Nothing changes for you, only the tests. A test run opened Finder windows and left real `claude` sessions running.

@@ -7,7 +7,7 @@ import { finer, risen } from './tenths.ts'
 import { jsonOf, loadAll, moment, need, parseOr, sum, type UsageWorld, WEEK, weekRows } from './logs.ts'
 
 // A reading of /usage's numbers as the gate takes it: its file's dict, its resets read (null: no 5 h window open)
-export type Real = { raw: Record<string, unknown>; week: number; window: number; weekReset: Moment; windowReset: Moment | null }
+export type Real = { raw: Record<string, unknown>; week: number; window: number | null; weekReset: Moment; windowReset: Moment | null }
 
 // The numbers /usage shows, from Anthropic (usageworld.mjs's fetch: Claude Code's own login): {window: %, window_reset:
 // ISO, week: %, week_reset: ISO}, or null. The address is the one Claude Code itself uses, not a published API: it may
@@ -15,8 +15,8 @@ export type Real = { raw: Record<string, unknown>; week: number; window: number;
 export async function fetched(w: UsageWorld): Promise<Record<string, unknown> | null> {
   const data = await w.fetch()
   if (!data) return null
-  const [five, seven] = [key(data, 'five_hour'), key(data, 'seven_day')]
-  return { window: pyFloat(key(five, 'utilization')), window_reset: key(five, 'resets_at'),
+  const [five, seven] = [(data as Record<string, unknown>).five_hour ?? null, key(data, 'seven_day')]   // a plan with no 5 h limit has none
+  return { window: five ? pyFloat(key(five, 'utilization')) : null, window_reset: five ? key(five, 'resets_at') : null,
     week: pyFloat(key(seven, 'utilization')), week_reset: key(seven, 'resets_at') }
 }
 
@@ -49,7 +49,7 @@ export function realOf(raw: unknown): Real {
   if (!isDict(raw)) throw new KeyError('reading')
   const [weekReset, windowReset] = [moment(key(raw, 'week_reset')), moment(key(raw, 'window_reset'))]
   if (!weekReset) throw new TypeError('no week reset')
-  return { raw, week: raw.week as number, window: raw.window as number, weekReset, windowReset }
+  return { raw, week: raw.week as number, window: (raw.window ?? null) as number | null, weekReset, windowReset }
 }
 
 // The real numbers /usage shows (fetched() above), its resets read and "rose": when the week's whole % last went up

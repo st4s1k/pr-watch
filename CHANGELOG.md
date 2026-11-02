@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Usage follows your plan, part 2: the tools read a plan with no 5-hour limit
+
+- **Changed** Nothing changes for you in the app. `run-queue.sh usage` and the devboard's Usage card now read an
+  answer with no `five_hour`. They show only the week, and the card drops its "5-hour window" row.
+
 ## v1.277.0 · 2026-11-02
 
 ### Sessions share one tests skill and one diagnose skill

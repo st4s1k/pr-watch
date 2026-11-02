@@ -158,14 +158,15 @@ export async function report(w: UsageWorld, now: number) {
     seen = [used, real.weekReset.us]
     const said = looked(w, rows, used, real.weekReset.us, now, points, rule)
     const daysLeft = pyMax(seconds(real.weekReset.us - now) / 86400, 0.01)
-    const inWin = real.windowReset ? `${fixed(real.window, 0)} % of this 5 h window (resets ${strftime(real.windowReset.us, '%H:%M')})`
-      : '0 % of this 5 h window (none open)'
-    est = `  ${inWin} · ${fixed(real.week, 0)} % of the week (resets ${strftime(real.weekReset.us, '%a %d %H:%M')}), ` +
+    const inWin = real.window === null ? ''          // a plan with no 5 h limit: only the week
+      : real.windowReset ? `${fixed(real.window, 0)} % of this 5 h window (resets ${strftime(real.windowReset.us, '%H:%M')}) · `
+        : '0 % of this 5 h window (none open) · '
+    est = `  ${inWin}${fixed(real.week, 0)} % of the week (resets ${strftime(real.weekReset.us, '%a %d %H:%M')}), ` +
       `${fixed((100 - real.week) / daysLeft, 0)} % a day left to spend; ${said}${saidTenths(used, real.week)} (live, from Anthropic)`
     try {                                            // keep the estimate honest for when live() fails
       const weekUnits = total(lineStart(w, real.weekReset.us, now))   // after a refill, the % counts from it
       const windowUnits = total(need(real.windowReset?.us ?? null) - 5 * HOUR)
-      if (real.week >= 1 && real.window >= 1) {
+      if (real.week >= 1 && real.window !== null && real.window >= 1) {
         w.write(w.files.calibration, JSON.stringify({ at: isoformat(now), week_reset: isoformat(real.weekReset.us, real.weekReset.zone ?? 'naive'),
           window_reset: isoformat(real.windowReset!.us, real.windowReset!.zone ?? 'naive'), week_per_pct: weekUnits / real.week,
           window_per_pct: windowUnits / real.window }))

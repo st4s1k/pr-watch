@@ -10,7 +10,7 @@ fn re(pattern: &str) -> Regex {
 }
 
 static WINDOW_WEEK: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?")
+    re(r"(?:(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?)?(\d+) % of the week(?: \(resets ([^)]*)\))?")
 });
 static CALENDAR: LazyLock<Regex> =
     LazyLock::new(|| re(r"calendar (\d+(?:\.\d+)?) %, (on pace|\d+(?:\.\d+)? (?:points|%) (?:ahead|behind|to spare))"));
@@ -24,7 +24,8 @@ static DAY_RATE: LazyLock<Regex> = LazyLock::new(|| re(r", (\d+(?:\.\d+)?) % a d
 /// What the line says; a number or word it does not say is none ("" for a time)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Line {
-    pub window: f64,
+    /// The 5 h window's %; none on a plan with no 5 h limit
+    pub window: Option<f64>,
     pub window_resets: String,
     pub week: f64,
     pub week_resets: String,
@@ -80,20 +81,21 @@ fn number(pattern: &Regex, line: &str) -> Option<f64> {
     pattern.captures(line)?[1].parse().ok()
 }
 
-/// The line of the file that says the 5 h window, and what it says; why not when no line says it
+/// The line of the file that says the week (and the 5 h window, on a plan that has one), and what it says; why not when
+/// no line says it
 pub fn line(file: &str) -> Result<Line, String> {
-    let Some(text) = file.lines().find(|l| l.contains(" % of this 5 h window")) else {
-        return Err("state/.progress-usage has no line that says the 5 h window and the week".into());
+    let Some(text) = file.lines().find(|l| l.contains(" % of the week")) else {
+        return Err("state/.progress-usage has no line that says the week".into());
     };
     let Some(m) = WINDOW_WEEK.captures(text) else {
         return Err("state/.progress-usage: the line does not say the week".into());
     };
-    let number_of = |i: usize| m[i].parse::<f64>().map_err(|_| format!("state/.progress-usage: \"{}\" is not a number", &m[i]));
+    let parse = |text: &str| text.parse::<f64>().map_err(|_| format!("state/.progress-usage: \"{text}\" is not a number"));
     let calendar = CALENDAR.captures(text);
     Ok(Line {
-        window: number_of(1)?,
+        window: m.get(1).map(|g| parse(g.as_str())).transpose()?,
         window_resets: m.get(2).map_or("", |g| g.as_str()).replace("resets ", ""),
-        week: number_of(3)?,
+        week: parse(&m[3])?,
         week_resets: m.get(4).map_or("", |g| g.as_str()).to_string(),
         week_used: number(&TENTHS, text),
         calendar: calendar.as_ref().and_then(|c| c[1].parse().ok()),
@@ -122,5 +124,13 @@ mod tests {
         assert_eq!(reset("Tue 31 07:00"), "Tue 07:00");
         assert_eq!(reset("Mon 07:00"), "Mon 07:00");
         assert_eq!(reset(""), "");
+    }
+
+    #[test]
+    fn a_plan_with_no_5_hour_limit_has_a_week_and_no_window() {
+        let both = line("  14 % of this 5 h window (resets 18:00) · 62 % of the week (resets Mon 02 07:00), ok").unwrap();
+        assert_eq!((both.window, both.week), (Some(14.0), 62.0));
+        let week = line("  99 % of the week (resets Mon 02 07:00), 1 % a day left to spend").unwrap();
+        assert_eq!((week.window, week.week, week.reset().as_str()), (None, 99.0, "Mon 07:00"));
     }
 }

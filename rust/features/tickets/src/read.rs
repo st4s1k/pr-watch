@@ -7,7 +7,7 @@ use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
 pub const KEY: &str = "tickets-read";
-const BASE: [&str; 8] = [
+const BASE: [&str; 9] = [
     "summary",
     "status",
     "issuetype",
@@ -16,6 +16,7 @@ const BASE: [&str; 8] = [
     "issuelinks",
     "components",
     "description",
+    "assignee",
 ];
 const PAGES: usize = 50;
 const CHUNK: usize = 100;

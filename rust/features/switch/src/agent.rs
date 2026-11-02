@@ -10,7 +10,7 @@ use prw_core::process::{self, Failed};
 use prw_core::{home, machine, programs, settings};
 
 const LABEL: &str = "local.pr-watch";
-const LIMIT: Duration = Duration::from_secs(30);
+const LIMIT: Duration = Duration::from_secs(90);
 /// What launchd says of a job that is not loaded: as good as booted out.
 const NOT_LOADED: &str = "No such process";
 

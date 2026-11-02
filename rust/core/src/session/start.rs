@@ -23,7 +23,7 @@ pub struct Setup {
 }
 
 const HOST: &str = "pr-watch-session";
-const READY: Duration = Duration::from_secs(10);
+const READY: Duration = Duration::from_secs(60);
 
 /// Starts `command` as session `id` in a host of its own, and returns once the host answers.
 pub fn run(

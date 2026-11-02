@@ -87,43 +87,7 @@ call" by `$CTL comment`; a finding becomes it after 3 rounds. "Not in this PR" i
 reply. The pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
-- **The repo:** the one PR Watch picked by Start's order: the parent's PRs and branches, the title's leading
-  `[Tag]`, the Jira component, then a file the title names. That pick is never asked again. Only a ticket that points
-  to another repo, or a pick with no clue (Start took the first repo), is asked: the whole PR rides on it.
-- **The base:** origin/main, or the branch of an open PR the change needs, by pr-implement's Branch step; never
-  asked.
-- **An unclear criterion:** the reading the reference repos support, else the narrower one. The PR's description
-  says which, and why.
-- **The ticket and the architecture differ:** a decision record or a contract says otherwise, and the ticket wins.
-  Flag the conflict, do not stall: say it, with the record's permalink, in your notes and the PR's description, then
-  go on (ticket-workflow: "The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not
-  stall.").
-- **A Phase 2 item in the ticket:** left out, with one line in your notes.
-- **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
-  naming it, and a line in the PR's description.
-- **Boy-scout rule:** leave what you touch a bit cleaner. In the files your change touches, near it: a stale comment,
-  an unused import, an unclear local name, a second copy made one helper, a long method split. Behaviour the same, in
-  the same commit, one line in the PR's description. Past about one method, or in files the change does not touch: a
-  line in the description for its own ticket instead (the maintainer, 2026-10-19).
-- **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
-  naming that ticket.
-- **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
-  description.
-- **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
-  thread yet. Run `$CTL question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
-  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `$CTL step <KEY> done` after that
-  PR's merge. New ticket: `$CTL ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
-  Why: the maintainer, 2026-10-29, ABC-1: 8 comments came after #169 merged and the session asked for a ticket at
-  once.
-- **A harmless style ask:** followed, even where you would write it otherwise.
-- **An optional comment on an approved PR:** one that says "nit", "optional", "could" or "consider" is done when
-  it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,
-  Ask again asks the reviewer again, and Merge waits for it. Otherwise it is answered `"not changed"` with why (outside
-  the ticket, or too big: the follow-up named), and the approval stands. Never skipped without a reply.
-- **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
-  source, with a link.
-- **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the
-  rule and its source. What no rule settles is left to the rounds, and then to your user.
+- **The shared rules:** read `../pr-implement/references/rules.md` (beside this skill's folder): the rules pr-implement follows too.
 
 A ticket that must be opened (a change outside this PR's ticket, or in another repo) is never yours to draft, create or
 edit: run `$CTL ticket-needed <KEY> --what "<one line>" --why "<one line>"` and go on with the fix. When the work an ask names goes into a PR of your own ticket, close the ask in the same
@@ -149,7 +113,7 @@ first, never `git -C`. The list:
 
 - Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
   where there are some, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
-- The skills pr-fix, check-reference and writing-std. No other skill loads.
+- The skills pr-fix, tests, diagnose, check-reference and writing-std. No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm` and `git mv`. No `git commit` and no `git push`: PR Watch folds and pushes.
@@ -189,8 +153,8 @@ another way, or say in your reply why it waits.
    the repo, and make the fix follow it.
 5. **Fix.** The smallest change that answers it, in the repo's style. You disagree: answer with evidence (the code, a
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
-6. **Test.** Write a test that fails without the fix: break the fix on purpose once and see it fail. Then run the
-   repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
+6. **Test.** A test by the `tests` skill (`../tests/SKILL.md`); a cause you do not know yet: the `diagnose` skill
+   (`../diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
    Before the full run, `"$PRW/bin/buildwait.py"` (a timeout of 10 min, 600000 ms, a Bash call's most): it
    returns when no build of any tool runs on this Mac, says what it waits for, or gives up after 9 min with a line
    naming the build: run it again while it still names one. Never your own `while pgrep` loop: it matches
@@ -257,7 +221,6 @@ Nothing else is written anywhere.
   Read, Grep or cat.
 - **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another
   way; never retry it in another spelling.
-- **A test that passes before the fix proves nothing.** Break the fix once and see the test fail.
 - **The review reads only the fix your reply names.** A reply that says fixed, or a comment's word fixed, run outside
   the PR's worktree with no `--folder`, is refused: "Say where the fix is". Why: PR Watch guessed where a fix was,
   and six times it missed; a comment's fix named no place, and the review could not read it.

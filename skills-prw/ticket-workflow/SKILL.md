@@ -94,6 +94,8 @@ nothing left to build: TEAM.md says how the team moves such a ticket.
 | `jira-ticket` | Step 1 — fetch the ticket and its sub-tasks from Jira, re-sync stale XMLs |
 | `ticket-briefing` | Step 2 — when the ticket is not obvious, or a meeting is attached to it |
 | `check-reference` | Step 3 — reading decision records, event registries, API contracts of the reference repos |
+| `tests` | Steps 8 and 9 — red first, the two-edit test, mocks only at a boundary |
+| `diagnose` | Any step where something fails and the cause is unknown |
 | `writing-std` | Step 6 — questions for an architect, Jira comments, anything leaving the repo |
 | the team's code-style skill | Steps 8 and 9 — every line of main source and of tests |
 | the team's verify skill | Step 10 — before any build, and before handing over |
@@ -597,8 +599,7 @@ with a TODO naming the ticket and showing exactly what to put there instead.
 
 Load the team's code-style skill and read its test rules. Every new behaviour gets a test.
 
-Prove the test catches the bug: break the fix, watch the test fail, restore it. A test that passes
-both ways proves nothing.
+Follow the `tests` skill: red first, the two-edit test, mocks only at a boundary. Restore the fix after breaking it.
 
 Two traps in scripted undo checks:
 - **Restore with a fresh timestamp** (`touch`, or `os.utime` after the copy-back). A restored file keeps

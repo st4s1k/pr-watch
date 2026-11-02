@@ -167,7 +167,7 @@ def beyond(facts: Facts, handed: List[Dict[str, Any]], merge: Optional[Dict[str,
     They are not points: a PR with only these left is still "ready" for the points, and has them in its line."""
     found = [item(8, "change", str(one.get("what") or "").strip().split("\n")[0], str(one.get("by") or "its session"), False)
              for one in handed]
-    if (merge or {}).get("kind") in ("refused", "blocked"):
+    if merge and merge.get("kind") in ("refused", "blocked"):
         found.append(item(9, "merge", str(merge["text"]), "GitHub", False))
     if facts.get("reviewDecision") != "APPROVED":
         found.append(dict(item(10, "approval", "a teammate's approval", "a teammate", False), short="an approval"))

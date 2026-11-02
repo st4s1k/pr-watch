@@ -1,6 +1,6 @@
 ---
 name: settle-reminder
-description: "clear by topic, not chat size; when a topic settles (decision in DECISIONS.md, item queued, no follow-up), /settle; run it yourself when a message opens a new topic"
+description: "clear by topic, not chat size; when a topic settles (decision in DECISIONS.md, item queued, no follow-up), /settle; a new topic while one is open waits in a topic file; the hand-over points at the waiting ones"
 metadata:
   node_type: memory
   type: feedback
@@ -25,3 +25,10 @@ Related: [[talking-to-the-maintainer]], [[queuing]].
 Then (2026-11-02): "make sure to descern new topics by yourself, until I mentioned the word topic, this skill never
 triggered, and we covered multiple areas in this chat" (keychain prompt, auto-approve, build lock: three new topics,
 no /settle). Since then a UserPromptSubmit hook in .claude/settings.local.json asks the topic question on every message.
+
+Then (2026-11-03): "if I throw in new topics during another topic before settle, just queue them somewhere in a topic
+folder file with images if present, and remove after settleled", and "make sure resuming after settle checks pending
+topics". So a new topic while one is open waits in `dev/topics/<name>.md` (State: waiting, words word for word,
+pictures in dev/topics/images/); /settle comes only once the open topic settles, and its hand-over points at every
+waiting file. The steps are in dev/skills/settle/SKILL.md. The hook listing open topics by itself is the tools item
+topic-files.

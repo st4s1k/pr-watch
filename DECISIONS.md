@@ -4939,7 +4939,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   scroll, the stack stays pinned: the lane header, then its section (In flight, Queue, Parked, Later), then a table's
   column row, each pushed up by its own end; the pinned column names line up exactly with their columns. A row whose
   needs are not done shows "after <the last item it waits for>" in place of its place number and sorts after that
-  item. Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
+  item. Changed 2026-11-02: each row shows its place 1 to N in the order shown (1 builds next), "after <item>" is a
+  small grey note after the title, the building item sits under In flight, VIP is one divider "VIP · N" instead of a
+  pill per row, and Kind shows only when it is not "bug" (the maintainer, on the Rust Queue table: "yes, place 1 to
+  40"; queued as `devboard-queue-table-reads-plainly`). Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
   my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
   on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
   pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.

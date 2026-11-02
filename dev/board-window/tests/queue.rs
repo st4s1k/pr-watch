@@ -63,6 +63,17 @@ fn pinned_first_then_a_four_day_old_item() {
 }
 
 #[test]
+fn an_s_docs_item_goes_right_after_the_pinned_ones() {
+    let t = Tools::new("smalldocs");
+    t.item("app", "a", json!({"queued": hours_ago(1)}));
+    t.item("app", "m", json!({"queued": hours_ago(2), "size": "M", "kind": "docs"}));
+    t.item("app", "p", json!({"queued": hours_ago(3), "pinned": true}));
+    t.item("app", "d", json!({"queued": hours_ago(4), "kind": "docs"}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert_eq!(ids(&rows), ["p", "d", "a", "m"], "pinned, the S docs item, then the turns; an M docs item keeps its turn");
+}
+
+#[test]
 fn sizes_take_turns_from_the_saved_turn() {
     let t = Tools::new("turns");
     for (id, size) in [("s1", "S"), ("s2", "S"), ("s3", "S"), ("s4", "S"), ("s5", "S"), ("m1", "M"), ("m2", "M"), ("m3", "M"), ("l1", "L")] {

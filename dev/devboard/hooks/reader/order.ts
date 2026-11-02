@@ -111,12 +111,15 @@ function cmp(a: number[], b: number[]) {
   return k < 0 ? 0 : a[k]! - b[k]!
 }
 
-// (the 3-day items, the others) of the indexes the turns place: the 3-day ones oldest first; the others by the turns
+// (the first items, the others) of the indexes the turns place: the S docs ones (the maintainer, 2026-11-03: "small change,
+// no tests, should be quick, those kind of items should be prioritized"), then the 3-day ones, each oldest first; the others by the turns
 // from slot <turn>: each size's items in its order, the slot's size next, an empty size passing its turn on
 export function laid(blocks: string[][], idx: number[], turn: number, now: Date) {
   const text = (i: number) => blocks[i]!.join('\n')
   const stamp = (i: number) => queued(text(i)) ?? -Infinity      // an item with no stamp is older than any with one
-  const jumped = idx.filter((i) => overdue(text(i), now)).sort((a, b) => stamp(a) - stamp(b) || a - b)
+  const small = (i: number) => TAG.exec(text(i))![1] === 'S' && TAG.exec(text(i))![2] === 'docs'   // words only: first
+  const jumped = idx.filter((i) => small(i) || overdue(text(i), now))
+    .sort((a, b) => Number(small(b)) - Number(small(a)) || stamp(a) - stamp(b) || a - b)
   const key = (i: number) => { const [move, kind] = rank(text(i))!; return [Number(TAG.exec(text(i))![1] === 'XL'), Number(move), kind] }   // an XL after the L's
   const sizes: Record<string, number[]> = {}
   for (const s of 'SML') {

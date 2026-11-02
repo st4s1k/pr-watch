@@ -324,14 +324,14 @@ class Looks(Kinds):
         seen = []
 
         def look(config, repo, read, background_on, posts, forget, queue, log):
-            seen.append((config["suggest_conflicts"], repo["name"], repo["auto_review"]))
+            seen.append((settings.switch_on(config, "suggest_conflicts"), repo["name"], repo["auto_review"]))
             queue(repo, 12, 40, "auto", {"head": "a"}, False)
             return []
         self.fix.look, self.lint.look = look, lambda *args, **more: []
         self.reads["prs"].pop("web")
         self.run_looks()
         self.assertEqual(seen, [(False, "api", False)])
-        self.assertEqual([(switches["suggest_conflicts"], switches["state_dir"]) for switches in self.top.switches],
+        self.assertEqual([(settings.switch_on(switches, "suggest_conflicts"), switches["state_dir"]) for switches in self.top.switches],
                          [(False, self.kit.state_dir)], "the switches now, the rest as the check began")
 
     def test_a_pass_goes_in_line_through_the_top_under_its_kind_and_a_drop_even_with_automatic_review_off(self):

@@ -105,7 +105,7 @@ def scan(top: Top, config: Dict[str, Any], now: datetime) -> Optional[Found]:
         return None
     if found is None:
         return None
-    held = dict(records(config), dev=top.dev_records(config))
+    held: Found = dict(records(config), dev=top.dev_records(config))
     known = set(held["sessions"]) | {name.removesuffix(".next") for name in held["reopened"]} | {TIMER} \
         | {record.get("tmux") for record in held["dev"]}
     found = {name: window for name, window in found.items() if name in known or ours(top, name)}

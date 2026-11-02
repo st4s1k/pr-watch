@@ -1,7 +1,7 @@
 ---
 name: egui
-description: Write or change Rust UI code with egui and eframe, pinned to the versions PR Watch uses (egui, eframe, egui_extras and egui_kittest 0.37, egui_plot 0.38), with headless tests and pictures by egui_kittest. Use when writing or reviewing any egui or eframe code, the dev board window (dev/board-window), an egui mockup or its pictures, an egui test, or when an egui call does not compile, even if nobody says "egui".
-when_to_use: 'egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", "the window", a Rust GUI, "does not compile" in a UI crate, TableBuilder, Plot, Harness, snapshot pictures.'
+description: Rust egui and eframe code, pinned to 0.37 (egui_plot 0.38), with egui_kittest tests and pictures.
+when_to_use: 'egui, eframe, egui_plot, egui_extras, egui_kittest, the board window, dev/board-window, an egui mockup, "draw it in egui", TableBuilder, Plot, Harness, snapshot pictures, an egui call that does not compile.'
 allowed-tools: Bash(dev/run-queue.sh egui-version *) Bash(dev/run-queue.sh egui-version)
 metadata:
   skill-docs-version: "11"

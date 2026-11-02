@@ -2,6 +2,7 @@
 name: progress
 description: Report how the pr-watch queue runner is doing, in a few plain lines, what was released, what is being shipped and built, how the tests job does, what waits in the inbox, whether the runner runs, and usage against the calendar, and say why when it stopped. Use when the maintainer asks "how's the progress?", "what's the status", "is the runner running", "what shipped", or types /progress, even if they don't name the runner.
 when_to_use: 'how is the progress, progress, status of the queue, what shipped, what was released, is the runner running, is it stuck, why did it stop'
+disable-model-invocation: true
 allowed-tools: Bash(dev/run-queue.sh progress) Bash(dev/run-queue.sh progress *) Bash(tail -n 12 dev/state/queue.log)
 metadata:
   skill-docs-version: "6"

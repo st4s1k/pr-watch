@@ -93,7 +93,7 @@ class Conversation(Fixture, unittest.TestCase):
         self.assertEqual(api.take(kit.state_dir, "api", 12), [], "nothing told")
 
     def test_a_push_note_names_nobody_and_answers_nothing(self):
-        """The bug's shape: the fix session's push note (reviewbody.PUSH_NOTE first) came after a teammate's comment and,
+        """The bug's shape: the push note (reviewbody.PUSH_NOTE first, the mark PR Watch puts on it when it posts it: apppush/push.py note()) came after a teammate's comment and,
         naming nobody, was read as the answer to it. A plain comment of yours that names nothing still answers."""
         lena = talk(7, "lena", "Rename the flag: it reads as a count.", at="2026-10-07T14:05:00Z")
         note = talk(8, "me", reviewbody.PUSH_NOTE + "\n1. The flag is renamed.\nTests: ran FlagTest.",
@@ -103,8 +103,6 @@ class Conversation(Fixture, unittest.TestCase):
         self.check(kit)
         [shown] = self.card(kit)["threads"]
         self.assertFalse(shown["answered"], "the push note answers nothing")
-        with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as skill:
-            self.assertIn(reviewbody.PUSH_NOTE, skill.read(), "the skill's step 5 tells the session to start the note so")
         plain = talk(8, "me", "Done, see the push.", at="2026-10-07T14:10:00Z")
         kit = self.kit(pr(comments=[lena, plain]))
         self.cards(kit)

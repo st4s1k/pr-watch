@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### PR Watch runs the new code after it updates itself
+
+- **Fixed** After "PR Watch updated to vX", `prw serve` now ends and starts again from the new app. It keeps the same
+  port and token, even when the app window is closed. Before, the old code ran until a hand restart.
+- **Fixed** A window that was open comes back as before; a closed one stays closed. Nothing restarts while a check runs.
+
 ### Fixed My tickets showing every ticket as Nobody's
 
 - **Fixed** Your tickets and subtasks show as yours again, and another person's subtask shows their name. In `prw`, the

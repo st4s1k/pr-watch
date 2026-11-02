@@ -23,7 +23,7 @@ pub use look::{check, look_now, status};
 pub use version::newer;
 pub use whatsnew::answer as whatsnew;
 
-/// True when this copy is the desktop app: after an update the app starts `prw serve` again, so serve ends.
+/// True when this copy is the desktop app: after an update `prw serve` ends and starts again from the new app.
 pub fn swapped_app() -> bool {
     here::Here::find().is_ok_and(|here| here.app.is_some())
 }

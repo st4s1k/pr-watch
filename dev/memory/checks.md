@@ -16,3 +16,8 @@
 | Never edit a queued item's file while a runner builds it | dev/memory/queuing.md | edited the keychain item while its build ran; restored it from the queue branch |
 | A UX opinion needs the picture: when it was cleared, ask for it again before answering | dev/memory/talking-to-the-maintainer.md | answered from the hand-over's description of Image #324; half the findings changed once Image #325 came |
 | Check a button works before asking the maintainer to press it | dev/memory/talking-to-the-maintainer.md | Asked for Stop on auth #279, merged at 21:09; Stop refused it |
+| Every pick on a proposal page reaches the quiz, or DECISIONS names it as dropped | dev/memory/queuing.md | three picks in the 11-01 skills page's tables never reached the quiz and were not queued until the maintainer asked |
+| A merged source keeps every rule with all its examples; a rule both have keeps the stronger wording | DECISIONS.md:6339 | the unslop item said 'without repeating rules writing-std has' and 'one example each', which would have cut its word lists |
+| queuedir replace keeps personal strings: no username path in an item's text | dev/memory/queuing.md | the unslop item's first replace put a username path into the queue branch's history |
+| Pasted pictures are copied to dev/topics/images before a clear | dev/queue/tools/settle-save-keeps-pictures.json | Image #324 was lost to the session after the 11-02 clear; the maintainer asked again on 11-03 |
+| An open choice at the end of a reply goes in a quiz, never in prose | dev/queue/tools/stop-hook-open-question.json | four replies in this topic ended with a prose 'Yes?' instead of a quiz |

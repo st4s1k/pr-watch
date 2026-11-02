@@ -62,6 +62,15 @@ class Commands(unittest.TestCase):
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("plan", "Which repo: api or web?", "2026-10-09T14:41:00Z"))
 
+    def test_ask_with_several_questions_keeps_one_round_each_with_its_recommended_answer(self):
+        self.ctl("step", "ABC-7", "plan")
+        done = self.ctl("ask", "ABC-7", "Which repo?", "--recommended", "Use api.", "--why", "Named.", "Voided only?")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        kept = tickets.work(self.state, "ABC-7")
+        self.assertEqual(kept["question"], "1. Which repo? 2. Voided only?")
+        self.assertEqual(kept["questions"][0], {"question": "Which repo?", "recommended": "Use api.", "why": "Named."})
+        self.assertEqual(self.ctl("ask", "ABC-7", "Which?", "--why").returncode, 2, "a flag with no word")
+
     def test_unask_through_pr_watch_ctl_takes_the_question_back_and_says_when_none_is_open(self):
         self.ctl("step", "ABC-7", "plan")
         self.ctl("ask", "ABC-7", "Post the comment on ABC-9?")
@@ -76,7 +85,7 @@ class Commands(unittest.TestCase):
     def test_a_wrong_word_exits_2_with_why_and_keeps_nothing(self):
         for words, why in ((("step", "abc-7", "plan"), "no Jira key"), (("step", "ABC-7", "review"), "no step"),
                            (("ask", "ABC-7", ""), "one line"), (("step", "ABC-7"), "usage"),
-                           (("ask", "ABC-7", "a", "b"), "usage"), (("repo", "ABC-7"), "usage"),
+                           (("ask", "ABC-7"), "usage"), (("repo", "ABC-7"), "usage"),
                            (("repo", "abc-7", "web"), "no Jira key")):
             code, said = ticketctl.run(self.state, list(words), T0)
             self.assertEqual(code, 2, words)
@@ -236,7 +245,7 @@ class Skill(unittest.TestCase):
     def test_it_names_each_step_and_the_ask_as_the_ctl_takes_them(self):
         for step in tickets.STEPS:
             self.assertIn(f"$CTL step $KEY {step}`", self.text, step)
-        self.assertIn('$CTL ask $KEY "<one question>"', self.text)
+        self.assertIn('$CTL ask $KEY', self.text)
         self.assertIn('`$CTL unask $KEY "<why>"`', self.text, "a question answered elsewhere is taken back")
         with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as fix:
             self.assertIn('`$CTL unask <KEY> "<why>"`', fix.read(), "so too from a fix of its draft PR")
@@ -265,7 +274,7 @@ class Skill(unittest.TestCase):
     def test_its_plan_says_its_base_and_it_asks_only_what_nothing_answers(self):
         """The maintainer, 2026-10-13: "does it depend on 197? if yes then branch, I shouldn't be telling it that"."""
         self.assertIn("`Base:`\n   line says your base and why", self.text, "the plan, before the build")
-        self.assertIn("Ask only what the ticket, the code and the reference repos cannot answer", self.text)
+        self.assertIn("the ticket, the code and the reference repos can answer", self.flat)
         self.assertIn("Your base is never a\n   question", self.text)
 
     def test_a_decision_handed_down_is_checked_against_the_code(self):

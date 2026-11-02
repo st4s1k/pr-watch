@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### pr-implement asks every blocking question in one round
+
+- **Added** A ticket's session now asks every question that blocks it in one round. Each has a recommended answer
+  worded so that "yes" accepts it. Before, it could ask one, wait, then ask the next.
+- **Added** `prw ask <KEY> "<question>" --recommended "<answer>" --why "<line>" "<next question>"` takes several
+  questions. The ticket keeps each question with its answer and why in `questions`.
+- **Changed** The session looks facts up in the ticket, the code and the reference repos, and no longer asks them.
+
 ### Listed what the old app did that Rust lacks
 
 - **Added** Nothing changes for you, only a list. `dev/specs/rust-parity.md` marks what the old app did as "in Rust" or "missing".

@@ -60,6 +60,17 @@ def asked(question: str) -> str:
     return question
 
 
+def round_of(questions: list) -> tuple:
+    """(the round as one line, its questions) for a list of {"question", "recommended", "why"}: each question a line
+    (asked()), its recommended answer and why optional lines; ValueError for an empty list or a part that breaks it."""
+    if not questions:
+        raise ValueError("a round has at least one question")
+    kept = [{"question": asked(one.get("question")), "recommended": " ".join((one.get("recommended") or "").split()),
+             "why": " ".join((one.get("why") or "").split())} for one in questions]
+    text = kept[0]["question"] if len(kept) == 1 else " ".join(f"{n}. {one['question']}" for n, one in enumerate(kept, 1))
+    return text, kept
+
+
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     """The session starts step `name`: kept with its time; a stop and your answer go (it moved on), an open question
     stays: it waits for your answer or unask(). Claimed when you claimed the ticket."""
@@ -68,11 +79,13 @@ def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
                                     "stoppedAt": None, **ANSWERED})
 
 
-def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
-    """The session asks you one question and waits: kept with its time, until your answer or its unask(). Claimed
-    when you claimed the ticket."""
-    question = asked(question)
-    return _change(state_dir, key, {"question": question, "askedAt": at.strftime(clock.STAMP), **ANSWERED})
+def ask(state_dir: str, key: str, question: Union[str, list], at: datetime) -> dict:
+    """The session asks you its question and waits: kept with its time, until your answer or its unask(). A list is
+    one round of questions (round_of()): "question" holds them as one line, "questions" each with its recommended
+    answer. Claimed when you claimed the ticket."""
+    text, parts = round_of(question) if isinstance(question, list) else (asked(question), None)
+    return _change(state_dir, key, {"question": text, "questions": parts, "askedAt": at.strftime(clock.STAMP),
+                                    **ANSWERED})
 
 
 def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
@@ -83,7 +96,8 @@ def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
     if not why or len(why) > LONGEST:
         raise ValueError(f"why is one line of 1 to {LONGEST} characters")
     hold(state_dir, key)
-    kept = _write(state_dir, key, {"question": None, "askedAt": None}, when=lambda kept: bool(kept.get("question")))
+    kept = _write(state_dir, key, {"question": None, "questions": None, "askedAt": None},
+                  when=lambda kept: bool(kept.get("question")))
     if kept is None:
         raise ValueError(f"{key} has no open question to take back")
     log.log_action(state_dir, f"{key} took back its question: {why}")
@@ -94,7 +108,7 @@ def answered(state_dir: str, key: str, question: str, text: str, at: datetime, h
     """You answered `question` on the ticket's card, `text` told to its session (held: Claude Code's notice while it
     holds the message for your approval): kept in the question's place. False, nothing kept, when the session moved
     on meanwhile (another question, or it took it back)."""
-    return _write(state_dir, key, {"question": None, "askedAt": None, "asked": question, "answer": text,
+    return _write(state_dir, key, {"question": None, "questions": None, "askedAt": None, "asked": question, "answer": text,
                                    "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None,
                                    "unsent": None},
                   when=lambda kept: kept.get("question") == question) is not None
@@ -122,7 +136,7 @@ def mark(state_dir: str, key: str, **marks) -> dict:
 def moved(state_dir: str, key: str) -> None:
     """Its session moves to another repo: plan.md goes (it was for the old repo), and so do its step, question, answer
     and stop. Its notes and your instructions stay."""
-    _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "askedAt", "stopped", "stoppedAt",
+    _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "questions", "askedAt", "stopped", "stoppedAt",
                                                     "prSeen", "reviewersAsked", *ANSWERED)})
     try:
         os.remove(os.path.join(folder(state_dir, key), plan.FILE))

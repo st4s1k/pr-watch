@@ -104,7 +104,8 @@
 #                                        (bin/openlist.py): the fallback when a message to the session timed out
 #                   step <KEY> read|plan|planned|build|test|pr   PR Watch's own session on a ticket says the step it
 #                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
-#                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
+#                   ask <KEY> "<question>" [--recommended "<answer>" [--why "<line>"]] ["<question>" ...]   that session asks
+#                                        you its round of questions, each with the answer it recommends, then waits
 #                   unask <KEY> "<why>"   that session takes its open question back: it was answered elsewhere
 #                   question <KEY> --for <role> --blocks <what|none> --file <json>   a question for someone else, in
 #                                        parts, for My tickets' Questions for others (bin/tickets/questions.py)
@@ -370,7 +371,7 @@ case "$1" in
                echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] [--story] | unwait <repo> <pr>   the PR and the ones on it (--story: its story) wait for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                echo "       $me open <repo> <pr>  the PR's open findings, comments and handed changes in full, read only"
-               echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
+               echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" [--recommended \"<answer>\"] ... | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"
                echo "       $me question <KEY> --for <role> --blocks <what|none> --file <json> | decided <KEY> <id> \"<what it read>\"   a question for others"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"

@@ -42,10 +42,14 @@ it: the desktop app's folder has a space).
    note and your status comment ("The status comment" and "After the merge", below),
    unless your user's answer asks for it (rule 6).
 3. **Settle by rule; ask only what blocks.** Most questions have a rule ("What a rule settles", below): settle them
-   by it, say so, and go on. What no rule answers and blocks: ask with `$CTL ask $KEY "<one question>"`, then
-   stop. One line of at most 500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and
-   name it. Your user answers on PR Watch's page; the answer comes to you as
-   PR Watch's message. Ask only what the ticket, the code and the reference repos cannot answer. Your base is never a
+   by it, say so, and go on. What no rule answers and blocks: ask with `$CTL ask $KEY`,
+   then stop. **Ask every blocking question in one round, never one by one:** all whose earlier answers are settled go
+   in one call, `$CTL ask $KEY "<question>" --recommended "<answer>" --why "<one line>" "<next question>" ...`. A
+   question that depends on an earlier answer waits for the next round. **Each question has a recommended answer,
+   worded so that a "yes" accepts it** ("Use the api repo."), and one line of why. Each question is one line of at most
+   500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and name it. Your user answers on
+   PR Watch's page; the answer comes to you as PR Watch's message. **Look up facts, never ask them:** what the
+   ticket, the code and the reference repos can answer. Your base is never a
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
    it in the session): take it back with `$CTL unask $KEY "<why>"`. A step never clears it.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,

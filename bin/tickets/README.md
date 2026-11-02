@@ -7,7 +7,7 @@ check. It keeps one read in the state folder; the tab draws what it read. Start 
 To Do ticket starts PR Watch's own Claude session on it (`start.py`); at each point of its work (it started, its PR opened or
 merged, a story's last subtask merged) the next check moves the ticket in Jira, or asks, as Settings › Tickets › Jira
 moves says (`jiramoves.py`, `move.py`), and assigns the subtask of an untouched story that is yours (`triage.py`): its only writes to Jira. A click on the row of a ticket that session holds opens its card
-(`card.py`): you answer its question there (`answer.py`), a story's session's questions under its subtasks' keys too
+(`card.py`): you answer its question there (`answer.py`; a round of questions keeps each with its recommended answer in `questions`, `work.py`), a story's session's questions under its subtasks' keys too
 (`storywork.py`), pick a choice of Claude Code's own question dialog open in its window (`dialog.py`, `dialogpick.py`),
 and stop it (`stop.py`). My tickets' flow does Start, Build
 it by itself, and asks the repo's reviewers when GitHub asked nobody, each while its switch is on (`flow.py`; all off by default). Your instructions,

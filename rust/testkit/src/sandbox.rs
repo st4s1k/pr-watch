@@ -49,6 +49,8 @@ impl Sandbox {
         }
         fs::write(sandbox.state().join("config.json"), "{}\n").expect("config.json");
         put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
+        // the real claude is never found: a fake first on PATH, and no other place to look in
+        sandbox.install("fake-tty", "claude");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
     }
@@ -94,6 +96,19 @@ impl Sandbox {
         fs::write(self.world_file(), json).expect("the world file");
     }
 
+    fn open_log(&self) -> PathBuf {
+        self.root.join("open-calls.log")
+    }
+
+    /// Every call to the system's opener, as `{"what": "open" | "reveal", "path": ...}`.
+    pub fn open_calls(&self) -> Vec<Value> {
+        fs::read_to_string(self.open_log())
+            .unwrap_or_default()
+            .lines()
+            .map(|line| serde_json::from_str(line).expect("an open line"))
+            .collect()
+    }
+
     fn installer_log(&self) -> PathBuf {
         self.root.join("installer-calls.log")
     }
@@ -122,6 +137,11 @@ impl Sandbox {
         put(&self.fake(fake), &self.bin().join(exe(name)));
     }
 
+    /// Takes `name` off the sandbox's PATH again (the world of a machine that has no `claude`).
+    pub fn remove(&self, name: &str) {
+        let _ = fs::remove_file(self.bin().join(exe(name)));
+    }
+
     /// The sandbox's folder: its HOME, state, bin and the files of the fakes are inside.
     pub fn root(&self) -> &Path {
         &self.root
@@ -145,6 +165,8 @@ impl Sandbox {
             .env("FAKE_INSTALLER_LOG", self.installer_log())
             .env("PRW_BIN", &self.prw)
             .env("PRW_UPDATE_TICK", "off")
+            .env("PRW_OPEN_LOG", self.open_log())
+            .env("PRW_PLACES", self.root.join("nowhere"))
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
             .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
             .env_remove("PRW_PLAN_ADDRESS")
@@ -253,8 +275,43 @@ impl Sandbox {
 
 impl Drop for Sandbox {
     fn drop(&mut self) {
+        self.end_sessions();
         let _ = fs::remove_dir_all(&self.root);
     }
+}
+
+impl Sandbox {
+    /// Ends every session host the test left (a pass, a failed assert or a panic): `prw sessions --json` lists them,
+    /// the host's own pid and its process group are killed, so no `pr-watch-session` or program in it outlives the test.
+    fn end_sessions(&self) {
+        if !self.prw.exists() || !self.state().exists() {
+            return;
+        }
+        let Ok(output) = self.prw_command(&["sessions", "--json"]).output() else {
+            return;
+        };
+        let listed: Value = serde_json::from_slice(&output.stdout).unwrap_or(Value::Null);
+        for session in listed["sessions"].as_array().into_iter().flatten() {
+            if let Some(pid) = session["pid"].as_u64() {
+                kill_group(pid);
+            }
+        }
+    }
+}
+
+/// Kills a host and, on unix, the process group it leads (its program and their children).
+fn kill_group(pid: u64) {
+    #[cfg(unix)]
+    let _ = Command::new("kill")
+        .args(["-KILL", &format!("-{pid}")])
+        .stderr(Stdio::null())
+        .status();
+    #[cfg(windows)]
+    let _ = Command::new("taskkill")
+        .args(["/F", "/T", "/PID", &pid.to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 fn exe(name: &str) -> String {

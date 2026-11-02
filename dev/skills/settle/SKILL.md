@@ -9,6 +9,11 @@ metadata:
 The maintainer (2026-11-01): "we don't need to clear based on chat size, but based on topic lifecycle, then persist the
 decisions before clear". This saves the topic, then the chat clears by itself and resumes.
 
+A new topic while this one is still open: no /settle. The maintainer (2026-11-03): "if I throw in new topics during
+another topic before settle, just queue them somewhere in a topic folder file with images if present, and remove after
+settled". Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
+its pictures copied as in step 3. Say so in one line and go on with the open topic.
+
 1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its
    item is in `dev/queue/<lane>/` (grep both). One missing: say which in one line and stop.
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
@@ -30,7 +35,9 @@ decisions before clear". This saves the topic, then the chat clears by itself an
    ```
 
    Points are paths only (`path`, `path:line` or `path#anchor`, from the repo's top), never copied text. On a new
-   topic, `carried` is the maintainer's message word for word; do not answer it here. A refusal names what to fix:
-   fix it and save again.
+   topic, `carried` is the maintainer's message word for word; do not answer it here. Waiting topics (`dev/topics/*.md`
+   with "State: waiting"): put each file in `points`, oldest first. With no new message, `carried` is the oldest
+   one's message, so the resume takes it up. The maintainer (2026-11-03): "make sure resuming after settle checks
+   pending topics". A refusal names what to fix: fix it and save again.
 5. Last line: "Settled: <topic>. Clearing." The Stop hook types /clear; the resume after it answers the carried
-   message.
+   message, then takes the waiting topics in order: set the next one's state to open when it starts.

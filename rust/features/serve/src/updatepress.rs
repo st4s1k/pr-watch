@@ -1,6 +1,7 @@
 //! The update's addresses: POST /api/update/check (a look now), POST /api/update (install the newest release; when the
-//! app swapped, this prw serve ends a second after the answer and the app starts the new one on the same port) and GET
-//! /api/whatsnew. The loop that looks on its interval and tries the automatic update runs here too (`follow`).
+//! app swapped, this prw serve ends a second after the answer and a new one starts from the new app on the same port) and GET
+//! /api/whatsnew. The loop that looks on its interval and tries the automatic update runs here too (`follow`); a swap it makes
+//! restarts serve the same way.
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,13 +59,21 @@ async fn apply(State(app): State<App>, Json(request): Json<Value>) -> Response {
         StatusCode::CONFLICT
     };
     if restarting {
-        let shared = app.shared.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            let _ = shared.quit.send(true);
-        });
+        restart(app.shared.clone());
     }
     (code, Json(answer)).into_response()
+}
+
+/// This serve ends a second after now and the new app's serve takes its place on the same port and token, whether or
+/// not the app's window runs (a window that runs starts its own as well: the second start finds the first).
+fn restart(shared: Arc<Shared>) {
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        if let Err(why) = crate::restart::start_next(&shared.state_dir) {
+            prw_core::log::action(&format!("serve: not started again after the update: {why}"));
+        }
+        let _ = shared.quit.send(true);
+    });
 }
 
 async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
@@ -75,7 +84,9 @@ async fn whatsnew(Query(ask): Query<HashMap<String, String>>) -> Json<Value> {
 pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
     loop {
         let dir = shared.state_dir.clone();
-        let _ = tokio::task::spawn_blocking(move || prw_updates::tick(&dir)).await;
+        if let Ok(true) = tokio::task::spawn_blocking(move || prw_updates::tick(&dir)).await {
+            restart(shared.clone());
+        }
         tokio::select! {
             _ = tokio::time::sleep(TURN) => {}
             _ = stop.changed() => return,

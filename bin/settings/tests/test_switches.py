@@ -68,9 +68,8 @@ class Flip(unittest.TestCase):
 
     def test_every_stepper_key_is_an_automation_row(self):
         """Settings › Automation turns the keys the steppers of My PRs and My tickets turn (one state, two places)."""
-        with open(os.path.join(REPO, "dashboard", "ui", "automation", "automation.js"), encoding="utf-8") as source:
-            ids = re.findall(r'"(\w+)"', re.search(r"const IDS = \[(.*?)\]", source.read(), re.S).group(1))
-        rows = [switchhelp.row(switch_id).key for switch_id in ids]
+        with open(os.path.join(REPO, "rust", "features", "pages", "src", "table.rs"), encoding="utf-8") as source:
+            rows = re.findall(r'switch!\("[^"]+", "automation", (?:true|false), "([^"]+)"', source.read())
         for action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-auto-merge",
                        "set-mine-review", "set-ticket-plan", "set-ticket-build", "set-ticket-full"):
             self.assertIn(switchhelp.row(switches.SWITCHES[action][0]).key, rows, action)

@@ -15,13 +15,13 @@ fn skills() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw")
 }
 
-/// Every file under `folder`, the writing standard's copied sources (`references/`) left out.
+/// Every file under `folder`, the writing standard's copied sources (`writing-std/references/`) left out.
 fn files(folder: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for entry in fs::read_dir(folder).expect("a skills folder").flatten() {
         let path = entry.path();
         if path.is_dir() {
-            if path.file_name().is_some_and(|name| name != "references") {
+            if !path.ends_with("writing-std/references") {
                 found.extend(files(&path));
             }
         } else {
@@ -189,6 +189,116 @@ fn the_skills_name_only_words_prw_has() {
             allows(&table(&s, kind), "writing", "check"),
             "a {kind} session may not run `prw writing check`"
         );
+    }
+}
+
+/// The two trees of shipped skills: prw's (`skills-prw/`) and the old app's (`skills/`).
+fn both_trees() -> [PathBuf; 2] {
+    [
+        skills(),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills"),
+    ]
+}
+
+/// A text without its frontmatter.
+fn body(text: &str) -> &str {
+    text.strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+        .map_or(text, |(_, body)| body)
+}
+
+#[test]
+fn only_the_tests_skill_says_red_first() {
+    let phrases = [
+        "see it fail",
+        "seen failing",
+        "see the test fail",
+        "watch the test fail",
+        "passes before the",
+        "passes both ways",
+        "break the fix",
+    ];
+    for tree in both_trees() {
+        for path in files(&tree) {
+            if path.extension().is_none_or(|ext| ext != "md") {
+                continue;
+            }
+            let text = fs::read_to_string(&path).unwrap();
+            let low = body(&text).to_lowercase();
+            let held: Vec<_> = phrases.iter().filter(|p| low.contains(**p)).collect();
+            if path.starts_with(tree.join("tests")) {
+                assert!(
+                    !held.is_empty(),
+                    "{} holds no red-first text",
+                    path.display()
+                );
+            } else {
+                assert!(
+                    held.is_empty(),
+                    "{} repeats {held:?}: the tests skill owns it",
+                    path.display()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn pr_implement_and_pr_fix_read_one_rules_file() {
+    for tree in both_trees() {
+        let rules = tree.join("pr-implement/references/rules.md");
+        let shared = fs::read_to_string(&rules).expect("the shared rules file");
+        let fix = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
+        let implement = fs::read_to_string(tree.join("pr-implement/SKILL.md")).unwrap();
+        assert!(
+            fix.contains("../pr-implement/references/rules.md"),
+            "{}",
+            tree.display()
+        );
+        assert!(
+            implement.contains("references/rules.md"),
+            "{}",
+            tree.display()
+        );
+        for line in shared.lines().filter(|line| line.len() > 40) {
+            assert!(!fix.contains(line), "pr-fix repeats: {line}");
+            assert!(!implement.contains(line), "pr-implement repeats: {line}");
+        }
+    }
+}
+
+#[test]
+fn new_skills_are_short_and_loadable() {
+    for tree in both_trees() {
+        for name in ["tests", "diagnose"] {
+            let text = fs::read_to_string(tree.join(name).join("SKILL.md"))
+                .unwrap_or_else(|_| panic!("{name} in {}", tree.display()));
+            assert!(text.contains(&format!("name: {name}\n")));
+            let head = text.split("\n---\n").next().unwrap();
+            let long: usize = head
+                .lines()
+                .filter(|l| l.starts_with("description:") || l.starts_with("when_to_use:"))
+                .map(str::len)
+                .sum();
+            assert!(long <= 350 + 30, "{name} description is {long} chars");
+        }
+    }
+    let s = Sandbox::new(PRW);
+    for (kind, names) in [
+        ("fix", vec!["tests", "diagnose"]),
+        ("check", vec!["tests", "diagnose"]),
+        ("build", vec!["tests", "diagnose"]),
+        ("plan", vec!["tests"]),
+    ] {
+        let run = s.prw(&["guard", "words", kind, "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let held = run.json()["skills"].to_string();
+        for name in names {
+            assert!(
+                held.contains(&format!("\"{name}\"")),
+                "{kind} may not load {name}: {held}"
+            );
+        }
     }
 }
 

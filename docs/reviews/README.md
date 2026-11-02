@@ -14,6 +14,8 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 |---|---|
 | `pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
+| `tests` | The general rules for a test: red first and for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary. The session skills point at it instead of repeating them |
+| `diagnose` | How to find a cause: a command that fails on the bug first, ranked hypotheses, one change at a time, one tag for debug lines, a regression test at the end. pr-check, pr-fix and pr-implement point at it |
 | `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. Its `check.py` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
 | `write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
@@ -37,7 +39,7 @@ The list holds the build and test commands of its repos, read from their build f
 note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question` and
 `decided`. PR Watch's own commands read and resolve the threads, and the ticket is
-printed by its fetch. Only pr-fix, check-reference and writing-std load as skills. A command it needs and is refused,
+printed by its fetch. Only pr-fix, tests, diagnose, check-reference and writing-std load as skills. A command it needs and is refused,
 it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
 
 `simple-message` moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. For one release it stays as a pointer that names

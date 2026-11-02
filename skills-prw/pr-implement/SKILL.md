@@ -101,20 +101,7 @@ Ask your user with `prw ask` only when no rule here answers it and it blocks: a 
 data or money. The pr-fix skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
-- **The repo:** the one PR Watch picked by Start's order: the parent's PRs and branches, the title's leading
-  `[Tag]`, the Jira component, then a file the title names. That pick is never asked again. Only a ticket that points
-  to another repo, or a pick with no clue (Start took the first repo), is asked: the whole PR rides on it.
-- **The base:** origin/main, or the branch of an open PR the change needs, by pr-implement's Branch step; never
-  asked.
-- **An unclear criterion:** the reading the reference repos support, else the narrower one. The PR's description
-  says which, and why.
-- **The ticket and the architecture differ:** a decision record or a contract says otherwise, and the ticket wins.
-  Flag the conflict, do not stall: say it, with the record's permalink, in your notes and the PR's description, then
-  go on (ticket-workflow: "The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not
-  stall.").
-- **A Phase 2 item in the ticket:** left out, with one line in your notes.
-- **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
-  naming it, and a line in the PR's description.
+- **The shared rules:** read `references/rules.md` in this skill's folder: the rules both this skill and pr-fix follow.
 - **A ticket that must be opened:** a change outside the ticket's criteria, or one in a repo PR Watch does not watch,
   needs a ticket of its own. A change the criteria need in another watched repo needs none: it goes in your plan's
   `Also in:` line, and PR Watch starts its own session there ("A part in another repo"). You never draft, create or
@@ -128,29 +115,6 @@ something, it should be rare, because most of the cases it asks can be robust go
   `prw wait` on work a PR Watch session does: a change in another watched repo is `Also in:`, and its order is
   `Merges first:`. Why: the maintainer, 2026-10-22, after a session sent half a ticket to their own session and set a
   wait mark that only a hand could clear: "it should've been a ticket subtask or something auto flow".
-- **Boy-scout rule:** leave what you touch a bit cleaner. In the files your change touches, near it: a stale comment,
-  an unused import, an unclear local name, a second copy made one helper, a long method split. Behaviour the same, in
-  the same commit, one line in the PR's description. Past about one method, or in files the change does not touch: a
-  line in the description for its own ticket instead (the maintainer, 2026-10-19).
-- **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
-  thread yet. Run `prw question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
-  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `prw step <KEY> done` after that
-  PR's merge. New ticket: `prw ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
-  Why: the maintainer, 2026-10-29, ABC-1: 8 comments came after #169 merged and the session asked for a ticket at
-  once.
-- **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
-  naming that ticket.
-- **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
-  description.
-- **A harmless style ask:** followed, even where you would write it otherwise.
-- **An optional comment on an approved PR:** one that says "nit", "optional", "could" or "consider" is done when
-  it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,
-  Ask again asks the reviewer again, and Merge waits for it. Otherwise it is answered `"not changed"` with why (outside
-  the ticket, or too big: the follow-up named), and the approval stands. Never skipped without a reply.
-- **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
-  source, with a link.
-- **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the
-  rule and its source. What no rule settles is left to the rounds, and then to your user.
 
 ### A question for someone else
 
@@ -237,8 +201,8 @@ session too.
    `gh pr edit <number> --base <new base>` first, then push. A push after the change starts the repo's CI; a base
    change alone starts nothing.
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
-2. **Test first.** Write the criterion's test, then run it alone on your base: it fails for the criterion's reason
-   (the behaviour is missing, not a typo or an import). Only then set its status to `test written`.
+2. **Test first.** Write the criterion's test by the `tests` skill (`../tests/SKILL.md`, beside this skill's folder)
+   and run it alone on your base: red for the criterion's reason. Only then set its status to `test written`.
    A test that cannot fail first (a config change, a race that does not show on demand) gets the line
    `  Cannot fail first: <why>` under its `Test:` line in `plan.md`; say it in the PR's description too.
 3. **Change.** The smallest change that makes that test pass, in the repo's style. Fix only what the ticket asks:
@@ -341,8 +305,8 @@ PR Watch reads this file for the row and the card: keep the shape. The card read
 criteria, each
 "- [planned|test written|done] <criterion>" with "  Test:" on the line under it. Beyond those, any other line or
 section is free, but no line outside the criteria starts with "- [planned]", "- [test written]" or "- [done]": the
-card would read it as one. A status is one of the three: `planned`; `test written` means written, run alone on your
-base and seen failing; `done` means it passes with the change. Each criterion names its test before its change.
+card would read it as one. A status is one of the three: `planned`; `test written` means written and red on your
+base, by the tests skill; `done` means it passes with the change. Each criterion names its test before its change.
 
 ```markdown
 # ABC-123 · Cancel a pending order
@@ -423,8 +387,8 @@ Nothing else is written anywhere.
 - **`gh pr create` asks the repo's reviewers at once.** Open it only after `step pr` answers without Stop and the
   tests passed.
 - **`git push` with no branch named can push to a branch you did not make.** Always `origin HEAD:<your branch>`.
-- **A test that passes before the change proves nothing.** Write it first and see it fail on your base, for the
-  criterion's reason, before you change anything.
+- **A test or build that fails and you do not know why:** the `diagnose` skill (`../diagnose/SKILL.md`), before a
+  fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
   Read, Grep or cat.
 - **A status word other than the three is not read.** The card leaves that criterion out. One with no `Test:` line

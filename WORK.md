@@ -52,8 +52,8 @@ settles it, with its reason). What shipped: `CHANGELOG.md` and `git log`.
 
 ### Tests
 
-- Every build: write each test first, run it alone, see it fail for the item's reason, then make the smallest change
-  that passes (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
+- Every build follows the tests skill (`skills-prw/tests/SKILL.md`) for the general rules; this section holds the
+  project's (the maintainer, 2026-10-13: "TDD"). A test that cannot fail first says why in the commit.
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test; a look line gets its component or page
   test too (the exception to the park on page tests). The runner refuses the commit (a fix session follows) when it

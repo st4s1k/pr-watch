@@ -36,7 +36,7 @@ fn a_usage_line_gives_its_figures() {
     t.file("state/.progress-usage", LINE);
     let u = read(&t);
     let line = u.line().expect("the line");
-    assert_eq!((line.window, line.window_resets.as_str(), line.week, line.week_resets.as_str()), (40.0, "14:00", 62.0, "Mon 02 07:00"));
+    assert_eq!((line.window, line.window_resets.as_str(), line.week, line.week_resets.as_str()), (Some(40.0), "14:00", 62.0, "Mon 02 07:00"));
     assert_eq!(line.reset(), "Mon 07:00", "the day's number is not said");
     assert_eq!((line.week_used, line.calendar, line.pace.as_str()), (Some(62.4), Some(55.5), "7 points ahead"));
     assert_eq!((line.back.as_str(), line.opens.as_str(), line.free, line.estimated), ("Wed 10:30", "Tue 09:00", false, true));
@@ -66,7 +66,7 @@ fn a_usage_line_that_is_not_there_or_says_nothing_is_red_not_0() {
     assert_eq!(u.used(), None);
     t.file("state/.progress-usage", "(no calibration: run-queue.sh usage --calibrate <week %> <5h %> ...)\n");
     let u = read(&t);
-    assert!(u.line().is_none() && u.line.as_ref().unwrap_err().contains("no line that says the 5 h window"), "{:?}", u.line);
+    assert!(u.line().is_none() && u.line.as_ref().unwrap_err().contains("no line that says the week"), "{:?}", u.line);
     assert!(u.unread().iter().any(|l| l.starts_with("Usage: state/.progress-usage")), "{:?}", u.unread());
     // the overlay counts it for the header
     let mut made = json!({});

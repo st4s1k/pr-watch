@@ -4,6 +4,7 @@
 //! Comments only and no approval, so an approval needs a rule someone wrote.
 use std::path::Path;
 
+use prw_settings::effective;
 use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -97,10 +98,11 @@ pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
         })
         .copied()
         .unwrap_or("comments");
+    // A rule's switch and the repo's own are a plain true or false. Everyone's is `{"on": true}`, as Settings saves it.
     let auto_approve = sources
         .iter()
         .find_map(|source| source["auto_approve"].as_bool())
-        .unwrap_or(false);
+        .unwrap_or_else(|| effective::on(&config, "auto_approve", false));
     Level {
         level,
         auto_approve,

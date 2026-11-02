@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the release zip so the app installs itself
+
+- **Fixed** The app can install a new release by itself again. Before, `bin/build-app.sh` put hidden `._` files into the
+  zip, so the updater found a changed app and refused it. The zip is now made with `ditto -c -k --norsrc --noextattr
+  --keepParent`.
+- **Fixed** A test now checks that the zip has no `._` entries.
+
 ## v1.276.1 · 2026-11-02
 
 ### Nine tests that failed after the switch pass again

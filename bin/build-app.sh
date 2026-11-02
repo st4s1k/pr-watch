@@ -180,7 +180,7 @@ install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$V
 say "prw: $OUT/prw-$VERSION"
 ZIP="$OUT/PR-Watch-$VERSION.zip"                                  # the archive the app's updater takes
 rm -f "$ZIP" "$ZIP.sha256"
-ditto -c -k --keepParent "$OUT/$NAME.app" "$ZIP"
+ditto -c -k --norsrc --noextattr --keepParent "$OUT/$NAME.app" "$ZIP"
 (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")") > "$ZIP.sha256"
 say "zip: $ZIP"
 [ $DMG = 1 ] || exit 0

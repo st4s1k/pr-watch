@@ -66,6 +66,14 @@ test('still failing: parked by the title its build started with, when it has one
   assert.ok(w.steps.some((s) => s.startsWith('park.py Old title. · it still does not parse')))
 })
 
+test('its item was parked during the build: no check, no push, its build kept for the unpark, said', async () => {
+  const w = world()
+  w.parkedSlug = (title) => (title === 'Old title.' ? 'old-title' : null)
+  assert.equal(await ship(w, BUILT, 'Old title.'), 'parked')
+  assert.deepEqual(w.steps, [`refs/parked/old-title ${BUILT}`])
+  assert.ok(w.said.some((l) => l.includes('not pushed: its item was parked during the build')))
+})
+
 test('still failing and the park could not: stopping, said', async () => {
   const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
   w.sessions = [{ result: `READY ${FIXED} fix` }]

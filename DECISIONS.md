@@ -3,6 +3,9 @@
 Settled choices and why. Do not reopen one without the maintainer. What is being built is in `WORK.md`; what
 shipped is in `CHANGELOG.md`.
 
+The bar for a new entry: the choice is hard to undo, surprising without its reason, and a real trade-off. A yes that
+changes an entry here always goes in, as a Then. A smaller yes stays in its queue item's Confirmed line.
+
 When a Then changes a rule, its heading is rewritten to the rule in force in the same commit; the old wording stays in
 the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <date>) …** and says what replaced it.
 
@@ -6304,7 +6307,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sources do not name; PR Watch adds the AI note to every GitHub comment, so a session writes none. Why: the item
   rust-install, part 8 (the maintainer, 2026-10-30: "Every script that ships with the app becomes a `prw` command");
   at the switch the installed skills must name only words prw has and the kind's guard allows.
-- **Outside skills: we take seven changes, not the sets (2026-11-01).** 97 skills from pstack (MIT) and mattpocock/skills
+- **Outside skills: we take nine changes, not the sets (2026-11-01, 2026-11-03).** 97 skills from pstack (MIT) and mattpocock/skills
   (MIT) were checked against our 23 skills, this file and the maintainer's notes (https://claude.ai/artifact/9B9LPgV5VSChCahQM8eWyg). We take seven
   changes: (1) two shared skills, tests and diagnose; (2) pr-review's two checks (spec, standards) and blast radius; (3)
   writing-std married with unslop; (4) one question round with recommended answers; (5) lessons become checks, in
@@ -6316,6 +6319,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   seems very useful, the information density in this skill is high, gotta marry them somehow"; picks 6 to 8 "6 One
   question round, 7 Lessons become checks, 8 Clean-up"; the Accept button for recommended answers: "A, one message
   (Recommended)".
+  Then (2026-11-03): two more from the page's tables, which the quiz never showed. (8) pr-implement's plan opens with
+  the goal in one line, and ticket-workflow changes what another service reads in three steps: add the new, move the
+  users, remove the old (item skills-goal-line-three-steps). (9) Four rules for building PR Watch: remove before you
+  add, every step safe to run twice, split shared state before locking it (WORK.md "How to build"), and the bar for a
+  new entry here (top of this file). Was: seven changes.
+  Why: the maintainer, 2026-11-03: "yes, and keep 3", to queuing 8 into the shipped skills and keeping 9 for PR
+  Watch's own building.
 - **PR Watch's session-only skills load only in its sessions (2026-11-01).** pr-check, pr-conflict, pr-fix and
   pr-implement are no longer linked into `~/.claude/skills`; their descriptions (3,564 characters) stop loading in the
   maintainer's own sessions. They load in the sessions PR Watch starts in tmux. The builder picks the mechanism after

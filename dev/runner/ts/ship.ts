@@ -50,8 +50,8 @@ export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({
 export const cargoFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'cargo',
   said: `Cargo fails on commit ${sha} (${bad.join(' ')}; log: ${log}).`,
   todo: 'fix the code or the test there and amend the commit there; in rust/ run `$HOME/.cargo/bin/cargo fmt --check`, ' +
-    '`$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` and `$HOME/.cargo/bin/cargo nextest run` and `$HOME/.cargo/bin/cargo test --doc` there and no other ' +
-    'test (the tests job tests each release)',
+    'and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there; of the tests only the failing ones by name ' +
+    '(`$HOME/.cargo/bin/cargo nextest run <name>`, a doctest `$HOME/.cargo/bin/cargo test --doc <name>`), never the whole suite: the check runs it again after you',
   still: `its cargo check still fails after a fix session (${bad.join(' ')}; log ${log})`, log })
 
 // The docs check's

@@ -4,12 +4,13 @@
 // status (none: 0). What each does: its help.
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { KINDS } from '../../devboard/hooks/reader/lanestate.ts'
 import { LANE_IDS, LANE_ROWS } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
+import { takeCargoLock } from './cargoworld.mjs'
 import { buildWorld } from './buildworld.mjs'
 import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff, WATCHDOG } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
@@ -234,12 +235,17 @@ export const COMMANDS = {
     run: async ([dir]) => {
       const name = containerName(process.env.LANE ?? '')
       const w = linuxWorld(dir, name)
-      const stop = (signal) => () => { try { w.remove(name) } finally { process.exit(128 + signal) } }
+      const free = takeCargoLock(f, `Linux tests of ${basename(dir)}`)   // one full cargo test run at a time on this Mac
+      const stop = (signal) => () => { try { w.remove(name) } finally { free(); process.exit(128 + signal) } }
       process.on('SIGTERM', stop(15))
       process.on('SIGINT', stop(2))
       process.on('SIGHUP', stop(1))
-      const last = await linuxTest(w, process.env.LANE ?? '')
-      return last === 'Linux: green' ? 0 : 1
+      try {
+        const last = await linuxTest(w, process.env.LANE ?? '')
+        return last === 'Linux: green' ? 0 : 1
+      } finally {
+        free()
+      }
     } },
   loop: by('the runner loop for LANE (feature, bug, tests, Rust or tools), one queue item at a time; start runs it in tmux.',
     loop),

@@ -133,7 +133,9 @@ class ConditionalReads(unittest.TestCase):
 
     def test_a_kept_answer_that_cannot_be_written_takes_nothing_down(self):
         os.makedirs(self.box.state, exist_ok=True)
-        open(os.path.join(self.box.state, ghreads.FOLDER), "w").close()     # a file where the folder goes
+        planted = os.path.join(self.box.state, ghreads.FOLDER)
+        open(planted, "w").close()                     # a file where the folder goes
+        self.addCleanup(os.remove, planted)            # the test's own file: gone before the sandbox checks the table
         self.assertEqual(prwatch.gh("github.com", "api", *BRANCH), {"b": "main"})
         self.assertEqual(prwatch.gh("github.com", "api", *BRANCH), {"b": "main"}, "a full read again")
         self.assertEqual([args[4:] for args in self.asked(*BRANCH)], [["-i"], ["-i"]])

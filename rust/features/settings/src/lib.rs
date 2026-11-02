@@ -11,6 +11,7 @@ pub mod fields;
 pub mod file;
 pub mod github;
 pub mod headerview;
+mod keep;
 pub mod pattern;
 pub mod permissions;
 pub mod presetapply;

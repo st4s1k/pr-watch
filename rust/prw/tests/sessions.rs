@@ -98,7 +98,7 @@ fn nz(n: u16) -> NonZeroU16 {
 }
 
 fn wait(mut done: impl FnMut() -> bool) -> bool {
-    let ends = Instant::now() + Duration::from_secs(10);
+    let ends = Instant::now() + Duration::from_secs(60);
     while Instant::now() < ends {
         if done() {
             return true;

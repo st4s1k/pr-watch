@@ -6,6 +6,7 @@ use serde_json::{json, Map, Value};
 
 use crate::check::validate;
 use crate::file::{broken, read_raw};
+use crate::keep;
 use crate::save::save;
 
 /// A Settings save from the phone may not change these.
@@ -93,6 +94,12 @@ pub fn apply(
     if let Some(why) = broken(state_dir).filter(|_| by != Some(UNDO_BY)) {
         return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});
     }
+    let saved = read_raw(state_dir).ok().flatten();
+    // an Undo puts the old version back whole; any other save keeps what its form leaves out
+    let raw = &match saved.as_ref().filter(|_| by != Some(UNDO_BY)) {
+        Some(saved) => keep::omitted(saved, raw),
+        None => raw.clone(),
+    };
     let (mut errors, mut clean) = validate(raw, true);
     if remote && errors.is_empty() {
         errors = phone_errors(state_dir, &clean);
@@ -100,7 +107,6 @@ pub fn apply(
     if !errors.is_empty() || check_only {
         return json!({"ok": errors.is_empty(), "errors": errors, "config": clean});
     }
-    let saved = read_raw(state_dir).ok().flatten();
     let phone_on = saved
         .as_ref()
         .is_some_and(|saved| saved["phone_access"] == json!(true));

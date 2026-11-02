@@ -1,11 +1,11 @@
 ---
 name: queuing
-description: "How work gets queued: show it first (mockup or three lines) and queue after a yes, check the queue for overlap, decisions go to DECISIONS the same day, autonomous queue work"
+description: "How work gets queued: show it first (mockup or three lines) and queue after a yes, check the queue for overlap, a yes over DECISIONS' bar goes there the same day, autonomous queue work"
 metadata:
   node_type: memory
   type: feedback
   originSessionId: 2c3c9790-8824-4174-9839-c254f3b2a092
-  modified: 2026-10-29T10:31:11.842Z
+  modified: 2026-11-02T05:09:18.899Z
 ---
 
 ## Show it before it is queued
@@ -32,6 +32,9 @@ side by side, name them (A/B/M1...), recommend one.
 - mock.py loads the dashboard's real CSS: prefix a mockup's own classes (sp-, mk-...); a plain `.row` took the
   dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
   card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).
+- A mockup's sample text uses made-up names (dev/pictures/neutral-words.txt), never a company service name or ticket
+  prefix: 2026-11-01 my brief suggested the team's real ticket prefix and a service name, and the PNG reached main (tests/strings.sh skips
+  PNGs). Redrawn with "ABC-5012 · Payouts"; the old one stays in history at fc8ee7483.
 - Every mockup, by an agent or by this session, also runs the frontend-design skill for the look (2026-10-29: the
   maintainer, mid-work on the egui board: "hope you're using ux and frontend skills / plugins"); say which ran.
 - Every mockup brief says "run the ux-check skill first" (2026-10-24): two Sonnet mockup agents skipped it and drew chat
@@ -87,3 +90,17 @@ by their own tests, bug and tools builds after a parse check; DECISIONS "Shippin
 
 **How to apply:** run independent items side by side in their own worktrees; keep answers short; still show previews for
 purely visual choices (see "Show it before it is queued"), but don't block on them if told to proceed.
+
+## A yes inside an item's text is a decision
+
+A yes the maintainer gives that lands in an item's confirmed line or its text (a When line, a rule) goes into
+DECISIONS.md the same day too when it changes a rule there or passes the bar at DECISIONS.md's top (hard to undo,
+surprising without its reason, a real trade-off). Below the bar the Confirmed line is its record (the maintainer,
+2026-11-03: "keep 3"). **Why:** 2026-11-02 the 11-01 yes to Linux and Windows at each release cut lived only in
+linux-test-command, while DECISIONS and dev/README.md still said once a day. **How to apply:** after queuing, ask
+"did this yes change a rule, or pass the bar?"; if so, the DECISIONS line goes with the item.
+
+Never edit a queued item's file while a runner builds it: the ship compares the item's text from its start and pushes
+nothing when it changed (dev/runner/ts/shipmark.ts itemChanged). **Why:** 2026-11-02 I edited the keychain item while
+its build ran and had to restore it from the queue branch. **How to apply:** check `dev/run-queue.sh status` and the
+log's last "start:" first; a change for a building item waits, or goes in a new item.

@@ -1,11 +1,11 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate first, a quiz to settle; answer every question; items by title; pictures with paths; check agent claims and my reasons; no assumed balances; teach the options before a quiz
-- [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
+- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate first, a quiz to settle; answer every question; items by title; pictures with paths; check agent claims and my reasons; no assumed balances; teach the options before a quiz; no quizzes while they drive
+- [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); stop a finished agent; sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs
-- [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; decisions go to DECISIONS.md the same day; keep going when told to do the queue
-- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; network check by curl; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder
+- [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; a yes over DECISIONS.md's bar goes there the same day; keep going when told to do the queue
+- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; network check by curl; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call
 - [Git and GitHub](git-and-github.md) — no Co-Authored-By or Claude line; private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
-- [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused
+- [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused; a ref delete on origin refused
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
 - [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool or pattern before designing; build our own only when none fits
 - [GitHub settings out of reach](github-settings-out-of-reach.md) — company repo settings cannot change; PR Watch keeps its own rebase, merge, clean-up

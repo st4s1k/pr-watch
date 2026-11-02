@@ -93,3 +93,21 @@ When a pr-watch session grows big, suggest /clear, but always save progress firs
 **How to apply:** the UserPromptSubmit hook `dev/run-queue.sh session-size-reminder` (in this repo's `.claude/settings.local.json`) adds the reminder at 15 MB, then every 5 MB more. Act on it in that reply. See [[usage]].
 
 After /clear the SessionStart hook `dev/run-queue.sh resume-after-clear` (matcher "clear", pr-watch-dev only) sends "resume" and hands over that block: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
+
+## zsh loops need arrays
+
+`for i in $L` over a space-separated string runs once with the whole string in zsh; write `L=(a b c)` and loop over
+`$L`. **Why:** 2026-11-02 my first VIP reorder (unvip, then vip in order) changed nothing and said nothing.
+
+## Find a file's path in the code that writes it
+
+Before searching folders for a log or state file, grep the code that writes it for its path. Never glob `**` over
+~/Workspace or a work folder: the Rust target folders make it hang. **Why:** 2026-11-02 a `**` glob for the cargo
+check logs ran past 2 min and was stopped; shipworld.mjs's cargoLog named dev/sessions/ in one grep.
+
+## A cd stays for the next Bash call
+
+A `cd` into a subfolder stays for the next Bash call. Start each call with `cd ~/Workspace/pr-watch &&`,
+or put the subfolder's cd in a subshell: `( cd dev/runner/ts && … )`. **Why:** 2026-11-02 `cd dev/runner/ts && sed …`
+stayed, and the next call's `git -C dev/queue …` found no such folder. Same root as "never cd into dev/queue and stay
+there".

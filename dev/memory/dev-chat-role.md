@@ -217,3 +217,12 @@ about what it changed".
 **How to apply:** at a session start, read its lines in the hand-over and check its commits since the last session
 (the maintainer: "Carefully check what Gemini has done since yesterday"). When a rule here changes (queues, release,
 commits, pictures), update `AGENTS.md` in the same push.
+
+## Stop a finished agent once its report is checked
+
+An agent that ends with background work of its own wakes again and resends its report. Once its report is checked
+against the files, stop it (TaskStop) and say so in one line.
+
+**Why:** 2026-11-02 the Settings fold agent sent the same report four times, each a resumed turn with tokens spent.
+
+**How to apply:** after the check of an agent's report, TaskStop it unless a follow-up is planned.

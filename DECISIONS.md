@@ -6313,3 +6313,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   join it.
   Why: the maintainer, 2026-11-01: "writing-std should incorporate unslop, it seems very useful, the information
   density in this skill is high, gotta marry them somehow".
+
+- **No work goes into the old Python app after the switch (2026-11-02).** App and bug items build in Rust, in the Rust
+  lane; the app runner and the bug runner rest, and the tests job and the tests runner are paused. One item
+  (python-goes) deletes the old app's Python, its tests and `skills/`, as dev/specs/rust-migration.md says for after
+  the switch; it waits for every item that reads the Python as its reference. The two features that shipped only into
+  Python that day are ported (rust-question-round-and-accept). A queued item that asks for the old look of a page the
+  decisions redrew is built to the decided look: rust-settings-look-as-before (v1.272.0's Settings) is folded into
+  rust-parity-settings-screen with "The first run is one screen ... Settings holds the rest". Why: since the switch two
+  features went only into Python and never reached the app (2cef4c46e, f8f979a54; the shipped pr-implement skill runs
+  `prw ask` with `--recommended`, which Rust joins into one question), 19 Python test fixes shipped, and the tests job
+  ran 3,160 Python tests after each release (89 min). The maintainer, 2026-11-02: "yes to all three" (port both to
+  Rust and send app and bug work to the Rust lane; pause the tests job and the tests runner and queue "The Python
+  goes"; fold the two Settings items into the decided layout).

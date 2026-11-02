@@ -132,10 +132,13 @@ class Launch(unittest.TestCase):
 
     def test_the_control_script_runs_the_four_words_through_devhands(self):
         """pr-watch-ctl.sh is the sessions' only way in: said wrong, each word prints its feature's usage."""
+        config = os.path.join(self.tmp, "config.json")
+        with open(config, "w") as f:
+            f.write("{}")
         for word, usage in (("check-staged", checksession.USAGE), ("check-call", checksession.USAGE),
                             ("conflicts-solved", conflictsession.USAGE), ("conflicts-call", conflictsession.USAGE)):
             done = subprocess.run([os.path.join(REPO, "bin", "pr-watch-ctl.sh"), word], capture_output=True, text=True,
-                                  env=dict(os.environ, PR_WATCH_LAUNCHCTL="/usr/bin/false"))
+                                  env=dict(os.environ, PR_WATCH_LAUNCHCTL="/usr/bin/false", PR_WATCH_CONFIG=config))
             self.assertEqual((done.returncode, done.stderr.strip()), (1, usage.strip()), word)
 
     def test_the_rules_are_the_sessions_one_fixed_list_in_dont_ask_mode(self):

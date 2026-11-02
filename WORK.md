@@ -55,7 +55,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   branch at once. Commit first, then `git fetch` and `git rebase --autostash origin/main`; never `git pull --autostash`
   over uncommitted edits (2026-10-13 it carried conflict markers into two runner files).
 - Kinds, for every queue-add and groom: bug: broken, lies, or needed a person to step in. behaviour: works differently.
-  feature: new. docs: words only. polish: looks only.
+  feature: new. docs: words only, a skill's text included (an S docs item builds first). polish: looks only.
 
 ### Tests
 

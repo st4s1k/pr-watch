@@ -3670,9 +3670,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the names, Your instructions the link to pr-watch-dev. The dashboard's size baseline (`dashboard_bytes`) was
   raised for the reach choice in a text's editor; it was already over by 992 bytes before.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
-- **Each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature >
-  docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after
-  the pinned ones.** A size with no item passes its turn to the next; XL takes L's turn. Each item carries its size and
+- **Small words-only items first, then each queue is ordered by turns over size: S S S M M L, round and round; within
+  a size, bug > behaviour > feature > docs > polish, then the oldest; the move-outs last in their size; an item queued
+  over 72 hours ago goes right after the pinned ones.** Then (2026-11-03): an S item of kind docs (words only, a
+  skill's text included) goes right after the pinned and VIP ones (item small-docs-items-first). Was: it waited for
+  S's turn, last inside it. Why: the maintainer, 2026-11-03: "small change, no tests, should be quick, those kind of
+  items should be prioritized". A size with no item passes its turn to the next; XL takes L's turn. Each item carries its size and
   kind after its title and a "Queued:" line; a new item goes in by the rule, not on top (runner/groom.py). The turn of
   each list (queue, bugs, tools, testfix) is kept in state/queue-turns.json and moves on when a runner starts an item.
   The maintainer's "not important" makes it polish. Bugs follow the same turns.

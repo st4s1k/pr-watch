@@ -6073,6 +6073,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `bin/reviews/` is 7,472 lines and why a pass waits was kept in five files. Known gaps: the usage and network holds
   (prw does not read the plan's usage yet; the check loop pauses whole when GitHub is gone), the quiet time of a raise
   and of an author at work, and the My PRs queue (part 3).
+  Then (2026-11-03): a pass stopped at its time limit is the one exception to "no try": it is tried once more by itself,
+  as "A pass stopped at its time limit is tried once more by itself" says. Was: a stopped pass is no try, and starts
+  again by itself only for a new head. Why: this entry had dropped that retry in the port; the older entry stands.
 - **The review session's words are prw's: `prw review ...`, one lock, one footer (prw, 2026-10-30).** A pass runs
   `prw review start-pass <repo> <pr>` (the claim, then one lock: a change request whose body is "Reviewing · step N of 6"
   with "How this review works" as its own closed fold, from step 1), `heartbeat` (the step and detail; the check also

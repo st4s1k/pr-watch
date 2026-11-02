@@ -15,3 +15,8 @@ and 7 % of DECISIONS.md; they agreed to keep them only in those three places.
 
 **How to apply:** new text follows it, and so do my briefs to agents; old notes are not rewritten. Related:
 [[settle-reminder]], [[queuing]].
+
+A Confirmed line holds the maintainer's words for that item only; never one copied from another item. **Why:**
+2026-11-03 a queuing agent copied the 11-02 VIP yes of a sibling item into the new-session item. **How to
+apply:** with no new words for an item, use their reply to the message that announced it, or leave the line out when
+the kind needs none.

@@ -45,7 +45,7 @@ login):
 
 - Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
   `runner/ts/linuxtest.ts` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
-  runs `cargo test` of the folder's `rust/` with `--rm` and a 30 minute limit, and removes it on every way out, a stop
+  runs `cargo nextest run` and `cargo test --doc` of the folder's `rust/` with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. The screen guard refuses a session's own `docker run`.
 
 The Rust lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five

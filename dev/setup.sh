@@ -233,12 +233,18 @@ githooks() {
   fi
 }
 
+NEXTEST=0.9.150                                    # the pinned cargo-nextest, a prebuilt binary
+
 rust() {
   echo "Rust"
   local cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
   if [ -x "$cargo" ]; then say "cargo: there"
   elif curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path >/dev/null 2>&1; then say "cargo: installed by rustup, in $HOME/.cargo/bin"
   else say "cargo: rustup failed (offline?)"; need "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path"; return; fi
+  local bin; bin=$(dirname "$cargo")
+  if "$bin/cargo-nextest" --version 2>/dev/null | grep -q "$NEXTEST"; then say "nextest: $NEXTEST"
+  elif curl -LsSf "https://get.nexte.st/$NEXTEST/mac" | tar zxf - -C "$bin" 2>/dev/null; then say "nextest: $NEXTEST, in $bin"
+  else say "nextest: not installed"; need "curl -LsSf https://get.nexte.st/$NEXTEST/mac | tar zxf - -C $bin"; fi
   if "$(dirname "$cargo")/rustup" target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null 2>&1; then say "targets: aarch64-apple-darwin and x86_64-apple-darwin"
   else say "targets: not added"; need "$(dirname "$cargo")/rustup target add aarch64-apple-darwin x86_64-apple-darwin"; fi
 }

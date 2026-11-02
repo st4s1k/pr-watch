@@ -495,7 +495,7 @@ class TakenOut(unittest.TestCase):
             found = subprocess.run(["git", "-C", REPO, "grep", "-l", "-i", word, "--", ".", ":!DECISIONS.md",
                                     ":!CHANGELOG.md", ":!WORK.md", ":!dev", ":!plugins",
                                     ":!rust/features/switch/src/old_files/names.rs",
-                                    ":!rust/prw/tests/switch_old_files.rs"], capture_output=True, text=True)
+                                    ":!rust/prw/tests/testsuite/switch_old_files.rs"], capture_output=True, text=True)
             self.assertIn(found.returncode, (0, 1), found.stderr)   # 1: none found
             self.assertEqual(found.stdout.split(), [], word)
 

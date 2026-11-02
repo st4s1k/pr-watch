@@ -1,0 +1,454 @@
+//! What prw does to a PR, part 2 end to end: Auto-fix and the fix session's words. `prw` runs as a program with real
+//! git on a temp bare remote, the fake gh and the fake claude. One scenario: findings and teammates' comments on a PR
+//! with Auto-fix on start one fix session after 10 minutes (a claim holds it back), the session's words move its
+//! items and end its job, the replies it drafts are posted after the push (or by the card's Post, once), the card's
+//! presses reach your session, and a comment after the merge reaches it marked as merged.
+use crate::common;
+
+use common::ghworld::{answer, node, world_for};
+use common::gitworld::{git, kept, remote, Remote, BRANCH, TITLE};
+use common::server::Server;
+use common::{tag_env, wait, World};
+use serde_json::{json, Value};
+use testkit::Run;
+
+const T0: &str = "2026-11-02T10:00:00Z";
+const T9: &str = "2026-11-02T10:09:00Z";
+const T10: &str = "2026-11-02T10:10:00Z";
+const T20: &str = "2026-11-02T10:20:00Z";
+const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
+const FIX: &str = "fix-ORD-5-orders-167";
+
+fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
+    json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": line,
+        "comments": {"nodes": [{"author": {"login": by, "name": by.to_uppercase()}, "body": body,
+            "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
+}
+
+/// GitHub's world: PR 167 with a finding of yours and two comments of teammates, as `extra` changes it.
+fn github(w: &World, remote: &Remote, extra: Value) {
+    let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [
+        thread("PRRT_me", "me", 1, "rename it"), thread("t-1", "ann", 1, "why?"), thread("t-2", "bob", 2, "and this?")]}});
+    for (name, value) in extra.as_object().expect("extra") {
+        fields[name] = value.clone();
+    }
+    let open = if fields["merged"] == true {
+        ""
+    } else {
+        "167\n"
+    };
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open.into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+/// `prw <words>` at `now`, with the session files of the tag `fix` on.
+fn prw(w: &World, now: &str, words: &[&str]) -> Run {
+    *w.now.borrow_mut() = now.into();
+    let (args, log) = (w.log("fix-args"), w.log("fix"));
+    w.run(&tag_env(&args, &log), "", words)
+}
+
+fn one_line(run: &Run) {
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.out.lines().count(), 1, "{}", run.out);
+}
+
+fn refused(run: &Run) {
+    assert_eq!(
+        (run.code, run.err.lines().count()),
+        (1, 1),
+        "{} {}",
+        run.out,
+        run.err
+    );
+}
+
+fn items(w: &World) -> Vec<(String, String)> {
+    let list = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
+    list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["item"].as_str().unwrap().into(),
+                i["state"].as_str().unwrap().into(),
+            )
+        })
+        .collect()
+}
+
+fn state_of(w: &World, item: &str) -> String {
+    items(w)
+        .into_iter()
+        .find(|(id, _)| id == item)
+        .unwrap_or_else(|| panic!("no item {item}"))
+        .1
+}
+
+fn posts(w: &World) -> Vec<String> {
+    w.s.gh_calls()
+        .iter()
+        .map(|call| call.join(" "))
+        .filter(|call| call.contains("addPullRequestReviewThreadReply"))
+        .collect()
+}
+
+fn session_log(w: &World, tag: &str) -> String {
+    std::fs::read_to_string(w.log(tag)).unwrap_or_default()
+}
+
+fn checkout(w: &World) -> String {
+    w.s.state()
+        .join("checkouts")
+        .join("orders-167")
+        .display()
+        .to_string()
+}
+
+#[test]
+fn what_prw_does_to_a_pr_part_two() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    let check = |now| {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+
+    // findings and comments make Fixing; the fix session waits 10 minutes, and a claim holds it back
+    check(T0);
+    let at = kept(&w.s, "orders#167");
+    assert_eq!(at["state"], "fixing");
+    let job = at["job"].as_str().unwrap().to_string();
+    for id in ["f1", "f2"] {
+        let run = prw(
+            &w,
+            T0,
+            &[
+                "state",
+                "item",
+                "orders#167",
+                id,
+                "found",
+                "--by",
+                "app",
+                "--job",
+                &job,
+                "--kind",
+                "finding",
+            ],
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+    check(T9);
+    assert!(w.sessions().is_empty(), "9 minutes is not 10");
+    one_line(&prw(&w, T9, &["switch", "orders#167", "auto_fix", "off"]));
+    check(T10);
+    assert!(w.sessions().is_empty(), "Auto-fix is off for this PR");
+    one_line(&prw(&w, T9, &["switch", "orders#167", "auto_fix", "on"]));
+    one_line(&prw(&w, T9, &["claim", "orders", "167"]));
+    check(T10);
+    assert!(w.sessions().is_empty(), "a session claimed the PR");
+    one_line(&prw(&w, T10, &["unclaim", "orders", "167"]));
+    check(T10);
+    let session = w.session(FIX).expect("one fix session");
+    assert_eq!(session["pr"], "orders#167");
+    let prompt = w.launched("fix");
+    let prompt = prompt["args"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .to_string();
+    for told in ["f1", "f2", "t-1", "why?", "t-2", "and this?", &checkout(&w)] {
+        assert!(prompt.contains(told), "{told}: {prompt}");
+    }
+    check(T20);
+    assert_eq!(w.sessions().len(), 1, "one fix session, not one per check");
+
+    // its words: open lists, ack reads, reply and comment answer, change and change-done, not-mine closes
+    let open = prw(&w, T20, &["open", "orders", "167"]);
+    assert_eq!(open.code, 0, "{}", open.err);
+    for told in ["f1", "f2", "t-1", "t-2"] {
+        assert!(open.out.contains(told), "{}", open.out);
+    }
+    one_line(&prw(&w, T20, &["ack", "orders", "167", "f1"]));
+    let folder = checkout(&w);
+    let stage = |name: &str| {
+        std::fs::write(std::path::Path::new(&folder).join(name), "the fix\n").unwrap();
+        git(&w.s, std::path::Path::new(&folder), &["add", name]);
+    };
+    one_line(&prw(
+        &w,
+        T20,
+        &["reply", "orders", "167", "f1", "Is it needed?"],
+    ));
+    assert_eq!(state_of(&w, "f1"), "debating");
+    refused(&prw(
+        &w,
+        T20,
+        &[
+            "reply", "orders", "167", "f1", "Fixed.", "--folder", "/nowhere",
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "reply",
+            "orders",
+            "167",
+            "f1",
+            "Fixed: renamed.",
+            "--folder",
+            &folder,
+        ],
+    ));
+    assert_eq!(state_of(&w, "f1"), "fixed_locally");
+    one_line(&prw(
+        &w,
+        T20,
+        &["not-mine", "orders", "167", "another ticket's", "f2"],
+    ));
+    assert_eq!(state_of(&w, "f2"), "not_relevant");
+    refused(&prw(
+        &w,
+        T20,
+        &["comment", "orders", "167", "t-1", "fixed", "renamed"],
+    ));
+    refused(&prw(
+        &w,
+        T20,
+        &[
+            "comment", "orders", "167", "t-1", "sorted", "x", "--folder", &folder,
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "comment",
+            "orders",
+            "167",
+            "t-1",
+            "fixed",
+            "renamed",
+            "--reply",
+            "Fixed: renamed it.",
+            "--folder",
+            &folder,
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "comment",
+            "orders",
+            "167",
+            "t-2",
+            "not changed",
+            "outside the ticket",
+            "--reply",
+            "Not in this PR.",
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &["change", "orders", "167", "use the new name"],
+    ));
+    assert_eq!(state_of(&w, "h1"), "open");
+    refused(&prw(
+        &w,
+        T20,
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h9",
+            "x",
+            "--folder",
+            &folder,
+        ],
+    ));
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h1",
+            "renamed",
+            "--folder",
+            &folder,
+        ],
+    ));
+    assert_eq!(state_of(&w, "h1"), "fixed_locally");
+    let now = w.run(
+        &[("PR_WATCH_BACKGROUND", FIX)],
+        "",
+        &[
+            "now",
+            "orders",
+            "167",
+            "waiting for CI",
+            "--waits",
+            "CI",
+            "--on",
+            "GitHub",
+        ],
+    );
+    one_line(&now);
+    assert!(w.session(FIX).unwrap()["now"]
+        .as_str()
+        .unwrap()
+        .contains("waiting for CI"));
+    one_line(&prw(
+        &w,
+        T20,
+        &["net-failed", "orders", "167", "replies", "timeout"],
+    ));
+    one_line(&prw(&w, T20, &["post-replies", "orders", "167"]));
+    assert!(posts(&w).is_empty(), "nothing is posted before the push");
+
+    // a word outside the fix table is refused by the guard; the words of the table pass
+    let limits = json!({"kind": "fix", "folders": [folder], "jira_keys": []}).to_string();
+    let hook = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        w.s.prw_with(&[], &call.to_string(), &["guard", &limits])
+    };
+    for word in [
+        "change orders 167 x",
+        "change-done orders 167 h1 x",
+        "claim orders 167",
+        "now orders 167 x",
+    ] {
+        assert_eq!(hook(&format!("prw {word}")).code, 0, "{word}");
+    }
+    assert_eq!(hook("prw merge orders 167").code, 2);
+
+    // the card's Post posts a draft once; the push then posts the rest, and not that one twice
+    let server = Server::start(&w.s, &[("PRW_NOW", T20)]);
+    let post = server.api(
+        "POST",
+        "/api/teamcomments/post",
+        &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
+    );
+    assert_eq!(
+        (post.code, post.json()["ok"].clone()),
+        (200, json!(true)),
+        "{}",
+        post.body
+    );
+    let twice = server.api(
+        "POST",
+        "/api/teamcomments/post",
+        &json!({"repo": "orders", "pr": 167, "id": "t-2"}),
+    );
+    assert_eq!(twice.json()["ok"], false, "the draft is taken once");
+    let mark = server.api(
+        "POST",
+        "/api/teamcomments/mark",
+        &json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "later"}),
+    );
+    assert_eq!(mark.json()["ok"], true, "{}", mark.body);
+    assert_eq!(posts(&w).len(), 1);
+    stage("fix.txt");
+    let pushed = prw(&w, T20, &["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(pushed.code, 0, "{}", pushed.err);
+    assert_eq!(pushed.json()["outcome"], "pushed");
+    assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
+    let posted = posts(&w);
+    assert_eq!(posted.len(), 2, "{posted:?}");
+    assert!(
+        posted[0].contains("t-2") && posted[1].contains("t-1"),
+        "{posted:?}"
+    );
+    assert_eq!(state_of(&w, "f1"), "pushed");
+    assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+
+    // the card's presses: Send reaches your session (the ticket's, not the fix session), Auto-fix is the PR's switch
+    let plan = w.start(
+        "plan5",
+        "plan",
+        &["--repo", "orders", "--ticket", "ORD-5", "--folder", &folder],
+    );
+    assert_eq!(plan["result"], "started");
+    let sent = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "thread-send", "repo": "orders", "pr": 167}),
+    );
+    assert_eq!(sent.json()["ok"], true, "{}", sent.body);
+    assert!(
+        wait(|| session_log(&w, "plan5").contains("t-1")),
+        "{}",
+        session_log(&w, "plan5")
+    );
+    let nobody = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "thread-send", "repo": "orders", "pr": 999}),
+    );
+    assert_eq!(nobody.json()["ok"], false);
+    let off = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": false}),
+    );
+    assert_eq!(off.json()["ok"], true, "{}", off.body);
+    let card = |server: &Server| {
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        status["myPrs"][0]["autoFix"]["on"].clone()
+    };
+    assert_eq!(card(&server), false, "the card shows its switch");
+    let on = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": true}),
+    );
+    assert_eq!(on.json()["ok"], true, "{}", on.body);
+    assert_eq!(card(&server), true);
+    let unknown = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "sideways"}),
+    );
+    assert_eq!(unknown.json()["ok"], false);
+    server.stop();
+
+    // a comment after the merge, inside the ticket: its session is told, marked as merged, once
+    github(
+        &w,
+        &remote,
+        json!({"merged": true, "reviewThreads": {"nodes": [thread("t-3", "carl", 3, "too late?")]}}),
+    );
+    check(T20);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "merged");
+    assert!(
+        wait(|| session_log(&w, "plan5").contains("too late?")),
+        "{}",
+        session_log(&w, "plan5")
+    );
+    let told = session_log(&w, "plan5");
+    let line = told
+        .lines()
+        .find(|line| line.contains("too late?"))
+        .unwrap();
+    assert!(
+        line.contains("merged") && line.contains("orders#167"),
+        "{line}"
+    );
+    check(T20);
+    assert_eq!(session_log(&w, "plan5").matches("too late?").count(), 1);
+}

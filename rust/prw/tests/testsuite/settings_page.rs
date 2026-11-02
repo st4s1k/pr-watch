@@ -1,0 +1,392 @@
+//! Settings' fields as htmx (part 4 of the first run, Settings and install), end to end: `prw` runs as a program in the
+//! sandbox with the fake gh. Each field shows what is saved, is checked as you type, and Save shows only after a
+//! change; a refused save opens its fold and writes nothing; Search keeps the matching fields; Jira waits behind one
+//! line; Undo puts the last save back; the look is kept in the page's memory, not in config.json.
+use crate::common;
+
+use std::fs;
+
+use common::server::{Reply, Server};
+use common::PRW;
+use serde_json::{json, Value};
+use testkit::Sandbox;
+
+const FORM: (&str, &str) = ("Content-Type", "application/x-www-form-urlencoded");
+const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "check_interval": 90}"#;
+
+fn world(s: &Sandbox) {
+    s.world(
+        &json!({"answers": [
+            {"args": ["api", "user"], "stdout": "me\n"},
+            {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+            {"args": ["api", "repos/acme/billing"], "stdout": "{\"n\": \"acme/billing\"}"},
+        ]})
+        .to_string(),
+    );
+}
+
+fn started() -> (Sandbox, Server) {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    (s, server)
+}
+
+fn page(server: &Server, path: &str) -> Reply {
+    server.get(&format!(
+        "{path}{}t={}",
+        common::server::join(path),
+        server.token
+    ))
+}
+
+fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| match b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'_' | b'-' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// A post as htmx sends a form: from the page's own origin, with the fields as pairs.
+fn post(server: &Server, path: &str, fields: &[(&str, &str)]) -> Reply {
+    let origin = format!("http://127.0.0.1:{}", server.port);
+    let path = format!("{path}?t={}", server.token);
+    let body: Vec<String> = fields
+        .iter()
+        .map(|(k, v)| format!("{}={}", encode(k), encode(v)))
+        .collect();
+    let headers = [("Origin", origin.as_str()), ("HX-Request", "true"), FORM];
+    server.ask("POST", &path, &headers, &body.join("&"))
+}
+
+fn config(s: &Sandbox) -> Value {
+    serde_json::from_str(&fs::read_to_string(s.state().join("config.json")).unwrap()).unwrap()
+}
+
+fn is_open(html: &str) -> bool {
+    html.split_once("<details class=\"advanced\"")
+        .is_some_and(|(_, fold)| fold.split('>').next().unwrap().contains(" open"))
+}
+
+/// The names a page shows as fields.
+fn fields(html: &str) -> Vec<String> {
+    html.split("<div class=\"field")
+        .skip(1)
+        .filter_map(|field| field.split("data-name=\"").nth(1))
+        .map(|name| name.split('"').next().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_change() {
+    let (_s, server) = started();
+    let reply = page(&server, "/settings/checking");
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    // What is saved is chosen, a value outside the list stays in it; help sits behind a "?".
+    assert!(
+        reply
+            .body
+            .contains(r#"<option value="90" selected>90</option>"#),
+        "{}",
+        reply.body
+    );
+    assert!(reply
+        .body
+        .contains(r#"<summary title="What this does">?</summary>"#));
+    assert!(reply.body.contains(r#"name="notifications.on""#));
+    assert!(
+        !reply.body.contains("id=\"save-checking\""),
+        "no Save before a change"
+    );
+    assert!(!reply.body.contains("localStorage"));
+
+    let same = post(
+        &server,
+        "/settings/checking/check",
+        &[
+            ("check_interval", "90"),
+            ("notifications.on", "0"),
+            ("notifications.on", "1"),
+        ],
+    );
+    assert_eq!(same.code, 200, "{}", same.body);
+    assert!(same.body.contains("hx-swap-oob"), "{}", same.body);
+    assert!(!same.body.contains("id=\"save-checking\""), "{}", same.body);
+
+    let changed = post(
+        &server,
+        "/settings/checking/check",
+        &[("check_interval", "300")],
+    );
+    assert!(
+        changed.body.contains("id=\"save-checking\""),
+        "{}",
+        changed.body
+    );
+    assert!(
+        changed
+            .body
+            .contains("hx-post=\"/settings/checking/save?t="),
+        "{}",
+        changed.body
+    );
+
+    let wrong = post(
+        &server,
+        "/settings/checking/check",
+        &[("check_interval", "10")],
+    );
+    assert!(
+        wrong.body.contains(
+            r#"id="e-check_interval" hx-swap-oob="true">at least 30 seconds, or Manual</div>"#
+        ),
+        "{}",
+        wrong.body
+    );
+    server.stop();
+}
+
+#[test]
+fn save_writes_config_json_and_undo_puts_the_last_save_back() {
+    let (s, server) = started();
+    let saved = post(
+        &server,
+        "/settings/checking/save",
+        &[
+            ("check_interval", "300"),
+            ("notifications.on", "0"),
+            ("working_hours.on", "0"),
+            ("working_hours.from", "08:00"),
+            ("working_hours.to", "19:00"),
+        ],
+    );
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    assert!(saved.body.contains("Saved."), "{}", saved.body);
+    let after = config(&s);
+    assert_eq!(after["check_interval"], json!(300));
+    assert_eq!(after["notifications"]["on"], json!(false));
+    assert!(s.state().join("config.json.bak").exists());
+    assert!(
+        !saved.body.contains("id=\"save-checking\""),
+        "saved: nothing left to save"
+    );
+    assert!(
+        saved.body.contains("id=\"undo-checking\""),
+        "{}",
+        saved.body
+    );
+
+    let undone = post(&server, "/settings/checking/undo", &[]);
+    assert_eq!(undone.code, 200, "{}", undone.body);
+    assert!(undone.body.contains("Undone"), "{}", undone.body);
+    assert_eq!(config(&s)["check_interval"], json!(90));
+    // A save that changes nothing says so and writes nothing.
+    let before = fs::read_to_string(s.state().join("config.json")).unwrap();
+    let nothing = post(
+        &server,
+        "/settings/checking/save",
+        &[("check_interval", "90")],
+    );
+    assert!(
+        nothing.body.contains("Nothing changed."),
+        "{}",
+        nothing.body
+    );
+    assert_eq!(
+        fs::read_to_string(s.state().join("config.json")).unwrap(),
+        before
+    );
+    server.stop();
+}
+
+#[test]
+fn a_refused_save_from_under_advanced_opens_the_fold_and_writes_nothing() {
+    let (s, server) = started();
+    let before = fs::read_to_string(s.state().join("config.json")).unwrap();
+    let refused = post(
+        &server,
+        "/settings/reviews/save",
+        &[("auto_review.quiet_minutes", "abc")],
+    );
+    assert_eq!(refused.code, 200, "{}", refused.body);
+    assert!(is_open(&refused.body), "{}", refused.body);
+    assert!(
+        refused
+            .body
+            .contains("a whole number of minutes, 0 or more"),
+        "{}",
+        refused.body
+    );
+    assert!(
+        refused.body.contains(r#"value="abc""#),
+        "what was typed stays"
+    );
+    assert_eq!(
+        fs::read_to_string(s.state().join("config.json")).unwrap(),
+        before
+    );
+    server.stop();
+}
+
+#[test]
+fn search_keeps_the_matching_fields_and_opens_the_fold_they_sit_in() {
+    let (_s, server) = started();
+    let found = page(&server, "/settings/reviews?find=Goes+first");
+    assert_eq!(
+        fields(&found.body),
+        ["Goes first after waiting"],
+        "{}",
+        found.body
+    );
+    assert!(is_open(&found.body), "a match under Advanced opens it");
+    assert!(
+        found.body.contains("find=Goes%20first"),
+        "the links keep the search"
+    );
+    assert!(found.body.contains(r#"<span class="hits">1</span>"#));
+
+    let shown = page(&server, "/settings/general?find=theme");
+    assert_eq!(fields(&shown.body), ["Theme"]);
+    assert!(!is_open(&shown.body));
+    let none = page(&server, "/settings/general?find=zzzz");
+    assert!(
+        none.body.contains("No setting here matches"),
+        "{}",
+        none.body
+    );
+    assert!(fields(&none.body).is_empty());
+    server.stop();
+}
+
+#[test]
+fn jira_waits_behind_one_line_until_it_is_connected() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example"}"#);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    for (section, line, gone) in [
+        ("automation", "Your tickets", "Plan by itself"),
+        ("tickets", "Jira moves", "tickets.jira_moves.start.status"),
+    ] {
+        let body = page(&server, &format!("/settings/{section}")).body;
+        assert!(
+            body.contains(&format!(
+                r#"class="field jira-line" id="{}""#,
+                line.to_lowercase().replace(' ', "-")
+            )),
+            "{section}: {body}"
+        );
+        assert!(body.contains("href=\"/settings/jira?t="), "{section}");
+        assert!(!body.contains(gone), "{section}");
+    }
+    server.stop();
+
+    s.jira_login();
+    let server = Server::start(&s, &[]);
+    let automation = page(&server, "/settings/automation").body;
+    assert!(
+        fields(&automation).contains(&"Plan by itself".to_string()),
+        "{automation}"
+    );
+    assert!(fields(&automation).contains(&"Finish in Jira".to_string()));
+    assert!(!automation.contains("field jira-line"));
+    let tickets = page(&server, "/settings/tickets").body;
+    assert!(
+        tickets.contains(r#"name="tickets.jira_moves.start.status""#),
+        "{tickets}"
+    );
+    server.stop();
+}
+
+#[test]
+fn the_repos_and_groups_lists_keep_what_a_line_does_not_say() {
+    let (s, server) = started();
+    let saved = post(
+        &server,
+        "/settings/repos/save",
+        &[
+            ("repos", "acme/orders\nacme/billing"),
+            ("groups", "team: @alice, bob"),
+        ],
+    );
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    assert!(saved.body.contains("Saved."), "{}", saved.body);
+    let after = config(&s);
+    assert_eq!(
+        after["repos"][0]["auto_review"],
+        json!(false),
+        "the repo's other keys stay"
+    );
+    assert_eq!(after["repos"][1]["repo"], json!("acme/billing"));
+    assert_eq!(after["groups"], json!({"team": ["alice", "bob"]}));
+    let again = page(&server, "/settings/repos").body;
+    assert!(again.contains("team: alice, bob"), "{again}");
+    server.stop();
+}
+
+#[test]
+fn a_config_that_does_not_read_shows_only_the_problem_and_undo() {
+    let (s, server) = started();
+    fs::write(s.state().join("config.json"), "{ not json").unwrap();
+    let body = page(&server, "/settings/checking").body;
+    assert!(body.contains("config.json does not parse"), "{body}");
+    assert!(body.contains("id=\"undo-checking\""));
+    assert!(!body.contains("id=\"form-checking\""), "no form to edit");
+    assert!(fields(&body).is_empty());
+    server.stop();
+}
+
+#[test]
+fn the_look_is_kept_in_the_pages_memory_and_not_in_config_json() {
+    let (s, server) = started();
+    let before = fs::read_to_string(s.state().join("config.json")).unwrap();
+    let saved = post(
+        &server,
+        "/settings/general/save",
+        &[
+            ("ui.theme", "cosmic"),
+            ("ui.motion", "0"),
+            ("ui.motion", "1"),
+        ],
+    );
+    assert!(saved.body.contains("Saved."), "{}", saved.body);
+    assert_eq!(
+        fs::read_to_string(s.state().join("config.json")).unwrap(),
+        before
+    );
+    let body = page(&server, "/settings/general").body;
+    assert!(body.contains(r#"data-theme="cosmic""#), "{body}");
+    assert!(body.contains(r#"<option value="cosmic" selected>"#));
+    assert!(
+        body.contains(r#"name="ui.motion" value="1" aria-label="Reduce animations" checked"#),
+        "{body}"
+    );
+    server.stop();
+}
+
+#[test]
+fn check_github_access_names_what_gh_cannot_read() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/gone", "name": "gone"}]}"#);
+    world(&s);
+    let server = Server::start(&s, &[]);
+    assert!(page(&server, "/settings/github")
+        .body
+        .contains("Check GitHub access"));
+    let reply = post(&server, "/settings/github/access", &[]);
+    assert_eq!(reply.code, 200, "{}", reply.body);
+    assert!(reply.body.contains("repos.1"), "{}", reply.body);
+    server.stop();
+
+    s.config(CONFIG);
+    let server = Server::start(&s, &[]);
+    assert!(post(&server, "/settings/github/access", &[])
+        .body
+        .contains("GitHub access is fine"));
+    server.stop();
+}

@@ -352,6 +352,76 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     server.stop();
 }
 
+/// `prw quit` when the test ends: the serve an update started is nobody's child, so it would outlive the test.
+struct QuitAtEnd<'a>(&'a Setup);
+
+impl Drop for QuitAtEnd<'_> {
+    fn drop(&mut self) {
+        self.0.prw(&["quit"]);
+    }
+}
+
+/// A server on the sandbox with the newer release found, ready for the page's Update.
+fn serve_with_update(up: &Setup, wrong: bool) -> Server {
+    let s = &up.w.s;
+    gh_world(s, &put_archive(&s.root().join("assets"), wrong));
+    let server = Server::start(s, &up.env());
+    assert_eq!(
+        server.api("POST", "/api/update/check", &json!({})).code,
+        200
+    );
+    server
+}
+
+#[test]
+fn after_the_app_swapped_prw_serve_starts_again_from_the_new_app_on_the_same_port_and_token() {
+    let up = Setup::new(CONFIG);
+    let _quit = QuitAtEnd(&up);
+    let mut server = serve_with_update(&up, false);
+    let before = server.page("/api/status").json()["update"]["version"].clone();
+    assert_eq!(before, "v1.0.0");
+
+    let done = server.api("POST", "/api/update", &json!({"jobs": "finish"}));
+    assert_eq!(done.code, 200, "{}", done.body);
+    assert_eq!(done.json()["restarting"], true, "{}", done.body);
+    assert_eq!(up.marker(), "new");
+
+    // The old process ends; another answers on the same port with the same token, on the new version.
+    assert!(
+        common::wait(|| server.child.try_wait().ok().flatten().is_some()),
+        "the old prw serve ended"
+    );
+    assert!(
+        common::wait(|| {
+            let listens = std::net::TcpStream::connect(("127.0.0.1", server.port)).is_ok();
+            if !listens {
+                return false;
+            }
+            let page = server.page("/api/status");
+            page.code == 200 && page.json()["update"]["version"] == "v1.1.0"
+        }),
+        "a prw serve answers again at the same address: {}",
+        up.actions()
+    );
+}
+
+#[test]
+fn nothing_restarts_when_the_swap_is_refused() {
+    let up = Setup::new(CONFIG);
+    let _quit = QuitAtEnd(&up);
+    let mut server = serve_with_update(&up, true);
+
+    let refused = server.api("POST", "/api/update", &json!({"jobs": "finish"}));
+    assert_eq!(refused.code, 409, "{}", refused.body);
+    assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
+    assert_eq!(up.marker(), "old");
+
+    // Past the second a restart would wait: the same process still serves.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    assert!(server.child.try_wait().unwrap().is_none(), "it still runs");
+    assert_eq!(server.page("/api/status").code, 200);
+}
+
 #[test]
 fn the_download_from_another_github_host_has_no_hostname_flag() {
     let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);

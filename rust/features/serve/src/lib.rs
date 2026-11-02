@@ -20,6 +20,7 @@ mod phone;
 mod quit;
 mod rebasepress;
 mod reports;
+mod restart;
 mod reviewpress;
 mod routes;
 mod runs;
@@ -56,7 +57,7 @@ pub fn run(
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Reply {
     let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
-    let _lock = match once::take(state_dir)? {
+    let _lock = match once::take(state_dir, args.has("--restarted"))? {
         Ok(lock) => lock,
         Err(said) => return Ok(said.into()),
     };

@@ -153,16 +153,18 @@ pub fn auto(state_dir: &Path) -> Value {
 
 /// The turn of the loop `prw serve` keeps: the full look when it is due, then the automatic update between checks.
 /// `PRW_UPDATE_TICK=off` takes no turn (the tests' sandbox: a look must not reach the network on its own).
-pub fn tick(state_dir: &Path) {
+/// True when the turn swapped the app: the code on disk is no longer the code that runs.
+pub fn tick(state_dir: &Path) -> bool {
     if prw_loop::is_off(state_dir) || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
-        return;
+        return false;
     }
     let (cfg, kept, now) = (look::cfg(state_dir), saved::read(state_dir), clock::now());
     let checked = kept["checkedAt"].as_str().and_then(clock::parse);
     if time::due(cfg.interval, checked, !kept["error"].is_null(), now) {
         look::check(state_dir, false);
     }
-    if cfg.auto && !prw_loop::check_running(state_dir, now) {
-        auto(state_dir);
-    }
+    cfg.auto
+        && !prw_loop::check_running(state_dir, now)
+        && auto(state_dir)["action"] == "updated"
+        && crate::swapped_app()
 }

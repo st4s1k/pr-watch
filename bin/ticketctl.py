@@ -3,7 +3,9 @@
 (bin/tickets/work.py) for its row and card on My tickets:
 
     pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr|done   the step it starts
-    pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
+    pr-watch-ctl.sh ask <KEY> "<question>" [--recommended "<answer>" [--why "<line>"]] ["<question>" ...]
+                                                                  the round's questions for you, each with the answer it
+                                                                  recommends; it then waits for your answer
     pr-watch-ctl.sh unask <KEY> "<why>"                           it takes its open question back, answered elsewhere
     pr-watch-ctl.sh repo <KEY> <repo>                             your user named another watched repo: PR Watch ends
                                                                   this session and starts one there (tickets/repomove.py)
@@ -57,7 +59,7 @@ def shown(state_dir, command, key, words, show):
     """The ticket's chat shows what the session said (`show`: ticketchatmirror.show's shape; it never raises): its ask, its
     question taken back, its plan, the build's start and its draft PR."""
     if command == "ask":
-        show(state_dir, key, "ask", words)
+        show(state_dir, key, "ask", words if isinstance(words, str) else tickets.round_of(words)[0])
     elif command == QUESTION:
         show(state_dir, key, "ask", words["title"], label=f"Question for the {words['role']}")
     elif command == "unask":
@@ -70,11 +72,30 @@ def shown(state_dir, command, key, words, show):
         show(state_dir, key, "pr-ready", "It opens its PR.")
 
 
+def round_of(words):
+    """The questions of `ask`'s words: a list of {"question", "recommended", "why"}. A text starts a question,
+    --recommended and --why take the next word for the question before. None for words that fit no round."""
+    asked, at = [], 0
+    while at < len(words):
+        if words[at] in ("--recommended", "--why"):
+            if not asked or at + 1 == len(words):
+                return None
+            asked[-1][words[at][2:]] = words[at + 1]
+            at += 2
+        else:
+            asked.append({"question": words[at]})
+            at += 1
+    return asked or None
+
+
 def run(state_dir, args, at, acts=None, show=ticketchatmirror.show):
     """(exit code, what to print) for step, ask, unask or repo and their two arguments. acts: what starts the moved session
     (bin/ticketstart.py's ACTS by default); show: puts what it said in the ticket's chat too."""
     if args[:1] == [QUESTION]:
         return question(state_dir, args[1:], at, show)
+    if args[:1] == ["ask"] and len(args) > 3:           # a round: several questions or a recommended answer
+        rounds = round_of(args[2:])
+        args = ["ask", args[1], rounds] if rounds else []
     if args[:1] == ["decided"]:                          # its key, the question's id and what it read
         args = ["decided", args[1], args[2:]] if len(args) == 4 else []
     if len(args) != 3 or args[0] not in (*SAID, REPO):

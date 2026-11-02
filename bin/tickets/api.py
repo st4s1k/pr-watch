@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime
-from typing import Callable
+from typing import Callable, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
@@ -31,6 +31,7 @@ from tickets import (answer as answers, architectask, autobuild, automode, autop
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 TABLES = (states.SESSION, states.STEP, prstates.PR, flowtables.QUESTION, flowtables.JIRA)   # its state tables
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
+round_of = ticketwork.round_of                           # a round of questions as one line, and each kept
 PUSH = ticketwork.PUSH                                 # the step before the push: before_push() first
 PLAN = plan.FILE                                       # its session's plan in the ticket's folder: a start then goes on
 kept_read, read_path = read.kept, read.path          # the kept read of Jira, and its file in the state folder
@@ -351,10 +352,11 @@ def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     return shadow.after(states.BY_SESSION, state_dir, key, ticketwork.step, state_dir, key, name, at)
 
 
-def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
-    """That session asks you `question` and waits; ValueError for a key that is none or a question that is no line,
+def ask(state_dir: str, key: str, question: Union[str, list], at: datetime) -> dict:
+    """That session asks you `question` (or a round: a list of {"question", "recommended", "why"}) and waits;
+    ValueError for a key that is none or a question that is no line,
     Claimed for a ticket you claimed, states.Refused when the ticket is in no state it may ask in (door.py)."""
-    ticketwork.asked(question)
+    ticketwork.round_of(question) if isinstance(question, list) else ticketwork.asked(question)
     ticketwork.hold(state_dir, key)
     door.said(state_dir, key, "ask")
     return ticketwork.ask(state_dir, key, question, at)

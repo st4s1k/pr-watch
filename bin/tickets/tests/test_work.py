@@ -66,6 +66,16 @@ class Folder(unittest.TestCase):
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("pr", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "the question stays open")
 
+    def test_a_round_is_kept_with_each_recommended_answer_and_unask_takes_it_all_back(self):
+        work.step(self.state, "ABC-7", "build", T0)
+        api.ask(self.state, "ABC-7", [{"question": "Which repo?", "recommended": "Use api.", "why": "Named."},
+                                      {"question": "Voided only?", "recommended": "Yes."}], T0)
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual(kept["question"], "1. Which repo? 2. Voided only?")
+        self.assertEqual(kept["questions"][0], {"question": "Which repo?", "recommended": "Use api.", "why": "Named."})
+        api.unask(self.state, "ABC-7", "answered", T0)
+        self.assertNotIn("questions", api.work(self.state, "ABC-7"))
+
     def test_unask_takes_the_question_back_and_logs_its_why(self):
         work.step(self.state, "ABC-7", "build", T0)   # the file, as a session of before step 2 left it
         api.ask(self.state, "ABC-7", "Post the comment on ABC-9?", T0)

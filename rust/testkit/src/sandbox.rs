@@ -48,8 +48,7 @@ impl Sandbox {
             fs::create_dir_all(folder).expect("a sandbox folder");
         }
         fs::write(sandbox.state().join("config.json"), "{}\n").expect("config.json");
-        let fake = sandbox.fake("fake-gh");
-        fs::copy(&fake, sandbox.bin().join(exe("gh"))).expect("the fake gh in bin");
+        put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
         sandbox.world(r#"{"answers": []}"#);
         sandbox
     }
@@ -120,7 +119,7 @@ impl Sandbox {
     /// The fake `fake` (a testkit program) as `name` on the sandbox's PATH: `claude` is the fake tty, `docker` the
     /// fake docker.
     pub fn install(&self, fake: &str, name: &str) {
-        fs::copy(self.fake(fake), self.bin().join(exe(name))).expect("a fake in bin");
+        put(&self.fake(fake), &self.bin().join(exe(name)));
     }
 
     /// The sandbox's folder: its HOME, state, bin and the files of the fakes are inside.
@@ -259,6 +258,16 @@ impl Drop for Sandbox {
 
 fn exe(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
+}
+
+/// A fake program in a sandbox: a hard link to the built one, a copy where it cannot link. The system checks a new
+/// file at its first run (macOS: up to 40 s on a loaded Mac, past the 30 s the program under test gives a call); a
+/// link is a file it has checked already.
+fn put(fake: &Path, to: &Path) {
+    let _ = fs::remove_file(to);
+    if fs::hard_link(fake, to).is_err() {
+        fs::copy(fake, to).expect("a fake in bin");
+    }
 }
 
 /// A bare git repo in `folder`, as a temp remote: its path is the remote's url.

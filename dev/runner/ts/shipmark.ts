@@ -13,6 +13,7 @@ export type MarkWorld = {
   flight?(): Flight | null
   setFlight?(record: Flight | null): void
   itemText?(title: string): string | null   // the item's file in the queue now; null when it is gone or parked
+  parkedSlug?(title: string): string | null // the slug of the parked item whose whole title is <title>; null: not parked
 }
 
 // Each title marked done; a failed one is said and kept in the record, so the next ship tries it again

@@ -92,9 +92,20 @@ export async function ship(w: ShipWorld, sha: string, given = ''): Promise<Shipp
   settleLeft(w)                                     // an item an earlier ship put on main but did not mark
   const title = titleFor(w, sha, given)             // a restart has none: the recorded one
   noteShip(w, sha, title)
-  const how = await shipChecked(w, sha, title, itemSeen(w, title))
+  const seen = itemSeen(w, title)
+  const how = seen === null && parkedDuringBuild(w, sha, title) ? 'parked' : await shipChecked(w, sha, title, seen)
   if (how === 'parked') w.setFlight?.(null)
   return how
+}
+
+// Its item was parked while it was being built (itemChanged sees only a park during the ship; 2026-11-02 the docs sweep,
+// parked mid-build, would have shipped): no check, no push, its build kept at refs/parked/<slug> for the unpark
+function parkedDuringBuild(w: ShipWorld, sha: string, title: string) {
+  const slug = title ? w.parkedSlug?.(title) : null
+  if (!slug) return false
+  w.markParked(slug, sha)
+  w.say(`  ${short(sha)} not pushed: its item was parked during the build; its build is refs/parked/${slug}`)
+  return true
 }
 
 async function shipChecked(w: ShipWorld, sha: string, title: string, seen: string | null): Promise<Shipped> {

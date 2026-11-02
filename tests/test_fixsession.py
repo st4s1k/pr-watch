@@ -199,7 +199,7 @@ class FixSession(devstart_tests.Setup):
         self.hand(T0 + timedelta(minutes=7))
         self.started.clear()
         said = self.due(T0 + timedelta(minutes=8))
-        self.assertEqual(said, ["api #199: Auto-fix starts ABC-121's session (ABC-121 · Fixing #199 ended)"])
+        self.assertEqual(said, ["api #199: Auto-fix starts ABC-121's session (started again · 1 open item)"])
         self.assertEqual(self.started, [("api", 199)])
         hands = FakeHands(alive=self.alive)
         self.assertEqual(devstart.run(self.config, "api", 199, T0 + timedelta(minutes=8), hands),

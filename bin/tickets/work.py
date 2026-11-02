@@ -28,7 +28,7 @@ PUSH = "pr"                                            # the step before the pus
 Change = Union[dict, Callable[[dict], dict]]            # a record's change, or what gives it from the record kept
 LONGEST = 500                                          # characters of a question: one question, not a report
 # your answer to its question (answered()): none once the session takes a next step or asks again
-ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None, "unsent": None}
+ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None, "unsent": None, "round": None}
 
 
 def folder(state_dir: str, key: str) -> str:
@@ -84,8 +84,8 @@ def ask(state_dir: str, key: str, question: Union[str, list], at: datetime) -> d
     one round of questions (round_of()): "question" holds them as one line, "questions" each with its recommended
     answer. Claimed when you claimed the ticket."""
     text, parts = round_of(question) if isinstance(question, list) else (asked(question), None)
-    return _change(state_dir, key, {"question": text, "questions": parts, "askedAt": at.strftime(clock.STAMP),
-                                    **ANSWERED})
+    return _change(state_dir, key, {"question": text, "questions": parts, "marks": None,
+                                    "askedAt": at.strftime(clock.STAMP), **ANSWERED})
 
 
 def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
@@ -96,7 +96,7 @@ def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
     if not why or len(why) > LONGEST:
         raise ValueError(f"why is one line of 1 to {LONGEST} characters")
     hold(state_dir, key)
-    kept = _write(state_dir, key, {"question": None, "questions": None, "askedAt": None},
+    kept = _write(state_dir, key, {"question": None, "questions": None, "marks": None, "askedAt": None},
                   when=lambda kept: bool(kept.get("question")))
     if kept is None:
         raise ValueError(f"{key} has no open question to take back")
@@ -104,14 +104,22 @@ def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
     return kept
 
 
-def answered(state_dir: str, key: str, question: str, text: str, at: datetime, held: str = "") -> bool:
+def answered(state_dir: str, key: str, question: str, text: str, at: datetime, held: str = "",
+             round: list | None = None) -> bool:
     """You answered `question` on the ticket's card, `text` told to its session (held: Claude Code's notice while it
-    holds the message for your approval): kept in the question's place. False, nothing kept, when the session moved
-    on meanwhile (another question, or it took it back)."""
-    return _write(state_dir, key, {"question": None, "questions": None, "askedAt": None, "asked": question, "answer": text,
-                                   "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None,
-                                   "unsent": None},
+    holds the message for your approval; round: [{"question", "answer", "accepted"}] of an answered round of
+    questions): kept in the question's place. False, nothing kept, when the session moved on meanwhile (another
+    question, or it took it back)."""
+    return _write(state_dir, key, {"question": None, "questions": None, "marks": None, "askedAt": None,
+                                   "asked": question, "answer": text, "answeredAt": at.strftime(clock.STAMP),
+                                   "answerHeld": held or None, "unsent": None, "round": round},
                   when=lambda kept: kept.get("question") == question) is not None
+
+
+def keep_marks(state_dir: str, key: str, question: str, marks: list) -> bool:
+    """The answers set so far on the round `question` asks (answerround.py): one entry per question, None or
+    {"text", "accepted"}. False, nothing kept, when it asks another question meanwhile."""
+    return _write(state_dir, key, {"marks": marks}, when=lambda kept: kept.get("question") == question) is not None
 
 
 def unsent(state_dir: str, key: str, question: str, text: str) -> bool:
@@ -136,7 +144,7 @@ def mark(state_dir: str, key: str, **marks) -> dict:
 def moved(state_dir: str, key: str) -> None:
     """Its session moves to another repo: plan.md goes (it was for the old repo), and so do its step, question, answer
     and stop. Its notes and your instructions stay."""
-    _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "questions", "askedAt", "stopped", "stoppedAt",
+    _write(state_dir, key, {name: None for name in ("step", "stepAt", "question", "questions", "marks", "askedAt", "stopped", "stoppedAt",
                                                     "prSeen", "reviewersAsked", *ANSWERED)})
     try:
         os.remove(os.path.join(folder(state_dir, key), plan.FILE))
@@ -145,9 +153,9 @@ def moved(state_dir: str, key: str) -> None:
 
 
 def record(state_dir: str, key: str) -> dict:
-    """{"step", "stepAt", "question", "askedAt", your answer (ANSWERED), "stopped", "stoppedAt", "prSeen",
-    "reviewersAsked"} as kept ({} before
-    the first), and "plan": plan.read() of plan.md."""
+    """{"step", "stepAt", "question", "questions" (a round: each with its recommended answer), "marks" (the answers
+    set so far on it), "askedAt", your answer (ANSWERED, "round": the answers of a round), "stopped", "stoppedAt",
+    "prSeen", "reviewersAsked"} as kept ({} before the first), and "plan": plan.read() of plan.md."""
     where = folder(state_dir, key)
     try:
         with open(os.path.join(where, plan.FILE), encoding="utf-8") as source:

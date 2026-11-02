@@ -80,6 +80,7 @@ const myTickets = (() => {
     else sent[key] = {text, asked, why: got.message};
     drawAgain();
   };
+  const markRound = onAct => (q, marks) => press(q.key, "mark", onAct, {marks})();   // Accept, Write your own, Accept all: the answer {ok}
   const sentFor = q => {                                // your answer to a card's question, if it still asks it
     const yours = sent[q.key];
     return yours && yours.asked === q.text ? yours : null;
@@ -127,7 +128,7 @@ const myTickets = (() => {
     return [rowLine(r, t, opens, open, event => { if (!foldPiece.inside(event)) act(); }, foldPiece.keyed(act)), open && html`<${ticketCard.TicketCard}
       key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       readComments=${t.readComments}
-      onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
+      onAnswer=${sendAnswer(t.onAct)} onMark=${markRound(t.onAct)} why=${q => (refused[q.key] || {}).until > Date.now() ? refused[q.key].why : ""} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
       onMove=${(s, yes) => press(s.key, "jiramove", t.onAct, {point: s.jira.ask.point, yes})()}
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
       ...(t.needs[r.key] || []).map(t.need)];

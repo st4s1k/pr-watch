@@ -31,12 +31,16 @@ const ticketCard = (() => {
   // refused, the server's q.unsent after a reload); a new question gets a new box. Each draft the question names
   // (q.drafts) folds under it with its text and Copy (ui/draftfold/)
   const said = text => html`<p class="tq tdim tsaid">${text}</p>`;
-  const question = (q, keyed, sent, busy, onAnswer) => html`<div class="tqone" data-q=${q.key}>${keyed &&
-    html`<div class="tdim">${q.key}</div>`}<p class="tq">${q.text}</p>${(q.drafts || []).map(d =>
+  // a round of questions (q.round: ui/answerround/): each with its recommended answer, Accept and Write your own
+  const round = (q, busy, why, onMark) => html`<${answerRound.AnswerRound} q=${q} busy=${busy} why=${why(q)}
+    onMark=${marks => onMark(q, marks)}/>`;
+  const single = (q, sent, busy, onAnswer) => html`<p class="tq">${q.text}</p>${(q.drafts || []).map(d =>
     html`<${draftFold.DraftFold} key=${d.key + "/" + d.name} k=${d.key} name=${d.name}/>`)}${q.answer ? said(q.answer)
     : sent && !sent.why ? said(`Your answer: ${sent.text} · sending…`)
     : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : q.unsent || ""} why=${sent ? sent.why : ""}
-      busy=${busy} onSend=${text => onAnswer(q, text)}/>`}</div>`;
+      busy=${busy} onSend=${text => onAnswer(q, text)}/>`}`;
+  const question = (q, keyed, sent, busy, onAnswer, onMark, why) => html`<div class="tqone" data-q=${q.key}>${keyed &&
+    html`<div class="tdim">${q.key}</div>`}${q.round ? round(q, busy, why, onMark) : single(q, sent, busy, onAnswer)}</div>`;
   // In its window: the dialog's question ("1 of 2" of several), each choice a button; one of several choices is
   // answered in the window
   const dialog = (d, busy, onChoose) => html`<div><p class="tq">${d.text}${d.of > 1 && html` <span class="tdim">· ${
@@ -54,7 +58,8 @@ const ticketCard = (() => {
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
   // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onTerm(button): Open terminal; sent(q): your answer {text, why} to
-  // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice;
+  // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onMark(q, marks): a press on a round of
+  // questions (marks: answerround.js's), why(q): its refusal; onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
   // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
   const slot = (c, r, busy, onAct, onPress) => c && c.stop ? html`<button class="small danger" disabled=${busy}
@@ -64,7 +69,7 @@ const ticketCard = (() => {
   // what the card draws below: its Subtasks, the later line, or the session's parts while it is not on My PRs
   const holds = r => !!((r.subtasks && r.subtasks.length) || r.later || (r.card && !r.onPrs));
 
-  function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
+  function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onMark, why, onChoose, stamp, readComments}) {
     const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
     const shown = !r.onPrs, stop = shown && slot(c, r, busy, onAct, onPress);   // none of the end buttons when a session runs
     const primary = shown && r.button && r.button.primary, term = shown && local && c && c.term;
@@ -73,7 +78,7 @@ const ticketCard = (() => {
       ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
       ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
-      ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}
+      ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer, onMark, why))}</div>`)}
       ${full && c.steps && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
       ${full && c.repo && named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
         c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}${(c.parts || []).map(p =>
@@ -92,8 +97,8 @@ const ticketCard = (() => {
   }
 
   const draw = (el, {c, r, busy = false, local = true, onAct = () => {}, onPress = () => {}, onMove = () => {},
-    onTerm = () => {}, sent = null, onAnswer = () => {}, onChoose = () => {}, stamp, readComments}) => render(html`<${TicketCard}
-      c=${c} r=${r} busy=${busy} local=${local} onAct=${onAct} onPress=${onPress} onMove=${onMove} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onChoose=${onChoose}
+    onTerm = () => {}, sent = null, onAnswer = () => {}, onMark = () => {}, why = () => "", onChoose = () => {}, stamp, readComments}) => render(html`<${TicketCard}
+      c=${c} r=${r} busy=${busy} local=${local} onAct=${onAct} onPress=${onPress} onMove=${onMove} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onMark=${onMark} why=${why} onChoose=${onChoose}
       stamp=${stamp} readComments=${readComments}/>`, el);
 
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
@@ -107,6 +112,10 @@ const ticketCard = (() => {
   const samples = {
     asks: card({tone: "you", questions: [{key: "API-191", text: "Which market states count as void: only Voided, or Cancelled too? The ticket "
         + "says \"void\", the parent API-100 lists both.", answer: null}], steps: steps(1, "you"), criteria: criteria("", "", "")}),
+    round: card({tone: "you", steps: steps(1, "you"), criteria: criteria("", "", ""), questions: [{key: "API-191", text: "1. … 2. …",
+      answer: null, left: 2, acceptAll: true, round: [
+        {n: 0, text: "Which market states count as void?", recommended: "Voided and Cancelled", why: "The parent API-100 lists both.", said: ""},
+        {n: 1, text: "Keep the old column?", recommended: "", why: "", said: ""}]}]}),
     ready: card({tone: "you", steps: steps(2, "you"), criteria: criteria("", "", "", "")}),
     answered: card({tone: "run", steps: steps(1, "run"),
       questions: [{key: "API-191", text: "Which market states count as void?",
@@ -133,6 +142,7 @@ const ticketCard = (() => {
   return Object.assign(part("ticketcard", {draw, frame: "ticketcard-frame", states: shown({
     "asks you": {c: samples.asks, r: row},
     "plan ready": {c: samples.ready, r: Object.assign({}, row, {button: {label: "Build it", act: "build", primary: true}})},
+    "a round of questions": {c: samples.round, r: row},
     "your answer sending": {c: samples.asks, r: row, busy: true, sent: {text: "Both, Voided and Cancelled"}},
     "your answer sent": {c: samples.answered, r: row},
     "your answer held": {c: samples.held, r: row},

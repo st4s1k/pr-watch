@@ -6333,8 +6333,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   earlier link is removed once. Amends "The installed skills are your copy..." (a Then line there points here).
   Why: the maintainer, quiz 2026-11-01 about 18:05, pick 1: "all 4"; the skills are only for sessions PR Watch starts,
   and every description in every request costs tokens and wrong skill picks.
-- **writing-std and unslop are one standard (2026-11-01).** pstack's unslop (MIT) is merged into writing-std without
-  repeating rules writing-std already has; its copyright notice is kept, as "writing-std keeps the standards behind its
+- **writing-std and unslop are one standard, every unslop rule kept whole (2026-11-01, 2026-11-03).** pstack's unslop
+  (MIT) is merged into writing-std without repeating rules writing-std already has; its copyright notice is kept, as "writing-std keeps the standards behind its
   rules in `references/`, copied only where the licence allows" asks. Its mechanical rules (long dashes, a colon in the
   middle of a sentence, symbol-speak such as arrows, its banned word list) become checks in `prw writing check`, beside
   the 25-word and reading-grade checks; its judgement rules join writing-std's text. The PR body template (Why, What
@@ -6342,6 +6342,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   join it.
   Why: the maintainer, 2026-11-01: "writing-std should incorporate unslop, it seems very useful, the information
   density in this skill is high, gotta marry them somehow".
+  Then (2026-11-03): every unslop rule goes in with all its examples and word lists, never cut to one example, and keeps
+  its unslop number as an id. A rule both have keeps the stronger wording and both sets of examples; none is dropped as
+  "already there". The checks also catch the phrases a program can find: "serves as", "not just X, but Y", chatbot
+  lines, flattery, filler such as "in order to", title case headings, a bold label the line repeats, and the plain-word
+  list. Was: "without repeating rules writing-std already has", and four kinds of check. Why: of unslop's 28 rules, 6
+  were in writing-std, 5 only in a weaker form, 17 missing; the maintainer, 2026-11-03: "what are we losing by cherry
+  picking?", then "yes" to keeping them whole (item writing-std-and-unslop).
 
 - **No work goes into the old Python app after the switch (2026-11-02).** App and bug items build in Rust, in the Rust
   lane; the app runner and the bug runner rest, and the tests job and the tests runner are paused. One item

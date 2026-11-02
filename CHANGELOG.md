@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Rust tests build as one test program
+
+- **Changed** Nothing changes for you, only how fast a Rust check runs. The 70 test files of `rust/prw/tests` were 70
+  programs that macOS checked one by one. They are now one program, `rust/prw/tests/testsuite/main.rs`.
+- **Added** A test, `no_other_top_level_test_file_beside_the_testsuite_folder`, refuses a new `.rs` file in
+  `rust/prw/tests` and names where it belongs.
+- **Fixed** The test fakes (fake gh, fake claude) build once before the tests start. On a fresh check the first ten
+  tests each waited on that build and ran out of time.
+
 ## v1.281.0 · 2026-11-02
 
 ### Approve by itself approves a clear review again

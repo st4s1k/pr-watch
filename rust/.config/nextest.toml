@@ -2,6 +2,9 @@
 # Measured 2026-11-02, one full run on this Mac with 2 other runs going: the slowest test took 29 s. A test past 60 s is
 # called slow, and is stopped and named (TIMEOUT) after 3 of those, 180 s: six times the slowest.
 # No retries: a flaky test fails as before. A test that leaves a process behind is named (LEAK) in the output.
+# Setup scripts are still marked experimental in nextest 0.9.150; the one used here builds the fakes.
+experimental = ["setup-scripts"]
+
 [profile.default]
 retries = 0
 slow-timeout = { period = "60s", terminate-after = 3 }
@@ -9,5 +12,14 @@ leak-timeout = "200ms"
 
 # A timing test runs with no other test beside it: under the full suite's load a process start alone can pass 20 ms.
 [[profile.default.overrides]]
-filter = 'test(=a_refusal_answers_in_under_twenty_milliseconds)'
+filter = 'test(=guard::a_refusal_answers_in_under_twenty_milliseconds)'
 threads-required = "num-cpus"
+
+# The fakes (fake-gh, fake-claude...) build once before any test starts, not inside a test's time limit: on a cold
+# target ten tests each waited on that build under load and all hit 180 s (cargo-908df95, 2026-11-02).
+[scripts.setup.fakes]
+command = "cargo build --quiet -p testkit -p prw-host --bins"
+
+[[profile.default.scripts]]
+filter = 'all()'
+setup = 'fakes'

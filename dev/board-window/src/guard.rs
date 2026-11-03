@@ -12,6 +12,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
+    ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
+    ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it

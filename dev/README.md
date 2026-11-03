@@ -79,7 +79,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   also `/progress`, `run-queue.sh progress` (`board-window progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use.
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
-  `dev-guard --list`); its hooks (`session-size-reminder` on each prompt, `board-window topics start` at a new chat and after /clear: the open topics); a Stop
+  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `board-window topics start` at a new chat and after /clear: the open topics); a Stop
   hook, `board-window settle stop` (`board-window/src/settle.rs`), types /clear after /settle (`skills/settle/`).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).

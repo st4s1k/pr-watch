@@ -46,4 +46,4 @@ an old read never replaces a press's result; the pin guard and 0.37.2's read-aga
   whose name says deploy; the search is not limited to an org.
 - Moved into the pr-watch repo 2026-10-13 22:55 (pushed as d5cbb490), with its history. Keep
   `.claude-plugin/marketplace.json`: the ticket-tools registration uses it, and PR Watch will later install the board
-  through its own marketplace (pr-watch-dev). The config stays read through jira-ticket's `config.sh`.
+  through its own marketplace (pr-watch-dev). The config is read through `prw config`.

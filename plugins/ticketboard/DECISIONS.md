@@ -462,3 +462,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.37.5 SonarQube's last bugs** (pr-watch-dev, 2026-10-23; the maintainer: "yes" to fixing the regexes that read
   outside text and marking the rest). Number.NaN and Number.parseInt in place of the globals, the same values. The
   board's patterns read its own files (WORK.md, the tickets folder, paths): marked won't fix in SonarQube.
+- **0.37.6 The board reads PR Watch's settings through prw** (pr-watch-dev, 2026-11-03; the maintainer: "why can't I open a
+  ticketboard in a separate terminal is it broken or what?"). The move to prw deleted jira-ticket's `config.sh`, so the
+  tickets folder fell back to `~/tickets` and every session counted as away. The reader runs `~/.local/bin/prw config
+  <key>`. The messages for a missing story or tickets folder name the folder searched. The `~/tickets` fallback stays.

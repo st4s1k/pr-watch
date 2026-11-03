@@ -46,7 +46,7 @@ mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder o
 and Jira cache in the temp folder).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
-  export `<KEY>.xml` under the tickets folder (the jira-ticket skill's `config.sh tickets_dir`, else `$HOME/tickets`),
+  export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),
   the story folder and its `WORK.md`.
 - **The contract:** WORK.md's shape belongs to the ticket-workflow skill; its section "What the ticket board reads"
   lists every element the reader parses. Change the skill and the board together (the maintainer, 2026-10-06:

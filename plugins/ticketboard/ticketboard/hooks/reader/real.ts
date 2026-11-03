@@ -83,7 +83,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
   const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), GH_CACHE_S, () => {
     return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
-  const config = async (key: string) => (await ran([join(await claudeDir(), 'skills/jira-ticket/config.sh'), key], undefined, 20000))?.trim() || ''
+  const config = async (key: string) => (await ran([join(await home(), '.local/bin/prw'), 'config', key], undefined, 20000))?.trim() || ''
   const root = async (cwd: string) => (await ran(['git', 'rev-parse', '--show-toplevel'], cwd))?.trim() || null
   const head = async (repo: string) => (await ran(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], repo))?.trim() || ''
   const ownPid = async () => {

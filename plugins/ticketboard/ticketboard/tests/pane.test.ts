@@ -2,6 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth } from '../hooks/lines.ts'
 import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
+import { HOME } from './engine.ts'
 import { STORY, WORK } from './readkit.ts'
 
 test('it starts only in an interactive session (in a repo with no folder under the tickets folder: away.test.ts)', async ($, on) => {
@@ -9,6 +10,14 @@ test('it starts only in an interactive session (in a repo with no folder under t
   await start($, false)
   expect(calls.runs.length).toBe(0)                 // a non-interactive start never even looks
   expect([calls.registered, calls.tools]).toEqual([[], []])
+})
+
+test('it asks prw for the folders, never config.sh, so the session is not away', async ($, on) => {
+  const { calls } = stubs(on)
+  await start($)
+  expect(calls.runs).toContainEqual([HOME + '/.local/bin/prw', 'config', 'tickets_dir'])
+  expect(calls.runs.some((r) => r[0]!.endsWith('config.sh'))).toBe(false)
+  expect(calls.tools).toEqual(['open'])
 })
 
 test('in a service repo it adds the command and the tool, and a status line', async ($, on) => {
@@ -147,7 +156,7 @@ test('the tool says what is missing when there is no story folder yet', async ($
   on('tool.call', () => ({ result: 'claude code answered' }) as never)
   await start($)
   const out = await callTool($, { tool: 'mcp__ticketboard__open', key: 'ABC-500' })
-  expect(out.result).toMatch(/^No ticket board for ABC-500\. ABC-500 has no story folder\. Save the export with the jira-ticket skill\. It needs the story folder/)
+  expect(out.result).toMatch(/^No ticket board for ABC-500\. ABC-500 has no story folder in \/fixture\/tickets\. Save the export with the jira-ticket skill\. It needs the story folder/)
   expect(calls.opened).toEqual([])
 })
 

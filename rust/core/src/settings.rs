@@ -7,6 +7,7 @@ use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
 const SESSION_CAP: usize = 4;
+const STAY_OPEN: i64 = 30;
 
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
 #[derive(Clone, Debug)]
@@ -142,6 +143,15 @@ pub fn session_cap(state_dir: &Path) -> usize {
         .and_then(|cap| usize::try_from(cap).ok())
         .filter(|cap| (1..=32).contains(cap))
         .unwrap_or(SESSION_CAP)
+}
+
+/// "Open for questions": `auto_review.stay_open_minutes`, how long a review session stays open after its pass; 30 when
+/// it is not set. 0 closes it at once.
+pub fn stay_open_minutes(state_dir: &Path) -> i64 {
+    config(state_dir)["auto_review"]["stay_open_minutes"]
+        .as_i64()
+        .filter(|minutes| *minutes >= 0)
+        .unwrap_or(STAY_OPEN)
 }
 
 /// Settings › Model per kind: the `model` and the `effort` of the row `auto_review.models.<row>`. "" is Claude Code's

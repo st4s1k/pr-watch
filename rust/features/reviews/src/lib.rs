@@ -4,6 +4,7 @@
 pub mod act;
 pub mod approve;
 mod claim;
+mod closes;
 mod endpass;
 mod findings;
 mod github;

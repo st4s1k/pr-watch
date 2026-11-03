@@ -1,6 +1,6 @@
 // Every list with columns is one of these egui_extras tables: a lane's Queue, Done and Parked, Released, Errors; its
 // column names are on a fill of their own over a hairline, its rows striped. A
-// click on a column's name sorts by it (again: the other way); the row under the pointer takes egui's hover fill and
+// click on a column's name sorts by it (again: the other way, a third time: off); the row under the pointer takes egui's hover fill and
 // shows its actions in a slot at the end of the last column (Unpark, Clear), so its line never moves on hover. A queue
 // row has no buttons: its Park, VIP and Pause here are its right-click menu (rowmenu.rs). A click on a row opens it in
 // place, keeping its first line; its text goes under the row, across the table from the Title column, one row open on
@@ -180,6 +180,13 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 h.col(|ui| {
                     head_cell(ui);
                     if c.cell == Cell::Number {
+                        let head = egui::Button::new(
+                            RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
+                        )
+                        .frame(false);
+                        if ui.add(head).on_hover_text("Queue order").clicked() {
+                            b.sorts.remove(t.key); // back to queue order
+                        }
                         return;
                     }
                     let sorted_here = b

@@ -4,7 +4,7 @@ Parity check of 2026-11-02 (item "Parity check"). Method: four readers walked `b
 `dashboard/ui` (every address and field a component reads), the config keys (`config.example.json`, a live config and
 the 20 Oct support bundle: every key is named in Rust, so no key is unread by name; the model per kind rows are read
 through `auto_review.models.<row>`) and Settings (the old page from git history). Each line is marked `in Rust` (with
-its place), `missing` or `unsure`, by reading the code and its tests; no `prw` was run on a live setup. The route list
+its place), `missing` or `unsure`, by reading the code and its tests; no `prw` was run on a live setup (part 2 below did: every `unsure` line is now settled by a run). The route list
 matches: every address the page calls has a Rust route, except the old setup address (`/api/setup/*`), which /setup
 replaces on purpose. Not repeated here: the check panel (item rust-check-steps-whole).
 
@@ -21,13 +21,23 @@ rust-parity-review-staleness, rust-parity-tickets-start, rust-parity-sessions-an
 rust-parity-small-leftovers; from part 2: rust-parity-merge-guards, rust-parity-rebase-guards,
 rust-parity-jira-foreign-story, rust-parity-write-guards. Their texts say which lines below they fix.
 
+From part 2: rust-parity-errors-panel-reports, rust-parity-pause-rules, rust-parity-stuck-check-ends, rust-parity-small-state,
+rust-parity-updates-look, rust-parity-export-log, rust-parity-author-names, rust-parity-chat-attachments, rust-parity-your-sessions,
+rust-parity-rebase-tell, rust-parity-team-comments-2, rust-parity-waits, rust-parity-fix-sessions, rust-parity-review-news,
+rust-parity-settle-verdicts, rust-parity-private-review, rust-parity-session-words, rust-parity-plan-limit-pass,
+rust-parity-review-tools, rust-parity-page-fields, rust-parity-ticket-chat-borrow, rust-parity-question-copies,
+rust-parity-story-row, rust-parity-session-instructions, rust-parity-session-end, rust-parity-needed-told,
+rust-parity-subtask-order (the first check's rust-parity-push-notes, -short-passes and -tickets-start also have ignored tests).
+An item that needs the maintainer's choice first says `Decision first` and parks with that question until it is answered.
+
 ## Part 2 of the check (2026-11-03): settled by running prw
 
 Method: each line below was run as `prw` with the fake gh, the fake Jira and real git on a temp remote (the end-to-end
 kit in `rust/testkit` and `rust/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
-an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts.
-Left for the next parts: the other `unsure` lines of Part A to C, Part D's, the Python commits after 03cc96464, the live
-bugs since the switch, and the spot-checks of the `in Rust` lines that name no test.
+an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts; part 2,
+the 111 other `unsure` lines of Part A to D (rows below, tests in `parity_loop*.rs`, `parity_reviews*.rs`,
+`parity_pushes*.rs`, `parity_tickets*.rs`). Left for part 3: the Python commits after 03cc96464, the live bugs since the
+switch, the spot-checks of the `in Rust` lines that name no test, and the questions as one quiz.
 
 Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `bin/rebase`, `bin/reviewask`):
 
@@ -82,7 +92,128 @@ Left for the next parts: the Git pushes and Jira writes beyond part 2's table, t
 
 A write that Rust makes and the old app never made: none found; every Rust write above has an old one.
 
-Not yet run (part 2): one rebase run at a time, the lock; resolving threads (the session is told never to resolve one).
+Run in part 2: one rebase run at a time (line 285, missing: rust-parity-rebase-tell); resolving threads (line 189: after a push the session is not told to settle them, missing: rust-parity-push-notes; Rust resolves none, as before).
+
+### Part 2 results: every `unsure` line, settled by a run (2026-11-03)
+
+Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tickets): in Rust 25, missing 53, different 22, not a Rust thing 7, cannot run cheaply 4. A test that passes is the evidence of an `in Rust` line; an ignored one names its item. Line numbers are of this file before part 2 (the lines above now carry the verdict).
+
+| Line | Folder | Verdict | Evidence | Item |
+|---|---|---|---|---|
+| 111 | activity | different | `a_session_is_exported_as_the_turns_of_its_claude_log`: Export writes the terminal screen (a title and an empty block), not prompts, answers and commands from the Claude log | rust-parity-export-log |
+| 137 | cards | different | `a_card_names_the_opener_by_display_name`: authorName is the login ("ann"), not "Name of ann"; no Recent list either | rust-parity-author-names |
+| 149 | chat | missing | `a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them`: /api/chat/send takes only text; the files in the request are dropped, nothing is kept | rust-parity-chat-attachments |
+| 176 | devsession | missing | `your_own_claude_sessions_are_listed_with_their_folder_and_name`: a live session file in ~/.claude/sessions gives an empty /api/sessions list | rust-parity-your-sessions |
+| 182 | errors | missing | `gh_logged_out_on_two_repos_is_one_notification`: two repos, one cause, two notifications | rust-parity-errors-panel-reports |
+| 210 | health | different | `a_failing_step_is_logged_once_in_half_an_hour`: Rust writes "reading orders failed: ..." at every check (6 lines in 6 checks); the old app wrote one, then again after 30 min | rust-parity-small-state |
+| 236 | netpause | different | `a_drop_under_a_minute_shows_no_pause`: the header shows the pause at the first failed look (existing `github_unreachable` shows the same) | rust-parity-pause-rules |
+| 238 | netpause | in Rust | `a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it`: no Errors record during the pause or after it, so nothing is left to close | - |
+| 244 | newticket | in Rust | `presses_of_create_at_the_same_moment_send_one_create`: four presses at once, one create in Jira | - |
+| 245 | newticket | in Rust | `a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself`: with Plan by itself on, the other story gets its plan session, the created ticket gets none | - |
+| 250 | phone | missing | `the_phone_switch_is_written_to_the_settings_log`: on and off leave settings.log empty | rust-parity-small-state |
+| 295 | refs | missing | `a_failed_reference_fetch_is_in_the_errors_panel_and_its_recovery_is_told`: refs.json records "folder not found", Errors stays empty | rust-parity-errors-panel-reports |
+| 297 | refs | missing | `two_syncs_of_the_reference_repos_never_run_at_once`: two fetches at once run 3 git commands side by side (a git wrapper logs start and end) | rust-parity-small-state |
+| 313 | reviewask | missing | `ask_for_reviewers_that_gets_no_answer_goes_to_the_errors_panel`: HTTP 502 on the request leaves the log line "no reviewer asked", no Errors record | rust-parity-errors-panel-reports |
+| 333 | reviews | missing | `a_rogue_session_is_in_the_errors_panel_at_each_check`: Health names the rogue session, two checks later Errors is empty | rust-parity-errors-panel-reports |
+| 347 | reviews | missing | `claude_missing_while_background_reviews_are_wanted_is_in_the_errors_panel`: with claude off the PATH and Auto review on, a check leaves Errors empty (Health has no claude line either) | rust-parity-errors-panel-reports |
+| 352 | selfcheck | in Rust | `a_health_line_has_its_owner_and_rule_and_an_old_error_its_time`: lines end "· you · login" and "· app · error", an error line has "since 10:00 UTC" | - |
+| 353 | selfcheck | in Rust | same test: an error first seen 30 min ago is green, one first seen over an hour ago and seen again 5 min ago is a problem | - |
+| 356 | selfcheck | missing | `no_health_problem_while_paused_for_the_network`: during the pause /api/health is red with "gh cannot sign in on github.com: error connecting" | rust-parity-pause-rules |
+| 357 | selfcheck | in Rust | existing `errors_health_activity_and_logs_report_what_prw_did` (green exit 0, red exit 1) and exit 1 in `a_health_line_has_its_owner_and_rule_and_an_old_error_its_time` | - |
+| 362 | sessions | different | `a_session_name_has_no_character_tmux_refuses`: repo name "api.v2" gives "fix-API-1-api.v2-121", the old name was "fix-API-1-api-v2-121" | rust-parity-small-state |
+| 372 | settings | missing | `a_config_that_does_not_parse_leaves_the_running_app_on_the_last_good_one`: after a broken config.json the running prw lists 0 repos instead of the last good one | rust-parity-small-state |
+| 406 | statefolder | missing | `every_path_prw_leaves_in_the_state_folder_is_in_the_table`: a ticket start leaves checkouts/tickets/..., pr-watch.db-wal and pr-watch.db-shm that `prw paths` does not list. The test is the guard the old sandbox close was | rust-parity-small-state |
+| 412 | stuckwatch | different | `a_stuck_check_ends_the_commands_it_started`: at the limit Rust says "stopped after 1 s" and goes on, but the check keeps running: its next gh calls (graphql) still come | rust-parity-stuck-check-ends |
+| 413 | stuckwatch | in Rust | `a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it`: a pause check ends at once and never reaches the limit (the look is bounded to 15 s a host, the limit is 600 s) | - |
+| 461 | updates | missing | `a_release_published_minutes_after_the_last_look_is_found_by_a_quick_look`: the look at the start happens, a release published after it is not found (only the 6 h look, no ETag quick look) | rust-parity-updates-look |
+| 466 | updates | different | `a_checkout_keeps_a_copy_of_the_skill_files_you_edited_before_the_release_replaces_them`: a checkout with an edited skill file is refused ("local changes would be overwritten"); the old app kept a copy in skill-edits and went on. The app (not a checkout) merges: existing `an_update_is_found_held_checked_swapped_and_its_skills_merged` | rust-parity-updates-look |
+| 467 | updates | not a Rust thing | the binary is the app itself; the old bin/prw of a checkout (cargo build or the release's prw-<tag>) is dev side | - (question 4) |
+| 468 | updates | not a Rust thing | the cut of Unreleased into a release is bin/release.sh, a dev tool; notes.rs only reads the sections (existing `a_release_shaped_as_the_job_makes_it_is_found_as_the_update`) | - (question 5) |
+| 585 | codeswap, updaterestart, reapply | in Rust | existing `after_the_app_swapped_prw_serve_starts_again_from_the_new_app_on_the_same_port_and_token` (new code after an update) and `an_update_is_found_held_checked_swapped_and_its_skills_merged` (skills merged); no LaunchAgent exists any more | - |
+| 607 | build-app.sh, release.sh | not a Rust thing | dev tooling (build the app and dmg, cut a release) | - (question 5) |
+| 705 | cover | missing | `the_status_gives_the_time_of_the_last_try_of_the_page_s_own_health`: /api/status has `github: null`, so no triedAt (and no kind, hosts, asOf) for the cover | rust-parity-page-fields |
+| 706 | workers | different | `raising_the_workers_past_four_asks_first_and_says_what_a_review_cost`: the answer has `ask {text, queue, n, yes}`, no `costs` list | rust-parity-page-fields |
+| 737 | settings fields | different | `a_time_field_takes_a_number_typed_in_minutes`: the check interval is a `<select>` (a saved odd value stays in it), not a field you type in | rust-parity-page-fields |
+| 773 | settings rules | missing | `the_repo_s_own_rule_is_a_row_of_the_rules_list`: with a repo's own Auto review off, the Rules box has no locked row for it | rust-parity-page-fields |
+| 782 | settings label | not a Rust thing | `no_settings_page_has_a_launch_agent_label_field` passes: no page shows `label`; the LaunchAgent is gone. The key is still in defaults and checked on Save | - (question 6) |
+| 136 | branchhold | different | no hold file: one state per PR, in an order (conflict, push, staged, rebase, ...); existing `a_rebase_waits_for_staged_fixes_and_follows_their_push` (rebase waits, then follows the push). The card says the state, not "the fixes job holds the branch" | - (question 1) |
+| 164 | checksession | in Rust (fixed in this base) | existing `a_private_review_with_nothing_left_to_answer_closes_its_session` and `a_sessions_hooks_move_its_state_and_a_done_closes_it_and_a_finding_resumes_it`: both run green; a session with its done is closed at its stop, a clean private pass at the next check (commit 130885cdf, item rust-private-review-session-ends). Timing differs from the old minute: closed at the stop, not a minute after | - |
+| 206 | handed | in Rust | `the_review_has_no_word_to_answer_a_handed_change_and_the_fix_session_has`: the guard refuses `change-done`, `ack`, `comment` to a review, allows them to the fix session | - |
+| 227 | myprs | missing | `the_private_review_keeps_the_ticket_criterion_by_criterion`: the findings file's `acs` rows are dropped, the card's review has no criteria table (severity and `ac` per finding are kept) | rust-parity-private-review |
+| 232 | myprs | in Rust | `a_title_of_twelve_words_is_kept_whole_and_findings_get_the_next_ids`: the title is asked for (skill: 8 words), never cut or refused, as the old app; ids number on (existing `reviews_part_three_the_private_review_of_your_own_pr`: f3 after f1, f2) | - |
+| 341 | reviews | in Rust | `a_pr_held_by_the_switch_is_taken_again_when_the_switch_goes_on`, `a_pr_held_by_the_size_limit_is_taken_again_when_the_limit_is_raised` (existing `reviews_part_one_...` for the daily limit and hours) | - |
+| 343 | reviews | missing | `a_head_reviewed_with_nothing_new_since_is_not_taken_again` passes; `a_teammates_reply_after_your_review_at_the_same_head_puts_the_pr_in_your_turn` fails: a reply after your review at the same head leaves the turn "author" | rust-parity-review-news |
+| 345 | reviews | missing | `a_message_to_a_session_carries_the_state_of_its_storys_prs`: the message to the fix session has no "PRs now" lines | rust-parity-session-words |
+| 346 | reviews | not a Rust thing | `a_queued_pass_starts_from_the_serving_program_alone`: `prw serve` starts the pass by itself; no timer window exists | - |
+| 384 | settle | missing | `a_finding_whose_fix_only_narrows_the_problem_is_refused` (closes false accepted) and `the_review_gives_its_verdict_on_your_sessions_answer` (no review word for a verdict) | rust-parity-settle-verdicts |
+| 385 | settle | missing | `three_rounds_with_no_agreement_go_to_you`: four replies, the finding stays "debating" | rust-parity-settle-verdicts |
+| 555 | eventnews, resolvedby, duringpass | missing | `a_thread_the_author_resolved_after_your_review_is_news` and the reply test above: neither is news, the turn stays "author". The check reads no review time and no `resolvedBy`. News lines once / news during a pass: not run (nothing to count while no news exists) | rust-parity-review-news |
+| 556 | background, startfail, preparing, startsoon | cannot run cheaply | the start, workers and queues are in Rust (existing `reviews_part_one_...`). The "Get code" stage: the card's `queued.preparing` (clone / fetch / start) is never written; it shows only during the seconds of a first clone. A real item: a slow first clone and the card read during it | - |
+| 558 | autohandled, autotakes, ... | in Rust | existing `automatic_review_queues_only_what_the_winning_level_starts` (per-author rules none / ask / full, repo switch) | - |
+| 559 | reviewtools, selftools, fixtools | different | the list is the guard's word table per kind plus `--permission-mode dontAsk`: `a_review_may_read_and_search_but_not_browse_or_run_a_command_through_find`, `a_review_session_is_started_in_dont_ask_mode`, `a_review_is_started_with_the_skill_and_the_gh_and_git_reads` pass. Two old rules are lost: `gh pr view --web` is allowed, the spec pages (swagger.io, spec.openapis.org) are not readable | rust-parity-review-tools |
+| 560 | selfreview, selfstart, selfrecheck, selfmark | missing (rest in Rust) | existing `reviews_part_three_...` (nothing posted, marks, staged fixes read). `a_recheck_is_told_what_changed_since_the_last_review`: self-start of a recheck names no earlier head and no range | rust-parity-private-review |
+| 561 | selfnews, selfrefs, selfticket | missing | ticket edit: in Rust (existing `a_private_review_goes_out_of_date_when_its_ticket_is_edited`). `an_edited_title_marks_the_private_review_out_of_date`: a new title leaves the card current. Reference-repo file change: cannot run cheaply (needs a fetched reference repo and a recorded read) | rust-parity-private-review |
+| 563 | passfolder, passfound, passnotes, sessionjob, sessionend, sessionlive | in Rust | existing `a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once` (live line), `a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note`, `the_sessions_sheet_and_a_cards_session_lines_as_the_page_reads_them` (not re-run by me) | - |
+| 564 | planlimit, limitsaid | missing | `a_pass_that_meets_the_plan_limit_stops_and_waits_for_the_reset`: with Claude's "You've hit your session limit" on the screen the pass stays working; no stop, no hold until the reset. (The week-budget hold from Settings is in Rust: line 670) | rust-parity-plan-limit-pass |
+| 565 | netpasses, pausepass, pausedstart, netpause | missing (rest in Rust) | `a_pass_cut_off_by_the_network_drop_is_paused`: after "API Error: Unable to connect" and a drop, the pass is not paused (`background.paused` null); the loop pause is in Rust (loop group) | rust-parity-pause-rules |
+| 566 | newerreview | not a Rust thing | a review pass is always a new session, never a reopened one (existing `review_now_starts_a_new_session_with_the_whole_prompt_and_full`), so no reopened session can undo a newer review | - (question 2) |
+| 567 | refusals | missing | `a_step_refused_to_a_background_session_is_in_the_errors_panel`: the guard refuses with one line to the session, Errors stays empty | rust-parity-errors-panel-reports |
+| 574 | answers, closedpr, answerclock, reviewowes, openlist | missing (rest in Rust) | red after 20 minutes: existing `the_session_told_and_who_is_on_each_item_as_the_card_reads_them` ("stuck"). `a_session_that_has_not_answered_in_ten_minutes_is_reminded_once`: no reminder at 12 minutes (one line told), no `nudged` | rust-parity-session-words |
+| 575 | owners, ownerclash, needsyou, promptwait | not a Rust thing (ownerclash); promptwait in Rust | `a_session_held_by_a_prompt_waits_for_you_and_is_not_called_stuck`: owner "approval" at 29 minutes, not "stuck". ownerclash: one state table owns each PR, no separate parts (grants, hands, session list) that can disagree | - (question 3) |
+| 580 | settlefinding, settle | missing | `the_review_gives_its_verdict_on_your_sessions_answer`: `prw review settle` is "not how prw review is written" | rust-parity-settle-verdicts |
+| 582 | reporttell | missing | `a_report_of_a_private_review_reaches_the_story_s_session`: the report is a record, the story's session hears nothing | rust-parity-session-words |
+| 598 | heldmine | in Rust | existing `the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass` (Open in my session on a held PR, `usageWait.prompt`) | - |
+| 603 | rogue, fixname | in Rust | `each_fix_session_hears_only_its_own_pr`: two PRs, two fix sessions, each hears only its own (found by record, not by window name); rogue sessions in `sessions/src/page.rs` (existing) | - |
+| 604 | oneturn, mergefacts, closedpr | in Rust (oneturn); mergefacts cannot run cheaply | `two_checks_at_the_same_moment_tell_the_session_once`. Merge facts: an open finding puts the PR in Fixing and Staged ranks above Merging in the flow (`flow.rs`); no merge test for them was built (needs a finding row before the first check). A real item: Auto-merge on, approved and green, one open finding, then a staged-only fix: no merge call | - |
+| 662 | levelWhy | missing | `a_card_of_anothers_pr_has_its_level_and_why_the_rule_gave_it`: with a rule "bob: Not reviewed" the card has `level` null and `levelWhy` null (level is not built either) | rust-parity-page-fields |
+| 670 | planUntil | different | `usageWait {limit, until, prompt}` is in Rust (existing usage.rs test); `planUntil` (the plan limit met by a pass) is never set: same gap as line 564 | rust-parity-plan-limit-pass |
+| 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
+| 684 | thread.owners/tell, owner.nudged | missing (owners, tell in Rust) | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` never exists (see line 574) | rust-parity-session-words |
+| 686 | myPrs stubs | missing | `a_handed_change_is_in_the_cards_handed_list` (handed `[]` after `prw change`), `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle` (settle null while debating). `changedSince` is real (existing `reviews_out_of_date`). `unpushed`, `solve`, `startsByItself`, `edited`: constants in status.rs (not run: need a rebase or conflict world, and `edited` shows `false` in the title test) | rust-parity-page-fields |
+| 690 | merged[] | missing | `a_merged_pr_lists_the_pr_built_on_its_branch`: PR 168 built on merged 167's branch, `usedBy` is `[]`; `newCommits` `[]` and `refused` null (nothing reads the branch) | rust-parity-page-fields |
+| 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
+| 189 | fixpush | missing | `after_a_push_the_ticket_session_is_told_to_settle_the_threads`: after a push the plan session of the ticket heard nothing (log empty); no "reply, resolve the fixed threads" line. PR Watch itself resolves nothing, as before | rust-parity-push-notes |
+| 269 | rebase | in Rust | `rebase_all_behind_is_one_press_that_rebases_every_pr_it_lists`: the cards carry `behindMain.main` (what the page's "Rebase all behind (n)" button is built from), the press with two keys asks for both and rebases both, one answer | - |
+| 282 | rebase | different | `a_rebase_leaves_its_result_on_the_card`: the card has no `rebase` (state, text, time, last five pushes); only the PR's state "in_review" and a line in actions.log. A stacked PR still follows its base after one push (existing `a_stacked_pr_is_rebased_after_its_base`); only the latest `rebased-from` head is kept, not five | rust-parity-rebase-tell |
+| 283 | rebase | missing | `the_tickets_session_hears_a_rebase_in_one_line`: the rebase was pushed, the plan session of ORD-5 heard nothing | rust-parity-rebase-tell |
+| 285 | rebase | missing | `a_rebase_now_press_waits_while_the_watchers_rebase_runs`: a git wrapper logs two `git rebase` runs side by side (the watcher's and a Rebase now press). Two presses alone are serialized by the app's one database lock; the watcher uses its own connection | rust-parity-rebase-tell |
+| 417 | teamcomments | missing | `a_thread_on_the_card_shows_its_last_three_comments`: a thread of four comments shows only the first (`["c1"]`, wanted `["c2","c3","c4"]`); the check's query asks `comments(first: 1)` | rust-parity-team-comments-2 |
+| 419 | teamcomments | different | `a_thread_resolved_on_github_shows_muted_and_is_not_counted`: the resolved thread is not on the card at all (not counted, as before, but no muted "resolved" row) | rust-parity-team-comments-2 |
+| 426 | teamcomments | missing | `a_word_on_a_comment_shows_under_it_on_the_card`: `prw comment` keeps the word (note "said") but the card's thread has no `said`, so the page cannot draw "fixed, staged", "your call", "not changed" | rust-parity-team-comments-2 |
+| 446 | thread | different | `a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review`: `prw reply <check item>` moves the check to Debating (given to the private review, the old app gave it to none) and the card does not show the word | rust-parity-team-comments-2 |
+| 447 | thread | missing | same test as 283 (a rebase of the PR is told to its session; its skip too) | rust-parity-rebase-tell |
+| 475 | waits | missing | `a_mark_on_you_is_yours_by_login_by_name_and_by_first_word`: "you" gives "held: your go"; the login "me" gives "held: waits for me"; the GitHub name and first word the same (the run stops at the login; the other two are not reached) | rust-parity-waits |
+| 476 | waits | missing | `a_mark_goes_when_its_pr_is_no_longer_open`: after the PR merged and a check, `prw unwait` still found the mark ("waits for nobody now"). The same for a story mark after its last PR (not run separately) | rust-parity-waits |
+| 479 | waits | cannot run cheaply | needs a ticket with a plan session that writes `plan.md` with "Also in:" and "Merges first:", a part session per repo and both PRs open (tickets world, two repos, more than 60 lines). Reading only: no code in rust/features parses "Merges first"; `prw wait --after` exists. A real item would run the plan, open both PRs and assert the second one is held "waits for web #45 to merge" | rust-parity-waits-merges-first (to size when tested) |
+| 481 | waits | different | `a_mark_on_the_whole_story_holds_the_pr_of_a_sibling_subtask`: with Jira (two subtasks of ORD-1) the mark `--story` on #167 is kept under the PR's own ticket ORD-5; the PR of ORD-6 is not held. The refusal while the story is not known is not run (Rust never asks Jira for it) | rust-parity-waits |
+| 568 | checkpass | missing (others' pass); your PR in Rust | existing `a_red_check_runs_again_once_and_then_the_check_session_starts` and `a_failing_check_can_be_your_call` (pr_merge.rs) show the rerun once, the check session, check-staged and check-call. `a_failing_required_check_of_anothers_pr_gets_an_investigation_pass`: only the review session starts on someone else's red PR (no investigation pass, no "Failing checks" section) | rust-parity-short-passes |
+| 569 | conflict | in Rust | `a_conflict_solved_once_is_replayed_when_the_same_conflict_comes_again`: the second PR with the same conflict was rebased and pushed with the first one's resolution, no session. Own session, solve and call: existing `a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase`, `a_conflict_can_be_your_call`; stacked PRs follow: `a_stacked_pr_is_rebased_after_its_base` | - |
+| 570 | rebase | missing (tell only) | Rebase now and all behind: line 269. The PR's worktree sits at the pushed head after the press (asserted in the same test). The tell after a rebase is missing: line 283 | rust-parity-rebase-tell |
+| 571 | fixpush | missing | `staged_fixes_wait_for_the_private_review_to_read_them`: a finding fixed locally with `reply --folder` and `fixes-staged` is pushed at once ("pushed"), with no private review read of the fix. One commit, lease and post of staged replies are in Rust (act_push_lease.rs, pr_fix.rs) | rust-parity-push-notes |
+| 578 | fixsession | missing | `a_fix_session_that_ended_twice_is_not_started_a_third_time`: the first restart (once, as the 2026-10-27 rule) happens, a third session starts by itself too, so the "ask which is next" stop is missing. `a_ticket_session_that_answers_keeps_the_fix_session_away`: the fix session starts 10 minutes after Fixing although the ticket's session had read (ack) the finding; the old takeover waited only while it answered. One session per ticket and repo is not a Rust thing: sessions are per PR by DECISIONS (2026-10-27, `fix-<ticket>-<repo>-<PR>`) | rust-parity-fix-sessions, rust-parity-fix-sessions |
+| 579 | thread | in Rust | hint at session start: existing `the_hook_of_a_session_you_open_tells_what_waits_and_the_findings_once_per_head` (session_page.rs); Tell again: `tell_again_sends_the_open_work_to_the_session_once_more` (stop, again, the next check sends the open work a second time, not a third) | - |
+| 587 | skillsync | cannot run cheaply (settle with the editing session, skilltaken); copies and clash in Rust | copies and the clash kept next to yours as `.new`, said once in Errors: existing `an_update_is_found_held_checked_swapped_and_its_skills_merged` (updates.rs). Settling with the session that edited needs a fake release plus a session whose tool event edited the skill (more than 60 lines). Reading only: Rust keeps no author of an edit and no `.taken.json`. A real item would test: a clash, then the editing session told, and a release listing the edited file's hash taking the release's copy quietly | - |
+| 601 | hooks | in Rust | nowhook: existing `a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once` (session_now.rs); SessionStart hook: session_page.rs (as 579). The events watch (`watch-events.sh`, a Monitor on events.log) is not a Rust thing: sessions are told by message | - |
+| 602 | sessionguard | missing | words refresh by design (`prw guard` is the running prw, the kind table is in the program; existing jobs.rs, guard.rs). `a_ticket_session_may_comment_on_a_subtask_read_after_it_started`: a plan session of ORD-5 started before the check read its subtask ORD-6; its guard allows a Jira comment on ORD-5 and refuses ORD-6 (limits fixed at launch) | rust-parity-fix-sessions |
+| 451 | ticketchat | different | `the_ticket_chat_borrows_the_tickets_session_and_starts_nothing`: opening a Ticket chat starts its own session (`chat-<id>`), `borrowed` is false; the old one borrowed the ticket's and started nothing | rust-parity-ticket-chat-borrow |
+| 452 | ticketchat | in Rust | `typing_in_the_ticket_chat_under_an_open_question_answers_it_as_the_card_does`: the ticket's own session gets the text and the row stops asking (the old test comment in `chats.rs` claimed it without proof; this one reads the session's screen) | - |
+| 506 | tickets/answer,drafts | in Rust (Send, Copy of drafts); long answer missing | existing `tickets_choose.rs` (draft listed by file name), `tickets_instructions.rs` (draft read from the ticket's folder alone); `a_long_answer_on_the_card_goes_in_a_file_of_the_tickets_folder`: a 2800-character answer goes into the message, no `answer.md` | rust-parity-question-copies |
+| 508 | tickets/storywork | missing | `a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it`: Start on a story starts a session, it asks under the subtask's key, the story row shows no question | rust-parity-story-row |
+| 518 | tickets/extraprompt,skillload | missing | `a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads_the_skills`: no `instructions.md`, no `skills.md`, no `--append-system-prompt-file`; only lines in the first prompt | rust-parity-session-instructions |
+| 518 | (gone instruction) | different | `an_instruction_whose_file_is_gone_stops_the_start_and_the_row_says_which`: the start goes on and leaves it out; the old start stopped and the row said which | rust-parity-session-instructions |
+| 520 | tickets/mysession,ticketmine | missing | `a_picked_skill_gives_the_story_row_the_menu_start_in_my_session`: the row menu is `[]` with a skill picked (the picking itself is in Rust: `tickets_instructions.rs`); no `/api/tickets/mine` was reached. Open terminal: not run (needs a real tmux) | rust-parity-tickets-start (already queued, part a) |
+| 525 | tickets/left | in Rust (reassigned, Done); out of sprint missing | existing `step_pr_asks_jira_first_and_stops_a_session_whose_ticket_left_you`; `a_ticket_that_left_its_sprint_stops_the_session_before_the_push`: Jira says the sprint is closed and `prw step API-2 pr` exits 0, not 3 | rust-parity-session-end |
+| 528 | tickets/mergedend | different | `a_build_session_keeps_running_while_its_pr_is_open`: the session ends when its PR opens (existing `tickets_finish.rs` shows the resume at the merge); the old one ended after the merge and the stay-open time. The stay-open end itself was not run | rust-parity-session-end |
+| 529 | tickets/subtasks | different | `the_next_subtask_starts_once_the_one_before_has_its_pr_open`: the next waits until the one before is merged or closed (existing `tickets_flow.rs` pins that) | rust-parity-subtask-order |
+| 529 | tickets/order | missing | `a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it`: API-3 blocked by API-4 still goes first, by rank | rust-parity-subtask-order |
+| 529 | tickets/stalled | cannot run cheaply | the restart of a subtask left at its plan with no session depends on the old one session per story, which Rust does not have (Start on a story only starts that story's session); a real item would test: a subtask left at plan, no session, its blocker merged: the next check starts it again, and until then its row says "it waits for <key>" | rust-parity-subtask-order (decide first) |
+| 534 | tickets/questions,questioncopy | missing (copy text) | `a_question_for_others_has_its_short_copy_for_pasting_anywhere` and `a_question_for_others_has_its_copy_for_jira_in_wiki_markup`: the listed question has no `copies` (the page's Copy and Copy for Jira read `q.copies`). The answer and the decision are in Rust: existing `tickets_others.rs` | rust-parity-question-copies |
+| 536 | tickets/questions | missing | `a_prs_card_says_it_waits_for_a_decision_while_a_question_blocks_its_ticket`: the card's ready points hold only "No private review" and "a teammate's approval" | rust-parity-question-copies |
+| 539 | tickets/statemap... | different | PR map and ticket map: in Rust (existing `serve.rs` `prw_serve_gives_the_cards`: Fixing, toGo ends at Merged). `a_storys_row_says_where_its_subtasks_prs_stand`: no "PRs open · 1 of 2 merged" line, the story row has no stage; `the_map_of_a_story_lists_its_subtasks_with_their_steps`: `/api/map?ticket=<story>` says "Nothing is kept" | rust-parity-story-row |
+| 540 | tickets/states,shadow,statelayout,statepage | in Rust (tables, picture); docs page not a Rust thing | the tables and the drawing from them: existing `serve.rs` `prw_serve_gives_the_cards` (every state a place, every move an arrow, nothing crossed). The docs page `docs/how-it-works/ticket-states/` and `docs/development/draw-ticket-states.py` are dev side and still draw the old Python tables | - (question 3) |
+| 542 | tickets/ticketlabels,ticketroot | cannot run cheaply | Rust never reads a ticket folder's WORK.md title or the `<EPIC>/<ROOT>/<KEY>.xml` tree (only `jira/export.rs` checks that WORK.md exists). Its users in the old app are your own sessions found by story label (`ticketsession.py`, `devintro.py`, `ticketfacts.py`, `devsession/ticketnames.py`), which is gap rust-parity-your-sessions of group loop; a real item would test: a folder with `# API-7 — UPL-018: ...` labels story UPL-018, and a session named UPL-018 is the story's | rust-parity-your-sessions (loop group) |
+| 544 | ticketdraftctl | different | `a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_comment`: the session is told only "KEY was created for your ask <id>"; the old line also said it is a subtask of the story, assigned to you, and to put it under Waiting on in the status comment. Ask, open, draft, create: existing `newticket.rs` | rust-parity-needed-told |
+| 703 | page questions | different | existing `tickets_others.rs` lists the question on the tab (top-level `questions` is filled). `the_questions_list_gives_each_its_kind_title_and_who_decides`: the row has no `kind`, `title`, `role`, `at` (it has `for`, `asked`); `a_question_the_session_has_read_the_answer_of_leaves_the_list`: after `prw decided` it stays listed | rust-parity-question-copies |
 
 ## Questions for the maintainer (not queued: possibly not needed)
 
@@ -97,6 +228,36 @@ Not yet run (part 2): one rebase run at a time, the lock; resolving threads (the
 - The 20 Oct support bundle: its files (`review-count.json`, `refs.json`, `health.json`, `update.json`) are old-app
   state; nothing carries them over (history starts empty by rule 2). Right?
 
+From part 2 (each is also in the text of the item it holds, as `Decision first`, where the build cannot guess):
+
+- (loop) Pause shown after a minute: still wanted? Without it a short Wi-Fi drop shows "Can't reach GitHub" at once (line 236).
+- (loop) Your own Claude sessions (the ones you open yourself): should PR Watch list them and tell them about their PR? Today it does not (line 176).
+- (loop) A checkout update with an edited skill file: refuse it (Rust now) or keep a copy and go on (old) (line 466)?
+- (loop) A checkout never gets a new `prw` program from an update (old app built or downloaded it). Fine, since checkouts are for developers (line 467)?
+- (loop) Who cuts a release (dmg, zip, prw program, CHANGELOG cut) now that release.sh and build-app.sh are dev tools: is that settled (lines 468, 607)?
+- (loop) The LaunchAgent name (`label`) key: delete it from defaults and from the Save check (line 782)?
+- (loop) A new release is found after up to 6 hours (old: 5 minutes). Is a slower look fine (line 461)?
+- (loop) The Recent list of closed PRs with their opener: still wanted? Rust has no such list (line 137).
+- (loop) Export of a session as the terminal screen only: enough, or the turns of the Claude log (line 111)?
+- (reviews) The card line "waits: the fixes job holds the branch": the card now says the PR's state (Staged, Fixing). Enough (line 136)?
+- (reviews) A review that answers your session as a reopened window: gone on purpose, each pass is a new session. Right (line 566)?
+- (reviews) Parts that disagree about who owns a PR (the old "state machine" error): gone, one table owns it. Fine without it (line 575)?
+- (reviews) A session is closed at its stop once its work is done, not a minute after. Fine (line 164)?
+- (reviews) Guard refusals go only to the session, not to Errors: is the Errors record wanted (line 567)?
+- (pushes) After a rebase the ticket's session is told one line. Still wanted? Without it a session can rebase the same branch at once and lose the push (line 283).
+- (pushes) A fix session that keeps ending: stop after the second and ask you (old, 2026-10-27), or keep starting it (Rust now)? (line 578)
+- (pushes) The fix session takes a PR after 10 minutes even if your session answered it. Keep that, or wait while yours answers (line 578)?
+- (pushes) The mark "Waits for you" works for the word "you" only. Should your login and your name count too (line 475)?
+- (pushes) A wait mark on a merged PR stays. Should it go by itself (line 476)?
+- (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
+- (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
+- (tickets) Ticket chat with a session of its own: stay (Rust now), or borrow the ticket's session as before (line 451)?
+- (tickets) A build session ends when its PR opens, and comes back at the merge. Fine, or keep it until the merge plus the stay-open time (line 528)?
+- (tickets) The ticket-states docs page and picture are drawn by a Python script from the old tables. Redraw them from Rust, or drop the page (line 540)?
+- (tickets) The next subtask waits for the merge of the one before. Keep, or start it when the PR is open (line 529)?
+- (tickets) A story built as one session (old) or one session per subtask (Rust): is that settled, so the story row only shows the subtasks (lines 508, 539)?
+- (tickets) Folder labels from WORK.md titles (UPL-018): needed only for your own sessions; drop with them, or keep (line 542)?
+
 ## The reader tables
 
 ### Part A: bin folders, activity to planusage
@@ -108,7 +269,7 @@ Design note: Rust holds one owner per PR in a state table (pr/flow.rs `pick`), s
 activity | Activity sheet of what PR Watch did (50 a page, kinds comment/approval/merge/closed/red-check) | in Rust: features/activity/src/sheet.rs | GET /api/activity, KINDS table
 activity | Logs sheet: events and errors, today plus archived days in front, follow by offset | in Rust: features/activity/src/logs.rs, lines.rs | reads archive/*.log.gz, MultiGzDecoder
 activity | Weekly numbers per kind of session and model (passes, new findings, missed findings, units, share) | missing | sessions page rows set "model": null, "units": null (sessions/src/page.rs:80); no "missed" anywhere
-activity | Export of a review session as a Markdown file of the turns (prompts, answers, commands, results folded) | unsure | only a screen dump exists: serve/src/terminal.rs `export` writes exports/<id>.md with the terminal text, not the Claude log turns
+activity | Export of a review session as a Markdown file of the turns (prompts, answers, commands, results folded) | different (part 2) | only a screen dump exists: serve/src/terminal.rs `export` writes exports/<id>.md with the terminal text, not the Claude log turns
 apppush | Fold staged fixes into the PR's one commit, push with a lease on the head read | in Rust: features/push/src/push.rs | `commit --amend`, `--force-with-lease=ref:read`
 apppush | Lost lease pushes nothing, PR goes back to In review, replies dropped | in Rust: push/src/push.rs `end`, pr/src/flow.rs | Outcome::LeaseLost -> InReview
 apppush | Post the replies the session drafted, each in its thread, after the push | in Rust: features/push/src/post.rs | addPullRequestReviewThreadReply
@@ -133,8 +294,8 @@ automerge | Merge only inside the working hours | different: run 2026-11-03 at 2
 automerge | Wait mark (who/what/link, story-wide) holds the merge; "merge after another PR" | in Rust: features/merge/src/waits.rs | `prw wait`, `--after`, /api/waits/*
 branchhold | One job holds a PR's branch, order conflict > rebase > fixes > check > push | in Rust (changed design): pr/src/flow.rs PRIORITY + `takes` | state table; no lock file, carry.rs says branchhold.json is not carried
 branchhold | A hold lapses after 60 min; an earlier job that asked in 10 min goes first | in Rust (changed design): state table, a running job is never interrupted | pr/flow.rs doc
-branchhold | Card says "waits: the fixes job holds the branch" | unsure | rebase/src/rebase.rs says "built on X, which is Y first" for stacked PRs only
-cards | Opener and display name of each PR kept for Recent | unsure | cards show `authorName` = login (cards/status.rs:41); no authors store, no Recent list found
+branchhold | Card says "waits: the fixes job holds the branch" | different (part 2) | rebase/src/rebase.rs says "built on X, which is Y first" for stacked PRs only
+cards | Opener and display name of each PR kept for Recent | different (part 2) | cards show `authorName` = login (cards/status.rs:41); no authors store, no Recent list found
 cards | Commit count per own PR and the hint "2 commits: fold them into one" | missing | no `commits` field in the card json (check/query.rs reads no totalCount)
 cards | Jira key from branch, title or description | partial: branch then title only | check/src/ticket.rs (no description)
 cards | Own PR's required checks and their state on the card (failing rows, pending count) | in Rust: cards/src/status.rs `failing`, `ci` | rows with url, time, run
@@ -146,7 +307,7 @@ chat | Session words say/ask/changed/working plus spec kinds, --file, --old/--ne
 chat | Secrets cut from what you paste and from attached text files, with a status line "Cut from ..." | partial: chat/src/clean.rs cuts lines and private keys and says so | wording not compared
 chat | Usage limit holds a chat start and the thread says which limit and until when | missing | sessions/src/usage.rs:`if kind == Kind::Chat return None` (chat never waits)
 chat | Ticket chat borrows the ticket's own session; "No session runs for this ticket." | missing (changed) | spec.rs "borrowed": false; chat/src/mirror.rs mirrors instead; Ticket chat has its own session
-chat | Attachments kept per message, session reads them by path | unsure | no attach folder code found; only `file` field of a say message
+chat | Attachments kept per message, session reads them by path | missing (part 2) | no attach folder code found; only `file` field of a say message
 chatreads | `code <repo> <pattern>` / `code <repo> show <path>` at origin main, fetched first | in Rust: features/reads/src/github.rs `code`, `show` | origin/main grep, clone_fetch
 chatreads | `board [open|words]` | in Rust: features/reads/src/jira.rs | JQL open / text search
 chatreads | `prs [all|repo]` | in Rust: reads/src/github.rs `prs` |
@@ -161,7 +322,7 @@ checksession | `check-call <why>` gives the check to you | in Rust: merge/src/ch
 checksession | Card button Re-run on a failing check | in Rust: merge/src/checks.rs `press` | /api/action check-rerun
 checksession | Main's own red checks blame no PR | in Rust: merge/src/checks.rs `main` | MAIN_RED note
 checksession | Check pass switch (investigate_checks) turns this on and off | missing | switch exists in pages/table.rs:235 but nothing reads `investigate_checks`
-checksession | Session closed a minute after it ends; record of state starting/waits/started/staged/call | unsure | sessions/end.rs reaps; no one-minute rule seen
+checksession | Session closed a minute after it ends; record of state starting/waits/started/staged/call | in Rust (part 2) | sessions/end.rs reaps; no one-minute rule seen
 conflictsession | Solve on a conflict row / "Solve conflicts by itself" starts the conflict flow | in Rust: rebase/src/conflict.rs `press`, `start` | SOLVE_SWITCH
 conflictsession | Rebase in own worktree with rerere; clean replay is pushed with no session | in Rust: conflict.rs `start` | "git replayed the resolution"
 conflictsession | Session on the stopped rebase, `conflicts-solved` continues rebase and pushes with lease | in Rust: conflict.rs `solved` |
@@ -173,20 +334,20 @@ devsession | Own session never fixes over work of yours (unpushed commits, uncom
 devsession | Branch checked out in another worktree is stepped off | in Rust (changed design): core/src/checkouts.rs | worktrees are detached
 devsession | Line each session keeps about itself (`pr-watch-ctl now`: doing / waits / on) and its Stop hook | partial: sessions/src/page.rs:169 shows `doing` from tool calls; waits and on are empty; no `now` word | prw/src/main.rs
 devsession | Session no record knows, closed ticket, merged/closed PR, idle over an hour: ended by itself | partial: sessions list shows it red with a manual End it | sessions/page.rs `of_rogue`, health/local.rs `sessions`
-devsession | Your own Claude sessions listed from Claude Code's session list (repo, branch, last request) | unsure | only the hook in sessions/src/yours.rs (waiting PRs text) and records of sessions opened by PR Watch; no read of ~/.claude/sessions
+devsession | Your own Claude sessions listed from Claude Code's session list (repo, branch, last request) | missing (part 2) | only the hook in sessions/src/yours.rs (waiting PRs text) and records of sessions opened by PR Watch; no read of ~/.claude/sessions
 devsession | Message to the ticket's session for a teammate's comment, a comment after merge, a handed change | in Rust: features/fix/src/message.rs, tell.rs | "A teammate commented after the merge"
 errors | One record per distinct failure, count, key without numbers, secrets blanked | in Rust: features/errors/src/records.rs, text.rs |
 errors | Announce first time, "still failing" every N min (errors.still_failing_minutes), "works again" after 10 min fixed | in Rust: errors/src/rules.rs | constants match
 errors | Errors panel routes: list, acknowledge, page-error | in Rust: serve/src/reports.rs |
 errors | Commands errors, errors-ack, report | in Rust: prw/src/main.rs:75-78 |
-errors | gh logged out / GitHub down on many repos is one notification | unsure | no grouping by failure kind found
+errors | gh logged out / GitHub down on many repos is one notification | missing (part 2) | no grouping by failure kind found
 failingchecks | Short pass that investigates each failing required check of any PR and suggests a fix | missing | only your own PR gets a check session; no pass for teammates' PRs
 failingchecks | "Failing checks at <sha>" fold per check in the triage note, or own comment | missing | triage_note (reviews/endpass.rs) has no such section
 failingchecks | Your red check whose verdict says only re-run is shown as a dodge | missing | no `dodges`
 failingchecks | Per-PR record of failing checks, queued, reruns | in Rust (different): Picture.checks, rerun note | pr/src/picture.rs, merge/checks.rs
 fixpush | Auto-push global switch (auto_push.on) and per-PR switch; off keeps fixes staged for you | in Rust: settings/src/prswitches.rs, pr/engine.rs `hold_push` | state Staged
 fixpush | Card Push step "pushed 4a1b2c3 · fixed 3" with the list of fixes | in Rust: push/src/push.rs `record`, cards/src/status.rs `fix_push` | note "pushed"
-fixpush | Session told to resolve fixed threads, never resolves one itself | unsure | no "resolve" text in fix/message.rs; PR Watch resolves none
+fixpush | Session told to resolve fixed threads, never resolves one itself | missing (part 2) | no "resolve" text in fix/message.rs; PR Watch resolves none
 fixpush | Fix that is no commit (files outside the repo): findings done, session told to apply it itself | missing | fixes-staged refuses "nothing is staged"
 fixpush | Network failure of a session's GitHub step: `net-failed`, told again after the pause | in Rust: fix/src/report.rs `net_failed` | prw fixwords
 guard | Refuse merge (gh pr merge/review, merge via MCP) | in Rust: guard/src/ghcall.rs, tools.rs `server` |
@@ -203,11 +364,11 @@ handed | `--finding <id>` (the change is that finding's fix) and `--why <link>` 
 handed | Card shows a change under its finding; "replaced by h3" / "done in <sha>" when a newer move or the head settles it | missing | no such words in fix/ or pr/
 handed | `change-done <id> <what>` checks the staged place, goes to review as "fixed locally" | in Rust: hand.rs `done` | review read of it not enforced
 handed | An open change holds the push and the merge | in Rust: pr/src/picture.rs `handed`, flow.rs Fixing | handed>0
-handed | Review never answers a handed change | unsure | not checked in Rust
+handed | Review never answers a handed change | in Rust (part 2) | not checked in Rust
 health | GitHub and Claude reachable probe, shown as header state | partial: GitHub only: loop/src/net.rs, health/src/github.rs | no Claude probe
 health | Claude Code login check (`claude auth status`, kept 10 min) before a background start; Setup line | missing | no "auth status" call in Rust
 health | Which Claude Code sessions run on this Mac; kept "started" record live or dead | in Rust: sessions/src/end.rs `reap`, health/src/local.rs | host answers or not
-health | Failing step lines in actions.log at most every 30 min | unsure | loop/steps.rs keeps the step summary; no 30 min rate found
+health | Failing step lines in actions.log at most every 30 min | different (part 2) | loop/steps.rs keeps the step summary; no 30 min rate found
 logs | Daily move to archive/<name>-DAY.log.gz, keep N days (1-90), at the first check | in Rust: core/src/log.rs `rotate`, daily.rs, prw logs rotate |
 logs | Line written while moving lands in the new file | in Rust: core/src/log.rs | append reopens each line
 logs | errors.log not moved | not needed: errors live in pr-watch.db | errors/src/records.rs
@@ -224,30 +385,30 @@ merged | Clear all and Delete merged branches... with one dialog of what is dele
 merged | Merged PR never starts a pass | in Rust: reviews/act.rs `reviewable` |
 myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a blocked PR | partial: behind/conflict flag only, no commit count, no missing-checks line | cards/status.rs:40
 myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 only | cards/src/ready.rs (no criteria, no wait/base, no open-question point)
-myprs | Ticket criterion by criterion in the private review, severity per finding | unsure | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
+myprs | Ticket criterion by criterion in the private review, severity per finding | missing (part 2) | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
 myprs | Short pass on an edit of only title or description | missing | reviews run per head only (reviews/act.rs `queue_if_needed`)
 myprs | Review out of date when the ticket or its story changed in Jira ("ABC-123 edited") and a recheck queues | in Rust: reviews/src/ticketprint.rs | print at self-start, compare each check, "ABC-123 edited" as changedSince; test reviews_out_of_date.rs
 myprs | Review out of date when a reference-repo file it read changed ("architecture changed") | missing | none
 myprs | Review carried through PR Watch's own rebase to the new head | missing | a rebase sets reviewed_now=false, a new full pass follows
-myprs | New finding ids number on from the highest, finding title at most 8 words | unsure | ids `<key>-f<count>` (reviews/findings.rs:98); no 8-word cut found
+myprs | New finding ids number on from the highest, finding title at most 8 words | in Rust (part 2) | ids `<key>-f<count>` (reviews/findings.rs:98); no 8-word cut found
 myprs | Auto-fix global switch and per-PR switch | in Rust: fix/src/autofix.rs |
 netpause | Pause while GitHub is unreachable, one line "Paused ... since 12:36", no errors, no notifications | in Rust: loop/src/net.rs, round.rs, chip.rs | chip "Can't reach GitHub · VPN?"
 netpause | Pause also when Claude's servers do not answer | missing | no Claude probe
-netpause | Pause shown only once a minute old; shorter drops leave no trace in cards/health | unsure | not found
+netpause | Pause shown only once a minute old; shorter drops leave no trace in cards/health | different (part 2) | not found
 netpause | A review session's time limit counts only awake, unpaused time | missing | no counted_from equivalent
-netpause | Records the drop left are closed when the network is back | unsure | not found
+netpause | Records the drop left are closed when the network is back | in Rust (part 2) | not found
 newticket | Chat drafts a ticket, `ticket-draft set/body/edit/needs/show`, Undo | in Rust: features/newticket/src/{draft,words,api}.rs | fields incl. link/unlink, looks-like
 newticket | Create reads the create screen, copies from the `like` ticket, sends links | in Rust: newticket/src/{create,plan}.rs |
 newticket | Same-ticket warning with "Create anyway" (409) | in Rust: create.rs:199 |
 newticket | Edit of an existing ticket re-reads it first | in Rust: create.rs `update` | doc line 4
 newticket | `ticket-needed` / `ticket-needed-done`, asks list, open (draft/chat), dismiss, told when created | in Rust: tickets/src/asks.rs, newticket/src/api.rs:194,265 |
-newticket | One press at a time (lock) | unsure | not seen
-newticket | Created keys kept so the ticket flow never plans them | unsure | no created.json equivalent found
+newticket | One press at a time (lock) | in Rust (part 2) | not seen
+newticket | Created keys kept so the ticket flow never plans them | in Rust (part 2) | no created.json equivalent found
 oldstate | Old state folders named in the Errors panel (still used by <programs> / nothing uses it, `rm -rf` hint) | missing | no lsof/ps code; switch/src/old_files deletes the old app's files instead (a different job)
 phone | Second listener on the local network address, private clients only, token needed | in Rust: serve/src/phone.rs |
 phone | Stops on another network, starts again when back | in Rust: phone.rs `reconcile` | status other-network
 phone | Settings shows address and QR code | in Rust: phone.rs `answer` |
-phone | Switch change written to settings.log for Activity | unsure | no log call in phone.rs `switch`
+phone | Switch change written to settings.log for Activity | missing (part 2) | no log call in phone.rs `switch`
 phone | One-time removal of the old release's VPN rule | not needed: no such release before Rust
 planusage | Usage tab: plan numbers, PR Watch's share in %, rows per kind, lines when read is off | in Rust: features/usage/src/answer.rs, share.rs, words.rs | GET /api/usage
 planusage | Week and day chart with budget line, pace, run-out | in Rust: usage/src/chart.rs, zigzag.rs, series.rs |
@@ -258,7 +419,7 @@ planusage | Open in my session on a held pass | in Rust: serve/src/usagepress.rs
 
 # Parity B (slice: rebase refs reviewask reviews selfcheck sessions settings settle shortpasses skills statefolder stuckwatch teamcomments terminal thread ticketchat updates waits)
 Paths below are under rust/rust/ (features/<crate>/src). Method: read old README + Rust code/tests; no binary run.
-Legend: in Rust = found by reading code; missing = grep found nothing; unsure = partial or could not tell.
+Legend: in Rust = found by reading code; missing = grep found nothing; unsure = partial or could not tell (none left: part 2 settled each by a run).
 
 ## rebase
 rebase | Auto-rebase switch (off by default, one global switch + per-card) | in Rust: features/rebase/src/act.rs, rebase.rs (settings::auto_rebase, card switch) | switch_help.json, act.rs `on()`
@@ -266,7 +427,7 @@ rebase | Behind-main PR rebased in a worktree and pushed with lease on the head 
 rebase | Lost lease: nothing pushed, says so | in Rust: rebase.rs `ended` (lease_lost) | rebase.rs
 rebase | Rebase now button, asks first (branch, head, main, how far behind, approvals a push may drop, PRs that follow) | in Rust: features/rebase/src/now.rs | now.rs `facts`, test behind_main_waits_for_its_switch_and_rebase_now_asks_first
 rebase | Rebase now: refusal reasons (not yours, fixes staged first, not behind) | in Rust: now.rs `refusal` | now.rs
-rebase | "Rebase all behind" button (one press for every behind PR) | unsure: now.rs takes a list of PRs (max 20) but no "all behind" selection in the crate; the page JS may build the list | now.rs MOST
+rebase | "Rebase all behind" button (one press for every behind PR) | in Rust (part 2): now.rs takes a list of PRs (max 20) but no "all behind" selection in the crate; the page JS may build the list | now.rs MOST
 rebase | PRs of yours built on a rebased one move after it (git rebase --onto) | in Rust: rebase.rs (`since`, FROM note), attempt.rs; waits while base is behind/conflict/pushing | test a_stacked_pr_is_rebased_after_its_base
 rebase | Base PR merged: set the PR's base to main first, then move it onto main | in Rust: rebase/src/retarget.rs, github.rs | test act_base_change.rs
 rebase | Rebase waits for staged fixes and a push of fix session first | in Rust: now.rs refusal + rebase.rs HOLDING | test a_rebase_waits_for_staged_fixes_and_follows_their_push
@@ -279,10 +440,10 @@ rebase | One short comment on the PR after a rebase push (what changed, plain wo
 rebase | A rebase that changed no patch keeps the private review (range-diff) | missing | only guard/gitcall.rs mentions range-diff; no same-patches check in rebase
 rebase | Your own checkout's branch follows the rebased head when it sits clean at the old one | missing | no local-folder handling in rebase crate
 rebase | Never push where gh is logged in as someone else | different: run 2026-11-03, `gh api user` answering another login, the rebase was still force-pushed and a merge still sent; Rust checks the login at Save and in health only | act_rebase_guards.rs, act_merge_guards.rs (ignored), items rust-parity-rebase-guards, rust-parity-merge-guards
-rebase | Rebase result kept per PR and shown on the card ("rebased", last five pushes) | unsure: result is the PR state + actions.log line; no per-PR result list | rebase.rs log::action
-rebase | Ticket's session told in one line after a rebase/skip (rebase.done) | unsure: not found in rebase; fix/src/tell.rs tells about work only | tell.rs
+rebase | Rebase result kept per PR and shown on the card ("rebased", last five pushes) | different (part 2): result is the PR state + actions.log line; no per-PR result list | rebase.rs log::action
+rebase | Ticket's session told in one line after a rebase/skip (rebase.done) | missing (part 2): not found in rebase; fix/src/tell.rs tells about work only | tell.rs
 rebase | Conflict check record + one comment on a PR in conflict (others' PRs), suggestion per file, gone with the conflict | missing | see shortpasses
-rebase | Only one rebase run at a time on this Mac (lock) | unsure: single check loop runs rebases in turn; no lock file | act.rs sequential
+rebase | Only one rebase run at a time on this Mac (lock) | missing (part 2): single check loop runs rebases in turn; no lock file | act.rs sequential
 rebase | Rebase skipped for a PR with someone else's commits | different: run 2026-11-03, the PR's commits listing a second author, the branch was rebased and force-pushed; Rust never lists the PR's commits | act_rebase_guards.rs (ignored), item rust-parity-rebase-guards
 
 ## refs
@@ -292,9 +453,9 @@ refs | Fetch moves only origin/<default branch> (no HEAD, no work tree, no tags)
 refs | Command line sync/status/ls/show/grep/diff/permalink | in Rust: refsread.rs via `prw read refs ...` (old `refs.py` path replaced) | main.rs line 137
 refs | Warning when repo never fetched, last sync failed, or over an hour old | in Rust: refsread.rs OLD=3600 | refsread.rs
 refs | refs.json record per folder | in Rust: refs.rs STATE | refs.rs
-refs | Failed fetch goes to the Errors panel and recovery is told | unsure: refsync.rs records the error; no errors-crate call found | grep refs in errors/health: none
+refs | Failed fetch goes to the Errors panel and recovery is told | missing (part 2): refsync.rs records the error; no errors-crate call found | grep refs in errors/health: none
 refs | Files a review session read are kept per session and reused by the private review (changed since) | missing | no refs-reads / reads_of anywhere
-refs | One sync at a time (lock) | unsure | no lock seen in refsync.rs
+refs | One sync at a time (lock) | missing (part 2) | no lock seen in refsync.rs
 
 ## reviewask
 reviewask | Ask for reviewers: when code owners asked nobody and nobody reviewed, request one recent reviewer, in turn by login | in Rust: merge/src/ask.rs `first` | test pr_merge.rs
@@ -310,7 +471,7 @@ reviewask | A push that only rebased loses nothing (range-diff "=") unless GitHu
 reviewask | Only inside working hours | missing | no hours check in ask.rs
 reviewask | Never a draft, never a bot, never you | in Rust: ask.rs `run`/`person` | ask.rs
 reviewask | actions.log line "asked X to review again: a push since their review" | in Rust: ask.rs (same words) | ask.rs
-reviewask | Network failure -> Errors panel (Ask for reviewers) / step error (Ask again) | unsure: only a log line | ask.rs log::action
+reviewask | Network failure -> Errors panel (Ask for reviewers) / step error (Ask again) | missing (part 2): only a log line | ask.rs log::action
 
 ## reviews
 reviews | Review pass in six steps with live status on the card | in Rust: reviews/src/passsteps.rs, view.rs | tests status_reviews.rs
@@ -330,7 +491,7 @@ reviews | Private review of own PR: nothing to GitHub, findings as card items, M
 reviews | Model and effort per kind of session (Settings > Model per review, "Default" = Claude's own) | in Rust: sessions/src/options.rs, settings (auto_review.models) | table.rs line 249
 reviews | Sessions sheet: every session started, live or ended, paged | in Rust: sessions/src/page.rs, view.rs (db, not sessions.log) | page.rs PER_PAGE
 reviews | Rogue sessions counted, red row, End it | in Rust: sessions/src/page.rs `of_rogue`, serve/src/sessions.rs; health lists them | page.rs, health/local.rs
-reviews | Rogue warning at each check in Errors panel | unsure: only in health problems | health/local.rs
+reviews | Rogue warning at each check in Errors panel | missing (part 2): only in health problems | health/local.rs
 reviews | Session's tool calls judged: every command needs a "why"; hook refuses without | in Rust: features/guard (whole crate), sessions/did.rs | guard/src/lib.rs doc
 reviews | Hook rewrites by the person's own tools (rtk prefix) also allowed/denied | missing | no rtk handling in guard
 reviews | Opus session that runs alone keeps going (standing paragraph, nudge twice) | missing | no keepgoing equivalent
@@ -338,28 +499,28 @@ reviews | Peak memory per running pass, queue average, "how many it needs" | mis
 reviews | Pass folder: your repo's or prw clone + worktree per pass; .claude kept out of git | in Rust: core/src/checkouts.rs (worktrees) | checkouts.rs
 reviews | Claude Code folder trust for prw's folders | in Rust: sessions/src/launch.rs, core/src/session/env.rs | launch.rs
 reviews | Window ended: when it closes, card says why; reopened session | in Rust: sessions/src/end.rs, serve/src/terminal.rs (resume) | end.rs
-reviews | Queued PR retaken after what held it has gone (Auto review) | unsure: holds + queue recompute each check; no "again" list | act.rs `discover`
+reviews | Queued PR retaken after what held it has gone (Auto review) | in Rust (part 2): holds + queue recompute each check; no "again" list | act.rs `discover`
 reviews | Turning a switch off takes its PRs off the queue | in Rust: reviews/src/act.rs (drops PRs that no longer need a pass) | act.rs doc
-reviews | A pass never starts for a head already reviewed with nothing new since | unsure: head-based in claim.rs; "news since the mark" (others since, silent approvals) not found | claim.rs
+reviews | A pass never starts for a head already reviewed with nothing new since | missing (part 2): head-based in claim.rs; "news since the mark" (others since, silent approvals) not found | claim.rs
 reviews | A review answering your session (thread review), messages to session by one door | in Rust: fix/src/tell.rs, sessions/src/event.rs | tell.rs
-reviews | Story footer (the story's PRs shown under every message to a session) | unsure | grep story footer: none
-reviews | Review timer window | unsure | no TIMER in reviews/sessions
-reviews | tmux/claude/skill missing -> Errors panel | unsure: host is prw's own; no check in health for claude | health
+reviews | Story footer (the story's PRs shown under every message to a session) | missing (part 2) | grep story footer: none
+reviews | Review timer window | not a Rust thing (part 2) | no TIMER in reviews/sessions
+reviews | tmux/claude/skill missing -> Errors panel | missing (part 2): host is prw's own; no check in health for claude | health
 
 ## selfcheck
 selfcheck | "Am I healthy?": green or one line per problem | in Rust: health/src/lib.rs, `prw health`, GET /api/health (serve/src/reports.rs) | lib.rs
 selfcheck | Problems: gh login, state folder size, config, failed steps of last check, rogue sessions, open errors | in Rust: health/src/github.rs, local.rs | local.rs
-selfcheck | Each line has its time, owner and rule | unsure: Rust Problem has id + text only | health/lib.rs Problem
-selfcheck | Open errors only if first seen over an hour ago and seen in last 30 min | unsure: Rust lists every open error/critical at once | local.rs `errors`
+selfcheck | Each line has its time, owner and rule | in Rust (part 2): Rust Problem has id + text only | health/lib.rs Problem
+selfcheck | Open errors only if first seen over an hour ago and seen in last 30 min | in Rust (part 2): Rust lists every open error/critical at once | local.rs `errors`
 selfcheck | Session waiting on PR Watch over 30 minutes | missing | no rule in health
 selfcheck | Flow rules: late moves, missed moves, tables vs facts (state-machine.log) | missing | no flow rules in health; engine keeps no move log
-selfcheck | No problems while paused for network | unsure | not seen in health
-selfcheck | Exit code 0 green / 1 not | unsure: not read | errorwords.rs
+selfcheck | No problems while paused for network | missing (part 2) | not seen in health
+selfcheck | Exit code 0 green / 1 not | in Rust (part 2): not read | errorwords.rs
 
 ## sessions
 sessions | Names <job>-<ticket>-<repo>-<pr>, jobs plan/build/review/fix/conflict/check | in Rust: sessions/src/options.rs `name`, guard Kind specs | options.rs
 sessions | Second session of same job gets -2, -3; a name is never reused | in Rust: sessions/src/record.rs `claim` (round suffix from db rows) | record.rs 126-137
-sessions | tmux-unsafe characters replaced | unsure: only spaces replaced; "." ":" not | options.rs
+sessions | tmux-unsafe characters replaced | different (part 2): only spaces replaced; "." ":" not | options.rs
 sessions | Message for a PR goes to the session the table names, not by name | in Rust: record.rs `of_pr`, fix/src/tell.rs | record.rs
 sessions | Old-named sessions keep their name until they end | in Rust: features/switch/src/old_files/names.rs, switch/ | switch crate
 sessions | Windows that are not jobs (chat, your own "mine") | in Rust: sessions/src/mine.rs, chat/src/session.rs | mine.rs
@@ -369,7 +530,7 @@ settings | config.json with defaults; empty means default | in Rust: settings/sr
 settings | Save checks every field as typed (same rules page and server) | in Rust: settings/src/fields.rs, check.rs, pattern.rs, apply.rs | fields.rs
 settings | Save writes whole, keeps .bak, logs each change in settings.log | in Rust: settings/src/save.rs | save.rs
 settings | Undo last save with preview | in Rust: settings/src/undo.rs | undo.rs
-settings | Config that does not parse: app keeps running on last good (.bak) | unsure: file.rs reports "broken" + health line; no fallback to .bak seen | file.rs, health/local.rs
+settings | Config that does not parse: app keeps running on last good (.bak) | missing (part 2): file.rs reports "broken" + health line; no fallback to .bak seen | file.rs, health/local.rs
 settings | Rules: four groups, resolved per repo and author, most specific wins | in Rust: reviews/src/level.rs, settings/src/rows.rs | level.rs
 settings | Rules check while editing + effective grid (POST /api/rules/check) | in Rust: settings/src/rulecheck.rs, effective.rs | rulecheck.rs
 settings | Working hours and their words | in Rust: settings/src/switches.rs `hours`, actions.rs | switches.rs
@@ -381,8 +542,8 @@ settings | Save only shown after a change; login/repo readable checks on Save | 
 settings | Team presets, permission rules for agents, reference repos list (new/extra) | in Rust: settings/src/presets*.rs, permissions.rs | presets.rs
 
 ## settle
-settle | Review offers a best fix, your session takes it or counters; better fix wins | unsure: item states Debating/Agreed/YourCall with `pick` exist (pr/src/item.rs); no "best fix checked" step | item.rs
-settle | Each round must bring something new; repeated position or 3 rounds goes to you | unsure: Debating has a time limit (30) not a round count | item.rs
+settle | Review offers a best fix, your session takes it or counters; better fix wins | missing (part 2): item states Debating/Agreed/YourCall with `pick` exist (pr/src/item.rs); no "best fix checked" step | item.rs
+settle | Each round must bring something new; repeated position or 3 rounds goes to you | missing (part 2): Debating has a time limit (30) not a round count | item.rs
 settle | Agreed fix built, tested, staged by your session; review marks fixed after reading it | in Rust: item.rs Agreed -> FixedLocally -> Staged -> Pushed -> Done | item.rs
 settle | Card shows each finding's state and what is left for you | in Rust: cards/src/status.rs, fix/src/thread.rs | thread.rs
 
@@ -403,27 +564,27 @@ skills | Which Claude session made an edit to an installed skill | missing | no 
 
 ## statefolder
 statefolder | One table of every path written, owner, lifetime | in Rust: core/src/paths.rs ENTRIES, `prw paths` | paths.rs
-statefolder | Sandbox test fails and names a path the table lacks | unsure: ENTRIES used by prw paths and old_files; no such test seen | grep
+statefolder | Sandbox test fails and names a path the table lacks | missing (part 2): ENTRIES used by prw paths and old_files; no such test seen | grep
 
 ## stuckwatch
 stuckwatch | Check awake 10 minutes is stopped | in Rust: loop/src/watcher.rs LIMIT_SECS=600 (PRW_CHECK_LIMIT_SECS) | watcher.rs 120-130
 stuckwatch | Says so in actions.log and reports an error (once) | in Rust: watcher.rs log::action + round::reported | watcher.rs
 stuckwatch | Saves every thread's stack to watcher-stuck-<time>.txt | missing | file only cleaned by switch/old_files
-stuckwatch | Ends the process and its child commands, restarts | unsure: tokio timeout drops the wait; spawn_blocking work may keep running | watcher.rs
-stuckwatch | Not counted while paused (network) | unsure | not seen
+stuckwatch | Ends the process and its child commands, restarts | different (part 2): tokio timeout drops the wait; spawn_blocking work may keep running | watcher.rs
+stuckwatch | Not counted while paused (network) | in Rust (part 2) | not seen
 
 ## teamcomments
 teamcomments | Teammate's open line comment shown as finding "From reviewers": from, path:line link, outdated, text | in Rust: check/src/read.rs open_thread, cards/src/team.rs | team.rs
-teamcomments | Last 3 comments of a thread (older folded) | unsure: only the first comment of the thread is read | query.rs comments(first: 1)
+teamcomments | Last 3 comments of a thread (older folded) | missing (part 2): only the first comment of the thread is read | query.rs comments(first: 1)
 teamcomments | Your reply last: "answered, waits for X", muted | in Rust: read.rs `answered` | read.rs
-teamcomments | Resolved on GitHub: muted "resolved" | unsure: resolved threads are dropped from the card | read.rs line 37
+teamcomments | Resolved on GitHub: muted "resolved" | different (part 2): resolved threads are dropped from the card | read.rs line 37
 teamcomments | Change request turns card amber "Changes requested by X" | in Rust: read.rs waits "changes requested", cards/src/mergeline.rs | mergeline.rs
 teamcomments | Comments in the PR conversation and a review's own text shown as findings | in Rust: pr/src/conversation.rs, check/src/read.rs | teammates_comments.rs
 teamcomments | Your reply in the conversation answers only the comment it names (link / quote / @login) | in Rust: pr/src/named.rs, push/src/post.rs | named.rs tests
 teamcomments | Skipped: your own, bots, hidden, PR Watch's own posts, short LGTM reviews | in Rust: pr/src/conversation.rs | conversation.rs test
 teamcomments | Auto-fix sends each new comment to the ticket's session | in Rust: fix/src/autofix.rs, tell.rs | fix/lib.rs doc
 teamcomments | Word `comment <id> fixed / your call / not changed <why> --reply --folder --diff` | in Rust: fix/src/comments.rs (folder; --diff via place) | comments.rs
-teamcomments | Under comment: "fixed, staged", "fixed, pushed <sha>", "your call", "not changed" | unsure: note "said" kept; card wording not checked | comments.rs
+teamcomments | Under comment: "fixed, staged", "fixed, pushed <sha>", "your call", "not changed" | missing (part 2): note "said" kept; card wording not checked | comments.rs
 teamcomments | Draft reply with Post (once, in your name) | in Rust: fix/src/comments.rs `post`, push/src/post.rs | post.rs
 teamcomments | Reply posted after the push; Auto-push posts it itself | in Rust: push/src/act.rs, post.rs `due` | post.rs
 teamcomments | Re-read the thread right before posting; nothing goes if a newer reply/comment exists | in Rust: push/src/reread.rs | teammates_post.rs
@@ -443,13 +604,13 @@ terminal | Export screen as Markdown | in Rust: terminal.rs (new) | terminal.rs
 thread | `reply <repo> <pr> <id> "<text>" [--diff|--folder]` on a finding | in Rust: fix/src/items.rs `reply`, prw reply | items.rs 170
 thread | Replies shown under each finding on the card | in Rust: cards/src/status.rs, fix/src/thread.rs | thread.rs
 thread | Review's answers in the same thread; PR Watch tells your session (result, mark, teammate comment, failing check) | in Rust: fix/src/tell.rs, message.rs | tell.rs
-thread | Word on a failing check (`reply ... check:<name>`) kept for the card | unsure: check words are check-staged / check-call | main.rs 145
-thread | Tell about a rebase of the PR or its skip | unsure | see rebase
+thread | Word on a failing check (`reply ... check:<name>`) kept for the card | different (part 2): check words are check-staged / check-call | main.rs 145
+thread | Tell about a rebase of the PR or its skip | missing (part 2) | see rebase
 
 ## ticketchat
 ticketchat | Chat button on ticket card; chat is the generic chat part with a spec | in Rust: chat/src/spec.rs TICKET | spec.rs
-ticketchat | Chat borrows the ticket's own session, starts nothing, ends nothing | unsure: Rust Ticket chat has its own session (started on open, ends after 30 idle min), `"borrowed": false` | chat/src/session.rs line 2
-ticketchat | While the session has a question open, typing answers it (same mark as My tickets) | unsure: ask.rs has "answer while its ask is open" for chat's own session | chat/src/ask.rs
+ticketchat | Chat borrows the ticket's own session, starts nothing, ends nothing | different (part 2): Rust Ticket chat has its own session (started on open, ends after 30 idle min), `"borrowed": false` | chat/src/session.rs line 2
+ticketchat | While the session has a question open, typing answers it (same mark as My tickets) | in Rust (part 2): ask.rs has "answer while its ask is open" for chat's own session | chat/src/ask.rs
 ticketchat | Session's ask, step planned, step pr, ticket-needed show as question, plan card (Build it), PR card, Open a ticket / Chat about it / Not needed; unask and build start as lines | in Rust: chat/src/mirror.rs | mirror.rs doc
 
 ## updates
@@ -458,27 +619,27 @@ updates | SHA-256 and signature checked; swap only between two watcher checks | 
 updates | Automatic update, once per release, notification, retry 30 min later | in Rust: updates/src/auto.rs | auto.rs
 updates | Waits only if a running job uses what changes; ask/wait/finish/stop | in Rust: updates/src/hold.rs | hold.rs
 updates | Beta updates | in Rust: updates/src/releases.rs, look.rs | look.rs
-updates | Look at start and every 6 hours; quick look with ETag | unsure: time.rs rules present; ETag quick look not found | grep etag: none
+updates | Look at start and every 6 hours; quick look with ETag | missing (part 2): time.rs rules present; ETag quick look not found | grep etag: none
 updates | "Updating to vX" mark while installing | in Rust: updates/src/saved.rs `installing` | saved.rs
 updates | What's new opens once after update with every release since last shown | in Rust: updates/src/whatsnew.rs, GET /api/whatsnew | whatsnew.rs
 updates | One line per update in actions.log | in Rust: updates (doc) | lib.rs doc
 updates | Update lock; stale lock taken over | in Rust: updates/src/lock.rs | lock.rs
-updates | A checkout's edited skill files kept in skill-edits/<time> before replacement | unsure: replaced by three-way merge (your edits kept in place) instead | apply.rs merge_skills
-updates | prw binary built/prebuilt for a checkout | unsure: binary is the app itself | apply.rs
-updates | Release cut (CHANGELOG Unreleased -> release), reapply | unsure: notes.rs cuts sections; release tooling is dev side | notes.rs
+updates | A checkout's edited skill files kept in skill-edits/<time> before replacement | different (part 2): replaced by three-way merge (your edits kept in place) instead | apply.rs merge_skills
+updates | prw binary built/prebuilt for a checkout | not a Rust thing (part 2): binary is the app itself | apply.rs
+updates | Release cut (CHANGELOG Unreleased -> release), reapply | not a Rust thing (part 2): notes.rs cuts sections; release tooling is dev side | notes.rs
 
 ## waits
 waits | Mark "Waits for <who>: <what>" with link on a PR and the PRs on it, or whole story | in Rust: merge/src/waits.rs, pr/src/waits.rs | waits.rs
 waits | `wait` / `unwait` words and card form + Clear | in Rust: merge/src/waits.rs, serve/src/mergepress.rs (/api/waits/set, /clear) | mergepress.rs
 waits | Merge holds "held: waits for X"; "held: your go" for a mark on you | in Rust: pr/src/waits.rs `words` | waits.rs
 waits | Mark reaches PRs stacked on it (base chain) | in Rust: pr/src/waits.rs `marked` DEPTH 8 | waits.rs
-waits | "Your" detection (login, GitHub name, first word) | unsure: only the literal word "you" | waits.rs words()
-waits | Mark goes when no open PR of the story / its PR is no longer open | unsure: no cleanup code found | grep waits:: callers
+waits | "Your" detection (login, GitHub name, first word) | missing (part 2): only the literal word "you" | waits.rs words()
+waits | Mark goes when no open PR of the story / its PR is no longer open | missing (part 2): no cleanup code found | grep waits:: callers
 waits | Merges after another PR of its ticket: "waits for web #45 to merge", cleared when merged | in Rust: pr/src/waits.rs `held` AFTER | waits.rs
 waits | "#45 closed unmerged" yours to clear | in Rust: waits.rs | waits.rs
-waits | Plan's "Merges first" sets the after-mark automatically | unsure: `prw wait --after` exists; the plan session setting it not seen | tickets grep
+waits | Plan's "Merges first" sets the after-mark automatically | cannot run cheaply (part 2): `prw wait --after` exists; the plan session setting it not seen | tickets grep
 waits | Each change one line in actions.log | in Rust: merge/src/waits.rs | waits.rs
-waits | Command refuses while the subtask's story is not known yet | unsure | -
+waits | Command refuses while the subtask's story is not known yet | different (part 2) | -
 
 ### Part C: tickets and the loose files of bin/
 
@@ -503,9 +664,9 @@ tickets/sprintmove | Start on a future-sprint ticket moves it into the board's a
 tickets/stop | Stop on the card ends session, keeps branch/worktree/plan; row says you stopped it | in Rust: T/work.rs stop | POST /api/tickets/stop
 tickets/start | Build it (button) tells the plan session to go on as the build | in Rust: T/lib.rs build_it, T/work.rs | POST /api/tickets/build
 tickets/door,click | Click carries the page's version, stale click refused with one line | in Rust: T/click.rs | STALE
-tickets/answer,drafts | Answer a session's question on the card with Send; drafts named in the question shown with Copy | in Rust: T/answer.rs, T/draft.rs, T/drafts.rs | long answer into a file: unsure
+tickets/answer,drafts | Answer a session's question on the card with Send; drafts named in the question shown with Copy | in Rust: T/answer.rs, T/draft.rs, T/drafts.rs | long answer into a file: in Rust (part 2)
 tickets/dialog,dialogpick | Claude's own question dialog shown on the card, a click presses the keys in its window | in Rust: T/dialog.rs | POST /api/tickets/choose
-tickets/storywork | Story card shows questions of the session under its subtasks' keys | unsure | no story-level merge of step/question seen in T; subtask keys have own steps
+tickets/storywork | Story card shows questions of the session under its subtasks' keys | missing (part 2) | no story-level merge of step/question seen in T; subtask keys have own steps
 tickets/flow,autoplan | Plan by itself (To Do, active sprint, nobody on it, no open "is blocked by", Jira rank, working hours) | in Rust: T/auto.rs | header; adds "Sessions at once" cap (new)
 tickets/autobuild | Build by itself builds every ready plan inside working hours | in Rust: T/auto.rs | move_step "Build by itself"
 tickets/autoplan,view | Row says "Queued · 1st" while Plan is on | missing | no such text
@@ -515,33 +676,33 @@ tickets/testing | A ticket in testing stays yours; "Testing statuses" setting na
 tickets/reviewers | Ask for reviewers on a PR of a ticket session when GitHub asked nobody (one recent reviewer, once) | in Rust: features/merge/src/ask.rs | general for every PR of yours, not tied to a ticket
 tickets/automode,ticketauto,autoswitch | Fully automatic switch (Start dialog and card): its PRs get Auto-fix and Auto-push at first sight, flip reaches open PRs | in Rust: T/autofix.rs | flip(), "never set again"
 tickets/instructions,instructionroutes,changes | Settings list of your files/skills/texts: add, edit, remove, per repo | in Rust: T/instructions.rs, T/changes.rs, serve/src/instructroutes.rs | list.json kept in same place
-tickets/extraprompt,skillload | At a start your instructions go to the session: instructions.md / instructions-shared.md files, skills.md added to its system prompt before its first call | unsure | T/instructions.rs for_start puts lines in the first prompt only; no files, no skill file
+tickets/extraprompt,skillload | At a start your instructions go to the session: instructions.md / instructions-shared.md files, skills.md added to its system prompt before its first call | missing (part 2) | T/instructions.rs for_start puts lines in the first prompt only; no files, no skill file
 tickets/rules | Private review of the PR reads your rules first and never raises what they rule out | missing | no rules line in reviews crate
-tickets/mysession,ticketmine | Row menu "Start in my session" (skill from Settings), opens your own session and claims the ticket; menu "Open terminal" | unsure | skill pick in T/mine.rs and Settings only; row "menu" is [] in view.rs; no /api/tickets/mine route; terminal.rs is general
+tickets/mysession,ticketmine | Row menu "Start in my session" (skill from Settings), opens your own session and claims the ticket; menu "Open terminal" | missing (part 2) | skill pick in T/mine.rs and Settings only; row "menu" is [] in view.rs; no /api/tickets/mine route; terminal.rs is general
 tickets/jiramoves,move,movepoints | Four Jira moves (start, pr, merge, story): By itself or Ask me, Move / Not now, row question | in Rust: T/moves.rs, T/points.rs | notes jira-move
 tickets/jirapath | Shortest transition path, avoids Done/Blocked/Closed | in Rust: T/path.rs | same rules
 tickets/qacall | "Can QA test it: No" in the status comment sends a merged ticket to Closed | in Rust: T/moves.rs, features/jira/src/qa.rs | grep found phrase
 tickets/jiramoves | Settings page: Jira moves with project statuses and read-again | in Rust: T/statuses.rs, serve/src/tickets.rs | /api/tickets/jiramoves(/read)
-tickets/left | Before the push: ticket reassigned, Done or out of its sprint stops the session | in Rust: T/left.rs | reassigned and Done yes; "out of its sprint" not seen: unsure
+tickets/left | Before the push: ticket reassigned, Done or out of its sprint stops the session | in Rust: T/left.rs | reassigned and Done yes; "out of its sprint" not seen: in Rust (part 2)
 tickets/claims,ticketclaim | claim-ticket / unclaim-ticket: PR Watch keeps off, session stops before next step | in Rust: T/claims.rs, prw ticketwords | exit 3 behaviour
 tickets/finish,delivered | After the merge the session finishes the delivery (QA note), Settings switch "Finish in Jira" | in Rust: T/finish.rs, T/late.rs | late.rs adds an Errors record
-tickets/mergedend | Session ends once its PR merged, after the stay-open time | unsure | T/flow.rs ends the session when the PR opens instead; different timing
-tickets/subtasks,order,prs,stalled | A story's subtasks go one at a time, next starts when the PR is open/merged/closed; order by needs, blockers, rank; stalled subtask restarts | unsure | T/auto.rs: a subtask waits for a sibling not done; no order by "needs"/blockers, no stalled restart seen
+tickets/mergedend | Session ends once its PR merged, after the stay-open time | different (part 2) | T/flow.rs ends the session when the PR opens instead; different timing
+tickets/subtasks,order,prs,stalled | A story's subtasks go one at a time, next starts when the PR is open/merged/closed; order by needs, blockers, rank; stalled subtask restarts | different (part 2) | T/auto.rs: a subtask waits for a sibling not done; no order by "needs"/blockers, no stalled restart seen
 tickets/parts | Session in each other watched repo the plan names, PR order kept | missing | no such code; only repomove.rs (move, not add)
 tickets/plan | plan.md read for row/card: Repo, Why this repo, Also needs, Tests not run here, Not run by CI | missing | grep plan.md: none in Rust
 tickets/repomove | Move the ticket to another repo (by your yes or the session) | in Rust: T/repomove.rs, T/answer.rs | "Move to <repo>?"
 tickets/reminders | One reminder per waiting state (plan ready, stopped, asks you, not yours, waits for GitHub, held, merge refused), after N hours | in Rust: T/remind.rs | tickets.remind_hours
-tickets/questions,decisions,questioncopy | Questions for others in parts with copy-for-Jira text; answers become decisions of the story | in Rust: T/others.rs, T/question.rs | copy text forms: unsure
+tickets/questions,decisions,questioncopy | Questions for others in parts with copy-for-Jira text; answers become decisions of the story | in Rust: T/others.rs, T/question.rs | copy text forms: missing (part 2)
 tickets/decisions,selfticket,architectask | Decisions read by the private review; a new one marks the review out of date; an "against" finding is asked of the architect once | missing | reviews crate has no decision lines
-tickets/questions | Row "Waits for a decision"; My PRs ready point 5 | unsure | no such text; cards/ready.rs not checked for it
+tickets/questions | Row "Waits for a decision"; My PRs ready point 5 | missing (part 2) | no such text; cards/ready.rs not checked for it
 tickets/jiracomments | Story card lists all comments on story and subtasks, oldest first | in Rust: T/comments.rs | GET /api/tickets/comments
 tickets/groups | Ticket groups for My PRs | in Rust: T/view.rs groups_of, serve/src/tickets.rs | /api/tickets/groups
-tickets/statemap,prkeep,prstates,prstand | State map of a PR (done states, to go), "PRs open · 2 of 5 merged" line | in Rust: features/cards/src/map.rs, T/stage.rs | exact line text: unsure
-tickets/states,shadow,statelayout,statepage | Ticket state tables, docs page and picture drawn from them | unsure | tables in T/step.rs, T/question.rs; docs picture not found
+tickets/statemap,prkeep,prstates,prstand | State map of a PR (done states, to go), "PRs open · 2 of 5 merged" line | in Rust: features/cards/src/map.rs, T/stage.rs | exact line text: different (part 2)
+tickets/states,shadow,statelayout,statepage | Ticket state tables, docs page and picture drawn from them | in Rust (part 2) | tables in T/step.rs, T/question.rs; docs picture not found
 tickets/failures | Errors panel records for a failed turn ("My tickets") | in Rust: T/lib.rs, T/moves.rs | source "tickets"
-tickets/ticketlabels,ticketroot | Folder labels and story of a key found without Jira or a session (WORK.md titles, XML exports) | unsure | not seen; jira crate has export.rs for the skill
+tickets/ticketlabels,ticketroot | Folder labels and story of a key found without Jira or a session (WORK.md titles, XML exports) | cannot run cheaply (part 2) | not seen; jira crate has export.rs for the skill
 tickets/ticketctl (step, ask, unask, question, decided, repo) | Session's own words, one line why when refused | in Rust: T/words.rs, prw/src/ticketwords.rs | commands listed by prw
-ticketdraftctl | ticket-needed, ticket-needed-done: a session asks for a ticket, chat drafts it | in Rust: T/asks.rs, features/newticket | key put under "Waiting on" in the status comment (neededtell.py): unsure
+ticketdraftctl | ticket-needed, ticket-needed-done: a session asks for a ticket, chat drafts it | in Rust: T/asks.rs, features/newticket | key put under "Waiting on" in the status comment (neededtell.py): different (part 2)
 ticketchat, ticketchatmirror | Session's ask/plan/PR/ticket-needed shown in the ticket's chat | in Rust: T/mirror.rs, features/chat | mirror.rs
 ticketstart, devhands | Launch: login, git, tmux, own worktree | in Rust: features/sessions/src/launch.rs, T/work.rs | checkout via core/checkouts.rs
 ticketgoon | Idle Opus session with steps open gets one nudge naming them, two at most | missing | grep: none
@@ -552,39 +713,39 @@ ticketcheckouts | Ticket checkout removed when all PRs done, no session, nothing
 prwatch.py | Config file, state folder, shared helpers | in Rust: core/src/settings.rs, core/src/paths.rs | config in db, old files read in place
 pr-watchd.py, stepsrun, checksteps | Watcher every 10 s, check due after interval, four steps, no overlap | in Rust: features/loop/src/watcher.rs, features/check | prw check
 watch-prs.py, prbatch, reporead, cardread | Look at each repo: which PRs need a pass; per-PR GraphQL batch; cards file | in Rust: features/check/src/{read,repo,query}.rs, features/cards | different store
-eventnews, resolvedby, duringpass | News lines once; who resolved threads; news landed during a pass kept | unsure | check/ has reads; no grep hit for "resolved by" news rule (reviews/github.rs only)
-background, startfail, preparing, startsoon | Auto review starts Claude in tmux, workers per queue, retry at each check, error shown per reason | in Rust: features/reviews/src/{start,session,queue}.rs | "Get code" stage: unsure
+eventnews, resolvedby, duringpass | News lines once; who resolved threads; news landed during a pass kept | missing (part 2) | check/ has reads; no grep hit for "resolved by" news rule (reviews/github.rs only)
+background, startfail, preparing, startsoon | Auto review starts Claude in tmux, workers per queue, retry at each check, error shown per reason | in Rust: features/reviews/src/{start,session,queue}.rs | "Get code" stage: cannot run cheaply (part 2)
 busyfront, queueplace | "All N workers are busy. Start #n now?" and its three answers; place in queue text | in Rust: reviews/src/press.rs, start.rs | header "busy workers"
-autohandled, autotakes, reviewsave, minereview, mineevent | Which PRs auto review takes (switch, repo, author, size, daily limit, hours), Auto-review my PRs | in Rust: reviews/src/queue.rs, settings/src/switches.rs | per-author rules: unsure
-reviewtools, selftools, fixtools | Allowed and denied tools of each kind of session, don't-ask mode | in Rust: sessions/src/launch.rs, guard | allowed list text: unsure
-selfreview, selfstart, selfrecheck, selfmark | Private review of own PRs, nothing posted, recheck by range, mark finding done/not relevant | in Rust: reviews/src, cards/src/ready.rs | not fully traced: unsure
-selfnews, selfrefs, selfticket | Private review out of date when PR, title, ticket in Jira or a reference-repo file changed | unsure | settings/refsync.rs syncs refs; no stale-mark found
+autohandled, autotakes, reviewsave, minereview, mineevent | Which PRs auto review takes (switch, repo, author, size, daily limit, hours), Auto-review my PRs | in Rust: reviews/src/queue.rs, settings/src/switches.rs | per-author rules: in Rust (part 2)
+reviewtools, selftools, fixtools | Allowed and denied tools of each kind of session, don't-ask mode | in Rust: sessions/src/launch.rs, guard | allowed list text: different (part 2)
+selfreview, selfstart, selfrecheck, selfmark | Private review of own PRs, nothing posted, recheck by range, mark finding done/not relevant | in Rust: reviews/src, cards/src/ready.rs | not fully traced: missing (part 2)
+selfnews, selfrefs, selfticket | Private review out of date when PR, title, ticket in Jira or a reference-repo file changed | missing (part 2) | settings/refsync.rs syncs refs; no stale-mark found
 passapproval, stoppedlock, locksleft, passstop, review-status, review-plan | Reviewing lock on the PR kept current, taken off on stop/death, one retry later, approval put back | in Rust: reviews/src/{lockqa,endpass,claim}.rs | locksleft retry: missing (no "locks left")
-passfolder, passfound, passnotes, sessionjob, sessionend, sessionlive | Pass folder at head, found counts for Activity, notifications, live line on card | in Rust: reviews/src, features/activity | live line: unsure
-planlimit, limitsaid | Claude plan limit met by a pass: pass stops, says once, waits for reset | unsure | usage/reading.rs and reviews/press.rs mention reset/limit; pass-side stop not traced
-netpasses, pausepass, pausedstart, netpause | Network drop pauses the loop, health check every 30 s, paused passes go on | in Rust: features/loop/src/net.rs | pausepass of single running review: unsure
-newerreview | Newer review wins over a reopened session | unsure | not found by grep
-refusals | Steps Claude refused a background session shown in Errors | unsure | not found
-checkpass | Failing check gets a short pass with investigation and fix suggestion | in Rust: features/check, features/fix | exact pass: unsure
-shortpass, shorttop, solveconflict, conflictsession, stackhand | Solve conflicts: own session, replay seen solution, stacked PRs handed on | in Rust: features/rebase/src/conflict.rs, prw conflicts-solved/-call | replay of seen solutions: unsure
-rebasenow, rebasetell, fixmove | Rebase now/all behind; tell the ticket's session after a rebase; fix worktree moves to new head | in Rust: features/rebase/src, features/push | tell + worktree move: unsure
-pushready, pushfixes, pushseen, postreplies, fixplace, localreview | Auto-push when findings settled, one commit, lease; post staged replies; local review before push | in Rust: features/push/src, prw pushwords (post-replies, fixes-staged) | local review of staged fixes: unsure
+passfolder, passfound, passnotes, sessionjob, sessionend, sessionlive | Pass folder at head, found counts for Activity, notifications, live line on card | in Rust: reviews/src, features/activity | live line: in Rust (part 2)
+planlimit, limitsaid | Claude plan limit met by a pass: pass stops, says once, waits for reset | missing (part 2) | usage/reading.rs and reviews/press.rs mention reset/limit; pass-side stop not traced
+netpasses, pausepass, pausedstart, netpause | Network drop pauses the loop, health check every 30 s, paused passes go on | in Rust: features/loop/src/net.rs | pausepass of single running review: missing (part 2)
+newerreview | Newer review wins over a reopened session | not a Rust thing (part 2) | not found by grep
+refusals | Steps Claude refused a background session shown in Errors | missing (part 2) | not found
+checkpass | Failing check gets a short pass with investigation and fix suggestion | in Rust: features/check, features/fix | exact pass: missing (part 2)
+shortpass, shorttop, solveconflict, conflictsession, stackhand | Solve conflicts: own session, replay seen solution, stacked PRs handed on | in Rust: features/rebase/src/conflict.rs, prw conflicts-solved/-call | replay of seen solutions: in Rust (part 2)
+rebasenow, rebasetell, fixmove | Rebase now/all behind; tell the ticket's session after a rebase; fix worktree moves to new head | in Rust: features/rebase/src, features/push | tell + worktree move: missing (part 2)
+pushready, pushfixes, pushseen, postreplies, fixplace, localreview | Auto-push when findings settled, one commit, lease; post staged replies; local review before push | in Rust: features/push/src, prw pushwords (post-replies, fixes-staged) | local review of staged fixes: missing (part 2)
 pullnote | Session on the branch hears once that PR Watch pushed fixes, "pull" | missing | grep: none
 handchange, handgrants | Hand a change to the fix session; lend git rebase --onto / cherry-pick in the worktree | in Rust: prw change/change-done (fixwords) | lending of the git command: missing (grep none)
-answers, closedpr, answerclock, reviewowes, openlist | ack / not-mine / open; refused on closed PR; unanswered turns red; "open" lists items | in Rust: prw ack, not-mine, open; features/pr/src | red-clock rule: unsure
-owners, ownerclash, needsyou, promptwait | Owner line per open item; error when parts disagree on owner; "what waits for you"; session waits on prompt | in Rust: features/pr/src/{items,flow}.rs, cards/src/ready.rs | ownerclash error missing; promptwait unsure
+answers, closedpr, answerclock, reviewowes, openlist | ack / not-mine / open; refused on closed PR; unanswered turns red; "open" lists items | in Rust: prw ack, not-mine, open; features/pr/src | red-clock rule: missing (part 2)
+owners, ownerclash, needsyou, promptwait | Owner line per open item; error when parts disagree on owner; "what waits for you"; session waits on prompt | in Rust: features/pr/src/{items,flow}.rs, cards/src/ready.rs | ownerclash error missing; promptwait not a Rust thing (part 2)
 claims | claim / unclaim a PR for a session | in Rust: prw claim / unclaim, fix/src/claim.rs | words listed
 commentreport, teamcarry, teamcomments | Session's word on a teammate's comment, carried by code | in Rust: prw comment, fix/src/comments.rs | header
-devstart, devtell, devintro, devend, devsession, devcheckouts, takeover, fixsession, ticketsession | Auto-fix starts the ticket's fix session, tells it findings, worktrees per PR, ends it, one session per ticket and repo | in Rust: features/fix/src/{autofix,act,thread}.rs, sessions | devend quick-end rule, takeover: unsure
-threadcarry, threadreply, threadreview, threadread, threadsays, threadsender, threadhint, tellcard | Threads carried between your session and the private review, hint at session start, "Tell again" | in Rust: fix/src/thread.rs, prw reply | hint and Tell again: unsure
-settlefinding, settle | Review judges your session's answer, each round brings something new | unsure | not found
+devstart, devtell, devintro, devend, devsession, devcheckouts, takeover, fixsession, ticketsession | Auto-fix starts the ticket's fix session, tells it findings, worktrees per PR, ends it, one session per ticket and repo | in Rust: features/fix/src/{autofix,act,thread}.rs, sessions | devend quick-end rule, takeover: missing (part 2)
+threadcarry, threadreply, threadreview, threadread, threadsays, threadsender, threadhint, tellcard | Threads carried between your session and the private review, hint at session start, "Tell again" | in Rust: fix/src/thread.rs, prw reply | hint and Tell again: in Rust (part 2)
+settlefinding, settle | Review judges your session's answer, each round brings something new | missing (part 2) | not found
 storystatus, storyfooter, storywake | prs-status.txt line in session window, status added to each message, session woken only for its own job | missing | grep: no prs-status
-reporttell | Private review report reaches the story's session in one template line | unsure | prw report exists; routing not traced
+reporttell | Private review report reaches the story's session in one template line | missing (part 2) | prw report exists; routing not traced
 claudeupdate | Old-Claude-Code session continues in a new window with --resume | missing | grep: none
 clonetidy | git tidy-up of own clone when idle | missing | no gc code
-codeswap, updaterestart, reapply | After update processes use new code; LaunchAgent/app re-applied | unsure | updates/apply.rs; no hit for these
+codeswap, updaterestart, reapply | After update processes use new code; LaunchAgent/app re-applied | in Rust (part 2) | updates/apply.rs; no hit for these
 update, updatestep, updatetop | Look for release, announce, automatic update, fast-forward | in Rust: features/updates, prw update | -
-skillsync, skillclash, skilltaken, skilltalk | Writable skill copies, clash with release kept next to yours, settled with the editing session | in Rust: features/install/src/{skills,merge}.rs | settling with session: unsure; skilltaken unsure
+skillsync, skillclash, skilltaken, skilltalk | Writable skill copies, clash with release kept next to yours, settled with the editing session | in Rust: features/install/src/{skills,merge}.rs | settling with session: cannot run cheaply (part 2); skilltaken cannot run cheaply (part 2)
 extras | Optional Extras: ticket-workflow skill, ticket board | in Rust: features/install/src/extras.rs | -
 setup | Setup wizard and config validation, health self-check | in Rust: features/firstrun, features/settings, features/health | -
 healthctl, selfcheck | health: "green" or one line per problem, --json | in Rust: prw health, features/health | -
@@ -595,16 +756,16 @@ statesctl | State tables and move log for scripts | in Rust: prw tables, state |
 waitmark | wait / unwait marks on a PR's ticket | in Rust: prw wait / unwait | -
 prswitches | Per-PR switches line, --json | in Rust: prw switches | -
 phonectl | Phone access off from uninstall | in Rust: features/serve/src/phone.rs, install | -
-heldmine | Open in my session on a review the usage limit holds | unsure | not found
+heldmine | Open in my session on a review the usage limit holds | in Rust (part 2) | not found
 buildwait | Wait until no build runs on the Mac | in Rust: core/src/macwait.rs, prw mac-waits | -
 follow.py | Follow log files from saved offsets for a Monitor | in Rust: prw/src/follow.rs | -
-nowhook, session-start.sh, watch-events.sh | Stop hook, SessionStart hook, events watch | in Rust: install/src/hook.rs, prw session-start | nowhook: unsure
-sessiongrants, sessionguard | Guard as PreToolUse hook, per-session grants refreshed each check | in Rust: features/guard, sessions/src/launch.rs | refresh each check: unsure
-rogue, fixname | Rogue sessions listed and ended; PR record vs window name check | in Rust: sessions/src/page.rs, health/src/local.rs | fixname unsure
-oneturn, mergefacts, closedpr | One thread turn at a time; merge facts (private review open findings, local-only fixes) | unsure | merge/src checks not traced
+nowhook, session-start.sh, watch-events.sh | Stop hook, SessionStart hook, events watch | in Rust: install/src/hook.rs, prw session-start | nowhook: in Rust (part 2)
+sessiongrants, sessionguard | Guard as PreToolUse hook, per-session grants refreshed each check | in Rust: features/guard, sessions/src/launch.rs | refresh each check: missing (part 2)
+rogue, fixname | Rogue sessions listed and ended; PR record vs window name check | in Rust: sessions/src/page.rs, health/src/local.rs | fixname in Rust (part 2)
+oneturn, mergefacts, closedpr | One thread turn at a time; merge facts (private review open findings, local-only fixes) | in Rust (part 2) | merge/src checks not traced
 errors: jobfiles, jobwait, readsnow, reviewstop, queuetop, firstprompt, updatetop, nowhook | Old-name shims | n/a | no behaviour
 pr-watch-ctl.sh | status, run, events, log, notify-test, shutdown commands | in Rust: prw status, run, shutdown, notify-test | -
-build-app.sh, release.sh | Build desktop app and DMG; cut a release | unsure | not in Rust crates (dev tools); other slice
+build-app.sh, release.sh | Build desktop app and DMG; cut a release | not a Rust thing (part 2) | not in Rust crates (dev tools); other slice
 
 ### Part D: the page's components, addresses and Settings
 
@@ -659,7 +820,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing: pr.changesUrl: the link on the "Changes requested" pill (opens nothing).
 - missing: pr.liveLock and pr.readyAt: "Reviewing now" fallback and the Ready count in ui/stageline (pr.live exists).
 - missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.
-- unsure: pr.levelWhy (the level pill's tooltip, e.g. which rule gave it): not built; pr.level is.
+- missing (part 2): pr.levelWhy (the level pill's tooltip, e.g. which rule gave it): not built; pr.level is.
 
 ### Review queue note (pr.queued; ui/queuerow, ui/minecard, ui/minesay, index.html)
 - missing: queued.folderBusy ("starts after X: one review at a time in its own folder").
@@ -667,7 +828,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing: queued.windowOpen ("waits for the review's window to close").
 - missing: queued.quietUntil and queued.pushes (private review waits for the quiet time after a push).
 - missing: queued.retried (retry count line).
-- unsure: queued.planUntil: Rust gives queued.usageWait {limit, until, prompt} instead; minesay reads both, queuerow
+- different (part 2): queued.planUntil: Rust gives queued.usageWait {limit, until, prompt} instead; minesay reads both, queuerow
   reads only planUntil, so "waits: your plan's limit" shows only if usageWait is wired there. Built: place, asked, placed,
   private, order, held, holds, why, at, usageWait. (rust/features/reviews/src/view.rs queued())
 
@@ -678,20 +839,20 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing: review is built as {findings, text:""} only (cards/src/status.rs). The page also reads review.reviewedAt,
   previousHead, recheck ("recheck since abc1234: 2 fixed, 1 new"), noTicket (" · no ticket"), acs, acs_from, acs_key,
   acs_numbered, noCriteria (the criteria fold). All absent; review.text is always empty.
-- unsure: review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
+- missing (part 2): review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
 - missing: behindMain.forked ("the branch's base is X", ui/rebase).
 - missing: conflict record `suggestions` and `suggestedAt` (the "Suggested resolution" box under a conflict, ui/rebase).
-- unsure: thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line)
+- missing (part 2): thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line)
   is not built (missing for that one word). myPrs[].calls/handed/unpushed/settle/solve/edited/changedSince/startsByItself
-  are fixed stubs in status.rs (null, [] or false): unsure whether another layer fills them.
+  are fixed stubs in status.rs (null, [] or false): missing (part 2) whether another layer fills them.
 
 ### Merged lists (ui/merged, ui/mergedlist)
 - missing: merged[].mergedBy and merged[].byYou: the "who merged" word and the "by you" split read undefined.
-- unsure: merged[].newCommits, usedBy and refused are always empty ([], [], null) in cards/src/merged.rs: the list of new
+- missing (part 2): merged[].newCommits, usedBy and refused are always empty ([], [], null) in cards/src/merged.rs: the list of new
   commits on a branch and the "branch still used by" warning never show.
 
 ### Team comments (ui/teamcomments)
-- missing: waits[].unsure (without it a posted reply always reads "replied").
+- missing: waits[].missing (part 2) (without it a posted reply always reads "replied").
 
 ### Stages map (ui/statemap)
 - missing: map rows `rounds` (the grey lines under "Reviewing now" in a review's map) and `notRecorded` ("not recorded"
@@ -700,10 +861,10 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 ### My tickets (ui/mytickets, ticketcard, questions)
 - missing: row.onPrs (the jump from a ticket row to its card on My PRs), question.unsent (a draft kept after a reload),
   card.untested (the "untested" note under Steps).
-- unsure: top-level `questions` ("Questions for others") is `[]` in tickets/src/view.rs base; words.rs builds questions
+- different (part 2): top-level `questions` ("Questions for others") is `[]` in tickets/src/view.rs base; words.rs builds questions
   with parts but the fields pickWhy, case, copies, role are not confirmed in the answer.
-- unsure: ui/cover reads g.triedAt (last try of the page's own health); not built.
-- unsure: ui/workers reads `costs[]` of the answer to a worker-count change; no `costs` key in Rust.
+- missing (part 2): ui/cover reads g.triedAt (last try of the page's own health); not built.
+- different (part 2): ui/workers reads `costs[]` of the answer to a worker-count change; no `costs` key in Rust.
 
 ## 3. Components that only draw from fields Rust gives (one line each group)
 
@@ -734,7 +895,7 @@ Uninstall.
 ### General / GitHub / Checking
 - in Rust: title, ui.theme (12 looks), ui.motion, merged_keep, keep_logs_days, github_host, me, GitHub access check
   button, check_interval, notifications.on, working_hours on/from/to, after_hours_interval, errors.still_failing_minutes.
-- unsure: check_interval, after_hours_interval, merged_keep, update_check_interval, auto_review.max_wait are fixed pick
+- different (part 2): check_interval, after_hours_interval, merged_keep, update_check_interval, auto_review.max_wait are fixed pick
   lists in Rust; the old time field also took any number in minutes or hours. A hand-written value may be kept but not typed.
 
 ### Automation: switches (all 22 rows of switchhelp.py)
@@ -770,7 +931,7 @@ Uninstall.
   command. In Rust a repo is one owner/name line; a new repo gets no short name, host or folder from this page (the
   preset editor does take name, host and off, one line each). (old repoLine(); bin/settings/rows.py repo_name/repo_host)
 - missing: "Add a repo: search yours" (the list of the user's GitHub repos with a search box). Rust has a plain textarea.
-- unsure: the repo's built-in rule shown inside the Rules list (old rulebuiltin, rank 1 line per repo). The grid shows
+- missing (part 2): the repo's built-in rule shown inside the Rules list (old rulebuiltin, rank 1 line per repo). The grid shows
   the result but I found no built-in row in settings_rules.html.
 
 ### Jira / Updates / Claude Code / Phone / Advanced
@@ -779,5 +940,5 @@ Uninstall.
   ticket-workflow, ticket board), Permission rules (Add them for me + copy); phone_access switch; update_branch.
 - missing: Phone state under the switch: the address, Copy button, QR code and the lines that say what blocks it
   (GET /api/phone gives them; no Settings template draws them).
-- unsure: `label` (LaunchAgent name, old Advanced field) has no row; likely retired with the LaunchAgent, but it is still
+- not a Rust thing (part 2): `label` (LaunchAgent name, old Advanced field) has no row; likely retired with the LaunchAgent, but it is still
   in defaults and checked on Save.

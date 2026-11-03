@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, beforeEach, test } from 'node:test'
 import { keepLock, letGo, take, utc } from '../originlock.ts'
-import { originLockWorld, REF } from '../originlockworld.mjs'
+import { originLockWorld, REF, thisHost } from '../originlockworld.mjs'
 
 const home = mkdtempSync(join(tmpdir(), 'originlock.'))
 after(() => rmSync(home, { recursive: true, force: true }))
@@ -113,4 +113,11 @@ test('a lost renewal keeps the lock and stops new builds until one reaches origi
   assert.equal(a.state().offline, false)
   assert.equal(take(a), '')
   assert.ok(existsSync(join(home, 'mac-a-state', 'origin-lock.json')))
+})
+
+test('this Mac is named by its fixed LocalHostName, not by what the network made of hostname', () => {
+  const net = () => 'MacBookPro.localdomain'
+  assert.equal(thisHost(() => 'Alexs-MacBook-Pro\n', net), 'Alexs-MacBook-Pro')
+  assert.equal(thisHost(() => '', () => 'Alexs-MacBook-Pro.local'), 'Alexs-MacBook-Pro')
+  assert.equal(thisHost(() => { throw new Error('no scutil') }, () => 'Box'), 'Box')
 })

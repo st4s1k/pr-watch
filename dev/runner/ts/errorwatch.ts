@@ -3,7 +3,7 @@
 // the dev board's Errors card (errorstore.ts, state/errors.json).
 //
 //   run-queue.sh errorwatch --take        the records to triage now, as JSON, marked told and kept, each with the PR
-//                                         Watch version it happened on (cameback.ts); [] when none yet
+//                                         Watch version it happened on (its "version" field, else ""); [] when none yet
 //   ... --outcome ID KIND TEXT            the triage's word on one: KIND bug, already, network, known or other; for bug
 //                                         and already TEXT is the item's exact bold title
 //   ... --back ID ITEM VERSION COMMIT FIX one that came back after its fix shipped: when it happened on VERSION (the
@@ -25,11 +25,10 @@
 //                                         by hand, devboard reader/landed.ts, which this store cannot see); prints how many
 //
 // The runner depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
-// devboard, devboard is for development only"): it uses PR Watch's public command, pr-watch-ctl.sh `errors --json` and
-// `errors-ack` (v1.89.0), the maintainer's choice ("so pr-watch-ctl.sh then? for the error ack", "yes"); PR Watch
-// knows nothing of the runner. Pure: the world comes in as an ErrorWatchWorld, the real one in tools/errorwatch.mjs.
+// devboard, devboard is for development only"): it uses PR Watch's public command, `prw errors --json` and
+// `prw errors-ack`; PR Watch knows nothing of the runner. Pure: the world comes in as an ErrorWatchWorld, the real one in tools/errorwatch.mjs.
 import { iso, isoSeconds, secondsBetween } from '../../devboard/hooks/reader/clock.ts'
-import { holds, opened, opening, updatesOf, versionOf } from './cameback.ts'
+import { holds, opened, opening } from './cameback.ts'
 import { clear, clearShown, decide, devLine, gone, giveBack, KINDS, listing, newest, pending, remember, type Entry, type Rec }
   from './errorstore.ts'
 import { pyJson, pyRepr, pyStr, words } from './pyform.ts'
@@ -52,7 +51,7 @@ export type ErrorWatchWorld = {
   store(): Entry[]                                  // state/errors.json
   saveStore(entries: Entry[]): void
   health(): unknown                                 // state/health.json, undefined when none or no JSON
-  actions(): string                                 // the installed PR Watch's actions.log, '' when none
+  readFailed(why: string | null): void              // state/errors-read.json: why PR Watch's errors cannot be read, null when they can
   read(path: string): string                        // an item's text (throws when it cannot)
   write(path: string, text: string): void
   queueAdd(name: string, item: string): { code: number; said: string }   // queue-add --force: what it said
@@ -62,17 +61,25 @@ export type ErrorWatchWorld = {
   fail(line: string): void                          // on stderr: the run fails (exit 1)
 }
 
-// PR Watch's error records; null when it cannot say
-export function records(w: ErrorWatchWorld): Rec[] | null {
+// PR Watch's error records (the "errors" list of `prw errors --json`): the list, or why it cannot be read
+export function look(w: ErrorWatchWorld): { list: Rec[] } | { why: string } {
   const { code, out } = w.ctl(['errors', '--json'])
-  if (code !== 0) return null
+  if (code !== 0) return { why: code === 2 && !out ? 'prw did not run' : `prw errors exited ${code}` }
   let found: unknown
   try {
     found = JSON.parse(out)
   } catch {
-    return null
+    return { why: 'prw errors printed no JSON' }
   }
-  return Array.isArray(found) ? found.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) : null
+  const list = (found as { errors?: unknown } | null)?.errors
+  if (!Array.isArray(list)) return { why: 'prw errors gave no "errors" list' }
+  return { list: list.filter((r) => r && typeof r === 'object' && !Array.isArray(r)) }
+}
+
+// PR Watch's error records; null when it cannot say
+export const records = (w: ErrorWatchWorld): Rec[] | null => {
+  const read = look(w)
+  return 'list' in read ? read.list : null
 }
 
 // Python's: failingSince or firstSeen. A runner's own error is the same one while its key is (its time is only HH:MM:
@@ -104,11 +111,14 @@ const shown = (r: Rec): Rec => ({
 
 export function take(w: ErrorWatchWorld): Rec[] {
   const state = w.told()
-  const app = records(w)
+  const read = look(w)
+  const app = 'list' in read ? read.list : null
+  w.readFailed('why' in read ? read.why : null)
+  if (app === null) return []                       // cannot read PR Watch's errors: no triage for it (the board says why)
   const kept = w.store()
   const board = w.runnerErrors()
-  const found = [...(app ?? []), ...(board ?? [])].filter((r) => r.id)
-  if (app !== null && board !== null && gone(kept, new Set(found.filter(isOpen).map((r) => r.id)), w.now)) w.saveStore(kept)   // given
+  const found = [...app, ...(board ?? [])].filter((r) => r.id)
+  if (board !== null && gone(kept, new Set(found.filter(isOpen).map((r) => r.id)), w.now)) w.saveStore(kept)   // given
                                                     // back, then closed meanwhile (in PR Watch, or off the board): settled
   if (state === null) {                             // the first run: what is there is known, nothing is said
     w.saveTold({ told: Object.fromEntries(found.map((r) => [r.id, failing(r)])), sent: null })
@@ -127,8 +137,7 @@ export function take(w: ErrorWatchWorld): Rec[] {
   for (const r of fresh) state.told[r.id as string] = failing(r)
   state.sent = isoSeconds(w.now)
   w.saveTold(state)
-  const updates = updatesOf(w.actions())
-  const taken = fresh.map((r) => ({ ...shown(r), version: versionOf(r, updates) }))
+  const taken = fresh.map((r) => ({ ...shown(r), version: r.version ? String(r.version) : null }))   // its release, when PR Watch writes it
   remember(kept, taken, w.now)
   w.saveStore(kept)
   return taken

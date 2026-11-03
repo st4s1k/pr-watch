@@ -11,6 +11,7 @@ use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
+use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stages::Stage;
@@ -57,10 +58,20 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 };
                 quiet(ui, format!("From dev/queue/tools, built {by}"), TEXT3);
             }
+            let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
+            // the queue's building item replaces "Nothing builds or ships now." (honest state)
+            if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) = (&l.runner, &l.flight, building) {
+                return building_row(ui, l.key, x);
+            }
             match (&l.runner, &l.flight) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
-                (_, Ok(InFlight::Item(f))) => item(ui, l.key, f, unit, &b.web, runner_session(r, l.key)),
+                (_, Ok(InFlight::Item(f))) => {
+                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key));
+                    if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
+                        building_row(ui, l.key, x);
+                    }
+                }
                 (_, Ok(InFlight::Released { version, at })) => {
                     grid(ui, &format!("{} last release", l.key), 2, |ui| {
                         row(ui, "Last release", |ui| {
@@ -76,6 +87,18 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             }
         },
     );
+}
+
+/// The queue's building item, when In flight shows none or another: its title and how long it has built
+fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
+    grid(ui, &format!("{key} building"), 2, |ui| {
+        row(ui, "Building", |ui| {
+            cut(ui, &x.title, regular(BODY), TEXT);
+            if let Some(ran) = x.ran {
+                ui.label(RichText::new(format!("for {ran}\u{a0}min")).color(TEXT3));
+            }
+        });
+    });
 }
 
 /// What a build cost in % of the week's room, as the card says it; "not known yet" when it, or the week's unit, is not known

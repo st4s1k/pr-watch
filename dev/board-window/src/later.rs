@@ -5,7 +5,7 @@ use crate::icons::Icon;
 use crate::lane::{count_facts, text_line, unread_lines};
 use crate::read::{folder, Lane};
 use crate::run::cmd;
-use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
+use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
@@ -35,14 +35,10 @@ pub fn later(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .map(|x| Row {
             cells: vec![x.day.clone(), x.title.clone(), x.valuable.clone()],
             title: x.title.clone(),
-            building: false,
-            vip: false,
-            pause: PauseMark::None,
-            goes_on: String::new(),
-            under: String::new(),
             more: [vec![x.valuable.clone()], text_line(&x.md)].concat(),
             md: x.md.clone(),
             link: None,
+            ..Row::default()
         })
         .collect();
     let head = Head::new(&key, "Later").facts(count_facts(items.len(), bad.len(), Tone::Plain));

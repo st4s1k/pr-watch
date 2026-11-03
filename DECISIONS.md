@@ -4365,6 +4365,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds
   checks ("add extra checks only ok"), and there is no "replace pr-implement" option: Start in my session is the
   full-workflow path.
+- **PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).** Every session on a subtask (plan,
+  build, fix, check, conflict) logs its time on the subtask's key when it ends, never on the story's. The time is the
+  session's span minus each stretch of over 15 minutes with no turn, so a night waiting for Build it or days waiting
+  for a reviewer count nothing. A session that pushed to several PRs splits its time evenly across their subtasks.
+  The time so far is logged before the move to Pending. `prw jira worklog <KEY> <time> [--comment] [--started]
+  [--dry-run]` stays for corrections, and a move Jira refuses with a 400 prints the fields that move needs.
+  Why: Jira refuses the move to Pending on a subtask with no time logged (API-4843 to 4847, 2026-11-04). The
+  maintainer, from the API-4668 session: "in reality it should log the real time from plan start until it is
+  approved, and if there are changes comments addressed in-between, fix sessions, etc, that time should be added to
+  the ticket time ... to be automated". Then picked session time without waits, and splitting a fix session's time by
+  the PRs it pushed (2026-11-04 00:20).
 - **PR Watch reads your plan's usage only after you turn the read on (2026-10-19).** The maintainer, 2026-10-13: "I
   want a usage tab, with gate and stuff, useful, to control own usage, especially on lower subscriptions". Settings ›
   Usage (`bin/planusage/`) has the switch "Read my plan's usage from Anthropic" (`usage.read`), off on a new install; the

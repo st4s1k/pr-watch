@@ -9,10 +9,12 @@ use std::path::Path;
 use prw_core::clock;
 use serde_json::{json, Value};
 
-/// One thing wrong: a stable id and a plain line.
+/// One thing wrong: a stable id (its rule first, `rule:what`), what is wrong, since when and the detail if any.
 pub struct Problem {
     pub id: String,
     pub text: String,
+    pub since: Option<i64>,
+    pub detail: String,
 }
 
 impl Problem {
@@ -20,7 +22,50 @@ impl Problem {
         Problem {
             id: id.into(),
             text,
+            since: None,
+            detail: String::new(),
         }
+    }
+
+    pub fn since(self, at: i64, detail: &str) -> Problem {
+        Problem {
+            since: Some(at),
+            detail: detail.into(),
+            ..self
+        }
+    }
+
+    /// The rule that found it: the id before its first colon.
+    pub fn rule(&self) -> &str {
+        self.id.split(':').next().unwrap_or_default()
+    }
+
+    /// Who must act: you for a login, else the app.
+    pub fn owner(&self) -> &'static str {
+        if self.rule() == "login" {
+            "you"
+        } else {
+            "app"
+        }
+    }
+
+    /// `<what>[ since HH:MM UTC][: <detail>] · <owner> · <rule>`
+    pub fn line(&self) -> String {
+        let since = self
+            .since
+            .map(|at| format!(" since {} UTC", &clock::stamp(at)[11..16]))
+            .unwrap_or_default();
+        let detail = if self.detail.is_empty() {
+            String::new()
+        } else {
+            format!(": {}", self.detail)
+        };
+        format!(
+            "{}{since}{detail} · {} · {}",
+            self.text,
+            self.owner(),
+            self.rule()
+        )
     }
 }
 
@@ -37,7 +82,7 @@ impl Health {
     pub fn json(&self) -> Value {
         json!({
             "green": self.green(), "at": clock::stamp(self.at),
-            "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text})).collect::<Vec<_>>(),
+            "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text, "rule": p.rule(), "owner": p.owner(), "since": p.since.map(clock::stamp), "detail": p.detail, "line": p.line()})).collect::<Vec<_>>(),
         })
     }
 
@@ -47,7 +92,7 @@ impl Health {
         }
         self.problems
             .iter()
-            .map(|problem| format!("{}\n", problem.text))
+            .map(|problem| format!("{}\n", problem.line()))
             .collect()
     }
 }
@@ -64,6 +109,7 @@ pub fn check(state_dir: &Path) -> Health {
     problems.extend(local::folder(state_dir));
     problems.extend(local::last_check(state_dir));
     problems.extend(local::sessions(state_dir));
+    problems.extend(local::waits(state_dir));
     problems.extend(local::errors(state_dir));
     Health { problems, at }
 }

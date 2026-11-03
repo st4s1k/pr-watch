@@ -310,10 +310,11 @@ fn what_prw_does_to_a_pr_part_two() {
         ],
     );
     one_line(&now);
-    assert!(w.session(FIX).unwrap()["now"]
-        .as_str()
-        .unwrap()
-        .contains("waiting for CI"));
+    let line = w.session(FIX).unwrap();
+    assert_eq!(
+        (&line["doing"], &line["waits"], &line["on"]),
+        (&json!("waiting for CI"), &json!("CI"), &json!("GitHub"))
+    );
     one_line(&prw(
         &w,
         T20,

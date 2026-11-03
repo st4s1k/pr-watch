@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions and the self-check in Rust, part 1: the session's own line and two health rules
+
+- **Added** A session of PR Watch can say what it does and what it waits for, with `prw now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"`. The card shows the line.
+- **Added** A turn that ends with a run in the background and no line is sent back once, to say what it waits for.
+- **Added** The health check names a session that waits on PR Watch for over 30 minutes.
+- **Added** It also names an error first seen over an hour ago and seen again in the last 30 minutes.
+- **Changed** Each health line now ends with its owner and its rule, and says since when: `session fix-ABC-1-orders-12 waits for PR Watch since 10:00 UTC: the push · app · waits`.
+- **Changed** An error shows in the health check only once it is over an hour old and still seen, no longer at once.
+
 ### Teammates' comments in Rust: the conversation, named replies, a re-read before posting
 
 - **Added** Your PR's cards now show a teammate's comment in the PR conversation and a review's own text, as they

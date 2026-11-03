@@ -35,7 +35,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             let open = |ui: &mut Ui, b: &mut Board, icon, words| {
                 let go = session.clone().unwrap_or_default();
                 if action(ui, b, icon, words, &owner, Kind::Plain, go) && session.is_none() {
-                    b.failed.push(format!("{words} {owner}: no session runs now."));
+                    b.fail(format!("{words} {owner}: no session runs now."), jiff::Timestamp::now().as_millisecond());
                 }
             };
             if matches!(l.flight, Ok(InFlight::Item(_))) {

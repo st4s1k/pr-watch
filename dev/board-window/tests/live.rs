@@ -165,7 +165,7 @@ fn the_read_is_shared_not_copied_each_frame() {
 
 #[test]
 fn a_session_writing_at_every_step_wakes_no_read() {
-    for name in ["live.log", "2026-10-31-1554-build.txt.live", "suite-abc1234.log", "suite-abc1234.log.rerun", ".progress-usage", ".board-shares.json", "x.tmp"] {
+    for name in ["live.log", "2026-10-31-1554-build.txt.live", "suite-abc1234.log", "suite-abc1234.log.rerun", ".progress-usage", ".board-shares.json", ".board-seen.json", "x.tmp"] {
         assert!(live::its_own(Path::new("/t/state").join(name).as_path()), "{name} would keep the window reading");
     }
     for name in ["queue.log", "tests-job.json", "holds.json", "STOPPED", "20261031-141100-build.txt.pid"] {

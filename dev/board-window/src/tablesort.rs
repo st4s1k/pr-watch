@@ -1,5 +1,5 @@
 // How a table's rows sort: by a column's words, as numbers when both are numbers; a click on a column's name sorts by
-// it, again the other way.
+// it, again the other way, a third time off (queue order); a click on "#" takes the sort off.
 use crate::tables::Row;
 use crate::Board;
 
@@ -24,6 +24,9 @@ pub fn sorted(b: &Board, key: &str, mut rows: Vec<Row>) -> Vec<Row> {
 }
 
 pub fn sort_by(b: &mut Board, key: &str, col: usize) {
-    let up = !matches!(b.sorts.get(key), Some(&(c, true)) if c == col);
-    b.sorts.insert(key.into(), (col, up));
+    match b.sorts.get(key) {
+        Some(&(c, false)) if c == col => b.sorts.remove(key), // the third click: queue order
+        Some(&(c, true)) if c == col => b.sorts.insert(key.into(), (col, false)),
+        _ => b.sorts.insert(key.into(), (col, true)),
+    };
 }

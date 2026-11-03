@@ -133,7 +133,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   a window, Bugs a bug, Tests a flask, Tools a wrench, Rust a cog; no colour per lane (`lanehead.rs`). While you scroll in
   a lane its header stays at the top, then the part you are in, then the table's column names over their columns; each
   is pushed up by its own end, and the header still folds its lane; a pinned row has no buttons and its column names do
-  not sort (`pin.rs`). A queue row shows its place, 1 to N in
+  not sort (`pin.rs`). A column name sorts up, down, then off (queue order); the "#" head takes the sort off too. A queue row shows its place, 1 to N in
   build order (VIP rows first, then the order the rows can build); one that waits for another item has "after <its id>"
   as a grey note after its title, sorts right after that item, and its open text says "Waits for …"; the read gives
   each item `id` and `after` (its unmet needs) for it (`after.rs`). The item that builds is under In flight, not in

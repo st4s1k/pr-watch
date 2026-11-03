@@ -91,7 +91,7 @@ export function toolsWorld(f) {
     return partFile(f.s, 'tools', item)
   }
   // VIP (vip.ts): the marks while their items are queued; a tools item lands inside the loop, so none is shipping
-  const vip = vipWorld(f, () => files().map((x) => stem(x.name)), () => false)
+  const vip = vipWorld(f, () => files().map((x) => ({ name: stem(x.name), text: x.text })), () => false)
   return {
     ...pass,
     ...planWorld(f),

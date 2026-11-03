@@ -9,6 +9,7 @@ use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
+use super::vipneeds;
 use super::runner::Runner;
 use super::stages::StageName;
 use super::tools::Record;
@@ -134,20 +135,16 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
 }
 
 /// The titles a lane's VIP marks hold, in the order marked (state/vip-<lane id>.json; the state name before the move to ids)
-fn vip_titles(kept: &mut Kept, state: &Path, moved: bool, (id, name): (&str, &str)) -> Vec<String> {
+pub(super) fn vip_titles(kept: &mut Kept, state: &Path, moved: bool, (id, name): (&str, &str)) -> Vec<String> {
     let marks = kept.json(&state.join(format!("vip-{}.json", if moved { id } else { name })));
     let titles = marks.as_ref().and_then(Value::as_array).into_iter().flatten();
     titles.filter_map(|m| m["title"].as_str()).filter(|t| !t.is_empty()).map(String::from).collect()
 }
 
-/// The rows with the VIP-marked ones moved up to the first places after the one being built, in the order marked; a title
-/// that is not in the list changes nothing
-fn with_vips(rows: Vec<QueueRow>, titles: &[String]) -> Vec<QueueRow> {
-    let mut marked: Vec<usize> = vec![];
-    for title in titles {
-        let at = rows.iter().position(|r| !r.building && dots_off(&r.title) == dots_off(title));
-        marked.extend(at.filter(|i| !marked.contains(i)));
-    }
+/// The rows with the VIP ones (`vip`: the ids the marks lift, needs first, vipneeds.rs) moved up to the first places after the
+/// one being built, in that order; an id that is not in the list changes nothing
+fn with_vips(rows: Vec<QueueRow>, vip: &[String]) -> Vec<QueueRow> {
+    let marked: Vec<usize> = vip.iter().filter_map(|id| rows.iter().position(|r| !r.building && r.id == *id)).collect();
     if marked.is_empty() {
         return rows;
     }
@@ -172,7 +169,7 @@ fn building_row(kept: &mut Kept, queue: &Path, tools: &Path, id: &str, title: &s
 /// One lane's Queue (`ids`: its folder and its state name): the item being built first, then its folder's items in the
 /// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
 /// or go live)
-fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), now: Timestamp) -> Listed<QueueRow> {
+fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), vip: &[String], now: Timestamp) -> Listed<QueueRow> {
     let (queue, state) = (tools.join("queue"), tools.join("state"));
     let mut listed = items::folder(kept, &queue, ids.0);
     let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
@@ -201,8 +198,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
         }
         rows.push(r);
     }
-    let moved = kept.read(&state.join(".lane-ids")).is_some();
-    Listed { rows: with_vips(rows, &vip_titles(kept, &state, moved, ids)), bad: listed.bad }
+    Listed { rows: with_vips(rows, vip), bad: listed.bad }
 }
 
 /// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `runners` tell which item each
@@ -211,6 +207,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
 pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], record: &Result<Option<Record>, String>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
     let mut known_of = None;
     let mut out = vec![];
+    let vip = vipneeds::lifted(kept, tools);
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
         let usual = prices.usual.iter().find(|(key, _)| key == name).and_then(|(_, m)| *m);
         let listed = if *name == "tools" {
@@ -219,14 +216,14 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
                 Ok(Some(r)) => (None, Some(r.item.as_str())),
                 _ => (None, None),
             };
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, out), now);
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building, out), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, None);
             listed.rows.iter_mut().filter(|r| r.building).for_each(|r| r.ran = prices.tools_ran);
             listed
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), None), now);
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), None), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };

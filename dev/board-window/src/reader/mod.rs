@@ -57,6 +57,7 @@ pub mod parked;
 pub mod parts;
 pub mod procs;
 pub mod queue;
+pub mod vipneeds;
 pub mod releases;
 pub mod runner;
 pub mod runners;

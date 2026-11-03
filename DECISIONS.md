@@ -515,7 +515,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.
   Why: the maintainer (2026-10-03) agreed that "Close" on a card whose review is done read like closing the PR.
-- **A private review with nothing left to answer ends its session by itself.** A pass of your own PR whose card is
+- **A private review with nothing left to answer ends its session by itself, and a finished review gives its place
+  to a review that waits.** A pass of your own PR whose card is
   clean (nothing found, or every finding fixed or marked) ends at the review timer's next turn, within a minute;
   one with open findings stays `stay_open_minutes` as before and ends once its last finding is marked (at once for a
   mark on the card). It waits while someone has its window open (its terminal) and while a question of your session waits
@@ -527,6 +528,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   answer, or one your session wrote to since its pass ended).
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
   and pr watch UI, making sure I don't forget to close a session or whatever".
+  Then (2026-11-03): a review that waits for a place closes the idle session of a finished review and takes its
+  place. A new push closes its own PR's old review session. Neither closes one someone has open, one that owes your
+  session an answer, or one your session wrote to since its pass ended. Was: a finished review kept its place until
+  its time open ran out, and the limit of 4 live sessions (the switch plan's "live sessions capped by a setting")
+  counted it. Why: on 2026-11-03 auth #282 waited from 15:39 to 16:27 with "0 busy". Idle finished reviews, a fix
+  session and a plan session held all 4 places, and orders #176 waited on its own finished session. The old app
+  closed them (bin/reviews/launch.py:107-108). Item: rust-review-queue-places.
 - **A review's window never closes while it owes your session an answer; one that closed anyway is reopened.** Owed:
   your session's question on a finding open now that the review has not answered (talk.json; the answer clock's
   own). Its window, its pass's or a reopened one, stays past `stay_open_minutes` until it answers or the finding is

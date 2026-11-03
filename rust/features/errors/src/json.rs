@@ -55,7 +55,7 @@ pub fn record(record: &Record) -> Value {
         "firstSeen": clock::stamp(record.first_seen), "lastSeen": clock::stamp(record.last_seen),
         "recoveredAt": stamp(record.recovered_at), "acknowledged": record.acknowledged(),
         "acknowledgedAt": stamp(record.acknowledged_at), "back": record.back, "notice": record.notice,
-        "noticeAt": stamp(record.notice_at), "failingSince": stamp(record.failing_since), "text": text(record),
+        "noticeAt": stamp(record.notice_at), "failingSince": stamp(record.failing_since), "version": record.version, "text": text(record),
     })
 }
 

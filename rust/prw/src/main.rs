@@ -60,6 +60,7 @@ fn run(raw: &[String]) -> Reply {
     let args = Args::parse(raw)?;
     let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
     log::init(&state_dir);
+    prw_errors::release_from(prw_updates::running_version);
     let words = args.words();
     if args.has("--help") {
         return help::answer(&words);

@@ -348,7 +348,7 @@ pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failu
     Ok(gone)
 }
 
-fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Result<bool> {
+pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Result<bool> {
     let args = params![tbl, key];
     tx.execute("DELETE FROM moves WHERE tbl = ?1 AND key = ?2", args)?;
     tx.execute("DELETE FROM pictures WHERE tbl = ?1 AND key = ?2", args)?;

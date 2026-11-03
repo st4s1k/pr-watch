@@ -5809,7 +5809,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, "keep all claude".
   Then (2026-11-03): every build and fix runs on Antigravity's Gemini 4 Argon high first; plans, grooms, reviews and
   the docs sweep stay on Claude. When Argon's week is out or a run stops partway, the session goes on as Claude at
-  once, as today. Why: Argon's week was 100 % left and Antigravity's Claude week 1 %; Argon trails Claude by 3 to 8
+  once, as today. Why: Argon's week was 100 % left and Antigravity's Claude week 1 %. Argon trails Claude by 3 to 8
   points on coding boards, far above Flash (dev/topics/antigravity-argon.md). The maintainer: "nah, I want some coding
   tasks building, why not?", then "every build on Argon first" (tools item builds-on-argon).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62

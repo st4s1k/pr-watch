@@ -227,6 +227,18 @@ test('sync with an orphan .md writes one not-queued line and commits nothing by 
   assert.equal(k.log().split('\n').filter((l) => / {3}not queued: queue check: items\/stray\.md/.test(l)).length, 1, k.log())
 })
 
+test('sync removes a committed .md no item names, so queue-add is not blocked', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  writeFileSync(join(k.tools, 'queue', 'items', 'stray.md'), 'No item names me.\n')
+  git(join(k.tools, 'queue'), 'add', '-A')
+  git(join(k.tools, 'queue'), 'commit', '-q', '-m', 'by hand')
+  ok(k.run('queuedir', ['sync']))
+  assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'stray.md')))
+  assert.ok(!git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').includes('stray'))
+  assert.ok(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').includes('one'))
+})
+
 test('a name taken gets a number; an unknown item is said, and the lock is let go', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])

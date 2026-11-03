@@ -57,3 +57,4 @@
 | Before a brief that changes a queued item, read the lane's last lines in dev/state/queue.log; an item READY or in test gets a follow-up item, never a re-add. | dev/memory/queuing.md | At 16:20 I sent an agent to re-add parity check part 3; part 3 had been READY since 16:18. |
 | Before saying where a topic stands in line, count the waiting topics older than it. | dev/memory/talking-to-the-maintainer.md | Told the maintainer a new topic came right after the open one; 14 older waiting topics came first. |
 | Read a ticket's kind from its export, never from its folder path. | dev/memory/talking-to-the-maintainer.md | Called a story a subtask from its folder path alone. |
+| Read the session's state and its last report before saying a review runs; the pass row alone can be stale. | dev/memory/talking-to-the-maintainer.md | Told a teammate a review was running from the pass row; its session had already failed. |

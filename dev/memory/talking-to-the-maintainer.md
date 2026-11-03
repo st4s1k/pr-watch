@@ -158,3 +158,6 @@ Before asking the maintainer to press a button, read the state the button checks
 refused it ("auth #279 is not an open PR"), costing them a second round.
 
 **How to apply:** read `states` in ~/.pr-watch/pr-watch.db for each PR first; name the button per row that works.
+
+A review's state too. On 2026-11-03 at 21:12 I told a teammate a review was running, from its pass row. Its session had
+failed at 21:06. Read the session's state and its last report in the sessions table first.

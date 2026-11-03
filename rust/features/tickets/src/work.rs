@@ -273,6 +273,9 @@ pub fn start_by(
     if let Some(line) = claims::held(conn, key) {
         return Err(line);
     }
+    if prs::has_any(conn, key) {
+        return Err(String::new()); // a PR in any state: not started, and nothing said
+    }
     let data = read::kept(conn);
     let rows = read::all(&data);
     let row = rows

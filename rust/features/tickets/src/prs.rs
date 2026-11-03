@@ -58,3 +58,8 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
     prs.iter().find(|pr| pr.open()).or(prs.first())
 }
+
+/// True when a PR of yours that names `key` exists in any state (open, merged or closed): the old app's `who.first`.
+pub fn has_any(conn: &Connection, key: &str) -> bool {
+    by_ticket(conn).get(key).is_some_and(|prs| !prs.is_empty())
+}

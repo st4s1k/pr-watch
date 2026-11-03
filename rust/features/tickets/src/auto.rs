@@ -2,7 +2,7 @@
 //! Plan starts the To Do tickets of an active sprint that are yours, nobody holds and no open "is blocked by" link
 //! stops, in Jira's rank, while fewer than Sessions at once plan or build; a subtask whose sibling is not done waits
 //! for it. An In Progress ticket of yours is started too when nothing is on it: no PR, no session, and no branch on
-//! origin that names its key (you may work on it by hand). A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
+//! origin that names its key (you may work on it by hand). A ticket with a PR in any state is left alone, quietly. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
 use std::collections::HashSet;
 use std::path::Path;
@@ -67,7 +67,7 @@ fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<St
 /// True when nothing is on the In Progress ticket: no PR, no session of PR Watch's, no branch on origin that names its
 /// key. A branch that cannot be looked up is not nothing.
 fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
-    prs::by_ticket(conn).get(key).is_none_or(Vec::is_empty)
+    !prs::has_any(conn, key)
         && record::all(conn).is_ok_and(|all| all.iter().all(|one| one.key != key))
         && branches::naming(state_dir, key).is_ok_and(|found| found.is_empty())
 }
@@ -93,7 +93,7 @@ fn plan(
     let mut lines = Vec::new();
     for row in rows.iter().filter(|row| plannable(row, &heads)) {
         let key = row["key"].as_str().unwrap_or("");
-        if steps.contains_key(key) || claims::held(conn, key).is_some() {
+        if steps.contains_key(key) || claims::held(conn, key).is_some() || prs::has_any(conn, key) {
             continue;
         }
         let started_by_hand = row["category"] == read::PROGRESS;

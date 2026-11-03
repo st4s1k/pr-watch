@@ -12,7 +12,7 @@ const AWAY = '/work/acme-architecture'
 const readAway = (key: string, facts = FAKE): Promise<Data> =>
   build(facts, { cwd: AWAY, key, tickets: TICKETS, state: '', jiraSeen: null, now: '12:52' })
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')
-const NO_FOLDER = 'acme-architecture has no tickets folder. Type /ticketboard with a ticket key, such as ABC-123.'
+const NO_FOLDER = 'acme-architecture has no tickets folder in /fixture/tickets. Type /ticketboard with a ticket key, such as ABC-123.'
 
 test('reader: a key read outside a service repo gives the board its own repo gives, marked away, with the session\'s repo', async () => {
   const d = await readAway('ABC-100')
@@ -25,7 +25,7 @@ test('reader: a key read outside a service repo gives the board its own repo giv
 
 test('reader: outside a service repo, no key, a key with no story folder, a story whose repo is not beside it: why', async () => {
   expect(await readAway('')).toEqual({ ok: false, why: NO_FOLDER, me: { name: 'ABC-100', sessionId: 's-own' } })   // me: the kept pick
-  expect(await readAway('ABC-500')).toMatchObject({ ok: false, why: 'ABC-500 has no story folder. Save the export with the jira-ticket skill.' })
+  expect(await readAway('ABC-500')).toMatchObject({ ok: false, why: 'ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill.' })
   expect(await readAway('ABC-100', FAKE.with({ siblings: ['acme-platform'] }))).toMatchObject(
     { ok: false, why: 'ABC-100 belongs to acme-invoices, and no repo of that name is beside acme-architecture.' })
 })
@@ -61,7 +61,7 @@ test('/ticketboard KEY outside a service repo shows the story, asks nothing, nam
   await hasNot(ui, /Start the ticket workflow/)
   await command($, 'ABC-500')                                  // no story folder: said, and ABC-140 stays
   expect([calls.toasts.at(-1), shows(calls, 'ABC-140'), saved.get('pick:s-own')])
-    .toEqual(['ABC-500 has no story folder. Save the export with the jira-ticket skill.', true, 'ABC-140'])
+    .toEqual(['ABC-500 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill.', true, 'ABC-140'])
   await has(ui, /^ABC-140$/)
   await clock.advance(3000)
   expect(calls.commands).toEqual(['/rename INV-7-architecture', '/rename INV-9-architecture'])   // no /ticket-workflow

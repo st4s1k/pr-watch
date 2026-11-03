@@ -123,7 +123,7 @@ test('stories: a session named after a story is on it, whatever the folder\'s br
 test('stories: with no story on the branch they are still listed, and this session named', async () => {
   const d = await read({ key: 'ABC-120', facts: facts({ head: 'main', local: ['main', 'feature/ABC-111', 'feature/ABC-98'] }) })
   if (d.ok) throw new Error('a board for ABC-120')
-  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['ABC-120 has no story folder. Save the export with the jira-ticket skill.', ['ABC-110', 'ABC-140', 'ABC-100', 'ABC-130'], ['feature/ABC-98'],
+  expect([d.why, (d.stories || []).map((s) => s.key), d.no_story, d.me]).toEqual(['ABC-120 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill.', ['ABC-110', 'ABC-140', 'ABC-100', 'ABC-130'], ['feature/ABC-98'],
     { name: 'ABC-100', sessionId: 's-own' }])
   expect((d.stories || []).some((s) => s.this || s.shown)).toBe(false)
   expect('root' in d).toBe(false)

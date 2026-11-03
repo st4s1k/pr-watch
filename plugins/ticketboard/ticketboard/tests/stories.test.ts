@@ -95,7 +95,7 @@ test('a story with no board keeps the pick and says why', async ($, on) => {
   await ui.press({ key: 'view-stories' })
   world.fake = FIXTURE.with({}, Object.fromEntries(ABC_110.map((p) => [p, null])))   // its exports gone meanwhile
   await ui.press({ key: 'pick-ABC-110' })
-  expect(calls.toasts.at(-1)).toBe('ABC-110 has no story folder. Save the export with the jira-ticket skill.')
+  expect(calls.toasts.at(-1)).toBe('ABC-110 has no story folder in /fixture/tickets. Save the export with the jira-ticket skill.')
   expect(shows(calls, 'ABC-100')).toBe(true)                  // read again as before
   await has(ui, /^Stories/)
 })

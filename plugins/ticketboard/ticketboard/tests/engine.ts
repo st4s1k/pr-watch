@@ -11,7 +11,7 @@ export const HOME = '/home/dev'
 export const CREDENTIALS = HOME + '/.config/jira/credentials'
 export type World = {
   fake: FakeFacts
-  state?: string                                    // pr-watch's state folder, as config.sh says it
+  state?: string                                    // pr-watch's state folder, as `prw config` says it
   written: Map<string, { text: string; mtimeMs: number }>
   hold?: { run?: Promise<void>; http?: Promise<void> }   // the reader's or Jira's answers wait until the test lets go
   fetched?: string[]                                     // the URLs asked over http.fetch
@@ -82,8 +82,8 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       const found = await f().processes((argv[6] || '').split(',').map(Number))
       return ran([...found].map(([p, x]) => `${String(p).padStart(5)} ${x.start}     ${x.stat}`).join('\n'))
     }
-    if (cmd!.endsWith('config.sh')) {
-      const value = { tickets_dir: TICKETS, state_dir: world.state || '' }[argv[1] || ''] || ''
+    if (cmd === HOME + '/.local/bin/prw' && argv[1] === 'config') {
+      const value = { tickets_dir: TICKETS, state_dir: world.state || '' }[argv[2] || ''] || ''
       return value ? ran(value + '\n') : ran('', 1)
     }
     if (cmd === '/bin/mv') {

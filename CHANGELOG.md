@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.289.0 · 2026-11-03
 
 ### Rebase in Rust: a PR left on a merged base moves to main, and a rebase leaves one comment
 - **Fixed** Nothing changes for you yet, the Rust app is not released. It now sets a PR's base to `main` once the

@@ -5616,6 +5616,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   to resize the sidebar, given that we have chat there now, but a general handle to resize would suffice, no matter
   what's in the sidebar", "Yes" (panel 6). 2026-10-24: "gap is a kinda big", then "16 px, line on hover"
   (dev/mockups/column-gap/column-gap.png), replacing 28 px (20 px at 1100 px).
+  Then (2026-11-03) below it, at the window's bottom, the page's own end padding (28 px), not 16 px, and the height
+  follows the scroll. Why: 16 px under it grew the page 12 px on every scroll, so its height was frozen at the top
+  and left an empty band once scrolled (dev/topics/images/341.png). The maintainer, 23:36: "yes to both, build it now".
 - **The chat is bubbles, Telegram style (2026-10-23, bubbles 2026-10-24).** No avatar column, no name line: yours at
   the right, the session's at the left, at most 80 % wide, 6 px corners, line height 1.4, the text's size kept. The
   time sits inside the bubble at its bottom right, on the last line when it fits; nothing under a bubble. 4 px

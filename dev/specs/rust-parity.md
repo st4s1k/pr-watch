@@ -162,7 +162,7 @@ myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a b
 myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 only | cards/src/ready.rs (no criteria, no wait/base, no open-question point)
 myprs | Ticket criterion by criterion in the private review, severity per finding | unsure | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
 myprs | Short pass on an edit of only title or description | missing | reviews run per head only (reviews/act.rs `queue_if_needed`)
-myprs | Review out of date when the ticket or its story changed in Jira ("ABC-123 edited") and a recheck queues | missing | no ticket print or compare
+myprs | Review out of date when the ticket or its story changed in Jira ("ABC-123 edited") and a recheck queues | in Rust: reviews/src/ticketprint.rs | print at self-start, compare each check, "ABC-123 edited" as changedSince; test reviews_out_of_date.rs
 myprs | Review out of date when a reference-repo file it read changed ("architecture changed") | missing | none
 myprs | Review carried through PR Watch's own rebase to the new head | missing | a rebase sets reviewed_now=false, a new full pass follows
 myprs | New finding ids number on from the highest, finding title at most 8 words | unsure | ids `<key>-f<count>` (reviews/findings.rs:98); no 8-word cut found

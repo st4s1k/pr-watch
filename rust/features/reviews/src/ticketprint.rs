@@ -1,0 +1,217 @@
+//! The ticket a private review read, and what changed in Jira since (bin/myprs/ticketchange.py is the reference). The
+//! pass keeps a print of its ticket and the ticket's story at its start: a short hash of the text (summary and
+//! description), one of the comments (how many, each one's id and last edit) and the count, PR Watch's own comments
+//! left out. Each check compares it with Jira now; a change marks the review out of date ("ABC-123 edited") and the
+//! head is no longer reviewed, so the next pass is a recheck, which reads the ticket again and takes a new print.
+use std::collections::{BTreeMap, HashSet};
+use std::path::Path;
+
+use prw_core::jira::Jira;
+use prw_core::keep;
+use prw_core::wire::Failure;
+use prw_pr::engine::{Ctx, PRIVATE};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+/// The note of a PR's print of its ticket: `{keys: {key: print}}`.
+const READ: &str = "ticket-read";
+/// The note of what changed since (key: the PR): the card's words.
+pub const CHANGED: &str = "ticket-changed";
+const FIELDS: [&str; 5] = ["summary", "description", "comment", "parent", "issuetype"];
+const CHUNK: usize = 100;
+/// Jira's answer to a search naming a key that is gone or not yours to see.
+const GONE: u16 = 400;
+
+type Prints = BTreeMap<String, Value>;
+
+fn short_hash(value: &Value) -> String {
+    let sum = Sha256::digest(value.to_string().as_bytes());
+    sum.iter()
+        .take(6)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// The opening of a comment says "Status" (Jira's rich text, or a plain text's first line).
+fn is_status(body: &Value) -> bool {
+    if let Some(text) = body.as_str() {
+        return text.trim().to_lowercase().starts_with("status");
+    }
+    let first = &body["content"][0];
+    let words: String = first["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one["text"].as_str())
+        .collect();
+    first["type"] == "heading" && words.trim().eq_ignore_ascii_case("status")
+}
+
+/// A comment PR Watch's sessions wrote: a recorded id, or the story's status comment of your account.
+fn is_own(comment: &Value, me: &str, own: &HashSet<String>) -> bool {
+    let mine = !me.is_empty()
+        && comment["author"]["accountId"].as_str() == Some(me)
+        && is_status(&comment["body"]);
+    mine || comment["id"].as_str().is_some_and(|id| own.contains(id))
+}
+
+/// One issue's print from its fields.
+fn print_of(fields: &Value, me: &str, own: &HashSet<String>) -> Value {
+    let listed = fields["comment"]["comments"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let kept: Vec<Value> = listed
+        .iter()
+        .filter(|one| !is_own(one, me, own))
+        .map(|one| json!([one["id"], one["updated"]]))
+        .collect();
+    let total = fields["comment"]["total"]
+        .as_i64()
+        .unwrap_or(listed.len() as i64);
+    let count = total - (listed.len() - kept.len()) as i64;
+    let parent = if fields["issuetype"]["subtask"] == true {
+        fields["parent"]["key"].clone()
+    } else {
+        Value::Null
+    };
+    json!({
+        "text": short_hash(&json!([fields["summary"].as_str().unwrap_or(""), fields["description"]])),
+        "comments": short_hash(&json!([count, kept])), "count": count, "parent": parent,
+    })
+}
+
+/// The ids PR Watch's sessions recorded as their own comments (`<KEY> <id>`).
+fn own_ids(ctx: &Ctx) -> HashSet<String> {
+    keep::notes(ctx.conn, prw_jira::OWN)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(key, _)| key.split(' ').next_back().map(String::from))
+        .collect()
+}
+
+/// `{key: print}` of the issues Jira finds of `keys`, one search per CHUNK keys; a search Jira refuses for a key gone or
+/// hidden asks key by key and leaves that key out. Any other failure is the whole read's.
+fn prints(jira: &Jira, keys: &[String], me: &str, own: &HashSet<String>) -> Result<Prints, String> {
+    let mut found = Prints::new();
+    for part in keys.chunks(CHUNK) {
+        let body = json!({"jql": format!("key in ({})", part.join(", ")), "fields": FIELDS, "maxResults": 100});
+        match jira.search(&body) {
+            Ok(page) => {
+                for issue in page["issues"].as_array().into_iter().flatten() {
+                    if let Some(key) = issue["key"].as_str() {
+                        found.insert(key.into(), print_of(&issue["fields"], me, own));
+                    }
+                }
+            }
+            Err(fail) if fail.status() == Some(GONE) && part.len() > 1 => {
+                for key in part {
+                    found.extend(prints(jira, std::slice::from_ref(key), me, own)?);
+                }
+            }
+            Err(fail) if fail.status() == Some(GONE) => {}
+            Err(fail) => return Err(format!("{fail:?}")),
+        }
+    }
+    Ok(found)
+}
+
+fn jira_for(state_dir: &Path) -> Option<(Jira, String)> {
+    let jira = Jira::open(state_dir).ok()?;
+    let me = jira
+        .get("/rest/api/3/myself")
+        .ok()
+        .and_then(|body| body["accountId"].as_str().map(String::from))
+        .unwrap_or_default();
+    Some((jira, me))
+}
+
+/// The print of `ticket` and of its story when it is a subtask, kept as the ticket this review read. A review with no
+/// ticket, no Jira login or a Jira that fails keeps none (and the mark of an earlier change goes either way).
+pub fn take(ctx: &mut Ctx, state_dir: &Path, key: &str, ticket: &str) -> Result<(), Failure> {
+    keep::note_del(ctx.conn, CHANGED, key)?;
+    keep::note_del(ctx.conn, READ, key)?;
+    let Some((jira, me)) = (!ticket.is_empty()).then(|| jira_for(state_dir)).flatten() else {
+        return Ok(());
+    };
+    let own = own_ids(ctx);
+    let Ok(mut found) = prints(&jira, &[ticket.into()], &me, &own) else {
+        return Ok(());
+    };
+    if let Some(story) = found
+        .get(ticket)
+        .and_then(|one| one["parent"].as_str().map(String::from))
+    {
+        if let Ok(more) = prints(&jira, &[story], &me, &own) {
+            found.extend(more);
+        }
+    }
+    if found.is_empty() {
+        return Ok(());
+    }
+    keep::note_put(ctx.conn, READ, key, &json!({"keys": found}).to_string())
+}
+
+/// What changed in `now` since the prints `read` were taken, per key ("ABC-123 edited, ABC-100 new comment"), or "".
+fn changes(read: &Prints, now: &Prints) -> String {
+    let mut said = Vec::new();
+    for (key, was) in read {
+        let Some(found) = now.get(key) else { continue };
+        if found["text"] != was["text"] {
+            said.push(format!("{key} edited"));
+        } else if found["count"].as_i64() > was["count"].as_i64() {
+            said.push(format!("{key} new comment"));
+        } else if found["comments"] != was["comments"] {
+            said.push(format!("{key} comment changed"));
+        }
+    }
+    said.join(", ")
+}
+
+/// The words of the change that marks the review of `key`, if any.
+pub fn marked(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
+    keep::note_get(conn, CHANGED, key).ok().flatten()
+}
+
+/// Each check: a reviewed own PR whose ticket changed in Jira since its pass read it is marked, and its head is no
+/// longer reviewed. One Jira read for all of them; a Jira that fails marks nothing.
+pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let mut due: Vec<(String, Prints)> = Vec::new();
+    for (key, text) in keep::notes(ctx.conn, READ)? {
+        let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;
+        let picture = ctx.picture(&key);
+        let current = picture
+            .is_ok_and(|p| !p.head.is_empty() && reviewed.as_deref() == Some(p.head.as_str()));
+        let read = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|one| serde_json::from_value::<Prints>(one["keys"].clone()).ok());
+        match read {
+            Some(read) if current && marked(ctx.conn, &key).is_none() => due.push((key, read)),
+            _ => {}
+        }
+    }
+    if due.is_empty() {
+        return Ok(());
+    }
+    let Some((jira, me)) = jira_for(state_dir) else {
+        return Ok(());
+    };
+    let mut keys: Vec<String> = due
+        .iter()
+        .flat_map(|(_, read)| read.keys().cloned())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    let Ok(now) = prints(&jira, &keys, &me, &own_ids(ctx)) else {
+        return Ok(());
+    };
+    for (key, read) in due {
+        let said = changes(&read, &now);
+        if !said.is_empty() {
+            keep::note_put(ctx.conn, CHANGED, &key, &said)?;
+            keep::note_del(ctx.conn, PRIVATE, &key)?;
+            prw_core::log::action(&format!("{key}: private review out of date ({said})"));
+        }
+    }
+    Ok(())
+}

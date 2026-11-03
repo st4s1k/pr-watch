@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A second review of a PR starts its session with words
+
+- **Fixed** A second review of another person's PR now starts working at once. Its resumed session was typed nothing
+  and hung for hours. It now hears the head and `prw review start-pass <repo> <pr>`, as a new session does.
+- **Fixed** Review now adds `--full` to those words. A Not reviewed PR gets a Comments only review, and a head reviewed
+  before is reviewed again, instead of `start-pass` refusing it.
+- **Fixed** Automatic review starts another person's PR only when its level is Full review or Comments only. A repo
+  with Auto review off counts as Only when you ask; a rule on that repo wins over it.
+
 ### The writing standard holds every rule against AI-sounding text
 
 - **Added** `writing-std` now holds all 28 rules of pstack's unslop, each with its examples, word lists and id

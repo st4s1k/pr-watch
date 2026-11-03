@@ -11,7 +11,7 @@ use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{claim, holds, pass, start, view};
+use crate::{claim, holds, level, pass, start, view};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -66,11 +66,22 @@ pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
         && ctx.picture(key).is_ok_and(|p| !p.draft)
 }
 
-/// Whether Automatic review takes the PR by itself: its repo's switch, and for your own PR Private review too.
+/// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
+/// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
 fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
     let repo = key.split('#').next().unwrap_or_default();
-    rules::auto_on(state_dir, rules, repo)
-        && (start::queue_of(ctx, key) != start::MINE || rules::mine_on(state_dir))
+    if start::queue_of(ctx, key) == start::MINE {
+        return rules::auto_on(state_dir, rules, repo) && rules::mine_on(state_dir);
+    }
+    let author = ctx
+        .picture(key)
+        .map(|picture| picture.author)
+        .unwrap_or_default();
+    rules.on
+        && matches!(
+            level::for_auto(state_dir, repo, &author),
+            "full" | "comments"
+        )
 }
 
 fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {

@@ -61,6 +61,16 @@ fn applies(config: &Value, rule: &Value, repo: &str, login: &str) -> bool {
 }
 
 pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
+    resolve(state_dir, repo, author, false)
+}
+
+/// The level that decides whether Automatic review takes the PR: as `of`, but a repo whose own Auto review is off
+/// answers Only when you ask, the lowest rule: a rule on that repo wins over it.
+pub fn for_auto(state_dir: &Path, repo: &str, author: &str) -> &'static str {
+    resolve(state_dir, repo, author, true).level
+}
+
+fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Level {
     let config: Value = std::fs::read_to_string(prw_core::paths::config(state_dir))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
@@ -75,6 +85,7 @@ pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
         .map(|(at, rule)| (rank(rule), at, rule))
         .collect();
     rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
+    let switch_off = serde_json::json!({"review_level": "ask"});
     let own = config["repos"]
         .as_array()
         .into_iter()
@@ -82,6 +93,19 @@ pub fn of(state_dir: &Path, repo: &str, author: &str) -> Level {
         .find(|entry| {
             text(&entry["name"]) == repo_key
                 || text(&entry["repo"]).rsplit('/').next() == Some(&repo_key)
+        })
+        .map(|entry| {
+            let off = entry["auto_review"].as_bool() == Some(false);
+            if switch_asks
+                && off
+                && !LEVELS
+                    .iter()
+                    .any(|name| entry["review_level"].as_str() == Some(name))
+            {
+                &switch_off
+            } else {
+                entry
+            }
         });
     let sources: Vec<&Value> = rules
         .iter()

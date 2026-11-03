@@ -5,12 +5,15 @@ mod common;
 
 mod act_jira_comment;
 mod act_jira_create;
+mod act_jira_foreign;
 mod act_jira_move;
 mod act_jira_qa;
 mod act_jira_writes;
 mod act_merge;
+mod act_merge_guards;
 mod act_post_reply;
 mod act_push_lease;
+mod act_rebase_guards;
 mod act_rebase_lease;
 mod act_review_post;
 mod act_rules_write;

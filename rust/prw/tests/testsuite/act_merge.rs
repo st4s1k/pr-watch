@@ -10,17 +10,18 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_merge": {"on": true}}"#;
-const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+pub(crate) const OFF: &str =
+    r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-fn review(by: &str, state: &str) -> Value {
+pub(crate) fn review(by: &str, state: &str) -> Value {
     json!({"author": {"login": by}, "state": state, "commit": {"oid": "h167"}})
 }
 
 /// Your PR 167, reviewed by you and approved by ann, as `change` leaves it; `merge` is what the fake gh says of the
 /// merge call: its stderr and exit code.
-fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
+pub(crate) fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
     let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
     node["reviews"] = json!({"nodes": [review("me", "COMMENTED"), review("ann", "APPROVED")]});
     change(&mut node);
@@ -39,14 +40,14 @@ fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
     open_prs_with(s, &[(number, node)], vec![said, main]);
 }
 
-fn quiet(_: &mut Value) {}
+pub(crate) fn quiet(_: &mut Value) {}
 
-fn check(s: &Sandbox) {
+pub(crate) fn check(s: &Sandbox) {
     let run = s.prw(&["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
 }
 
-fn merges(s: &Sandbox) -> Vec<String> {
+pub(crate) fn merges(s: &Sandbox) -> Vec<String> {
     s.gh_calls()
         .iter()
         .map(|call| call.join(" "))
@@ -54,15 +55,15 @@ fn merges(s: &Sandbox) -> Vec<String> {
         .collect()
 }
 
-fn state(s: &Sandbox) -> String {
+pub(crate) fn state(s: &Sandbox) -> String {
     kept(s, "orders#167")["state"].as_str().unwrap().to_string()
 }
 
-fn line(s: &Sandbox) -> Value {
+pub(crate) fn line(s: &Sandbox) -> Value {
     s.prw(&["cards", "--json"]).json()["cards"][0]["merge"].clone()
 }
 
-fn start(config: &str) -> Sandbox {
+pub(crate) fn start(config: &str) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.config(config);
     s

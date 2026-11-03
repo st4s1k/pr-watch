@@ -28,6 +28,7 @@ mod gatebox;
 mod gaterow;
 mod gatewords;
 pub mod guard;
+pub mod openquestion;
 pub mod header;
 mod hold;
 mod icons;

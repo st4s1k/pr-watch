@@ -28,6 +28,8 @@
 # ci      the three systems' runners for the github.com copy (.github/workflows/rust.yml): Actions on there, a macOS runner
 #         in ~/actions-runner-prw and a Linux runner in Docker (prw-linux-runner), each only when not there yet; the
 #         Windows PC's runner is set up by hand (README.md)
+# macos   times the first start of a tiny new program; over 1 s, one line says to add your terminal under System Settings
+#         › Privacy & Security › Developer Tools (no script can); it never fails setup
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -36,14 +38,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folder
 FOLDERS="dev bugs testfix rust fix bugfix testfix-fix rust-fix park park-bugs park-testfix release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory githooks rust mirror sonar ci check"
+PARTS="work state agent board hooks memory githooks rust mirror sonar ci macos check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,31p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,33p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 [ -e "$T/state/queue.log" ] && ran_before=1 || ran_before=""     # before the work folders: ensuring dev/queue may write to it
 
@@ -313,6 +315,25 @@ ci() {
       myoung34/github-runner:latest >/dev/null && say "Linux runner: started in Docker (prw-linux-runner)" \
       || { say "Linux runner: failed"; need "dev/setup.sh ci"; }
   else say "Linux runner: no registration token"; need "gh auth refresh -h github.com -s repo"; fi
+}
+
+# macOS checks each new program at its first start (syspolicyd) unless the terminal is under Developer Tools; the
+# maintainer, 2026-11-02: Rust ships waited an hour, a listed Ghostty started a new program in 0.13 s. PRW_FIRST_START_MS
+# stands in for the timing (the tests); the wait stops at 5 s.
+macos() {
+  echo "macOS first-start check"
+  local ms=${PRW_FIRST_START_MS:-} dir
+  if [ -z "$ms" ]; then
+    command -v cc >/dev/null || { say "no compiler: not timed"; return; }
+    dir=$(mktemp -d) || return
+    echo 'int main(void){return 0;}' > "$dir/t.c"
+    cc -o "$dir/t" "$dir/t.c" 2>/dev/null && ms=$(perl -MTime::HiRes=time -e '$SIG{ALRM}=sub{print 5000; exit}; alarm 5; $s=time; system($ARGV[0]); printf "%d", (time-$s)*1000' "$dir/t" 2>/dev/null)
+    rm -rf "$dir"
+    [ -n "$ms" ] || { say "not timed"; return; }
+  fi
+  if [ "$ms" -gt 1000 ]; then
+    say "macOS checks each new program before it starts ($((ms / 1000)) s): add your terminal under System Settings › Privacy & Security › Developer Tools"
+  else say "new programs start at once ($ms ms)"; fi
 }
 
 check() {

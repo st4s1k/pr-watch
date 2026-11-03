@@ -511,10 +511,21 @@ export const save = (message) => locked(() => {
 const byHand = () => git(['status', '--porcelain', '-uall']).stdout.split('\n').filter((l) => /\.(item|json|md)$/.test(l))
   .map((l) => basename(l.slice(3)))
 
+// A committed items/ file no item names (left by a hand edit that dropped its item) git removes; one not yet committed stays
+const dropStrays = () => {
+  const strays = readAll(ROOT).orphans.map((l) => /^(items\/.*\.md): no item names it$/.exec(l)?.[1]).filter(Boolean)
+    .filter((md) => git(['ls-files', '--error-unmatch', md]).status === 0)
+  if (!strays.length) return 0
+  strays.forEach((md) => git(['rm', '-q', '-f', md]))
+  return strays.length
+}
+
 // The old .item files turned into pairs in one commit; else what does not fit (a refused file, an orphan, a conversion that
 // failed) said in queue.log, once each, with one "not queued:" line for the board's Errors, and nothing committed by hand;
 // else the files written by hand committed. Then the branch pulled and pushed
 export const sync = () => locked(() => {
+  const gone = existsSync(join(ROOT, '.git')) ? dropStrays() : 0
+  if (gone) return save(`queue: ${gone} items/ file(s) no item names removed`)
   const old = convertAll(ROOT)
   if (old.count) {
     old.notes.forEach(tellOnce)

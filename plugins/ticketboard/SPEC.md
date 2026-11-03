@@ -68,7 +68,7 @@ and Jira cache in the temp folder).
 - A subtask closed in Jira (its export's status) with no PR of its own open is done, every step: "closed in Jira"
   (0.34.0, a bug fixed under other tickets' PRs).
 - `gh` calls cached 30 s, at most one read at a time. Pane open: GitHub asked every 30 s with a countdown on the
-  second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks at once.
+  second line ("refresh in 23 s", the maintainer asked for it), local files every 10 s; Refresh asks GitHub and Jira at once, past their caches.
 
 ## Mod
 

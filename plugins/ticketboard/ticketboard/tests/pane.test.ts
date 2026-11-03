@@ -110,6 +110,18 @@ test('Refresh reads again at once, past the gh cache', async ($, on) => {
   expect(ghAsked(calls)).toBeGreaterThan(asked)
 })
 
+test('Refresh reads Jira again at once, past its 2-minute cache', async ($, on) => {
+  const { calls, clock, world } = stubs(on)
+  world.fetched = []
+  const ui = await opened($)
+  await clock.advance(3000)                                 // the Jira card's first read, to its end
+  await settle(clock, () => /on Jira$/.test(calls.status.at(-1) || ''), 5000)
+  const asked = world.fetched!.length
+  await ui.press({ key: 'refresh' })
+  await settle(clock, () => world.fetched!.length > asked, 5000)
+  expect(world.fetched!.length).toBeGreaterThan(asked)
+})
+
 test('the pane counts down to the next GitHub check, then asks GitHub', async ($, on) => {
   const { calls, clock } = stubs(on)
   const ui = await opened($)

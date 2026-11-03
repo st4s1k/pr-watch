@@ -56,6 +56,9 @@ fn line(record: &Record) -> String {
     )
 }
 
+/// The version of `prw errors --json`'s shape: 2 added `version` (the release) to each record.
+const ERRORS_SHAPE: u32 = 2;
+
 /// `prw errors [--all] [--json]`: the open ones, or all of them.
 pub fn errors(state_dir: &Path, args: &Args) -> Reply {
     let conn = store::open(&paths::db(state_dir)).map_err(usage)?;
@@ -67,7 +70,8 @@ pub fn errors(state_dir: &Path, args: &Args) -> Reply {
         .collect();
     if args.json() {
         let records: Vec<_> = shown.iter().map(|r| record_json::record(r)).collect();
-        return Ok(wire::json(
+        return Ok(wire::json_versioned(
+            ERRORS_SHAPE,
             json!({"errors": records, "summary": {"open": open, "worst": worst}}),
         ));
     }

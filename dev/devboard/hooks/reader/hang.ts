@@ -147,6 +147,7 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
     if (/  \w{7} (?:does not parse|fails test_docs|fails cargo|fails on \w|fails its changed files' tests)/.test(l)) {
       r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }
     }
+    else if (/  the fix session did not finish: one more/.test(l)) r = { stage: 'Check', since: at, usual: u.Fix, session: 'fix' }   // the next fix session
     else if (/  fix session: /.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} runs its changed files' tests/.test(l)) r = { stage: 'Tests', since: at, usual: u.Tests }

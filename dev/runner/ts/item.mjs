@@ -75,6 +75,22 @@ export function doneIds(root) {
   return ids
 }
 
+// The shas of the items in done/<lane>/ whose title is <title> (a full stop at its end or not); none when it is not there
+export function doneShas(root, lane, title) {
+  const bare = (s) => String(s).trim().replace(/\.$/, '')
+  const shas = []
+  try {
+    for (const n of readdirSync(join(root, 'done', lane))) {
+      if (!n.endsWith('.json') || n.startsWith('.')) continue
+      try {
+        const i = JSON.parse(readFileSync(join(root, 'done', lane, n), 'utf8'))
+        if (bare(i.title) === bare(title) && i.done?.sha) shas.push(i.done.sha)
+      } catch {}                                    // moved away or half written: not counted
+    }
+  } catch {}
+  return shas
+}
+
 // <data> in <path> in one step: a reader never sees half of it
 export function writeAtomic(path, data) {
   mkdirSync(dirname(path), { recursive: true })

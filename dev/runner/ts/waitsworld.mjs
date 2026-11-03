@@ -65,9 +65,9 @@ export function vipWorld(f, names, shipping) {
 export function waitsWorld(f) {
   return {
     stopped: () => readText(join(f.s, STOPPED)),
-    paused: () => {                                 // the top Pause holds every next start; held() answers for the lane
-      const { holds, stopped } = heldNow(f)
-      return ALL in holds.paused || (!!f.pauses && held(holds, stopped, idOf(f.pauses)).held === 'paused')
+    paused: () => {                                 // the top Pause or the lane's own, read as they are: a Stop on top never hides one
+      const { holds } = heldNow(f)
+      return ALL in holds.paused || (!!f.pauses && idOf(f.pauses) in holds.paused)
     },
     came: (stop) => {                               // stop: a lane id (stopped by you or a rule), or STOPPED (the board's Stop)
       if (stop === '') return false

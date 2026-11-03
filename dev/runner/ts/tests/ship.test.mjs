@@ -399,3 +399,42 @@ test('a rust commit ships on cargo alone: the three systems are not asked', asyn
   assert.ok(w.steps.some((s) => s.startsWith('cargo ')))
   assert.ok(w.steps.includes(`push ${BUILT}`))
 })
+
+// The 2026-11-02 ship that waited 4.5 h for a fix session of an item another ship had put on main
+const cargoWorld = () => {
+  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
+  w.cargoFailing = ['test']
+  return w
+}
+
+test('a ship started for an item done with its sha runs no check and no push, and answers shipped', async () => {
+  const w = cargoWorld()
+  w.itemDone = (title, sha) => title === 'First item.' && sha === BUILT
+  assert.equal(await ship(w, BUILT, 'First item.'), 'shipped')
+  assert.deepEqual(w.steps, [])
+  assert.deepEqual(w.said, [`  ${BUILT.slice(0, 7)} not checked: its item is done with this commit`])
+})
+
+test('a done item of the same title but another commit still ships', async () => {
+  const w = world()
+  w.itemDone = (title, sha) => title === 'First item.' && sha === 'other'
+  assert.equal(await ship(w, BUILT, 'First item.'), 'shipped')
+  assert.ok(w.steps.includes(`push ${BUILT}`))
+})
+
+for (const [what, text, answer] of [['shipped meanwhile', 'done', 'shipped'], ['parked meanwhile', 'parked', 'held']]) {
+  test(`a fix session's wait ends when its item was ${what}: no session, no push, ${answer}`, async () => {
+    const w = cargoWorld()
+    w.itemText = () => (text === 'done' ? 'Item text.' : null)
+    let seen = 'Item text.'
+    w.itemText = () => seen
+    w.session = async (task, label, opts) => {
+      w.steps.push(`session ${label}`)
+      if (text === 'done') w.itemDone = () => true
+      else seen = null
+      return opts.over() ? { result: '', answer: '', limited: false, offline: false, login: false, credit: false, model: '', stopped: true } : {}
+    }
+    assert.equal(await ship(w, BUILT, 'First item.'), answer)
+    assert.ok(!w.steps.some((s) => /^(push|shipped|cut|park)/.test(s)))
+  })
+}

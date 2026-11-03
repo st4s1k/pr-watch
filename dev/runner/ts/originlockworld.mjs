@@ -13,8 +13,15 @@ export const REF = 'refs/runner/lock'
 
 const WHO = ['-c', 'user.name=pr-watch runner', '-c', 'user.email=runner@localhost']   // whatever the clone's identity
 
-// This Mac's name, as hostname says it without .local: "Alexs-MacBook-Pro"
-export const thisHost = () => hostname().replace(/\.local$/, '')
+// This Mac's name: scutil's LocalHostName ("Alexs-MacBook-Pro", set in Sharing, no network changes it); when scutil
+// gives nothing, hostname without .local. <local>, <host>: made-up readers for a test
+export const thisHost = (
+  local = () => spawnSync('scutil', ['--get', 'LocalHostName'], { encoding: 'utf8', timeout: 5000 }).stdout ?? '',
+  host = hostname,
+) => {
+  try { const n = local().trim(); if (n) return n } catch { /* no scutil: use hostname */ }
+  return host().replace(/\.local$/, '')
+}
 
 // The OriginLockWorld of runner/ts/originlock.ts; <host>: another for a test
 export function originLockWorld(f, host = thisHost()) {

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### An update installs the skills new in its release
+- **Fixed** After an update, every skill the release ships is installed and linked, and a skill the release dropped is
+  gone with its link. Before, `tests` and `diagnose` never arrived after v1.277.0, and `simple-message` stayed.
+- **Changed** The update's step line now reads "skills: N merged, M installed, R removed, K kept as yours".
+  An optional skill, a folder of your own and a link elsewhere stay as they are.
+  An edited copy of a dropped skill is moved aside.
+
 ### pr-implement opens its plan with a goal line, ticket-workflow plans a rename in three steps
 
 - **Added** Plans from `pr-implement` now open with `Goal:` and one sentence in the session's own words, so a misread ticket shows in five seconds.

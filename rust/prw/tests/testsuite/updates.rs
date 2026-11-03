@@ -37,7 +37,7 @@ fn changelog(newest: &str) -> String {
 /// The files of one release of the app: (path under the release folder, text).
 fn release_files(version: &str) -> Vec<(&'static str, String)> {
     let new = version == "v1.1.0";
-    vec![
+    let mut files = vec![
         ("VERSION", version.into()),
         ("UPSTREAM", "github.com/acme/pr-watch".into()),
         ("CHANGELOG.md", changelog(version)),
@@ -58,7 +58,16 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
                 NOTES.into()
             },
         ),
-    ]
+    ];
+    if new {
+        for name in ["pr-new", "ticket-workflow", "pr-mine"] {
+            files.push((
+                Box::leak(format!("skills/{name}/SKILL.md").into_boxed_str()),
+                format!("# {name}\n"),
+            ));
+        }
+    }
+    files
 }
 
 const INSIDE: &str = "Contents/Resources/pr-watch";
@@ -197,6 +206,58 @@ fn a_release_shaped_as_the_job_makes_it_is_found_as_the_update() {
     let answer = up.prw(&["update", "check", "--json"]).json();
     assert_eq!(answer["update"]["newVersion"], tag, "{answer}");
     assert_eq!(answer["message"], "v1.1.0 is available");
+}
+
+#[test]
+fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    gh_world(s, &put_archive(&s.root().join("assets"), false));
+    assert_eq!(up.prw(&["install", "--skills"]).code, 0);
+    let links = s.home().join(".claude/skills");
+    let state = s.state();
+    // A retired skill still installed, and a folder of your own named like a skill the release brings.
+    for top in ["skills", "skills-base"] {
+        let folder = state.join(top).join("simple-message");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("SKILL.md"), "Moved into writing-std.\n").unwrap();
+    }
+    std::os::unix::fs::symlink(
+        state.join("skills/simple-message"),
+        links.join("simple-message"),
+    )
+    .unwrap();
+    fs::create_dir_all(links.join("pr-mine")).unwrap();
+    fs::write(links.join("pr-mine/SKILL.md"), "mine\n").unwrap();
+
+    let done = up
+        .prw(&["update", "apply", "--jobs", "finish", "--json"])
+        .json();
+    assert_eq!(done["ok"], true, "{done}");
+    let steps = done["steps"].to_string();
+    assert!(
+        steps.contains("1 installed, 1 removed, 0 kept as yours"),
+        "{steps}"
+    );
+    // The new skill: its copy, its base and its link.
+    assert!(state.join("skills/pr-new/SKILL.md").is_file());
+    assert!(state.join("skills-base/pr-new/SKILL.md").is_file());
+    assert_eq!(
+        fs::read_link(links.join("pr-new")).unwrap(),
+        state.join("skills/pr-new")
+    );
+    // The optional one and the folder of your own stay as they were.
+    assert!(!state.join("skills/ticket-workflow").exists());
+    assert!(fs::symlink_metadata(links.join("ticket-workflow")).is_err());
+    assert_eq!(
+        fs::read_to_string(links.join("pr-mine/SKILL.md")).unwrap(),
+        "mine\n"
+    );
+    assert!(!state.join("skills/pr-mine").exists());
+    // The retired one: link, copy and base gone.
+    assert!(fs::symlink_metadata(links.join("simple-message")).is_err());
+    assert!(!state.join("skills/simple-message").exists());
+    assert!(!state.join("skills-base/simple-message").exists());
 }
 
 #[test]

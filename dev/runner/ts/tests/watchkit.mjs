@@ -60,12 +60,11 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     dark: () => dark,
     code: () => w.codeNow,
     again: () => w.restarts++,
-    states: () => null,
+    tables: () => ({ json: { version: 1, tables: [] } }),
+    moves: () => ({ json: { version: 1, moves: [] } }),
     parkFacts: () => null,
     sortParked: () => null,
     unparkAll: () => [],
-    appLog: () => '',
-    appState: () => '/app',
     told: [],
     tell: (name, text) => {
       w.told.push({ name, text })

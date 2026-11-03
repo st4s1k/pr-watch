@@ -231,7 +231,7 @@ test('a pause is said first; the hold comes after it, resumed said once', () => 
 })
 
 test('a wait by a rule is given to the runner\'s holds, once, and ends with it; yours are no waits', () => {
-  const w = world({ red: 'red: GitHub not answering since 09:12' }, { macs: [{ pid: 1, since: '2026-10-21T13:17:00Z', key: 'API-4817' }] }, {})
+  const w = world({ red: 'red: GitHub not answering since 09:12' }, { macs: [{ pid: 1, since: Date.parse('2026-10-21T13:17:00Z') / 1000, folder: '/w/API-4817', key: 'API-4817' }] }, {})
   w.gave = []
   w.waiting = (why) => w.gave.push(why)
   assert.equal(ready(w, '', ''), true)

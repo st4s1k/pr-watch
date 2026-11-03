@@ -418,7 +418,7 @@ old Update dialog waits for the running jobs).
 4. **First sight** (above): no burst of reviews. Your open PRs' heads count as reviewed: prw starts with its db (no history) and
    does not review them again, and you review one by hand if you want it. A ticket with no PR whose session ran in the
    old app starts again from Start.
-5. **The dev tools** move onto prw's public words in one tools item, queued at the switch.
+5. **The dev tools** move onto prw's public words in one tools item, queued at the switch (the mac wait and the flow watch: item mac-wait-and-flow-watch-read-prw).
 6. **Back out:** going back to the previous release works until the first update after the switch. Its Install writes
    its LaunchAgent again, and its old state is where prw left it. That update deletes the old files, so after it there
    is nothing to go back to.

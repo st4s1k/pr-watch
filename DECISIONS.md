@@ -4034,7 +4034,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   <module>`; its load guard held it idle and was deleted 2026-10-22, and `load: 200` in sessions.json keeps it off.
   Full runs and module runs use `TEST_JOBS=4`, never the CPU-minus-one default of 9; the runners start under `nice -n
   10` (dev/runner/ts/control.ts). Ticket sessions go first: the dev runners hold, and the tests job stops its suite,
-  while a ticket session waits for the Mac (`pr-watch-ctl.sh mac-waits`). Tell build and merge agents the same. Check
+  while a ticket session waits for the Mac (`prw mac-waits`). Tell build and merge agents the same. Check
   `uptime` before another heavy job. Why: 2026-09-26 four builds and two merge agents each ran the full suite (9 jobs)
   and the load reached about 290 on 10 cores; the maintainer asked why the MacBook's fan was running. 2026-09-29 the
   maintainer chose 6 ("faster suite"); 2026-10-04 at 6 jobs the load was 50-70, Chrome timed out, every full run
@@ -5812,6 +5812,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   applied: fatal: unable to read tree (a79d72d2e5f..." sat unseen on the board; the maintainer, to "Where should the
   runners' red errors go?", "Errors, sorted, and I'm told". The picture, `dev/mockups/runner-errors/errors.png`,
   waits for the maintainer's yes before the item is queued.
+  Then (2026-11-03): the loop reads PR Watch's errors with `prw errors --json` and acknowledges them with `prw
+  errors-ack`. When it cannot read them, the Errors row says so in red with the reason, never as 0. It queues an app
+  defect in the Rust lane, as DECISIONS "No work goes into the old Python app after the switch" asks. `run-queue.sh
+  restart` starts the loop again on new code. Each error record carries the release it happened on, and "came back"
+  reads it there. Why: since the switch on 31 Oct the loop had called `pr-watch-ctl.sh`, which the app no longer
+  ships, and it said nothing. PR Watch's Errors link showed 29 open errors while the row showed none in progress. The
+  maintainer took the quiz's picks on 2026-11-03 (items errors-loop-reads-prw and rust-error-records-carry-release).
 - **A fix that is no commit is done without a push, and its session is told once to apply it.** When every finding is
   settled and the diff your session sent for the review's read names only files that exist on this Mac outside the
   repo (a description it wrote in its scratchpad), no push can carry it: the findings fixed locally become `done` (the

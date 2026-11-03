@@ -6643,3 +6643,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `skills.rs`) find the skill by that name. Step two is the queue item prw-skill-rename in `later/rust`, one rename in
   the installer, the session lists and the tests, and it waits for the port (2026-11-03 22:30). Until then the
   hand-made `prw-ticket-workflow` on his Mac gets no release updates.
+- **Every shipped skill gets the prw- prefix, all in step two (2026-11-04).** All twelve shipped skills become
+  `prw-<name>`, and each plain name becomes the user's small skill that only loads its `prw-` one, unless the user
+  adds team rules. Only ticket-workflow is split by hand now. The other eleven wait for step two, because each shipped
+  file names itself, so a link plus a small skill would give two skills of one name. Step two is prw-skill-rename in
+  `later/rust`, after the port. Until then the hand-made prw-ticket-workflow gets no updates. Why: the maintainer:
+  "all skills in pr watch should have prw-prefix, to avoid collision with skills used outside", then "yes, option 1".

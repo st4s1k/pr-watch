@@ -16,7 +16,7 @@ use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
-use crate::{claims, click, instructions, pick, pickcode, prs, read};
+use crate::{branches, claims, click, instructions, pick, pickcode, prs, read};
 
 const NOTE: &str = "ticket-work";
 
@@ -242,6 +242,21 @@ fn launch_plan(state_dir: &Path, row: &Value, work: &Work) -> Result<String, Str
     launch::start(state_dir, &job).and_then(|got| started(got, key))
 }
 
+/// Refuses Start on an In Progress ticket while a branch on origin names its key: someone, you by hand, is on it. A
+/// branch that cannot be looked up is no answer, so no start.
+fn on_origin(state_dir: &Path, key: &str) -> Result<(), String> {
+    let found = branches::naming(state_dir, key)
+        .map_err(|why| format!("{key}: its branches on origin cannot be read: {why}"))?;
+    if found.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "{key}: someone is on it, a branch on origin names it ({})",
+            found.join(", ")
+        ))
+    }
+}
+
 /// Start on `key`: its repo picked, a checkout of its own, the step read, the plan session launched. A start that
 /// cannot launch leaves nothing kept. On a stopped ticket Start is Resume.
 pub fn start(
@@ -284,6 +299,9 @@ pub fn start_by(
         .ok_or_else(|| format!("{key} is not among your tickets: the check reads Jira"))?;
     if row["mine"] != true {
         return Err(format!("{key} is not yours in Jira"));
+    }
+    if by == "you" && row["category"] == read::PROGRESS {
+        on_origin(state_dir, key)?;
     }
     let work = prepare(state_dir, conn, row)?;
     move_as(conn, reg, (key, "read", by), pinned, now)?;

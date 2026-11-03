@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust: the row's Start and Resume
+
+- **Added** A To Do or In Progress ticket of yours shows Start when nothing is on it. It has no PR, no step and no session.
+  A ticket you stopped shows Resume. A story with subtasks, a Done ticket and someone else's ticket show none.
+- **Changed** Start on an In Progress ticket is refused when a branch on origin names its key. Nothing moves.
+  A branch that cannot be read also refuses it.
+
 ### Plan by itself and Start skip a ticket that has a PR
 
 - **Fixed** Plan by itself no longer starts a ticket that has a PR, and Start refuses it. A merged or closed PR

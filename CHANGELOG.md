@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### prw writing check also finds the AI tells
+
+- **Added** `prw writing check <file>` now also lists the AI tells a program can find, each with its line and the
+  rule's id, such as `unslop 13`. It finds long dashes, colons in the middle of a sentence, and arrows and tick marks.
+  It also finds the word lists, "not just X, but Y", chatbot phrases, flattery and filler. Title case headings,
+  repeated bold labels, emojis and curly quotes are listed too. It skips code, quotes and names in backticks, so a
+  rule's own examples pass.
+- **Changed** The check exits 1 while a tell is left, as it does for a sentence over 25 words. The `writing-std` skill
+  now passes its own check.
+
 ## v1.284.0 · 2026-11-03
 
 ### A ticket session's round of questions shows as separate questions on My tickets

@@ -127,8 +127,8 @@ const REVIEW: Spec = Spec {
         JIRA_READS,
         word(
             "read",
-            &["refs", "code", "pr-checks"],
-            "read the reference repos, the code and the checks",
+            &["refs", "code", "pr", "prs", "log"],
+            "read the reference repos, the code, the PRs and their history",
         ),
         word(
             "review",

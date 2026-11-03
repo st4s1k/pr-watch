@@ -15,7 +15,10 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::{findings, runs};
+use crate::{findings, runs, ticketprint};
+
+/// What a recheck is told when the ticket changed since the last review.
+const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
 
 /// The first words of a private review's prompt, after the skill's.
 pub fn first_words(repo: &str, number: &str) -> String {
@@ -124,6 +127,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
     review_job(ctx, key)?;
     runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
     let picture = ctx.picture(key)?;
+    let changed = ticketprint::marked(ctx.conn, key);
+    ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
     let rows = items::list(ctx, key)?;
     let mut said = format!(
         "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\nticket: {}\nfindings file: {}\nyou answer to: {}\n",
@@ -133,6 +138,9 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         file_of(state_dir, session).display(),
         yours(ctx, &picture.ticket),
     );
+    if let Some(say) = changed {
+        said.push_str(&format!("{CHANGED_LINE}\n").replace("{say}", &say));
+    }
     let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
     if earlier.is_empty() {
         said.push_str("earlier findings: none\n");

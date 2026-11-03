@@ -38,6 +38,7 @@ mod pr_push;
 mod pr_rebase;
 mod pr_state;
 mod reviews_lock_note;
+mod reviews_out_of_date;
 mod reviews_pass_moves_pr;
 mod reviews_private;
 mod reviews_queue;

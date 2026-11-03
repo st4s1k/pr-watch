@@ -9,10 +9,12 @@ publish.workspace = true
 [dependencies]
 prw-core.workspace = true
 prw-guard.workspace = true
+prw-jira.workspace = true
 prw-pr.workspace = true
 prw-settings.workspace = true
 prw-push.workspace = true
 prw-sessions.workspace = true
 prw-usage.workspace = true
 serde.workspace = true
+sha2.workspace = true
 serde_json.workspace = true

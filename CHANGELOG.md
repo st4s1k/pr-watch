@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reviews in Rust: a private review goes out of date when its ticket is edited, part 1
+
+- **Added** Your own PR's private review now goes out of date when its Jira ticket or story is edited or gets a
+  new comment. The card says `ABC-123 edited` and the head counts as not reviewed. The next review reads the
+  ticket again. Comments PR Watch wrote itself change nothing.
+
 ### Rust clones a repo the way gh is set for its host
 
 - **Fixed** Nothing changes for you yet, `prw` is not released. Its first clone failed on a host set to ssh. It now runs `gh repo clone` for the repo's host, so the origin is the address gh gives that host.

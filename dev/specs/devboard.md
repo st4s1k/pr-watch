@@ -115,7 +115,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume and In flight's Pause runner and Resume runner `pause|resume <runner>` (Resume on every row
   under the top Pause), and Pause job and Resume job in the Tests lane's Test runs part `pause|resume tests`; Start `start-<runner>`, Start job `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
-  `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Unpause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Unpause is that menu's third entry on the paused row; none on the row being built; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
+  `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Unpause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Unpause is that menu's third entry on the paused row; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
   menu first; End on a runner's row is that row's right-click menu, the other sessions keep the red square) `endsession <pid> <session id|runner> …`; Session `session-window <pid> <label>`; model, effort,
   source and workflows `set-setting …`; API credit and Antigravity `api-credit|antigravity on|off`; "Builds may use"
@@ -139,9 +139,13 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   a window, Bugs a bug, Tests a flask, Tools a wrench, Rust a cog; no colour per lane (`lanehead.rs`). While you scroll in
   a lane its header stays at the top, then the part you are in, then the table's column names over their columns; each
   is pushed up by its own end, and the header still folds its lane; a pinned row has no buttons and its column names do
-  not sort (`pin.rs`). A queue row that waits for another item
-  says "after <its id>" where its place is, sorts right after the item it waits for, and its open text says "Waits for
-  …"; the read gives each item `id` and `after` (its unmet needs) for it (`after.rs`). The other rows keep their `n`.
+  not sort (`pin.rs`). A queue row shows its place, 1 to N in
+  build order (VIP rows first, then the order the rows can build); one that waits for another item has "after <its id>"
+  as a grey note after its title, sorts right after that item, and its open text says "Waits for …"; the read gives
+  each item `id` and `after` (its unmet needs) for it (`after.rs`). The item that builds is under In flight, not in
+  Queue (its "Building" row with how long it has built), so the Queue's head counts only the rows that wait. VIP rows
+  sit under one "VIP · N" divider (none when the table is sorted). Kind is blank for a "bug" (the maintainer,
+  2026-11-02: "yes, place 1 to 40").
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
   here line". A queue row draws no buttons; a right-click opens Park, VIP and Pause here (`rowmenu.rs`). The paused item
   is tinted amber with a pause mark and the "Builds pause here" line is gone. A lane the usage gate pauses has the amber pill "Paused for usage · goes on 18:12" ("looks again 18:07" when

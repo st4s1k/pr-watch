@@ -1,5 +1,5 @@
-// A queue row that waits for another item (the maintainer, 2026-10-30: it says "after <item>" where its place number
-// would be, and sorts after that item). The runner skips such a row until its needs are done (queuedir.ts), so the
+// A queue row that waits for another item (the maintainer, 2026-10-30: it sorts after that item; 2026-11-02: it says
+// "after <item>" as a grey note after its title, and keeps its place number). The runner skips such a row until its needs are done (queuedir.ts), so the
 // list is shown in the order the rows can build.
 use crate::reader::queue::QueueRow;
 
@@ -15,18 +15,11 @@ pub fn by_needs(mut left: Vec<&QueueRow>) -> Vec<&QueueRow> {
     out
 }
 
-/// A row's place cell: nothing while it builds; "after <item>" while it waits, the item furthest down `next` that it
-/// waits for (the last of its needs when none is in `next`); else its place number (the read's own `n`, so "Pause here"
-/// stops before the number it says)
-pub fn place(x: &QueueRow, next: &[&QueueRow]) -> String {
-    if x.building {
-        return String::new();
-    }
+/// What a row says after its title while it waits: "after <item>", the item furthest down `next` that it waits for
+/// (the last of its needs when none is in `next`); nothing when it waits for none
+pub fn after_note(x: &QueueRow, next: &[&QueueRow]) -> String {
     let furthest = x.after.iter().max_by_key(|n| next.iter().position(|o| o.id == **n));
-    match furthest {
-        Some(need) => format!("after {need}"),
-        None => x.n.to_string(),
-    }
+    furthest.map_or(String::new(), |need| format!("after {need}"))
 }
 
 #[cfg(test)]
@@ -43,8 +36,8 @@ mod tests {
         let order: Vec<&str> = by_needs(vec![&a, &b, &c]).iter().map(|r| r.id.as_str()).collect();
         assert_eq!(order, ["b", "c", "a"]);
         let next = by_needs(vec![&a, &b, &c]);
-        assert_eq!(place(&a, &next), "after c");
-        assert_eq!(place(&b, &next), "0", "its own place number, the read's");
+        assert_eq!(after_note(&a, &next), "after c");
+        assert_eq!(after_note(&b, &next), "", "no need, no note");
         let looped = (row("x", &["y"]), row("y", &["x"]));
         assert_eq!(by_needs(vec![&looped.0, &looped.1]).len(), 2, "a loop of needs: as it stood");
     }

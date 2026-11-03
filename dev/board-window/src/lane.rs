@@ -13,7 +13,7 @@ use crate::icons::Icon;
 use crate::lanehead::lane_head;
 use crate::parts::{fact, Fact};
 use crate::read::{lanes, usage, Lane};
-use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
+use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
 use crate::Board;
@@ -88,14 +88,10 @@ fn done(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .map(|x| Row {
             cells: vec![x.day.clone(), x.title.clone(), x.sonar.clone(), x.sha.clone()],
             title: x.title.clone(),
-            building: false,
-            vip: false,
-            pause: PauseMark::None,
-            goes_on: String::new(),
-            under: String::new(),
             more: if x.md.is_empty() { vec![NO_TEXT.into()] } else { vec![] },
             md: x.md.clone(),
             link: None,
+            ..Row::default()
         })
         .collect();
     let head = Head::new(&key, "Done").facts(vec![fact(all.len(), "since you last marked", Tone::Good)]);
@@ -165,14 +161,10 @@ fn parked(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .map(|x| Row {
             cells: vec![x.day.clone(), x.title.clone(), x.why.clone()],
             title: x.title.clone(),
-            building: false,
-            vip: false,
-            pause: PauseMark::None,
-            goes_on: String::new(),
-            under: String::new(),
             more: [vec![x.why.clone()], text_line(&x.md)].concat(),
             md: x.md.clone(),
             link: None,
+            ..Row::default()
         })
         .collect();
     let head = Head::new(&key, "Parked").facts(count_facts(all.len(), bad.len(), Tone::Warn));

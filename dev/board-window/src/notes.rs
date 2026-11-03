@@ -12,7 +12,7 @@ use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::links::{named, page};
-use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
+use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, CONTROL_HIGH, TEXT};
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, TextStyle, Ui};
@@ -194,10 +194,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                     more: reported(&x.source),
                     md: String::new(),
                     link: named("Its record", page(&x.link)),
-                    building: false,
-                    vip: false,
-                    pause: PauseMark::None,
-                    goes_on: String::new(),
+                    ..Row::default()
                 })
                 .collect();
             let t = Table {

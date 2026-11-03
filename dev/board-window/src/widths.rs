@@ -43,7 +43,7 @@ pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32) -> Vec<f32>
         .enumerate()
         .map(|(i, c)| match c.cell {
             Cell::Title => 0.0,
-            Cell::Number => NUMBER.max(widest(ctx, i, rows, regular(BODY), SIDES)), // a place is a figure; a row that waits says what it is after
+            Cell::Number => NUMBER.max(widest(ctx, i, rows, regular(BODY), SIDES)), // a place is a figure: "40" fits
             _ => fit(ctx, c, i, rows),
         })
         .collect();

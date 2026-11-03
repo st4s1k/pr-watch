@@ -57,6 +57,10 @@ impl Options {
 
 /// Runs the command: `args` is the tools folder and the flags. The exit code
 pub fn main(args: &[String]) -> i32 {
+    if args.first().is_some_and(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}"); // before any folder is made
+        return 0;
+    }
     let Some((tools, flags)) = args.split_first() else {
         eprintln!("{USAGE}");
         return 2;

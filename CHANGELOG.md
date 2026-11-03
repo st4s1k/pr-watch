@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR in Fixing is rebased once its fix session has ended
+
+- **Fixed** A PR of yours that is behind main and sits in Fixing with no fix session running is now rebased at the
+  next check. Before, it waited for ever, as accounts #171 did from 2026-11-02.
+- **Changed** A fix session that still runs keeps the PR. Nothing is rebased under it.
+
 ## v1.287.0 · 2026-11-03
 
 ### My tickets in Rust, part 1: folders, the top switch and the repo pick

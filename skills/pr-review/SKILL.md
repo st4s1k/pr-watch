@@ -459,7 +459,8 @@ in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
 - **Full review**, Approve by itself on: as above.
 - **Full review**, Approve by itself off (the default): never `--verdict approve`. Nothing outstanding:
   `--verdict comment` posts "Reviewed: nothing outstanding, ready for approval" and the person approves from the
-  dashboard; findings stand: `--verdict request`.
+  dashboard; findings stand: `--verdict request`, which posts nothing more:
+  the lock comes off as always.
 - **Comments only**: `start-pass` posts the lock as for a full review, with its progress, and `end-pass` takes it
   off: the PR is not merged while the review runs. Findings go up as COMMENT reviews as always, then the triage
   note; never a REQUEST_CHANGES of your own, never APPROVE; end with `--verdict comment` ("Reviewed: 2 comments,

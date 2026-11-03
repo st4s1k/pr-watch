@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The review's end posts no change request when findings stand
+
+- **Fixed** A review whose comments stand now ends with the lock off, its comments and the triage note. PR Watch no
+  longer posts a new "Changes requested" review on top.
+- **Changed** `end-pass --verdict request` posts no review. The approval the lock dropped stays gone, and the card
+  offers Approve again.
+
 ### Parity check, part 1: the guards of every irreversible act
 
 - **Changed** Nothing changes for you, only tests and a list. `dev/specs/rust-parity.md` lists each guard of a merge, a push, a reply, a review, a reviewer request and a Jira write. Each has the run that shows it.

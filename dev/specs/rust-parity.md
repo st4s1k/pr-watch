@@ -295,6 +295,7 @@ reviews | Review pass in six steps with live status on the card | in Rust: revie
 reviews | Lock = REQUEST_CHANGES "Reviewing . step N of 6", refreshed ~1 min, dismissed at end | in Rust: reviews/src/lock.rs, lockbody.rs | tests reviews_lock_note.rs
 reviews | Lock shows questions / broad search / limits fold ("What the review checked") | in Rust: reviews/src/lockqa.rs | lockqa.rs
 reviews | Verdict + triage note posted at end, head marked reviewed only when both posted | in Rust: reviews/src/endpass.rs | test a_pass_claims_locks_posts_and_ends...
+reviews | `--verdict request` posts no review: the lock is the only change request, it comes off as always, a dropped approval stays gone | different until 2026-11-03 (Rust posted REQUEST_CHANGES "the comments above need an answer"); now as before | test a_full_review_that_ends_with_request_posts_no_review_and_dismisses_its_lock
 reviews | Every GitHub comment carries the footer once | in Rust: reviews/src/github.rs, core/src/footer.rs | github.rs
 reviews | Runs kept per PR (GET /api/runs), What it did | in Rust: reviews/src/runs.rs | runs.rs
 reviews | Queue: Review now, Go first, your order, longest waiting, smallest | in Rust: reviews/src/queue.rs, press.rs | test reviews_queue.rs

@@ -34,7 +34,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
             })
     };
     let repo_of = |name: &str| {
-        settings::repo(state_dir, name)
+        settings::repo_called(state_dir, name)
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     };
     match rest {

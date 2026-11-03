@@ -124,6 +124,17 @@ pub fn repo(state_dir: &Path, name: &str) -> Option<Repo> {
         .find(|repo| repo.name == name)
 }
 
+/// The watched repo `name` points at: its short name, its full name (`team-orders`) or `owner/name`. The short
+/// name wins when two repos would share a word.
+pub fn repo_called(state_dir: &Path, name: &str) -> Option<Repo> {
+    let all = watched(state_dir);
+    let full = |repo: &Repo| repo.repo == name || repo.repo.rsplit('/').next() == Some(name);
+    let found = all.iter().find(|repo| repo.name == name);
+    found
+        .or_else(|| all.iter().find(|repo| full(repo)))
+        .cloned()
+}
+
 /// "Keep logs for N days": `keep_logs_days` (1 to 90), 7 when the file or the key is not there or not in range.
 pub fn keep_logs_days(state_dir: &Path) -> u32 {
     fs::read_to_string(paths::config(state_dir))

@@ -2924,6 +2924,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-17) the PR opens ready. Why: the maintainer, 2026-10-15: "merging is author's responsibility and I am
   the author, so draft is redundant", "I've never done it with ticket-workflow"; the draft was the design debate's,
   never the maintainer's.
+  Then (2026-11-03, 22:49), on ticket-auto-flow, quiz picks: API-4843's PR: "I'll start the ticket-workflow skill
+  manually in the repo" (nothing for PR Watch to do). First in the Rust lane: "tickets-start part 3". Flow done
+  when: "Start button ticket too": a new ticket goes from the Start button to a PR waiting for approval, with no
+  hand step.
 - **A session PR Watch restarts for a Claude Code update keeps its record; it is never rogue.** The restart marks the
   ticket's record "restarting" (pid cleared) before the window goes (`ticketsession.restarting()`): for 5 minutes the
   session is not called ended, nothing is told meanwhile, and the next message goes once it is listed again. The
@@ -6508,3 +6512,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   check-reruns-failed-parts-once). Quiz picks: "Rerun once"; "Only name them" (flaky runner tests are named in
   flaky.log, no bug item each); "Yes, after the rerun" (unpark progress-in-rust once the rerun ships). It speeds up the
   port, so it is not comfort work.
+  Then (2026-11-03, 22:49), on stacked-pr-after-merge, quiz picks: "Stay to last part": a VIP mark stays until an
+  item's last part ships (tools item vip-stays-to-last-part). "Also when it stays": Rust retargets a stacked child
+  PR onto main when its base PR merged, even when the base branch still exists on origin (folded into
+  rust-parity-rebase-extras part 3, with a test for a base branch that survives the squash merge). "Copy the old
+  hold": a review does not approve a PR GitHub calls conflicting, as the old app held it, bin/watch-prs.py:774-786
+  and :890 (rust-parity-review-holds-conflicting). Ask (a), start-pass and self-start print the mergeable state:
+  "not in the old app, so it goes to dev/queue/later/ as comfort work" (rust-start-pass-prints-mergeable-state).

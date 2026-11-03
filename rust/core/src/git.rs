@@ -38,10 +38,21 @@ impl Git {
 
     /// `git <args>` in `dir`: its answer, trimmed.
     pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        self.run_env(dir, args, &[])
+    }
+
+    /// `run` with more environment (`GH_HOST` for gh as the credential helper).
+    pub fn run_env(
+        &self,
+        dir: &Path,
+        args: &[&str],
+        env: &[(&str, &str)],
+    ) -> Result<String, Failed> {
         let mut command = Command::new(&self.program);
         command
             .args(args)
             .current_dir(dir)
+            .envs(env.iter().copied())
             .env("GIT_TERMINAL_PROMPT", "0");
         crate::process::run(command, "git", LIMIT).map(|reply| reply.out.trim().to_string())
     }

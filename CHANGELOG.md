@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rust clones a repo the way gh is set for its host
+
+- **Fixed** Nothing changes for you yet, `prw` is not released. Its first clone failed on a host set to ssh. It now runs `gh repo clone` for the repo's host, so the origin is the address gh gives that host.
+- **Changed** A fetch from an https origin that finds no login is tried once more with gh as the credential helper.
+
 ## v1.285.0 · 2026-11-03
 
 ### prw writing check also finds the AI tells

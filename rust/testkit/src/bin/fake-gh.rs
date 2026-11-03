@@ -3,7 +3,9 @@
 //! `"has": ["text", ...]` (each text must be somewhere in the call's args), `"early": "text"` (said on stderr before
 //! it hangs, as a device login says its code), `"sleep_ms": n` (it hangs first) and `"files": {"name": "path"}` (a
 //! `release download -p name -D folder` copies the file at `path` into the folder as `name`).
-//! A `release` call with `--hostname` fails as real gh does.
+//! A `release` call with `--hostname` fails as real gh does. `repo clone <repo> <folder> -- <flags>` is answered as real
+//! gh does: a real `git clone` of the address the world's `"git_protocol": {"<host>": "ssh" | "https"}` gives the host
+//! (`GH_HOST`, github.com when unset; https when the world names none), the flags after `--` passed on.
 //! Every call is one JSON line (its args) at the end of `FAKE_GH_LOG`, written at once so parallel calls never mix. A call with no answer exits 1 and says so.
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -29,6 +31,9 @@ fn main() -> ExitCode {
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or(Value::Null);
+    if args.starts_with(&["repo".to_string(), "clone".to_string()]) {
+        return clone(&args[2..], &world);
+    }
     let answers = world["answers"].as_array().cloned().unwrap_or_default();
     let found = answers.iter().find(|answer| {
         let wanted: Vec<&str> = answer["args"]
@@ -69,4 +74,30 @@ fn main() -> ExitCode {
     print!("{}", answer["stdout"].as_str().unwrap_or_default());
     eprint!("{}", answer["stderr"].as_str().unwrap_or_default());
     ExitCode::from(u8::try_from(answer["code"].as_u64().unwrap_or(0)).unwrap_or(1))
+}
+
+/// `repo clone <repo> <folder> [-- <git flags>]`: a real `git clone` of the address gh is set to for the host.
+fn clone(args: &[String], world: &Value) -> ExitCode {
+    let (head, flags) = args.split_at(args.iter().position(|a| a == "--").unwrap_or(args.len()));
+    let [repo, folder] = head else {
+        eprintln!("fake gh: repo clone wants <repo> <folder>");
+        return ExitCode::from(1);
+    };
+    let host = std::env::var("GH_HOST").unwrap_or_else(|_| "github.com".into());
+    let address = if world["git_protocol"][&host].as_str() == Some("ssh") {
+        format!("git@{host}:{repo}.git")
+    } else {
+        format!("https://{host}/{repo}.git")
+    };
+    let done = std::process::Command::new("git")
+        .arg("clone")
+        .args(flags.iter().skip(1))
+        .args([&address, folder])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .status();
+    ExitCode::from(if done.is_ok_and(|status| status.success()) {
+        0
+    } else {
+        1
+    })
 }

@@ -11,7 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { AGY_GOES_ON, FLASH, agyArgs, agyEffort, agyName, poolOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
+import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolsOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -231,11 +231,12 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   let answer = ''
   let result = ''
   let onCredit = true                               // the one go on after the API credit ran out
-  let agyOk = true                                  // Antigravity is tried until one of its sessions fails: Claude then
   let cuts = 0
   let onAgy = false
   let outTill = 0                                   // when Antigravity's refusal ends, once it has refused here
-  const pool = poolOf(label)                        // grooms and the docs sweep use Antigravity's Gemini pool
+  const pools = poolsOf(label)                      // the Antigravity pools to try in turn, then the subscription
+  let at = 0                                        // the pool tried now
+  let pool = pools[0]!
   const goOnAtOnce = (next: string, nextSid: string) => {   // the credit's end and Antigravity's: no cut counted, no wait
     prompt = next
     sid = nextSid
@@ -247,7 +248,9 @@ export async function session(w: SessionWorld, task: string, label: string, opts
         : `  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
-    onAgy = agyOk && w.source(pool) === 'antigravity'
+    while (at < pools.length && w.source(pools[at]!) !== 'antigravity') at++   // a pool resting or off is passed over
+    pool = pools[Math.min(at, pools.length - 1)]!
+    onAgy = at < pools.length
     if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
       sid = ''
       prompt = AGY_GOES_ON + '\n\n' + base
@@ -296,12 +299,12 @@ export async function session(w: SessionWorld, task: string, label: string, opts
       w.agyRefused(line, outTill, pool)
     }
     w.say(`  ${label} session: Antigravity stopped partway: it goes on at once as a Claude session`)
-    agyOk = false
+    at++                                            // the next pool, else Claude Code: this pool's rest holds only itself
     goOnAtOnce(AGY_GOES_ON + '\n\n' + base, '')
     cuts = 0                                        // Claude's cut-offs are counted from none
   }
   const used = onAgy ? tokensLine(Number(w.read(answer + '.tokens')) || 0) : w.usage(sids)
-  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', FLASH) : ran   // the log names the model that ran
+  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', agyModel(s, pool)) : ran   // the log names the model that ran
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? shown : `${stage} · ${shown}`}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),

@@ -1,6 +1,7 @@
 // What the lanes' buttons run (the maintainer, 2026-10-29: every button runs a run-queue.sh command): a queue row's
 // Park, VIP and Pause here (its right-click menu), a parked row's Unpark, a Done card's Mark all seen, and the tests
-// job's Start, Pause, Resume and Log with the suite log opened under its card (read by the window itself, no command).
+// job's Start job, Pause job, Resume job and Log (in the Test runs part, testruns.rs), with the suite log opened under
+// it (read by the window itself, no command).
 use crate::cards::{part, Head};
 use crate::controls::{action, Kind};
 use crate::icons::Icon;
@@ -16,21 +17,21 @@ use crate::Board;
 use eframe::egui::Ui;
 use serde_json::Value;
 
-/// The tests job's buttons (LaneGroup.tsx testsButtons): Start while the job is off, else Pause (Resume once you paused it);
+/// The tests job's buttons, in the Test runs part's title row: Start job while the job is off, else Pause job (Resume job once you paused it);
 /// Log on a last run that failed, its suite log opened under the card
 pub fn tests_job(ui: &mut Ui, b: &mut Board) {
     let (off, failed, tag) = match job_of(&b.read) {
         Ok(job) => (job.state == JobState::Off, job.result == Some(Outcome::Failed), job.tag),
-        Err(_) => (false, false, String::new()), // not known: the card says why, and Pause stays
+        Err(_) => (false, false, String::new()), // not known: the card says why, and Pause job stays
     };
     let held = holds(&b.read).lanes.contains_key("tests");
     if failed && action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
         b.read_suite(&tag);
     }
     match (off, held) {
-        (true, _) => action(ui, b, Icon::Play, "Start", "tests job", Kind::Plain, cmd(&["start-tests"])),
-        (_, true) => action(ui, b, Icon::Play, "Resume", "tests job", Kind::Plain, cmd(&["resume", "tests"])),
-        _ => action(ui, b, Icon::Pause, "Pause", "tests job", Kind::Plain, cmd(&["pause", "tests"])),
+        (true, _) => action(ui, b, Icon::Play, "Start job", "tests job", Kind::Plain, cmd(&["start-tests"])),
+        (_, true) => action(ui, b, Icon::Play, "Resume job", "tests job", Kind::Plain, cmd(&["resume", "tests"])),
+        _ => action(ui, b, Icon::Pause, "Pause job", "tests job", Kind::Plain, cmd(&["pause", "tests"])),
     };
 }
 

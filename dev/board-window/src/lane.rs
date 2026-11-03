@@ -4,7 +4,8 @@
 use crate::cards::{line, part, rule, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
-use crate::lanecmd::{mark_seen, suite_log, tests_job, unpark_command};
+use crate::lanecmd::{mark_seen, suite_log, unpark_command};
+use crate::testruns;
 use crate::queuecard;
 use crate::later::later;
 use crate::flight::flight;
@@ -37,15 +38,12 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         b,
         first,
         lane_head(l, &b.read),
-        |ui, b| {
-            if l.key == "testfix" {
-                tests_job(ui, b);
-            }
-        },
+        |_, _| {},
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
             if l.key == "testfix" {
+                testruns::test_runs(ui, b);
                 suite_log(ui, b);
             }
             queuecard::queue(ui, b, l);

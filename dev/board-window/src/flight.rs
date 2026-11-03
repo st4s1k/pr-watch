@@ -3,18 +3,17 @@
 // with nothing in flight, the last release (a grid row) or "Nothing builds or ships now."; a lane that could not be read says
 // why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.
 // The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
-// its Queue's pause row, not again here.
-use crate::cards::{part, split, Head};
+// its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
+use crate::cards::{part, Head};
 use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
 use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
-use crate::read::{holds, runner_session, tests_job, Lane};
+use crate::read::{holds, runner_session, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stages::Stage;
-use crate::reader::testsjob::{JobState, Outcome, TestsJob};
 use crate::run::cmd;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
@@ -43,9 +42,9 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             }
             let held = holds(&b.read).lanes.contains_key(l.key);
             let (icon, words, verb) = if held {
-                (Icon::Play, "Resume", "resume")
+                (Icon::Play, "Resume runner", "resume")
             } else {
-                (Icon::Pause, "Pause", "pause")
+                (Icon::Pause, "Pause runner", "pause")
             };
             action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, l.key]));
         },
@@ -57,10 +56,6 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                     _ => "by the tools runner",
                 };
                 quiet(ui, format!("From dev/queue/tools, built {by}"), TEXT3);
-            }
-            if l.key == "testfix" {
-                tests_rows(ui, &tests_job(r));
-                split(ui);
             }
             match (&l.runner, &l.flight) {
                 // not "nothing runs": what runs is not known
@@ -81,43 +76,6 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
             }
         },
     );
-}
-
-/// The tests job's rows over the Tests lane's In flight: its last run and the SonarQube note; why it cannot be read, in red
-fn tests_rows(ui: &mut Ui, job: &Result<TestsJob, String>) {
-    grid(ui, "testfix tests job", 2, |ui| match job {
-        Err(why) => row(ui, "Last run", |ui| {
-            ui.label(RichText::new(why).color(RED));
-        }),
-        Ok(job) => {
-            row(ui, "Last run", |ui| last_run(ui, job));
-            if !job.sonar.is_empty() {
-                row(ui, "SonarQube", |ui| {
-                    ui.label(RichText::new(&job.sonar).color(TEXT3));
-                });
-            }
-        }
-    });
-}
-
-/// The last run: its release, then how it ended: the tests that failed and how many of them it queued as bug items, or none
-fn last_run(ui: &mut Ui, job: &TestsJob) {
-    let (icon, tone, words) = match job.result {
-        Some(Outcome::Failed) => (Icon::Failed, Tone::Warn, format!("{} failing, {} queued", job.failed.len(), job.queued())),
-        Some(Outcome::Passed) => (Icon::Check, Tone::Good, "0 failing".to_string()),
-        None => (Icon::Pending, Tone::Plain, match job.state {
-            JobState::Running => "running",
-            JobState::Off => "not running",
-            JobState::Paused => "paused",
-            _ => "no run yet",
-        }
-        .to_string()),
-    };
-    if !job.tag.is_empty() {
-        ui.label(RichText::new(&job.tag).font(semibold(BODY)).color(TEXT));
-    }
-    ui.add(icon.image(16.0, tone.colour()));
-    ui.label(RichText::new(words).color(tone.colour()));
 }
 
 /// What a build cost in % of the week's room, as the card says it; "not known yet" when it, or the week's unit, is not known

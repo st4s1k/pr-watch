@@ -9,9 +9,16 @@ use eframe::egui::ViewportCommand;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+const USAGE: &str = "usage: board-window <tools folder>"; // what a wrong call and --help print
+
 fn main() -> eframe::Result {
     // `board-window progress <tools> [flags]`: /progress's lines (progress/), no window
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // `--help` and `-h` print the usage before any folder is made
+    if args.first().is_some_and(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return Ok(());
+    }
     if args.first().is_some_and(|a| a == "progress") {
         std::process::exit(board_window::progress::main(&args[1..]));
     }
@@ -31,7 +38,7 @@ fn main() -> eframe::Result {
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
     let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| board_window::bundle::tools_of(&e))).flatten();
     let Some(tools) = own.or_else(|| args.first().filter(|_| !from_app).map(PathBuf::from)) else {
-        eprintln!("usage: board-window <tools folder>");
+        eprintln!("{USAGE}");
         std::process::exit(2);
     };
     let second = if from_app { None } else { args.get(1) };

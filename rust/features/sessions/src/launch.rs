@@ -28,8 +28,18 @@ pub enum Started {
 }
 
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
-/// taken up again with `claude --resume`.
+/// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
 pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
+    start_as(state_dir, job, job.kind.spec().resumes)
+}
+
+/// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
+/// PR is one conversation with its memory.
+pub fn start_resuming(state_dir: &Path, job: &Job) -> Result<Started, String> {
+    start_as(state_dir, job, true)
+}
+
+fn start_as(state_dir: &Path, job: &Job, resumes: bool) -> Result<Started, String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     end::reap(&mut conn, state_dir)?;
     if let Some(why) = crate::usage::held(&mut conn, state_dir, job.kind, clock::now())? {
@@ -52,7 +62,12 @@ pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
             .map_or_else(String::new, |folder| folder.display().to_string()),
         ..Record::default()
     };
-    let (id, resume) = match record::claim(&mut conn, &wanted, settings::session_cap(state_dir))? {
+    let (id, resume) = match record::claim(
+        &mut conn,
+        &wanted,
+        settings::session_cap(state_dir),
+        resumes,
+    )? {
         Claim::Has(id) => return Ok(Started::Has(id)),
         Claim::Waits { live, cap } => return Ok(Started::Waits { live, cap }),
         Claim::Placed(id) => (id, false),

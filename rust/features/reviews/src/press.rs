@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
-use crate::{holds, limit, pass, runs, start, view};
+use crate::{claim, holds, limit, pass, runs, start, view};
 
 pub struct Said {
     pub ok: bool,
@@ -326,7 +326,14 @@ fn end_session(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), prw_cor
         .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
         .filter(|session| session.state != "ended");
     match session {
-        Some(session) => end::close(ctx.conn, state_dir, &session).map_err(prw_core::wire::usage),
+        Some(session) => {
+            end::close(ctx.conn, state_dir, &session).map_err(prw_core::wire::usage)?;
+            // a later pass is a new session: it takes the PR at once, not after the claim goes stale
+            for held in claim::of_session(ctx.conn, &session.id)? {
+                claim::release(ctx.conn, &held, &session.id)?;
+            }
+            Ok(())
+        }
         None => Ok(()),
     }
 }

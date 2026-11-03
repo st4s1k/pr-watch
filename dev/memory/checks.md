@@ -34,3 +34,6 @@
 | A queued item has a Confirmed line with the maintainer's words | `run-queue.sh queue-add` | items were queued on a guess of what the maintainer had said |
 | One full Rust test suite at a time on this Mac | ~/.cargo/prw-test.lock (04bfd1281) | 7 of 9 Rust checks failed on 2026-11-02 under side-by-side full suites |
 | No new .py or .sh files (pre-commit): judgement, no check | judgement (dev/memory/least-code-same-features.md) | Python twins grew beside TypeScript for two weeks |
+| An item that changes a flow is checked against DECISIONS.md before it is queued | dev/memory/queuing.md | fix 1 for the hung re-reviews kept a session resume that DECISIONS.md:542 rules out; the check came back after its build started |
+| A Confirmed line holds the maintainer's words for that item only | dev/memory/notes-in-my-words.md | a queuing agent copied a sibling item's VIP yes into the new-session item |
+| A setting the app shows is read by its code: a setting no code reads fails a test | dev/queue/rust/rust-every-setting-is-read.json | the Rust app showed a 30 min time limit per pass that no code read; reviews hung for hours on 11-02 and again on 11-03 |

@@ -209,7 +209,7 @@ test('sync with a file that cannot be converted keeps every .item, commits nothi
   assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
   const said = k.log().split('\n').filter((l) => / {3}not queued: queue conversion: /.test(l))
   assert.equal(said.length, 1, k.log())
-  assert.ok(said[0].endsWith('kind "weird" is not one of bug, behaviour, feature, docs, polish; the .item files stay') || said[0].includes('the .item files stay'), said[0])
+  assert.ok(said[0].endsWith('kind "weird" is not one of bug, parity, behaviour, feature, docs, polish; the .item files stay') || said[0].includes('the .item files stay'), said[0])
 })
 
 test('sync with an orphan .md writes one not-queued line and commits nothing by hand', (t) => {

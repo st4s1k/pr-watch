@@ -19,6 +19,11 @@ const full = { ...simple, pinned: true, confirmed: ['the maintainer, 2026-10-27,
 const text = (item) => JSON.stringify(item)
 const put = (root, rel, content) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), content) }
 
+test('parity is a kind of its own', () => {
+  assert.ok(!isRefused(checkItem({ ...simple, kind: 'parity' }, 'tools/a-b.json')))
+  assert.ok(!isRefused(fromText('a', 'rust', '**T** *(S · parity)*\n', TITLES)))
+})
+
 test('where a path is: its state, its lane and its id', () => {
   assert.deepEqual(whereOf('tools/a.json'), { state: 'queued', lane: 'tools', id: 'a' })
   assert.deepEqual(whereOf('parked/app/b.c.json'), { state: 'parked', lane: 'app', id: 'b.c' })
@@ -49,7 +54,7 @@ test('a simple item\'s JSON holds only its needed fields and the queued time, in
 
 test('a fault is one plain line naming the key or the value', () => {
   const faults = [
-    [{ kind: 'kind' }, 'tools/a-b.json: kind "kind" is not one of bug, behaviour, feature, docs, polish'],
+    [{ kind: 'kind' }, 'tools/a-b.json: kind "kind" is not one of bug, parity, behaviour, feature, docs, polish'],
     [{ size: 'XXL' }, 'size "XXL"'], [{ pinned: false }, 'pinned false'], [{ foo: 1 }, 'tools/a-b.json: unknown key "foo"'],
     [{ id: 'a' }, 'tools/a-b.json: id "a" is not its file name "a-b"'],
     [{ lane: 'app' }, 'tools/a-b.json: lane "app" but its folder is tools'],

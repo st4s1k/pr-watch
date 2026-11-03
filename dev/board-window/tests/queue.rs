@@ -63,6 +63,16 @@ fn pinned_first_then_a_four_day_old_item() {
 }
 
 #[test]
+fn a_parity_item_sorts_after_a_bug_and_before_a_behaviour_of_the_same_size() {
+    let t = Tools::new("parity");
+    t.item("app", "w", json!({"kind": "behaviour", "queued": hours_ago(1)}));
+    t.item("app", "y", json!({"kind": "parity", "queued": hours_ago(1)}));
+    t.item("app", "x", json!({"kind": "bug", "queued": hours_ago(1)}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert_eq!(ids(&rows), ["x", "y", "w"]);
+}
+
+#[test]
 fn an_s_docs_item_goes_right_after_the_pinned_ones() {
     let t = Tools::new("smalldocs");
     t.item("app", "a", json!({"queued": hours_ago(1)}));

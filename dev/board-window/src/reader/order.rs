@@ -5,7 +5,7 @@
 // 2026-11-03: "small change, no tests, should be quick, those kind of items should be prioritized"). One queued over 3 days ago goes next, the oldest first (the maintainer,
 // 2026-10-22: "if it stays too long our priority algo saves it from starvation"). The rest take turns over size, S S S M M L
 // round and round, from the lane's saved turn; a size with no item passes its turn on (S, M, L, S); an XL takes an L's turn,
-// after the L's. Inside a size: bug, behaviour, feature, docs, polish, a "Move-out:" title last, then the oldest queued
+// after the L's. Inside a size: bug, parity, behaviour, feature, docs, polish, a "Move-out:" title last, then the oldest queued
 // first (none first), then file order. A pin named in an item's text ("Pinned: after", "Placed: last") is not read: the
 // item files hold only `pinned`, and no queued item has another.
 use super::items::{Item, Kind, Size};

@@ -35,6 +35,9 @@ pub struct Spec {
     pub gh: &'static [&'static str],
     /// May run the repo's own build and test commands (a review only reads).
     pub builds: bool,
+    /// A later job reopens the PR's ended session of this kind. A review pass does not: each pass is new work on a
+    /// new head, so it needs the whole first prompt, which a resumed chat never hears again.
+    pub resumes: bool,
 }
 
 const REPORT: Word = word(
@@ -163,6 +166,7 @@ const REVIEW: Spec = Spec {
         "api",
     ],
     builds: false,
+    resumes: false,
 };
 
 const FIX: Spec = Spec {
@@ -219,6 +223,7 @@ const FIX: Spec = Spec {
         "api",
     ],
     builds: true,
+    resumes: true,
 };
 
 const CONFLICT: Spec = Spec {
@@ -243,6 +248,7 @@ const CONFLICT: Spec = Spec {
     git_writes: &["add", "rm", "mv"],
     gh: &["pr view", "pr diff"],
     builds: true,
+    resumes: true,
 };
 
 const CHECK: Spec = Spec {
@@ -267,6 +273,7 @@ const CHECK: Spec = Spec {
     git_writes: &["add", "rm", "mv"],
     gh: &["pr view", "pr checks", "run view", "run list", "api"],
     builds: true,
+    resumes: true,
 };
 
 const PLAN: Spec = Spec {
@@ -300,6 +307,7 @@ const PLAN: Spec = Spec {
     git_writes: &[],
     gh: &["pr view", "pr list", "issue view", "api"],
     builds: false,
+    resumes: true,
 };
 
 const BUILD: Spec = Spec {
@@ -354,6 +362,7 @@ const BUILD: Spec = Spec {
         "api",
     ],
     builds: true,
+    resumes: true,
 };
 
 const CHAT: Spec = Spec {
@@ -399,6 +408,7 @@ const CHAT: Spec = Spec {
         "api",
     ],
     builds: false,
+    resumes: true,
 };
 
 const ALL: [(Kind, &Spec); 7] = [

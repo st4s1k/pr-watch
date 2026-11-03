@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review pass starts a new session; it never reopens the PR's ended one
+
+- **Fixed** A new head or Review now starts a new review session with the whole first prompt. Before, the PR's ended
+  review session was reopened and heard only the pass's words, so it could hang with no first words.
+- **Changed** Stop now gives the stopped session's claim on the PR back at once, so the next pass can take it.
+  Open terminal, a finding, a comment and your own PR's private review still reopen the ended session.
+
 ## v1.283.0 · 2026-11-03
 
 ### A second review of a PR starts its session with words

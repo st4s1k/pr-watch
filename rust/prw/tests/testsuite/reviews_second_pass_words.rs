@@ -1,4 +1,4 @@
-//! A review session hears what to do, new or resumed: the head, a new pass (`prw review start-pass`) and `--full` for
+//! A review pass is always a new session, which hears what to do: the head, a new pass (`prw review start-pass`) and `--full` for
 //! Review now, so a Not reviewed PR or a head reviewed before is no refusal. Automatic review queues another person's
 //! PR only when the level that wins for it is Full review or Comments only; a repo's switch off counts as Only when
 //! you ask, the lowest rule. `prw` runs as a program with the fake gh and the fake claude.
@@ -107,7 +107,7 @@ fn world(more: &str, workers: u32) -> World {
 }
 
 #[test]
-fn a_resumed_review_session_hears_the_words_and_review_now_carries_full() {
+fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
     let w = world(
         r#"}], "rules": [{"author": "bob", "review_level": "none"}, {"author": "dee", "review_level": "none"}]}"#,
         1,
@@ -126,21 +126,34 @@ fn a_resumed_review_session_hears_the_words_and_review_now_carries_full() {
     let run = start_pass(&w, "201", false);
     assert_eq!(run.code, 0, "{}", run.err);
 
-    // Stop, then Review now: the ended session resumes and is typed the same words, with --full
+    // Stop, then Review now: a new session under a new id, with the whole first prompt and --full; the old one stays
+    let first_launch = w.launches("rev", 1).remove(0);
+    let first_claude = common::flag(first_launch["args"].as_array().unwrap(), "--session-id");
     let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
     assert_eq!(stop.code, 0, "{}", stop.err);
     let now = prw(&w, T1, &["review-now", "orders", "201"]);
     assert_eq!(now.code, 0, "{}", now.err);
     let second = w.launches("rev", 2).remove(1);
     let args = second["args"].as_array().unwrap();
-    assert!(!common::flag(args, "--resume").is_empty(), "{args:?}");
+    assert!(!args.iter().any(|arg| arg == "--resume"), "{args:?}");
+    let new_claude = common::flag(args, "--session-id");
+    assert!(
+        !new_claude.is_empty() && new_claude != first_claude,
+        "{args:?}"
+    );
+    assert_eq!(common::flag(args, "--name"), "review-orders-201-2");
+    assert_eq!(w.state_of("review-orders-201"), "ended");
     let heard = prompt(&second);
-    assert!(!heard.contains("Use the pr-review skill"), "{heard}");
+    assert!(heard.contains("Use the pr-review skill"), "{heard}");
     assert!(
         heard.contains("`prw review start-pass orders 201 --full`"),
         "{heard}"
     );
-    let run = start_pass(&w, "201", true);
+    let run = w.run(
+        &[("PR_WATCH_BACKGROUND", "review-orders-201-2")],
+        "",
+        &["review", "start-pass", "orders", "201", "--full"],
+    );
     assert_eq!(run.code, 0, "{}", run.err);
 }
 

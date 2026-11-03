@@ -113,7 +113,12 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         folder: None,
         input: &words,
     };
-    match launch::start(state_dir, &job)? {
+    let started = if picture.mine {
+        launch::start_resuming(state_dir, &job)
+    } else {
+        launch::start(state_dir, &job)
+    };
+    match started? {
         Started::Started(id) => {
             let kept = pass::go(ctx, key, "start", "app")
                 .and_then(|_| pass::started(ctx, key, &id, by_hand))

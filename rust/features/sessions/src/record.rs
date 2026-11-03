@@ -38,7 +38,8 @@ pub struct Record {
 pub enum Claim {
     /// The record is made, under this id.
     Placed(String),
-    /// An ended session of this PR (or ticket) and kind is taken up again, under its id: `claude --resume`.
+    /// An ended session of this PR (or ticket) and kind is taken up again, under its id: `claude --resume`. Only when the
+    /// claim says `resumes` (the kind's table does).
     Resumed(String),
     /// This live session already holds the PR (or the ticket, when the job has no PR).
     Has(String),
@@ -77,8 +78,14 @@ fn broken(why: rusqlite::Error) -> String {
     format!("pr-watch.db: {why}")
 }
 
-/// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`).
-pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim, String> {
+/// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
+/// the PR's ended session of the kind is taken up again; without, the job gets a new session.
+pub fn claim(
+    conn: &mut Connection,
+    wanted: &Record,
+    cap: usize,
+    resumes: bool,
+) -> Result<Claim, String> {
     let tx = store::write(conn).map_err(broken)?;
     let held = tx
         .query_row(
@@ -102,8 +109,10 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
     if live >= cap {
         return Ok(Claim::Waits { live, cap });
     }
-    let before = tx
-        .query_row(
+    let before = if !resumes {
+        None
+    } else {
+        tx.query_row(
             &format!(
                 "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
                  ORDER BY began DESC LIMIT 1"
@@ -112,7 +121,8 @@ pub fn claim(conn: &mut Connection, wanted: &Record, cap: usize) -> Result<Claim
             |row| row.get::<_, String>(0),
         )
         .optional()
-        .map_err(broken)?;
+        .map_err(broken)?
+    };
     if let Some(id) = before {
         tx.execute(
             "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',

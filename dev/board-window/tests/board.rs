@@ -84,8 +84,9 @@ const BUTTONS: [(&str, usize); 10] = [
     ("Next page", 1),
 ];
 
-/// Session can be pressed only where a session runs: the building Tools runner's row and the Tests lane's In flight
-const SESSIONS_RUNNING: usize = 2;
+/// Session can be pressed only where a session runs: only the building Tools runner's row; the Tests lane's In flight
+/// waits at Release, where no session runs
+const SESSIONS_RUNNING: usize = 1;
 
 /// The cards in reading order: the top's left column (Runners), then its right one (Usage, when the window is wide
 /// enough for two), then the cards under both (Notifications and the rest), each top to bottom

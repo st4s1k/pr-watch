@@ -6495,3 +6495,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   which the old app never did (not-reviewed-pr-quiet). The maintainer: "there are rules of refactoring, and migrating
   to another language is no different, first you copy the logic without extra effort, and then you improve piece by
   piece".
+  Then (2026-11-03, 22:30): no comfort work until the port works as before. Every lane builds only the copy and what
+  speeds it up, such as fewer failed checks or a faster check. The devboard's comfort items wait in the queue's
+  `later/`. The runner does not group items by shared files. The time goes into the check, and the check ignores
+  files. A pair fails its check 58 times in 100, one item 35. Overlap is folded by hand at queue time, with
+  `run-queue.sh overlap` (queue-overlap-command). Why: the maintainer, 2026-11-03: "let's stop all quality of life
+  improvements and focus on porting well remaining code to rust fully, so that it works as before", then "this is
+  not qol, this is productivity and speed", then quiz picks. Fix the repeat failures first, build the small overlap
+  command, and run only speed items in tools.

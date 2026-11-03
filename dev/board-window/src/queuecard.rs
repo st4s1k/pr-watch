@@ -1,8 +1,9 @@
-// A lane's Queue part under its In flight: the rows reader/queue.rs made, in the order the runner picks them, each with its
-// place (or "after <item>" while it waits for one), title, size and kind, and when opened what it waits for, what its build
+// A lane's Queue part under its In flight: the rows reader/queue.rs made, in the order the runner picks them (the item
+// that builds is under In flight, not here), each with its place 1 to N, title (and "after <item>" in grey while it
+// waits for one), size and kind (blank for a bug), and when opened what it waits for, what its build
 // is expected to cost and take, how long it has built, and its text. An item file the read could not use is a red line
 // under the rows and a "not read" fact in the head. As the terminal board's Lane.tsx.
-use crate::after::{by_needs, place};
+use crate::after::{after_note, by_needs};
 use crate::cards::{part, Head};
 use crate::icons::Icon;
 use crate::lane::{text_line, unread_lines};
@@ -39,14 +40,15 @@ fn queued(x: &QueueRow) -> Vec<String> {
     more
 }
 
+/// A kind's word; a bug is blank (the maintainer, 2026-11-02)
+fn kind(k: Option<Kind>) -> String {
+    k.filter(|k| *k != Kind::Bug).map_or(String::new(), |k| k.word().into())
+}
+
 pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let key = format!("{} QUEUE", l.title);
-    let next = by_needs(l.queue.rows.iter().collect());
-    let building = next.iter().filter(|x| x.building).count();
-    let mut facts = vec![fact(l.queue.rows.len(), "waiting", Tone::Plain)];
-    if building > 0 {
-        facts.insert(0, fact(building, "building", Tone::Good));
-    }
+    let next = by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
+    let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
     if !l.queue.bad.is_empty() {
         facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
     }
@@ -55,8 +57,9 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .iter()
         .enumerate()
         .map(|(i, x)| Row {
-            cells: vec![place(x, &next), x.title.clone(), x.size.map_or("", Size::word).into(), x.kind.map_or("", Kind::word).into()],
+            cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind)],
             title: x.title.clone(),
+            note: after_note(x, &next),
             building: x.building,
             vip: x.vip,
             under: String::new(),
@@ -66,7 +69,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
             goes_on: on.clone(),
             pause: if yours == Some(i) {
                 PauseMark::Yours
-            } else if i == building && !on.is_empty() {
+            } else if i == 0 && !on.is_empty() {
                 PauseMark::Builds
             } else {
                 PauseMark::None

@@ -6,6 +6,7 @@
 // under its title, one row open on the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand
 // in place": no window over the board). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its pages (pages.rs).
+use crate::divider::divider;
 use crate::cells::{first_line, open_title, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
 use crate::rowmenu::{actions, has_action, menu, tint};
@@ -13,7 +14,7 @@ use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::widths::fit_all;
-use crate::theme::{regular, COLUMNS, GREEN, LINE, SMALL, TEXT2, TEXT3};
+use crate::theme::{regular, COLUMNS, LINE, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Id, Layout, RichText, Sense, Ui};
 use egui_extras::{Column, TableBuilder};
@@ -58,7 +59,9 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
 /// One row: its cells in the table's columns, the title that names it (in the board's open row and its actions'
 /// presses), a line under its title when it has one (an error's triage), what it shows open under its whole title
 /// (lines, then the item's Markdown), and how it looks
+#[derive(Default)]
 pub struct Row {
+    pub note: String, // grey words after the title ("after <item>")
     pub cells: Vec<String>,
     pub title: String,
     pub under: String,
@@ -147,6 +150,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let page = b.pages.get(t.key).copied().unwrap_or(0).min(pages - 1);
     let (sorted_now, from) = (b.sorts.contains_key(t.key), page * n);
     let all = sorted(b, t.key, rows);
+    let vips = all.iter().filter(|r| r.vip).count();
     // fade from the paused row on, unless the list is sorted: then its order is no queue
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
@@ -202,6 +206,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         })
         .body(|mut body| {
             for (i, r) in rows.iter().enumerate() {
+                if !sorted_now && r.vip && (i == 0 || !rows[i - 1].vip) {
+                    divider(&mut body, t.columns, &format!("VIP · {vips}"));
+                } else if !sorted_now && !r.vip && i > 0 && rows[i - 1].vip {
+                    divider(&mut body, t.columns, "");
+                }
                 faded |= paused(r);
                 let open = b
                     .opened
@@ -237,8 +246,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             let mut draw = |ui: &mut Ui| {
                                 if acts {
                                     actions(ui, b, t.actions, t.act, r);
-                                } else if kind == Cell::Number && r.building {
-                                    crate::spin::spinner(ui, 12.0, GREEN);
                                 } else {
                                     show_cell(ui, kind, cell, r, faded);
                                 }

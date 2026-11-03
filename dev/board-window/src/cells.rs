@@ -1,4 +1,4 @@
-// How a table's cells show their words: a row's place, its title (the pause mark, VIP and Building before it, an
+// How a table's cells show their words: a row's place, its title (the pause mark before it, a grey note after it, an
 // error's triage line under it), a pill, what explains it, when, a sha; faded from the row where builds pause. An open row (a
 // click opened it in place) shows its whole title, wrapped, and what the read has about it under that; its other cells
 // stay on its first line, as a closed row has them.
@@ -6,6 +6,7 @@ use crate::icons::Icon;
 use crate::parts::{cut, pill};
 use crate::rowmenu::{own_tip, STOPS};
 use crate::tables::{Cell, PauseMark, Row};
+use crate::widths::width;
 use crate::theme::{regular, Tone, AMBER, BODY, CONTROL_HIGH, SMALL, TEXT, TEXT2, TEXT3};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use eframe::egui::{
@@ -37,7 +38,7 @@ fn fade(colour: Color32, faded: bool) -> Color32 {
     }
 }
 
-/// The pause mark, VIP and Building, before a title
+/// The pause mark before a title
 fn marks(ui: &mut Ui, r: &Row) {
     if r.pause != PauseMark::None {
         let hover = match r.pause {
@@ -48,12 +49,6 @@ fn marks(ui: &mut Ui, r: &Row) {
         mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
         own_tip(&mark);
     }
-    if r.vip {
-        pill(ui, "VIP", Tone::Vip, false);
-    }
-    if r.building {
-        pill(ui, "Building", Tone::Good, false);
-    }
 }
 
 /// A cell's words cut to the cell; when they are cut, their full text is the one hover text there (not the row's tip too)
@@ -62,6 +57,26 @@ fn cut_here(ui: &mut Ui, words: &str, font: FontId, colour: Color32) {
     if was_cut {
         own_tip(&res);
     }
+}
+
+/// A row's grey note after its title (the maintainer, 2026-11-02: "after <item>" by the title)
+fn note(ui: &mut Ui, r: &Row, faded: bool) {
+    ui.label(RichText::new(&r.note).font(regular(SMALL)).color(fade(TEXT3, faded)));
+}
+
+/// The title cut to the room less the note's, then the note
+fn titled(ui: &mut Ui, words: &str, r: &Row, faded: bool) {
+    if r.note.is_empty() {
+        return cut_here(ui, words, regular(BODY), fade(TEXT, faded));
+    }
+    let gap = 6.0;
+    let room = ui.available_width() - gap - width(ui.ctx(), &r.note, regular(SMALL));
+    let line = Layout::left_to_right(Align::Center);
+    ui.allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
+        cut_here(ui, words, regular(BODY), fade(TEXT, faded))
+    });
+    ui.add_space(gap - ui.spacing().item_spacing.x);
+    note(ui, r, faded);
 }
 
 pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
@@ -74,7 +89,7 @@ pub fn show_cell(ui: &mut Ui, kind: Cell, words: &str, r: &Row, faded: bool) {
         Cell::Title => {
             marks(ui, r);
             if r.under.is_empty() {
-                cut_here(ui, words, regular(BODY), fade(TEXT, faded));
+                titled(ui, words, r, faded);
                 return;
             }
             // the title over its line, the two centred in the row as one block
@@ -150,6 +165,9 @@ pub fn open_title(ui: &mut Ui, words: &str, r: &Row, faded: bool, cache: &mut Co
             ui.horizontal_wrapped(|ui| {
                 marks(ui, r);
                 ui.add(Label::new(RichText::new(words).color(fade(TEXT, faded))).wrap());
+                if !r.note.is_empty() {
+                    note(ui, r, faded);
+                }
             });
             if !r.under.is_empty() {
                 ui.add(

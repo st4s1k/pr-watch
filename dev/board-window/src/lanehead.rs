@@ -41,7 +41,7 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
         .facts(vec![
-            fact(l.queue.rows.len(), "waiting", Tone::Plain),
+            fact(l.queue.rows.iter().filter(|x| !x.building).count(), "waiting", Tone::Plain),
             done_fact(l),
             fact(
                 l.parked.rows.len(),

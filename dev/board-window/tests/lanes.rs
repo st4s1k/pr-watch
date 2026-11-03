@@ -1,9 +1,12 @@
 // The lanes read as a tree with an icon each, their titles stay pinned while you scroll, and a row that waits says
-// "after <item>" (the maintainer, 2026-10-30: "Queue C2"; "hard to distinguish which queue is which quickly visually").
+// "after <item>" in grey after its title (the maintainer, 2026-10-30: "Queue C2"; "hard to distinguish which queue is which quickly visually").
 mod common;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 
+use board_window::reader::flight::{Flight, InFlight};
 use board_window::reader::items::{Kind, Size};
+use board_window::reader::shipping::StageState;
+use board_window::reader::stages::{Stage, StageName};
 use board_window::reader::queue::QueueRow;
 use board_window::{heads, saved, Board};
 use eframe::egui::{self, vec2, Rect};
@@ -220,17 +223,34 @@ fn the_pinned_header_folds_its_lane() {
 }
 
 #[test]
-fn a_waiting_row_says_after_its_need() {
-    let h = board(world(true), 1500.0);
+fn places_run_one_to_n() {
+    let h = board(world(true), 2200.0);
+    let left = card(&h, "RUST QUEUE").frame.min.x;
+    let mut cells: Vec<(f32, String)> = texts_and_dots(&h)
+        .0
+        .into_iter()
+        .filter(|t| t.rect.center().x < left + 60.0 && t.rect.top() > card(&h, "RUST QUEUE").frame.min.y && t.words.parse::<usize>().is_ok_and(|n| (1..=19).contains(&n)))
+        .map(|t| (t.rect.center().y, t.words))
+        .collect();
+    cells.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let shown: Vec<String> = cells.into_iter().map(|(_, w)| w).collect();
+    assert_eq!(shown, (1..=19).map(|n| n.to_string()).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_waiting_row_has_a_place_and_a_grey_note() {
+    let h = board(world(true), 2200.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
-    let after = |w: &str| words(&h, w).into_iter().next().map(|t| t.rect.center().y).unwrap_or_else(|| panic!("no {w}"));
-    assert!(after("after rust-serve") > y("Title of rust-serve"), "it sits below the item it waits for");
-    assert!(after("after rust-switch") > y("Title of rust-switch"));
     assert!(y("Title of rust-old-files") > y("Title of rust-switch"), "old-files comes after the switch");
-    assert_eq!(place(&h, "Title of rust-serve"), "2", "a row that waits for nothing keeps its place number");
-    assert_eq!(place(&h, "Title of rust-old-files"), "after rust-switch");
-    let h = board(world(false), 1500.0);
-    assert_eq!(place(&h, "Title of rust-old-files"), "1", "old-files reads its number again");
+    assert!(place(&h, "Title of rust-old-files").parse::<usize>().is_ok(), "a waiting row has a number too");
+    let title = words(&h, "Title of rust-old-files").remove(0).rect;
+    let note = words(&h, "after rust-switch").remove(0);
+    assert!((note.rect.center().y - title.center().y).abs() < 3.0, "the note is on the title's line");
+    assert!(note.rect.left() >= title.right(), "the note is right of the title");
+    let grey = board_window::theme::TEXT3;
+    assert!(note.colour == grey || note.colour == grey.gamma_multiply(0.55), "grey, faded like the rest");
+    let h = board(world(false), 2200.0);
+    assert!(words(&h, "after rust-switch").is_empty(), "no need, no note");
 }
 
 #[test]
@@ -239,11 +259,77 @@ fn a_need_in_another_lane_does_not_move_the_row() {
     // b waits for a, which is in this queue; a waits for x, which is not: a stands first, b right after it
     let next = vec![item("rust-b", 1, &["rust-a"]), item("rust-a", 2, &["x"])];
     common::queue(&mut r, "rust", |q| q.rows = next);
-    let h = board(r, 1500.0);
+    let h = board(r, 2200.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
     assert!(y("Title of rust-a") < y("Title of rust-b"));
-    assert_eq!(place(&h, "Title of rust-a"), "after x");
-    assert_eq!(place(&h, "Title of rust-b"), "after rust-a");
+    assert_eq!((place(&h, "Title of rust-a"), place(&h, "Title of rust-b")), ("1".into(), "2".into()));
+    assert_eq!(words(&h, "after x").len(), 1);
+    assert_eq!(words(&h, "after rust-a").len(), 1);
+}
+
+#[test]
+fn the_lane_line_is_below_the_top_bar() {
+    let mut r = world(true);
+    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false };
+    let flight = Flight {
+        item: "Running".into(),
+        commit: "abc1234".into(),
+        pushed: None,
+        size: Some(Size::M),
+        kind: Some(Kind::Feature),
+        units: None,
+        usual: None,
+        stages: vec![stage(StageName::Build, StageState::Done), stage(StageName::Check, StageState::Running)],
+        since: "10:00".into(),
+        by: None,
+        release_eta: String::new(),
+    };
+    common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
+    let mut h = board(r, 400.0);
+    scroll_past(&mut h, "RUST QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
+    let bar = h.query_all_by_label_contains("Status").map(|n| n.rect().bottom()).fold(0.0, f32::max);
+    let (lane, waiting, part) = (on_top(&h, "Rust", 60.0), on_top(&h, "waiting", 60.0), on_top(&h, "Queue", 120.0));
+    for t in [&lane, &waiting] {
+        assert!(t.rect.top() >= bar, "{} at {} is under the top bar ending at {bar}", t.words, t.rect.top());
+        assert!(t.rect.bottom() <= part.rect.top(), "{} is above the pinned Queue", t.words);
+    }
+}
+
+#[test]
+fn vip_rows_have_one_divider() {
+    let mut r = world(false);
+    common::queue(&mut r, "rust", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
+    let h = board(r, 2200.0);
+    let divider = words(&h, "VIP · 2");
+    assert_eq!(divider.len(), 1);
+    assert!(words(&h, "VIP").is_empty(), "no VIP pill on a row");
+    let (vip, plain) = (words(&h, "Title of rust-serve").remove(0), words(&h, "Title of rust-chat").remove(0));
+    assert!(divider[0].rect.center().y < vip.rect.center().y, "the divider is above the VIP rows");
+    assert_eq!(vip.rect.left(), plain.rect.left(), "a VIP title stands where a plain one does");
+}
+
+#[test]
+fn the_building_item_is_under_in_flight() {
+    let mut r = world(true);
+    common::queue(&mut r, "rust", |q| q.rows[0].building = true);
+    common::flight(&mut r, "rust", |f| *f = InFlight::Nothing);
+    let h = board(r, 2200.0);
+    let (flight, queue) = (card(&h, "RUST IN FLIGHT").frame, card(&h, "RUST QUEUE").frame);
+    let at = words(&h, "Title of rust-old-files").remove(0).rect.center();
+    assert!(flight.contains(at) && !queue.contains(at), "the building item is under In flight");
+    assert!(words(&h, "Nothing builds or ships now.").is_empty());
+    assert!(words(&h, "18").len() >= 1, "the head counts the rows that wait");
+}
+
+#[test]
+fn kind_is_blank_for_a_bug() {
+    let mut r = saved();
+    let mut bug = item("rust-bug", 1, &[]);
+    bug.kind = Some(Kind::Bug);
+    common::queue(&mut r, "rust", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
+    let h = board(r, 1500.0);
+    assert!(words(&h, "bug").is_empty());
+    assert_eq!(words(&h, "feature").len(), 1);
 }
 
 #[test]
@@ -280,3 +366,4 @@ fn the_tests_lane_has_a_runner_and_a_test_runs_part() {
         assert!(at(label).iter().all(|r| r.center().y >= flight.min.y), "{label} sits in the Tests lane's title row");
     }
 }
+

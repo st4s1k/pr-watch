@@ -14,7 +14,7 @@ use crate::reader::doctors::MOST;
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::links::{commit, named, release};
-use crate::tables::{col, nothing, table, Cell, Col, PauseMark, Row, Table};
+use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{
@@ -263,14 +263,9 @@ pub fn released(ui: &mut Ui, b: &mut Board) {
             Row {
                 cells: vec![x.tag.clone(), x.when.clone(), title.clone()],
                 title,
-                building: false,
-                vip: false,
-                pause: PauseMark::None,
-                goes_on: String::new(),
-                under: String::new(),
                 more,
-                md: String::new(),
                 link,
+                ..Row::default()
             }
         })
         .collect();

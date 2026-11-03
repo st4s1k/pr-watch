@@ -49,11 +49,15 @@ export function whyNot(w: WaitsWorld, held: string) {
 // Returns once a Claude session may start: true; false when its stop came first (<file>: its lane id). Each new reason to wait
 // is said once (a wait by a rule is also given to the runner's holds), and "resumed" once it ends. A ticket session that waits for the Mac holds every start, looked at every
 // 10 s (macwait.ts), so this one change holds each item and each Claude session. <waitOnly>: the file ends a wait only,
-// never a start that has none (a session of an item that goes on when its runner's STOP came)
-export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false): boolean {
+// never a start that has none (a session of an item that goes on when its runner's STOP came). <over>: ends the wait too, at each look
+export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false, over?: () => boolean): boolean {
   let said = ''
   const h: Hold = { said: '' }
   for (;;) {
+    if (over?.()) {                                 // <over>: the item the wait is for has ended meanwhile (ship.ts)
+      w.waiting?.('')
+      return false
+    }
     if (w.came(file) && (said || h.said || !waitOnly)) {
       w.waiting?.('')
       return false

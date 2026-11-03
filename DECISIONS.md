@@ -6201,6 +6201,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-02): /settle shipped first (39915d8) and writes the topic files, moves a finished one to done and
   saves the hand-over; topic-files keeps only the rest: the open topics listed when a chat starts, the chat named
   after its topic, resume-here.md gone. The maintainer, quiz: "Cut it to what /settle lacks".
+  Then (2026-11-03): a waiting topic is dug into at once. While one topic is open, each waiting topic gets a
+  background agent. It writes the facts, cause, queued items, options, pick and questions into a Dig section of the
+  topic's own file. The maintainer's questions still come one topic at a time, the urgent first. Only the dev chat
+  writes DECISIONS.md, memory and the queue. Why: the maintainer, "can agents work on topics in parallel and you just
+  orchestrate and relay questions?"; quiz "Dig all, answer one by one".
 - **The devboard is an app a developer installs by choice (2026-11-01).** No DMG and not in dev/setup.sh: one dev
   command builds it into ~/Applications from the clone (it reads the clone's state, so a developer has the clone), and
   it restarts itself on new devboard code; /devboard goes. Why: the maintainer, "Can devboard be an actual installer

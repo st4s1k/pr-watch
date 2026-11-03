@@ -117,6 +117,7 @@ pub struct Board {
     pub sorts: HashMap<String, (usize, bool)>, // a table's column and whether it goes up
     pub rows: HashMap<String, usize>,
     pub pages: HashMap<String, usize>, // a cut table's first row shown (pages.rs, wheel.rs)
+    pub selected: Option<String>, // the one table that takes the wheel, and shows a border (wheel.rs)
     pub opened: Option<(String, String)>, // the one open row: its table's key and its title
     pub log: bool,                        // Sessions' Log opened the log under it
     pub picks: HashMap<String, String>,   // a choice's or a dropdown's name, and what it shows now
@@ -193,6 +194,7 @@ impl Board {
             sorts: HashMap::new(),
             rows: HashMap::new(),
             pages: HashMap::new(),
+            selected: None,
             opened: None,
             log: false,
             picks: HashMap::new(),

@@ -1,6 +1,6 @@
 //! The base change the old app made (`gh pr edit <n> --base main`, bin/rebase/basemerged.py): a PR of yours built on a
 //! PR of yours that merged into main, with the branch gone, is pointed at main before its own commits are rebased. A
-//! base that is still an open PR, or a merged PR of someone else's, is never changed. Parity check of 2026-11-03
+//! base that is still an open PR, or a merged PR of someone else's, is never changed (the branch may live on after the squash merge). Parity check of 2026-11-03
 //! (dev/specs/rust-parity.md); a write Rust lacks is an ignored test that names the item which builds it.
 use crate::common;
 
@@ -80,14 +80,20 @@ fn a_pr_on_the_deleted_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
 }
 
 #[test]
-fn a_base_that_is_still_open_someone_elses_or_alive_is_never_changed() {
+fn a_base_that_is_still_open_someone_elses_is_never_changed() {
     assert!(writes(|head| under("me", "OPEN", head), true).0.is_empty());
     assert!(writes(|head| under("ann", "MERGED", head), true)
         .0
         .is_empty());
-    assert!(writes(|head| under("me", "MERGED", head), false)
-        .0
-        .is_empty());
+}
+
+#[test]
+fn a_base_branch_that_survives_the_merge_is_retargeted_too() {
+    let (edits, comments, over) = writes(|head| under("me", "MERGED", head), false);
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert!(edits[0].contains("--base main"), "{edits:?}");
+    assert_eq!(over, "1");
+    assert_eq!(comments.len(), 1, "{comments:?}");
 }
 
 #[test]

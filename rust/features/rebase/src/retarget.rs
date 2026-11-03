@@ -1,7 +1,7 @@
-//! A PR of yours built on a PR of yours that merged into main moves onto main: GitHub Enterprise deletes the merged
-//! branch but does not move the PR built on it. Once that branch is gone from origin, the PR's base is set to main
-//! (`gh pr edit --base`), then only its own commits (after the last one it shares with the merged PR) are rebased.
-//! A base branch that lives on (an integration branch) keeps its PRs.
+//! A PR of yours built on a PR of yours that merged into main moves onto main: GitHub does not move the PR built on
+//! the merged one, whether it deletes that branch or not. The PR's base is set to main (`gh pr edit --base`), then only
+//! its own commits (after the last one it shares with the merged PR) are rebased. A base with an open PR, or whose
+//! newest PR is someone else's or not merged into main, is never changed.
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -35,21 +35,9 @@ fn default_branch(git: &Git, folder: &Path) -> String {
     .unwrap_or_else(|| "main".into())
 }
 
-/// True when origin no longer has `branch`; an Err when git cannot tell (the next check asks again).
-fn gone(git: &Git, folder: &Path, branch: &str) -> Result<bool, Failure> {
-    let wanted = format!("refs/heads/{branch}");
-    git.run(folder, &["ls-remote", "--heads", "origin", &wanted])
-        .map(|out| out.trim().is_empty())
-        .map_err(|why| {
-            refused(format!(
-                "cannot tell if {branch} is gone: {}",
-                prw_core::git::said(why)
-            ))
-        })
-}
-
-/// The PR is on the deleted branch of a PR of yours that merged into main: its base is set to main now, and the merged
-/// PR is returned. None: nothing to change (it is on main, its base lives on, or no merged PR of yours was under it).
+/// The PR is on the branch of a PR of yours that merged into main (the branch may be deleted or live on): its base is
+/// set to main now, and the merged PR is returned. None: nothing to change (it is on main, its base is open or someone
+/// else's, or no merged PR of yours was under it).
 pub fn stranded(
     git: &Git,
     folder: &Path,
@@ -57,7 +45,7 @@ pub fn stranded(
     picture: &Picture,
 ) -> Result<Option<Under>, Failure> {
     let default = default_branch(git, folder);
-    if picture.base.is_empty() || picture.base == default || !gone(git, folder, &picture.base)? {
+    if picture.base.is_empty() || picture.base == default {
         return Ok(None);
     }
     let found = github::merged_under(repo, &picture.base, &default).map_err(|why| {

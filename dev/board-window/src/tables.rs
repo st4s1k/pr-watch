@@ -5,9 +5,8 @@
 // row has no buttons: its Park, VIP and Pause here are its right-click menu (rowmenu.rs). A click on a row opens it in
 // place, keeping its first line; its text goes under the row, across the table from the Title column, one row open on
 // the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
-// board). The row where builds pause is amber with a pause mark, and it and the rows
+// board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its pages (pages.rs).
-use crate::divider::divider;
 use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
 use crate::rowmenu::{actions, has_action, menu, tint};
@@ -152,7 +151,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let page = b.pages.get(t.key).copied().unwrap_or(0).min(pages - 1);
     let (sorted_now, from) = (b.sorts.contains_key(t.key), page * n);
     let all = sorted(b, t.key, rows);
-    let vips = all.iter().filter(|r| r.vip).count();
     // fade from the paused row on, unless the list is sorted: then its order is no queue
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
@@ -216,11 +214,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         })
         .body(|mut body| {
             for (i, r) in rows.iter().enumerate() {
-                if !sorted_now && r.vip && (i == 0 || !rows[i - 1].vip) {
-                    divider(&mut body, t.columns, &format!("VIP · {vips}"));
-                } else if !sorted_now && !r.vip && i > 0 && rows[i - 1].vip {
-                    divider(&mut body, t.columns, "");
-                }
                 faded |= paused(r);
                 let open = b
                     .opened
@@ -249,7 +242,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         let acts = c == last && was == Some(i) && has_action(t.actions, t.act, r);
                         let room = if c == last { slot } else { 0.0 }; // the end of the last cell is the actions'
                         row.col(|ui| {
-                            tint(ui, r);
+                            tint(ui, r, c == 0);
                             let (left, top) = (ui.max_rect().left(), ui.max_rect().top());
                             if kind == Cell::Title {
                                 title_at = Some((left, cell.as_str()));

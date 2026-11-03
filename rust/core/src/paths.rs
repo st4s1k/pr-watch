@@ -117,6 +117,13 @@ pub fn checkouts(state_dir: &Path) -> PathBuf {
     state_dir.join("checkouts")
 }
 
+/// A ticket's own folder (`$WORK`): its plan, notes and drafts, in PR Watch's state folder.
+pub fn ticket_work(state_dir: &Path, key: &str) -> PathBuf {
+    state_dir
+        .join("tickets")
+        .join(key.replace(['/', '\\'], "_"))
+}
+
 /// The folder a chat's session works in.
 pub fn chat_folder(state_dir: &Path, id: &str) -> PathBuf {
     state_dir.join("chats").join(id)

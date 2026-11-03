@@ -33,5 +33,5 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
         .into_iter()
         .collect();
     json!({"questions": questions, "dialog": dialog::of(conn, key), "stop": !flow::live_sessions_of(conn, key).is_empty(),
-        "prs": {"full": autofix::chosen(conn, key)}, "repo": {"name": work.repo, "why": "", "needs": ""}})
+        "prs": {"full": autofix::chosen(conn, state_dir, key)}, "repo": {"name": work.repo, "why": "", "needs": ""}})
 }

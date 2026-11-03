@@ -536,6 +536,7 @@ fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
 /// The window with the restart offered
 fn offered(rec: &Recorder) -> common::H {
     let mut h = running(read(), rec, WIDE);
+    h.state_mut().restart.tried = true; // it already ran by itself once: the button is the retry
     h.state().restart.newer.store(true, std::sync::atomic::Ordering::Relaxed);
     settle(&mut h);
     h

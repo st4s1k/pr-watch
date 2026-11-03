@@ -3,7 +3,15 @@ use board_window::bundle::{make, tools_of};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn world(name: &str) -> (PathBuf, PathBuf) {
+/// The temp folder of one test, removed when the test ends
+struct Root(PathBuf);
+impl Drop for Root {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn world(name: &str) -> (Root, PathBuf, PathBuf) {
     let root = std::env::temp_dir().join(format!("bundle-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let tools = root.join("tools");
@@ -12,12 +20,12 @@ fn world(name: &str) -> (PathBuf, PathBuf) {
     fs::write(tools.join("board-window/target/release/board-window"), "x").unwrap();
     let apps = root.join("Applications");
     fs::create_dir_all(&apps).unwrap();
-    (tools, apps)
+    (Root(root), tools, apps)
 }
 
 #[test]
 fn the_app_names_its_binary_and_links_the_clones_build() {
-    let (tools, apps) = world("make");
+    let (_root, tools, apps) = world("make");
     let app = make(&tools, &apps).unwrap();
     let plist = fs::read_to_string(app.join("Contents/Info.plist")).unwrap();
     assert!(plist.contains("<key>CFBundleExecutable</key><string>board-window</string>"));
@@ -30,7 +38,7 @@ fn the_app_names_its_binary_and_links_the_clones_build() {
 
 #[test]
 fn tools_of_finds_the_clone_from_the_link() {
-    let (tools, apps) = world("tools");
+    let (_root, tools, apps) = world("tools");
     let app = make(&tools, &apps).unwrap();
     let found = tools_of(&app.join("Contents/MacOS/board-window")).unwrap();
     assert_eq!(found, fs::canonicalize(&tools).unwrap());
@@ -41,7 +49,7 @@ fn tools_of_finds_the_clone_from_the_link() {
 
 #[test]
 fn another_apps_folder_is_left_alone() {
-    let (tools, apps) = world("other");
+    let (_root, tools, apps) = world("other");
     let other = apps.join("Devboard.app/Contents");
     fs::create_dir_all(&other).unwrap();
     fs::write(other.join("Info.plist"), "<string>com.someone.else</string>").unwrap();

@@ -47,8 +47,9 @@ export function shipDocsWorld(wt) {
     added: (paths) => added(wt, ...paths),
     pictures: () => [...changed(wt)].filter((name) => isLook(name) && isPng(join(wt, name))).sort((a, b) => Number(a > b) - Number(a < b)),
     shows: (name) => check(swift, join(wt, name), pairs ??= neutralPairs()),
-    writing: (path, section) => {
-      const ran = spawnSync('/usr/bin/python3', [path, section], { encoding: 'utf8' })
+    writing: (section) => {
+      const ran = spawnSync('prw', ['writing', 'check', section], { encoding: 'utf8' })
+      if (ran.error?.code === 'ENOENT') return null           // no prw on the PATH
       const status = ran.status ?? (ran.signal ? -constants.signals[ran.signal] : 1)
       return { status, out: ran.stdout ?? '', err: ran.stderr ?? (ran.error ? String(ran.error) : '') }
     },

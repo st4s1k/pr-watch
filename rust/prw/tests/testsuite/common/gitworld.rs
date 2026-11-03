@@ -136,7 +136,10 @@ pub fn remote(s: &Sandbox) -> Remote {
         s.home().join(".gitconfig"),
         format!(
             "[user]\n\tname = Me\n\temail = me@example.test\n[init]\n\tdefaultBranch = main\n\
-             [url \"{}\"]\n\tinsteadOf = https://github.com/acme/orders.git\n",
+             [url \"{}\"]\n\tinsteadOf = https://github.com/acme/orders.git\n\
+             \tinsteadOf = git@github.com:acme/orders.git\n\
+             \tinsteadOf = https://ghe.test/acme/orders.git\n\
+             \tinsteadOf = git@ghe.test:acme/orders.git\n",
             dir.display()
         ),
     )

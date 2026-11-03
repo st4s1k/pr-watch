@@ -2173,7 +2173,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup? move the
   channels to my global skills and leave them there"; and no rushed deletes (2026-10-05: "let's not rush with
   deleting stuff"). Before: "if it will be a part of this app it should be a part of the repo".
-- **One writing-std skill holds every writing standard; a skill that writes for people points at it in one line.**
+- **One writing-std skill holds every writing standard; every writer of text people read points at it in one line
+  and checks its new text with `prw writing check`.**
   `skills/writing-std/`: 13 rules for every text, the practices by kind of text (steps, screen text, messages and
   comments, PR descriptions, tickets, docs), all of simple-message word for word but its Jira details, and
   `check.py` (sentences over 25 words, the reading grade). pr-review and jira-ticket say "Follow the `writing-std`
@@ -2188,6 +2189,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   standard, so how about we just call it writing-std", and "you can apply those standards to the mods as well and
   skills, their outputs or displays". Then (2026-10-08): "why does writing-std know about it's usages, isn't it hard
   coupling?", and "yes" to moving each user's details out of it.
+  Then (2026-11-03): every skill, prompt and program that writes markdown or other text people read names writing-std
+  in one line. Before a text is posted or saved, its new part goes through `prw writing check`, and the writer fixes
+  each sentence it flags. Fixed text in the app's code has a test that runs the check. Copied text (error lines, the
+  maintainer's own words, a session's screen) is never refused, so no runner loses an item. Older text is not
+  rewritten. Was: a skill that writes for people points at it in one line. Why: on 2026-11-03 the maintainer asked
+  that every markdown writer follow writing-std, so its files are easy to read. A quiz picked naming it plus the check
+  over either one alone (items writing-std-check-before-it-leaves, dev-writers-name-writing-std,
+  ship-docs-checks-with-prw, rust-fixed-words-pass-writing-check).
 - **writing-std keeps the standards behind its rules in `references/`, copied only where the licence allows.**
   Each rule names its source by path. A folder per source: the parts the rules use as Markdown, and a `SOURCE.md`
   with the official address, date, version and licence. Google (CC BY 4.0), Diátaxis (CC BY-SA 4.0), GOV.UK (OGL

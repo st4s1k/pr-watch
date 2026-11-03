@@ -7,6 +7,7 @@ mod auto;
 mod autofix;
 mod back;
 mod branches;
+mod button;
 mod card;
 mod changes;
 mod claims;

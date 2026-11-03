@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Parity check, part 1: the guards of every irreversible act
+
+- **Changed** Nothing changes for you, only tests and a list. `dev/specs/rust-parity.md` lists each guard of a merge, a push, a reply, a review, a reviewer request and a Jira write. Each has the run that shows it.
+- **Fixed** Nothing changes for you yet. Eight gaps are now ignored tests, each seen failing. Rust merged a PR into a branch other than main, and merged two PRs in one check. It merged and rebased outside the working hours. It acted while `gh` was logged in as another login. It rebased a branch with someone else's commits. It moved a Jira subtask under a story that is not yours. Four queued items build these guards.
+
 ### A private review with nothing left to answer gives its place back
 
 - **Fixed** A review of your own PR with nothing left to answer now closes its session at the next check, within a

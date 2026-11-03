@@ -63,3 +63,13 @@ test('a lane past its time is stuck, unless the runners hold for a ticket sessio
   expect(stuckIn(health, look(true))).toBeNull()
 })
 
+
+test('a second fix session, after the first ended with no result line, is a fix session, not stuck at 10 min', () => {
+  const u = usuals([])
+  const start = new Date(2026, 9, 7, 11, 0)
+  const lines = [at('11:00', '  3cf1224 fails cargo'), at('11:03', '  fix session: no result line (x)'),
+    at('11:03', '  the fix session did not finish: one more, on Opus, high')]
+  const r = shipStage(lines, start, u)
+  expect(r).toMatchObject({ stage: 'Check', usual: u.Fix, session: 'fix' })
+  expect(stuck(new Date(2026, 9, 7, 11, 13), r!.since, null, r!.usual)).toBe(false)
+})

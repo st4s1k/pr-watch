@@ -202,14 +202,14 @@ test('sync with a file that cannot be converted keeps every .item, commits nothi
   const before = git(k.origin, 'rev-parse', 'queue')
   mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
   writeFileSync(join(k.tools, 'queue', 'tools', 'fine.item'), item('Fine.'))
-  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), item('Big.', 'S', 'weird'))
+  writeFileSync(join(k.tools, 'queue', 'tools', 'big.item'), 'no bold title here\n')
   ok(k.run('queuedir', ['sync']))
   assert.deepEqual(readdirSync(join(k.tools, 'queue', 'tools')), ['big.item', 'fine.item'])
   assert.ok(!existsSync(join(k.tools, 'queue', 'items')) || readdirSync(join(k.tools, 'queue', 'items')).length === 0)
   assert.equal(git(k.origin, 'rev-parse', 'queue'), before)
   const said = k.log().split('\n').filter((l) => / {3}not queued: queue conversion: /.test(l))
   assert.equal(said.length, 1, k.log())
-  assert.ok(said[0].endsWith('kind "weird" is not one of bug, parity, behaviour, feature, docs, polish; the .item files stay') || said[0].includes('the .item files stay'), said[0])
+  assert.ok(said[0].includes('big: no bold title') && said[0].endsWith('the .item files stay'), said[0])
 })
 
 test('sync with an orphan .md writes one not-queued line and commits nothing by hand', (t) => {
@@ -225,6 +225,61 @@ test('sync with an orphan .md writes one not-queued line and commits nothing by 
   assert.equal(lines.filter((l) => / {3}not queued: queue check: items\/stray\.md/.test(l)).length, 1, k.log())
   ok(k.run('queuedir', ['sync']))                   // another process: the Errors row is not said again
   assert.equal(k.log().split('\n').filter((l) => / {3}not queued: queue check: items\/stray\.md/.test(l)).length, 1, k.log())
+})
+
+// A hand-written pair whose JSON is <rec> (merged over a good one), written raw: no check on the way in
+function rawPair(k, where, id, rec) {
+  const root = join(k.tools, 'queue')
+  mkdirSync(join(root, where), { recursive: true })
+  mkdirSync(join(root, 'items'), { recursive: true })
+  const good = { id, title: `Title of ${id}.`, size: 'S', kind: 'bug', lane: 'tools', content: [`items/${id}.md`] }
+  writeFileSync(join(root, where, `${id}.json`), JSON.stringify({ ...good, ...rec }, null, 2) + '\n')
+  writeFileSync(join(root, 'items', `${id}.md`), `Words of ${id}\n`)
+}
+
+test('sync commits the good hand-written files and leaves one refused file out, with one error record for it', (t) => {
+  const k = pairClone(t)
+  rawPair(k, 'tools', 'good', {})
+  rawPair(k, 'tools', 'bad', { size: 'XXL' })
+  ok(k.run('queuedir', ['sync']))
+  assert.deepEqual(onBranch(k), ['items/good.md', 'tools/good.json'])
+  assert.match(last(k), /^queue: added by hand: good\.md, good\.json$/)
+  assert.ok(existsSync(join(k.tools, 'queue', 'tools', 'bad.json')))          // left where it is, for its writer
+  const rows = k.log().split('\n').filter((l) => / {3}not queued: queue check: tools\/bad\.json/.test(l))
+  assert.equal(rows.length, 1, k.log())
+  ok(k.run('queuedir', ['sync']))                   // again: nothing new committed, no second row
+  assert.deepEqual(onBranch(k), ['items/good.md', 'tools/good.json'])
+  assert.equal(k.log().split('\n').filter((l) => / {3}not queued: queue check: tools\/bad\.json/.test(l)).length, 1, k.log())
+})
+
+test('sync takes the lane from the folder when the lane field is the only wrong one', (t) => {
+  const k = pairClone(t)
+  rawPair(k, 'tools', 'plain', { lane: 'app' })
+  rawPair(k, 'later/tools', 'kept', { lane: 'bugs' })
+  ok(k.run('queuedir', ['sync']))
+  assert.deepEqual(onBranch(k), ['items/kept.md', 'items/plain.md', 'later/tools/kept.json', 'tools/plain.json'])
+  assert.equal(json(k, 'tools', 'plain.json').lane, 'tools')
+  assert.equal(json(k, 'later', 'tools', 'kept.json').lane, 'tools')
+  assert.ok(!k.log().includes('not queued'), k.log())
+})
+
+test('sync does not take the lane from the folder when another field is wrong too', (t) => {
+  const k = pairClone(t)
+  rawPair(k, 'tools', 'both', { lane: 'app', size: 'XXL' })
+  ok(k.run('queuedir', ['sync']))
+  assert.deepEqual(onBranch(k), [''])
+  assert.match(k.log(), / {3}not queued: queue check: tools\/both\.json/)
+})
+
+test('sync never removes the .md of a committed JSON that is refused', (t) => {
+  const k = pairClone(t)
+  rawPair(k, 'tools', 'bad', { size: 'XXL' })
+  git(join(k.tools, 'queue'), 'add', '-A')
+  git(join(k.tools, 'queue'), 'commit', '-q', '-m', 'by hand')
+  ok(k.run('queuedir', ['sync']))
+  assert.ok(existsSync(join(k.tools, 'queue', 'items', 'bad.md')))
+  assert.ok(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue').includes('items/bad.md'))
+  assert.ok(!/no items\/ file/.test(git(k.origin, 'log', '-1', '--format=%s', 'queue')))
 })
 
 test('sync removes a committed .md no item names, so queue-add is not blocked', (t) => {
@@ -572,8 +627,10 @@ test('add writes a pair; an id taken in any lane or state gets -2', (t) => {
   assert.equal(k.node("console.log(q.add('app', 'x', '**X third.** *(S · bug)* More.'))"), 'x-3')   // taken by a parked one
   assert.equal(k.node("console.log(q.add('tools', 'z', '**Z.** *(S · bug)* Words.\\nPlaced: last'))"), 'z')
   assert.deepEqual(k.folder('later/tools'), ['z.json'])                                              // Placed last waits in later/
-  assert.deepEqual(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'w', '**W.** *(S · weird)* Words.')))")).refused.includes('kind'), true)
-  assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'w.md')))                                   // refused: nothing written
+  assert.equal(k.node("console.log(q.add('tools', 'w', '**W.** *(S · weird)* Words.'))"), 'w')       // any one-word kind is written
+  assert.equal(json(k, 'tools', 'w.json').kind, 'weird')
+  assert.ok(JSON.parse(k.node("console.log(JSON.stringify(q.add('tools', 'v', 'words, no bold title')))")).refused.includes('no bold title'))
+  assert.ok(!existsSync(join(k.tools, 'queue', 'items', 'v.md')))                                   // refused: nothing written
 })
 
 test('a move of an old .item is refused with one line, nothing moved', (t) => {

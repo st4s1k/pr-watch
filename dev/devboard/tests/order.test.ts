@@ -2,7 +2,7 @@
 // with quotes in it too), Placed last. The groom's moves and a new item's place on it: runner/ts/tests/groomtool.test.mjs.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { order } from '../hooks/reader/order.ts'
+import { order, rank } from '../hooks/reader/order.ts'
 
 const NOW = new Date(2026, 9, 21, 12, 0)
 const stamp = (hours: number) => {
@@ -43,6 +43,13 @@ test('in a size the kind decides, then the oldest Queued, the move-outs last', (
     item(3, 'Feature new', 'S · feature').concat([stamp(1)]), item(4, 'Bug', 'S · bug').concat([stamp(30)]),
     item(5, 'Feature old', 'S · feature').concat([stamp(50)])]
   expect(titles(blocks)).toEqual(['Bug', 'Feature old', 'Feature new', 'Polish', 'Move-out: a part'])
+})
+
+test('an unknown kind builds after polish in its size, and queue-add can rank it', () => {
+  const blocks = [item(1, 'Weird', 'S · weird'), item(2, 'Polish', 'S · polish'), item(3, 'Bug', 'S · bug'), item(4, 'Other M', 'M · zzz')]
+  expect(titles(blocks)).toEqual(['Bug', 'Polish', 'Weird', 'Other M'])
+  expect(rank('**T** *(S · weird)* x')).toEqual([false, 6])
+  expect(rank('**T** *(S · Two words)* x')).toEqual(null)
 })
 
 test('a parity item sorts after a bug and before a behaviour of the same size', () => {

@@ -47,7 +47,7 @@ pub fn order(items: &[Item], turn: usize, now: Timestamp) -> Vec<usize> {
     for i in free.iter().copied().filter(|i| !jumped.contains(i)) {
         sizes[bucket(items[i].size)].push(i);
     }
-    let key = |i: &usize| (items[*i].size == Size::XL, items[*i].title.starts_with("Move-out:"), items[*i].kind, queued(&items[*i]), *i);
+    let key = |i: &usize| (items[*i].size == Size::XL, items[*i].title.starts_with("Move-out:"), items[*i].kind.clone(), queued(&items[*i]), *i);
     sizes.iter_mut().for_each(|l| l.sort_by_key(key));
     let mut out = [first, jumped].concat();
     for slot in turn % CYCLE.len().. {

@@ -23,9 +23,10 @@ impl Size {
     }
 }
 
-/// An item's kind, in the order a size takes them: bug, parity, behaviour, feature, docs, polish
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "lowercase")]
+/// An item's kind, in the order a size takes them: bug, parity, behaviour, feature, docs, polish, then any other one word
+/// (lowercase letters and hyphens, the maintainer 2026-11-04) as written, in the order of its letters
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(try_from = "String", into = "String")]
 pub enum Kind {
     Bug,
     Parity,
@@ -33,11 +34,12 @@ pub enum Kind {
     Feature,
     Docs,
     Polish,
+    Other(String),
 }
 
 impl Kind {
     /// The kind as the item file and the board write it: "bug"
-    pub fn word(self) -> &'static str {
+    pub fn word(&self) -> &str {
         match self {
             Kind::Bug => "bug",
             Kind::Parity => "parity",
@@ -45,6 +47,34 @@ impl Kind {
             Kind::Feature => "feature",
             Kind::Docs => "docs",
             Kind::Polish => "polish",
+            Kind::Other(word) => word,
         }
+    }
+}
+
+impl TryFrom<String> for Kind {
+    type Error = String;
+
+    fn try_from(word: String) -> Result<Self, String> {
+        let one_word = !word.is_empty()
+            && word.split('-').all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_lowercase()));
+        if !one_word {
+            return Err(format!("kind \"{word}\" is not one word of lowercase letters and hyphens"));
+        }
+        Ok(match word.as_str() {
+            "bug" => Kind::Bug,
+            "parity" => Kind::Parity,
+            "behaviour" => Kind::Behaviour,
+            "feature" => Kind::Feature,
+            "docs" => Kind::Docs,
+            "polish" => Kind::Polish,
+            _ => Kind::Other(word),
+        })
+    }
+}
+
+impl From<Kind> for String {
+    fn from(kind: Kind) -> String {
+        kind.word().to_string()
     }
 }

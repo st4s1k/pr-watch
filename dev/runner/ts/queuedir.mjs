@@ -41,9 +41,9 @@ import { sortLine, stepsDue } from './parksort.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
-import { fromText, isRefused, isVersion, LANES, textOf } from '../../devboard/hooks/reader/item.ts'
+import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { convertAll, deletePair, doneIds, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
+import { convertAll, deletePair, FOLDERS, doneIds, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
@@ -507,13 +507,40 @@ export const save = (message) => locked(() => {
   return pullPush()
 })
 
-// The names of the item files (.item, .json, .md) changed or new in the folder (not yet committed)
+// The paths of the item files (.item, .json, .md) changed or new in the folder (not yet committed), under the folder
 const byHand = () => git(['status', '--porcelain', '-uall']).stdout.split('\n').filter((l) => /\.(item|json|md)$/.test(l))
-  .map((l) => basename(l.slice(3)))
+  .map((l) => l.slice(3))
+
+// A hand-written JSON whose only wrong field is its lane, in a lane folder (<lane>/, parked|later|done/<lane>/): the lane
+// taken from the folder (2026-11-04: two error items were written with the wrong lane and held the whole queue)
+function laneFromFolder() {
+  for (const folder of FOLDERS) {
+    for (const lane of LANES) {
+      const dir = join(ROOT, folder + lane)
+      if (!existsSync(dir)) continue
+      for (const name of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+        const rel = `${folder}${lane}/${name}`
+        const got = readItem(ROOT, rel)
+        if (!isRefused(got) || !got.refused.includes(' but its folder is ')) continue
+        let json
+        try {
+          json = JSON.parse(readFileSync(join(ROOT, rel), 'utf8'))
+        } catch {
+          continue
+        }
+        const fixed = checkItem({ ...json, lane }, rel)
+        if (!isRefused(fixed)) writeFileSync(join(ROOT, rel), toJson(fixed))
+      }
+    }
+  }
+}
 
 // A committed items/ file no item names (left by a hand edit that dropped its item) git removes; one not yet committed stays
 const dropStrays = () => {
-  const strays = readAll(ROOT).orphans.map((l) => /^(items\/.*\.md): no item names it$/.exec(l)?.[1]).filter(Boolean)
+  const found = readAll(ROOT)
+  const owned = found.refused.flatMap((l) => namedBy(/^(\S+?): /.exec(l)?.[1] ?? ''))   // a refused JSON still owns its .md
+  const strays = found.orphans.map((l) => /^(items\/.*\.md): no item names it$/.exec(l)?.[1]).filter(Boolean)
+    .filter((md) => !owned.includes(md))
     .filter((md) => git(['ls-files', '--error-unmatch', md]).status === 0)
   if (!strays.length) return 0
   strays.forEach((md) => git(['rm', '-q', '-f', md]))
@@ -521,8 +548,9 @@ const dropStrays = () => {
 }
 
 // The old .item files turned into pairs in one commit; else what does not fit (a refused file, an orphan, a conversion that
-// failed) said in queue.log, once each, with one "not queued:" line for the board's Errors, and nothing committed by hand;
-// else the files written by hand committed. Then the branch pulled and pushed
+// failed) said in queue.log, once each, with one "not queued:" line each for the board's Errors; a conversion that failed
+// commits nothing by hand, any other fault leaves out only its own files (a refused JSON, its .md, an orphan .md), and
+// the good files written by hand are committed (2026-11-04: one bad file held the whole queue). Then the branch pulled and pushed
 export const sync = () => locked(() => {
   const gone = existsSync(join(ROOT, '.git')) ? dropStrays() : 0
   if (gone) return save(`queue: ${gone} items/ file(s) no item names removed`)
@@ -531,16 +559,41 @@ export const sync = () => locked(() => {
     old.notes.forEach(tellOnce)
     return save(`queue: every item as <id>.json + items/<id>.md (${old.count})`)
   }
-  const found = old.faults ? { refused: [], orphans: [] } : readAll(ROOT)
-  const faults = old.faults ?? [...found.refused, ...found.orphans]
-  if (faults.length) {
-    faults.forEach(tellOnce)
-    notQueued(`${old.faults ? 'queue conversion' : 'queue check'}: ${faults[0]}; ${old.faults ? 'the .item files stay' : 'nothing is committed by hand'}`)
+  if (old.faults) {
+    old.faults.forEach(tellOnce)
+    notQueued(`queue conversion: ${old.faults[0]}; the .item files stay`)
     return pullPush()
   }
-  const names = byHand()
-  return names.length ? save(`queue: added by hand: ${names.join(', ')}`) : pullPush()
+  if (existsSync(join(ROOT, '.git'))) laneFromFolder()
+  const found = readAll(ROOT)
+  const fileOf = (fault) => /^(\S+?): /.exec(fault)?.[1] ?? ''
+  const mds = found.refused.flatMap((fault) => namedBy(fileOf(fault)))   // a refused JSON's .md is no orphan to say again
+  const faults = [...found.refused, ...found.orphans.filter((fault) => !mds.includes(fileOf(fault)))]
+  faults.forEach((fault) => {
+    tellOnce(fault)
+    notQueued(`queue check: ${fault}; left out of the commit`)
+  })
+  const left = new Set([...faults.map(fileOf), ...mds])
+  const names = byHand().filter((p) => !left.has(p))
+  if (!names.length) return pullPush()
+  git(['add', '--', ...names])
+  const made = git(['commit', '-q', '-m', `queue: added by hand: ${names.map((p) => basename(p)).join(', ')}`])
+  if (made.status) {
+    say(`commit failed: ${made.stderr.trim() || made.stdout.trim()}`)
+    return false
+  }
+  return pullPush()
 })
+
+// The items/ files the JSON at <rel> names (its content), or [] when it cannot be read
+function namedBy(rel) {
+  try {
+    const content = JSON.parse(readFileSync(join(ROOT, rel), 'utf8')).content
+    return Array.isArray(content) ? content.filter((p) => typeof p === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 export const titleIn = (lane, name, state = 'queued') => titleOf(inState(state, lane).find((i) => i.name === name)?.text ?? '') || name
 

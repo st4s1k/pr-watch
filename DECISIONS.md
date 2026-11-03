@@ -4932,6 +4932,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   window about 1,700 pt wide, its chart about 1,135 pt and the space under Usage empty with Notifications and Errors
   open: "I thought chart would not be that wide also all that empty space", then quiz "Rest below, width cap".
   Was: the left column also held Notifications and Errors, and Usage took all the width they left.
+  Then (2026-11-03): Session is greyed while no Claude session runs, not only while nothing builds. This holds on
+  the Runners rows and on In flight. The hover names the step ("No session runs in Check."), or gives the read error
+  when the session list cannot be read. Clean up is greyed while nothing is idle ("No idle session to clean up.").
+  Was: In flight's Session and the Tools row stayed on through Check, Push, Merge and Release, and each press only
+  added a red note. Why: on 2026-11-03 a press of Session during a Check gave only red notes; the maintainer's quiz
+  took dev/mockups/board-window/session-greyed.png as drawn. Item: devboard-session-greyed.
 
   A runner's state word on the Runners card puts a pause by you first: "Paused by you · 17:48", amber, even when the
   runner is also set to stop after its item (the Pause stops its session now). One colour per meaning: green is

@@ -35,7 +35,7 @@ export function failedOf(line: string): Failed {
 }
 
 // A test the runner can run alone, module.Class.test_name: not a class whose setUpClass broke, a hung part or a check
-export const namesATest = (test: string) => /\.test_[A-Za-z0-9_]+$/.test(test)
+export const namesATest = (test: string) => /\.test_[A-Za-z0-9_]+$|^\w+(::\w+)+$/.test(test)   // or a Rust one, binary::name
 
 // A page test draws the dashboard or panel in a browser; no bug for one (the maintainer, 2026-10-23: "park page tests")
 const PAGE_FILES = ['test_pages', 'test_components', 'test_carets', 'test_mytickets', 'test_jiracomments', 'test_native.Page']
@@ -103,7 +103,7 @@ export function flakyItem(f: Failed, sha: string, at: string, before: string[]):
   let text = `**${title}** *(S · bug)* Flaky: it failed in the run of ${sha.slice(0, 7)} on ${at} and passed ` +
     `in the rerun. First error: ${f.error}. DECISIONS "A flaky test is a bug": find why it fails under load (state shared ` +
     'with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its ' +
-    `assertions stay. Alone: \`tests/run.sh ${f.test}\`.`
+    `assertions stay. Alone: \`${f.test.includes('::') ? 'cargo nextest run ' + name : 'tests/run.sh ' + f.test}\`.`
   if (before.length) text += ` Flaky before (${before.join(' ')}): rewrite it or delete it, never retry around it.`
   return { name: 'flaky-' + name, title, text: text + '\n' }
 }

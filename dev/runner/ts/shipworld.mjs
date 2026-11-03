@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
-import { runCargo, takeCargoLock } from './cargoworld.mjs'
+import { flakyTests, runCargo, takeCargoLock } from './cargoworld.mjs'
 import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
@@ -133,7 +133,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       } finally {
         free()
       }
-    }),
+    }, (tests) => flakyTests(f, sha, tests)),
     cargoLog: (sha) => join(f.t, 'sessions', `cargo-${sha.slice(0, 7)}.log`),
     itemTests,
     failLines: (log) => (existsSync(log) ? failureLines(logLines(log)) : []),

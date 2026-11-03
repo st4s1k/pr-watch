@@ -5,9 +5,10 @@ import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { CARGO_MISSING, failedTests } from './cargo.ts'
+import { queueFlakes } from './bugitems.ts'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
-import { ownEnv, sayer } from './world.mjs'
+import { bugWorld, ownEnv, sayer } from './world.mjs'
 
 const CARGO = join(homedir(), '.cargo', 'bin', 'cargo')
 const FREE = [['fmt', ['fmt', '--check']], ['clippy', ['clippy', '--all-targets', '--', '-D', 'warnings']]]
@@ -30,8 +31,31 @@ export function takeCargoLock(f, what, log = '', lock = CARGO_LOCK) {
   return () => rmSync(lock, { recursive: true, force: true })
 }
 
-// The failing steps of cargo in <fix>/rust, one at most (the first); [CARGO_MISSING] when cargo is not installed
-export function runCargo(fix, log, cargo = CARGO, around = (run) => run()) {
+// Flaky tests of <sha> ("binary name" pairs): flaky.log and a bug item, as the Python suite's (queueFlakes)
+export const flakyTests = (f, sha, tests) =>
+  queueFlakes(bugWorld(f), sha, tests.map((t) => `FAIL ${t.replace(' ', '::')}: failed in the full run, passed alone`))
+
+const JOBS = 4                                      // the rerun's tests at once, as the Python suite's
+
+// The tests that failed in nextest's run, run once more alone, 4 at a time (the maintainer, 2026-11-02: a loaded Mac
+// failed 10 tests that passed alone); the ones that fail again. <tests> are "binary name" pairs
+function rerunAlone(fix, tests, log, cargo) {
+  const filter = tests.map((t) => t.split(' ')).map(([bin, name]) => `(binary_id(=${bin}) & test(=${name}))`).join(' | ')
+  const again = `${log}.rerun`
+  appendFileSync(log, `rerunning ${tests.length} failed test(s) alone, ${JOBS} at a time (see ${again})\n`)
+  const fd = openSync(again, 'w')
+  const ran = spawnSync(cargo, ['nextest', 'run', '--test-threads', String(JOBS), '-E', filter],
+    { cwd: join(fix, 'rust'), env: ownEnv({}), stdio: ['ignore', fd, fd] })
+  closeSync(fd)
+  if (ran.status === 0) return []
+  const still = failedTests(readFileSync(again, 'utf8'))
+  return still.length ? still : tests              // it named none (it did not start): the first failures stand
+}
+
+// The failing steps of cargo in <fix>/rust, one at most (the first); [CARGO_MISSING] when cargo is not installed.
+// Failed tests rerun alone once; those that pass then are flakes: <onFlakes>(tests) names them, the step passes
+// when none fails twice
+export function runCargo(fix, log, cargo = CARGO, around = (run) => run(), onFlakes = () => {}) {
   mkdirSync(dirname(log), { recursive: true })
   writeFileSync(log, '')
   if (!existsSync(cargo)) {
@@ -48,7 +72,13 @@ export function runCargo(fix, log, cargo = CARGO, around = (run) => run()) {
   }
   const firstFailing = (steps) => {
     for (const s of steps) {
-      const bad = step(s)
+      let bad = step(s)
+      if (bad[0] === 'test' && bad.length > 1) {
+        const still = rerunAlone(fix, bad.slice(1), log, cargo)
+        const flakes = bad.slice(1).filter((t) => !still.includes(t))
+        if (flakes.length) onFlakes(flakes)
+        bad = still.length ? ['test', ...still] : []
+      }
       if (bad.length) return bad
     }
     return []

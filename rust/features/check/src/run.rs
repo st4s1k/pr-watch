@@ -15,7 +15,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures;
 use serde_json::{json, Value};
 
-use crate::{repo, settled};
+use crate::{oldrows, repo, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -107,6 +107,7 @@ pub fn once(
         auto_push: settings::auto_push(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
+    oldrows::fold_all(&mut ctx, &repos)?;
     let gh = if repos.is_empty() {
         None
     } else {

@@ -5,6 +5,7 @@ pub mod claude;
 pub mod clock;
 pub mod daily;
 pub mod door;
+pub mod fold;
 pub mod footer;
 pub mod gh;
 pub mod git;

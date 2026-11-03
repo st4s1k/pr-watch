@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One row per PR in Rust
+
+- **Fixed** Your own PR no longer gets two private reviews. A row kept under a repo's old long name (`acme/orders#171`)
+  now ends at the next check. It folds into the row under the short name (`orders#171`).
+- **Fixed** The old row's queued pass is dropped. Its switches and items move to the short-name row when that row has
+  none. A short name changed later in Settings is handled the same way.
+- **Fixed** The page files a running review that has no card under the queue the app names. Your own PR never shows
+  under PR reviews.
+
 ## v1.286.0 · 2026-11-03
 
 ### Sessions and the self-check in Rust, part 1: the session's own line and two health rules

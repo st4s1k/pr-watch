@@ -268,14 +268,14 @@ rebase | Rebase now button, asks first (branch, head, main, how far behind, appr
 rebase | Rebase now: refusal reasons (not yours, fixes staged first, not behind) | in Rust: now.rs `refusal` | now.rs
 rebase | "Rebase all behind" button (one press for every behind PR) | unsure: now.rs takes a list of PRs (max 20) but no "all behind" selection in the crate; the page JS may build the list | now.rs MOST
 rebase | PRs of yours built on a rebased one move after it (git rebase --onto) | in Rust: rebase.rs (`since`, FROM note), attempt.rs; waits while base is behind/conflict/pushing | test a_stacked_pr_is_rebased_after_its_base
-rebase | Base PR merged: set the PR's base to main first, then move it onto main | missing | no retarget/set-base code in rebase crate
+rebase | Base PR merged: set the PR's base to main first, then move it onto main | in Rust: rebase/src/retarget.rs, github.rs | test act_base_change.rs
 rebase | Rebase waits for staged fixes and a push of fix session first | in Rust: now.rs refusal + rebase.rs HOLDING | test a_rebase_waits_for_staged_fixes_and_follows_their_push
 rebase | PR whose fix session holds an unpushed move is left alone | in Rust: via state table (rebase only in Behind main, after owner before is done) | lib.rs doc
 rebase | Conflicting rebase: git rerere replays known resolution, else stops for the conflict session | in Rust: rebase/src/conflict.rs, attempt.rs | test a_conflict_starts_the_conflict_session...
 rebase | Solve conflicts switch + Solve button on the card (press) | in Rust: conflict.rs `press`, act.rs SOLVE_SWITCH | conflict.rs
 rebase | Conflict session finishes: staged files -> rebase continued and pushed with lease; or "your call" | in Rust: conflict.rs `solved`, `call` (prw conflicts-solved / conflicts-call) | conflict.rs
 rebase | Trial merge of each open PR into main each check (behind / conflict facts from git, no Claude) | in Rust: features/rebase/src/trial.rs | trial.rs
-rebase | One short comment on the PR after a rebase push (what changed, plain words) | missing | no post to GitHub anywhere in rebase crate
+rebase | One short comment on the PR after a rebase push (what changed, plain words) | partial: heads and the merged PR, not yet whether the patches changed (part 3) | rebase/src/note.rs, github.rs
 rebase | A rebase that changed no patch keeps the private review (range-diff) | missing | only guard/gitcall.rs mentions range-diff; no same-patches check in rebase
 rebase | Your own checkout's branch follows the rebased head when it sits clean at the old one | missing | no local-folder handling in rebase crate
 rebase | Never push where gh is logged in as someone else | different: run 2026-11-03, `gh api user` answering another login, the rebase was still force-pushed and a merge still sent; Rust checks the login at Save and in health only | act_rebase_guards.rs, act_merge_guards.rs (ignored), items rust-parity-rebase-guards, rust-parity-merge-guards

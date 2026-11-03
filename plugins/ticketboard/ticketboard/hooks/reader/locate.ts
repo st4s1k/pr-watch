@@ -21,9 +21,9 @@ const isService = async (facts: Facts, ticketsRoot: string, name: string) => (aw
 // story folder's first folder names (tickets/<service>/…); else why there is none
 async function storyRepo(facts: Facts, root: string, tickets: Tickets, key: string): Promise<{ repo: string } | { why: string }> {
   const here = basename(root)
-  if (!key) return { why: here + ' has no tickets folder. Type /ticketboard with a ticket key, such as ABC-123.' }
+  if (!key) return { why: here + ' has no tickets folder in ' + tickets.root + '. Type /ticketboard with a ticket key, such as ABC-123.' }
   const folder = storyFolder(tickets, key)
-  if (!folder) return { why: key + ' has no story folder. Save the export with the jira-ticket skill.' }
+  if (!folder) return { why: key + ' has no story folder in ' + tickets.root + '. Save the export with the jira-ticket skill.' }
   const service = folder.slice(tickets.root.length + 1).split('/')[0]!
   const repo = await siblingRepo(facts, root, service)
   const top = repo && (await facts.root(repo))
@@ -56,7 +56,7 @@ export async function locate(facts: Facts, cwd: string, key: string, ticketsRoot
     }
   }
   if (!folder) {
-    return { ok: false, service, root, head, tickets, why: keys.length ? keys.slice(0, 3).join(', ') + (keys.length > 1 ? ' have' : ' has') + ' no story folder. Save the export with the jira-ticket skill.'
+    return { ok: false, service, root, head, tickets, why: keys.length ? keys.slice(0, 3).join(', ') + (keys.length > 1 ? ' have' : ' has') + ' no story folder in ' + tickets.root + '. Save the export with the jira-ticket skill.'
       : 'This branch has no ticket key. Check out a ticket\'s branch, or type /ticketboard with a key.' }
   }
   const workPath = join(folder, 'WORK.md')

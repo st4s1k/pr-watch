@@ -6300,10 +6300,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   waits only on agents or the maintainer. Why: the maintainer, "don't forget to settle periodically if chat size
   grows", then "or make it a separate command / hook, that settle uses, cause settle has a certain responsibility
   attached to it" (tools item handover-command).
-- **The devboard is an app a developer installs by choice (2026-11-01).** No DMG and not in dev/setup.sh: one dev
-  command builds it into ~/Applications from the clone (it reads the clone's state, so a developer has the clone), and
-  it restarts itself on new devboard code; /devboard goes. Why: the maintainer, "Can devboard be an actual installer
-  app", quiz "App, no DMG, but only by choice. I just wanted to exclude it from setup" (tools item devboard-app).
+- **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-03).** Not in dev/setup.sh
+  and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
+  Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard
+  is a skill, only a chat shortcut: it installs the app when missing or broken, then opens it. The app reads the
+  clone's state and restarts itself on new devboard code. Why: the maintainer, "Can devboard be an actual installer
+  app", quiz "App, no DMG, but only by choice. I just wanted to exclude it from setup" (tools item devboard-app); then
+  2026-11-03, "/devboard should install the dmg in applications or run the app if already installed", "the command is
+  just a shortcut, a helper", quiz "Yes, local DMG", "/Applications", "Yes, skill" (tools item devboard-install).
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:

@@ -7,25 +7,60 @@ use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::settings::Repo;
 use prw_pr::engine::Ctx;
+use prw_pr::named;
+use prw_pr::picture::Thread;
+
+use crate::reread;
 
 const LIMIT: Duration = Duration::from_secs(60);
+const ISSUE: &str = "repos/{repo}/issues/{number}/comments";
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
 
-/// Post one reply in its thread and keep that it is posted. Err: why GitHub did not take it; the reply stays.
-pub fn one(ctx: &mut Ctx, repo: &Repo, reply: &Reply) -> Result<(), String> {
+/// The args of the post: in the PR's conversation a comment naming the one it answers; else a reply in the thread.
+fn post_args(repo: &Repo, number: &str, reply: &Reply, thread: Option<&Thread>) -> Vec<String> {
+    let body = footer::add(&reply.body, footer::SHORT);
+    let args = |words: &[&str]| words.iter().map(ToString::to_string).collect::<Vec<_>>();
+    match thread.filter(|thread| !thread.kind.is_empty()) {
+        Some(say) => {
+            let body = named::reply_to(say, &body);
+            let path = ISSUE
+                .replace("{repo}", &repo.repo)
+                .replace("{number}", number);
+            args(&["api", "-X", "POST", &path, "-f", &format!("body={body}")])
+        }
+        None => args(&[
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={REPLY}"),
+            "-f",
+            &format!("thread={}", reply.thread),
+            "-f",
+            &format!("body={body}"),
+        ]),
+    }
+}
+
+/// Post one reply and keep that it is posted: first the thread is read again, and nothing goes when a reply of yours
+/// is there or a newer comment is. Err: why GitHub did not take it; the reply stays.
+pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<(), String> {
     let gh = Gh::find()?;
-    let args = [
-        "api".to_string(),
-        "graphql".to_string(),
-        "-f".to_string(),
-        format!("query={REPLY}"),
-        "-f".to_string(),
-        format!("thread={}", reply.thread),
-        "-f".to_string(),
-        format!("body={}", footer::add(&reply.body, footer::SHORT)),
-    ];
-    gh.call(&repo.host, &args, LIMIT)
-        .map_err(|why| format!("{why:?}"))?;
+    let thread = ctx
+        .picture(key)
+        .map_err(|why| why.line)?
+        .threads
+        .into_iter()
+        .find(|open| open.id == reply.thread);
+    if let Some(why) = reread::refusal(&gh, repo, key, reply, thread.as_ref())? {
+        return Err(why);
+    }
+    let number = key.rsplit_once('#').map_or("0", |(_, number)| number);
+    gh.call(
+        &repo.host,
+        &post_args(repo, number, reply, thread.as_ref()),
+        LIMIT,
+    )
+    .map_err(|why| format!("{why:?}"))?;
     keep::posted_reply(ctx.conn, reply.id).map_err(|why| why.line)
 }
 
@@ -36,7 +71,7 @@ pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
     };
     let mut posted = 0;
     for reply in replies {
-        match one(ctx, repo, &reply) {
+        match one(ctx, repo, key, &reply) {
             Ok(()) => {
                 posted += 1;
                 log::action(&format!("{key}: replied in {}", reply.thread));

@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Teammates' comments in Rust: the conversation, named replies, a re-read before posting
+
+- **Added** Your PR's cards now show a teammate's comment in the PR conversation and a review's own text, as they
+  do a line comment. A bot, PR Watch's own posts and short notes such as "LGTM" are left out.
+- **Added** Your reply in the conversation answers only the comment it names, by its link, its quote or its `@login`.
+  The reply starts with a link and a quote of that comment.
+- **Added** The thread is read again right before a reply is posted. Nothing goes when a reply of yours is there, the
+  thread is resolved, or a teammate commented after the session wrote the reply.
+- **Changed** An approving review's note that your session settled with `not changed` no longer counts as an open
+  comment. A comment you already answered is not counted either.
+
 ### Reviews in Rust: a private review goes out of date when its ticket is edited, part 1
 
 - **Added** Your own PR's private review now goes out of date when its Jira ticket or story is edited or gets a

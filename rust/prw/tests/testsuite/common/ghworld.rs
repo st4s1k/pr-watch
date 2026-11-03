@@ -45,6 +45,7 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         .collect();
     let mut answers = more;
     answers.extend([
+        thread_quiet(),
         answer(
             &["api", "graphql"],
             &["addPullRequestReviewThreadReply"],
@@ -80,4 +81,15 @@ pub fn mine(number: u32, (head, branch, base): (&str, &str, &str), merge: &str) 
     let extra = json!({"headRefOid": head, "headRefName": branch, "baseRefName": base,
         "mergeable": mergeable, "mergeStateStatus": status});
     (number, node(number, "me", title, extra))
+}
+
+/// The answer to the read of a thread just before a reply is posted in it: nothing new there.
+pub fn thread_quiet() -> Value {
+    answer(
+        &["api", "graphql"],
+        &["node(id: $thread)"],
+        json!({"data": {"node": {"isResolved": false, "comments": {"nodes": [
+            {"createdAt": "2020-01-01T00:00:00Z", "author": {"login": "ann"}}]}}}})
+        .to_string(),
+    )
 }

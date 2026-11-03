@@ -4,6 +4,7 @@ mod query;
 mod read;
 mod repo;
 mod run;
+mod settled;
 mod ticket;
 
 pub use run::{once, Report};

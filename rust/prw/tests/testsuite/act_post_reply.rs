@@ -3,7 +3,7 @@
 //! a verdict, also on a PR whose rule says Comments only.
 use crate::common;
 
-use common::ghworld::answer;
+use common::ghworld::{answer, thread_quiet};
 use common::gitworld::{picture, remote, send, stage};
 use common::server::Server;
 use common::PRW;
@@ -25,6 +25,7 @@ fn posts(s: &Sandbox) -> Vec<String> {
 fn world(s: &Sandbox) {
     s.world(
         &json!({"answers": [
+            thread_quiet(),
             answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
         ]})
         .to_string(),

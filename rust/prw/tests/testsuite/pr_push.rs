@@ -4,7 +4,7 @@
 //! worktree is gone at the next check.
 use crate::common;
 
-use common::ghworld::{answer, node, world_for};
+use common::ghworld::{answer, node, thread_quiet, world_for};
 use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, TITLE};
 use common::PRW;
 use serde_json::{json, Value};
@@ -21,6 +21,7 @@ fn github(s: &Sandbox, remote: &Remote, extra: Value) {
     let pr = node(167, "me", TITLE, fields);
     s.world(
         &json!({"answers": [
+            thread_quiet(),
             answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, pr)]).to_string()),

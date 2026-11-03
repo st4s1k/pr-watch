@@ -9,6 +9,7 @@ pub mod lease;
 pub mod post;
 mod push;
 pub mod reply;
+mod reread;
 
 use prw_core::wire::{refused, Failure};
 

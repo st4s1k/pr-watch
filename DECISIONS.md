@@ -6578,3 +6578,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   hold": a review does not approve a PR GitHub calls conflicting, as the old app held it, bin/watch-prs.py:774-786
   and :890 (rust-parity-review-holds-conflicting). Ask (a), start-pass and self-start print the mergeable state:
   "not in the old app, so it goes to dev/queue/later/ as comfort work" (rust-start-pass-prints-mergeable-state).
+- **The devboard's usage figures and its own commands move to Rust now (2026-11-04).** The devboard runs `usage` and
+  its eight own commands in Rust, as `devboard run <command>` inside its own program. The eight are gate-set,
+  session-window, lane-mark, endsession, set-setting, api-credit, antigravity and the restart. `run-queue.sh` forwards them, so hooks and
+  runners change nothing. The twelve control, queue and error buttons move later with the runners (devtools-rust).
+  This takes a slice out of "tools after python-goes" (`:6433`), because it is port work, not comfort work. Tools item
+  devboard-commands-rust, after devboard-install. The JavaScript plugin named as the one exception in `:4613` is
+  gone. Why: the usage call starts two node programs a minute, the only repeating node start (devboard-typescript-left).
+  The maintainer, 2026-11-04 00:32: "I don't like board window name", then "but yes".

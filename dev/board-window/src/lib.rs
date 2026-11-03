@@ -16,7 +16,6 @@ mod clock;
 mod columns;
 mod controls;
 mod curve;
-mod divider;
 mod daychart;
 mod dayscale;
 mod days;

@@ -49,6 +49,10 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let key = format!("{} QUEUE", l.title);
     let next = by_needs(l.queue.rows.iter().filter(|x| !x.building).collect());
     let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
+    let vips = next.iter().filter(|x| x.vip).count();
+    if vips > 0 {
+        facts.push(fact(vips, "VIP", Tone::Vip));
+    }
     if !l.queue.bad.is_empty() {
         facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
     }

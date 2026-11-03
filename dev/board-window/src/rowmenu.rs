@@ -5,9 +5,9 @@ use crate::controls::row_action;
 use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, Table};
-use crate::theme::AMBER;
+use crate::theme::{AMBER, VIOLET};
 use crate::Board;
-use eframe::egui::{self, Response, Ui};
+use eframe::egui::{self, vec2, Rect, Response, Ui};
 
 pub const TIP: &str = "Right-click: Park, VIP, Pause here";
 pub const STOPS: &str = "Builds stop before this item";
@@ -75,13 +75,20 @@ pub fn menu(res: Response, b: &mut Board, t: &Table, r: &Row) {
     });
 }
 
-/// The paused row's amber tint over its cell, wider by half the gap to its neighbours so the cells meet in one strip
-pub fn tint(ui: &Ui, r: &Row) {
-    if r.pause == PauseMark::None {
-        return;
-    }
+/// A row's tints over its cell, wider by half the gap to its neighbours so the cells meet in one strip.
+/// The paused row is amber. A VIP row is faint violet, with a 2 pt violet bar at the left of its first cell.
+pub fn tint(ui: &Ui, r: &Row, first: bool) {
     let half = egui::vec2(ui.spacing().item_spacing.x / 2.0, 0.0);
     let mut p = ui.painter().clone();
     p.set_clip_rect(ui.clip_rect().expand2(half)); // a cell's clip would cut the half-gap it paints
-    p.rect_filled(ui.max_rect().expand2(half), 0.0, AMBER.gamma_multiply(0.12));
+    let strip = ui.max_rect().expand2(half);
+    if r.vip {
+        p.rect_filled(strip, 0.0, VIOLET.gamma_multiply(0.10));
+        if first {
+            p.rect_filled(Rect::from_min_size(strip.min, vec2(2.0, strip.height())), 0.0, VIOLET);
+        }
+    }
+    if r.pause != PauseMark::None {
+        p.rect_filled(strip, 0.0, AMBER.gamma_multiply(0.12));
+    }
 }

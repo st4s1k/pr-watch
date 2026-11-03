@@ -1,34 +1,11 @@
 // Whether a PR Watch error came back after its fix shipped (the maintainer, 2026-10-12: "I hope they're new errors, in
 // a sense we are improving, and not fixing the same thing over and over again").
 //
-// The version an error happened on: the record's own, else the one installed then, read from the installed PR Watch's
-// actions.log ("pr-watch auto-updated v1.156.0 -> v1.156.2 (app): ..."). An error on the fix's version or a later one
-// came back; one on an older version, or on a version nothing tells, did not. errorwatch --take gives each record its
-// version and --back checks it, then opens the queued item with the fix that did not hold. Pure: actions.log's text
-// comes in (tools/errorwatch.mjs reads it, in PR Watch's state_dir: world.mjs appStateDir).
+// The version an error happened on is the record's own "version" field (errorwatch --take); one without it reads "not
+// back". An error on the fix's version or a later one came back; one on an older version, or on none, did not.
+// errorwatch --back checks it, then opens the queued item with the fix that did not hold. Pure.
 import { cut, TAG } from './queuefile.ts'
-
-const UPDATED = /^(\S+) pr-watch (?:auto-)?updated (v[\d.]+) -> (v[\d.]+)/
 export const OPENS = 'Came back after '             // the queued item's first words
-
-export type Update = [string, string, string]      // when, from, to
-
-// (when, from, to) for each update of PR Watch in actions.log's <text>, oldest first
-export const updatesOf = (text: string): Update[] => text.split('\n')
-  .map((l) => UPDATED.exec(l)).filter((m) => m !== null).map((m) => [m[1]!, m[2]!, m[3]!])
-
-// The version installed at <at> (UTC, as PR Watch writes its times): the last update's before it, else the one the
-// first update after it replaced; null when nothing tells
-export function installed(at: unknown, found: Update[]): string | null {
-  if (!at || typeof at !== 'string') return null
-  const before = found.filter(([when]) => when <= at).map(([, , now]) => now)
-  const after = found.filter(([when]) => when > at).map(([, old]) => old)
-  return before.at(-1) ?? after[0] ?? null
-}
-
-// The version a record happened on: its own, else the one installed when it began failing
-export const versionOf = (record: Record<string, unknown>, found: Update[]) =>
-  (record.version as string) || installed(record.failingSince || record.firstSeen, found)
 
 const INT = /^\s*[+-]?\d+\s*$/
 

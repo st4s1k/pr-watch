@@ -43,23 +43,23 @@ export function batchOf(found: string): { ids: string[]; said: string } {
 export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watch (the installed app) wrote new ' +
   "error records, and the pr-watch queue runner's errors loop took them for you to triage. You are a short headless " +
   'session started by the runner; nobody is watching. For each record below decide what it is, and record it:\n' +
-  `- A PR Watch defect: an S · bug item. First look whether one is there already: ${t}/queue/bugs/*.item, ` +
-  `${t}/queue/parked/bugs/*.item and ${t}/inbox/bugs/*.item. There already: kind already, with its exact bold title. Else write the item to ` +
+  `- A PR Watch defect: an S · bug item for the Rust lane. First look whether one is there already: ${t}/queue/rust/*.json, ` +
+  `${t}/queue/parked/rust/*.json and ${t}/queue/items/*.md. There already: kind already, with its exact bold title. Else write the item to ` +
   `${t}/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; then what the ` +
   `record says, its detail and link, and where in PR Watch to look).\n` +
   "  Then look whether its fix shipped already (the maintainer, 2026-10-12: \"not fixing the same thing over and " +
   `over again"): an item released before, by its title and cause, in CHANGELOG.md's release notes on origin/main ` +
   `(git -C ${repo} show origin/main:CHANGELOG.md: each "### <title>" under its "## vX.Y.Z") or a shipped item's file in ` +
-  `${t}/queue/done/bugs/ or ${t}/queue/done/app/. Found, with its commit (the one that added its note: git -C ` +
+  `${t}/queue/done/rust/. Found, with its commit (the one that added its note: git -C ` +
   `${repo} log origin/main --format=%H -1 -S ` +
   `"### <its title>" -- CHANGELOG.md): run ` +
   `${t}/run-queue.sh errorwatch --back <id> ${t}/sessions/error-<id>.item <its vX.Y.Z> <its commit> "<its title>". ` +
   'It opens the item with that fix, queues it and records kind back when the record\'s "version" has the fix; when ' +
   'it says "not back" (the record is from before the fix), nothing is queued: record kind already or known, as ' +
-  `before. No such fix: run ${t}/run-queue.sh queue-add --force error-<id> ${t}/sessions/error-<id>.item, and record ` +
+  `before. No such fix: run ${t}/run-queue.sh queue-add --force --lane rust error-<id> ${t}/sessions/error-<id>.item, and record ` +
   "kind bug with the item's exact bold title.\n" +
   "- A runner error (a record with \"lane\": \"tools\": the dev tools' own runner stopped, an inbox file not applied, a Stuck row): " +
-  `look for an item in ${t}/queue/tools/*.item, ${t}/queue/parked/tools/*.item, ${t}/inbox/tools/*.item; there already: kind already, with ` +
+  `look for an item in ${t}/queue/tools/*.json, ${t}/queue/parked/tools/*.json, ${t}/queue/items/*.md; there already: kind already, with ` +
   `its exact bold title. Else write ${t}/sessions/error-<id>.item (its bold title, one sentence saying what is wrong; then *(S · bug)*; ` +
   `then what the record says) and run ${t}/run-queue.sh queue-add --force --lane tools error-<id> ${t}/sessions/error-<id>.item, and ` +
   "record kind bug with the item's exact bold title. No CHANGELOG or --back check: the tools never cut a release.\n" +
@@ -68,7 +68,7 @@ export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watc
   '- Anything else: kind other, with a few words.\n' +
   `Record each with ${t}/run-queue.sh errorwatch --outcome <id> <kind> "<text>" (kind: bug, already, network, known, ` +
   "other; for bug and already the item's exact bold title; one that came back --back records itself).\n" +
-  'Never act on PRs, in channels or in the installed PR Watch (no pr-watch-ctl.sh: the runner acknowledges the ' +
+  'Never act on PRs, in channels or in the installed PR Watch (no prw: the runner acknowledges the ' +
   'records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours ' +
   'runs. End with exactly one last line: READY triage, or FAILED triage · <why>.\n\n' +
   `The records (JSON):\n${found}`

@@ -114,8 +114,15 @@ test('the loop naps 2 min between looks until Stop', async () => {
 test('triagePrompt sends a tools-lane record to queue-add --lane tools', () => {
   const task = triagePrompt('/t', '/r', '[]')
   assert.match(task, /"lane": "tools"/)
-  assert.match(task, /\/t\/queue\/tools\/\*\.item, \/t\/queue\/parked\/tools\/\*\.item, \/t\/inbox\/tools\/\*\.item/)
+  assert.match(task, /\/t\/queue\/tools\/\*\.json, \/t\/queue\/parked\/tools\/\*\.json, \/t\/queue\/items\/\*\.md/)
   assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane tools error-<id> \/t\/sessions\/error-<id>\.item/)
+})
+
+test('triagePrompt sends an app defect to the Rust lane and looks in the .json files', () => {
+  const task = triagePrompt('/t', '/r', '[]')
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane rust error-<id> /)
+  assert.match(task, /\/t\/queue\/rust\/\*\.json, \/t\/queue\/parked\/rust\/\*\.json and \/t\/queue\/items\/\*\.md/)
+  assert.doesNotMatch(task, /\.item, |pr-watch-ctl/)
 })
 
 test('after READY each line of --lines is told once; after FAILED none', async () => {

@@ -252,3 +252,18 @@ test('a waiter names since when the holder has the lock', () => {
   hold(w, '/s/.cargo.lock', '77', { who: 'the tools runner', what: 'cargo tests of def5678', next: 'runs cargo tests of def5678' })
   assert.deepEqual(w.said, ["  waits for the Rust runner's cargo tests of abc1234 (since 13:01), then runs cargo tests of def5678"])
 })
+
+test("a Stop on top of a runner's Pause keeps its wait waiting (the 2026-11-03 restart read it as Resume)", (it) => {
+  const s = tempDir(it, 'stoppause')
+  writeFileSync(join(s, 'PAUSED-bugs'), '')
+  const bugs = passWorld({ ...folders({ LANE: 'bugs', HOME: '/h' }), s }, '.bugs-idle')
+  writeFileSync(join(s, 'STOPPED'), '2026-11-03T04:20:00 after\n')
+  assert.equal(bugs.paused(), true)
+})
+
+test('a wait ends at the next look when its item has ended (over)', () => {
+  const w = world({ paused: true }, { paused: true })
+  let looks = 0
+  assert.equal(ready(w, '', '', true, () => looks++ >= 2), false)
+  assert.deepEqual(w.slept, [30, 30])
+})

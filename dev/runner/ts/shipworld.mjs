@@ -17,6 +17,7 @@ import { macWaits } from './macworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { endLeftovers } from './leftoversworld.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
+import { doneShas } from './item.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { keepWork } from './keepwork.mjs'
@@ -201,6 +202,12 @@ export function shipWorld(f, end = '', queueLane = '') {
       }
       const done = toolLogged(f.log, 'queuedir', 'done', fl, names[0], sha.slice(0, 7))
       return done.ok ? '' : 'the queue folder did not take it (see queue.log)'
+    },
+    itemDone: (title, sha) => {                      // in done/ with this commit: its sha, or its change is on main already
+      const shas = doneShas(queuedir.ROOT, fl, title)
+      if (!shas.length) return false
+      const cherry = out(f.repo, 'cherry', 'origin/main', sha)
+      return shas.some((s) => sha.startsWith(s)) || (cherry !== '' && !cherry.includes('+'))
     },
     parkedSlug: (title) => (queuedir.find(fl, title, 'parked', true) ? slugOf(title) : null),
     itemText: (item) => {                            // null when no queued item has that title (gone or parked)

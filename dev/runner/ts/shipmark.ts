@@ -13,6 +13,7 @@ export type MarkWorld = {
   flight?(): Flight | null
   setFlight?(record: Flight | null): void
   itemText?(title: string): string | null   // the item's file in the queue now; null when it is gone or parked
+  itemDone?(title: string, sha: string): boolean   // the item is in done/ with this commit (its sha, or its change is on main)
   parkedSlug?(title: string): string | null // the slug of the parked item whose whole title is <title>; null: not parked
 }
 
@@ -75,4 +76,13 @@ export function itemChanged(w: MarkWorld, sha: string, title: string, seen: stri
   if (seen === null || w.itemText?.(title) === seen) return false
   w.say(`  ${sha.slice(0, 7)} not pushed: its item changed since the build began`)
   return true
+}
+
+// Its item ended while the ship waited for a fix session (a Pause held one wait 4.5 h on 2026-11-02, after a second ship
+// had put the commit on main): 'shipped' when the item is in done/ with this commit, 'held' when it was queued at the
+// start and is parked or gone now; null: it is still there
+export function itemEnded(w: MarkWorld, sha: string, title: string, seen: string | null): 'shipped' | 'held' | null {
+  if (!title) return null
+  if (w.itemDone?.(title, sha)) return 'shipped'
+  return seen !== null && w.itemText?.(title) == null ? 'held' : null
 }

@@ -62,7 +62,7 @@ export type SessionEnd = { result: string; answer: string; limited: boolean; off
 // high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
 // it takes over from (their answer files' names, kept in its .how for what the item cost), the runner's STOP file
 // (ends): its coming ends the wait while paused, the session not started again
-export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[]; ends?: string }
+export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[]; ends?: string; over?: () => boolean }
 
 // The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
 export const RETRY: Settings = { model: 'opus', effort: 'high', flows: '' }
@@ -242,8 +242,9 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     sidAgy = false                                  // both go on as Claude
   }
   for (;;) {
-    if (!ready(w, opts.ends ?? '', w.held, true)) {  // a STOP while paused: what the item left stays
-      w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
+    if (!ready(w, opts.ends ?? '', w.held, true, opts.over)) {  // a STOP while paused: what the item left stays
+      w.say(opts.over?.() ? `  ${label} session: not started, its item ended while it waited`
+        : `  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
     onAgy = agyOk && w.source(pool) === 'antigravity'

@@ -49,7 +49,7 @@ export function shipKit() {
     sleep: (s) => w.slept.push(s),
     session: async (task, label, opts = {}) => {
       step(`session ${label}`)
-      w.opts.push(opts)
+      w.opts.push(Object.fromEntries(Object.entries(opts).filter(([k]) => k !== 'over')))   // (over is a function)
       w.tasks.push(task)
       return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET,
         model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model

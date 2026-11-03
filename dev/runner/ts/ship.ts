@@ -21,7 +21,7 @@ import { CUT_WAIT } from './toolsland.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
 import { shipEach, type EachWorld } from './shipeach.ts'
-import { itemChanged, itemSeen, markShipped, noteShip, notePushed, settleLeft, titleFor, type MarkWorld } from './shipmark.ts'
+import { itemChanged, itemEnded, itemSeen, markShipped, noteShip, notePushed, settleLeft, titleFor, type MarkWorld } from './shipmark.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
@@ -91,6 +91,10 @@ export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.sa
 export async function ship(w: ShipWorld, sha: string, given = ''): Promise<Shipped> {
   settleLeft(w)                                     // an item an earlier ship put on main but did not mark
   const title = titleFor(w, sha, given)             // a restart has none: the recorded one
+  if (title && w.itemDone?.(title, sha)) {          // shipped by another ship meanwhile: no check, no push
+    w.say(`  ${short(sha)} not checked: its item is done with this commit`)
+    return 'shipped'
+  }
   noteShip(w, sha, title)
   const seen = itemSeen(w, title)
   const how = seen === null && parkedDuringBuild(w, sha, title) ? 'parked' : await shipChecked(w, sha, title, seen)
@@ -144,7 +148,7 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
     }
     const mend = (retry: boolean) => {
       w.fixTree(sha)
-      return w.session(fixPrompt(wrong, shown(w.fix), shown(w.dev)), 'fix', { retry })
+      return w.session(fixPrompt(wrong, shown(w.fix), shown(w.dev)), 'fix', { retry, over: () => itemEnded(w, sha, title, seen) !== null })
     }
     let end = await mend(tried === false)           // false: the first fix did not make it pass
     let last = tried === false || /opus/i.test(end.model)
@@ -152,6 +156,11 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
       w.say('  the fix session did not finish: one more, on Opus, high')
       end = await mend(true)
       last = true
+    }
+    const ended = end.stopped ? itemEnded(w, sha, title, seen) : null   // its wait for the session ended with the item
+    if (ended) {
+      w.say(`  ${short(sha)} ${ended === 'shipped' ? 'already shipped' : 'not shipped: its item was parked or dropped'} while it waited for a fix session`)
+      return ended
     }
     fixed.set(wrong.check, last)
     if (end.result.startsWith('READY')) {

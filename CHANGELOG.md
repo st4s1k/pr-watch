@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rebase in Rust: a base that survives the merge is retargeted too
+- **Changed** Nothing changes for you yet, the Rust app is not released. A stacked PR of yours gets main as its base
+  once the PR under it merged into main. This now holds when that branch is still on origin. An open base, or one by
+  someone else, is never changed.
+
 ## v1.290.1 · 2026-11-04
 
 ### Fixed a review pass that could not read its PR through prw

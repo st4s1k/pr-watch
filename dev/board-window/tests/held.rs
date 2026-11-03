@@ -1,0 +1,67 @@
+// The dev guard's hold (src/held.rs): a quiz or a session message is held once, with the DECISIONS lines and the
+// session guard's refusals. Made-up world: a temp DECISIONS.md, held folder and sessions list.
+use board_window::held::{hold, World};
+use serde_json::{json, Value};
+
+fn world(name: &str) -> World {
+    let dir = std::env::temp_dir().join(format!("dev-guard-held-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("DECISIONS.md"),
+        "# Decisions\n- **A ticket's PR opens ready.** Not a draft.\n  Then (2026-10-01): a plain line about colours.\n- **prw repo asks for a yes first.**\n- **Colours.** Grey.\n",
+    )
+    .unwrap();
+    // a fake guard: refuses any path with $TMPDIR in it, or a Bash command starting with `prw repo`
+    let guard = "grep -q 'TMPDIR\\|prw repo' && { echo 'outside its folders' >&2; exit 2; }; exit 0 # guard ";
+    let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
+    let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
+    World { decisions: dir.join("DECISIONS.md"), held_dir: dir.join("held"), sessions }
+}
+
+fn quiz(q: &str) -> Value {
+    json!({"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": q, "options": [{"label": "Yes", "description": ""}]}]}})
+}
+
+fn message(m: &str) -> Value {
+    json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:plan-API-4843", "message": m}})
+}
+
+#[test]
+fn a_quiz_with_a_draft_pr_is_held_once_with_the_decisions_line() {
+    let w = world("quiz");
+    let held = hold(&quiz("Open it as a draft PR?"), &w).expect("held");
+    assert!(held.contains("DECISIONS.md:2"), "{held}");
+    assert!(!held.contains("DECISIONS.md:5"), "{held}");
+    assert!(hold(&quiz("Open it as a draft PR?"), &w).is_none(), "the second send passes");
+}
+
+#[test]
+fn a_quiz_with_no_matching_words_passes() {
+    assert!(hold(&quiz("Which colour for the button?"), &world("plain")).is_none());
+}
+
+#[test]
+fn a_message_to_run_prw_repo_is_held_with_the_decisions_line() {
+    let w = world("repo");
+    let held = hold(&message("run `prw repo API-4843 team-repo` now"), &w).expect("held");
+    assert!(held.contains("DECISIONS.md:4"), "{held}");
+    assert!(held.contains("session guard: outside its folders"), "{held}");
+    assert!(hold(&message("run `prw repo API-4843 team-repo` now"), &w).is_none());
+}
+
+#[test]
+fn a_message_naming_a_path_the_session_guard_refuses_is_held_with_its_words() {
+    let w = world("path");
+    let held = hold(&message("work in $TMPDIR/prw-API-4843 please"), &w).expect("held");
+    assert!(held.contains("session guard: outside its folders"), "{held}");
+    assert!(hold(&message("work in $TMPDIR/prw-API-4843 please"), &w).is_none());
+}
+
+#[test]
+fn a_message_to_no_session_or_a_clean_one_passes() {
+    let w = world("clean");
+    assert!(hold(&message("thanks, carry on"), &w).is_none());
+    let other = json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:someone-else", "message": "a draft `prw repo`"}});
+    assert!(hold(&other, &w).is_none());
+}

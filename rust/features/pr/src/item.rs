@@ -81,6 +81,8 @@ fn moves() -> Vec<Move<Item>> {
         (Item::Debating, "ask", Item::Asked, SESSION),
         (Item::Agreed, "fixed", Item::FixedLocally, SESSION),
         (Item::Agreed, "mark_done", Item::Done, YOU),
+        // A finding about the description is closed by the edit of the description: it is not in the commit.
+        (Item::Agreed, "edited", Item::Done, SESSION),
         (Item::FixedLocally, "stage", Item::Staged, SESSION),
         (Item::Staged, "push", Item::Pushed, APP),
         (Item::Staged, "unstage", Item::Open, APP),

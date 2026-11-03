@@ -200,6 +200,17 @@ fn what_prw_does_to_a_pr_part_two() {
             "reply", "orders", "167", "f1", "Fixed.", "--folder", "/nowhere",
         ],
     ));
+    let nothing = prw(
+        &w,
+        T20,
+        &[
+            "reply", "orders", "167", "f1", "Fixed.", "--folder", &folder,
+        ],
+    );
+    refused(&nothing);
+    assert!(nothing.err.contains("nothing is staged"), "{}", nothing.err);
+    assert_eq!(state_of(&w, "f1"), "debating", "the mark was refused");
+    stage("fix.txt");
     one_line(&prw(
         &w,
         T20,

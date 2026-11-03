@@ -214,6 +214,7 @@ const FIX: Spec = Spec {
     ],
     git_writes: &["add", "rm", "mv"],
     gh: &[
+        "pr edit",
         "pr view",
         "pr diff",
         "pr checks",

@@ -106,8 +106,11 @@ pub fn claim(
     let tx = store::write(conn).map_err(broken)?;
     let held = tx
         .query_row(
-            &format!("SELECT id FROM sessions WHERE state != 'ended' AND {HOLDS}"),
-            params![wanted.pr, wanted.key],
+            &format!(
+                "SELECT id FROM sessions WHERE state != 'ended' AND {HOLDS}
+                 AND (kind != 'review' OR ?3 = 'review')"
+            ),
+            params![wanted.pr, wanted.key, wanted.kind],
             |row| row.get::<_, String>(0),
         )
         .optional()
@@ -207,6 +210,19 @@ pub fn live(conn: &Connection) -> Result<Vec<Record>, String> {
 pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
     conn.query_row(
         &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1"),
+        [pr],
+        read,
+    )
+    .optional()
+    .map_err(broken)
+}
+
+/// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
+pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'review'"
+        ),
         [pr],
         read,
     )

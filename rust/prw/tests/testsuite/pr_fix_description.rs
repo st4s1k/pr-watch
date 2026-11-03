@@ -1,0 +1,202 @@
+//! Findings about a PR's description, end to end: the finished review session is told nothing and does not hold the
+//! fix session back; the fix session is told the text of each finding, may edit the description with `gh pr edit`
+//! (never `--base`), and closes the findings by that edit. `prw` runs as a program with the fake gh and fake claude.
+use crate::common;
+
+use common::ghworld::{answer, node, world_for};
+use common::gitworld::{kept, remote, BRANCH, TITLE};
+use common::server::Server;
+use common::{tag_env, World};
+use serde_json::{json, Value};
+use testkit::Run;
+
+const T0: &str = "2026-11-02T10:00:00Z";
+const T2: &str = "2026-11-02T10:02:00Z";
+const T11: &str = "2026-11-02T10:11:00Z";
+const T12: &str = "2026-11-02T10:12:00Z";
+const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
+const REVIEW: &str = "review-ORD-5-orders-167";
+const FIX: &str = "fix-ORD-5-orders-167";
+const F1: &str = "orders-167-f1";
+const F2: &str = "orders-167-f2";
+
+fn github(w: &World, head: &str) {
+    let fields = json!({"headRefOid": head, "headRefName": BRANCH});
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+/// `prw <words>` at `now`, the session files of `tag` on.
+fn prw(w: &World, tag: &str, now: &str, words: &[&str]) -> Run {
+    *w.now.borrow_mut() = now.into();
+    let (args, log) = (w.log(&format!("{tag}-args")), w.log(tag));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.push(("PRW_ZONE_OFFSET_MINUTES", "0"));
+    w.run(&env, "", words)
+}
+
+fn ok(run: &Run) {
+    assert_eq!(run.code, 0, "{}", run.err);
+}
+
+fn refused(run: &Run) -> String {
+    assert_eq!(
+        (run.code, run.err.lines().count()),
+        (1, 1),
+        "{} {}",
+        run.out,
+        run.err
+    );
+    run.err.trim().to_string()
+}
+
+fn state_of(w: &World, item: &str) -> String {
+    let list = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
+    list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["item"] == item)
+        .map_or_else(String::new, |i| i["state"].as_str().unwrap().into())
+}
+
+fn log_of(w: &World, tag: &str) -> String {
+    std::fs::read_to_string(w.log(tag)).unwrap_or_default()
+}
+
+fn hook(w: &World, folder: &str, command: &str) -> Run {
+    let limits = json!({"kind": "fix", "folders": [folder], "jira_keys": []}).to_string();
+    let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+    w.s.prw_with(&[], &call.to_string(), &["guard", &limits])
+}
+
+#[test]
+fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    ok(&prw(&w, "rev", T0, &["check", "--once"]));
+
+    // a private review ends with two findings about the description; its session stays open and idle
+    *w.now.borrow_mut() = T2.into();
+    let server = Server::start(&w.s, &[("PRW_NOW", T2), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+    let press = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
+    );
+    assert_eq!(press.json()["ok"], true, "{}", press.body);
+    server.stop();
+    let session = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words);
+    let start = session(&["review", "self-start", "orders", "167"]);
+    ok(&start);
+    let file = start
+        .out
+        .lines()
+        .find_map(|l| l.strip_prefix("findings file: "))
+        .expect("a findings file");
+    let found = json!([
+        {"where": "description", "title": "Say what changes", "problem": "The description names no change.",
+         "fix": "Add one line of what changes for the user.", "severity": "minor"},
+        {"where": "title", "title": "Name the ticket", "problem": "The title has no ticket key.",
+         "fix": "Start the title with ORD-5.", "severity": "minor"},
+    ]);
+    std::fs::write(
+        file,
+        json!({"head": remote.head, "summary": "two", "findings": found, "fixed": []}).to_string(),
+    )
+    .unwrap();
+    ok(&session(&[
+        "review", "self-end", "orders", "167", "--file", file,
+    ]));
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+
+    // 9 minutes in Fixing: nothing starts; the review session is told nothing, ever
+    ok(&prw(&w, "rev", T11, &["check", "--once"]));
+    assert!(w.session(FIX).is_none(), "9 minutes is not 10");
+
+    // 10 minutes: the fix session starts although the review session lives
+    ok(&prw(&w, "fix", T12, &["check", "--once"]));
+    assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+    assert!(
+        w.session(REVIEW).is_some(),
+        "the finished review session lives"
+    );
+    assert!(
+        !log_of(&w, "rev").contains("has work for you"),
+        "{}",
+        log_of(&w, "rev")
+    );
+    let prompt = w.launched("fix")["args"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .to_string();
+    for told in [
+        "The description names no change.",
+        "Add one line of what changes",
+        "The title has no ticket key.",
+    ] {
+        assert!(prompt.contains(told), "{told}: {prompt}");
+    }
+    let open = prw(&w, "fix", T12, &["open", "orders", "167"]);
+    ok(&open);
+    for told in [
+        F1,
+        F2,
+        "Say what changes",
+        "The description names no change.",
+        "Start the title with ORD-5.",
+    ] {
+        assert!(open.out.contains(told), "{told}: {}", open.out);
+    }
+
+    // nothing edited yet: the mark is refused; the body edit is allowed, `--base` is not
+    let say = |id: &str| {
+        prw(
+            &w,
+            "fix",
+            T12,
+            &["reply", "orders", "167", id, "Edited.", "--description"],
+        )
+    };
+    assert!(refused(&say(F1)).contains("gh pr edit"));
+    let folder =
+        w.s.state()
+            .join("checkouts")
+            .join("orders-167")
+            .display()
+            .to_string();
+    assert_eq!(
+        hook(&w, &folder, "gh pr edit 167 --body-file body.md").code,
+        0
+    );
+    assert_eq!(hook(&w, &folder, "gh pr edit 167 --title ORD-5:x").code, 0);
+    for banned in [
+        "gh pr edit 167 --base main",
+        "gh pr edit 167 -B main",
+        "gh pr merge 167",
+        "gh pr review 167",
+    ] {
+        assert_eq!(hook(&w, &folder, banned).code, 2, "{banned}");
+    }
+
+    // the edit closes both findings, with no push
+    ok(&say(&format!("{F1},{F2}")));
+    assert_eq!(state_of(&w, F1), "done");
+    assert_eq!(state_of(&w, F2), "done");
+    let pushes =
+        w.s.gh_calls()
+            .iter()
+            .filter(|c| c.join(" ").contains("push"))
+            .count();
+    assert_eq!(pushes, 0);
+    let _: Value = json!(null);
+}

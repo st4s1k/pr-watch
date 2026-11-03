@@ -8,7 +8,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::items::{self, ItemRow, FIXED_AT};
 use prw_push::key_of;
 
-use crate::{fix_job, place};
+use crate::{finding, fix_job, place, staged};
 
 /// The states of an item the session can still answer.
 const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
@@ -45,6 +45,10 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     for row in items::list(ctx, key)? {
         if ANSWERABLE.contains(&row.state.as_str()) || row.state == "your_call" {
             lines.push_str(&format!("{} {} {}\n", row.item, row.kind, row.word));
+            if let Some(text) = finding::text(ctx, key, &row.item).filter(|_| row.kind == "finding")
+            {
+                lines.push_str(&format!("  {text}\n"));
+            }
         }
     }
     for thread in &picture.threads {
@@ -147,18 +151,38 @@ pub fn fixed(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failur
     Ok(())
 }
 
+/// A finding about the description, closed by the edit of the description: no push, the description is not in the commit.
+fn edited(ctx: &mut Ctx, key: &str, id: &str, job: &str) -> Result<(), Failure> {
+    let row = item(ctx, key, id)?.ok_or_else(|| refused(format!("{key} has no item {id}")))?;
+    if !ANSWERABLE.contains(&row.state.as_str()) {
+        return Err(refused(format!("{id} is {}: nothing to fix", row.word)));
+    }
+    if CLOSABLE.contains(&row.state.as_str()) {
+        items::mov(ctx, key, id, "agree", &by(job), job, None)?;
+    }
+    items::mov(ctx, key, id, "edited", &by(job), job, None)?;
+    Ok(())
+}
+
 /// Where a fix is, as the session says it: the worktree it made it in, or a diff file of it.
 #[derive(Clone, Copy)]
 pub enum Fix<'a> {
     Folder(&'a str),
     Diff(&'a str),
+    /// A finding about the description or the title, made true by `gh pr edit` (the mark of the edit is checked first).
+    Description,
 }
 
 impl Fix<'_> {
     /// The place the review reads the fix from; refused when there is nothing there.
     fn place(self) -> Result<String, Failure> {
         match self {
-            Fix::Folder(folder) => place(Some(folder)),
+            Fix::Folder(folder) => {
+                let at = place(Some(folder))?;
+                staged(&at)?;
+                Ok(at)
+            }
+            Fix::Description => Ok(String::new()),
             Fix::Diff(file) if Path::new(file).is_file() => Ok(file.into()),
             Fix::Diff(file) => Err(refused(format!(
                 "say where the fix is: {file} is no diff file (--diff <file>)"
@@ -181,7 +205,15 @@ pub fn reply(
         return prw_push::reply::write(ctx, repo, number, id, text);
     };
     let job = fix_job(ctx, &key)?;
-    let said = if let Some(fix) = fix {
+    let said = if let Some(Fix::Description) = fix {
+        if !finding::about_description(ctx, &key, id) {
+            return Err(refused(format!(
+                "{id} is about the code: stage the fix and say --folder"
+            )));
+        }
+        edited(ctx, &key, id, &job)?;
+        "fixed by the edit of the description"
+    } else if let Some(fix) = fix {
         let at = fix.place()?;
         fixed(ctx, &key, id, &job)?;
         keep::note_put(ctx.conn, FIXED_AT, &format!("{key}/{id}"), &at)?;

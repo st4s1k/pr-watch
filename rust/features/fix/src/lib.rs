@@ -5,6 +5,7 @@ pub mod act;
 pub mod autofix;
 pub mod claim;
 pub mod comments;
+mod finding;
 pub mod hand;
 pub mod items;
 mod message;
@@ -15,7 +16,8 @@ pub mod thread;
 
 use std::path::Path;
 
-use prw_core::wire::{refused, Failure};
+use prw_core::git::Git;
+use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 
 /// The job the fix session runs on `key` (its id), or why none runs.
@@ -45,4 +47,18 @@ pub fn place(folder: Option<&str>) -> Result<String, Failure> {
             there.display()
         )))
     }
+}
+
+/// A fix of code is staged in `folder` (a worktree): the mark "fixed locally" waits for it.
+pub fn staged(folder: &str) -> Result<(), Failure> {
+    let git = Git::find().map_err(usage)?;
+    if git
+        .run(Path::new(folder), &["diff", "--cached", "--quiet"])
+        .is_ok()
+    {
+        return Err(refused(format!(
+            "nothing is staged in {folder}: `git add` the fix first (a finding about the description: edit it with `gh pr edit`, then say --description)"
+        )));
+    }
+    Ok(())
 }

@@ -6,6 +6,8 @@ use prw_pr::engine::Ctx;
 use prw_pr::items;
 use prw_pr::picture::{Picture, Thread};
 
+use crate::finding;
+
 /// The states of an item that still wait for the fix session.
 pub(crate) const OPEN: [&str; 4] = ["open", "asked", "debating", "agreed"];
 
@@ -61,6 +63,14 @@ fn comment(thread: &Thread) -> String {
     )
 }
 
+/// What a finding says, or what a change asks.
+fn what(ctx: &Ctx, key: &str, id: &str, kind: &str) -> Option<String> {
+    if kind == "finding" {
+        return finding::text(ctx, key, id);
+    }
+    keep::note_get(ctx.conn, "change", &format!("{key}/{id}")).ok()?
+}
+
 /// What the fix session is told: the work, and the folder it is done in.
 pub fn work(ctx: &Ctx, key: &str, picture: &Picture, open: &Open, folder: Option<&str>) -> String {
     let mut text = format!("PR Watch: {key} ({}) has work for you.", picture.title);
@@ -76,12 +86,10 @@ pub fn work(ctx: &Ctx, key: &str, picture: &Picture, open: &Open, folder: Option
             .items
             .iter()
             .filter(|(_, item_kind)| item_kind == kind)
-            .map(
-                |(id, _)| match keep::note_get(ctx.conn, "change", &format!("{key}/{id}")) {
-                    Ok(Some(what)) => format!("{id} ({what})"),
-                    _ => id.clone(),
-                },
-            )
+            .map(|(id, _)| match what(ctx, key, id, kind) {
+                Some(what) => format!("{id} ({what})"),
+                None => id.clone(),
+            })
             .collect();
         if !of_kind.is_empty() {
             text.push_str(&format!(" {label}: {}.", of_kind.join(", ")));

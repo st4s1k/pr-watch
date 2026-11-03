@@ -36,6 +36,7 @@ mod one_program;
 mod open_shows_draft;
 mod pages;
 mod pr_fix;
+mod pr_fix_description;
 mod pr_merge;
 mod pr_push;
 mod pr_rebase;

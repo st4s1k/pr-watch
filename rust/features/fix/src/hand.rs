@@ -75,7 +75,7 @@ pub fn done(
     if !is_change {
         return Err(refused(format!("{key} has no change {id}")));
     }
-    place(folder)?;
+    crate::staged(&place(folder)?)?;
     fixes::fixed(ctx, &key, id, &job)?;
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
     Ok(format!("{key}: {id} done, fixed locally\n"))

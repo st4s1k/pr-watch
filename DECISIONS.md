@@ -6435,3 +6435,4 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2026-11-02 each Rust ship compiled in 2.5 min, then waited about an hour while macOS checked 82 new test programs,
   and test runs timed out at launch; after the maintainer added Ghostty a new program started in 0.13 s (nextest docs,
   nexte.st/docs/installation/macos/). The maintainer, 2026-11-02: "yes".
+- **A finding about the description is closed by the edit.** (2026-11-03) The fix session edits the PR description or title with `gh pr edit --body-file` / `--title` (never `--base`), then says `prw reply <id> <text> --description`; no push. A review session never hears fix work and never holds the PR from the fix session. `--folder` marks need a staged change.

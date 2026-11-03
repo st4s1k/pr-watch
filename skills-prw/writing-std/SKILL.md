@@ -13,7 +13,7 @@ metadata:
 
 # Writing standard
 
-One place for every writing rule: the rules for every text, then the practices by kind of text, then the learned
+One place for every writing rule. It holds the rules for every text, then the practices by kind of text, then the learned
 rules.
 
 Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
@@ -21,8 +21,8 @@ each sentence it lists, and say what changed.
 
 ## For every text
 
-1. Say the point first: what the reader must know or do. (GOV.UK; references/govuk/clear-structure.md)
-2. One idea per sentence: at most 20 words for an instruction, 25 for anything else. (STE; references/ste100/SOURCE.md)
+1. Say the point first, which is what the reader must know or do. (GOV.UK; references/govuk/clear-structure.md)
+2. One idea per sentence, at most 20 words for an instruction and 25 for anything else. (STE; references/ste100/SOURCE.md)
 3. Use everyday words. If a term is needed, explain it in five words the first time. (GOV.UK;
    references/govuk/clear-language.md)
 4. One word for one thing, every time. A "finding" never becomes an "issue". (STE; references/ste100/SOURCE.md)
@@ -36,7 +36,7 @@ each sentence it lists, and say what changed.
    references/ste100/SOURCE.md, references/google/procedures.md)
 11. Join ideas with words (because, but, so, if), not colons or dashes (unslop 13 and 14, below). (plain language;
    references/us-plain-language/guidelines.md)
-12. Cut whatever doesn't change what the reader does: history, hedging, apologies. (plain language;
+12. Cut whatever doesn't change what the reader does, such as history, hedging and apologies. (plain language;
    references/us-plain-language/guidelines.md)
 13. Write names, keys and values exactly as the reader would search for them, in backticks. (Google;
    references/google/code-in-text.md)
@@ -47,7 +47,7 @@ each sentence it lists, and say what changed.
   references/google/procedures.md, references/microsoft/procedures.md, references/microsoft/describing-ui.md). Each step
   starts with its verb ("Open", "Run", "Select"). One action per step. A warning or a condition comes before the step,
   never after it.
-- **Screen text** (Microsoft and Google style for case, control names and errors, the rest our own rule;
+- **Screen text** (Microsoft and Google style, the rest our own rule;
   references/google/ui-elements.md, references/google/error-messages-tone.md, references/microsoft/top-10-tips.md). A
   button or link says what it does ("Delete branch", never "OK"). An action keeps its name through the flow (the button
   "Push", then "Pushed"). Use sentence case. An error says what happened and what to do next, and never says sorry. An
@@ -76,17 +76,17 @@ The message must work with zero context.
 - Short words, short sentences. One idea per sentence.
 - No code identifiers, no file paths, no local document names, no ADR numbers. Event and API
   names from shared contracts (e.g. `OrderPlaced`) are allowed, because they are the shared language.
-  Questions to the architect are the exception: see "Cite the architecture as named links" below.
+  Questions to the architect are the exception. See "Cite the architecture as named links" below.
 - No jargon, no abbreviations the reader may not know. If a term is unavoidable, explain it in
   five words the first time ("PARTIAL means some items shipped and some did not").
-- Every problem item shows two things: **what happens now** and **what is expected**. Nothing else.
+- Every problem item shows two things, **what happens now** and **what is expected**, and nothing else.
 - Number the items. One item, one problem. Never mix two problems in one item.
-- A question is one paste-able block: the facts in two or three sentences, then one question
+- A question is one paste-able block. It has the facts in two or three sentences, then one question
   sentence, then what it blocks.
-- End the message with who must do what: which items need a decision, which need an owner,
+- End the message with who must do what. Say which items need a decision, which need an owner,
   which are information only.
-- Cut everything that does not change what the reader will do. History, effort, apologies,
-  hedging: all out.
+- Cut everything that does not change what the reader will do. History, effort, apologies
+  and hedging all go.
 - **Blunt. Lead with the conclusion as a flat fact, in the strongest true words.** "The exception is
   never thrown. The try/catch is useless." Say it first, then the one fact the reader needs to act.
   Never walk the reader through the mechanism to arrive at the point, because they should know what is wrong
@@ -131,8 +131,8 @@ A reviewer reads it in one minute. Use these five parts, in this order, each a h
 1. **Why.** What changes for the user or the system, and the reason, in one or two sentences.
 2. **What changed.** The change itself, as a short list.
 3. **Scope.** What this PR leaves out, so nobody looks for it.
-4. **Blast radius.** What breaks if it is wrong, and whether the step is a one-way door (cannot be undone, such as a
-   migration or a deleted field) or a two-way door (a revert undoes it).
+4. **Blast radius.** What breaks if it is wrong. Say whether the step is a one-way door or a two-way door. A one-way door
+   cannot be undone (a migration, a deleted field). A revert undoes a two-way door.
 5. **Verification.** The test that failed before the change and passes now, and how you ran it.
 
 Link logs, never paste them. `pr-implement` uses this body for every PR it opens.
@@ -143,17 +143,17 @@ For an architect, a business analyst or any person who must answer. Pattern from
 question round has it.
 
 - Put the most important question first.
-- Say what you need back: a yes, a choice between two, a number, a name, a date.
+- Say what you need back, such as a yes, a choice between two, a number, a name or a date.
 - Give each question your recommended answer, worded so that one "yes" settles it: "I will keep the limit at 5
   retries. Yes?"
 - Ask only what is unblocked now. A question that depends on another open answer waits for the next message.
 
 ## AI tells (unslop)
 
-Edit text to remove AI patterns: scan for the patterns below, then rewrite. Keep the meaning and match the tone.
+Edit text to remove AI patterns. Scan for the patterns below, then rewrite. Keep the meaning and match the tone.
 The number after "unslop" is the rule's stable id, so other skills can cite it. Five ids (1, 2, 4, 6, 21) are not
-used. (Source: pstack's unslop, MIT; references/unslop/SOURCE.md. Rules 2, 3, 12, 13, 14, 24 of the numbered list
-above and the learned rules on colons are the same ground: this section has the examples and word lists.)
+used. (Source: pstack's unslop, MIT; references/unslop/SOURCE.md.) Rules 2, 3, 12, 13, 14 and 24 of the numbered list
+above and the learned rules on colons cover the same ground. This section has the examples and word lists.
 
 ### Content
 
@@ -164,14 +164,14 @@ above and the learned rules on colons are the same ground: this section has the 
 
 ### Language
 
-- **AI vocabulary (unslop 7).** Additionally, crucial, delve, enduring, enhance, fostering, garner, interplay,
-  intricate, landscape (abstract), pivotal, showcase, tapestry (abstract), testament, underscore, vibrant. Replace
+- **AI vocabulary (unslop 7).** "Additionally, crucial, delve, enduring, enhance, fostering, garner, interplay,
+  intricate, landscape (abstract), pivotal, showcase, tapestry (abstract), testament, underscore, vibrant". Replace
   with plain words.
 - **Fancy ways to say "is" (unslop 8).** "serves as", "stands as", "boasts", "features". Say "is" or "has".
 - **"Not just X, but Y." (unslop 9).** State the point directly instead.
 - **Rule of three (unslop 10).** Do not force ideas into groups of three. Use the natural number.
 - **Synonym cycling (unslop 11).** Protagonist, main character, central figure and hero in one paragraph. Pick one
-  and repeat it. Same as the numbered rule 4: one word for one thing.
+  and repeat it. This is the numbered rule 4, one word for one thing.
 - **False ranges (unslop 12).** "from X to Y" where X and Y are not on a meaningful scale. List the topics directly.
 
 ### Style
@@ -207,18 +207,18 @@ above and the learned rules on colons are the same ground: this section has the 
 
 ### Jargon
 
-- **Abstract metaphor nouns (unslop 26).** Substrate (base), wedge, wedge in (add), vector (way, method), locus,
-  vantage, nexus, primitive as a noun, harness as a metaphor, surface as in "API surface", bedrock, scaffolding as a
-  metaphor, modality, paradigm, gold-plating (more than the job needs), ratchet as a metaphor (the mechanism's real
-  name, or a limit that only tightens), evacuate for moving code (move out), endgame (the last phase), north star,
-  flywheel. These read as technical but usually have a plainer, concrete word. Pick it.
+- **Abstract metaphor nouns (unslop 26).** These read as technical but usually have a plainer, concrete word. Pick it. The words are "substrate (base), wedge,
+  wedge in (add), vector (way, method), locus, vantage, nexus, primitive as a noun, harness as a metaphor, surface
+  as in the API surface, bedrock, scaffolding as a metaphor, modality, paradigm, gold-plating (more than the job
+  needs), ratchet as a metaphor (the mechanism's real name, or a limit that only tightens), evacuate for moving
+  code (move out), endgame (the last phase), north star, flywheel".
 
 ### Plain speech
 
 - **Say what it does, not how it feels (unslop 27).** "the database stays close at hand", "SQL you can read", "types
-  that follow your schema" name a feeling. Name the mechanism or a number: "`.toSQL()` returns the exact string sent
+  that follow your schema" name a feeling. Name the mechanism or a number, such as "`.toSQL()` returns the exact string sent
   to the database", "a column rename fails the build". Ask what the sentence tells the reader to do or know, then
-  write that. If you cannot restate it as a concrete instruction, fact or number, cut it. One more check: if the
+  write that. If you cannot restate it as a concrete instruction, fact or number, cut it. One more check. If the
   sentence could appear unchanged in another project's docs, it says nothing about this one. Cut it.
 - **Shorten or split dense sentences (unslop 28).** If the reader has to backtrack to parse a sentence, break it in
   two or drop clauses. One idea per sentence (numbered rule 2).
@@ -230,7 +230,7 @@ above and the learned rules on colons are the same ground: this section has the 
   improves" becomes the measured delta. An adverb propping up a weak verb means the verb is wrong.
 - **Prefer the plain word (unslop 31).** "utilize" and "leverage" become "use", "facilitate" becomes "help",
   "numerous" becomes "many", "in the event that" becomes "if". The fancier synonym is rarely clearer.
-- **Mannered prose (unslop 32).** A metaphor or flourish where a literal phrase exists: aphorisms ("wire it or delete
+- **Mannered prose (unslop 32).** A metaphor or flourish where a literal phrase exists. Examples: aphorisms ("wire it or delete
   it"), rhetorical fragments for effect, personified code ("the plan holds it"), figurative verbs ("rides along",
   "stands on"), stock framing phrases. "A dial worth turning" becomes "a parameter worth varying". Say what you mean.
   Unslop 26 covers the metaphor nouns.
@@ -245,12 +245,14 @@ above and the learned rules on colons are the same ground: this section has the 
 prw writing check <file>...     # one or more files
 ```
 
-It prints each sentence over 25 words with its line, then the text's reading grade (Flesch-Kincaid: the school
+It prints each sentence over 25 words with its line. It prints each AI tell a program can find with its line and the
+unslop id. Those are long dashes, colons in the middle of a sentence, arrows, the word lists, filler, chatbot
+phrases, title case headings, emojis and curly quotes. Last it prints the text's reading grade (Flesch-Kincaid, the school
 years a reader needs). Aim for grade 8 or under. The grade is a guide, because plain words matter more than the
-number. A sentence ends at a full stop, a question mark or an exclamation mark, at a blank line, a heading, a list
-item or a table cell, but a colon or a semicolon does not end it. Front matter, HTML comments, code blocks, block
-quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It exits 1 while a sentence is
-over 25 words, and 2 when a file cannot be read. The formula and the grade we aim for are in
+number. A sentence ends at a full stop, a question mark or an exclamation mark. It also ends at a blank line, a
+heading, a list item or a table cell. A colon or a semicolon does not end it. Front matter, HTML comments, code blocks, block
+quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It skips what is quoted, so a rule's own examples pass. It exits 1 while a sentence is
+over 25 words or a tell is left, and 2 when a file cannot be read. The formula and the grade we aim for are in
 references/reading-grade/SOURCE.md.
 
 ## Sources
@@ -259,32 +261,32 @@ The rules above are in our own words. Each one names the source behind it, and `
 Read a source only when a rule needs its detail. The sources back the rules but never replace them. The rules for
 messages and the learned rules below come from the maintainer's corrections, so they name no outside source.
 
-- **Plain language**, the US Federal Plain Language Guidelines: words, sentences, order.
+- **Plain language**, the US Federal Plain Language Guidelines, on words, sentences and order.
   `references/us-plain-language/`
-- **Plain English**, the GOV.UK style guide: words to avoid, tone, structure, the A to Z. `references/govuk/`
-- **Plain language, the ISO standard** (ISO 24495-1): its four principles. ISO sells it, so the folder only says
+- **Plain English**, the GOV.UK style guide, on words to avoid, tone, structure and the A to Z. `references/govuk/`
+- **Plain language, the ISO standard** (ISO 24495-1) and its four principles. ISO sells it, so the folder only says
   where to buy it. `references/iso-24495/`
-- **Simplified Technical English** (STE, ASD-STE100): steps, sentence length, one word for one thing. It is given out
+- **Simplified Technical English** (STE, ASD-STE100) on steps, sentence length and one word for one thing. It is given out
   on request and may not be passed on, so the folder only says where to get it, with our summary. `references/ste100/`
 - **Google developer documentation style guide**: voice, tone, the word list, screen text, steps, lists, headings,
   links, names in code, error messages. `references/google/`
 - **Microsoft Writing Style Guide**: voice, steps, screen text, bias-free words. `references/microsoft/`
-- **Diátaxis**: the four kinds of docs, and the compass that tells which kind a text is. `references/diataxis/`
-- **Reading grade** (Flesch-Kincaid): the formula the check uses. `references/reading-grade/`
-- **unslop** (pstack, MIT): the 28 rules against AI-sounding text. `references/unslop/`
+- **Diátaxis** has the four kinds of docs, and the compass that tells which kind a text is. `references/diataxis/`
+- **Reading grade** (Flesch-Kincaid) is the formula the check uses. `references/reading-grade/`
+- **unslop** (pstack, MIT) has the 28 rules against AI-sounding text. `references/unslop/`
 
 Each folder's `SOURCE.md` gives the official address, the date, the version and the licence.
 
 ## This skill is unfinished on purpose
 
-It is a record of what has been learned so far, not a fixed specification, and Claude should edit it during a
-session rather than at the end of one. Update it the moment a pattern shows itself:
+It is a record of what has been learned so far, not a fixed specification. Claude should edit it during a
+session rather than at the end of one. Update it the moment a pattern shows itself, for example when:
 
 - **The user corrects the same thing twice.** One correction is a mistake; the second is a missing rule. Write
   the rule down, with the reason, so the third correction never has to happen.
 - **A step turns out to be wrong, incomplete or in the wrong order**: fix the step, do not work around it.
-- **Something cost real time to work out**: a non-obvious gotcha, a tool that needed a specific flag, a check
-  that had to be read before it could be trusted. That belongs here while it is still fresh.
+- **Something cost real time to work out.** It may be a non-obvious gotcha, a tool that needed a flag, or a check
+  that had to be read before it could be trusted. That belongs here while it is fresh.
 - **A decision was taken and an alternative rejected.** Record the rejected one and why, or it will be proposed
   again in a later session.
 - **The user states a preference about how the work is done**, not just what the work is. That is a standing
@@ -296,11 +298,11 @@ Edit it mid-session, the moment the pattern shows, not in a tidy-up at the end.
 
 Write the rule plus its reason, because a rule whose reason is missing gets dropped the first time it is inconvenient.
 Say plainly, in the reply, that the skill was updated and what changed, so the user can veto it. Two things are
-still worth raising rather than deciding alone: a new rule that contradicts one already written here, and
+still worth raising rather than deciding alone. One is a new rule that contradicts one already written here. The other is
 anything that would rewrite an instruction the user gave in their own words.
 
 **Where a correction goes.** Every correction from the user becomes an entry in `## Learned rules` at the end of
-this file, the moment they make it: the rule in one bold line, then what to do, then **Why:** with their words and
+this file, the moment they make it. Write the rule in one bold line, then what to do, then **Why:** with their words and
 the date. If it contradicts a rule above, change that rule to point at the learned one, so the file never says
 two things.
 
@@ -316,12 +318,12 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **Only ask what the reader must decide.** Anything their own docs already settle, or that we will do anyway,
   is an FYI ("we'll do X; nothing needed unless you disagree"), not a question. Open with the count ("one
   question and two fyis") and put each ask first in its item. **Why:** 2026-09-29, three questions to the
-  architect got no reply; two were already answered by the architect's own docs, and every ask sat at the end
+  architect got no reply. Two were already answered by the architect's own docs, and every ask sat at the end
   of a long paragraph. The maintainer: "maybe the points are too obfuscated?"
-  Same for a closing "ok?" on a limit nobody can change: 2026-09-30, "a crash can still leave a gap, ok?" was
-  left open in a ticket as a question; the maintainer: "I thought we resolved all". State the limit as a fact.
+  Same for a closing "ok?" on a limit nobody can change. On 2026-09-30, "a crash can still leave a gap, ok?" was
+  left open in a ticket as a question, and the maintainer said "I thought we resolved all". State the limit as a fact.
 
-- **Cite the architecture as named links.** In a question to the architect, name the rule it rests on as a
+- **Cite the architecture as named links.** In a question to the architect, name the rule it rests on. Use a
   link whose words say what it is, "[the refund cut-off rule](…#when-a-refund-is-allowed)",
   "[ADR-0012 on retries](…)", pinned to the commit you read. Never a bare "§4.2". **Why:** 2026-09-29,
   "if you have references include them in text" and "unclear what are you referencing with 4.2".
@@ -343,7 +345,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 
 - **A Jira comment that reports a difference is labelled lines, not paragraphs.** One headline sentence, then
   short `Label: value` lines (`Story:`, `Built:`, `Tags:`, `Source:`) written as a `- ` list, then one `For QA:` line.
-  Plain consecutive lines merge into one paragraph in the rendered preview the text is copied from, so each
+  Plain consecutive lines merge into one paragraph in the rendered preview the text is copied from. Each
   separate line must be a list item or have a blank line around it (2026-10-01, "it's rendered as same line"). About 7 lines,
   no item numbering for a single point, no restating the same name in prose. **Why:** 2026-10-01, a one-point
   comment written as a numbered paragraph with every name repeated: "the message is too noisy and unstructured".
@@ -354,27 +356,27 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   2026-10-01, a thread reply to a colleague said "it came up in two earlier reviews"; the maintainer: "what
   reviews? local reviews that they have no idea about?"
 
-- **A thread reply is two or three short lines.** The thread already holds the context: no recap, no "after
-  looking closer", no explaining why a change is small. One line per point, the ask first, links on the words.
+- **A thread reply is two or three short lines.** The thread already holds the context, so no recap, no "after
+  looking closer" and no explaining why a change is small. One line per point, the ask first, links on the words.
   **Why:** 2026-10-01, the maintainer called the first message to a colleague "a bit verbose" and the thread
   follow-up "too verbose"; the accepted version was 2 lines.
 
 - **Tag someone only after checking their role.** A ticket in Testing is assigned to its QA, not to whoever built
   it; the builder is the author of the ticket's PRs (`gh pr list --search <subtask key>`). Check before writing
   "cc @…", and check whether the work is the user's own. **Why:** 2026-10-01, a reply tagged a QA colleague as a
-  subtask's owner because Jira listed them; they were its QA, and the subtask was the maintainer's own work.
+  subtask's owner because Jira listed them. They were its QA, and the subtask was the maintainer's own work.
 
-- **"Eloquent" or "narrated" still means compact.** A Slack post stays at three or four short paragraphs: what it
-  is, how it works in two sentences, one concrete example, a closing line. **Why:** 2026-10-01, a narrated Slack
+- **"Eloquent" or "narrated" still means compact.** A Slack post stays at three or four short paragraphs. They say what it
+  is, how it works in two sentences, one concrete example and a closing line. **Why:** 2026-10-01, a narrated Slack
   post about a skill came back with "need a more compact description".
 
 - **A Slack post about something the maintainer built follows their own format.** Normal capitals and sentences, no
   bold, the name in inline code with a dash after it ("Built a small skill, `/my-skill` - coding sessions …"),
-  inline code for every command and literal value. The full lifecycle gets one sentence each: start, use, and end.
+  inline code for every command and literal value. The full lifecycle gets one sentence each for start, use and end.
   **Why:** 2026-10-01, the maintainer reformatted a skill's post that way themselves ("this is how I format it") and
   pointed out that the post said nothing about how its work ends.
 
-- **Write a story label exactly as Jira shows it.** `ABC-013`, not the spoken `ABC-13`: someone who searches the
+- **Write a story label exactly as Jira shows it.** `ABC-013`, not the spoken `ABC-13`, because someone who searches the
   short form finds nothing. Same for every label and key in a PR, Jira or Slack text. **Why:** 2026-10-02, in a PR
   review: "The description says ABC-13. The story is ABC-013. A search for ABC-13 finds nothing."
 
@@ -382,8 +384,8 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   second copy of the rule", not "ok to keep the rule in #68?". Say what each side does and when. **Why:** 2026-10-03,
   a Slack draft to a colleague asked "ok to keep that rule in #68?"; the maintainer: "as a statement don't make him
   guess what you mean".
-- **On someone else's PR, write only what the author must change.** Our own plan, what our PRs add, and what
-  already works on their side go in our PR description, Jira or Slack, never in their threads or triage note. A
+- **On someone else's PR, write only what the author must change.** Put our own plan, what our PRs add and what
+  already works on their side in our PR description, Jira or Slack. Never put them in their threads or triage note. A
   finding that shrank because our work covers part of it is edited in place to the part still theirs. **Why:**
   2026-10-03, a reply on a colleague's PR explained that our PR adds one metric and that the rule stays in theirs; the
   maintainer: "leave only parts that require change on his part, we don't want to confuse the author".
@@ -391,7 +393,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
   2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".
 - **Every PR and ticket named in a Jira comment, ticket or PR text is a link, at each mention.** `#95`, "PR #95",
-  `ABC-123`: all linked, the second mention too, since a reader may start at any line. Before handing a draft over,
+  `ABC-123`, all linked, the second mention too, since a reader may start at any line. Before handing a draft over,
   grep it for `#[0-9]` and `[A-Z]+-[0-9]` outside `[...](...)`. **Why:** 2026-10-19, a status comment on a story
   linked one PR once and left two more PRs and a ticket as plain text: "PR references need to be links". The same day
   a new ticket went into Jira with its sources unlinked (the ticket rule on named sources).
@@ -403,7 +405,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   a colleague decided…" with no link: "there's a rule somewhere to always link the source of the decision, like
   slack".
 - **Write the draft in the colleague's language, and talk to the maintainer in English.** A colleague who wrote in
-  Russian gets the reply in Russian. Domain words stay as the team says them, never translated: build, release,
+  Russian gets the reply in Russian. Domain words stay as the team says them, never translated, such as build, release,
   deploy, merge, ticket, and status values like `MERGED`. Spoken team forms with the language's endings are fine
   ("на релизе", "задеплоить"), dictionary translations are not ("выпуск", "развёртывание", "слияние"). Everything
   said to the maintainer stays in English. **Why:** 2026-10-07, the maintainer pasted a colleague's Russian Slack
@@ -422,7 +424,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   writing-std skill?", then "this is why language and it's usage is important, we even created a skill for that".
 - **Slack is plain sentences, not fake-casual.** Normal capitals and full stops, short sentences, the ask first, then
   the facts, then what it blocks. No bold or headings either. Lowercase "typed fast" style is out, and so is polished
-  structure. **Why:** 2026-10-08, a lowercase, loose draft to the ticket's author was turned down: the casual part looked wrong.
+  structure. **Why:** 2026-10-08, a lowercase, loose draft to the ticket's author was turned down because the casual part looked wrong.
   An earlier structured draft had been rejected as "looks AI", so plain sentences are the line between the two.
 - **A draft sent from the maintainer's account says "I", never "we".** The colleague reads it as the maintainer's own
   words, so "I tried", "I see two ways". **Why:** 2026-10-16, a Slack question to the architect said "We tried a

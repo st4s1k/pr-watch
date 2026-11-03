@@ -1,0 +1,116 @@
+//! `prw writing check` also reports the AI tells of the unslop rules a program can find, each with its line and the
+//! rule's id (`unslop 13`), and exits 1 while one is left. Code spans, fenced code and quotes are skipped, a proper
+//! name in a heading passes, and writing-std's own text passes its own check.
+use crate::common;
+
+use std::fs;
+use std::path::Path;
+
+use common::PRW;
+use testkit::Sandbox;
+
+/// A line that has the tell: (the rule's id, the file's text). The tell is on line 3.
+const TELLS: &[(u32, &str)] = &[
+    (13, "# Title\n\nThe build is slow \u{2014} very slow.\n"),
+    (13, "# Title\n\nPages 3\u{2013}5 are slow.\n"),
+    (
+        14,
+        "# Title\n\nThe fix is simple: change the port to a free one.\n",
+    ),
+    (33, "# Title\n\nParser rejects bad date \u{2192} exit 2.\n"),
+    (33, "# Title\n\nParser rejects bad date -> exit 2.\n"),
+    (33, "# Title\n\n\u{2705} the build is green.\n"),
+    (7, "# Title\n\nWe delve into the tests.\n"),
+    (26, "# Title\n\nThe paradigm of this tool is small.\n"),
+    (31, "# Title\n\nWe utilize the cache.\n"),
+    (31, "# Title\n\nWe leverage the cache.\n"),
+    (31, "# Title\n\nNumerous tests fail.\n"),
+    (31, "# Title\n\nStop in the event that it fails.\n"),
+    (8, "# Title\n\nThe cache serves as the store.\n"),
+    (8, "# Title\n\nThe tool boasts a fast start.\n"),
+    (9, "# Title\n\nIt is not just fast, but also small.\n"),
+    (20, "# Title\n\nThe cache is fixed. I hope this helps.\n"),
+    (20, "# Title\n\nLet me know if it fails.\n"),
+    (20, "# Title\n\nCertainly! The cache is fixed.\n"),
+    (22, "# Title\n\nGreat question. The cache is fixed.\n"),
+    (
+        22,
+        "# Title\n\nYou\u{2019}re absolutely right about the cache.\n",
+    ),
+    (23, "# Title\n\nWe clear it in order to start clean.\n"),
+    (
+        23,
+        "# Title\n\nIt fails due to the fact that the port is taken.\n",
+    ),
+    (
+        23,
+        "# Title\n\nIt is important to note that the port is taken.\n",
+    ),
+    (17, "# Title\n\n## Release Notes Follow The Standard\n"),
+    (
+        16,
+        "# Title\n\n- **Performance:** Performance improved by 4%.\n",
+    ),
+    (18, "# Title\n\nThe build is done \u{1F680} today.\n"),
+    (19, "# Title\n\nThe \u{201C}cache\u{201D} is fixed.\n"),
+];
+
+/// Text with no tell: the rules' examples in quotes and code, a proper name, a label that adds news.
+const PLAIN: &[&str] = &[
+    "# Title\n\nAvoid \"utilize\" and \"leverage\" and \"in the event that\" here.\n",
+    "# Title\n\nThe word `utilize` is a tell.\n",
+    "# Title\n\n```\nWe utilize the cache \u{2014} very much. -> done\n```\n",
+    "# Title\n\nAs in \"Parser rejects bad date \u{2192} exit 2\", an arrow is a tell.\n",
+    "# Title\n\nThe fix has two steps:\n\n1. Change the port.\n2. Restart.\n",
+    "# Title\n\nFor example: \"Of course!\" is a tell.\n",
+    "# Title\n\nIt starts at 10:30 and ends at 11:45.\n",
+    "# Title\n\n- **Schema in TypeScript.** Tables live in one file.\n",
+    "# Title\n\n- **Why:** the port is taken.\n",
+    "# Title\n\n## Claude Code Review Tool\n\nAsk the Claude Code Review Tool about it.\n",
+    "# Title\n\n## Release notes follow the standard\n",
+    "# Title\n\nThe cache is plain and small.\n",
+];
+
+fn run(s: &Sandbox, name: &str, text: &str) -> (i32, String) {
+    let path = s.home().join(name);
+    fs::write(&path, text).unwrap();
+    let run = s.prw(&["writing", "check", &path.to_string_lossy()]);
+    (run.code, run.out)
+}
+
+#[test]
+fn writing_check_reports_each_ai_tell_with_its_line_and_rule() {
+    let s = Sandbox::new(PRW);
+    for (id, text) in TELLS {
+        let (code, out) = run(&s, "tell.md", text);
+        let line = text
+            .lines()
+            .position(|l| !l.is_empty() && !l.starts_with("# "))
+            .unwrap()
+            + 1;
+        assert_eq!(code, 1, "rule {id} in {text:?}: {out}");
+        assert!(
+            out.contains(&format!("tell.md:{line}: unslop {id}: ")),
+            "rule {id} in {text:?}: {out}"
+        );
+    }
+}
+
+#[test]
+fn writing_check_skips_code_quotes_and_names_and_leaves_plain_text_alone() {
+    let s = Sandbox::new(PRW);
+    for text in PLAIN {
+        let (code, out) = run(&s, "plain.md", text);
+        assert_eq!(code, 0, "{text:?}: {out}");
+        assert!(!out.contains("unslop"), "{text:?}: {out}");
+    }
+}
+
+#[test]
+fn writing_std_passes_its_own_check() {
+    let s = Sandbox::new(PRW);
+    let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills-prw/writing-std/SKILL.md");
+    let run = s.prw(&["writing", "check", &skill.to_string_lossy()]);
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(!run.out.contains("unslop"), "{}", run.out);
+}

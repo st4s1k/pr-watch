@@ -209,3 +209,9 @@ pub fn plain(block: &str) -> (Vec<char>, Shown) {
     });
     (replace_all(&chars, abbreviation), shown)
 }
+
+/// The block with only its names in backticks cut out (a quote stays, curly marks and all).
+pub fn without_code(block: &str) -> Vec<char> {
+    let chars: Vec<char> = block.chars().collect();
+    replace_all(&chars, |c, at| code(c, at).map(|end| (end, String::new())))
+}

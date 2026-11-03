@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.288.0 · 2026-11-03
 
 ### A ticket's first PR opens from the session's staged word
 - **Added** On a ticket you start, the build session stages its change and says `prw pr-staged <KEY>`. PR Watch then

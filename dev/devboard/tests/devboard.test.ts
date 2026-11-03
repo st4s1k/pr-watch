@@ -36,3 +36,16 @@ test('outside a pr-watch clone, a session that is not interactive: no command, n
   expect(calls.registered).toEqual([])
   expect(calls.runs).toEqual([])
 })
+
+test('reading a topic file renames the chat after it', async ($, on) => {
+  const { calls, clock } = stubs(on)
+  await start($)
+  const read = (file_path: string) => $.tool.call({ tool: 'Read', file_path } as never)
+  await read(TOOLS + '/topics/done/a.md')
+  await read(TOOLS + '/WORK.md')
+  await read('/elsewhere/topics/a.md')
+  expect(calls.renamed).toEqual([])
+  await read(TOOLS + '/topics/a.md')
+  await clock.advance(10)
+  expect(calls.renamed).toEqual(['a'])
+})

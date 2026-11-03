@@ -86,13 +86,13 @@ ticket-board session.
 
 ## Clear-session reminder
 
-When a pr-watch session grows big, suggest /clear, but always save progress first: what is in flight and what waits for the maintainer into `dev/notes/resume-here.md`, replacing its one "# Now" block (never append; the file holds only that block), and memory for anything settled. Then one line suggesting /clear and where the notes are.
+When a pr-watch session grows big, suggest /clear, but always save progress first: what is in flight and what waits for the maintainer into the open topic's file `dev/topics/<name>.md`, and memory for anything settled. Then one line suggesting /clear and where the notes are.
 
 **Why:** the maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some kind when you start suggesting to clear the session, but before suggesting always save progress somewhere, so that info isn't lost". Long sessions reread their whole transcript at every reply (this one reached 23 MB).
 
 **How to apply:** the UserPromptSubmit hook `dev/run-queue.sh session-size-reminder` (in this repo's `.claude/settings.local.json`) adds the reminder at 15 MB, then every 5 MB more. Act on it in that reply. See [[usage]].
 
-After /clear the SessionStart hook `dev/run-queue.sh resume-after-clear` (matcher "clear", pr-watch-dev only) sends "resume" and hands over that block: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
+After /clear the SessionStart hook `board-window topics start` (matcher "startup|clear") sends "resume" and lists the open topics: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
 
 ## zsh loops need arrays
 
@@ -111,3 +111,4 @@ A `cd` into a subfolder stays for the next Bash call. Start each call with `cd ~
 or put the subfolder's cd in a subshell: `( cd dev/runner/ts && … )`. **Why:** 2026-11-02 `cd dev/runner/ts && sed …`
 stayed, and the next call's `git -C dev/queue …` found no such folder. Same root as "never cd into dev/queue and stay
 there".
+- Gotchas: items by hand in dev/queue/<lane>/<id>.json + items/<id>.md then `./dev/run-queue.sh queuedir sync`; `vip <lane> <id>`; never `pkill -f` a pattern that is also in your own command line; a `tail -F | grep -m1` trigger never ends (tail keeps the pipe).

@@ -4,7 +4,6 @@
 import { mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
-import type { SessionRecord } from '../hooks/sessionname.ts'
 
 export const HOME = '/Users/dev'
 export const WS = HOME + '/code'                  // where the clone sits
@@ -14,6 +13,9 @@ export const SESSIONS = HOME + '/.claude/sessions'
 export const ME = 'this-session'                  // $.session.id()
 // What fs.stat finds: the clone (its own .git folder, dev/run-queue.sh)
 const KINDS: Record<string, 'file' | 'dir'> = { [CLONE + '/.git']: 'dir', [TOOLS + '/run-queue.sh']: 'file' }
+
+// One record of ~/.claude/sessions: what the stubs hand back
+export type SessionRecord = { pid?: number; sessionId?: string; name?: string; nameSource?: string; cwd?: string }
 
 type Options = {
   ask?: string                              // the answer to a question (unset: the first option)

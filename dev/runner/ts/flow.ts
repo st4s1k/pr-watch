@@ -162,8 +162,8 @@ export function merged(old: Saved[], open: Signal[], at: string): Saved[] {
   })
 }
 
-export const DEV = 'pr-watch-dev'                    // the dev session's name (devboard/hooks/sessionname.ts NAME; not
-// imported: that file loads the plugin's state)
+export const DEV = 'pr-watch-dev'                    // the dev session's name (the flow watch finds the chat by the clone's folder instead,
+// flowworld.mjs socketOf: the dev chat takes a topic's name now)
 export const EVERY = 600                            // seconds between two looks
 export const FILE = 'flow.json'                     // in state/: the look's time, the day it said why, the open signals
 export const NO_TABLES = "Flow: time limits from PR Watch's next release"

@@ -74,6 +74,7 @@ mod tablesort;
 mod rowmenu;
 pub mod theme;
 mod tips;
+pub mod topics;
 mod tree;
 mod usage;
 mod week;

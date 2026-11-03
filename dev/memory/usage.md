@@ -23,8 +23,8 @@ the week runs low.
   hourly cron of mine ("Use the existing controls").
 - Antigravity sessions (a runner's source `antigravity`) never count in the Claude week: the gate is not asked for them
   and their builds add nothing to the others' room (the maintainer, 2026-10-30).
-- A new session every 2-3 queue items: `dev/notes/resume-here.md` carries the state; long sessions reread a big context every reply.
-- Before a limit or a pause, dev/notes/resume-here.md says exactly where things are.
+- A new session every 2-3 queue items: the open topic files in `dev/topics/` carry the state; long sessions reread a big context every reply.
+- Before a limit or a pause, the topic file in dev/topics/ says exactly where things are.
   `autoContinueAtUsageLimit` is on in ~/.claude/settings.json, so a session that hits a limit continues after the reset.
 - Report each shipped build's cost with `run-queue.sh buildcost <stamp>`; the `get-usage` skill reads the account's
   usage. Claude Code exposes no usage numbers to the agent itself.

@@ -5279,6 +5279,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `/api/map?ticket=`), `statelayout.TICKET` and `ALONE` (its own place set, `?part=step`), `ui/statemap/mapticket.js`
   (the ticket's and the story's panel), `maplist.js` (the list both maps share), `mapLit.place` (a story's keys on the
   boxes).
+  Then (2026-11-03): Rust draws the maps the old way. It ports the hand-placed table (`statelayout.py`), the
+  drawer and its checks to Rust. It keeps the same boxes, OPEN frame, bends and theme rules, and no label on a label. A new
+  state is one line with its place. The grid in `rust/features/cards/src/diagram.rs` goes. A teammate's PR shows
+  the review pass's 4 states for now; the 10 state table waits until Rust keeps it. Why: the Rust switch drew a
+  grid with 129 arrows and a light style. Every box was faint and the labels piled up (topic stages-style). The
+  maintainer, 2026-11-03: "old way was really neat", "can we achievie it in rust? same style modern look", then
+  "yes, record C and queue it" (rust item rust-maps-old-look).
 - **A story's Stages map keeps every box readable and highlights the boxes that hold a subtask (2026-10-30).** In the
   htmx move, a story's map shows every box readable, with nothing faint. The boxes that hold a subtask are highlighted,
   with their keys under them. The story map's legend drops "✓ done" and "faint: not on its way", which do not apply

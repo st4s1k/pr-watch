@@ -40,6 +40,7 @@ mod reviews_lock_note;
 mod reviews_pass_moves_pr;
 mod reviews_private;
 mod reviews_queue;
+mod reviews_second_pass_words;
 mod reviews_words;
 mod serve;
 mod serve_once;

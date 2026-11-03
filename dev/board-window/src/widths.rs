@@ -36,8 +36,9 @@ fn fit(ctx: &Context, c: &Col, i: usize, rows: &[Row]) -> f32 {
     cells.max(name) + SIDES
 }
 
-/// Every column's width: the fitted ones, the widest cut back only when they would leave the title under `TITLE`
-pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32) -> Vec<f32> {
+/// Every column's width: the fitted ones (the last one with `slot` more, the room of the row actions, unless it is the
+/// title), the widest cut back only when they would leave the title under `TITLE`
+pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32, slot: f32) -> Vec<f32> {
     let mut w: Vec<f32> = cols
         .iter()
         .enumerate()
@@ -47,6 +48,9 @@ pub fn fit_all(ctx: &Context, cols: &[Col], rows: &[Row], room: f32) -> Vec<f32>
             _ => fit(ctx, c, i, rows),
         })
         .collect();
+    if let Some(l) = w.last_mut().filter(|_| cols.last().is_some_and(|c| c.cell != Cell::Title)) {
+        *l += slot;
+    }
     let spare = (room - TITLE - w.iter().sum::<f32>()).min(0.0);
     if let Some(i) = (0..w.len()).max_by(|&a, &b| w[a].total_cmp(&w[b])) {
         w[i] = (w[i] + spare).max(40.0);

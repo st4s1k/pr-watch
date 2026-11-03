@@ -413,7 +413,13 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     let (long, below) = (start(2), start(3)); // the first page's longest title, cut on its row, and the row under it
     let mut h = board(WIDE);
     let windows = |h: &Harness<'static, Board>| h.query_all(By::new().role(Role::Window)).count();
-    let at = |h: &Harness<'static, Board>, words: &str| h.get_by_label_contains(words).rect();
+    // an open row's title shows twice, cut on its first line and whole under it: the lower one
+    let at = |h: &Harness<'static, Board>, words: &str| {
+        h.query_all_by_label_contains(words)
+            .map(|n| n.rect())
+            .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
+            .expect("a label")
+    };
     let shown = |h: &Harness<'static, Board>| {
         h.query_all_by_label_contains("Its build takes about")
             .count()
@@ -450,8 +456,11 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     );
     assert_eq!(shown(&h), 1, "two rows are open");
 
-    // a second click folds it
-    h.get_by_label_contains(&below).click();
+    // a second click folds it: on its first line, the upper of its two titles
+    h.query_all_by_label_contains(&below)
+        .min_by(|a, b| a.rect().min.y.total_cmp(&b.rect().min.y))
+        .expect("the open row's first line")
+        .click();
     settle(&mut h);
     assert_eq!(shown(&h), 0, "a second click does not fold the row");
     assert!(h.state().opened.is_none());

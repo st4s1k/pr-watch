@@ -96,8 +96,9 @@ only the maintainer uses.
 
 ## Done, from the maintainer on the live window
 
-- A click on a row opens it in place, its whole title and what the read has under it, one row open at a time; a
-  second click folds it (quiz "Expand in place").
+- A click on a row opens it in place, one row open at a time; a second click folds it (quiz "Expand in place"). It
+  keeps its first line; its text runs under it, from the Title column to the table's right edge. A cut title shows
+  whole there. Row actions have a slot of their own at the end of the line, so the line never moves on hover.
 - Usage's Day view, as the terminal board's: "Week" or "Day" over the chart; the day hour by hour from the reset's
   hour; its three bands by who and each hour's strip; the step to the day before and after, and back to the week;
   the next build's room; that day's table. A day on the week chart shows who used it, and a click opens it.

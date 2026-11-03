@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Checked every GitHub write against the old app
+
+- **Added** Nothing changes for you, only tests and a list. `dev/specs/rust-parity.md` now names the run that shows each
+  GitHub write. Rust never moves a PR off the branch of a merged PR; `act_base_change.rs` shows it and item
+  `rust-parity-base-change` fixes it.
+
 ### Findings about the PR description reach the fix session
 
 - **Fixed** Findings about the PR description or title now go to the fix session, which edits them and closes them.

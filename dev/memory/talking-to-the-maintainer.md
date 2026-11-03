@@ -52,6 +52,9 @@ The maintainer (2026-10-19), after I said "inbox item 21": "I don't understand i
 
 **How to apply:** call an item by a short title in plain words, never by a file number.
 
+DECISIONS lines too. On 2026-11-03 a dig named "5535" and "5650", and by evening the line it meant sat at 5608. Name a
+decision by its bold title in quotes. A line number is only a pointer for a tool.
+
 ## Pictures come with full paths
 
 When I show a picture (mockup, screenshot) or any file, the reply also lists each one's full absolute path, one per

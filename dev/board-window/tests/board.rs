@@ -338,6 +338,24 @@ fn a_queue_sorts_by_a_column() {
 }
 
 #[test]
+fn a_queue_goes_back_to_queue_order() {
+    let mut h = board(WIDE);
+    let click = |h: &mut _, label: &str| {
+        let h: &mut egui_kittest::Harness<'_, Board> = h;
+        h.get_all_by_label(label).next().unwrap().click();
+        settle(h);
+    };
+    click(&mut h, "Size");
+    assert!(h.state().sorts.contains_key("FEATURES QUEUE"));
+    click(&mut h, "#"); // the first table's: Features' queue
+    assert!(h.state().sorts.is_empty(), "a click on # does not give queue order");
+    for _ in 0..3 {
+        click(&mut h, "Size");
+    }
+    assert!(h.state().sorts.is_empty(), "the third click does not give queue order");
+}
+
+#[test]
 fn the_pointer_on_a_row_s_words_lights_the_row() {
     // the maintainer, 2026-10-29, on the first round-3 window: "when I hover on an item in the list, on text
     // specifically, it shows the text selection cursor and doesn't trigger the hover highlight". A label that can be

@@ -334,3 +334,41 @@ fn plan_by_itself_also_starts_an_in_progress_ticket_with_nothing_on_it() {
         1
     );
 }
+
+#[test]
+fn a_ticket_with_a_pr_in_any_state_is_skipped_by_plan_by_itself_and_refused_quietly_by_start() {
+    let (w, jira) = setup_with(
+        &[
+            ticket("API-30", "Merged one"),
+            ticket("API-31", "Closed one"),
+            ticket("API-32", "Open one"),
+            ticket("API-33", "Free one"),
+        ],
+        json!({}),
+        None,
+    );
+    github(
+        &w,
+        &[
+            (30, "API-30", "merged"),
+            (31, "API-31", "closed"),
+            (32, "API-32", "open"),
+        ],
+    );
+    check_with(&w, IN, "anystate");
+    save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 4}), None);
+    check_with(&w, "2026-11-02T09:02:00Z", "anystate");
+    for key in ["API-30", "API-31", "API-32"] {
+        assert_eq!(state_of(&w, key), "", "{key}: Plan by itself leaves it");
+    }
+    assert_eq!(state_of(&w, "API-33"), "read", "no PR: started");
+
+    let server = serve(&w, "anystate");
+    for key in ["API-30", "API-31", "API-32"] {
+        let refused = post(&server, "/api/tickets/start", &json!({"key": key}));
+        assert_eq!(refused["ok"], false, "{key}: {refused}");
+        assert!(refused.get("message").is_none(), "{key} quietly: {refused}");
+        assert_eq!(state_of(&w, key), "", "{key}: Start leaves it");
+    }
+    server.stop();
+}

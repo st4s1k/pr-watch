@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Plan by itself and Start skip a ticket that has a PR
+
+- **Fixed** Plan by itself no longer starts a ticket that has a PR, and Start refuses it. A merged or closed PR
+  counts like an open one, as in the old app. Nothing is shown for it, no line and no error.
+
 ## v1.290.0 · 2026-11-04
 
 ### Each error record carries the release it happened on

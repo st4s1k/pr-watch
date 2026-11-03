@@ -17,7 +17,8 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
 2. `./install.sh`: PR Watch itself, from this clone.
 3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
-   command for each thing still missing. Run it again at any time: it changes only what is missing.
+   command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
+   checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
 4. Optional: run `dev/board-window/target/release/board-window app`. It puts the Devboard app in `~/Applications`.
    dev/setup.sh never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
 

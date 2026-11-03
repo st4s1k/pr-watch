@@ -106,3 +106,19 @@ test('board: a real skill folder in the clone moves into dev/skills when it has 
   assert.equal(read(join(t, 'skills', 'ux-check', 'SKILL.md')), 'mine')
   assert.equal(readlinkSync(join(clone, '.claude', 'skills', 'ux-check')), join(t, 'skills', 'ux-check'))
 })
+
+test('macos: a slow first start says the Developer Tools line with the time, a fast one says nothing to do', (it) => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'setup.')))
+  it.after(() => rmSync(top, { recursive: true, force: true }))
+  const clone = join(top, 'src', 'pr-watch')
+  mkdirSync(join(clone, '.git'), { recursive: true })
+  cpSync(join(TOOLS, 'setup.sh'), join(clone, 'dev', 'setup.sh'))
+  const run = (ms) => spawnSync('/bin/bash', [join(clone, 'dev', 'setup.sh'), 'macos'], { encoding: 'utf8',
+    env: { ...cleanEnv(), HOME: join(top, 'home'), PRW_FIRST_START_MS: ms } })
+  const slow = run('4200')
+  assert.equal(slow.status, 0, slow.stdout + slow.stderr)
+  assert.match(slow.stdout, /before it starts \(4 s\): add your terminal under System Settings › Privacy & Security › Developer Tools/)
+  const fast = run('130')
+  assert.equal(fast.status, 0)
+  assert.doesNotMatch(fast.stdout, /Developer Tools/)
+})

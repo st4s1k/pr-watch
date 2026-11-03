@@ -1,12 +1,14 @@
 //! The state tables of a PR and of a PR's items (a finding, a comment, a handed change, a failing check).
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod change;
+pub mod conversation;
 pub mod done;
 pub mod engine;
 pub mod flow;
 mod item;
 pub mod items;
 pub mod job;
+pub mod named;
 pub mod outcome;
 pub mod picture;
 pub mod pictures;

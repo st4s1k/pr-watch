@@ -60,6 +60,10 @@ pub struct Thread {
     pub at: String,
     /// The last comment of the thread is yours: the teammate's comment is answered.
     pub answered: bool,
+    /// "" for a comment on a line; "conversation" for one in the PR's conversation, "review" for a review's own text.
+    pub kind: String,
+    /// A review's own text that approves the PR.
+    pub approved: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

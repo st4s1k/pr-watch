@@ -1,16 +1,20 @@
 //! The GraphQL query of one batch: up to `BATCH` PRs of a repo, each under its own alias `pr<number>`.
+use prw_pr::conversation;
+
 pub const BATCH: usize = 10;
 
 /// One PR's part: what the picture needs, no more (a connection under each review makes a query cost far more).
 fn part(number: u64) -> String {
+    let conversation = conversation::fields();
     format!(
         "pr{number}: pullRequest(number: {number}) {{ number title headRefName baseRefName headRefOid isDraft merged \
          closed mergeable mergeStateStatus additions deletions \
          author {{ login ... on User {{ name }} }} \
          reviewRequests(first: 20) {{ nodes {{ requestedReviewer {{ ... on User {{ login }} ... on Team {{ slug }} }} }} }} \
-         reviews(last: 100) {{ nodes {{ author {{ login }} state commit {{ oid }} }} }} \
+         {conversation} \
          reviewThreads(first: 100) {{ nodes {{ id isResolved isOutdated path line comments(first: 1) {{ nodes {{ \
-         author {{ login ... on User {{ name }} }} body url createdAt }} }} }} }} \
+         author {{ login ... on User {{ name }} }} body url createdAt }} }} \
+         last: comments(last: 1) {{ nodes {{ author {{ login }} }} }} }} }} \
          commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ nodes {{ __typename \
          ... on CheckRun {{ name detailsUrl completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \
          ... on StatusContext {{ context targetUrl createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }} }} "

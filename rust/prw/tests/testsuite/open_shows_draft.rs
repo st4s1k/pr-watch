@@ -1,7 +1,7 @@
 //! `prw open` shows a teammate's comment with the reply drafted for it under it, until the push posts that reply.
 use crate::common;
 
-use common::ghworld::answer;
+use common::ghworld::{answer, thread_quiet};
 use common::gitworld::{picture, remote, send, stage};
 use common::PRW;
 use serde_json::json;
@@ -21,6 +21,7 @@ fn a_drafted_reply_shows_under_its_comment_until_the_push_posts_it() {
     s.config(CONFIG);
     s.world(
         &json!({"answers": [
+            thread_quiet(),
             answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
         ]})
         .to_string(),

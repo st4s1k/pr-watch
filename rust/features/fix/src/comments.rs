@@ -97,7 +97,7 @@ pub fn post(
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?
         .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
-    prw_push::post::one(ctx, &watched, &draft)
+    prw_push::post::one(ctx, &watched, &key, &draft)
         .map_err(|why| refused(format!("{key}: not posted: {why}")))?;
     Ok(format!("{key}: posted in {thread}\n"))
 }

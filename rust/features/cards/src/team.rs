@@ -46,7 +46,8 @@ pub fn from_reviewers(card: &Card) -> Value {
         .map(|(n, t)| {
             json!({
                 "id": t.id, "label": format!("c{}", n + 1), "path": t.path, "line": t.line, "by": t.by, "name": t.name,
-                "url": t.url, "kind": "thread", "resolved": false, "outdated": t.outdated,
+                "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": false,
+                "outdated": t.outdated, "answered": t.answered,
                 "comments": [{"by": t.by, "mine": false, "body": t.body, "at": t.at, "url": t.url}],
             })
         })

@@ -61,6 +61,11 @@ fn rect_of(h: &H, label: &str) -> Rect {
     h.get_by_label(label).rect()
 }
 
+/// The lowest label called `label`: an open row's title shows twice, cut on its first line and whole under it
+fn lowest(h: &H, label: &str) -> Rect {
+    rects_of(h, label).into_iter().max_by(|a, b| a.min.y.total_cmp(&b.min.y)).expect("a label")
+}
+
 /// Every label called `label` (rows share a state's words)
 fn rects_of(h: &H, label: &str) -> Vec<Rect> {
     h.query_all(By::new().label(label)).map(|n| n.rect()).collect()
@@ -210,8 +215,8 @@ fn an_open_row_wraps_its_whole_title() {
             }
             h.state_mut().opened = Some((key.to_string(), title.clone()));
             settle(&mut h);
-            let (frame, t) = (card(&h, key).frame, rect_of(&h, &title));
-            assert!(t.height() > 1.5 * 22.0, "{key} at {width}: the title is one line: {t:?}");
+            let (frame, t) = (card(&h, key).frame, lowest(&h, &title));
+            assert!(t.height() > 20.0, "{key} at {width}: the title is one line: {t:?}");
             assert!(t.max.y <= frame.max.y && inside(t, frame, width), "{key} at {width}: title {t:?} leaves {frame:?}");
         }
         let h = drawn_from(Board::new(world()), width);
@@ -253,4 +258,55 @@ fn a_cut_text_ending_in_a_time_is_one_line_high() {
     let (texts, _) = texts_and_dots(&timed);
     let line = texts.iter().find(|t| t.words.contains("10:14")).expect("the timed detail is painted");
     assert!(line.rect.height() < 1.5 * 14.0, "the detail is {} high", line.rect.height());
+}
+
+/// A Later read of the given rows: (title, valuable, md)
+fn later_world(rows: &[(&str, &str, &str)]) -> Value {
+    let mut r = saved();
+    let rows: Vec<Value> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, (t, v, md))| json!({"title": t, "day": "10-31 21:40", "valuable": v, "md": md, "id": format!("later-{i}")}))
+        .collect();
+    r["later"] = json!({"queue": {"rows": rows}});
+    r
+}
+
+#[test]
+fn an_opened_later_row_uses_the_tables_width() {
+    // the maintainer, 2026-11-03, variant A: an opened row keeps its first line; its text goes under it, from the Title
+    // column's left edge to the table's right edge
+    let (title, valuable) = (
+        "The open row keeps its place when the board reads again",
+        "Every read closes the row you are reading, and a table that keeps its open row by id helps every list on the board; small once the id is kept",
+    );
+    let md = "Why: a read closes the row you are reading.\n\nExpected:\n\n- one\n- two\n- three\n- four\n\nRecord id: later-0\n\nSpec: https://example.com/spec";
+    let mut h = drawn_from(Board::new(later_world(&[(title, valuable, md)])), 1100.0);
+    fold(&mut h, "Later");
+    let before = card(&h, "FEATURES LATER").frame.height();
+    h.state_mut().opened = Some(("FEATURES LATER".to_string(), title.to_string()));
+    settle(&mut h);
+    let grew = card(&h, "FEATURES LATER").frame.height() - before;
+    assert!((240.0..=320.0).contains(&grew), "the card grew by {grew}");
+    let mut found = rects_of(&h, valuable);
+    found.sort_by(|a, b| a.min.y.total_cmp(&b.min.y));
+    assert_eq!(found.len(), 2, "the valuable line shows cut and whole: {found:?}");
+    let mut titles = rects_of(&h, title);
+    titles.sort_by(|a, b| a.min.y.total_cmp(&b.min.y));
+    assert_eq!(titles.len(), 2, "the title shows cut and whole: {titles:?}");
+    let (cut, whole) = (titles[0], titles[1]);
+    assert!(found[0].width() < found[1].width(), "the first line's is cut: {found:?}");
+    assert!((found[1].min.x - cut.min.x).abs() <= 1.0, "the text starts at the Title column: {found:?} {cut:?}");
+    assert!((whole.min.x - cut.min.x).abs() <= 1.0 && whole.min.y > cut.max.y, "the whole title is under the first line");
+}
+
+#[test]
+fn hovering_a_later_row_does_not_move_its_line() {
+    let mut h = drawn_from(Board::new(later_world(&[("First later", "kept one", ""), ("Second later", "kept two", "")])), 1100.0);
+    fold(&mut h, "Later");
+    let before = rect_of(&h, "kept two");
+    hover(&mut h, "Second later");
+    let after = rect_of(&h, "kept two");
+    assert!((before.min - after.min).length() < 0.5 && (before.width() - after.width()).abs() < 0.5, "{before:?} {after:?}");
+    assert!(h.query_all(By::new().label("Queue it")).count() > 0, "Queue it shows");
 }

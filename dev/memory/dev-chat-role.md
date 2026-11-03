@@ -64,6 +64,10 @@ Watch app's job?".
 **How to apply:** the maintainer's answer on My tickets is the authority for that session; if a rule blocks it, the
 rule is the bug: queue its fix pinned first, tell the session to hold, tell the maintainer in one line.
 
+An exception in the maintainer's own words lifts this rule once. On 2026-11-03 at 17:42 they had asked #172's conflict
+session to send me a description edit, since the guard blocked it and the state machine was broken. Their "make it an
+exception" made me post it and answer that session. Without such words, the rule holds.
+
 "Why is this PR not X?" with a card's screenshot asks whether pr-watch has a bug: answer that, queue it if yes, and leave
 the PR's own fix (a rebase, a push) to the session that works on it; do not carry it into the notes as an open item. The
 maintainer (2026-10-05, on web #150 left in conflict): "don't worry about other session's work, I just wanted to know if it
@@ -178,6 +182,14 @@ Again 2026-10-19 (#108/#109 rebase): I asked "which session owns #109's move?" t
 PR Watch skipped the PR → the session that can rebase does it. The maintainer: "is that decision a coin flip, why do
 you keep asking me?" Before any "which session / who does it" question, check the split and the sessions' rights,
 then decide and send the order myself.
+
+On 2026-11-03 it went the other way. I told API-4843's plan session to run `prw repo` at once, with no yes.
+DECISIONS "The repo you name moves PR Watch's session" asks for that yes. Before I tell a session to skip a step its
+skill asks for, I grep DECISIONS for that step.
+
+Workarounds I send a session get tested first. The same day I named `$TMPDIR` as API-4843's work folder, and its
+guard refused it, a round trip lost. Run the session's exact call through `prw guard '<its limits>'` before sending
+it; the literal temp path passed there.
 
 ## End an idle blocking session
 

@@ -190,6 +190,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       continue
     }
     if (!ready(w, w.stop, '', false)) continue      // paused, or the health check red: a STOP ends it
+    if (w.vipItem()?.name !== vip?.name) continue   // a mark came (or went) during the wait: pick again, VIPs first
     const done = await buildItem(w, item, text, name)
     if (vip && done === 'built') w.vipDone(name)    // cut off ('again') or no worktree: the mark stays
     if (done === 'stopping') return 'stopping'

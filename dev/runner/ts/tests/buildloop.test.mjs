@@ -819,3 +819,18 @@ test('VIP: a build cut off by the usage limit keeps the mark; the same item buil
   assert.equal(await buildLoop(w, ''), 'done')
   assert.deepEqual(w.steps.filter((s) => s === 'vip done' || s.startsWith('session')), ['session build', 'session build', 'vip done'])
 })
+
+// The maintainer, 2026-11-01: a mark made during a Pause wait goes first when the pause clears
+for (const marked of [true, false]) {
+  test(`a Pause that clears picks again: ${marked ? 'the VIP marked during the wait goes first' : 'with no mark the first item starts'}`, async () => {
+    const w = world({ items: ['First.', 'First.', ''], sessions: [ready('sha1', 'Second.'), ready('sha2', 'First.')] })
+    let waited = false
+    w.paused = () => !waited
+    w.sleep = () => {
+      waited = true
+      if (marked) w.vips = [mark('Second.')]
+    }
+    await buildLoop(w, '')
+    assert.equal(w.tasks[0].match(/Your item: (.*)$/)[1], marked ? 'Second.' : 'First.')
+  })
+}

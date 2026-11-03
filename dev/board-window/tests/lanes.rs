@@ -295,17 +295,57 @@ fn the_lane_line_is_below_the_top_bar() {
     }
 }
 
+/// The place of each rectangle the last frame filled with `colour`
+fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
+    fn walk(shape: &egui::Shape, colour: egui::Color32, out: &mut Vec<Rect>) {
+        match shape {
+            egui::Shape::Rect(r) if r.fill == colour => out.push(r.rect),
+            egui::Shape::Vec(all) => all.iter().for_each(|s| walk(s, colour, out)),
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    for clipped in &h.output().shapes {
+        walk(&clipped.shape, colour, &mut out);
+    }
+    out
+}
+
+/// A VIP row has a 2 pt violet bar at its left edge and a faint violet tint, queued and sorted. A plain row has
+/// neither, and no label or blank row stands between them (the maintainer, 2026-11-04: "1 Bar and tint").
 #[test]
-fn vip_rows_have_one_divider() {
+fn a_vip_row_has_a_bar_and_a_tint() {
+    use board_window::theme::VIOLET;
     let mut r = world(false);
     common::queue(&mut r, "rust", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
-    let h = board(r, 2200.0);
-    let divider = words(&h, "VIP · 2");
-    assert_eq!(divider.len(), 1);
-    assert!(words(&h, "VIP").is_empty(), "no VIP pill on a row");
-    let (vip, plain) = (words(&h, "Title of rust-serve").remove(0), words(&h, "Title of rust-chat").remove(0));
-    assert!(divider[0].rect.center().y < vip.rect.center().y, "the divider is above the VIP rows");
-    assert_eq!(vip.rect.left(), plain.rect.left(), "a VIP title stands where a plain one does");
+    let mut h = board(r, 2200.0);
+    let frame = card(&h, "RUST QUEUE").frame;
+    for sorted in [false, true] {
+        if sorted {
+            common::click_in(&mut h, "RUST QUEUE", "Title");
+        }
+        assert!(words(&h, "VIP · 2").is_empty(), "no label row (sorted: {sorted})");
+        let (vip, plain) = (words(&h, "Title of rust-serve").remove(0), words(&h, "Title of rust-chat").remove(0));
+        let bars: Vec<Rect> = fills(&h, VIOLET).into_iter().filter(|r| r.width() < 3.0 && frame.contains_rect(*r)).collect();
+        assert_eq!(bars.len(), 2, "one bar for each VIP row (sorted: {sorted})");
+        let on = |rs: &[Rect], t: &Text| rs.iter().any(|r| r.y_range().contains(t.rect.center().y));
+        assert!(on(&bars, &vip) && !on(&bars, &plain), "the bar is on the VIP row only (sorted: {sorted})");
+        assert!(bars.iter().all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < vip.rect.left()), "a bar is a row high");
+        let tints = fills(&h, VIOLET.gamma_multiply(0.10));
+        assert!(on(&tints, &vip) && !on(&tints, &plain), "the tint is on the VIP row only (sorted: {sorted})");
+        assert_eq!(vip.rect.left(), plain.rect.left(), "a VIP title stands where a plain one does");
+    }
+    let in_queue = |w: &str| words(&h, w).into_iter().filter(|t| frame.contains_rect(t.rect)).collect::<Vec<_>>();
+    assert_eq!(in_queue("VIP").len(), 1, "the head says VIP once, no pill on a row");
+    assert!(in_queue("2").iter().any(|t| t.colour == VIOLET), "its count is violet");
+    common::picture(&mut h, "vip-bar-and-tint", Some(frame));
+}
+
+#[test]
+fn the_head_shows_no_vip_while_no_row_is_vip() {
+    let h = board(world(false), 2200.0);
+    let frame = card(&h, "RUST QUEUE").frame;
+    assert!(words(&h, "VIP").iter().all(|t| !frame.contains_rect(t.rect)));
 }
 
 #[test]

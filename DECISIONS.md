@@ -6595,10 +6595,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The learned rule "Only ask what the reader must decide" now says a message to the architect carries only questions.
   What is undefined becomes a question. What is settled goes in the status comment or the PR. The message opens with
   "N questions". ticket-workflow step 11 names `prw writing check` for every Jira comment.
-  The skill also says never `git add -N` a new file. An intent-to-add file counts as uncommitted for
-  `git status --porcelain --untracked-files=no` (bin/rebase/localbranch.py:67, bin/fixmove.py:120). So Auto-rebase
-  skips the branch and the fixed-locally stash fails. This drops the intent-to-add rule that an earlier
-  session had added.
+  The skill uses `git add -N` for a new file only before the branch has a PR. Once the PR is open, a new file is
+  staged normally. An intent-to-add file counts as uncommitted for `git status --porcelain --untracked-files=no`
+  (bin/rebase/localbranch.py:67, bin/fixmove.py:120). On a watched branch Auto-rebase would skip it and the
+  fixed-locally stash would fail. Then (2026-11-04 01:34), the maintainer to that session: "Only before the PR".
   The IDE trap ("The IDE can save a planted break back into the file") and the stacked-PR rule are taken in. Do not hold
   a push because it may drop an approval on a stacked PR, because PR Watch asks the reviewer again ("Ask for
   reviewers"). Why, the maintainer on recommending, 2026-11-04: "do not recommend". On fyis, "don't overload sam's

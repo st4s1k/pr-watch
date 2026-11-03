@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a review pass that could not read its PR through prw
+
+- **Fixed** A review session can now run `prw read pr`, `prw read prs` and `prw read log`. The guard allowed
+  `prw read pr-checks`, which `prw` never had, and refused `prw read pr`.
+- **Fixed** A new test checks that every `prw read` form a session may run is one `prw` answers.
+
 ### My tickets in Rust: the row's Start and Resume
 
 - **Added** A To Do or In Progress ticket of yours shows Start when nothing is on it. It has no PR, no step and no session.

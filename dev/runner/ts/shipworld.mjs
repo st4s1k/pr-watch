@@ -15,6 +15,7 @@ import { setLaneMark } from './lanestate.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
+import { endLeftovers } from './leftoversworld.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
@@ -131,6 +132,7 @@ export function shipWorld(f, end = '', queueLane = '') {
       try {
         return run()
       } finally {
+        endLeftovers(f.fix, 'cargo check', sayer(f), f.t)   // its test binaries and what they started
         free()
       }
     }, (tests) => flakyTests(f, sha, tests)),

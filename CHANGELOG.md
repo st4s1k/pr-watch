@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Parity check, part 2: 111 unsure lines settled by running prw
+
+- **Added** Nothing changes for you, only tests and a spec. 101 tests in `rust/prw/tests/testsuite` run `prw` as a program
+  and compare it with the old app. 21 pass. 80 are ignored, each naming the item that builds the missing behaviour.
+- **Changed** `dev/specs/rust-parity.md` has no unsure line left. Each line says in Rust, missing, different or not a Rust thing,
+  with the test that shows it. 27 items are queued for the gaps.
+
+### Parity check, part 2: 111 unsure lines settled by running prw
+
+- **Added** Nothing changes for you, only tests and a spec. 101 tests in `rust/prw/tests/testsuite` run `prw` as a program
+  and compare it with the old app. 21 pass. 80 are ignored, each naming the item that builds the missing behaviour.
+- **Changed** `dev/specs/rust-parity.md` has no unsure line left. Each line says in Rust, missing, different or not a Rust thing,
+  with the test that shows it. 27 items are queued for the gaps.
+
 ## v1.289.0 · 2026-11-03
 
 ### Rebase in Rust: a PR left on a merged base moves to main, and a rebase leaves one comment

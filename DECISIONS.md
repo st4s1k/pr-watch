@@ -5032,6 +5032,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   lane, while it is queued (tools item vip-waits-for-needs-and-lifts-them). Was: no rule said what a VIP does with its
   needs, and the Rust runner built it first. Why: on 2026-11-03 the Rust lane was about to build parity check part 3
   before part 2.
+  Then (2026-11-04): a VIP row gets a 2 px violet bar at its left and a faint violet tint, also when sorted. No label
+  or blank rows; the Queue head says "5 VIP" (tools item devboard-vip-bar-and-tint). Was: the divider "VIP · N" and a
+  blank row per group. Why: the maintainer, on the Rust Queue: "are those multiple stacked tables?"; quiz on
+  dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

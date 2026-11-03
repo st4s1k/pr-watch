@@ -8,8 +8,12 @@
  "jira-ticket/jira-create.py": [
   "656dc8936add1183feae9427c27bb8f07796d085ed5dcdd0785ae87df5473f52"
  ],
+ "ticket-workflow/SKILL.md": [
+  "3ba8bb9f82116bdbfe043be8ff03ff6d1593cde6d209424f766b946661a5d4bb"
+ ],
  "writing-std/SKILL.md": [
   "3973a7a464e12fc170e1d3c57918ce21fcb73317d26a66491d89a28a40bfc186",
+  "6d1c7116940224c53c0e173e91f509abecb99d5eb639da87824187a8bf40511f",
   "80b56b2cb653b3e58cce988925c66ab43186a5491848cd1be73ef7c8ca441cdf"
  ]
 }

@@ -263,6 +263,11 @@ than one this way". It replaces Build now, which held one item per lane. A VIP i
 waits only (the usage gate and Bugs); your Pause, Pause here, Stop and a red health check still hold it
 (`runner/ts/vip.ts`).
 
+A VIP waits for the items it needs. Each item it needs counts as VIP too, all the way down, in any lane (the maintainer,
+2026-11-03: "if an item has dependecies, and becomes vip, it's deps become vip, and their deps become vip and so on").
+The queue is read, and the lift is worked out then. It is never written as marks. Unmark the top item and its needs go
+back to their places (`runner/ts/vipneeds.ts`, `board-window/src/reader/vipneeds.rs`).
+
 ## The tests runner (2026-10-22)
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate

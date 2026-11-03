@@ -160,3 +160,64 @@ fn a_click_selects_a_table_and_outside_or_escape_deselects_it() {
     settle(&mut h);
     assert_eq!(borders(&h), 0, "Esc deselects");
 }
+
+fn within(h: &H, key: &str) {
+    let frame = card(h, key).frame;
+    for t in texts_and_dots(h).0 {
+        if frame.expand(2.0).contains(t.rect.center()) {
+            assert!(t.rect.right() <= frame.right() + 1.0, "{:?} runs past its card ({} > {})", t.words, t.rect.right(), frame.right());
+        }
+    }
+}
+
+/// A long title, a long kept-because with a line break and a long kind never widen a table past its card, and a reason
+/// stays on one line
+#[test]
+fn a_table_stays_inside_its_card() {
+    use board_window::reader::items::Kind;
+    let mut r = saved();
+    let long = "new work, waits until the port's 52 parity items are done and the maintainer says so\\nthen it is queued (the maintainer, 2026-11-04 01:26) and a lot more words, done 01:26)";
+    let rows: Vec<_> = (1..=12)
+        .map(|n| QueueRow {
+            id: format!("r{n}"),
+            title: format!("Row {n:02} with a title long enough to need cutting somewhere near the end of the line, and then some more"),
+            n,
+            kind: Some(if n == 7 { Kind::Other("a-surprisingly-long-kind-word-nobody-planned".into()) } else { Kind::Parity }),
+            ..QueueRow::default()
+        })
+        .collect();
+    common::queue(&mut r, "rust", |q| {
+        q.rows = rows;
+        q.rows[0].building = true; // its "Building" line is under In flight, with how long it has built
+        q.rows[0].ran = Some(16);
+    });
+    common::flight(&mut r, "rust", |f| *f = board_window::reader::flight::InFlight::Nothing);
+    r["later"]["rust"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
+    let mut b = Board::new(r);
+    for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {
+        b.folded.insert(k.to_string());
+    }
+    b.later_seen.insert("RUST LATER".into());
+    b.rows.insert("RUST QUEUE".into(), usize::MAX);
+    b.rows.insert("RUST LATER".into(), usize::MAX);
+    let mut h = Harness::builder().with_size(vec2(700.0, 1800.0)).with_pixels_per_point(2.0).with_render_cursor(false).build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
+    settle(&mut h);
+    within(&h, KEY);
+    within(&h, "RUST LATER");
+    let flight = card(&h, "RUST IN FLIGHT").frame;
+    assert!(texts_and_dots(&h).0.iter().any(|t| t.words == "for 16\u{a0}min" && flight.contains_rect(t.rect)), "the Building line says how long, inside its card");
+    within(&h, "RUST IN FLIGHT");
+    let later = card(&h, "RUST LATER").frame;
+    let reasons: Vec<_> = texts_and_dots(&h).0.into_iter().filter(|t| t.words.starts_with("new work") && later.contains_rect(t.rect)).collect();
+    assert_eq!(reasons.len(), 6);
+    assert!(reasons.iter().all(|t| t.rect.height() < 22.0), "a reason is one line");
+    for (n, t) in reasons.iter().enumerate() {
+        let title = texts_and_dots(&h).0.into_iter().find(|x| x.words.starts_with(&format!("A later item number {}", n + 1))).expect("a title");
+        assert!((t.rect.center().y - title.rect.center().y).abs() < 2.0, "a reason sits on its row's line");
+    }
+    let frame = card(&h, KEY).frame;
+    let kind = texts_and_dots(&h).0.into_iter().any(|t| t.words.starts_with("a-surpris") && frame.contains_rect(t.rect));
+    assert!(kind, "a kind of any word shows");
+    let frame = card(&h, KEY).frame;
+    common::picture(&mut h, "table-in-card", Some(frame));
+}

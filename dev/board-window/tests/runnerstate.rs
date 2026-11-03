@@ -153,7 +153,7 @@ fn a_stop_file_reads_stopping() {
     case.panes.push(("pr-watch-rust".into(), "500".into()));
     case.held = holds::read(&mut Kept::default(), &t.path().join("state"));
     assert_eq!(case.held.stops.keys().collect::<Vec<_>>(), ["bugs", "rust"], "holds.json by id, the old STOP-<state> file too");
-    let all = case.read(&t, &["2026-10-30 09:00 start: x"]);
+    let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
     assert_eq!((of(&all, "bugs").state, of(&all, "rust").state), (State::Stopping, State::Stopping));
     assert_eq!(of(&all, "queue").state, State::Waiting, "a runner with no stop of its own goes on");
 }
@@ -178,7 +178,7 @@ fn a_lane_at_the_ship_lock_runs() {
     let waits = "2026-10-30 10:00 [bugs]   waits for the bug runner's release v1.2.3, then pushes the queue change";
     let all = case.read(&t, &[waits]);
     assert_eq!(of(&all, "bugs").state, State::Running, "at the ship lock: not waiting for an item");
-    let all = case.read(&t, &[waits, "2026-10-30 10:05 [bugs] start: later"]);
+    let all = case.read(&t, &[waits, "2026-10-30 10:05 [bugs] start: later", "2026-10-30 10:06 [bugs]   build session: READY abc later"]);
     assert_eq!(of(&all, "bugs").state, State::Waiting, "the lock is past: its idle mark says waiting");
 }
 
@@ -218,7 +218,7 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let t = Tools::new("nops");
     let mut case = Case::new("");
     case.table = Err("ps: exit 1: operation not permitted".into());
-    let all = case.read(&t, &["2026-10-30 09:00 start: x"]);
+    let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
     assert_eq!(all.len(), 5);
     assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err() == "ps: exit 1: operation not permitted"));
     let lines = runner::unread(&all);

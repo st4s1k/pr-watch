@@ -64,3 +64,5 @@
 | Before moving a queued item aside, check whether its runner is building it; a paused build resumes on Resume. | dev/memory/queuing.md | Moved devboard-session-greyed to later/ while its build was cut off by Pause; the runner took it up again at Resume. |
 | A later/ item's lane is the lane it will run in, never "later". | dev/memory/queuing.md | Wrote "lane": "later" in a hand-made later/rust item; the runner refused to queue anything. |
 | A UI item the maintainer says to take now: offer the picture in one line, never start a mockup agent | dev/memory/queuing.md | Sent a mockup agent after "take it now"; the maintainer said not to waste time on it |
+| queue-add takes a Markdown item with a bold title and a *(size · kind)* tag, not JSON | dev/memory/queuing.md | I gave queue-add JSON files and wrote items/ by hand; it refused twice |
+| check an agent's claim against the logs before passing it on | dev/memory/talking-to-the-maintainer.md | the dig agent said the tools lane has no check; queue.log shows its devboard checks |

@@ -5048,7 +5048,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   item. Changed 2026-11-02: each row shows its place 1 to N in the order shown (1 builds next), "after <item>" is a
   small grey note after the title, the building item sits under In flight, VIP is one divider "VIP · N" instead of a
   pill per row, and Kind shows only when it is not "bug" (the maintainer, on the Rust Queue table: "yes, place 1 to
-  40"; queued as `devboard-queue-table-reads-plainly`). Then (2026-11-03): Kind stays as it is while nearly every row is "bug". It fills once the kind parity marks the Rust copy work, so only real bugs stay blank (items-kind-parity). The maintainer: "yes". Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
+  40"; queued as `devboard-queue-table-reads-plainly`). Then (2026-11-03): Kind stays as it is while nearly every row is "bug". It fills once the kind parity marks the Rust copy work, so only real bugs stay blank (items-kind-parity). The maintainer: "yes". Then (2026-11-04): Kind shows for every kind, a bug too (8b60e6a14). Confirmed: the maintainer, 2026-11-04 01:58: "should always display value, not blank for a bug". Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
   my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
   on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
   pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.

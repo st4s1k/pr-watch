@@ -3,7 +3,7 @@
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
 //     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
-//                           no check or a point is no path; else the hand-over, the lessons' table, the done topic, the flag
+//                           no check a point is no path, or a carried "[Image #N]" has no saved copy; else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   the Stop hook: only when the flag is there, it drops it and starts `settle send`, detached,
 //                           for the chat named in the hook's JSON (its session_id, topics::own_name); no name: nothing typed
 //     settle send <text> <name>   waits SETTLE_DELAY s (2), then types the text into the Ghostty terminal titled with
@@ -92,7 +92,27 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     for p in s.points.iter().filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own)) {
         said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its DECISIONS line and items"));
     }
+    for n in image_numbers(&s.carried) {
+        let copy = format!("topics/images/{n}.png");
+        if !s.points.iter().any(|p| p.ends_with(&copy) && is_path(p, repo)) {
+            said.push(format!("[Image #{n}]: no saved copy; copy it to dev/{copy} and put that path in points"));
+        }
+    }
     said
+}
+
+/// The N of each "[Image #N]" in the text, once each
+fn image_numbers(text: &str) -> Vec<u32> {
+    let mut found = Vec::new();
+    for part in text.split("[Image #").skip(1) {
+        let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+        if let Ok(n) = digits.parse() {
+            if !found.contains(&n) {
+                found.push(n);
+            }
+        }
+    }
+    found
 }
 
 /// The hand-over the fresh chat reads after /clear: the points, then the carried message

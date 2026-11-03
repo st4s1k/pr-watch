@@ -37,14 +37,17 @@ pub(crate) fn action_button(ui: &mut Ui, icon: Icon, words: &str, owner: &str, k
 
 /// The same with no hover text of its own: for a button whose words are made on the spot (the stuck button)
 pub(crate) fn plain_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
+    ui.add(button_face(icon, words, kind))
+}
+
+/// An action's button as drawn, not yet added: for one that may be greyed
+pub(crate) fn button_face(icon: Icon, words: &str, kind: Kind) -> egui::Button<'static> {
     let colour = match kind {
         Kind::Plain => TEXT,
         Kind::Danger => RED,
     };
-    let button =
-        egui::Button::image_and_text(icon.image(ICON, colour), RichText::new(words).color(colour))
-            .image_tint_follows_text_color(true);
-    ui.add(button)
+    egui::Button::image_and_text(icon.image(ICON, colour), RichText::new(words).color(colour))
+        .image_tint_follows_text_color(true)
 }
 
 /// An action: egui's button, its icon before its words; the press recorded as "<words> <owner>" and `cmd` run; true
@@ -146,7 +149,7 @@ pub fn quiet(
     quiet_why(ui, b, icon, name, owner, (!enabled).then_some(""), cmd)
 }
 
-/// The same, greyed with `why` on hover while it cannot act: a runner's Session while nothing builds
+/// The same, greyed with `why` on hover while it cannot act: a Session while no session runs
 pub fn quiet_why(
     ui: &mut Ui,
     b: &mut Board,

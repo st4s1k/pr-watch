@@ -140,3 +140,15 @@ on the item that is that event. **Why:** 2026-11-03 three dev tools were found b
 `dev/specs/rust-migration.md:421` had promised one tools item, queued at the switch, to move them onto prw. No one
 queued it. **How to apply:** when a plan says "queued at" or "at the switch", queue that item now with
 `Needs: item <the event's item> done`.
+
+## A later/ item's lane is the lane it will run in
+
+An item under `dev/queue/later/<lane>/` keeps that lane in its "lane" field ("rust", "app"), never "later". On
+2026-11-03 I wrote "lane": "later" by hand, and the runner refused to queue anything until it was fixed.
+
+## "Take it now" can skip the mockup
+
+When the maintainer says to take a UI item now and the topic's Dig already describes the mockup in words, ask in the
+same reply whether they want the picture first. **Why:** 2026-11-03 23:07 "move B ahead, take it now"; I sent a mockup
+agent, and at 23:09 they said "don't waste time on mockup now". **How to apply:** the offer of a picture is one line,
+never a started agent.

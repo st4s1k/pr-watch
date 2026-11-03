@@ -48,6 +48,7 @@ mod serve;
 mod serve_once;
 mod server_ends;
 mod session_events;
+mod session_now;
 mod session_page;
 mod sessions;
 mod settings;

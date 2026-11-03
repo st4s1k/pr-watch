@@ -50,9 +50,18 @@ fn stamp(at: i64) -> Value {
     }
 }
 
+/// What the session says it does: its own line (`prw now`), else the last thing it said.
+fn said(record: &Record) -> &str {
+    if record.line.doing.is_empty() {
+        &record.now
+    } else {
+        &record.line.doing
+    }
+}
+
 /// What the session says it does and its newest tool call, on one line.
 fn doing(record: &Record) -> String {
-    [record.now.as_str(), record.tool.as_str()]
+    [said(record), record.tool.as_str()]
         .iter()
         .filter(|part| !part.is_empty())
         .copied()
@@ -159,15 +168,15 @@ fn line(record: &Record) -> Value {
     let role = words(&record.kind).1;
     let busy = ["starting", "working"].contains(&record.state.as_str());
     let state = if busy { "working" } else { "idle" };
-    let said = [role, state, record.now.as_str()]
+    let text = [role, state, said(record)]
         .iter()
         .filter(|part| !part.is_empty())
         .copied()
         .collect::<Vec<_>>()
         .join(" · ");
     json!({
-        "fix": record.kind != "review", "who": record.id, "name": role, "doing": record.now, "waits": "", "on": "",
-        "busy": busy, "now": record.tool, "nowSince": stamp(record.tool_at), "text": said, "title": doing(record),
+        "fix": record.kind != "review", "who": record.id, "name": role, "doing": said(record), "waits": record.line.waits, "on": record.line.on,
+        "busy": busy, "now": record.tool, "nowSince": stamp(record.tool_at), "text": text, "title": doing(record),
     })
 }
 

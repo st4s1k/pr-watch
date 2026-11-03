@@ -13,7 +13,7 @@ use crate::{did, end, launch};
 const LINE: usize = 160;
 
 /// One line of `text`: its whitespace folded, cut at `LINE` characters.
-pub(crate) fn one_line(text: &str) -> String {
+pub fn one_line(text: &str) -> String {
     let folded = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match folded.char_indices().nth(LINE) {
         Some((cut, _)) => format!("{}…", folded[..cut].trim_end()),
@@ -46,6 +46,10 @@ pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<Stri
     // a late word of a session that is closed changes nothing
     if session.state == "ended" {
         return Ok(format!("{id} has ended\n"));
+    }
+    // a turn that ends with a run going and no line is sent back (exit 2, the words on stderr)
+    if word == "stop" && !crate::now::owed(&session, &hook).is_empty() {
+        return Err(crate::now::SAY.into());
     }
     let at = clock::now();
     let base = || Change {

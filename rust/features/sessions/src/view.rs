@@ -23,6 +23,8 @@ pub fn of(record: &Record) -> Value {
         "claude": record.claude, "since": clock::stamp(record.since), "state": record.state,
         "folder": record.folder, "now": record.now, "tool": record.tool, "tool_at": stamp(record.tool_at),
         "event": record.event, "event_at": stamp(record.event_at),
+        "doing": record.line.doing, "waits": record.line.waits, "on": record.line.on,
+        "line_at": stamp(record.line.at),
     })
 }
 
@@ -32,7 +34,7 @@ fn merge(host: &mut Value, record: &Record) {
     if let Some(fields) = host.as_object_mut() {
         for name in [
             "kind", "key", "claude", "state", "folder", "now", "tool", "tool_at", "event",
-            "event_at",
+            "event_at", "doing", "waits", "on", "line_at",
         ] {
             fields.insert(name.into(), known[name].clone());
         }

@@ -95,7 +95,7 @@ fn quiet_world(slow_ms: u64) -> String {
 }
 
 /// The fake gh's world for the health check: who gh is, and whether the repo reads.
-fn health_world(login: (i32, &str), repo: (i32, &str)) -> String {
+pub(crate) fn health_world(login: (i32, &str), repo: (i32, &str)) -> String {
     let one = |args: &[&str], (code, said): (i32, &str)| {
         if code == 0 {
             json!({"args": args, "stdout": said})

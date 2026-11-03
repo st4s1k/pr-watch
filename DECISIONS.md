@@ -1000,6 +1000,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   round 2 (`-2`). A message for a PR goes to the session the table names for
   it, never to one that only shares a name; a session under an old name keeps it until it ends. The maintainer: "Yes
   to both" (a restarted fix session is round 2; old names stay until their sessions end).
+  Then (2026-11-04): names go from the widest scope to the narrowest, the stage last:
+  `<ticket>-<repo>-<PR>-<stage>`, round after it (`API-4790-accounts-171-fix`, `API-5212-orders-176-review-2`,
+  `API-4934-trading-plan`, `orders-202-mine`, `69a79bad-chat`). Each stage's session says its stage, so Build it
+  starts a `-build` session (the rule "Each kind of session has its own model and effort" below). No code reads a name: what needs a
+  session's repo reads its record. Old names stay; only a few ended sessions can start again under one. Job ids in the
+  state table stay kind first. Why: the maintainer, 2026-11-03 16:58: "session names should go descending in scope
+  <ticket>-<pr>-<state> like API-1234-accounts-123-conflict/review/fix/etc.", 17:00: "just like iso time same logic
+  ... easy to zone in on a specific session", and 2026-11-04 00:12: "every stage has a session, and one session
+  passes the result to the next, why not call things what they are?", then "yes, queue it".
   Then (2026-10-28), state machine step 5 part 2: a fix session stages and runs `fixes-staged` (`bin/apppush/`);
   once the review read it and all is settled, PR Watch folds it into the PR's one commit in its own clone, pushes
   with a lease on the head reviewed and posts the note and the drafted replies. No session gets a push word, and the
@@ -2092,6 +2101,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   for everyone": a plan whose Claude Code runs Sonnet would spend its limit on Opus. Planning and building apart
   (2026-10-15, after the dev runners' plan/build split): "I wanna try this plan and implement thing on PR Watch as
   well, where we choose models in settings"; to two rows and a restart at Build it in the same conversation: "yes".
+  Then (2026-11-04): Build it always ends the plan session and starts a build session of its own name
+  (`<ticket>-<repo>-build`) that resumes the plan's conversation, the building flags or not; was: a restart only
+  when the building row differs, else the word sent to the running plan session under its plan name. Why: the
+  maintainer: "why not call things what they are?" (the rule "In the automatic flow each PR gets a fix session of its own").
   The model list is Claude Code's /model list (2026-10-15, the maintainer, showing /model beside Settings: "why are not
   these models used in dropdowns ... as in /model command", then "queue both"): Default (recommended), Opus, Fable,
   Sonnet, Haiku, so a row can name any model Claude Code offers.

@@ -36,7 +36,7 @@ const matches = (re: RegExp) => (v: unknown): v is string => typeof v === 'strin
 
 export const LANES: readonly FolderName[] = FOLDERS.map((r) => r.folder)       // the queue's folders (lanetable.ts)
 const SIZES = ['S', 'M', 'L', 'XL'] as const
-const KINDS = ['bug', 'parity', 'behaviour', 'feature', 'docs', 'polish'] as const
+const isKind = matches(/^[a-z]+(-[a-z]+)*$/)         // any one word of lowercase letters and hyphens (2026-11-04); the known six: order.ts
 export type Lane = FolderName
 export type State = 'queued' | 'parked' | 'later' | 'done'
 const isLane = oneOf(LANES)
@@ -70,7 +70,7 @@ const FIELDS = {
   id: need(isId, 'a name of letters, digits, . _ -'),
   title: need(isLine, 'one non-empty line'),
   size: need(oneOf(SIZES), `one of ${SIZES.join(', ')}`),
-  kind: need(oneOf(KINDS), `one of ${KINDS.join(', ')}`),
+  kind: need(isKind, 'one word of lowercase letters and hyphens'),
   lane: need(isLane, `one of ${LANES.join(', ')}`),
   content: need(isPaths, 'a list of paths items/….md'),
   queued: maybe(isAt, 'a time YYYY-MM-DD HH:MM'),

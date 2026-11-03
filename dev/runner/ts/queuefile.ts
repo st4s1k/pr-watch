@@ -14,7 +14,7 @@
 export type Lane = 'queue' | 'bugs'
 export type Block = string[]
 
-export const TAG = /\*\((S|M|L|XL) · (\w+)\)\*/
+export const TAG = /\*\((S|M|L|XL) · ([a-z-]+)\)\*/
 export const QUEUED = /^\s*Queued:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/m   // an item's "Queued: <local time>" line
 // a bold title: its closing ** never follows a space, as in Markdown (2026-10-15: the title 'begins with "- **" is
 // queued' was cut at its own "- **", and the runner built it twice)

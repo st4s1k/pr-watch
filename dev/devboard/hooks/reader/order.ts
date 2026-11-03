@@ -29,11 +29,13 @@ const QUEUED = /^\s*Queued:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/m   // an item's "
 
 type Rank = [boolean, number]
 
-// (a move-out, kind) of an item's text, the order inside a size, smaller first; null with no tag or an unknown kind
+// (a move-out, kind) of an item's text, the order inside a size, smaller first; null with no tag. A kind the six do not
+// name (any one word, 2026-11-04) goes after polish
 export function rank(text: string): Rank | null {
   const m = TAG.exec(text)
-  if (!m || !KINDS.includes(m[2]!)) return null
-  return [text.trimStart().replace(/^\d+\. /, '').startsWith('**Move-out:'), KINDS.indexOf(m[2]!)]
+  if (!m) return null
+  const known = KINDS.indexOf(m[2]!)
+  return [text.trimStart().replace(/^\d+\. /, '').startsWith('**Move-out:'), known < 0 ? KINDS.length : known]
 }
 
 // The size whose turn an item takes: S, M or L (XL takes L's)

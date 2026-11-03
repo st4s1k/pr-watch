@@ -38,7 +38,7 @@ fn an_item_handed_to_its_check_shows_its_four_stages_and_the_step_it_is_on() {
     w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 node /x/cli.mjs ship {sha}\n"));
     let log = ["09:40 start: The item.", &format!("10:10   build session: READY {s7} The item."), &format!("10:28   {s7} parses"), &format!("10:29   {s7} runs cargo")];
     let f = item_of(&w.flights(&log), "queue");
-    assert_eq!((f.item.as_str(), f.commit.as_str(), f.size, f.kind), ("The item", s7, Some(Size::M), Some(Kind::Bug)));
+    assert_eq!((f.item.as_str(), f.commit.as_str(), f.size, f.kind.clone()), ("The item", s7, Some(Size::M), Some(Kind::Bug)));
     assert_eq!(words(&stage(&f, StageName::Build)), (Done, "30", "min", "09:40 – 10:10 · ready"), "its own build's times");
     let check = stage(&f, StageName::Check);
     assert_eq!((words(&check), check.step.as_str()), ((Running, "2", "min", "cargo runs · since 10:28"), "cargo"));

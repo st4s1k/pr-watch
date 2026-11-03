@@ -197,7 +197,7 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, String> {
     let item = dots_off(&b.item);
     let (size, kind, md) = item_file(kept, c, &item);
-    let sized = (size.map_or("", Size::word), kind.map_or("", Kind::word));
+    let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
     let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1).or(usual_build).filter(|m| *m != 0.0).unwrap_or(30.0);
     let began = hang::since(c.now, b.seconds);
@@ -216,7 +216,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         commit: String::new(),
         pushed: None,
         size,
-        kind,
+        kind: kind.clone(),
         units: units(c, Some(b), "", &item),
         usual: buildcosts::expected(c.with.built, sized.0, sized.1),
         stages: all,

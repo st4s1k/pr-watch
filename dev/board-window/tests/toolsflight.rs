@@ -166,7 +166,7 @@ fn a_record_that_is_no_json_or_has_a_word_the_window_does_not_know_is_red() {
         ("[1, 2]", "state/tools-flight.json is not a record"),
         (r#"{"item": "X", "stage": "baking"}"#, "stage \"baking\" is not build, check, merge, live or done"),
         (r#"{"item": "X", "size": "XXL"}"#, "size \"XXL\" is not S, M, L or XL"),
-        (r#"{"item": "X", "kind": "wish"}"#, "kind \"wish\" is not a kind"),
+        (r#"{"item": "X", "kind": "two words"}"#, "kind \"two words\" is not a kind"),
         (r#"{"item": "X", "by": "robot"}"#, "by \"robot\" is neither runner nor hand"),
     ] {
         t.file("state/tools-flight.json", text);

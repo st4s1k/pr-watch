@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{autofix, dialog, drafts, flow, words, work};
+use crate::{autofix, dialog, drafts, flow, round, words, work};
 
 /// The card of `key`, or null: `state_dir` holds the drafts.
 pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
@@ -15,6 +15,14 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
     };
     let questions: Vec<Value> = words::asked(conn, key)
         .map(|text| {
+            if let Some(Value::Object(mut one)) = round::shown(conn, key) {
+                one.extend([
+                    ("key".into(), json!(key)),
+                    ("text".into(), json!(text)),
+                    ("answer".into(), Value::Null),
+                ]);
+                return Value::Object(one);
+            }
             let (text, found) = drafts::named(state_dir, key, &text);
             let mut one = json!({"key": key, "text": text, "answer": null});
             if !found.is_empty() {

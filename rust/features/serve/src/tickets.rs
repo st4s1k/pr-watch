@@ -44,6 +44,7 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/stop", post(stop))
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
+        .route("/api/tickets/mark", post(mark))
         .route("/api/tickets/auto", post(auto))
         .route("/api/tickets/choose", post(choose))
         .route("/api/tickets/question", post(question))
@@ -253,6 +254,22 @@ async fn answer(app: State<App>, Json(request): Json<Value>) -> Response {
             conn,
             (&key_of(request), text),
             &request["version"],
+            clock::now(),
+        )
+    })
+    .await
+}
+
+/// The card's Accept, Write your own and Accept all on a round of questions: {"key", "marks": [{"n", "accept" | "text" |
+/// "clear"}]}. The round goes to the session as one message with the last answer.
+async fn mark(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        let marks = request["marks"].as_array().map_or(&[][..], Vec::as_slice);
+        prw_tickets::press_round(
+            &shared.state_dir,
+            registry,
+            conn,
+            (&key_of(request), marks),
             clock::now(),
         )
     })

@@ -32,6 +32,7 @@ mod question;
 mod read;
 mod remind;
 mod repomove;
+mod round;
 mod stage;
 mod statuses;
 mod step;
@@ -64,6 +65,7 @@ pub use moves::answer as move_answer;
 pub use others::{answer as answer_question, decision};
 pub use others::{card, story_of};
 pub use repomove::{move_repo, Restart};
+pub use round::{lines as round_lines, press as press_round, One as Asked};
 pub use statuses::shown as jira_moves;
 pub use view::{answer, groups_of};
 pub use words::{

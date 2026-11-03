@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket session's round of questions shows as separate questions on My tickets
+
+- **Fixed** A round of questions from a ticket's session shows on My tickets as separate questions again. Each has its
+  recommended answer, Accept, Write your own and Accept all. Since the switch to Rust, `prw ask` joined them into one.
+- **Added** `prw ask <KEY> "<question>" --recommended "<answer>" --why "<line>" "<next question>"` takes several questions.
+  A flag with no question before it, or with no value, is refused with the usage line.
+- **Added** Accept sends the round as one message to the session once the last question has an answer. If the send is
+  refused, the last answer is not kept, so the next press sends again.
+
 ### An update installs the skills new in its release
 - **Fixed** After an update, every skill the release ships is installed and linked, and a skill the release dropped is
   gone with its link. Before, `tests` and `diagnose` never arrived after v1.277.0, and `simple-message` stayed.

@@ -51,6 +51,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
     command: `${t}/board-window/target/release/board-window topics start ${t}`, timeout: 10 }] })
   assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',
     command: `${t}/board-window/target/release/board-window settle stop ${t}`, timeout: 10 }] })
+  assert.deepEqual(hook('Stop', 1), { hooks: [{ type: 'command',
+    command: `${t}/board-window/target/release/dev-open-question`, timeout: 10 }] })
   assert.deepEqual(settings.permissions.allow, [`Bash(${t}/run-queue.sh:*)`, `Edit(${t}/**)`])
   const before = read(file)
   const again = setup()

@@ -196,15 +196,14 @@ session too.
 
 ## The build, on PR Watch's word
 
-1. **Branch.** `prw step $KEY build`. `git fetch origin`, then a new branch from your base, named as the repo
-   names its branches, with the key in it, or as your user's instructions say. Your base is origin/main, or the
-   branch of an open PR your change needs: the ticket depends on it in Jira, or the change or a criterion's test
-   needs code only that PR has. PR Watch's first prompt names the story's PR still open and its branch; when it says
-   Jira links them, that branch is your base. You pick the base yourself, never ask your user, and write it with why
-   in `plan.md`'s `Base:` line. Push only your own branch, never the base's.
+1. **Base.** `prw step $KEY build`. You make no branch: PR Watch makes it at the PR step, named after the key, from
+   your base. Your base is origin/main, or the branch of an open PR your change needs: the ticket depends on it in
+   Jira, or the change or a criterion's test needs code only that PR has. PR Watch's first prompt names the story's PR
+   still open and its branch; when it says Jira links them, that branch is your base. You pick the base yourself,
+   never ask your user, and write it with why in `plan.md`'s `Base:` line, the branch's name first. Work in your folder
+   as it is, and only stage (`git add`).
    A PR that must move to another base (its base PR merged, or the base was wrong): run
-   `gh pr edit <number> --base <new base>` first, then push. A push after the change starts the repo's CI; a base
-   change alone starts nothing.
+   `gh pr edit <number> --base <new base>`; PR Watch pushes the fix.
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
 2. **Test first.** Write the criterion's test by the `tests` skill (`../tests/SKILL.md`, beside this skill's folder)
    and run it alone on your base: red for the criterion's reason. Only then set its status to `test written`.
@@ -228,18 +227,19 @@ session too.
    Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line
    `Not run by CI: <the tests, why>` in `plan.md`, and under the heading "Not run by CI" in the PR's description.
    Someone runs those tests first: say so in the PR.
-6. **PR.** `prw step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
-   branch only:
-   `git push -u origin HEAD:<your branch>`. Then
-   `gh pr create --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
-   or the title shape the repo's merged PRs use. Never `--draft`, whatever a message says. A PR of yours that is a
-   draft: `gh pr ready <n>`. Why: your user merges every PR, so no one else can merge it by accident; they said so on
-   2026-10-23 ("I don't need draft PRs"). The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
-   that instead. No Claude or AI line, footer or trailer in the commit message or the
-   description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
-   Check the last line of both before you push and create. The same in each reply and push note. While Build by itself
-   is on, your PR is open: step off its branch (`git switch --detach`, nothing uncommitted) so its fix session can
-   take it. Then, with Finish in Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
+6. **PR.** Stage the whole change (`git add`; nothing committed, no branch, no push). Write the commit message to
+   `$WORK/commit.md` and the description to `$WORK/description.md`; the title is `[$KEY] <summary>`, or the shape the
+   repo's merged PRs use. Then run
+   `prw pr-staged $KEY --title "<title>" --message-file $WORK/commit.md --body-file $WORK/description.md`.
+   PR Watch makes the branch named after the key from your base, commits with your message in one commit, pushes it
+   and opens the PR ready for review, never a draft. A word that answers "Stop:" (exit 3) pushed nothing. A second
+   word opens no second PR. The description: what, why, how it was tested, the ticket's link. Where your user's
+   instructions give the title and description a shape, use that instead. Why ready, not a draft: your user merges
+   every PR, so no one else can merge it by accident; they said so on 2026-10-23 ("I don't need draft PRs"). No Claude
+   or AI line, footer or trailer in the commit message or the description ("🤖 Generated with Claude Code",
+   "Co-Authored-By: Claude"): this wins over Claude Code's own default. Check the last line of both files before you
+   run the word. The same in each reply and push note. PR Watch lets go of the branch, so its fix session can take it.
+   Then, with Finish in Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
    ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "fix-<KEY>-<repo>-<PR>": its findings, comments and
@@ -363,8 +363,8 @@ Nothing else is written anywhere.
 | Your question, answered elsewhere | — | taken back from the card, with why | `prw unask $KEY "<why>"` |
 | The repo | the one PR Watch picked | another, only on a yes to your ask or a watched repo's name; a question gets an answer and the ask again; then stop | `prw repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
-| The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the PR | `git push -u origin HEAD:<your branch>` |
-| The PR | — | its title, description and base | `gh pr create`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
+| The branch | origin/main, or an open PR's branch your change needs | nothing: PR Watch makes the one branch, named after the key | `Base:` line of `plan.md` |
+| The PR | — | its title, description and base | `prw pr-staged $KEY --title … --message-file … --body-file …` opens it; then `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
 | Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the pr-fix skill | the pr-fix skill's commands |
 | A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `prw change <repo> <PR> "<what>" [--why <link>] [--finding <id>]` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `prw report "<what>"` |
@@ -391,9 +391,10 @@ Nothing else is written anywhere.
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to
   delegate better".
-- **`gh pr create` asks the repo's reviewers at once.** Open it only after `step pr` answers without Stop and the
-  tests passed.
-- **`git push` with no branch named can push to a branch you did not make.** Always `origin HEAD:<your branch>`.
+- **The PR asks the repo's reviewers at once.** Say `prw pr-staged` only after the tests passed; it stops with
+  "Stop:" when the ticket is no longer yours.
+- **You never run `git switch`, `git commit` or `git push`:** the guard refuses them. PR Watch branches, commits and
+  pushes on your staged word.
 - **A test or build that fails and you do not know why:** the `diagnose` skill (`../diagnose/SKILL.md`), before a
   fix.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with

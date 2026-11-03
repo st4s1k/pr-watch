@@ -79,6 +79,7 @@ mod tickets_assignee;
 mod tickets_auto;
 mod tickets_choose;
 mod tickets_finish;
+mod tickets_first_pr;
 mod tickets_flow;
 mod tickets_folders;
 mod tickets_instructions;

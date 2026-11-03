@@ -6487,3 +6487,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   who pushes follows "Auto-push needs no dev session", and a PR that opens ready follows "A ticket you start is planned
   and built by PR Watch's own session". Queue item "My tickets in Rust: Start and the plan as the old app did them",
   part 2.
+- **The move to Rust copies the old app first, then improves (2026-11-03).** Rust does what the old Python app did,
+  no more and no less, before anything is made better. Where the two differ, the old app wins, unless a decision
+  here records the Rust way. A better way is its own item after the copy. The parity check runs both apps on the same
+  scenarios once and compares everything people see, both ways (queue item rust-parity-run-both, in place of parity
+  check parts 3 and 4). Why: the check went piece by piece, and on 2026-11-03 Rust showed a teammate's PR In review,
+  which the old app never did (not-reviewed-pr-quiet). The maintainer: "there are rules of refactoring, and migrating
+  to another language is no different, first you copy the logic without extra effort, and then you improve piece by
+  piece".

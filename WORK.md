@@ -1,7 +1,7 @@
 # Building pr-watch
 
-The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the hand-over is
-`dev/notes/resume-here.md`. Why things are the way they are: `DECISIONS.md` (add a decision the day the maintainer
+The rules for every builder, Claude or not. Items live in `dev/queue/<lane>/` on the `queue` branch; the open topics are
+`dev/topics/<name>.md`. Why things are the way they are: `DECISIONS.md` (add a decision the day the maintainer
 settles it, with its reason, when it passes the bar at the top of that file). What shipped: `CHANGELOG.md` and
 `git log`.
 
@@ -11,7 +11,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
    `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
-3. Read `dev/notes/resume-here.md` and DECISIONS.md's titles, then take the first item of `dev/queue/<lane>/`.
+3. Read the open topics (`dev/topics/`, listed at a new chat) and DECISIONS.md's titles, then take the first item of `dev/queue/<lane>/`.
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
    releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `install.sh` here
    and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
@@ -25,7 +25,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
    (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session
    every 2 or 3 queue items (a long session rereads a big context at every reply); before ending one,
-   `dev/notes/resume-here.md` says exactly where things are.
+   the topic file in `dev/topics/` says exactly where things are.
 
 ## Rules for building
 

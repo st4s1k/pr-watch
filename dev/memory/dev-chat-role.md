@@ -109,7 +109,7 @@ queue (the maintainer: "fixes should be persisted").
 **The chain (the maintainer, 2026-10-16):** "a topological hierarchy of issue notification flow review >
 implementation > pr-watch-dev". A private review sends its problems to the ticket's session (the leader), never to
 pr-watch-dev directly; the leader forwards each, naming the review session. A review's problem is settled at once by
-the three together; what can't be, goes in resume-here.md's "Auto-flow problems" for him. Reviews get the line by
+the three together; what can't be, goes in a topic file in dev/topics/ for him. Reviews get the line by
 hand until the queued item "A private review of a ticket's PR tells the ticket's session…" ships.
 
 **Down the chain too (the maintainer, 2026-10-19):** "you are communicating with impl, and impl is communicating with
@@ -209,7 +209,7 @@ Don't ask the maintainer to open a ticket board session. Ticket board work is qu
 Since 2026-10-25 the maintainer also runs Gemini in Antigravity (their $20 Gemini plan) on this repo, by the root
 `AGENTS.md` (the open AGENTS.md convention, so any coding agent reads it). It reads the hand-over, CLAUDE.md, WORK.md,
 DECISIONS.md and `dev/memory/`, builds while the runners are stopped, releases through `./dev/run-queue.sh release` or
-the watchdog, and writes its lines into `dev/notes/resume-here.md`'s Now block.
+the watchdog, and writes its lines into its topic file in `dev/topics/`.
 
 **Why:** Claude usage ran out (week at 100 %, API credit spent); the maintainer: "it should be able to inform you
 about what it changed".

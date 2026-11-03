@@ -19,6 +19,10 @@ fn main() -> eframe::Result {
     if args.first().is_some_and(|a| a == "settle") {
         std::process::exit(board_window::settle::main(&args[1..]));
     }
+    // `board-window topics start <tools>`: the SessionStart hook with the open topics (topics.rs), no window
+    if args.first().is_some_and(|a| a == "topics") {
+        std::process::exit(board_window::topics::main(&args[1..]));
+    }
     let Some(tools) = std::env::args().nth(1).map(PathBuf::from) else {
         eprintln!("usage: board-window <tools folder>");
         std::process::exit(2);

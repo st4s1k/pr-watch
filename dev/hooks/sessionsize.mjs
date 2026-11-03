@@ -26,7 +26,7 @@ export function main() {
     } catch {
       state = {}
     }
-    const note = reminder(sizeMb, state[session] ?? undefined, join(t, 'notes', 'resume-here.md'))
+    const note = reminder(sizeMb, state[session] ?? undefined, join(t, 'topics'))
     if (!note) return 0
     state[session] = sizeMb
     writeFileSync(file, JSON.stringify(state))

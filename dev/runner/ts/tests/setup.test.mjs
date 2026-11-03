@@ -1,5 +1,5 @@
 // dev/setup.sh hooks: the dev session's hooks in the clone's .claude/settings.local.json, the usage gate before a
-// workflow, the session size reminder and resume after /clear, each run as run-queue.sh <tool>, and /settle's Stop
+// workflow, the session size reminder and the open topics at a new chat, each run as run-queue.sh <tool>, and /settle's Stop
 // hook (board-window settle stop); a hook of ours already there (its Python file before the dev side was
 // TypeScript, or from another folder) replaced in its place, none doubled, a hook of yours kept; the runner's
 // commands allowed once; run again, it changes nothing and says so.
@@ -29,6 +29,7 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
         timeout: 60 }] }],
       UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo mine' }] },
         { hooks: [{ type: 'command', command: `/usr/bin/python3 ${old}/hooks/session-size-reminder.py`, timeout: 10 }] }],
+      SessionStart: [{ matcher: 'clear', hooks: [{ type: 'command', command: `${old}/run-queue.sh resume-after-clear`, timeout: 10 }] }],
     },
     permissions: { allow: [`Bash(${t}/run-queue.sh:*)`] },
   }, null, 2))
@@ -45,8 +46,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
   const prompt = settings.hooks.UserPromptSubmit.map((e) => e.hooks[0].command)
   assert.deepEqual(prompt.slice(0, 2), ['echo mine', `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
   assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 3, prompt.join('\n'))
-  assert.deepEqual(hook('SessionStart'), { matcher: 'clear', hooks: [{ type: 'command',
-    command: `${t}/run-queue.sh resume-after-clear`, timeout: 10 }] })
+  assert.deepEqual(hook('SessionStart'), { matcher: 'startup|clear', hooks: [{ type: 'command',
+    command: `${t}/board-window/target/release/board-window topics start ${t}`, timeout: 10 }] })
   assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',
     command: `${t}/board-window/target/release/board-window settle stop ${t}`, timeout: 10 }] })
   assert.deepEqual(settings.permissions.allow, [`Bash(${t}/run-queue.sh:*)`, `Edit(${t}/**)`])

@@ -25,6 +25,12 @@ impl Repo {
         self.0.join("dev")
     }
 
+    /// A Claude Code records folder with one chat named topic-a (session s1); `stop` finds the chat by it
+    fn chat(&self) {
+        fs::create_dir_all(self.0.join("cfg/sessions")).unwrap();
+        fs::write(self.0.join("cfg/sessions/7.json"), r#"{"pid":7,"sessionId":"s1","name":"topic-a"}"#).unwrap();
+    }
+
     fn flag(&self) -> PathBuf {
         self.tools().join("state/.settle-clear")
     }
@@ -36,6 +42,7 @@ impl Repo {
             .arg(self.tools())
             .env("SETTLE_DELAY", "0")
             .env("SETTLE_SENT", sent)
+            .env("CLAUDE_CONFIG_DIR", self.0.join("cfg"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -88,13 +95,25 @@ fn typed(sent: &Path, ms: u64) -> String {
 fn flag_set_types_clear_once_and_clears_flag() {
     let repo = Repo::new("flag");
     let sent = repo.0.join("sent.txt");
+    repo.chat();
     fs::write(repo.flag(), "").unwrap();
-    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
-    assert_eq!(typed(&sent, 5000), "/clear\n");
+    let hook = r#"{"session_id":"s1"}"#;
+    assert_eq!(repo.run("stop", hook, &sent).status.code(), Some(0));
+    assert_eq!(typed(&sent, 5000), "/clear topic-a\n");
     assert!(!repo.flag().exists());
-    assert_eq!(repo.run("stop", "{}", &sent).status.code(), Some(0));
+    assert_eq!(repo.run("stop", hook, &sent).status.code(), Some(0));
     sleep(Duration::from_secs(1));
-    assert_eq!(fs::read_to_string(&sent).unwrap(), "/clear\n");
+    assert_eq!(fs::read_to_string(&sent).unwrap(), "/clear topic-a\n");
+}
+
+#[test]
+fn stop_without_name_types_nothing() {
+    let repo = Repo::new("noname");
+    let sent = repo.0.join("sent.txt");
+    fs::write(repo.flag(), "").unwrap();
+    assert_eq!(repo.run("stop", r#"{"session_id":"none"}"#, &sent).status.code(), Some(0));
+    sleep(Duration::from_secs(1));
+    assert!(!sent.exists());
 }
 
 #[test]

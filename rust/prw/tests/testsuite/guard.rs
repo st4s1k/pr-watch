@@ -236,6 +236,36 @@ fn a_guard_that_sleeps_twenty_milliseconds_on_a_refusal_is_caught() {
     assert!(!refusal_is_quick(slow, start_only));
 }
 
+/// A form the guard allows after `prw read` that prw does not answer is a refusal nobody can see until a pass hits it.
+#[test]
+fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {
+    let (s, _) = world();
+    let usage = s.prw(&["read", "no-such-form"]).err;
+    let answered: Vec<&str> = usage
+        .split_once("prw read")
+        .map_or("", |(_, forms)| forms)
+        .split('|')
+        .filter_map(|part| part.split_whitespace().next())
+        .collect();
+    for kind in KINDS {
+        for word in words(&s, kind)["words"].as_array().expect("words") {
+            if word["name"] != "read" {
+                continue;
+            }
+            for form in word["forms"].as_array().unwrap() {
+                let form = form.as_str().unwrap();
+                if form.starts_with('/') {
+                    continue;
+                }
+                assert!(
+                    answered.contains(&form),
+                    "{kind}: prw read {form} is allowed but prw does not answer it: {usage}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn the_word_block_lists_exactly_the_kinds_table() {
     let (s, _) = world();

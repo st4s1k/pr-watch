@@ -2481,6 +2481,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a mockup and was said so). Try GitHub looks by hand on a real PR's lock before queueing (PUT the review body, keep
   the old one): GitHub comments turn newlines into breaks, mermaid needs its own colours, and <sub> is too small for
   the time.
+  Then (2026-11-03): when a pass starts, it hides our earlier locks and old change requests on GitHub as outdated. It
+  does so right after its own lock is up. It hides only what GitHub no longer counts as our review, never a request that
+  still blocks the merge. Approvals, findings and reviews with no AI footer stay. Was: the latest finished lock stayed
+  shown, and the old app hid older ones at the next pass's end. Rust hid none. Why: on 2026-11-03 a PR still showed an
+  older pass's lock and dismissed request in full after the next pass. Item: rust-new-pass-hides-old-locks.
 - **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
   "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
   settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the card never

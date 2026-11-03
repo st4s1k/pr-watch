@@ -51,9 +51,9 @@ test('a batch is said, triaged by one session with the records under its task, a
 
 test("the triage's task names the runner's folders and asks for one last line", () => {
   const task = triagePrompt('/t', '/r', '[]')
-  assert.match(task, /\/t\/queue\/bugs\/\*\.item, \/t\/queue\/parked\/bugs\/\*\.item and \/t\/inbox\/bugs\/\*\.item/)
-  assert.match(task, /\/t\/queue\/done\/bugs\//)
-  assert.match(task, /run \/t\/run-queue\.sh queue-add --force error-<id> \/t\/sessions\/error-<id>\.item/)
+  assert.match(task, /\/t\/queue\/rust\/\*\.json, \/t\/queue\/parked\/rust\/\*\.json and \/t\/queue\/items\/\*\.md/)
+  assert.match(task, /\/t\/queue\/done\/rust\//)
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane rust error-<id> \/t\/sessions\/error-<id>\.item/)
   assert.match(task, /Record each with \/t\/run-queue\.sh errorwatch --outcome <id> <kind> "<text>"/)
   assert.match(task, /End with exactly one last line: READY triage, or FAILED triage · <why>\.\n/)
 })
@@ -122,7 +122,7 @@ test('triagePrompt sends an app defect to the Rust lane and looks in the .json f
   const task = triagePrompt('/t', '/r', '[]')
   assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane rust error-<id> /)
   assert.match(task, /\/t\/queue\/rust\/\*\.json, \/t\/queue\/parked\/rust\/\*\.json and \/t\/queue\/items\/\*\.md/)
-  assert.doesNotMatch(task, /\.item, |pr-watch-ctl/)
+  assert.doesNotMatch(task, /\*\.item, |pr-watch-ctl/)
 })
 
 test('after READY each line of --lines is told once; after FAILED none', async () => {

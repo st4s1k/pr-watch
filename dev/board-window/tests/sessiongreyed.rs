@@ -1,0 +1,274 @@
+// Session is on only while a runner session of its lane runs; else greyed with its reason on hover. Clean up is greyed
+// while nothing is idle. A greyed press adds no note and runs nothing.
+mod common;
+
+use board_window::reader::building::{Building, Session};
+use board_window::reader::flight::{Flight, InFlight};
+use board_window::reader::items::{Kind, Size};
+use board_window::reader::runner::State;
+use board_window::reader::sessions::{Cost, On, RunnerSession, RunsOn, Sessions};
+use board_window::reader::shipping::{Ship, StageState};
+use board_window::reader::stages::{self, Stage, StageName};
+use board_window::{saved, Recorder};
+use common::*;
+use eframe::egui::{accesskit::Role, Rect};
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use egui_kittest::Harness;
+use board_window::Board;
+use serde_json::{json, Value, from_value};
+use std::result::Result;
+
+const RUST_ITEM: &str = "Rust parity: the pull request list sorts its rows the way the old app does";
+/// The Tools lane's item
+const TOOLS_ITEM: &str = "The queue runner writes each step to its log with the time it began";
+
+fn rust_session(minutes: u64) -> RunnerSession {
+    RunnerSession {
+        label: "build".into(),
+        pid: "91422".into(),
+        minutes,
+        lane: "rust".into(),
+        cost: Ok(Cost::Units(0.4)),
+        runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None }),
+        step: String::new(),
+    }
+}
+
+/// The Rust lane's item in its Check: cargo runs, 46 minutes, no Claude session
+fn rust_in_check() -> Flight {
+    Flight {
+        item: RUST_ITEM.into(),
+        commit: "3fa91c2".into(),
+        pushed: None,
+        size: Some(Size::M),
+        kind: Some(Kind::Behaviour),
+        units: Some(1.1),
+        usual: Some(1.0),
+        stages: vec![
+            Stage::new(StageName::Build, StageState::Done, "38", "min", "09:52 – 10:30 · ready", 38.0),
+            Stage::new(StageName::Check, StageState::Running, "46", "min", "cargo runs · since 10:31", 1.0).fraction(0.5).step("cargo"),
+            Stage::waits(StageName::Push, "after the check", 1.0),
+            Stage::waits(StageName::Release, "after the push", 8.0),
+        ],
+        since: "09:52".into(),
+        by: None,
+        release_eta: String::new(),
+    }
+}
+
+/// The same item in its Build: its session runs, 12 minutes
+fn rust_in_build() -> Flight {
+    let mut all = vec![stages::building(12, 12 * 60 + 20, 38.0, "10:30")];
+    all.extend(stages::to_come(1.0, 8.0));
+    Flight {
+        item: RUST_ITEM.into(),
+        commit: String::new(),
+        pushed: None,
+        size: Some(Size::M),
+        kind: Some(Kind::Behaviour),
+        units: Some(0.4),
+        usual: Some(1.0),
+        stages: all,
+        since: "09:52".into(),
+        by: None,
+        release_eta: "10:40".into(),
+    }
+}
+
+fn rust_ship() -> Ship {
+    Ship {
+        commit: "3fa91c2".into(),
+        title: RUST_ITEM.into(),
+        check: StageState::Running,
+        push: StageState::Waits,
+        release: StageState::Waits,
+        version: String::new(),
+        pushed: None,
+        nothing: false,
+        shipped_in: None,
+        later: false,
+        parked: false,
+        checked: String::new(),
+        step: "cargo".into(),
+        secs: Some(46 * 60),
+        cut: None,
+    }
+}
+
+/// The saved read with the Rust runner in its Check: shipping, no session
+fn read_rust_in_check() -> Value {
+    let mut r = saved();
+    common::runner(&mut r, "rust", |x| {
+        x.running = true;
+        x.state = State::Shipping;
+        x.paused = None;
+        x.building = None;
+        x.ship = Some(rust_ship());
+    });
+    common::flight(&mut r, "rust", |f| *f = InFlight::Item(rust_in_check()));
+    r["sessions"]["runner"] = json!([]);
+    r
+}
+
+/// The saved read with the Rust runner in its Build: its session runs
+fn read_rust_in_build() -> Value {
+    let mut r = saved();
+    common::runner(&mut r, "rust", |x| {
+        x.running = true;
+        x.state = State::Building;
+        x.paused = None;
+        x.ship = None;
+        x.building = Some(Building {
+            item: RUST_ITEM.into(),
+            minutes: 12,
+            seconds: 740,
+            ran: 12,
+            stage: Session::Build,
+            label: "build".into(),
+            pid: "91422".into(),
+            cost: Ok(Cost::Units(0.4)),
+            note: String::new(),
+        });
+    });
+    common::flight(&mut r, "rust", |f| *f = InFlight::Item(rust_in_build()));
+    r["sessions"]["runner"] = json!([rust_session(12)]);
+    r
+}
+
+
+fn button_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> Rect {
+    h.query_all(By::new().label(name).role(Role::Button))
+        .map(|n| n.rect())
+        .find(|r| frame.contains(r.center()))
+        .unwrap_or_else(|| panic!("no {name} button in {frame:?}"))
+}
+
+fn greyed_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
+    h.query_all(By::new().label(name).role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()))
+        .map(|n| n.accesskit_node().is_disabled())
+        .unwrap_or_else(|| panic!("no {name} button in {frame:?}"))
+}
+
+/// The pointer on `at`, until its tooltip is open
+fn point_at(h: &mut Harness<'static, Board>, at: eframe::egui::Pos2) {
+    h.hover_at(at);
+    settle(h);
+    settle(h);
+}
+
+fn says(h: &Harness<'static, Board>, words: &str) -> bool {
+    h.query_all_by_label(words).next().is_some()
+}
+
+#[test]
+fn in_check_session_is_greyed_with_its_step() {
+    let rec = Recorder::new();
+    let mut h = running(read_rust_in_check(), &rec, WIDE);
+    let frame = card(&h, "RUST IN FLIGHT").frame;
+    assert!(greyed_in(&h, frame, "Session"));
+    let at = button_in(&h, frame, "Session");
+    point_at(&mut h, at.center());
+    assert!(says(&h, "No session runs in Check."));
+    click_in(&mut h, "RUST IN FLIGHT", "Session");
+    assert!(rec.calls().is_empty());
+    assert!(h.state().failed.is_empty());
+}
+
+#[test]
+fn in_build_session_opens_the_window() {
+    let rec = Recorder::new();
+    let mut h = running(read_rust_in_build(), &rec, WIDE);
+    let frame = card(&h, "RUST IN FLIGHT").frame;
+    assert!(!greyed_in(&h, frame, "Session"));
+    let (s, p) = (button_in(&h, frame, "Session"), button_in(&h, frame, "Pause runner"));
+    click_in(&mut h, "RUST IN FLIGHT", "Session");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["session-window 91422 build"]);
+    let h2 = running(read_rust_in_check(), &Recorder::new(), WIDE);
+    let frame2 = card(&h2, "RUST IN FLIGHT").frame;
+    assert_eq!((s, p), (button_in(&h2, frame2, "Session"), button_in(&h2, frame2, "Pause runner")));
+}
+
+#[test]
+fn tools_row_in_check_is_greyed() {
+    let mut r = saved();
+    common::item(&mut r, "tools", |f| {
+        f.stages = vec![
+            Stage::new(StageName::Build, StageState::Done, "14", "min", "built", 6.0),
+            Stage::new(StageName::Check, StageState::Running, "9", "min", "tests", 2.0).fraction(0.5),
+            Stage::waits(StageName::Merge, "onto main", 1.0),
+            Stage::waits(StageName::Live, "after the restart", 1.0),
+        ];
+    });
+    common::runner(&mut r, "tools", |x| {
+        x.running = true;
+        x.state = State::Building;
+        x.paused = None;
+    });
+    r["sessions"]["runner"] = json!([]);
+    let mut h = running(r, &Recorder::new(), WIDE);
+    let frame = card(&h, "RUNNERS").frame;
+    let rect = h
+        .query_all(By::new().label("Session").role(Role::Button))
+        .filter(|n| frame.contains(n.rect().center()))
+        .nth(3)
+        .map(|n| (n.rect(), n.accesskit_node().is_disabled()))
+        .expect("the Tools row's Session");
+    assert!(rect.1);
+    point_at(&mut h, rect.0.center());
+    assert!(says(&h, "No session runs in Check."));
+}
+
+#[test]
+fn the_saved_tests_lane_waits_at_release() {
+    let mut h = board(WIDE);
+    let frame = card(&h, "TESTS IN FLIGHT").frame;
+    assert!(greyed_in(&h, frame, "Session"));
+    let at = button_in(&h, frame, "Session");
+    point_at(&mut h, at.center());
+    assert!(says(&h, "No session runs in Release."));
+}
+
+#[test]
+fn clean_up_is_greyed_while_nothing_is_idle() {
+    let rec = Recorder::new();
+    let mut h = running(saved(), &rec, WIDE);
+    fold(&mut h, "Sessions");
+    let n = h.get_by_label("Clean up");
+    assert!(n.accesskit_node().is_disabled());
+    let at = n.rect().center();
+    point_at(&mut h, at);
+    assert!(says(&h, "No idle session to clean up."));
+    h.get_by_label("Clean up").click();
+    settle(&mut h);
+    assert!(rec.calls().is_empty());
+    assert!(h.state().failed.is_empty());
+}
+
+#[test]
+fn a_failed_ps_says_its_error() {
+    let mut r = saved();
+    r["sessions"] = json!(Sessions { ps: Some("ps: exit 1".into()), bad: vec!["Sessions: ps: exit 1".into()], ..Sessions::default() });
+    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+        r["runners"][lane] = json!(Err::<board_window::reader::runner::Runner, String>("ps: exit 1".into()));
+    }
+    let mut h = running(r, &Recorder::new(), WIDE);
+    fold(&mut h, "Tools");
+    let frame = card(&h, "TOOLS IN FLIGHT").frame;
+    assert!(greyed_in(&h, frame, "Session"));
+    let at = button_in(&h, frame, "Session");
+    point_at(&mut h, at.center());
+    assert!(says(&h, "ps: exit 1"));
+    let runners = card(&h, "RUNNERS").frame;
+    let row = h
+        .query_all(By::new().label("Session").role(Role::Button))
+        .filter(|n| runners.contains(n.rect().center()))
+        .nth(3)
+        .map(|n| (n.rect(), n.accesskit_node().is_disabled()))
+        .expect("the Tools row's Session");
+    assert!(row.1);
+    point_at(&mut h, row.0.center());
+    assert!(says(&h, "ps: exit 1"));
+    assert!(!h.query_all_by_label_contains("No session runs").next().is_some());
+}

@@ -240,6 +240,7 @@ fn a_record_not_json_is_a_red_line() {
     let got = seen(&w, "  800     1    02:00 claude\n", Timestamp::from_second(1_100).unwrap());
     assert_eq!(got.bad.len(), 1);
     assert!(got.bad[0].starts_with("Sessions: ") && got.bad[0].contains("800.json"), "{:?}", got.bad);
+    assert!(got.ps.is_none());
     assert_eq!(got.unread(), got.bad);
 }
 
@@ -439,6 +440,7 @@ fn no_source_written_says_source_unknown_in_red() {
     assert!(seen(&w, &table, at(NOW)).runner[0].runs_on.is_err());
     let none = sessions::read(&mut Kept::default(), &w.dirs(), &Err("ps: exit 1".into()), &rows(), at(NOW));
     assert_eq!((none.runner.len(), none.bad.clone()), (0, vec!["Sessions: ps: exit 1".to_string()]));
+    assert_eq!(none.ps.as_deref(), Some("ps: exit 1"));
 }
 
 #[test]

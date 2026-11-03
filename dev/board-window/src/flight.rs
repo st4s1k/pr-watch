@@ -7,6 +7,7 @@
 use crate::cards::{part, Head};
 use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
+use crate::nosession::{action_why, flight_why};
 use crate::icons::Icon;
 use crate::parts::{cut, grid, pill, quiet, row};
 use crate::read::{holds, runner_session, Lane};
@@ -30,16 +31,12 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         true,
         Head::new(&key, "In flight"),
         |ui, b| {
-            // Session opens the runner's session in a window of its own; with none running it says so
-            let session = runner_session(&b.read, l.key).map(|s| cmd(&["session-window", &s.pid, &s.label]));
-            let open = |ui: &mut Ui, b: &mut Board, icon, words| {
-                let go = session.clone().unwrap_or_default();
-                if action(ui, b, icon, words, &owner, Kind::Plain, go) && session.is_none() {
-                    b.fail(format!("{words} {owner}: no session runs now."), jiff::Timestamp::now().as_millisecond());
-                }
-            };
+            // Session opens the runner's session in a window of its own; greyed with its reason while no session
+            // runs (Check, Push, Merge, Live and Release run none)
             if matches!(l.flight, Ok(InFlight::Item(_))) {
-                open(ui, b, Icon::Session, "Session");
+                let go = runner_session(&b.read, l.key).map(|s| cmd(&["session-window", &s.pid, &s.label])).unwrap_or_default();
+                let why = flight_why(&b.read, l.key, &l.flight);
+                action_why(ui, b, Icon::Session, "Session", &owner, Kind::Plain, why.as_deref(), go);
             }
             let held = holds(&b.read).lanes.contains_key(l.key);
             let (icon, words, verb) = if held {

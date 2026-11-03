@@ -961,6 +961,7 @@ fn vague_buttons_say_what_they_do() {
     let mut r = read();
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
     common::errors(&mut r, |e| e.rows[0].status = Status::Done);
+    r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}]); // its tip shows only while it is on
     let mut h = running(r.clone(), &Recorder::new(), WIDE);
     says(&mut h, None, "Stop all", "Ends every runner: now, or after the items they are on. Pause keeps their place instead.");
     says(&mut h, None, "Clean up", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev.");

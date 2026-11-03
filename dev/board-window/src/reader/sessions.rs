@@ -131,6 +131,8 @@ pub struct Sessions {
     pub others: Vec<Own>,
     pub cleanup: Vec<Own>,
     pub bad: Vec<String>,
+    /// Why ps could not be read: a Session then says it, never "no session runs"
+    pub ps: Option<String>,
 }
 
 impl Sessions {
@@ -166,7 +168,7 @@ pub fn read(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, mod
 pub fn read_in(kept: &mut Kept, dirs: &Dirs, table: &Result<Vec<Proc>, String>, panes: &[(String, String)], models: &[ModelRow], now: Timestamp) -> Sessions {
     let table = match table {
         Ok(t) => t,
-        Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ..Sessions::default() },
+        Err(why) => return Sessions { bad: vec![format!("Sessions: {why}")], ps: Some(why.clone()), ..Sessions::default() },
     };
     kept.places.at(&dirs.tools.join("state").join(".progress-board-costs.json"));
     let runner = runner_sessions(kept, dirs, table, panes, models);

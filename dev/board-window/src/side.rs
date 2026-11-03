@@ -4,6 +4,7 @@
 use crate::cards::{chevron, section, Head};
 use crate::cells::ROW_HIGH;
 use crate::controls::{action, menu_action, Kind};
+use crate::nosession::action_why;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::icons::Icon;
@@ -101,9 +102,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                 ends.extend([x.pid.as_str(), x.sid.as_str()]);
             }
             if s.cleanup.is_empty() {
-                if action(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, vec![]) {
-                    b.fail("Clean up: no idle session to clean up.", jiff::Timestamp::now().as_millisecond());
-                }
+                action_why(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, Some("No idle session to clean up."), vec![]);
             } else {
                 // it names them first: the card is folded at first, and you have not seen the list (the old board asked)
                 let names: Vec<&str> = s.cleanup.iter().map(|x| x.name.as_str()).collect();

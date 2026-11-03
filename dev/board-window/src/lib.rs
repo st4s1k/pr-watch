@@ -23,6 +23,7 @@ mod days;
 mod dayview;
 mod daywho;
 mod flight;
+mod nosession;
 mod fonts;
 mod gate;
 mod gatebox;

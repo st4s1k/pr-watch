@@ -1,11 +1,12 @@
 // The board's top: the Runners card (each runner's state, its share of the week and its actions in one table, then
 // Settings: settings.rs), and the callout that says builds wait. The watchdog is a row of the header's Status (status.rs).
-// A runner's Pause and Session are icons at its row's start, Session greyed while nothing builds (the maintainer,
+// A runner's Pause and Session are icons at its row's start, Session greyed while no session of its lane runs (the maintainer,
 // 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's
 // (Runners.tsx, Now.tsx, Banner.tsx). The header bar is header.rs.
 use crate::cards::{part, section, Head};
 use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
 use crate::icons::Icon;
+use crate::nosession;
 use crate::rowstate;
 use crate::parts::callout;
 use crate::read::{holds, runner as runner_of, runner_session, shares as shares_of, usage as usage_of};
@@ -83,7 +84,7 @@ struct Share {
 }
 
 /// A runner's row: its key, its name, its state, its share of the week, and whether it runs
-type NowRow<'a> = (&'a str, &'a str, (String, Tone, bool), Share, bool);
+type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool);
 
 fn now(ui: &mut Ui, b: &mut Board) {
     let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
@@ -94,7 +95,8 @@ fn now(ui: &mut Ui, b: &mut Board) {
             let lane = if key.is_empty() { "queue" } else { key };
             let share = share(&shares, unit, id);
             let runner = runner_of(&b.read, lane);
-            let state = rowstate::state(&b.read, lane, &runner);
+            let (words, tone, building) = rowstate::state(&b.read, lane, &runner);
+            let state = (words, tone, nosession::row_why(&b.read, lane, &runner, building));
             let running = runner.as_ref().is_ok_and(|r| r.running);
             (*key, *name, state, share, running)
         })
@@ -141,13 +143,13 @@ fn now(ui: &mut Ui, b: &mut Board) {
                     }
                 })
                 .body(|mut body| {
-                    for (key, name, (words, tone, session), share, running) in rows {
+                    for (key, name, (words, tone, why), share, running) in rows {
                         body.row(CONTROL_HIGH, |mut row| {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
                                 let owner = if key.is_empty() { "runner" } else { key };
                                 let lane = if key.is_empty() { "queue" } else { key };
-                                row_buttons(ui, b, owner, lane, session, running);
+                                row_buttons(ui, b, owner, lane, why.as_deref(), running);
                             });
                             row.col(|ui| {
                                 dot(ui, tone.colour(), true);
@@ -236,7 +238,7 @@ pub fn band(ui: &mut Ui, b: &mut Board) {
 }
 
 /// A runner's icons at its row's start: Start while it does not run, else Pause (Resume once paused by you), and Session
-fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, session: bool, running: bool) {
+fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, why: Option<&str>, running: bool) {
     let held = rowstate::paused_by_you(&b.read, lane).is_some();
     if !running {
         quiet(ui, b, Icon::Play, "Start", owner, true, cmd(&[&format!("start-{lane}")]));
@@ -245,7 +247,6 @@ fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, session: boo
     } else {
         quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
     }
-    let why = (!session).then_some("Nothing builds, so no session runs to open.");
     let found = runner_session(&b.read, lane).map(|s| cmd(&["session-window", &s.pid, &s.label]));
     quiet_why(ui, b, Icon::Session, "Session", owner, why, found.unwrap_or_default());
 }

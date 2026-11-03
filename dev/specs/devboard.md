@@ -112,8 +112,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   after the other on one thread, and never writes a file but its own settings (eframe's: what `kept.rs` names) and the read's kept usage, Claude's log places, the finished builds' costs, each runner's share of the week (`state/.board-shares.json`) and the releases' subjects and the boards' versions (`state/.progress-releases-2.json`, `.progress-boards.json`, node's own format). A command that fails is a line in Notifications. A switch or
   a pick shows what the files say again at the next read. The press and its command: Runners' Pause all `pause`; Resume all
   `resume` while the top Pause is on, else `resume <runner>` for each of the five paused on their own; Stop all
-  `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume `pause|resume <runner>` (Resume on every row
-  under the top Pause), and Pause and Resume on the Tests lane `pause|resume tests`; Start `start-<runner>`, `start-tests`;
+  `stop-all now|after` (a menu); Start all `start`; a row's Pause and Resume and In flight's Pause runner and Resume runner `pause|resume <runner>` (Resume on every row
+  under the top Pause), and Pause job and Resume job in the Tests lane's Test runs part `pause|resume tests`; Start `start-<runner>`, Start job `start-tests`;
   Park `queuedir park tools …`, or `queuedir parkinbox …` and, when the title is no inbox item, `park - …`; Unpark
   `unpark …`; Restart to update `board-window restart <x,y,w,h>`; VIP `vip|unvip <runner> <title>`; Pause here `pause-at <runner> <title>` and Unpause `pause-at <runner>` (Park, VIP and Pause here are a queue row's right-click menu, its tooltip "Right-click: Park, VIP, Pause here"; Unpause is that menu's third entry on the paused row; none on the row being built; the paused item's row is amber with a pause mark, "Builds stop before this item"; rows under it fade); Queue it (the Later tables) `queuedir queue-it <lane> <id>`; Mark all
   seen `lane-mark <runner> doneSeen …`; Clear done `errorwatch --clear-shown <ids>`, and Clear on one finished error's row `errorwatch --clear-shown <id>` (an unfinished error has none); End and Clean up (each asks in a
@@ -190,8 +190,8 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   since when, "nothing builds" or "paused · 22 min built", then waiting, done and parked (from the Parked part, as every lane's).
 - The Tests heading says the last run of the tests job where its card was (the maintainer, 2026-10-24: "Last run vX ·
   N failing · M queued"): "last run v1.72.3 · 2 failing · 1 queued", "last run v1.72.2 · passed", "testing v1.72.3 ·
-  10 of ~38 min", amber "not running" or "job paused", then its done. Its Start, Pause and Log are on the heading's line, outside
-  the hit layer of its words. The running bar and the list of failed test names went with the card; the suite log has
+  10 of ~38 min", amber "not running" or "job paused", then its done. The lane's title row holds only the pill and the counts. In flight is the tests runner (Session, Pause runner);
+  a part Test runs under it holds Last run, SonarQube, and Start job, Pause job, Resume job and Log in its title row. The running bar and the list of failed test names went with the card; the suite log has
   them.
 - Built in 3 parts (2026-10-24: "every section with a queue should have in flight, queue, done (forever until mark all
   as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top

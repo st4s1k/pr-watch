@@ -1,6 +1,6 @@
 // A lane's Queue part under its In flight: the rows reader/queue.rs made, in the order the runner picks them (the item
 // that builds is under In flight, not here), each with its place 1 to N, title (and "after <item>" in grey while it
-// waits for one), size and kind (blank for a bug), and when opened what it waits for, what its build
+// waits for one), size and kind (every kind shows), and when opened what it waits for, what its build
 // is expected to cost and take, how long it has built, and its text. An item file the read could not use is a red line
 // under the rows and a "not read" fact in the head. As the terminal board's Lane.tsx.
 use crate::after::{after_note, by_needs};
@@ -40,9 +40,9 @@ fn queued(x: &QueueRow) -> Vec<String> {
     more
 }
 
-/// A kind's word; a bug is blank (the maintainer, 2026-11-02)
+/// A kind's word, whatever the kind (the maintainer, 2026-11-04: Kind must show for every kind)
 fn kind(k: Option<Kind>) -> String {
-    k.filter(|k| *k != Kind::Bug).map_or(String::new(), |k| k.word().into())
+    k.map_or(String::new(), |k| k.word().into())
 }
 
 pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {

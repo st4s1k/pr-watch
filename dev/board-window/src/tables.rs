@@ -300,10 +300,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             }
         });
     crate::pin::note_columns(&ctx, t.key, names);
-    let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
-    if let Some(first) = wheel(&ctx, t.key, area, from, n, total) {
-        b.pages.insert(t.key.into(), first);
-    }
+
     ctx.data_mut(|d| match now {
         Some(i) => {
             d.insert_temp(hovered_id(t.key), i);
@@ -314,6 +311,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     });
     if total > t.first.min(total) || b.rows.contains_key(t.key) {
         footer(ui, b, t.key, Page { from, count: rows.len(), total });
+    }
+    let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
+    if let Some(first) = wheel(ui, b, t.key, area, (from, n, total)) {
+        b.pages.insert(t.key.into(), first);
     }
 }
 

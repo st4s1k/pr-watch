@@ -157,7 +157,7 @@ another way, or say in your reply why it waits.
    Never your own `while pgrep` loop to wait for another build: it matches its own shell. Why: the maintainer,
    2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
-   with `--folder` (the commands are in the table below). Before a third round with no agreement, settle it by
+   with `--folder` (the commands are in the table below). `--folder` is refused while nothing is staged. Before a third round with no agreement, settle it by
    "What a rule settles": the answer names the rule and its source, and the review weighs it as evidence. What it
    still disputes after 3 rounds goes to your user: PR Watch shows it on the card.
 
@@ -190,6 +190,7 @@ Nothing else is written anywhere.
 | After the push | PR Watch's word that it pushed and posted your replies | the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw not-mine $REPO $PR "<why>" check:<name>`, or `prw reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
+| A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `gh pr edit $PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` |
 | Push note | — | one PR comment per push, posted by PR Watch from the file | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
 | The one commit | the PR's commit, its old head | nothing: PR Watch folds the staged fixes in and pushes with a lease on the old head | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |

@@ -7,9 +7,10 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_sessions::record::{self, Record};
 
-/// The live session that holds the PR: the fix session PR Watch started, or any other that took it.
+/// The live session that holds the PR: the fix session PR Watch started, or any other that took it. A review session
+/// only reads: it never hears fix work and never holds the PR for it.
 pub fn holder(conn: &Connection, key: &str) -> Option<Record> {
-    record::of_pr(conn, key).ok().flatten()
+    record::worker_of_pr(conn, key).ok().flatten()
 }
 
 /// Your session: the one of the PR's ticket (its plan or build session), else the one that holds the PR.

@@ -198,7 +198,7 @@ def put(event, matcher, scripts, command, timeout):
     entries.append(entry)
 
 put("PreToolUse", "Workflow", ("usage/usage.py --gate", "run-queue.sh usage --gate"), f"{tools}/run-queue.sh usage --gate", 120)
-put("PreToolUse", "Bash|Glob|Edit|Write|Agent", ("dev-guard",), f"{tools}/board-window/target/release/dev-guard", 10)
+put("PreToolUse", "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", ("dev-guard",), f"{tools}/board-window/target/release/dev-guard", 10)
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
 put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)

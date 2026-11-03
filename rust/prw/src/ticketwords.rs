@@ -7,7 +7,7 @@ use prw_core::table::Registry;
 use prw_core::wire::{usage, Args, Failure, Reply};
 use prw_core::{clock, paths, store};
 use prw_sessions::record;
-use prw_tickets::Restart;
+use prw_tickets::{Asked, Restart};
 
 /// True for the words this file answers.
 pub fn answers(word: &str) -> bool {
@@ -63,8 +63,16 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
     }
     let said = match (word, rest) {
         ("step", [key, step]) => prw_tickets::say_step(registry, &mut conn, &me, (key, step), now),
-        ("ask", [key, text @ ..]) if !text.is_empty() => {
-            prw_tickets::ask(registry, &mut conn, &me, (key, &text.join(" ")), now)
+        ("ask", [key, ..]) => {
+            let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
+            let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
+            let questions =
+                if questions.len() > 1 || asked.iter().any(|one| !one.recommended.is_empty()) {
+                    questions
+                } else {
+                    Vec::new()
+                };
+            prw_tickets::ask(registry, &mut conn, &me, (key, &line, &questions), now)
         }
         ("unask", [key, why @ ..]) if !why.is_empty() => {
             prw_tickets::unask(registry, &mut conn, &me, (key, &why.join(" ")), now)
@@ -114,4 +122,31 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
     said.map(|line| format!("{line}\n")).map_err(usage)
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";
+const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...]";
+
+/// The questions of `prw ask <KEY> <words>`: a text starts a question, --recommended and --why set the question just
+/// before them. None for no question, or a flag with no question before it or no value.
+fn round_of(args: &Args) -> Option<Vec<Asked>> {
+    let mut asked: Vec<Asked> = args.words()[2..]
+        .iter()
+        .map(|text| Asked {
+            question: text.to_string(),
+            ..Asked::default()
+        })
+        .collect();
+    for name in ["--recommended", "--why"] {
+        for (before, value) in args.placed(name) {
+            // the words before the flag include `ask` and the key: the question just before it is one after those
+            let one = asked.get_mut(before.checked_sub(3)?)?;
+            let value = value?.to_string();
+            if name == "--recommended" {
+                one.recommended = value;
+            } else {
+                one.why = value;
+            }
+        }
+    }
+    (!asked.is_empty()).then_some(asked)
+}
+
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";

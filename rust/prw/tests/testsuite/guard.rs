@@ -416,3 +416,13 @@ fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
         assert!(refused(&run("Read", &claude.join("settings.json"))));
     }
 }
+
+#[test]
+fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
+    let (s, folder) = world();
+    let command = "prw ask API-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";
+    for kind in ["plan", "build"] {
+        let run = bash(&s, &limits(kind, &folder, &["API-1"]), &folder, command);
+        assert_eq!(run.code, 0, "{kind}: {}", run.err);
+    }
+}

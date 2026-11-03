@@ -72,6 +72,7 @@ mod tickets_instructions;
 mod tickets_jira;
 mod tickets_last_list;
 mod tickets_others;
+mod tickets_round;
 mod tickets_work;
 mod updates;
 mod usage;

@@ -22,6 +22,7 @@ use prw_core::jira::{Fail, Jira};
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 
 pub use adf::plain;
+pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use status::{comments, status_text};
 

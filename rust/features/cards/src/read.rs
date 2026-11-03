@@ -10,6 +10,8 @@ pub const PR: &str = "pr";
 const ITEM: &str = "item";
 /// The note the passes' owner writes for a card (key: the PR).
 const REVIEW: &str = "reviewcard";
+/// What changed in the ticket since the private review read it (written by the passes' owner).
+const CHANGED: &str = "ticket-changed";
 /// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
 const OFFERED: &str = "review-offered";
 /// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
@@ -56,6 +58,8 @@ pub struct Card {
     pub branch_deleted: bool,
     /// What its review says (Queued, Reviewing, Paused, not started), written by the passes' owner.
     pub review: serde_json::Value,
+    /// The ticket changed in Jira since the private review read it ("ABC-123 edited"), else empty.
+    pub changed_since: String,
     /// The head a review pass offered for your approval (Approve), until it is posted or the head changes.
     pub offered: Option<String>,
     /// The head a pass's lock took your approval at; Approve again offers it back until GitHub counts one of yours.
@@ -145,6 +149,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             review: keep::note_get(conn, REVIEW, &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
+            changed_since: keep::note_get(conn, CHANGED, &kept_key)?.unwrap_or_default(),
             offered: keep::note_get(conn, OFFERED, &kept_key)?,
             dropped: keep::note_get(conn, DROPPED, &kept_key)?,
             pushed: keep::note_get(conn, "pushed", &kept_key)?

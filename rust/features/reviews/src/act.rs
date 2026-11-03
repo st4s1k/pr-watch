@@ -11,7 +11,7 @@ use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{claim, holds, level, pass, start, view};
+use crate::{claim, holds, level, pass, start, ticketprint, view};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -19,6 +19,7 @@ pub const NOT_STARTED: &str = "notstarted";
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     crate::session::sweep(ctx, state_dir);
     let done = settle(ctx, state_dir)
+        .and_then(|()| ticketprint::watch(ctx, state_dir))
         .and_then(|()| discover(ctx, state_dir))
         .and_then(|()| start::next(ctx, state_dir))
         .and_then(|()| view::write(ctx, state_dir));
@@ -129,7 +130,8 @@ fn queue_if_needed(
         return Ok(());
     }
     let picture = ctx.picture(key)?;
-    if pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
+    let out_of_date = ticketprint::marked(ctx.conn, key).is_some();
+    if !out_of_date && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
         return Ok(());
     }
     if !by_itself(ctx, state_dir, rules, key) {

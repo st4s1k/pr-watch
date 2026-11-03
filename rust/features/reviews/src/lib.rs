@@ -23,6 +23,7 @@ mod rules;
 pub mod runs;
 pub mod session;
 mod start;
+mod ticketprint;
 mod time;
 mod view;
 

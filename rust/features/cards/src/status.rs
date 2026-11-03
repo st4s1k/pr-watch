@@ -91,7 +91,7 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
         .collect();
     let extra = json!({
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
-        "changedSince": null, "startsByItself": false, "ready": ready::ready(card),
+        "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": mergeline::line(card, auto),
         "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card), "settle": null, "solve": null, "wait": mergeline::wait(card),
         "fromReviewers": team::from_reviewers(card), "steps": steps,

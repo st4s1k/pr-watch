@@ -2048,6 +2048,7 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-guard",
+ "prw-jira",
  "prw-pr",
  "prw-push",
  "prw-sessions",
@@ -2055,6 +2056,7 @@ dependencies = [
  "prw-usage",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

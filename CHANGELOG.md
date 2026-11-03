@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a review session refused for naming its repo in full
+
+- **Fixed** A review session told `team-repo-accounts` was refused and had to guess `accounts`. `prw review` words now take the
+  short name, the full repo name or `owner/name`, and all reach the same PR.
+
 ### Rebase in Rust: a base that survives the merge is retargeted too
 - **Changed** Nothing changes for you yet, the Rust app is not released. A stacked PR of yours gets main as its base
   once the PR under it merged into main. This now holds when that branch is still on origin. An open base, or one by

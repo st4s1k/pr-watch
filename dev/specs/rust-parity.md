@@ -18,7 +18,49 @@ rust-parity-settings-keep, rust-parity-settings-screen, rust-parity-health-and-c
 rust-parity-card-pills, rust-parity-queue-lines, rust-parity-merged-list, rust-parity-merge-rules,
 rust-parity-push-notes, rust-parity-rebase-extras, rust-parity-short-passes, rust-parity-team-comments,
 rust-parity-review-staleness, rust-parity-tickets-start, rust-parity-sessions-and-self-check,
-rust-parity-small-leftovers. Their texts say which lines below they fix.
+rust-parity-small-leftovers; from part 2: rust-parity-merge-guards, rust-parity-rebase-guards,
+rust-parity-jira-foreign-story, rust-parity-write-guards. Their texts say which lines below they fix.
+
+## Part 2 of the check (2026-11-03): settled by running prw
+
+Method: each line below was run as `prw` with the fake gh, the fake Jira and real git on a temp remote (the end-to-end
+kit in `rust/testkit` and `rust/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
+an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts.
+Left for the next parts: the other `unsure` lines of Part A to C, Part D's, the Python commits after 03cc96464, the live
+bugs since the switch, and the spot-checks of the `in Rust` lines that name no test.
+
+Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `bin/rebase`, `bin/reviewask`):
+
+| Act | Old guard | Rust | Test or item |
+|---|---|---|---|
+| Merge | approval of the current commit | missing | rust-parity-merge-rules |
+| Merge | base is the repo's main | different | act_merge_guards.rs, rust-parity-merge-guards |
+| Merge | one PR per repo per check | different | act_merge_guards.rs, rust-parity-merge-guards |
+| Merge | inside the working hours | different | act_merge_guards.rs, rust-parity-merge-guards |
+| Merge | gh logged in as you | different | act_merge_guards.rs, rust-parity-merge-guards |
+| Merge | head matched, never admin, never GitHub's auto-merge | in Rust | act_merge.rs |
+| Merge | red required check, change request, Auto-merge off (global, per PR) | in Rust | act_merge.rs |
+| Merge | GitHub's refusal kept, not marked merged | in Rust | act_merge.rs |
+| Rebase push | lease on the head read, a lost lease changes nothing | in Rust | act_rebase_lease.rs |
+| Rebase push | no commits by someone else on the branch | different | act_rebase_guards.rs, rust-parity-rebase-guards |
+| Rebase push | inside the working hours | different | act_rebase_guards.rs, rust-parity-rebase-guards |
+| Rebase push | gh logged in as you | different | act_rebase_guards.rs, rust-parity-rebase-guards |
+| Rebase push | your own checkout has no unpushed work; the repo's check passes | missing | rust-parity-rebase-guards (no test yet) |
+| Fix push | lease on the head read | in Rust | act_push_lease.rs |
+| Fix push | card says "not pushed: pushed meanwhile" | different | rust-parity-write-guards |
+| Fix push | only after the private review read the change | missing | rust-parity-push-notes |
+| Reply post | once, in its thread, a comment never a review | in Rust | act_post_reply.rs |
+| Reply post | thread read again, nothing posted when yours is there or a newer word is | in Rust | teammates_post.rs |
+| Reply post | Post every reply switch | different (key read by no code) | rust-every-setting-is-read |
+| Review post | verdict rules, dismiss at the end | in Rust | act_review_post.rs |
+| Reviewer request | only PRs of PR Watch's ticket sessions | different | rust-parity-write-guards |
+| Reviewer request | Ask for reviewers and Ask again switches | different (keys read by no code) | rust-every-setting-is-read |
+| Reviewer request | inside the working hours, only the rebased ones asked again | missing | rust-parity-rebase-extras |
+| Jira write | only by PR Watch's code, never a session; a move only from To Do or not out of done | in Rust | act_jira_move.rs, tickets_jira.rs |
+| Jira write | nothing for a story that is not yours or its subtasks | different | act_jira_foreign.rs, rust-parity-jira-foreign-story |
+| Jira write | create once, a likely duplicate waits for your answer | in Rust | act_jira_create.rs |
+
+Not yet run (part 2): one rebase run at a time, the lock; resolving threads (the session is told never to resolve one).
 
 ## Questions for the maintainer (not queued: possibly not needed)
 
@@ -52,20 +94,20 @@ apppush | Post the session's note as one PR comment (`--note <file>`) | missing 
 apppush | Push only after the private review read the staged change and every finding is settled | missing | pr/flow.rs: staged_fixes goes straight to Pushing unless Auto-push is off
 apppush | Your own branch moved forward after the push when it sits clean (`localbranch.follow`) | missing | no code touches the user's checkout (grep ff-only: only the updater)
 apppush | After a rebase, staged work checked against the new head: same change keeps the read, other change is read again | missing | no equivalent; a rebase just sets reviewed_now=false (pr/flow.rs `after`)
-apppush | Refused push for a newer head on GitHub shows "not pushed: pushed meanwhile" on the card | unsure | message exists only for the conflict push (rebase/src/conflict.rs:141); push path moves to In review
+apppush | Refused push for a newer head on GitHub shows "not pushed: pushed meanwhile" on the card | different: the push is refused, nothing is pushed and the PR goes back to In review (act_push_lease.rs, run), but the card says nothing of it | item rust-parity-write-guards
 automerge | Merge with `gh pr merge --<method> --match-head-commit <head>`, never --admin, never auto-merge | in Rust: features/merge/src/merge.rs | args built there
 automerge | Method setting squash/merge/rebase | in Rust: core/src/settings.rs `merge_method`, settings/src/prswitches.rs | used in merge.rs
 automerge | Global switch plus per-PR switch (off by default in old, on unless off in Rust) | in Rust: pr/src/engine.rs:165 `hold_merge` | auto_merge && per-PR switch
-automerge | Only a PR whose base is the repo's main is merged | unsure | only a PR built on another open PR is held (engine.rs `built_on_open`); a PR into another non-PR branch is not held
+automerge | Only a PR whose base is the repo's main is merged | different: run 2026-11-03, a PR into `release/1.0`, approved and green, got `gh pr merge`; Rust never reads the repo's default branch | act_merge_guards.rs (ignored), item rust-parity-merge-guards
 automerge | Only a person's approval of the CURRENT commit counts (or an earlier head only rebased, via range-diff); card says "waits for an approval of the new commit" | missing | check/src/read.rs `verdicts` counts any last APPROVED review, ignores its commit; no range-diff compare
 automerge | Branch behind main waits ("waits: behind main"), Stale-main check read, compare with main | in Rust: cards/src/mergeline.rs, pr/flow.rs | behind_main from mergeStateStatus BEHIND
-automerge | One merge per repo per check (others wait for the next compare) | unsure | merge.rs `run` merges every PR in Merging in one pass
+automerge | One merge per repo per check (others wait for the next compare) | different: run 2026-11-03, two ready PRs of one repo, both got `gh pr merge` in one check | act_merge_guards.rs (ignored), item rust-parity-merge-guards
 automerge | Refusal kept with GitHub's answer, shown in amber, tried again once, new head starts again | partial: merge.rs keeps the answer, PR goes to Merge refused (card "not merged: <why>"); no automatic second try | merge.rs `REFUSED`, mergeline.rs
 automerge | Network/login failure counts no try, retried next check | in Rust: merge/src/merge.rs | `gh::unanswered` returns Err, state stays Merging
 automerge | actions.log line "merged #73 · squash" and one notification | in Rust: merge.rs log; loop/src/events.rs kind "merge" | notification only when the PR is yours or you are in it
 automerge | Card line: ready / waits for checks / not merged: base / refusal / merged / held: waits for <person> | in Rust: cards/src/mergeline.rs | kinds ready, waits, held, refused, merged
 automerge | "GitHub blocks the merge: <checks never ran / rule PR Watch cannot read>" line | missing | no BLOCKED handling anywhere
-automerge | Merge only inside the working hours | unsure | merge runs on each check; checks themselves slow down after hours (loop/schedule.rs) but merge is not gated
+automerge | Merge only inside the working hours | different: run 2026-11-03 at 22:00 with hours 08:00-19:00, the PR was merged | act_merge_guards.rs (ignored), item rust-parity-merge-guards
 automerge | Wait mark (who/what/link, story-wide) holds the merge; "merge after another PR" | in Rust: features/merge/src/waits.rs | `prw wait`, `--after`, /api/waits/*
 branchhold | One job holds a PR's branch, order conflict > rebase > fixes > check > push | in Rust (changed design): pr/src/flow.rs PRIORITY + `takes` | state table; no lock file, carry.rs says branchhold.json is not carried
 branchhold | A hold lapses after 60 min; an earlier job that asked in 10 min goes first | in Rust (changed design): state table, a running job is never interrupted | pr/flow.rs doc
@@ -214,12 +256,12 @@ rebase | Trial merge of each open PR into main each check (behind / conflict fac
 rebase | One short comment on the PR after a rebase push (what changed, plain words) | missing | no post to GitHub anywhere in rebase crate
 rebase | A rebase that changed no patch keeps the private review (range-diff) | missing | only guard/gitcall.rs mentions range-diff; no same-patches check in rebase
 rebase | Your own checkout's branch follows the rebased head when it sits clean at the old one | missing | no local-folder handling in rebase crate
-rebase | Never push where gh is logged in as someone else | unsure: settings/src/github.rs checks login at Save; not checked at push time in rebase | github.rs
+rebase | Never push where gh is logged in as someone else | different: run 2026-11-03, `gh api user` answering another login, the rebase was still force-pushed and a merge still sent; Rust checks the login at Save and in health only | act_rebase_guards.rs, act_merge_guards.rs (ignored), items rust-parity-rebase-guards, rust-parity-merge-guards
 rebase | Rebase result kept per PR and shown on the card ("rebased", last five pushes) | unsure: result is the PR state + actions.log line; no per-PR result list | rebase.rs log::action
 rebase | Ticket's session told in one line after a rebase/skip (rebase.done) | unsure: not found in rebase; fix/src/tell.rs tells about work only | tell.rs
 rebase | Conflict check record + one comment on a PR in conflict (others' PRs), suggestion per file, gone with the conflict | missing | see shortpasses
 rebase | Only one rebase run at a time on this Mac (lock) | unsure: single check loop runs rebases in turn; no lock file | act.rs sequential
-rebase | Rebase skipped for a PR with someone else's commits | unsure: no check seen | rebase.rs
+rebase | Rebase skipped for a PR with someone else's commits | different: run 2026-11-03, the PR's commits listing a second author, the branch was rebased and force-pushed; Rust never lists the PR's commits | act_rebase_guards.rs (ignored), item rust-parity-rebase-guards
 
 ## refs
 refs | List of reference repos in Settings with last fetch and Fetch now | in Rust: settings/src/refs.rs, serve/src/settingspress.rs (/api/refs, /api/refs/fetch), pages/src/refsbox.rs | test settings_screens.rs
@@ -237,11 +279,11 @@ reviewask | Ask for reviewers: when code owners asked nobody and nobody reviewed
 reviewask | Recent reviewers = merged PRs of last 30 days; never a bot, never you, never the PR's author | in Rust: ask.rs `reviewers`, DAYS=30 | ask.rs
 reviewask | Once per PR | in Rust: ask.rs note ASKED | ask.rs
 reviewask | GitHub refuses a person: next in turn is tried | in Rust: ask.rs `first` loop | ask.rs
-reviewask | Switch "Ask for reviewers" (tickets.ask_reviewers) honoured | unsure: key exists in defaults/table but ask.rs never reads it | grep
-reviewask | Only for PR Watch's session PRs on a ticket | unsure: Rust asks for every own non-draft PR | ask.rs `run`
+reviewask | Switch "Ask for reviewers" (tickets.ask_reviewers) honoured | different: the key is read by no code (grep 2026-11-03: only settings/defaults.rs and pages/table.rs); the page offers a switch that does nothing | item rust-every-setting-is-read lists it
+reviewask | Only for PR Watch's session PRs on a ticket | different: run, pr_merge.rs `a_new_pr_with_nobody_asked_asks_one_reviewer_once` asks for an ordinary own PR with no ticket session | item rust-parity-write-guards
 reviewask | Ask again after a push loses an approval/change request, once per push | in Rust: ask.rs `again`, AGAIN note | ask.rs
 reviewask | Ask again only once their comments are answered | in Rust: ask.rs `lost` (waiting threads) | ask.rs
-reviewask | Ask again switch (ask_again.on) honoured | unsure: key in defaults/table, not read in ask.rs | grep
+reviewask | Ask again switch (ask_again.on) honoured | different: the key is read by no code (grep 2026-11-03, as above) | item rust-every-setting-is-read lists it
 reviewask | A push that only rebased loses nothing (range-diff "=") unless GitHub dismissed | missing | `lost` compares heads only; rebase-only push re-asks
 reviewask | Only inside working hours | missing | no hours check in ask.rs
 reviewask | Never a draft, never a bot, never you | in Rust: ask.rs `run`/`person` | ask.rs
@@ -362,9 +404,9 @@ teamcomments | Under comment: "fixed, staged", "fixed, pushed <sha>", "your call
 teamcomments | Draft reply with Post (once, in your name) | in Rust: fix/src/comments.rs `post`, push/src/post.rs | post.rs
 teamcomments | Reply posted after the push; Auto-push posts it itself | in Rust: push/src/act.rs, post.rs `due` | post.rs
 teamcomments | Re-read the thread right before posting; nothing goes if a newer reply/comment exists | in Rust: push/src/reread.rs | teammates_post.rs
-teamcomments | Post every reply switch ("not changed" replies go up too) | unsure: switch key exists, not read in push/fix | grep
+teamcomments | Post every reply switch ("not changed" replies go up too) | different: the key is read by no code (grep 2026-11-03: only settings/defaults.rs and pages/table.rs) | item rust-every-setting-is-read lists it
 teamcomments | Comment holds Merge until the teammate reads your reply (unread) | missing | no readback
-teamcomments | A post that may have landed (timeout) not posted again until the next read | unsure | post.rs
+teamcomments | A post that may have landed (timeout) not posted again until the next read | in Rust, by another way: push/src/reread.rs reads the thread again just before each post and posts nothing when a reply of yours is there | teammates_post.rs
 teamcomments | Approving review's note settled by "not changed": muted, merge not held | in Rust: check/src/settled.rs | teammates_comments.rs
 teamcomments | pr-watch never resolves a thread | in Rust: no resolve call in push/fix | post.rs
 teamcomments | Mark (status menu, here only), Copy as prompt | in Rust: comments.rs `mark`; Copy is page JS | comments.rs

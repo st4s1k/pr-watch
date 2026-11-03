@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A private review with nothing left to answer gives its place back
+
+- **Fixed** A review of your own PR with nothing left to answer now closes its session at the next check, within a
+  minute. Its place is free for the next review.
+- **Changed** A review session with findings stays open `stay_open_minutes` from Settings (30 by default) instead of a
+  fixed 30. It closes at once when its last finding is marked. An open terminal (`prw attach`) holds it.
+- **Added** Each close writes its reason to the action log, such as "closed: nothing to answer".
+
 ### One row per PR in Rust
 
 - **Fixed** Your own PR no longer gets two private reviews. A row kept under a repo's old long name (`acme/orders#171`)

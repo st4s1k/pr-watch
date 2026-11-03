@@ -15,7 +15,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::{findings, runs, ticketprint};
+use crate::{closes, findings, runs, ticketprint};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -126,6 +126,7 @@ fn file_of(state_dir: &Path, session: &str) -> PathBuf {
 pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
     review_job(ctx, key)?;
     runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
+    closes::pass_began(ctx, key)?;
     let picture = ctx.picture(key)?;
     let changed = ticketprint::marked(ctx.conn, key);
     ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
@@ -191,6 +192,7 @@ pub fn end(
     }
     findings::keep_all(ctx, key, &job, &written.findings)?;
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
+    closes::pass_ended(ctx, key)?;
     keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     let open = items::open_findings(ctx, key)?;
     let word = if open > 0 { "findings" } else { "nothing" };

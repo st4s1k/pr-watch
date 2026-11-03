@@ -65,6 +65,8 @@ mod status_threads;
 mod switch;
 mod switch_app;
 mod switch_old_files;
+mod teammates_comments;
+mod teammates_post;
 mod tickets_assignee;
 mod tickets_auto;
 mod tickets_choose;

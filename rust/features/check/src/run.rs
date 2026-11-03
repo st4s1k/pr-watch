@@ -15,7 +15,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures;
 use serde_json::{json, Value};
 
-use crate::repo;
+use crate::{repo, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -159,6 +159,7 @@ pub fn once(
             Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
         })
         .collect();
+    settled::mute(ctx.conn, &mut found);
     prw_rebase::trial::run(state_dir, &mut found);
     prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;

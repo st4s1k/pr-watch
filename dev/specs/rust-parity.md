@@ -353,19 +353,19 @@ teamcomments | Last 3 comments of a thread (older folded) | unsure: only the fir
 teamcomments | Your reply last: "answered, waits for X", muted | in Rust: read.rs `answered` | read.rs
 teamcomments | Resolved on GitHub: muted "resolved" | unsure: resolved threads are dropped from the card | read.rs line 37
 teamcomments | Change request turns card amber "Changes requested by X" | in Rust: read.rs waits "changes requested", cards/src/mergeline.rs | mergeline.rs
-teamcomments | Comments in the PR conversation and a review's own text shown as findings | missing | only reviewThreads queried
-teamcomments | Your reply in the conversation answers only the comment it names (link / quote / @login) | missing | -
-teamcomments | Skipped: your own, bots, hidden, PR Watch's own posts, short LGTM reviews | unsure: bot threads not filtered; non-line comments not read at all | read.rs
+teamcomments | Comments in the PR conversation and a review's own text shown as findings | in Rust: pr/src/conversation.rs, check/src/read.rs | teammates_comments.rs
+teamcomments | Your reply in the conversation answers only the comment it names (link / quote / @login) | in Rust: pr/src/named.rs, push/src/post.rs | named.rs tests
+teamcomments | Skipped: your own, bots, hidden, PR Watch's own posts, short LGTM reviews | in Rust: pr/src/conversation.rs | conversation.rs test
 teamcomments | Auto-fix sends each new comment to the ticket's session | in Rust: fix/src/autofix.rs, tell.rs | fix/lib.rs doc
 teamcomments | Word `comment <id> fixed / your call / not changed <why> --reply --folder --diff` | in Rust: fix/src/comments.rs (folder; --diff via place) | comments.rs
 teamcomments | Under comment: "fixed, staged", "fixed, pushed <sha>", "your call", "not changed" | unsure: note "said" kept; card wording not checked | comments.rs
 teamcomments | Draft reply with Post (once, in your name) | in Rust: fix/src/comments.rs `post`, push/src/post.rs | post.rs
 teamcomments | Reply posted after the push; Auto-push posts it itself | in Rust: push/src/act.rs, post.rs `due` | post.rs
-teamcomments | Re-read the thread right before posting; nothing goes if a newer reply/comment exists | missing | post.rs posts directly
+teamcomments | Re-read the thread right before posting; nothing goes if a newer reply/comment exists | in Rust: push/src/reread.rs | teammates_post.rs
 teamcomments | Post every reply switch ("not changed" replies go up too) | unsure: switch key exists, not read in push/fix | grep
 teamcomments | Comment holds Merge until the teammate reads your reply (unread) | missing | no readback
 teamcomments | A post that may have landed (timeout) not posted again until the next read | unsure | post.rs
-teamcomments | Approving review's note settled by "not changed": muted, merge not held | missing | -
+teamcomments | Approving review's note settled by "not changed": muted, merge not held | in Rust: check/src/settled.rs | teammates_comments.rs
 teamcomments | pr-watch never resolves a thread | in Rust: no resolve call in push/fix | post.rs
 teamcomments | Mark (status menu, here only), Copy as prompt | in Rust: comments.rs `mark`; Copy is page JS | comments.rs
 

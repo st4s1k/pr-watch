@@ -286,6 +286,8 @@ pub struct Reply {
     pub id: i64,
     pub thread: String,
     pub body: String,
+    /// When the session wrote it: a comment after this one was not seen by the session.
+    pub at: i64,
 }
 
 pub fn put_reply(
@@ -312,13 +314,14 @@ pub fn put_reply(
 /// The draft of a thread that is not posted yet, written or due.
 pub fn draft_reply(conn: &Connection, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
     conn.query_row(
-        "SELECT id, thread, body FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3 ORDER BY id DESC",
+        "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3 ORDER BY id DESC",
         params![key, thread, POSTED],
         |row| {
             Ok(Reply {
                 id: row.get(0)?,
                 thread: row.get(1)?,
                 body: row.get(2)?,
+                at: row.get(3)?,
             })
         },
     )
@@ -354,7 +357,9 @@ pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
 /// The replies of a PR due and not posted yet, in the order they were written.
 pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
     let mut query = conn
-        .prepare("SELECT id, thread, body FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id")
+        .prepare(
+            "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id",
+        )
         .map_err(broken)?;
     let rows = query
         .query_map(params![key, DUE], |row| {
@@ -362,6 +367,7 @@ pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> 
                 id: row.get(0)?,
                 thread: row.get(1)?,
                 body: row.get(2)?,
+                at: row.get(3)?,
             })
         })
         .map_err(broken)?;

@@ -5,7 +5,7 @@
 //! presses reach your session, and a comment after the merge reaches it marked as merged.
 use crate::common;
 
-use common::ghworld::{answer, node, world_for};
+use common::ghworld::{answer, node, thread_quiet, world_for};
 use common::gitworld::{git, kept, remote, Remote, BRANCH, TITLE};
 use common::server::Server;
 use common::{tag_env, wait, World};
@@ -40,6 +40,7 @@ fn github(w: &World, remote: &Remote, extra: Value) {
     };
     w.s.world(
         &json!({"answers": [
+            thread_quiet(),
             answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open.into()),
             answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),

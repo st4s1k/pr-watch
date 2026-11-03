@@ -1,4 +1,5 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
+use prw_pr::conversation;
 use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Thread};
 use serde_json::Value;
 
@@ -44,6 +45,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             threads.push(open_thread(thread, first, is_me));
         }
     }
+    threads.extend(conversation::threads(node, me));
     let picture = Picture {
         key: format!("{name}#{}", node["number"].as_u64().unwrap_or(0)),
         author: author.into(),
@@ -63,7 +65,8 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         conflicts: text(node, &["mergeable"]) == "CONFLICTING",
         checks: checks(node),
         findings,
-        teammate_comments: u32::try_from(threads.len()).unwrap_or(u32::MAX),
+        teammate_comments: u32::try_from(threads.iter().filter(|t| !t.answered).count())
+            .unwrap_or(u32::MAX),
         threads,
         approvals: verdicts(&reviews).0,
         requested: list(node, &["reviewRequests", "nodes"])
@@ -106,6 +109,7 @@ fn open_thread(thread: &Value, first: &Value, is_me: impl Fn(&str) -> bool) -> T
         url: text(first, &["url"]).into(),
         at: text(first, &["createdAt"]).into(),
         answered: is_me(text(&thread["last"]["nodes"][0], &["author", "login"])),
+        ..Thread::default()
     }
 }
 

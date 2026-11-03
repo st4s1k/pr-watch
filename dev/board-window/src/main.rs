@@ -67,6 +67,7 @@ fn main() -> eframe::Result {
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.tools = Some(tools.clone());
+            board.keep_seen(&tools);
             board.restart.tried = second.is_some(); // a window a restart opened never restarts by itself: no loop when main stays "newer"
             board.web = board_window::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));

@@ -421,7 +421,7 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     // 9cce3aaf8 (the maintainer, 2026-10-29): told on the board, no fix item queued
     let rec = Recorder::new();
     let mut r = read();
-    let red = |system: &str| RedSystem { system: system.into(), sha: "a1b2c3d".into() };
+    let red = |system: &str| RedSystem { system: system.into(), sha: "a1b2c3d".into(), at: None };
     r["systems"] = json!([red("windows"), red("linux")]);
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Notifications"); // starts folded
@@ -571,10 +571,7 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     let mut h = offered(&rec);
     click(&mut h, "Restart to update", 0);
     wait_for(&mut h, &rec, 1);
-    assert!(h
-        .state()
-        .failed
-        .contains(&"Restart to update failed: error: could not compile".to_string()));
+    assert!(h.state().failed.iter().any(|f| f.words == "Restart to update failed: error: could not compile"));
     assert!(h.query_by_label("Restart to update").is_some(), "the button does not come back");
     assert!(!h.state().restart.closed);
 }

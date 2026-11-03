@@ -4,7 +4,7 @@
 // be, and counted in the header.
 mod common;
 use board_window::reader::releases::{self, Made, Released};
-use board_window::reader::systems::{self, RedSystem};
+use board_window::reader::systems;
 use board_window::reader::{overlay, Kept};
 use board_window::{saved, Board};
 use common::{ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_and_dots, Tools, WIDE};
@@ -173,9 +173,10 @@ fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
     .iter()
     .map(|l| l.to_string())
     .collect();
-    let red = |system: &str, sha: &str| RedSystem { system: system.into(), sha: sha.into() };
     let got = systems::read(&lines, &now());
-    assert_eq!(got, [red("windows", "abc1234"), red("linux", "abc1234"), red("linux", "def5678")]);
+    let pairs: Vec<(&str, &str)> = got.iter().map(|s| (s.system.as_str(), s.sha.as_str())).collect();
+    assert_eq!(pairs, [("windows", "abc1234"), ("linux", "abc1234"), ("linux", "def5678")]);
+    assert!(got.iter().all(|s| s.at.is_some()), "each says when");
     // Notifications tells one note for each
     let mut r = saved();
     r["systems"] = json!(got);

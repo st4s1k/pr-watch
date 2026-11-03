@@ -8,6 +8,7 @@ mod app;
 mod area;
 mod budget;
 pub mod bundle;
+pub mod seen;
 pub mod cards;
 mod cells;
 pub mod chart;
@@ -100,7 +101,7 @@ use reader::suitelog::SuiteLog;
 use run::{Done, Then};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -121,8 +122,8 @@ pub struct Board {
     pub switches: HashMap<String, bool>,
     pub presses: Vec<String>,
     pub restart: restart::Restart, // Restart to update: main has newer program code, and the build runs
-    pub failed: Vec<String>, // a press that failed, said in Notifications until dismissed
-    pub dismissed: HashSet<String>, // the notifications dismissed or marked seen: this window's memory only
+    pub failed: Vec<seen::Failed>, // a press that failed, said in Notifications until dismissed
+    pub seen: seen::Seen, // the notifications dismissed or marked seen: kept in state/.board-seen.json once keep_seen ran, else memory only
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
     pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
@@ -198,7 +199,7 @@ impl Board {
             presses: vec![],
             restart: Default::default(),
             failed: vec![],
-            dismissed: HashSet::new(),
+            seen: seen::Seen::default(),
             tools: None,
             web: String::new(),
             suite: None,
@@ -217,6 +218,16 @@ impl Board {
     }
 
     /// Follows the readings of `live`: each new one replaces the read; folds, sorts and the open row stay
+    /// Keeps the seen marks in `tools/state/.board-seen.json`, reading the ones kept
+    pub fn keep_seen(&mut self, tools: &Path) {
+        self.seen = seen::Seen::read(tools);
+    }
+
+    /// A press failed: told in Notifications, with its time, so the same press failing later is a new note
+    pub fn fail(&mut self, words: impl Into<String>, at: i64) {
+        self.failed.push(seen::Failed { words: words.into(), at });
+    }
+
     pub fn follow(&mut self, live: live::Live) {
         self.live = Some(live);
     }
@@ -287,7 +298,7 @@ impl Board {
                         self.read = Arc::new(old);
                     }
                     self.holds.failed(&d.what, Arc::make_mut(&mut self.read));
-                    self.failed.push(format!("{} failed: {}", d.what, run::failure_line(&why)));
+                    self.fail(format!("{} failed: {}", d.what, run::failure_line(&why)), jiff::Timestamp::now().as_millisecond());
                 }
                 (Ok(_), Then::Nothing | Then::Restart) => {}
             }

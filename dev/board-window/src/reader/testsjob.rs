@@ -62,6 +62,9 @@ pub struct FailedTest {
 /// run, and a newer release it has not tested
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct TestsJob {
+    /// Seconds since 1970: when the last run ended (none while none has)
+    #[serde(default)]
+    pub ended: Option<i64>,
     pub state: JobState,
     pub tag: String,
     pub result: Option<Outcome>,
@@ -218,6 +221,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
         ends: String::new(),
         since: String::new(),
         at: String::new(),
+        ended: None,
         tests,
         flaky,
         rerunning: None,
@@ -259,7 +263,7 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
     let minutes = file["minutes"].as_f64().map(|m| m as u64).or_else(|| run.and_then(|r| r.minutes));
     // idle and nothing done yet: no tag to show
     let tag = if result.is_none() { String::new() } else { tag };
-    Ok(TestsJob { state, tag, result, failed, minutes, at, ..base })
+    Ok(TestsJob { state, tag, result, failed, minutes, at, ended: ended.filter(|_| result.is_some()).map(|t| t.as_second()), ..base })
 }
 
 /// What the suite the tests job runs now has so far, for /progress's Tests row: how many tests it has failed (its full run still

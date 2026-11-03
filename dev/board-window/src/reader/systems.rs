@@ -17,6 +17,9 @@ static RED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\[\w+\] )?system
 pub struct RedSystem {
     pub system: String,
     pub sha: String,
+    /// Seconds since 1970: the newest queue.log line that says it
+    #[serde(default)]
+    pub at: Option<i64>,
 }
 
 /// The red systems of the last 24 hours, in the order the lines tell them
@@ -24,11 +27,13 @@ pub fn read(log: &[String], now: &Zoned) -> Vec<RedSystem> {
     let since = now.timestamp().as_second() - DAY;
     let mut out: Vec<RedSystem> = vec![];
     for line in log {
-        let Some(m) = stamp_at(line).filter(|at| at.as_second() > since).and_then(|_| RED.captures(text(line))) else { continue };
+        let Some(stamp) = stamp_at(line).filter(|at| at.as_second() > since) else { continue };
+        let Some(m) = RED.captures(text(line)) else { continue };
+        let at = Some(stamp.as_second());
         for system in m[2].split(", ") {
-            let red = RedSystem { system: system.to_string(), sha: m[1].to_string() };
-            if !out.contains(&red) {
-                out.push(red);
+            match out.iter_mut().find(|r| r.system == system && r.sha == m[1]) {
+                Some(red) => red.at = at, // a later line for the same pair: its time wins
+                None => out.push(RedSystem { system: system.to_string(), sha: m[1].to_string(), at }),
             }
         }
     }

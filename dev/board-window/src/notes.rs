@@ -17,8 +17,9 @@ use crate::theme::{Tone, CONTROL_HIGH, TEXT};
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, TextStyle, Ui};
 
-/// One note: the key it is dismissed by, its words and its tone. The key is the words, but a costly build's is its lane and
-/// its item (part): its number moves on while it builds, and one dismissal holds for the whole build
+/// One note: the key it is marked seen by, its words and its tone. The key is the event, so a later event with the same words
+/// shows again; a costly build's is its lane and its item (part): its number moves on while it builds, and one mark holds for
+/// the whole build
 struct Note {
     key: String,
     words: String,
@@ -26,8 +27,9 @@ struct Note {
 }
 
 impl Note {
-    fn new(words: String, tone: Tone) -> Self {
-        Note { key: words.clone(), words, tone }
+    /// A note keyed by its event; with no event to key by, by its words
+    fn keyed(key: Option<String>, words: String, tone: Tone) -> Self {
+        Note { key: key.unwrap_or_else(|| words.clone()), words, tone }
     }
 }
 
@@ -51,9 +53,10 @@ fn part_key(item: &str) -> &str {
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<Note> {
     let r = &b.read;
-    let mut all: Vec<Note> = b.failed.iter().map(|f| Note::new(f.clone(), Tone::Bad)).collect();
+    let mut all: Vec<Note> = b.failed.iter().map(|f| Note::keyed(Some(format!("failed:{}:{}", f.at, f.words)), f.words.clone(), Tone::Bad)).collect();
     if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(JobOutcome::Failed)) {
-        all.push(Note::new(format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
+        let key = job.ended.map(|t| format!("tests:{}:{t}", job.tag));
+        all.push(Note::keyed(key, format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
     }
     // a build at twice its usual cost, once per build (the maintainer, 2026-10-31, "yes" to a note for it after one cost
     // 29.9 M against a usual 5.4 M and nobody saw it until it was done): the lane, the item whole, what it has cost so far and
@@ -67,19 +70,24 @@ fn notes(b: &Board) -> Vec<Note> {
             all.push(Note { key: format!("costly:{}:{}", l.key, part_key(&f.item)), words, tone: Tone::Warn });
         }
     }
-    let back = errors_of(r).map_or(0, |e| e.counts.came_back);
+    let errors = errors_of(r);
+    let back = errors.as_ref().map_or(0, |e| e.counts.came_back);
     if back > 0 {
-        all.push(Note::new(format!("{back} error came back"), Tone::Warn));
+        // keyed by the newest error that came back: a later one is a new event
+        let newest = errors.iter().flat_map(|e| &e.rows).filter_map(|row| row.outcome.as_ref().filter(|o| o.kind == Ok(Decided::Back)).map(|o| (&row.id, &o.at))).max_by(|a, b| a.1.cmp(b.1));
+        let key = newest.map(|(id, at)| format!("back:{id}:{at}"));
+        all.push(Note::keyed(key, format!("{back} error came back"), Tone::Warn));
     }
     for x in released(r).rows.iter().take(2) {
-        all.push(Note::new(format!("Released {} at {}", x.tag, x.when), Tone::Good));
+        all.push(Note::keyed(Some(format!("release:{}:{}", x.tag, x.at)), format!("Released {} at {}", x.tag, x.when), Tone::Good));
     }
     // a system the daily run found red, one per system and sha (the maintainer, 2026-10-29: "I wanna see as much
     // progress as possible on mac first": told, not queued as a fix)
     for s in systems(r) {
-        all.push(Note::new(format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
+        let key = s.at.map(|at| format!("red:{}:{}:{at}", s.system, s.sha));
+        all.push(Note::keyed(key, format!("{} fails on {} in the daily run of the three systems", s.system, s.sha), Tone::Warn));
     }
-    all.retain(|n| !b.dismissed.contains(&n.key));
+    all.retain(|n| !b.seen.has(&n.key));
     all
 }
 
@@ -103,7 +111,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
         false,
         head,
         |ui, b| {
-            // the window's memory only: no command (the item, 2026-10-29)
+            // kept in state/.board-seen.json, no command (the item, 2026-10-29)
             if open
                 && action(
                     ui,
@@ -115,7 +123,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                     vec![],
                 )
             {
-                b.dismissed.extend(seen);
+                b.seen.mark(seen);
             }
         },
         |ui, b| {
@@ -130,7 +138,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                     });
                     ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
                         if quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
-                            b.dismissed.insert(key.clone());
+                            b.seen.mark([key.clone()]);
                         }
                         ui.vertical(|ui| {
                             ui.add_space(lift);

@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// How many rows the card keeps, newest first
+/// How many rows the card keeps, newest first (every release of today when they are more)
 const SHOWN: usize = 10;
 /// The subjects a release does not name (a Release commit, the skills' edits, a merge)
 const SKIP: [&str; 3] = ["Release ", "Skills: edits", "Merge "];
@@ -51,6 +51,11 @@ pub struct Released {
     pub today: usize,
     #[serde(default)]
     pub bad: Vec<String>,
+}
+
+/// Whether a time (seconds since 1970) is today
+fn came_today(at: i64, now: &Zoned) -> bool {
+    jiff::Timestamp::from_second(at).is_ok_and(|t| t.to_zoned(now.time_zone().clone()).date() == now.date())
 }
 
 /// A commit's subject as a release names it: up to its first ". ", closing full stops off
@@ -111,7 +116,8 @@ fn app(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned, bad: &mut Vec
         .filter_map(|l| Some((stamp_at(l)?.as_second(), l.split_once(" released ")?.1.split_whitespace().next()?.to_string())))
         .filter(|(_, tag)| tag.starts_with('v'))
         .collect();
-    lines.drain(..lines.len().saturating_sub(SHOWN));
+    let today = lines.iter().filter(|(at, _)| came_today(*at, now)).count();
+    lines.drain(..lines.len().saturating_sub(SHOWN.max(today)));
     let file = tools.join("state/.progress-releases-2.json");
     let held = kept.json(&file).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let mut subjects = Subjects { repo: tools.parent().unwrap_or(tools), file, kept: held, tags: None, changed: false };
@@ -152,15 +158,13 @@ pub fn since(tools: &Path, log: &[String], from: jiff::Timestamp, inclusive: boo
     (out, bad)
 }
 
-/// The newest 10 releases (PR Watch's and the boards' own, newest first) and how many of all it read came today
+/// The newest 10 releases, or all of today's when more (PR Watch's and the boards' own, newest first), and how many came today
 pub fn read(kept: &mut Kept, tools: &Path, log: &[String], now: &Zoned) -> Released {
     let mut bad = vec![];
     let mut all = app(kept, tools, log, now, &mut bad);
     all.extend(boards::read(kept, tools, now, &mut bad));
     all.sort_by(|a, b| b.at.cmp(&a.at)); // stable: a tie keeps PR Watch's first
-    let today = now.date();
-    let came_today = |r: &Release| jiff::Timestamp::from_second(r.at).is_ok_and(|t| t.to_zoned(now.time_zone().clone()).date() == today);
-    let today = all.iter().filter(|r| came_today(r)).count();
-    all.truncate(SHOWN);
+    let today = all.iter().filter(|r| came_today(r.at, now)).count();
+    all.truncate(SHOWN.max(today));
     Released { rows: all, today, bad }
 }

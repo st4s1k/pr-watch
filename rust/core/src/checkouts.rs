@@ -3,10 +3,29 @@
 //! session runs in it. Your own folders are never touched.
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use crate::gh::Gh;
 use crate::git::{said, Git};
 use crate::paths;
 use crate::settings::Repo;
+
+/// The old app's limit for the first clone.
+const CLONE_LIMIT: Duration = Duration::from_secs(600);
+
+/// An https remote that finds no login is asked once more with gh as the credential helper.
+fn with_gh_helper(args: &[&str]) -> Vec<String> {
+    [
+        "-c",
+        "credential.helper=",
+        "-c",
+        "credential.helper=!gh auth git-credential",
+    ]
+    .into_iter()
+    .chain(args.iter().copied())
+    .map(String::from)
+    .collect()
+}
 
 fn clone_dir(state_dir: &Path, repo: &Repo) -> PathBuf {
     paths::checkouts(state_dir).join(".repos").join(&repo.name)
@@ -30,13 +49,24 @@ pub fn clone_fetch(
         let folder = clone.parent().expect("the clones' folder");
         fs::create_dir_all(folder)
             .map_err(|why| format!("cannot make {}: {why}", folder.display()))?;
-        let url = format!("https://{}/{}.git", repo.host_or_default(), repo.repo);
+        // A cut-off clone leaves a folder behind: git refuses to clone into it.
+        let _ = fs::remove_dir_all(&clone);
         let target = clone.to_string_lossy().into_owned();
-        git.run(
-            folder,
-            &["clone", "--quiet", "--no-checkout", &url, &target],
-        )
-        .map_err(broken)?;
+        let args: Vec<String> = [
+            "repo",
+            "clone",
+            &repo.repo,
+            &target,
+            "--",
+            "--quiet",
+            "--no-checkout",
+        ]
+        .map(String::from)
+        .into();
+        Gh::find()
+            .map_err(|why| format!("{}: {why}", repo.name))?
+            .call(repo.host_or_default(), &args, CLONE_LIMIT)
+            .map_err(broken)?;
     }
     let tracking: Vec<String> = branches
         .iter()
@@ -44,7 +74,18 @@ pub fn clone_fetch(
         .collect();
     let mut fetch = vec!["fetch", "--quiet", "origin"];
     fetch.extend(tracking.iter().map(String::as_str));
-    git.run(&clone, &fetch).map_err(broken)?;
+    if let Err(failure) = git.run(&clone, &fetch) {
+        let https = git
+            .run(&clone, &["config", "remote.origin.url"])
+            .is_ok_and(|url| url.starts_with("https://"));
+        if !https {
+            return Err(broken(failure));
+        }
+        let retry = with_gh_helper(&fetch);
+        let retry: Vec<&str> = retry.iter().map(String::as_str).collect();
+        git.run_env(&clone, &retry, &[("GH_HOST", repo.host_or_default())])
+            .map_err(broken)?;
+    }
     Ok(clone)
 }
 
@@ -178,4 +219,25 @@ fn drop_worktree(git: &Git, state_dir: &Path, repo: &Repo, place: &Path) -> Resu
         let _ = git.run(&clone, &["worktree", "prune"]);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_gh_helper;
+
+    #[test]
+    fn the_https_retry_asks_gh_for_the_login() {
+        assert_eq!(
+            with_gh_helper(&["fetch", "--quiet", "origin"]),
+            [
+                "-c",
+                "credential.helper=",
+                "-c",
+                "credential.helper=!gh auth git-credential",
+                "fetch",
+                "--quiet",
+                "origin"
+            ]
+        );
+    }
 }

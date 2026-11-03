@@ -6611,3 +6611,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   changes". Rust item review-steps-as-rows, queued in the Rust lane now and not in `later/`. Why: the maintainer,
   2026-11-03: "how review works should always be visible, as soon as the progress message appears". Then
   2026-11-04: "b", then "queue it now in rust lane".
+- **The devboard's program is named prw-dev (2026-11-04).** The crate, the binary, its command `run-queue.sh prw-dev`
+  and its state files carry the name, and its own commands run as `prw-dev run <command>`. The app stays "PR Watch
+  (Devboard)" and the window stays "the devboard". The folder `dev/board-window/` moves to `dev/devboard/` once the
+  old TypeScript has left that folder. Folded into tools item devboard-install. Why: the program holds more than the
+  board (progress, settle, topics, run). The maintainer: "I don't like board window name", then "prw-dev, go ahead".
+- **The Rust lane builds the port first (2026-11-04).** The four new things in the Rust lane wait in `later/rust/`
+  until the 52 parity items are done: jira-worklog-auto, prw-jira-assign-and-mention, review-steps-as-rows and
+  session-names-widest-scope-first. Bugs stay in the lane. rust-lane-two-builders is VIP in tools. Why: the lane's
+  74 items take about 7 days at 10 a day, and the maintainer: "its at least twice as long as I hoped", then "yes,
+  keep the bugs".

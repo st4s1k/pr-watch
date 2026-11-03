@@ -1,7 +1,7 @@
 // The error records (runner/ts/errorwatch.ts, errorstore.ts, cameback.ts) on the tool's real world (tools/errorwatch.mjs)
 // in a temp folder: what the errors loop takes for its triage and when, what it keeps of each (state/errors.json), how
 // far a bug it queued got from made-up queue.log lines, and one that came back after its fix shipped (from a made-up PR
-// Watch actions.log). PR Watch's command
+// Watch record's "version"). PR Watch's command
 // and queue-add are made up: nothing real is read or written. The board's rows: devboard/tests/reader-errors.test.ts.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { holds, opened, opening, updatesOf, versionOf } from '../cameback.ts'
+import { holds, opened, opening } from '../cameback.ts'
 import { follow, status } from '../../../devboard/hooks/reader/errors.ts'
 import { landed } from '../../../devboard/hooks/reader/landed.ts'
 import { sizeKind } from '../../../devboard/hooks/reader/shipping.ts'
@@ -21,35 +21,24 @@ import { tempDir } from './tempdir.mjs'
 
 const NOW = new Date(2026, 9, 6, 21, 0)
 const TITLE = 'Background reviews may run git log.'
-// PR Watch's updates: v1.155.0 until 08:00 UTC, v1.156.0 until 16:00, then v1.156.3
-const UPDATES = '2026-10-06T08:00:00Z pr-watch auto-updated v1.155.0 -> v1.156.0 (app): downloaded; PR Watch.app swapped\n' +
-  '2026-10-06T12:30:00Z web PR 7: background review started\n' +
-  '2026-10-06T16:00:00Z pr-watch updated v1.156.0 -> v1.156.3 (app): swapped\n'
 const FIX = 'Background reviews may run git log'
 const AGAIN = 'Background reviews still run git log.'
 const ITEM = `**${AGAIN}** *(S · bug)* The record says a step was refused: git log.\n`
 const QUEUED = "bugs place 3 of 9: after 'x', before 'y'"
 
-const record = (id, failing = '2026-10-06T17:00:00Z', more = {}) => ({ id, severity: 'warning', source: 'background reviews',
+const record = (id, failing = '2026-10-06T17:00:00Z', more = {}) => ({ id, version: 'v1.156.3', severity: 'warning', source: 'background reviews',
   message: `record ${id}`, detail: 'd', failingSince: failing, firstSeen: failing, recoveredAt: null, acknowledged: false, ...more })
 
 // A made-up world in a temp folder: PR Watch's records (k.records), its actions.log, queue.log's lines (k.log), the bug
 // runner's inbox (k.inbox); what was asked of PR Watch (k.calls), what queue-add was given (k.queued)
 function kit(it) {
   const dir = tempDir(it, 'errorwatch')
-  const home = join(dir, 'home')
-  const prw = join(dir, 'pr-watch-state')
-  mkdirSync(join(home, 'Library', 'Application Support', 'PR Watch'), { recursive: true })
-  mkdirSync(prw)
-  writeFileSync(join(home, 'Library', 'Application Support', 'PR Watch', 'config.json'), JSON.stringify({ state_dir: prw }))
-  const k = { dir, actions: join(prw, 'actions.log'), records: [], log: [], calls: [], queued: [],
-    added: { code: 0, said: QUEUED }, runner: [] }
-  writeFileSync(k.actions, UPDATES)
-  k.world = (minutes = 0, out = []) => errorWatchWorld({ state: join(dir, 'state'), log: join(dir, 'queue.log'), home }, {
+  const k = { dir, records: [], read: null, log: [], calls: [], queued: [], added: { code: 0, said: QUEUED }, runner: [] }
+  k.world = (minutes = 0, out = []) => errorWatchWorld({ state: join(dir, 'state'), log: join(dir, 'queue.log') }, {
     now: new Date(NOW.getTime() + minutes * 60000),
     ctl: (args) => {
       k.calls.push(args)
-      if (args[0] === 'errors' && args[1] === '--json') return { code: 0, out: JSON.stringify(k.records) }
+      if (args[0] === 'errors' && args[1] === '--json') return k.read ?? { code: 0, out: JSON.stringify({ errors: k.records, summary: {}, version: 'v1' }) }
       if (args[0] === 'errors-ack') return { code: 0, out: String(args.length - 1) }
       return { code: 2, out: '' }
     },
@@ -131,6 +120,8 @@ test("a batch given back is new again; records are acknowledged through PR Watch
   const none = { ...k.world(), ctl: () => ({ code: 2, out: '' }) }
   assert.equal(records(none), null)
   assert.equal(ack(none, ['a']), 0)
+  assert.equal(ack(k.world(), ['p', 'q', 'r']), 3)    // many ids, one call
+  assert.deepEqual(k.calls.at(-1), ['errors-ack', 'p', 'q', 'r'])
 })
 
 test('each record taken is kept as taken, with no outcome yet', (it) => {
@@ -205,15 +196,29 @@ test('--clear takes one finished record out, --clear-done every finished one, --
   assert.deepEqual(k.store().map((e) => e.id), ['d'])
 })
 
-test('each record taken has the version it happened on: its own, else the one installed then', (it) => {
+test('each record taken keeps the version PR Watch wrote on it, else none', (it) => {
   const k = kit(it)
   k.take(-30)
-  k.records = [record('a'), record('b', '2026-10-06T12:00:00Z'), record('c', '2026-10-06T07:00:00Z'),
-    record('d', undefined, { version: 'v1.150.0' })]
-  assert.deepEqual(take(k.world()).map((r) => r.version), ['v1.156.3', 'v1.156.0', 'v1.155.0', 'v1.150.0'])
-  assert.deepEqual(k.store().map((e) => e.version), ['v1.156.3', 'v1.156.0', 'v1.155.0', 'v1.150.0'])
-  rmSync(k.actions)
-  assert.equal(versionOf(record('e'), updatesOf('')), null)   // nothing tells
+  k.records = [record('a'), record('b', undefined, { version: undefined }), record('d', undefined, { version: 'v1.150.0' })]
+  assert.deepEqual(take(k.world()).map((r) => r.version), ['v1.156.3', null, 'v1.150.0'])
+  assert.deepEqual(k.store().map((e) => e.version), ['v1.156.3', null, 'v1.150.0'])
+})
+
+test('a failed read starts no triage and says why; a good read clears it', (it) => {
+  const k = kit(it)
+  k.records = [record('a')]
+  k.take(-30)
+  const said = () => { try { return JSON.parse(readFileSync(join(k.dir, 'state', 'errors-read.json'), 'utf8')).why } catch { return null } }
+  k.records = [record('b')]
+  for (const [read, why] of [[{ code: 2, out: '' }, 'prw did not run'], [{ code: 1, out: '' }, 'prw errors exited 1'],
+    [{ code: 0, out: 'x' }, 'prw errors printed no JSON'], [{ code: 0, out: '[]' }, 'prw errors gave no "errors" list']]) {
+    k.read = read
+    assert.deepEqual(k.take(), [])
+    assert.equal(said(), why)
+  }
+  k.read = null
+  assert.deepEqual(k.take(), ['b'])
+  assert.equal(said(), null)
 })
 
 test('versions compare by their numbers', () => {

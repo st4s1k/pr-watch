@@ -421,3 +421,21 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     // the whole way, GitHub saw no write
     assert!(writes(&w).is_empty(), "{:?}", writes(&w));
 }
+
+#[test]
+fn a_review_word_takes_the_short_name_the_full_name_and_owner_slash_name() {
+    let w = World::new(
+        r#"{"me": "me", "repos": [{"repo": "acme/team-orders", "name": "orders"}]}"#,
+    );
+    for name in ["orders", "team-orders", "acme/team-orders"] {
+        let run = session(&w, &["review", "status", name, "171"]);
+        assert_eq!(
+            (run.code, run.out.trim()),
+            (0, "free"),
+            "{name}: {}",
+            run.err
+        );
+    }
+    let said = refused(&session(&w, &["review", "status", "orders", "171"]));
+    assert!(said.contains("is not a repo prw watches"), "{said}");
+}

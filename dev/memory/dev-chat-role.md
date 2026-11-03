@@ -23,11 +23,10 @@ Mockups follow the mockup rules in [[queuing]].
 
 ## Its agents run Sonnet
 
-The dev chat's agents: Sonnet, high (small edits medium), via a general-purpose agent with `model: sonnet`. Opus only for design debates (critic and rival forks) and hard bugs.
+Pick the agent's model from dev/specs/model-effort-tree.md (rows "Dev chat's agents"): Sonnet for edits, Opus only for design debates and hard bugs. dev-guard agent-model checks the model.
 
 **Why:** this chat's 94 Opus agents (mostly queue edits) took 8.4 % of the week of 2026-10-19; the maintainer, 2026-10-24: "Sonnet, Opus for hard ones". A fork always runs on this chat's model (Opus), so a fork is not the cheap way.
 
-**How to apply:** before spawning, pick from dev/specs/model-effort-tree.md (rows "Dev chat's agents"); queue bookkeeping goes to a Sonnet agent, not a fork.
 
 ## Adversarial debate on designs
 

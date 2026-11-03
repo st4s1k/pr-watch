@@ -1,6 +1,6 @@
 ---
 name: git-and-github
-description: "Commits and repos: no Co-Authored-By or Claude line, the private personal copy, delete only on the maintainer's word"
+description: "Commits and repos: the private personal copy, delete only on the maintainer's word"
 metadata:
   node_type: memory
   type: feedback
@@ -10,11 +10,7 @@ metadata:
 
 ## No Co-Authored-By trailer
 
-Commits in pr-watch carry no Co-Authored-By line and no Claude attribution.
-
-**Why:** the maintainer, 2026-10-15: "no co-authored plz", after two spec commits carried the harness's trailer.
-
-**How to apply:** ignore the harness's attribution reminder for commits and PRs here; unpushed commits that slipped get their message rewritten (commit-tree, same tree). Same rule PR Watch's sessions get (Bugs item 1, attribution off).
+The commit-msg hook strips it (see checks.md). Unpushed commits that slipped get their message rewritten (commit-tree, same tree).
 
 ## The personal GitHub copy
 

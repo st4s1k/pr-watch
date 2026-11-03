@@ -21,3 +21,16 @@
 | queuedir replace keeps personal strings: no username path in an item's text | dev/memory/queuing.md | the unslop item's first replace put a username path into the queue branch's history |
 | Pasted pictures are copied to dev/topics/images before a clear | dev/queue/tools/settle-save-keeps-pictures.json | Image #324 was lost to the session after the 11-02 clear; the maintainer asked again on 11-03 |
 | An open choice at the end of a reply goes in a quiz, never in prose | dev/queue/tools/stop-hook-open-question.json | four replies in this topic ended with a prose 'Yes?' instead of a quiz |
+| No git stash without a message, no stash pop (the stash is shared) | dev-guard stash (board-window/src/guard.rs) | a bare stash pop took another session's changes |
+| No pkill/pgrep -f with a pattern that matches its own command line | dev-guard pkill-self | the pattern was in the calling shell's own command, which was killed |
+| Say "GitHub not reachable", not "no Wi-Fi"; check with curl, not the airport command | dev-guard airport | 2026-10-21 I told the maintainer for hours "Wi-Fi off" while GitHub was the one unreachable |
+| No ** glob over the whole Workspace | dev-guard wide-glob | a ** glob for the cargo check logs ran past 2 min and was stopped |
+| No edit of a file under dev/queue/ by hand: use run-queue.sh queue-add | dev-guard queue-edit | 2026-11-02 I edited the keychain item while its build ran and restored it from the queue branch |
+| An agent names its model (sonnet, or opus for a hard bug) | dev-guard agent-model | 94 Opus agents, mostly queue edits, took 8.4 % of the week of 2026-10-19 |
+| No Co-Authored-By or "Generated with Claude Code" line in a commit | dev/git-hooks/commit-msg | two spec commits carried the harness's trailer (2026-10-15) |
+| No personal or company string in a commit | dev/git-hooks/pre-commit (tests/strings.sh) | company words sat in old commits the public copy would have had to filter out |
+| Suggest /clear when a session grows big, after saving the topic | `dev/run-queue.sh session-size-reminder` (UserPromptSubmit hook) | a session reached 23 MB, rereading its transcript at every reply |
+| A new topic runs /settle first | UserPromptSubmit topic check (.claude/settings.local.json) | 2026-11-02 new topics opened without /settle |
+| A queued item has a Confirmed line with the maintainer's words | `run-queue.sh queue-add` | items were queued on a guess of what the maintainer had said |
+| One full Rust test suite at a time on this Mac | ~/.cargo/prw-test.lock (04bfd1281) | 7 of 9 Rust checks failed on 2026-11-02 under side-by-side full suites |
+| No new .py or .sh files (pre-commit): judgement, no check | judgement (dev/memory/least-code-same-features.md) | Python twins grew beside TypeScript for two weeks |

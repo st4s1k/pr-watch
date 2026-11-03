@@ -57,7 +57,7 @@ and never start anything with run_in_background.
    (screen text). The maintainer, 2026-10-09: "those are explanation tooltips not manuals". Then README. Then write the CHANGELOG section to a file: a "### <title>"
    line, then only bullets that start with a tag, `- **Added** `, `- **Changed** ` or `- **Fixed** `, their
    wrapped lines indented two spaces (no plain paragraph, no untagged bullet); never edit CHANGELOG.md by hand.
-   Write the section to the writing-std skill of the build you ship (`../pr-watch-work/dev/skills/writing-std/SKILL.md`).
+   Write the section to the writing-std skill of the build you ship (`skills-prw/writing-std/SKILL.md` in its folder).
    The maintainer, 2026-10-08: "release notes should use writing-std skill". Its first bullet says what changes for
    the user, or "Nothing changes for you" for a test-only or internal fix. Write commands, settings, files and
    versions exactly, in backticks. For example: "### Fixed a failing test of approving again after the lock", then

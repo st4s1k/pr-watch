@@ -422,6 +422,11 @@ const ALL: [(Kind, &Spec); 7] = [
 ];
 
 impl Kind {
+    /// Plan and build work on a ticket: they write its folder and read the skills the first prompt names.
+    pub fn on_ticket(self) -> bool {
+        matches!(self, Kind::Plan | Kind::Build)
+    }
+
     pub fn parse(name: &str) -> Option<Kind> {
         ALL.iter()
             .find(|(_, spec)| spec.name == name)

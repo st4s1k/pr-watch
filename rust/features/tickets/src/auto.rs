@@ -1,7 +1,8 @@
 //! Plan by itself and Build by itself (Settings › Tickets), after each check and only inside the working hours.
 //! Plan starts the To Do tickets of an active sprint that are yours, nobody holds and no open "is blocked by" link
 //! stops, in Jira's rank, while fewer than Sessions at once plan or build; a subtask whose sibling is not done waits
-//! for it. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
+//! for it. An In Progress ticket of yours is started too when nothing is on it: no PR, no session, and no branch on
+//! origin that names its key (you may work on it by hand). A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
 use std::collections::HashSet;
 use std::path::Path;
@@ -10,10 +11,11 @@ use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log, settings};
+use prw_sessions::record;
 use serde_json::Value;
 
 use crate::flow::{blocker, move_step, steps_of, TABLE};
-use crate::{claims, read, work};
+use crate::{branches, claims, prs, read, work};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -37,10 +39,10 @@ fn at_once(state_dir: &Path) -> usize {
         .clamp(1, 4) as usize
 }
 
-/// A To Do ticket of an active sprint, yours, that no open link blocks and that heads no subtasks.
+/// A To Do or In Progress ticket of an active sprint, yours, that no open link blocks and that heads no subtasks.
 fn plannable(row: &Value, heads: &HashSet<&str>) -> bool {
     row["mine"] == true
-        && row["category"] == read::TODO
+        && (row["category"] == read::TODO || row["category"] == read::PROGRESS)
         && row["sprint"]["state"] == "active"
         && row["blockedBy"].as_array().is_none_or(Vec::is_empty)
         && !row["key"].as_str().is_some_and(|key| heads.contains(key))
@@ -60,6 +62,14 @@ fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<St
     door::move_key(conn, reg, &call, now)
         .ok()
         .map(|_| format!("{key}: waits for its sibling"))
+}
+
+/// True when nothing is on the In Progress ticket: no PR, no session of PR Watch's, no branch on origin that names its
+/// key. A branch that cannot be looked up is not nothing.
+fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+    prs::by_ticket(conn).get(key).is_none_or(Vec::is_empty)
+        && record::all(conn).is_ok_and(|all| all.iter().all(|one| one.key != key))
+        && branches::naming(state_dir, key).is_ok_and(|found| found.is_empty())
 }
 
 fn plan(
@@ -86,9 +96,12 @@ fn plan(
         if steps.contains_key(key) || claims::held(conn, key).is_some() {
             continue;
         }
+        let started_by_hand = row["category"] == read::PROGRESS;
         if blocker(&rows, &steps, key).is_some() {
-            lines.extend(wait(conn, reg, key, now));
-        } else if room > 0 {
+            if !started_by_hand {
+                lines.extend(wait(conn, reg, key, now));
+            }
+        } else if room > 0 && (!started_by_hand || idle(state_dir, conn, key)) {
             match work::start_by(state_dir, reg, conn, (key, "app"), &Value::Null, now) {
                 Ok(said) => {
                     room -= 1;

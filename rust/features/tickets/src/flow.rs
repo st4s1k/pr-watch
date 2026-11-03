@@ -224,7 +224,7 @@ pub fn follow(
             lines.extend(end_sessions(conn, state_dir, &key));
         }
     }
-    lines.extend(crate::autofix::switches(conn));
+    lines.extend(crate::autofix::switches(conn, state_dir));
     lines.extend(crate::cleanup::run(conn, state_dir, &rows));
     lines
 }

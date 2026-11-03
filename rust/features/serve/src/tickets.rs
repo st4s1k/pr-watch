@@ -177,8 +177,8 @@ fn key_of(request: &Value) -> String {
     request["key"].as_str().unwrap_or("").to_string()
 }
 
-/// Start: {"key", "version", "full"}: the repo picked, a checkout of its own, the plan session; "full": false starts it
-/// with Fully automatic off.
+/// Start: {"key", "version", "full"}: the repo picked, a checkout of its own, the plan session; "full", when unlike the
+/// top Fully automatic switch, is the ticket's own choice.
 async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
     click(app, request, |shared, registry, conn, request| {
         let key = key_of(request);
@@ -190,9 +190,7 @@ async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
             &request["version"],
             clock::now(),
         )?;
-        if request["full"] == false {
-            prw_tickets::fully_automatic(conn, &key, false)?;
-        }
+        prw_tickets::start_choice(conn, &shared.state_dir, &key, request["full"].as_bool())?;
         Ok(said)
     })
     .await

@@ -8,6 +8,20 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust, part 1: folders, the top switch and the repo pick
+
+- **Changed** A ticket now follows the top Fully automatic switch (`tickets.auto_full`, off by default). It does so
+  until its own choice is set in Start's dialog or by its card's switch. A flip of the top switch reaches the open PRs
+  of the tickets that follow it, at the next check.
+- **Added** Plan and build sessions may write the ticket's folder, `tickets/<KEY>` in PR Watch's state folder, and read
+  `~/.claude/skills`. The first prompt names the folder as `$WORK`.
+- **Added** Plan by itself also starts an In Progress ticket of yours when nothing is on it. It needs no PR, no
+  session, and no branch on origin that names its key.
+- **Changed** Start also picks the repo from the story's words, and from the code names the ticket's text uses. Two
+  repos, or none, is still no pick.
+- **Fixed** The guard refused every call of a session when the setting `tickets_dir` was unset. It now reads that as
+  no folder.
+
 ### The review's end posts no change request when findings stand
 
 - **Fixed** A review whose comments stand now ends with the lock off, its comments and the triage note. PR Watch no

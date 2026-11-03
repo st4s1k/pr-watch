@@ -1,18 +1,52 @@
-//! The PRs of a ticket PR Watch started get Auto-fix and Auto-push, once: the ticket's Fully automatic choice (on unless
-//! Start's dialog or the card's switch said off) is the value they are first given; a switch you flipped is never set
-//! again by a check. The card's switch sets both on the ticket's open PRs now and for the ones that come.
-use prw_core::keep;
+//! The PRs of a ticket PR Watch started get Auto-fix and Auto-push, once: the ticket's Fully automatic choice is the
+//! value they are first given. A ticket follows the top Fully automatic switch (`tickets.auto_full`, off by default)
+//! until its own choice is set, in Start's dialog or by its card's switch; its own choice wins, on or off. A switch you
+//! flipped on a PR is never set again by a check. The card's switch sets both on the ticket's open PRs now and for the
+//! ones that come; a flip of the top switch does so for the tickets that follow it.
+use std::path::Path;
+
 use prw_core::store::Connection;
+use prw_core::{keep, settings};
 
 use crate::prs;
 use crate::work::work_of;
 
 const NOTE: &str = "ticket-auto";
+/// The note that keeps the top switch's value the PRs were last given, so a flip is seen once.
+const TOP: &str = "ticket-auto-top";
 const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
-/// The ticket's choice: on unless it was set off.
-pub fn chosen(conn: &Connection, key: &str) -> bool {
-    keep::note_get(conn, NOTE, key).ok().flatten().as_deref() != Some("off")
+/// The top Fully automatic switch.
+fn top(state_dir: &Path) -> bool {
+    settings::setting(state_dir, "tickets")["auto_full"] == true
+}
+
+/// The ticket's own choice, None while it follows the top switch.
+fn own(conn: &Connection, key: &str) -> Option<bool> {
+    match keep::note_get(conn, NOTE, key).ok().flatten().as_deref() {
+        Some("on") => Some(true),
+        Some("off") => Some(false),
+        _ => None,
+    }
+}
+
+/// The ticket's choice: its own, else the top switch.
+pub fn chosen(conn: &Connection, state_dir: &Path, key: &str) -> bool {
+    own(conn, key).unwrap_or_else(|| top(state_dir))
+}
+
+/// Start's dialog picked `picked` for `key`: kept as the ticket's own choice only when it is unlike the top switch;
+/// like it, the ticket follows the switch.
+pub fn start_choice(
+    conn: &mut Connection,
+    state_dir: &Path,
+    key: &str,
+    picked: Option<bool>,
+) -> Result<(), String> {
+    match picked {
+        Some(picked) if picked != top(state_dir) => flip(conn, key, picked).map(|_| ()),
+        _ => Ok(()),
+    }
 }
 
 /// The card's Fully automatic switch (or Start's dialog) on `key`: kept for its PRs to come, and set on its open PRs.
@@ -41,14 +75,44 @@ pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, String
     ))
 }
 
-/// The PRs of a ticket PR Watch started get the ticket's choice, once: a switch you flipped is never set again.
-pub fn switches(conn: &mut Connection) -> Vec<String> {
+/// The top switch was flipped since the last check: the open PRs of the tickets that follow it follow it.
+fn top_flipped(conn: &mut Connection, state_dir: &Path) -> Vec<String> {
+    let on = top(state_dir);
+    let word = if on { "on" } else { "off" };
+    let before = keep::note_get(conn, TOP, "all").ok().flatten();
+    if before.as_deref() == Some(word) || keep::note_put(conn, TOP, "all", word).is_err() {
+        return Vec::new();
+    }
     let mut lines = Vec::new();
+    if before.is_none() {
+        return lines;
+    }
+    for (ticket, prs) in prs::by_ticket(conn) {
+        if work_of(conn, &ticket).is_none() || own(conn, &ticket).is_some() {
+            continue;
+        }
+        for pr in prs.iter().filter(|pr| pr.open()) {
+            for name in NAMES {
+                if keep::put_switch(conn, &pr.key(), name, on).is_ok() {
+                    lines.push(format!(
+                        "{ticket}: {} {name} {word}, as the top switch",
+                        pr.key()
+                    ));
+                }
+            }
+        }
+    }
+    lines
+}
+
+/// The PRs of a ticket PR Watch started get the ticket's choice, once: a switch you flipped is never set again.
+pub fn switches(conn: &mut Connection, state_dir: &Path) -> Vec<String> {
+    let mut lines = top_flipped(conn, state_dir);
     for (ticket, prs) in prs::by_ticket(conn) {
         if work_of(conn, &ticket).is_none() {
             continue;
         }
-        let on = chosen(conn, &ticket);
+        let on = chosen(conn, state_dir, &ticket);
         for pr in prs.iter().filter(|pr| pr.open()) {
             for name in NAMES {
                 let unset = matches!(keep::switch(conn, &pr.key(), name), Ok(None));

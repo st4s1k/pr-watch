@@ -8,7 +8,7 @@ use prw_core::git::Git;
 use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{checkouts, keep, log, settings};
+use prw_core::{checkouts, keep, log, paths, settings};
 use prw_guard::Kind;
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
@@ -16,7 +16,7 @@ use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
-use crate::{claims, click, instructions, pick, prs, read};
+use crate::{claims, click, instructions, pick, pickcode, prs, read};
 
 const NOTE: &str = "ticket-work";
 
@@ -140,6 +140,10 @@ fn brief(row: &Value, work: &Work, state_dir: &Path) -> String {
             work.repo, work.folder
         ));
     }
+    text.push_str(&format!(
+        "The ticket's folder ($WORK): {}\n",
+        paths::ticket_work(state_dir, key).display()
+    ));
     let rules = instructions::for_start(state_dir, &work.repo);
     if !rules.is_empty() {
         text.push_str(&rules);
@@ -170,31 +174,50 @@ fn started(started: launch::Started, key: &str) -> Result<String, String> {
     }
 }
 
+/// The words of the ticket's story for the pick: its title, components and "Deployable:" line, from its read row.
+fn story_text(rows: &[&Value], row: &Value) -> String {
+    let parent = row["parent"]["key"].as_str().unwrap_or("");
+    rows.iter()
+        .find(|one| !parent.is_empty() && one["key"] == parent)
+        .map(|story| {
+            pick::own_text(
+                story["title"].as_str().unwrap_or(""),
+                &texts(&story["components"]),
+                &prw_jira::plain(&story["descriptionDoc"]),
+            )
+        })
+        .unwrap_or_default()
+}
+
+fn texts(list: &Value) -> Vec<&str> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect()
+}
+
 /// The repo and checkout `row`'s plan works in: the repo picked (a lone watched repo is the pick), its folder made.
 fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, String> {
     let key = row["key"].as_str().unwrap_or("");
     let watched = settings::watched(state_dir);
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
-    let components: Vec<&str> = row["components"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-    let own = pick::own_text(
-        row["title"].as_str().unwrap_or(""),
-        &components,
-        &prw_jira::plain(&row["descriptionDoc"]),
-    );
+    let text = prw_jira::plain(&row["descriptionDoc"]);
+    let title = row["title"].as_str().unwrap_or("");
+    let own = pick::own_text(title, &texts(&row["components"]), &text);
+    let story = story_text(&read::all(&read::kept(conn)), row);
     let parent = row["parent"]["key"].as_str().unwrap_or("");
     let from_parent = parent_repos(state_dir, conn, parent);
     let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
-    let picked = pick::repo(&names, &own, &from_parent)
-        .or_else(|| (names.len() == 1).then(|| names[0]))
-        .unwrap_or("");
-    let folder = checkout(state_dir, picked, key)?;
+    let by_code = || pickcode::repo(&watched, &format!("{title} {text}"));
+    let picked = pick::repo(&names, &own, &story, &from_parent)
+        .map(String::from)
+        .or_else(by_code)
+        .or_else(|| (names.len() == 1).then(|| names[0].to_string()))
+        .unwrap_or_default();
+    let folder = checkout(state_dir, &picked, key)?;
     Ok(Work {
-        repo: picked.into(),
+        repo: picked,
         folder: folder.unwrap_or_default(),
     })
 }
@@ -203,6 +226,9 @@ fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, Str
 fn launch_plan(state_dir: &Path, row: &Value, work: &Work) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
     let input = brief(row, work, state_dir);
+    let folder = paths::ticket_work(state_dir, key);
+    std::fs::create_dir_all(&folder)
+        .map_err(|why| format!("{} cannot be made: {why}", folder.display()))?;
     let job = Job {
         kind: Kind::Plan,
         repo: &work.repo,

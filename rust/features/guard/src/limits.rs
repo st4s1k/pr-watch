@@ -11,7 +11,8 @@ struct Raw {
     kind: String,
     #[serde(default)]
     folders: Vec<String>,
-    /// Folders it may only read.
+    /// Folders it may only read (`~` is home); a link in one that leads out of it (a skill linked from PR Watch's
+    /// own folder) is read too.
     #[serde(default)]
     read: Vec<String>,
     #[serde(default)]
@@ -56,7 +57,7 @@ impl Limits {
             .chain(
                 raw.read
                     .iter()
-                    .map(|folder| resolve(Path::new(folder), Path::new("/"))),
+                    .flat_map(|folder| with_links(&resolve(&expand(folder), Path::new("/")))),
             )
             .collect();
         Ok(Limits {
@@ -94,6 +95,17 @@ impl Limits {
         let parts: Vec<_> = rest.components().collect();
         parts.len() > 3 && parts[1].as_os_str() == session && parts[2].as_os_str() == "tool-results"
     }
+}
+
+/// The folder, and where each link directly in it leads.
+fn with_links(folder: &Path) -> Vec<PathBuf> {
+    let links = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_symlink()))
+        .filter_map(|entry| entry.path().canonicalize().ok());
+    std::iter::once(folder.to_path_buf()).chain(links).collect()
 }
 
 fn inside(path: &Path, folders: &[PathBuf]) -> bool {

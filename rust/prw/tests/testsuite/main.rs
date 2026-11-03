@@ -78,6 +78,7 @@ mod tickets_auto;
 mod tickets_choose;
 mod tickets_finish;
 mod tickets_flow;
+mod tickets_folders;
 mod tickets_instructions;
 mod tickets_jira;
 mod tickets_last_list;

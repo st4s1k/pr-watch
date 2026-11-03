@@ -1,6 +1,6 @@
 ---
 name: notes-in-my-words
-description: "reasons in notes, skills, items and DECISIONS in my words with the date; the maintainer's words word for word only in a Confirmed line, a carried message, a waiting topic"
+description: "reasons in my words with the date; the maintainer's words word for word only in a Confirmed line, a carried message, a waiting topic; new text passes prw writing check"
 metadata:
   type: feedback
 ---
@@ -20,3 +20,9 @@ A Confirmed line holds the maintainer's words for that item only; never one copi
 2026-11-03 a queuing agent copied the 11-02 VIP yes of a sibling item into the new-session item. **How to
 apply:** with no new words for an item, use their reply to the message that announced it, or leave the line out when
 the kind needs none.
+
+Every new markdown text of mine passes `prw writing check` before it is saved: items, DECISIONS lines, topic files,
+memory notes, the hand-over. **Why:** 2026-11-03 the maintainer asked for writing-std on every markdown writer; the
+quiz picked naming it plus the check (DECISIONS "One writing-std skill holds every writing standard"). That night the
+hand-over alone had five sentences over 25 words. **How to apply:** put the new text in a scratch file and run the
+check. Fix what it flags, then save; older text stays as it is.

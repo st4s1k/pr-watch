@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { AGY_GOES_ON, agyArgs, agyModel, refusalLine, refusalUntil, refused, tokensLine } from '../agy.ts'
+import { AGY_GOES_ON, agyArgs, agyModel, poolsOf, refusalLine, refusalUntil, refused, tokensLine } from '../agy.ts'
 import { RETRY } from '../session.ts'
 
 const NOW = new Date(Date.UTC(2026, 9, 30, 18, 0, 0))
@@ -67,4 +67,12 @@ test('the Gemini pool rests apart from the Claude one', async (it) => {
   const now = new Date()
   rest(dir, Math.round(now.getTime() / 1000) + 3600, now, 'gemini')
   assert.deepEqual([agyReady(dir, now, 'gemini'), agyReady(dir, now, 'claude')], [false, true])
+})
+
+test('build and fix try the Claude pool then the Gemini pool on Argon (the lane effort, nothing above high); the rest Claude only', () => {
+  for (const l of ['build', 'fix']) assert.deepEqual(poolsOf(l), ['claude', 'gemini'])
+  for (const l of ['plan', 'groom', 'doctor', 'triage', 'docs']) assert.deepEqual(poolsOf(l), ['claude'])
+  for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['max', 'high'], ['', 'high']]) {
+    assert.equal(agyModel({ model: 'opus', effort, flows: '' }, 'gemini'), `gemini-4-argon-${id}`)
+  }
 })

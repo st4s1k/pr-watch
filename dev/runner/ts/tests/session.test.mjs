@@ -32,7 +32,9 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
   const files = new Map()
   const w = {
     charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], oks: 0,
-    source: (pool) => (typeof source === 'function' ? source(pool) : source),
+    // 'antigravity' is Antigravity's Claude pool on (a build's Argon pool off); 'both' has the two
+    source: (pool) => (typeof source === 'function' ? source(pool) : source === 'both' ? 'antigravity'
+      : source === 'antigravity' && pool === 'gemini' ? 'subscription' : source),
     agyNote: 'AGY NOTE',
     agyRefused: (words, until, pool) => w.refusals.push(pool === 'gemini' ? [words, until, pool] : [words, until]),
     agyMissed: () => ++misses,
@@ -535,4 +537,41 @@ test('a groom on Antigravity starts agy with the Claude model, as a build does',
   const groom = world({ source: 'antigravity', said: 'opus medium off', runs: [{ answer: 'READY groom\n', tokens: 100 }] })
   await session(groom, 'Groom.', 'groom')
   assert.deepEqual([groom.calls[0].bin, groom.calls[0].args.at(-1)], ['agy', 'claude-opus-5-5-medium'])
+})
+
+const bins = (w) => w.calls.map((c) => `${c.bin}:${c.args.at(-1)}`)
+const argonRun = (w, i) => w.calls[i].args.at(-1)
+
+test('a build and a fix go agy Claude, then agy Argon, then Claude Code; each step is one refusal on', async () => {
+  for (const label of ['build', 'fix']) {
+    const w = world({ source: 'both', said: 'opus medium off', runs: [{ answer: '', err: QUOTA }, { answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
+    await session(w, 'Do it.', label)
+    assert.deepEqual(bins(w).map((b) => b.split(':')[0]), ['agy', 'agy', 'claude'], label)
+    assert.deepEqual([argonRun(w, 0), argonRun(w, 1)], ['claude-opus-5-5-medium', 'gemini-4-argon-medium'])
+    assert.equal(w.calls[1].args[1].startsWith(AGY_GOES_ON), true)
+    assert.deepEqual(w.refusals.map((r) => r[2] ?? 'claude'), ['claude', 'gemini'])   // each pool rests on its own
+  }
+})
+
+test('Argon answers when the Claude pool refused: the session line names it, the Claude Code run does not happen', async () => {
+  const w = world({ source: 'both', runs: [{ answer: '', err: QUOTA }, { answer: 'READY abc1234 build\n', tokens: 5 }] })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'agy'])
+  assert.equal(w.oks, 1)
+  assert.match(w.said.at(-1), /gemini-4-argon-high · max · workflows off$/)
+})
+
+test('a resting Claude pool is passed over: a build starts on Argon; a plan never uses Argon', async () => {
+  const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), runs: [{ answer: 'READY x\n', tokens: 1 }] })
+  await session(w, 'Do it.', 'build')
+  assert.equal(argonRun(w, 0), 'gemini-4-argon-high')
+  const plan = world({ source: 'both', runs: [{ answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
+  await session(plan, 'Plan.', 'plan')
+  assert.deepEqual(plan.calls.map((c) => c.bin), ['agy', 'claude'])
+})
+
+test('both pools resting or off: a build runs on Claude Code at once', async () => {
+  const w = world({ source: 'subscription' })
+  await session(w, 'Do it.', 'build')
+  assert.deepEqual(w.calls.map((c) => c.bin), ['claude'])
 })

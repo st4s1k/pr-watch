@@ -1,5 +1,5 @@
 // A runner session on Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work"): agy -p, the
-// Claude models of the Google AI Pro plan, on a quota of its own that never counts in the Claude week. What it starts
+// Claude models and Gemini 4 Argon of the Google AI Pro plan, on a quota of its own that never counts in the Claude week. What it starts
 // with (its model id, its arguments), how a refusal reads, and when to try again. Pure; session.ts uses it, the stream
 // of a run is tools/live.mjs's. The words of a real refusal (2026-10-30): tests/fixtures/agy-refused-stderr.txt.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
@@ -11,15 +11,16 @@ const REST = 5 * 3600                               // seconds of rest when the 
 // A session that stopped partway on Antigravity goes on as a Claude session with these words before its prompt
 export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\'s state, then go on.'
 
-// Antigravity's two quota pools, each with its own refusal wait; since 2026-11-01 every session uses the Claude one
-// (Gemini 3.8 Flash high scores as Sonnet medium and spends more per task)
+// Antigravity's two quota pools, each with its own refusal wait. A build or fix session tries Antigravity's Claude first,
+// then Gemini 4 Argon, then the Claude Code subscription (the maintainer, 2026-11-04: "agy claude -> agy argon -> claude
+// code subscription"); every other session only the Claude pool, then the subscription
 export type Pool = 'claude' | 'gemini'
-export const poolOf = (_label: string): Pool => 'claude'   // every session on Claude (the maintainer, 2026-11-01: "keep all claude")
-export const FLASH = 'gemini-3.8-flash'
+export const poolsOf = (label: string): Pool[] => label === 'build' || label === 'fix' ? ['claude', 'gemini'] : ['claude']
+export const ARGON = 'gemini-4-argon'
 
-// agy's model: Gemini Flash for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
+// agy's model: Argon for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
 // default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen
-export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? FLASH : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
+export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? ARGON : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
 export const agyEffort = (s: Settings) => ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
 export const agyModel = (s: Settings, pool: Pool = 'claude') => `${agyName(s, pool)}-${agyEffort(s)}`
 

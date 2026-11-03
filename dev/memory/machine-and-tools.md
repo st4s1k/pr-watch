@@ -1,6 +1,6 @@
 ---
 name: machine-and-tools
-description: "The maintainer's Mac and tools: terminals, network check, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder"
+description: "The maintainer's Mac and tools: terminals, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder"
 metadata:
   type: reference
 ---
@@ -32,11 +32,7 @@ started by ← or /background, /fork, `claude agents`, `--bg`; mods/gallery.md s
 
 ## Network check
 
-To tell whether the Mac is online, run `curl -sS -m 8 -o /dev/null -w "%{http_code}" https://<the company GitHub host>/api/v3/` (any HTTP code = reachable). Never `networksetup -getairportnetwork en0`: on this macOS it prints "You are not associated with an AirPort network." even on working Wi-Fi.
-
-**Why:** 2026-10-21 I told the maintainer for hours "Wi-Fi off, reconnect the hotspot" while they were home on Wi-Fi ("why do you need hotspot?"). The real outage 02:18–11:08 was GitHub not reachable, likely the VPN (utun5), not Wi-Fi.
-
-**How to apply:** in the 10-minute checks and any "offline?" question, say "GitHub not reachable", not "no Wi-Fi"; don't assume where the maintainer is.
+Say "GitHub not reachable", not "no Wi-Fi"; dev-guard blocks the airport command (see checks.md).
 
 ## The Mac stays awake on the charger
 
@@ -101,8 +97,7 @@ After /clear the SessionStart hook `board-window topics start` (matcher "startup
 
 ## Find a file's path in the code that writes it
 
-Before searching folders for a log or state file, grep the code that writes it for its path. Never glob `**` over
-~/Workspace or a work folder: the Rust target folders make it hang. **Why:** 2026-11-02 a `**` glob for the cargo
+Before searching folders for a log or state file, grep the code that writes it for its path (dev-guard blocks the wide glob). **Why:** 2026-11-02 a `**` glob for the cargo
 check logs ran past 2 min and was stopped; shipworld.mjs's cargoLog named dev/sessions/ in one grep.
 
 ## A cd stays for the next Bash call

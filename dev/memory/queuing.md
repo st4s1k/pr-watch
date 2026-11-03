@@ -100,10 +100,7 @@ surprising without its reason, a real trade-off). Below the bar the Confirmed li
 linux-test-command, while DECISIONS and dev/README.md still said once a day. **How to apply:** after queuing, ask
 "did this yes change a rule, or pass the bar?"; if so, the DECISIONS line goes with the item.
 
-Never edit a queued item's file while a runner builds it: the ship compares the item's text from its start and pushes
-nothing when it changed (dev/runner/ts/shipmark.ts itemChanged). **Why:** 2026-11-02 I edited the keychain item while
-its build ran and had to restore it from the queue branch. **How to apply:** check `dev/run-queue.sh status` and the
-log's last "start:" first; a change for a building item waits, or goes in a new item.
+A building item's file is not edited (dev-guard queue-edit, see checks.md); a change waits, or goes in a new item.
 
 ## Every pick on a proposal page reaches the quiz
 

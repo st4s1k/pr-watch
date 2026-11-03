@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Findings about the PR description reach the fix session
+
+- **Fixed** Findings about the PR description or title now go to the fix session, which edits them and closes them.
+  A finished review session no longer hears fix work and no longer keeps the fix session from starting.
+- **Changed** The fix session may run `gh pr edit <pr> --body-file <file>` and `gh pr edit <pr> --title <text>`.
+  `--base`, `-B`, `gh pr merge` and `gh pr review` stay refused.
+- **Changed** The fix session is told the place, title, problem and fix of each finding, and `prw open` prints them.
+- **Fixed** `prw reply <id> <text> --folder` is refused while nothing is staged.
+  A finding about the description is closed with `--description` after the `gh pr edit`, with no push.
+
 ### A PR in Fixing is rebased once its fix session has ended
 
 - **Fixed** A PR of yours that is behind main and sits in Fixing with no fix session running is now rebased at the

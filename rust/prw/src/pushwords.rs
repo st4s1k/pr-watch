@@ -78,6 +78,10 @@ pub fn reply(
     text: &str,
 ) -> Reply {
     let fix = match (args.flag("--folder"), args.flag("--diff")) {
+        (None, None) if args.has("--description") => Some(Fix::Description),
+        (_, _) if args.has("--description") => return Err(usage(
+            "a finding about the description is made true by `gh pr edit`: say --description alone",
+        )),
         (Some(_), Some(_)) => {
             return Err(usage(
                 "say where the fix is with --folder or --diff, not both",
@@ -90,10 +94,22 @@ pub fn reply(
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
     let number = number(pr)?;
+    if fix.is_some_and(|fix| matches!(fix, Fix::Description))
+        && !prw_core::bodyedit::edited(state_dir, repo, number)
+    {
+        return Err(refused(
+            "the description is not edited yet: run `gh pr edit <pr> --body-file <file>` (or `--title`), then say --description",
+        ));
+    }
     // the ids of one answer, comma between: each gets it
-    id.split(',')
+    let said: Reply = id
+        .split(',')
         .map(|id| prw_fix::items::reply(&mut ctx, (repo, number), (id, text), fix))
-        .collect()
+        .collect();
+    if said.is_ok() && matches!(fix, Some(Fix::Description)) {
+        prw_core::bodyedit::clear(state_dir, repo, number);
+    }
+    said
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {

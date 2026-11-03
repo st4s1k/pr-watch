@@ -156,7 +156,7 @@ export type Source = 'subscription' | 'api' | 'antigravity'
 export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; rust: SessionSetting }
 
-// A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
+// A session followed in a window of its own (the old /devboard command): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
 
 // The runners' sessions; yours, the others on this Mac and the Log are made by the board window itself

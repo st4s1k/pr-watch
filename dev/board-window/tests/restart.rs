@@ -1,7 +1,7 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use board_window::restart::{handed, let_go};
+use board_window::restart::{due, handed, let_go, Restart};
 use board_window::stamp::older;
 use eframe::egui::{pos2, vec2};
 use std::path::Path;
@@ -70,4 +70,15 @@ fn handed_reads_size_and_place() {
     assert_eq!(handed(Some("10,20,1100,900")), Some((pos2(10.0, 20.0), vec2(1100.0, 900.0))));
     assert_eq!(handed(Some("x")), None);
     assert_eq!(handed(None), None);
+}
+
+#[test]
+fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
+    let fresh = Restart::default();
+    assert!(due(true, &fresh, false));
+    assert!(!due(true, &fresh, true), "a popup is open");
+    assert!(!due(false, &fresh, false), "the code is not newer");
+    assert!(!due(true, &Restart { building: true, ..Default::default() }, false));
+    assert!(!due(true, &Restart { closed: true, ..Default::default() }, false));
+    assert!(!due(true, &Restart { tried: true, ..Default::default() }, false), "once per window");
 }

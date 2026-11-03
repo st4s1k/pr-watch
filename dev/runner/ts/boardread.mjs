@@ -1,6 +1,6 @@
 // The dev board's read for the runner: the usage gate's ask before each build (gateask.mjs), the dev health check
 // (healthworld.mjs) and the runners' own error watch (tools/errorwatch.mjs) read what the Rust program prints, the last one
-// built (board-window/target/release/board-window; /devboard, run-queue.sh progress and the window's Restart to update build
+// built (board-window/target/release/board-window; run-queue.sh progress and the window's Restart to update build
 // it): `board-window progress <tools> --json --peek`, --peek so the maintainer's look stays as it was. It says what it has:
 // { data } the board's data, or { why } in one line (the program is not built, it failed, it printed no JSON). No node reads the
 // board any more; a reader change counts at the next build.
@@ -23,7 +23,7 @@ export const hasProgress = (program) => {
     return false
   }
 }
-export const OLD = 'the devboard program is older than /progress in Rust: build it (run-queue.sh progress, or /devboard)'
+export const OLD = 'the devboard program is older than /progress in Rust: build it (run-queue.sh progress)'
 
 // The board's data for the tools folder <t> (<env>: the environment of the program), else why not
 export function boardRead(t, { env = process.env } = {}) {

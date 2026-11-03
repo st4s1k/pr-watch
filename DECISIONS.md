@@ -6503,3 +6503,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   improvements and focus on porting well remaining code to rust fully, so that it works as before", then "this is
   not qol, this is productivity and speed", then quiz picks. Fix the repeat failures first, build the small overlap
   command, and run only speed items in tools.
+  Then (2026-11-03, 22:40), on tools-check-flakes: the runner reruns a failed check part once before it starts a fix
+  session or parks. A test that passes on the rerun is written to flaky.log and the item is not parked (tools item
+  check-reruns-failed-parts-once). Quiz picks: "Rerun once"; "Only name them" (flaky runner tests are named in
+  flaky.log, no bug item each); "Yes, after the rerun" (unpark progress-in-rust once the rerun ships). It speeds up the
+  port, so it is not comfort work.

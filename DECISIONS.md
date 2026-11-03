@@ -515,8 +515,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.
   Why: the maintainer (2026-10-03) agreed that "Close" on a card whose review is done read like closing the PR.
-- **A private review with nothing left to answer ends its session by itself, and a finished review gives its place
-  to a review that waits.** A pass of your own PR whose card is
+- **A private review with nothing left to answer ends its session by itself. An idle finished review holds no worker,
+  and a new push closes its PR's old review session.** A pass of your own PR whose card is
   clean (nothing found, or every finding fixed or marked) ends at the review timer's next turn, within a minute;
   one with open findings stays `stay_open_minutes` as before and ends once its last finding is marked (at once for a
   mark on the card). It waits while someone has its window open (its terminal) and while a question of your session waits
@@ -528,13 +528,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   answer, or one your session wrote to since its pass ended).
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
   and pr watch UI, making sure I don't forget to close a session or whatever".
-  Then (2026-11-03): a review that waits for a place closes the idle session of a finished review and takes its
-  place. A new push closes its own PR's old review session. Neither closes one someone has open, one that owes your
-  session an answer, or one your session wrote to since its pass ended. Was: a finished review kept its place until
-  its time open ran out, and the limit of 4 live sessions (the switch plan's "live sessions capped by a setting")
-  counted it. Why: on 2026-11-03 auth #282 waited from 15:39 to 16:27 with "0 busy". Idle finished reviews, a fix
-  session and a plan session held all 4 places, and orders #176 waited on its own finished session. The old app
-  closed them (bin/reviews/launch.py:107-108). Item: rust-review-queue-places.
+  Then (2026-11-03): an idle finished review holds no worker, and nothing else limits sessions, as the workers entry
+  says. A new push closes its own PR's old review session. It never closes one someone has open, one that owes your
+  session an answer, or one your session wrote to since its pass ended. Was, at 17:04 that day, a review waiting for
+  a place closed a finished review's idle session and took it. A limit of 4 live sessions held them all. Before that,
+  a finished review kept its place until its time open ran out. Why: on 2026-11-03 auth #282 waited from 15:39 to
+  16:27 with "0 busy". Idle finished reviews, a fix session and a plan session held all 4 places, and orders #176
+  waited on its own finished session. The old app closed them (bin/reviews/launch.py:107-108). Item:
+  rust-review-queue-places.
 - **A review's window never closes while it owes your session an answer; one that closed anyway is reopened.** Owed:
   your session's question on a finding open now that the review has not answered (talk.json; the answer clock's
   own). Its window, its pass's or a reopened one, stays past `stay_open_minutes` until it answers or the finding is
@@ -1272,7 +1273,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: asked with the rule above and left out of it, since both sides shared the PR's start and findings files; each
   push the channel's review had read got a second private review of the same head, the token cost the maintainer
   keeps asking to cut ("be more conservative on the token usage").
-- **Each review queue (PR reviews, My PRs) has its own number of workers (sessions at once), 1 to 8, default 1.**
+- **Each review queue (PR reviews, My PRs) has its own number of workers, 1 to 8, default 1. A worker is one PR's
+  whole review flow.**
   Set on the Review queue's head (a ring with the number, one arc per worker, blue busy, grey free; "workers · N
   busy"; ▲ ▼ as bare symbols, greyed at an end with a hover saying why) and in Settings → Reviews
   (`auto_review.at_once.prs`, `.mine`).
@@ -1295,6 +1297,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   with what each extra one costs above 4, and "question should sound like 'Add an extra worker'" (look
   `specs/workers8-accepted.png`, "lgtm"). The cost is memory only, no share of the plan's 5-hour window: the
   maintainer, 2026-10-08: "we never exhaust the 5h window, I don't see a point in monitoring it".
+  Then (2026-11-03): a worker is one PR in flight. Its review, fix, conflict and check sessions all count as that one
+  worker. The PR gives its worker back when none of its sessions works, so an idle review open for questions holds
+  none. No other limit holds a session, since the maintainer watches the numbers. A review that waits says "Waits for
+  a free worker". Was: a worker was one session at once. The Rust app also held every start under a hidden limit of
+  4 live sessions of any kind. Why: that day auth #282 waited 48 minutes under "4 workers · 0 busy". Idle finished
+  reviews, a fix session and a plan session filled the hidden 4, so raising the workers could not help. Item:
+  rust-review-queue-places.
 - **A queued review starts at once while its queue has a free worker.** The check queues each repo's events right
   after it read that repo and runs the start step there (`bin/startsoon.py`: the same start step, start.lock and
   checks as Review now: the switches, the working hours, the limits, the wait for an author, a head already
@@ -5016,6 +5025,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   4 by default; the state folder `%USERPROFILE%\.pr-watch` on Windows.
 
   Why: the maintainer, 2026-10-29, "all your picks", to the plan's thirteen questions.
+  Then (2026-11-03): no limit on live sessions. The workers of each review queue are the only limit, as "Each review
+  queue has its own number of workers" says. Was: live sessions capped by a setting, 4 by default.
 
 - **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
   steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order

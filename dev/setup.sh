@@ -14,7 +14,7 @@
 #         may run the queue now and the two take no turns yet.
 # agent   the LaunchAgent local.pr-watch-runner: at login `run-queue.sh boot`, which starts the runners unless you
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
-# board   the dev board: node 22.18 or newer, TypeScript's tsc, the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
+# board   the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, /settle's Stop hook, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
@@ -147,11 +147,11 @@ board() {
   . "$T/runner/ts.sh"
   if node=$(find_node); then say "node: $node ($("$node" --version))"; else say "node: none that runs .ts files (22.18 or newer)"; need "brew install node"; fi
   if command -v tsc >/dev/null; then say "tsc: $(tsc --version)"; else say "tsc: none (the board's type check needs it)"; need "npm install -g typescript"; fi
-  # In the clone's own .claude, not in ~/.claude: Claude Code loads it, and says "devboard: reloaded", only in sessions
-  # there, never in a fix or ticket session in a service repo (the maintainer's rule: the board is the dev pipeline's)
-  local old="$HOME/.claude/skills/devboard" d
-  if [ -L "$old" ] && [ "$(readlink "$old")" = "$T/devboard" ]; then rm -f "$old"; say "plugin: $old removed (it loaded in every session)"; fi
-  link_skill devboard "$T/devboard" plugin
+  # /devboard is gone (the Devboard app opens the window): its old links go
+  local d old
+  for old in "$HOME/.claude/skills/devboard" "$REPO/.claude/skills/devboard"; do
+    if [ -L "$old" ] && [ "$(readlink "$old")" = "$T/devboard" ]; then rm -f "$old"; say "plugin: $old removed (/devboard is gone)"; fi
+  done
   # the clone's own skills (ux-check, progress) live in dev/skills/, in git (the maintainer, 2026-10-23: "you're the boss")
   # (a real folder of ux-check or progress in the clone moves there first, when dev/skills has none of its name)
   local names="ux-check progress"
@@ -159,7 +159,7 @@ board() {
   for d in $names; do { [ -d "$T/skills/$d" ] || [ -d "$REPO/.claude/skills/$d" ]; } && link_skill "$d" "$T/skills/$d" skill; done
   mkdir -p "$REPO/.git/info"
   grep -qxF '/.claude/skills/' "$REPO/.git/info/exclude" 2>/dev/null || echo '/.claude/skills/' >> "$REPO/.git/info/exclude"   # not for git
-  # the board's window, the Rust program /devboard opens (board-window/, never shipped): built here, so /devboard starts at once
+  # the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
   local cargo="$HOME/.cargo/bin/cargo"
   if [ ! -x "$cargo" ]; then say "window: no cargo yet"; need "dev/setup.sh rust, then dev/setup.sh board"
   elif "$cargo" build --release --manifest-path "$T/board-window/Cargo.toml" >/dev/null 2>&1; then say "window: board-window built"
@@ -202,6 +202,7 @@ put("PreToolUse", "Bash|Glob|Edit|Write|Agent", ("dev-guard",), f"{tools}/board-
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
 put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
+put("UserPromptSubmit", None, ("board-window topics prompt",), f"{tools}/board-window/target/release/board-window topics prompt {tools}", 5)
 put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start"),
     f"{tools}/board-window/target/release/board-window topics start {tools}", 10)
 put("Stop", None, ("board-window settle stop",), f"{tools}/board-window/target/release/board-window settle stop {tools}", 10)

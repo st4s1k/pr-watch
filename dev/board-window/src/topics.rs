@@ -1,3 +1,4 @@
+// `board-window topics prompt <tools>`: the UserPromptSubmit hook, a prompt naming one open topic titles the chat.
 // `board-window topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
 // Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear it also has
 // "resume" typed into the chat (settle.rs send), so the maintainer types only /clear. Reading a topic file names the
@@ -108,7 +109,7 @@ pub fn context(source: &str, handover: &str, topics: &[Topic]) -> String {
         parts.push(format!("The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"));
     }
     parts.push(format!("Open topics:\n{}", list(topics)));
-    parts.push("Name one: read only dev/topics/<name>.md; reading it names this chat after it.".to_string());
+    parts.push("Name one, and this chat takes its name: read only dev/topics/<name>.md.".to_string());
     parts.join("\n\n")
 }
 
@@ -131,11 +132,33 @@ fn start(tools: &Path) -> Option<()> {
     Some(())
 }
 
+/// The one open topic a prompt names as a whole word; none when it names none or several
+pub fn named_in<'a>(prompt: &str, topics: &'a [Topic]) -> Option<&'a str> {
+    let word = |c: char| c.is_alphanumeric() || c == '-';
+    let words: Vec<&str> = prompt.split(|c: char| !word(c)).collect();
+    let mut hits = topics.iter().filter(|t| words.contains(&t.name.as_str()));
+    let first = hits.next()?;
+    hits.next().is_none().then_some(first.name.as_str())
+}
+
+/// The UserPromptSubmit hook: a prompt naming one open topic titles the chat after it, as /rename does
+fn prompt(tools: &Path) -> Option<()> {
+    let mut input = String::new();
+    std::io::stdin().read_to_string(&mut input).ok()?;
+    let hook: Value = serde_json::from_str(&input).ok()?;
+    let topics = open(tools);
+    let name = named_in(hook["prompt"].as_str()?, &topics)?;
+    println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "UserPromptSubmit", "sessionTitle": name } }));
+    Some(())
+}
+
 pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
+    } else if let (Some("prompt"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
+        let _ = prompt(Path::new(tools));
     } else {
-        eprintln!("usage: board-window topics start <tools>");
+        eprintln!("usage: board-window topics start|prompt <tools>");
         return 2;
     }
     0

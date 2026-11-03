@@ -45,7 +45,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
     command: `${t}/board-window/target/release/dev-guard`, timeout: 10 }] })
   const prompt = settings.hooks.UserPromptSubmit.map((e) => e.hooks[0].command)
   assert.deepEqual(prompt.slice(0, 2), ['echo mine', `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
-  assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 3, prompt.join('\n'))
+  assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 4, prompt.join('\n'))
+  assert.equal(prompt[3], `${t}/board-window/target/release/board-window topics prompt ${t}`)
   assert.deepEqual(hook('SessionStart'), { matcher: 'startup|clear', hooks: [{ type: 'command',
     command: `${t}/board-window/target/release/board-window topics start ${t}`, timeout: 10 }] })
   assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',

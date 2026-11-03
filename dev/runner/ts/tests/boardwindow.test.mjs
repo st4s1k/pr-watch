@@ -2,7 +2,7 @@
 // already", nothing starts. Else cargo builds, then the program starts, in one detached shell. Stand-ins record the
 // start; no window opens and no cargo runs.
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ALREADY, main, open, restart } from '../tools/board-window.mjs'
@@ -46,7 +46,7 @@ test('a pid file naming a gone process is no window: cargo builds, then the prog
   assert.equal(starts[0].how.detached, true)
 })
 
-test('the pid is written at the start, so a second /devboard during a build opens nothing more', (it) => {
+test('the pid is written at the start, so a second start during a build opens nothing more', (it) => {
   const tools = world(it)
   const starts = []
   const start = (program, argv, how) => (starts.push(program), { pid: process.pid, unref() {} })
@@ -97,4 +97,25 @@ test('restart with no place still tells the new window it is a restart, so it wa
   const start = (program, argv, how) => (order.push(argv), { pid: 4243, unref() {} })
   restart(tools, undefined, start, builder([]), '/home/me')
   assert.deepEqual(order[0], [tools, 'restart'])
+})
+
+test('restart starts the app\'s link when it points at this clone\'s program, else the crate\'s program', (it) => {
+  const tools = world(it, { program: true })
+  const home = tempDir(it, 'bwhome')
+  const crate = join(tools, 'board-window')
+  const own = join(crate, 'target', 'release', 'board-window')
+  const macos = join(home, 'Applications', 'Devboard.app', 'Contents', 'MacOS')
+  mkdirSync(macos, { recursive: true })
+  symlinkSync(own, join(macos, 'board-window'))
+  const started = (h) => {
+    const order = []
+    const start = (program) => (order.push(program), { pid: 1, unref() {} })
+    restart(tools, undefined, start, builder([]), h)
+    return order[0]
+  }
+  assert.equal(started(home), join(macos, 'board-window'))
+  const other = tempDir(it, 'bwother')
+  mkdirSync(join(other, 'Applications', 'Devboard.app', 'Contents', 'MacOS'), { recursive: true })
+  symlinkSync('/elsewhere/board-window', join(other, 'Applications', 'Devboard.app', 'Contents', 'MacOS', 'board-window'))
+  assert.equal(started(other), own, 'a link to another clone')
 })

@@ -1,5 +1,5 @@
-// What the reader reads with: the files, the folders, the processes and the time. The board makes one from `$`
-// (register.tsx ioOf), the runner's own from node itself, the tests a fake. A read asks each
+// What the reader reads with: the files, the folders, the processes and the time. The board makes one from `$`, the
+// runner's own from node itself, the tests a fake. A read asks each
 // command once: the same command a second time in one read gets the first answer (memo).
 
 import { ymd } from './clock.ts'

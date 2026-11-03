@@ -2,7 +2,8 @@
 // whatever"): the button beside Live once the clone's main has newer program code than this window was built from
 // (stamp.rs; slow.rs checks after each fetch). Pressing it runs `board-window restart <x,y,w,h>`, which builds and opens
 // the new window at this one's size and place; an OK answer closes this window, a failed build is a line in
-// Notifications and the button shows again.
+// Notifications and the button shows again. It also runs by itself, once per window, when no popup is open (due);
+// the button is the retry, so a broken build never loops (the item, 2026-11-01: the app restarts itself on new code).
 use crate::controls::{action_button, Kind};
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
@@ -29,22 +30,35 @@ pub struct Restart {
     pub newer: Arc<AtomicBool>, // set by slow.rs after each fetch
     pub building: bool,         // the press is out, the build runs
     pub closed: bool,           // the build was good: this window was told to close
+    pub tried: bool,            // the restart already ran by itself once in this window
+}
+
+/// Whether the restart starts by itself now: newer code, nothing under way or tried, no popup open
+pub fn due(newer: bool, r: &Restart, popup_open: bool) -> bool {
+    newer && !r.building && !r.closed && !r.tried && !popup_open
 }
 
 /// The button, left of Live: greyed "Building…" while the build runs, else "Restart to update" when main is newer
 pub fn button(ui: &mut Ui, b: &mut Board) {
-    if b.restart.building {
+    let newer = b.restart.newer.load(Ordering::Relaxed);
+    if due(newer, &b.restart, egui::Popup::is_any_open(ui.ctx())) {
+        b.restart.tried = true;
+        begin(ui, b);
+    } else if b.restart.building {
         ui.add_enabled_ui(false, |ui| action_button(ui, Icon::Restart, "Building…", "", Kind::Plain));
-    } else if b.restart.newer.load(Ordering::Relaxed)
-        && action_button(ui, Icon::Restart, "Restart to update", "", Kind::Plain).clicked()
-    {
-        b.restart.building = true;
-        let mut words = vec!["board-window", "restart"];
-        let at = place(ui.ctx());
-        words.extend(at.as_deref());
-        b.run("Restart to update", cmd(&words), Then::Restart);
+    } else if newer && action_button(ui, Icon::Restart, "Restart to update", "", Kind::Plain).clicked() {
+        begin(ui, b);
         b.presses.push("Restart to update".into());
     }
+}
+
+/// Starts the restart: `board-window restart <x,y,w,h>`, the answer comes back as Then::Restart
+fn begin(ui: &Ui, b: &mut Board) {
+    b.restart.building = true;
+    let mut words = vec!["board-window", "restart"];
+    let at = place(ui.ctx());
+    words.extend(at.as_deref());
+    b.run("Restart to update", cmd(&words), Then::Restart);
 }
 
 /// How wide the button is drawn now: none while it does not show (the header's fit counts on it)

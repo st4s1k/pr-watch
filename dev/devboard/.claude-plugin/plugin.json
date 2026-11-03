@@ -1,7 +1,7 @@
 {
   "name": "devboard",
-  "version": "2.12.1",
-  "description": "Adds /devboard: opens the dev board's window",
+  "version": "3.0.0",
+  "description": "The dev board's TypeScript reader and its tests",
   "author": {
     "name": "pr-watch maintainer"
   },

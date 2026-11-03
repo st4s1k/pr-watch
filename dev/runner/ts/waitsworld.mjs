@@ -19,7 +19,11 @@ import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
 import { laneMark } from './lanestate.mjs'
-import { liveVip, vipDone, vipFile } from './vip.ts'
+import { doneIds, filesIn } from './item.mjs'
+import { titleOf } from '../../devboard/hooks/reader/item.ts'
+import { unmet } from '../../devboard/hooks/reader/needwait.ts'
+import { liveVip, marks, VIP_LANES, vipDone, vipFile } from './vip.ts'
+import { lifted } from './vipneeds.ts'
 import { nap } from './waits.ts'
 import { readText, sayer, tool, toolLogged } from './world.mjs'
 
@@ -49,15 +53,30 @@ export const heldNow = (f) => holdsRead((name) => maybe(join(f.s, name)))
 const moved = (f) => existsSync(join(f.s, LANE_IDS))   // the state files are named by the ids
 const vipText = (f) => (f.pauses ? readText(join(f.s, vipFile(f.pauses, moved(f)))) : '')
 
-// The VIP calls of a loop's world (vip.ts): the lane's first mark while its item is queued (<names>: the queued item
-// names, read at each call) and not being shipped (<shipping>: its title); one item's mark gone. The one owner of the marks' file
-export function vipWorld(f, names, shipping) {
+// The VIP calls of a loop's world (vip.ts, vipneeds.ts): the lane's first VIP item whose needs are done, a mark or an item a
+// mark needs (any lane, all the way down); one item's mark gone. <queued>: the lane's queued items { name, text }, read
+// at each call; <shipping>: is that title being shipped. The one owner of the marks' file
+export function vipWorld(f, queued, shipping) {
   const files = { read: (n) => readText(join(f.s, n)), write: (n, t) => writeFileSync(join(f.s, n), t),
     remove: (n) => rmSync(join(f.s, n), { force: true }) }
-  return {
-    vipItem: () => liveVip(files, f.pauses, names(), shipping),
-    vipDone: (item) => vipDone(files, f.pauses, item),
+  const vipItem = () => {
+    const mine = queued()
+    liveVip(files, f.pauses, mine.map((i) => i.name), shipping)   // drops the marks whose item left
+    const own = marks(files, f.pauses)
+    const marked = [...own.map((m) => m.item), ...Object.keys(VIP_LANES).filter((l) => l !== f.pauses).flatMap((l) => marks(files, l).map((m) => m.item))]
+    if (!marked.length) return null
+    const root = join(f.t, 'queue')
+    const texts = new Map()
+    for (const lane of Object.values(VIP_LANES)) for (const i of filesIn(root, join(root, lane.folder))) texts.set(i.name, i.text)
+    const done = doneIds(root)
+    for (const id of lifted(marked, texts, done)) {
+      const item = mine.find((i) => i.name === id)
+      if (!item || unmet(item.text, done).length || shipping(titleOf(item.text))) continue
+      return own.find((m) => m.item === id) ?? { item: id, title: titleOf(item.text), who: 'a VIP needs it', at: '' }
+    }
+    return null
   }
+  return { vipItem, vipDone: (item) => vipDone(files, f.pauses, item) }
 }
 
 // The WaitsWorld of runner/ts/waits.ts. Your Pause holds a VIP item as any other: the VIP skips the automatic waits only

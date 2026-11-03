@@ -192,7 +192,7 @@ export function buildWorld(f, shipHow = undefined) {
       return part
     },
     // VIP (vip.ts): the lane's first mark while its item is queued and not being shipped; one item's mark gone
-    ...vipWorld(f, () => queuedir.items(fl).map((i) => i.name), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
+    ...vipWorld(f, () => queuedir.items(fl), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

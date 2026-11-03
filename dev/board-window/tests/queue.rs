@@ -284,3 +284,23 @@ fn park_vip_and_unvip_change_the_rows_at_once() {
     assert_eq!(after.len(), before.len() - 1, "the parked row stays");
     assert!(!after.iter().any(|(t, _)| t.starts_with(&parked)));
 }
+
+#[test]
+fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
+    let t = Tools::new("vipneeds");
+    t.item("app", "a", json!({"queued": hours_ago(1), "needs": ["b"]}));
+    t.item("app", "b", json!({"queued": hours_ago(1), "needs": ["c"]}));
+    t.item("app", "c", json!({"queued": hours_ago(1)}));
+    t.item("app", "x", json!({"queued": hours_ago(1)}));
+    t.item("tools", "d", json!({"queued": hours_ago(1)}));
+    t.item("app", "e", json!({"queued": hours_ago(1), "needs": ["d"]}));
+    t.file("state/vip-queue.json", r#"[{"title": "Title of a."}]"#);
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert_eq!(ids(&rows)[..3], ["c", "b", "a"], "the need of a need first, then the VIP");
+    assert!(rows.rows[..3].iter().all(|r| r.vip) && !rows.rows[3].vip, "each one counts as VIP, the rest do not");
+    // a need in another lane is lifted in that lane; unmarking drops them back
+    t.file("state/vip-queue.json", r#"[{"title": "Title of e."}]"#);
+    assert!(lane(&t, "tools", &[], &no_prices()).rows.iter().find(|r| r.id == "d").unwrap().vip);
+    t.file("state/vip-queue.json", "[]");
+    assert!(!lane(&t, "queue", &[], &no_prices()).rows.iter().any(|r| r.vip));
+}

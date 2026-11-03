@@ -5,57 +5,114 @@
 use crate::common;
 
 use common::ghworld::{answer, mine, open_prs_with};
-use common::gitworld::{remote, BRANCH, STACK};
+use common::gitworld::{git, remote, BRANCH, STACK};
 use common::PRW;
 use testkit::Sandbox;
 
 const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
 
-fn under(author: &str, state: &str) -> String {
+/// The fake gh's list of the PRs from PR 167's branch: `author`'s PR 167, in `state`, with its last head.
+fn under(author: &str, state: &str, head: &str) -> String {
     format!(
-        r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "h167",
+        r#"[{{"number": 167, "state": "{state}", "author": {{"login": "{author}"}}, "headRefOid": "{head}",
         "baseRefName": "main", "isCrossRepository": false}}]"#
     )
 }
 
-/// Your PR 168 on the branch of PR 167, which the fake gh lists as `listed`; the base changes made.
-fn base_changes(listed: String) -> Vec<String> {
+/// What the app wrote to GitHub for your PR 168, built on the branch of PR 167 (listed by the fake gh as `listed`,
+/// its branch deleted from origin when `deleted`): the base changes, the comments, and the commits the PR has over main.
+fn writes(listed: impl Fn(&str) -> String, deleted: bool) -> (Vec<String>, Vec<String>, String) {
     let s = Sandbox::new(PRW);
     s.config(ON);
     let remote = remote(&s);
     let stack = remote.stacked(&s);
     remote.main_moves(&s, "c.txt", "from main\n");
+    if deleted {
+        git(&s, &remote.dir, &["branch", "-D", BRANCH]);
+    }
     open_prs_with(
         &s,
         &[mine(168, (&stack, STACK, BRANCH), "behind")],
         vec![
-            answer(&["pr", "list"], &["--head", BRANCH], listed),
+            answer(&["pr", "list"], &["--head", BRANCH], listed(&remote.head)),
             answer(&["pr", "edit"], &[], String::new()),
+            answer(
+                &["api", "-X", "POST"],
+                &["issues/168/comments"],
+                "{}".into(),
+            ),
         ],
     );
     let run = s.prw(&["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
-    s.gh_calls()
-        .iter()
-        .map(|call| call.join(" "))
-        .filter(|call| call.contains("pr edit"))
-        .collect()
+    let calls: Vec<String> = s.gh_calls().iter().map(|call| call.join(" ")).collect();
+    let with = |word: &str| -> Vec<String> {
+        calls
+            .iter()
+            .filter(|call| call.contains(word))
+            .cloned()
+            .collect()
+    };
+    let over = git(
+        &s,
+        &remote.dir,
+        &["rev-list", "--count", &format!("main..{STACK}")],
+    );
+    (with("pr edit"), with("issues/168/comments"), over)
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-base-change: Rust leaves a PR on the branch of a merged PR"]
-fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
-    let edits = base_changes(under("me", "MERGED"));
+fn a_pr_on_the_deleted_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
+    let (edits, comments, over) = writes(|head| under("me", "MERGED", head), true);
     assert_eq!(edits.len(), 1, "{edits:?}");
     assert!(
         edits[0].contains("168") && edits[0].contains("--base main"),
         "{edits:?}"
     );
+    // only its own commit moved onto main, and one comment says so
+    assert_eq!(over, "1");
+    assert_eq!(comments.len(), 1, "{comments:?}");
+    assert!(
+        comments[0].contains("#167 merged; rebased on main"),
+        "{comments:?}"
+    );
 }
 
 #[test]
-fn a_base_that_is_still_open_or_someone_elses_is_never_changed() {
-    assert!(base_changes(under("me", "OPEN")).is_empty());
-    assert!(base_changes(under("ann", "MERGED")).is_empty());
+fn a_base_that_is_still_open_someone_elses_or_alive_is_never_changed() {
+    assert!(writes(|head| under("me", "OPEN", head), true).0.is_empty());
+    assert!(writes(|head| under("ann", "MERGED", head), true)
+        .0
+        .is_empty());
+    assert!(writes(|head| under("me", "MERGED", head), false)
+        .0
+        .is_empty());
+}
+
+#[test]
+fn a_rebase_that_is_not_under_a_merged_pr_gets_one_comment_too() {
+    let s = Sandbox::new(PRW);
+    s.config(ON);
+    let remote = remote(&s);
+    remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs_with(
+        &s,
+        &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
+        vec![answer(
+            &["api", "-X", "POST"],
+            &["issues/167/comments"],
+            "{}".into(),
+        )],
+    );
+    let run = s.prw(&["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let comments: Vec<String> = s
+        .gh_calls()
+        .iter()
+        .map(|call| call.join(" "))
+        .filter(|call| call.contains("issues/167/comments"))
+        .collect();
+    assert_eq!(comments.len(), 1, "{comments:?}");
+    assert!(comments[0].contains("Rebased on main"), "{comments:?}");
 }

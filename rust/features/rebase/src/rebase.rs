@@ -14,6 +14,8 @@ use prw_pr::picture::Picture;
 use prw_push::lease::{self, Leased};
 
 use crate::attempt::{self, Attempt};
+use crate::note::{self, Why};
+use crate::{github, retarget};
 
 /// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
 const FROM: &str = "rebased-from";
@@ -66,18 +68,47 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Ran, Failure> {
         &picture.head,
     )
     .map_err(refused)?;
-    checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base]).map_err(usage)?;
-    let upstream = format!("refs/remotes/origin/{}", picture.base);
-    let since = built_on
-        .as_ref()
-        .and_then(|(base, _)| keep::note_get(ctx.conn, FROM, base).ok().flatten())
-        .filter(|old| {
-            git.run(&folder, &["merge-base", "--is-ancestor", old, "HEAD"])
-                .is_ok()
-        });
+    let under = match &built_on {
+        None => retarget::stranded(&git, &folder, &repo, &picture)?,
+        Some(_) => None,
+    };
+    let base = under.as_ref().map_or(&picture.base, |one| &one.default);
+    checkouts::clone_fetch(&git, state_dir, &repo, &[base]).map_err(usage)?;
+    let upstream = format!("refs/remotes/origin/{base}");
+    let since = match (&under, &built_on) {
+        (Some(one), _) => retarget::shared(&git, &folder, &picture.head, &one.head),
+        (None, Some((base, _))) => {
+            keep::note_get(ctx.conn, FROM, base)
+                .ok()
+                .flatten()
+                .filter(|old| {
+                    git.run(&folder, &["merge-base", "--is-ancestor", old, "HEAD"])
+                        .is_ok()
+                })
+        }
+        (None, None) => None,
+    };
     let tried = attempt::start(&git, &folder, &upstream, since.as_deref()).map_err(usage)?;
     match tried {
-        Attempt::Clean => ended(ctx, &git, (&folder, &picture), "rebase", &kept.job),
+        Attempt::Clean => {
+            let ran = ended(ctx, &git, (&folder, &picture), "rebase", &kept.job)?;
+            if matches!(ran, Ran::Done(_, "rebased")) {
+                let why = match (&under, &built_on) {
+                    (Some(one), _) => Why::Merged(one.number),
+                    (None, Some((other, _))) => {
+                        Why::Moved(prw_push::split(other).map_or(0, |(_, one)| one))
+                    }
+                    (None, None) => Why::Main,
+                };
+                say(
+                    &git,
+                    (&folder, &picture),
+                    (&repo, number),
+                    (&why, base, &upstream),
+                );
+            }
+            Ok(ran)
+        }
         Attempt::Stopped(files) => {
             log::action(&format!(
                 "{key}: the rebase stopped on {}: Conflicts with main",
@@ -120,4 +151,21 @@ pub fn ended(
     log::action(&format!("{key}: {said}"));
     let answer = done::apply(ctx, key, word, job)?;
     Ok(Ran::Done(answer, said))
+}
+
+/// The one comment on the PR after the push. A comment GitHub does not take undoes nothing: the log says so.
+fn say(
+    git: &Git,
+    (folder, picture): (&PathBuf, &Picture),
+    (repo, number): (&Repo, u64),
+    (why, base, upstream): (&Why, &str, &str),
+) {
+    let sha = |name: &str| git.run(folder, &["rev-parse", name]).unwrap_or_default();
+    let body = note::text(why, base, (&sha(upstream), &picture.head, &sha("HEAD")));
+    if let Err(failed) = github::comment(repo, number, &body) {
+        log::action(&format!(
+            "{}: no comment after the push: {failed}",
+            picture.key
+        ));
+    }
 }

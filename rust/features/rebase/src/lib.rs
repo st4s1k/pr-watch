@@ -6,8 +6,11 @@
 pub mod act;
 mod attempt;
 pub mod conflict;
+mod github;
+mod note;
 pub mod now;
 pub mod rebase;
+mod retarget;
 pub mod trial;
 
 use prw_core::wire::Failure;

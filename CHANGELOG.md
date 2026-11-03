@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rebase in Rust: a PR left on a merged base moves to main, and a rebase leaves one comment
+- **Fixed** Nothing changes for you yet, the Rust app is not released. It now sets a PR's base to `main` once the
+  PR of yours under it has merged and its branch is gone. Then it rebases only the PR's own commits.
+- **Added** Every rebase that PR Watch pushes leaves one short comment on the PR. It names the base, the new head
+  and the old head. A base branch that lives on, is still open or is someone else's is never changed.
+
 ## v1.288.0 · 2026-11-03
 
 ### A ticket's first PR opens from the session's staged word

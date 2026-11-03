@@ -30,6 +30,15 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
     }
 }
 
+/// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
+/// `start-pass` does not refuse a Not reviewed PR or a head reviewed before.
+fn first_words(repo: &str, number: &str, head: &str, by_hand: bool) -> String {
+    format!(
+        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.",
+        if by_hand { " --full" } else { "" }
+    )
+}
+
 /// Why `entry` cannot start now: outside the working hours (a Review now ignores them) and the day's limit.
 pub fn holds_for(
     ctx: &mut Ctx,
@@ -91,14 +100,18 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
     let by_hand = queue::get(ctx.conn, key)
         .map_err(|why| why.line)?
         .is_some_and(|entry| entry.asked.is_some());
-    let private = crate::mine::first_words(repo, &number);
+    let words = if picture.mine {
+        crate::mine::first_words(repo, &number)
+    } else {
+        first_words(repo, &number, &picture.head, by_hand)
+    };
     let job = Job {
         kind: Kind::Review,
         repo,
         pr: &number,
         ticket: &picture.ticket,
         folder: None,
-        input: if picture.mine { &private } else { "" },
+        input: &words,
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => {

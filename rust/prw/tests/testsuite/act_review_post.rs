@@ -170,6 +170,26 @@ fn comments_only_posts_comments_and_a_note_and_never_an_approval_or_a_change_req
 }
 
 #[test]
+fn a_full_review_that_ends_with_request_posts_no_review_and_dismisses_its_lock() {
+    let s = Sandbox::new(PRW);
+    s.config(FULL_MANUAL);
+    world(&s);
+    started(&s);
+    let done = end(&s, "request");
+    assert_eq!(done.code, 0, "{}", done.err);
+    let all = posts(&s);
+    assert_eq!(
+        count(&all, "event=REQUEST_CHANGES"),
+        1,
+        "only the lock: {all:?}"
+    );
+    assert_eq!(count(&all, "event=DISMISS"), 1, "{all:?}");
+    assert_eq!(count(&all, "event=APPROVE"), 0, "{all:?}");
+    assert_eq!(count(&all, "event=COMMENT"), 0, "{all:?}");
+    assert_eq!(count(&all, "issues/301/comments"), 1, "the note: {all:?}");
+}
+
+#[test]
 fn full_review_with_approve_by_itself_off_posts_no_approval_until_you_press_approve_and_then_once()
 {
     let s = Sandbox::new(PRW);

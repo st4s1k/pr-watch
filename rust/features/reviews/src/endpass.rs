@@ -265,10 +265,8 @@ fn verdict(
             "Reviewed: nothing outstanding, ready for approval.",
         ),
         "approve" => ("APPROVE", ""),
-        "request" => (
-            "REQUEST_CHANGES",
-            "Reviewed: the comments above need an answer.",
-        ),
+        // Findings that stand post nothing: the lock was the change request, and a dropped approval stays gone.
+        "request" => return claim::offer(ctx.conn, key, None).map_err(|why| why.line),
         _ => return Ok(()),
     };
     github::review(repo, number, event, head, body, &[])?;

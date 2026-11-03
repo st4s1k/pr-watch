@@ -1,21 +1,19 @@
-// The ticket sessions' wait for the Mac (runner/ts/macwait.ts), read for real: PR Watch's own word, `pr-watch-ctl.sh
-// mac-waits --json` (never its files or code: the board and the runners depend on PR Watch one way), and the tests
+// The ticket sessions' wait for the Mac (runner/ts/macwait.ts), read for real: PR Watch's own word, `prw mac-waits
+// --json` (never its files or code: the board and the runners depend on PR Watch one way), and the tests
 // job's run, which a wait stops: the run's process group gets TERM, then KILL after 10 s.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { POLL, waitsOf } from './macwait.ts'
-import { exited, logLines, ownEnv } from './world.mjs'
+import { exited, logLines, ownEnv, PRW, prwJson } from './world.mjs'
 
-export const CTL = '/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh'
 const ASK_LIMIT = 10                                // seconds the mac-waits command has
 const KILL_AFTER = 10                               // seconds a stopped run has to end before its group is killed
 
-// The sessions that wait now; null when the command is missing (an older PR Watch) or does not answer
-export function macWaits(ctl = CTL) {
-  const ran = spawnSync(ctl, ['mac-waits', '--json'], { encoding: 'utf8', timeout: ASK_LIMIT * 1000,
-    stdio: ['ignore', 'pipe', 'ignore'] })
-  return ran.status === 0 ? waitsOf(ran.stdout) : null
+// The sessions that wait now, or { failed } when prw does not answer (macwait.ts)
+export function macWaits(prw = PRW) {
+  const r = prwJson(['mac-waits', '--json'], ASK_LIMIT, prw)
+  return 'failed' in r ? r : waitsOf(r.json)
 }
 
 const signal = (pid, how) => {                      // to the run's whole group; it may be gone already

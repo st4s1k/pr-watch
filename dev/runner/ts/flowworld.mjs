@@ -1,5 +1,5 @@
-// The flow watch's world (runner/ts/flowlook.ts), read for real: PR Watch's tables (`pr-watch-ctl.sh states --json`),
-// its move log, its state folder and files, the bug queue, and one line of words to a Claude session by its name. The
+// The flow watch's world (runner/ts/flowlook.ts), read for real: PR Watch's tables and moves through prw (`prw tables
+// --json`, `prw state moves --since <day> --json`), and one line of words to a Claude session by its name. The
 // session's record is the live one in ~/.claude/sessions/*.json with that name (its process runs); the message goes as
 // bin/core/messenger.py sends one (the same words, in the same safe way): one short `claude -p` on Haiku with
 // SendMessage and nothing else, to the session's own socket, in the tools' state folder. No AI runs when nothing is told.
@@ -7,15 +7,11 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { pastLines } from './logrotateworld.mjs'
-import { CTL } from './macworld.mjs'
-import { scrub, stringsPattern } from './stringscrub.ts'
 import { DEV } from './flow.ts'
-import { alive, appStateDir, bugWorld, firstLine, folders, readText } from './world.mjs'
+import { alive, firstLine, folders, PRW, prwJson, readText } from './world.mjs'
 
-const STATES_LIMIT = 60                             // seconds the states command has
+const STATES_LIMIT = 60                             // seconds a prw read has
 const SEND_LIMIT = 120                              // seconds a send has
-const QUEUE_LIMIT = 120                             // seconds queue-add has
 const TOOLS = ['SendMessage', 'ToolSearch']         // all the messenger has
 const PROMPT = (socket, name, text) => `You are pr-watch's messenger. Do only this. Send exactly the message between the ` +
   `two lines of dashes below, unchanged, with SendMessage to "uds:${socket}" (the Claude session ${name}); use that ` +
@@ -66,22 +62,11 @@ export function tellSession(name, text, folder, dir = join(homedir(), '.claude',
   return { status: 'failed', why: why.slice(0, 200) }
 }
 
-// The FlowWorld of runner/ts/flowlook.ts; <f>: the folders (world.mjs's), <ctl>: the app's command
-export function flowWorld(f, ctl = CTL) {
-  const bugs = bugWorld(f)
-  const clean = (text) => scrub(text, stringsPattern(readText(join(f.repo, 'tests', 'strings.sh'))))[0]   // as queue-add does
+// The FlowWorld of runner/ts/flowlook.ts; <f>: the folders (world.mjs's), <prw>: PR Watch's command
+export function flowWorld(f, prw = PRW) {
   return {
-    states: () => {
-      const ran = spawnSync(ctl, ['states', '--json'], { encoding: 'utf8', timeout: STATES_LIMIT * 1000,
-        stdio: ['ignore', 'pipe', 'ignore'] })
-      return ran.error ? null : ran.stdout
-    },
-    appLog: (path) => pastLines(path).join('\n'),
-    appState: appStateDir,
-    appFile: (name) => readText(join(appStateDir(), name)),
-    queued: bugs.queue,
-    queueBug: (item) => bugs.add({ ...item, name: clean(item.name) }, 'bugs', QUEUE_LIMIT * 1000),
-    clean,
+    tables: () => prwJson(['tables', '--json'], STATES_LIMIT, prw),
+    moves: (since) => prwJson(['state', 'moves', '--since', since, '--json'], STATES_LIMIT, prw),
     tell: (name, text) => tellSession(name, text, f.s),
   }
 }

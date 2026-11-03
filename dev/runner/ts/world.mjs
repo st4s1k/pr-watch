@@ -17,9 +17,18 @@ import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
 import { pastLines } from './logrotateworld.mjs'
+import { readOf } from './prw.ts'
 import { testsJobNext } from './testsjob.ts'
 
 const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', join(homedir(), '.local', 'bin')]    // fixed folders, never the PATH
+export const PRW = existsSync(join(homedir(), '.local', 'bin', 'prw')) ? join(homedir(), '.local', 'bin', 'prw') : 'prw'   // the runner's tmux may lack ~/.local/bin on its PATH
+
+// PR Watch's public command: `prw <words>` read as JSON (prw.ts readOf), <limitSeconds> to answer; { json } or { failed }
+export function prwJson(words, limitSeconds, prw = PRW) {
+  const ran = spawnSync(prw, words, { encoding: 'utf8', timeout: limitSeconds * 1000, maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'] })
+  return readOf(words, ran)
+}
 export const chop = (s, ch) => { let e = s.length; while (e > 0 && s[e - 1] === ch) e--; return s.slice(0, e) }    // <s> without <ch> at its end
 export const bin = (name) => BIN_DIRS.map((d) => join(d, name)).find((p) => existsSync(p)) ?? name    // a program's full path
 

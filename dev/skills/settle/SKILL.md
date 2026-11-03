@@ -1,7 +1,7 @@
 ---
 name: settle
 description: Settle the topic: check its decision and item, sort its lessons, save the hand-over, clear and resume. Use on /settle, or when the maintainer's message opens a new topic while the current one is settled.
-allowed-tools: Bash(dev/board-window/target/release/board-window settle save *)
+allowed-tools: Bash(dev/board-window/target/release/board-window settle save *) Bash(prw writing check *)
 metadata:
   skill-docs-version: "6"
 ---
@@ -11,6 +11,8 @@ decisions before clear". This saves the topic, then the chat clears by itself an
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as in step 3. Say so in one line and go on with the open topic.
+
+Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
 1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its
    item is in `dev/queue/<lane>/` (grep both). One missing: say which in one line and stop.

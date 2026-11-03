@@ -8,6 +8,8 @@ metadata:
   skill-docs-version: "6"
 ---
 
+Write the report by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
+
 1. Run `dev/run-queue.sh progress`. It prints the releases since the
    last call (with time), what is being shipped (its parse check, push and release), the tests job (the release it tests, its expected
    end, passed or failed and the bug items it queued), what is being built (minutes in, its latest

@@ -10,6 +10,8 @@ metadata:
 
 A method for PR Watch's screens. It turns "I think it goes here" into a table the maintainer can check.
 
+Write the table and the verdict by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
+
 ## Rules (they hold for every design answer)
 
 1. **Start from the task, not the control.** List what the user is trying to do before you place anything.

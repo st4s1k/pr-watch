@@ -25,7 +25,7 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
 3. The topic's file `dev/topics/<name>.md` (make the folder if it is not there): a header (name, one line, state,
    opened), then the notes. Pictures: a session's pasted images stay in its own folder, which the session after the
    clear cannot find. Copy each image the topic or the carried message still needs from `images/<N>.png` beside the
-   session's scratchpad folder to `dev/topics/images/<N>.png` (git ignores it), and put that path in `points`. Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
+   session's scratchpad folder to `dev/topics/images/<N>.png` (git ignores it), and put that path in `points` (save refuses a carried "[Image #N]" without it). Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
    DECISIONS line and the items, not at it).
 4. Save:
 

@@ -254,3 +254,21 @@ fn a_mistyped_field_is_refused() {
     assert_eq!(out.status.code(), Some(1));
     assert!(!repo.flag().exists());
 }
+
+#[test]
+fn a_carried_picture_needs_its_saved_copy() {
+    let repo = Repo::new("picture");
+    let sent = repo.0.join("sent.txt");
+    let carried = "look at [Image #7] please";
+    let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
+    let out = repo.run("save", &json, &sent);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("#7"));
+    fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
+    fs::write(repo.tools().join("topics/images/7.png"), "x").unwrap();
+    let json = serde_json::to_string(&settle(&["DECISIONS.md:1"], carried, vec![])).unwrap();
+    assert_eq!(repo.run("save", &json, &sent).status.code(), Some(1)); // saved, but not in points
+    let json = serde_json::to_string(&settle(&["DECISIONS.md:1", "dev/topics/images/7.png"], carried, vec![])).unwrap();
+    let out = repo.run("save", &json, &sent);
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
+}

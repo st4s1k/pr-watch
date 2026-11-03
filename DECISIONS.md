@@ -4090,6 +4090,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2026-11-02, 7 of 9 Rust checks failed, each on a different test, while the Rust builder, the Rust check and the
   devboard builder ran cargo test at once (a green run 2.5 min, failed ones up to 11 min). The maintainer, quiz
   2026-11-02: "One suite at a time".
+  Then (2026-11-03, 23:21): the Rust lane gets a second builder, a fifth runner; checks still take the one test
+  lock in turn, and every other lane keeps one builder (tools item rust-lane-two-builders). Why: a Rust build takes a
+  median 31 min and its check 19 min, of which about 6 min is work and the rest the wait for the lock; 67 Rust items
+  waited (dev/topics/parallel-in-lane.md). Two builders ship about 1.6 times the items. The maintainer, on running
+  checks at once too: "go with A" (one check at a time first; two checks at once with half the test threads each is
+  for later, after a day of the Mac's load).
 - **Claude Code is logged out only when it says so.** `claude auth status` with `"loggedIn": false`, or a failed check
   with no answer in it, is "not logged in" and its fix; a check that does not answer in 30 s is "did not answer its
   login check", with no login fix, and the PRs wait for the next check. A good answer is kept 10 min

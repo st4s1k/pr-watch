@@ -178,9 +178,25 @@ fn clear_done_clears_the_errors_that_are_done() {
 }
 
 #[test]
+fn clear_done_is_greyed_while_no_error_is_done() {
+    let rec = Recorder::new();
+    let mut r = read();
+    common::errors(&mut r, |e| e.rows.iter_mut().for_each(|row| row.status = Status::Queued));
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Errors");
+    let n = h.get_by_label("Clear done");
+    assert!(n.accesskit_node().is_disabled());
+    says(&mut h, Some("ERRORS"), "Clear done", "No finished error to clear.");
+    h.get_by_label("Clear done").click();
+    h.run_steps(8);
+    assert!(rec.calls().is_empty());
+}
+
+#[test]
 fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
     let rec = Recorder::new();
     let mut r = read();
+    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     r["sessions"]["cleanup"] = json!([{"pid": "14245", "sid": "dd289773", "name": "a"}, {"pid": "2", "sid": "x", "name": "b"}]);
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Sessions");

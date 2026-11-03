@@ -21,8 +21,11 @@ const SLACK_MS: i64 = 60_000;
 const HEAD: u64 = 65_536;
 /// Characters of the request kept: the row cuts the rest with …
 const MOST: usize = 100;
-/// The board's own session: never in Clean up
-const BOARD: &str = "pr-watch-dev";
+
+/// A chat that took a topic's name (dev/topics/<name>.md, or done/): never in Clean up
+fn has_topic(tools: &Path, name: &str) -> bool {
+    !name.is_empty() && !name.contains('/') && ["topics", "topics/done"].iter().any(|d| tools.join(d).join(format!("{name}.md")).exists())
+}
 
 /// The command runs claude: `(^|/)claude( |$)` somewhere in it
 fn runs_claude(command: &str) -> bool {
@@ -147,6 +150,6 @@ pub fn read(kept: &mut Kept, dirs: &Dirs, table: &[Proc], now: Timestamp, runner
             made.others.push(own);
         }
     }
-    made.cleanup = made.yours.iter().filter(|o| o.state == "idle" && !o.by_hand && o.name != BOARD && !o.pid.is_empty() && !o.sid.is_empty()).cloned().collect();
+    made.cleanup = made.yours.iter().filter(|o| o.state == "idle" && !o.by_hand && !has_topic(&dirs.tools, &o.name) && !o.pid.is_empty() && !o.sid.is_empty()).cloned().collect();
     made
 }

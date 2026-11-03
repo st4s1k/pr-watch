@@ -16,7 +16,7 @@
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
 # board   the dev board: node 22.18 or newer, TypeScript's tsc, the links .claude/skills/devboard to dev/devboard and one for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
-#         guard (dev-guard) before a tool call, the topic check, the session size reminder, resume after /clear, /settle's Stop hook, and the runner's commands allowed
+#         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, /settle's Stop hook, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
 #         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
@@ -189,6 +189,8 @@ def put(event, matcher, scripts, command, timeout):
         for hook in entry.get("hooks", []):
             if any(s in hook.get("command", "") for s in scripts):
                 hook.update({"type": "command", "command": command, "timeout": timeout})
+                if matcher:
+                    entry["matcher"] = matcher
                 return
     entry = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
     if matcher:
@@ -200,8 +202,8 @@ put("PreToolUse", "Bash|Glob|Edit|Write|Agent", ("dev-guard",), f"{tools}/board-
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
 put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
-put("SessionStart", "clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear"),
-    f"{tools}/run-queue.sh resume-after-clear", 10)
+put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start"),
+    f"{tools}/board-window/target/release/board-window topics start {tools}", 10)
 put("Stop", None, ("board-window settle stop",), f"{tools}/board-window/target/release/board-window settle stop {tools}", 10)
 allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):
@@ -214,7 +216,7 @@ else:
         json.dump(settings, out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
-    print("  written: the usage gate, the dev guard, the session size reminder, the topic check, resume after /clear, /clear after /settle, the runner's commands allowed")
+    print("  written: the usage gate, the dev guard, the session size reminder, the topic check, the open topics at a new chat and after /clear, /clear after /settle, the runner's commands allowed")
 EOF
 }
 

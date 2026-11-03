@@ -20,7 +20,7 @@ How to build, commit, push and release: WORK.md's Rules for building.
 
 1. `dev/runner/charter.md`: the five principles ("What we build toward").
 2. `WORK.md`: "Resume here" and "Rules for building".
-3. `dev/notes/resume-here.md`: the hand-over, what is going on now.
+3. `dev/topics/`: one file per open topic, what is going on now.
 4. `DECISIONS.md`: the settled choices. List them with `grep -n '^- \*\*' DECISIONS.md`, read in full the ones your
    item touches. Never reopen one; a new decision needs the maintainer's words.
 5. `dev/memory/MEMORY.md`, then the notes it lists that touch your item: how the maintainer wants the work done,
@@ -49,6 +49,6 @@ How to build, commit, push and release: WORK.md's Rules for building.
 
 ## When you stop
 
-Add to the top block of `dev/notes/resume-here.md`, so the Claude Code dev session knows what changed: "<agent>
+Write `dev/topics/<name>.md`, so the Claude Code dev session knows what changed: "# name", one line, "State: open. Opened: <date>", then "<agent>
 <date time>:" then one short line per item built (its commit), each release (its version), each decision the
 maintainer made with you (its `DECISIONS.md` title), and what you left unfinished and why. Commit and push it as WORK.md's Commit and push says.

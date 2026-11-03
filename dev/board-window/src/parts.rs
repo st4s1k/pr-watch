@@ -209,12 +209,13 @@ pub fn cut(ui: &mut Ui, words: &str, font: FontId, colour: Color32) -> (Response
     if left < 0.0 {
         return (ui.add(label(words).truncate()), true); // not even the end fits: cut as any text
     }
-    let layout = egui::Layout::left_to_right(egui::Align::Min); // top aligned: head and tail share one font
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let high = ui.fonts_mut(|f| f.row_height(&font)); // one line high, so the cell centres it as it does any text
     let res = ui
-        .allocate_ui_with_layout(vec2(room, 0.0), layout, |ui| {
+        .allocate_ui_with_layout(vec2(room, high), layout, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             if left >= width(ui.ctx(), "…", font.clone()) {
-                ui.allocate_ui_with_layout(vec2(left, 0.0), layout, |ui| {
+                ui.allocate_ui_with_layout(vec2(left, high), layout, |ui| {
                     ui.add(label(head).truncate().show_tooltip_when_elided(false))
                 });
                 ui.add_space(AIR);

@@ -362,13 +362,13 @@ fn the_building_item_is_under_in_flight() {
 }
 
 #[test]
-fn kind_is_blank_for_a_bug() {
+fn every_kind_shows() {
     let mut r = saved();
     let mut bug = item("rust-bug", 1, &[]);
     bug.kind = Some(Kind::Bug);
     common::queue(&mut r, "rust", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
     let h = board(r, 1500.0);
-    assert!(words(&h, "bug").is_empty());
+    assert_eq!(words(&h, "bug").len(), 1);
     assert_eq!(words(&h, "feature").len(), 1);
 }
 

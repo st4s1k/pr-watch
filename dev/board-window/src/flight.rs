@@ -17,6 +17,7 @@ use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stages::Stage;
 use crate::run::cmd;
+use crate::widths::width;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
@@ -90,9 +91,15 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
 fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
     grid(ui, &format!("{key} building"), 2, |ui| {
         row(ui, "Building", |ui| {
-            cut(ui, &x.title, regular(BODY), TEXT);
-            if let Some(ran) = x.ran {
-                ui.label(RichText::new(format!("for {ran}\u{a0}min")).color(TEXT3));
+            let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
+            // the title leaves room for how long, so the line ends inside the card
+            let room = ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + ui.spacing().item_spacing.x);
+            let line = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width() - room, ui.available_height()), line, |ui| {
+                cut(ui, &x.title, regular(BODY), TEXT)
+            });
+            if let Some(ran) = ran {
+                ui.label(RichText::new(ran).color(TEXT3));
             }
         });
     });

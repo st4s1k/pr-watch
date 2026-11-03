@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### pr-implement opens its plan with a goal line, ticket-workflow plans a rename in three steps
+
+- **Added** Plans from `pr-implement` now open with `Goal:` and one sentence in the session's own words, so a misread ticket shows in five seconds.
+- **Added** `ticket-workflow` plans a rename or removal that another service reads (a column, a REST field, a Kafka field) as three changes: expand, migrate, contract. Each is merged and deployed before the next.
+- **Added** `pr-implement`'s `references/rules.md` carries the same three steps in one line, since its sessions do not read `ticket-workflow`.
+
 ### A review pass starts a new session; it never reopens the PR's ended one
 
 - **Fixed** A new head or Review now starts a new review session with the whole first prompt. Before, the PR's ended

@@ -45,6 +45,18 @@ pub fn of(lane: &str, sessions: &[RunnerSession], lines: &[String], table: &[Pro
     Some(Building { item: start_item(start), minutes: s.minutes, seconds, ran, stage, label: s.label.clone(), pid: s.pid.clone(), cost: s.cost.clone(), note: String::new() })
 }
 
+/// A build with no session to see (the Rust runner's builds, found in no tmux tree): the item of the runner's last "start:" line
+/// while no line after it ends it (a build session result, a park, a stop, no progress). Only for a runner that is alive
+pub fn started(lines: &[String], now: Timestamp) -> Option<Building> {
+    let at = lines.iter().rposition(|l| l.contains(" start: "))?;
+    let ends = |l: &String| ["build session:", "plan session:", "  parked", "stopp", "no progress", "pushed "].iter().any(|w| l.contains(w));
+    if lines[at + 1..].iter().any(ends) {
+        return None;
+    }
+    let ran = stamp_at(&lines[at]).map_or(0, |t| u64::try_from(now.as_second() - t.as_second()).unwrap_or(0) / 60);
+    Some(Building { item: start_item(&lines[at]), minutes: ran, seconds: ran * 60, ran, stage: Session::Build, label: "build".into(), pid: String::new(), cost: Err("no session seen".into()), note: String::new() })
+}
+
 /// The last note in the live log (state/live.log, its last megabyte): each step of the running sessions, a note among them; "" when
 /// it has none. For a build whose transcript is not there, when only one session writes the log
 pub fn live_note(state: &std::path::Path) -> String {

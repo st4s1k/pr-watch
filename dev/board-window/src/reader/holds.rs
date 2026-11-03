@@ -132,6 +132,12 @@ pub(crate) fn now_hm() -> String {
     jiff::Zoned::now().strftime("%H:%M").to_string()
 }
 
+/// "HH:MM" of a stamp, with its day before it ("11-02 12:30") when that is not the day of `now`
+fn day_and_hm(stamp: &str, now: &jiff::Zoned) -> String {
+    let date = stamp.chars().take(10).collect::<String>().replace(' ', "T");
+    if date == now.strftime("%Y-%m-%d").to_string() { hm_of(stamp) } else { format!("{} {}", date.chars().skip(5).collect::<String>(), hm_of(stamp)) }
+}
+
 /// Since when a hold written as `value` in `file`: its "HH:MM"; an empty file is now (as node reads it); a time it cannot
 /// read is an error naming the file and the value
 fn since((value, file): &(String, String), now: &jiff::Zoned) -> At {
@@ -139,7 +145,7 @@ fn since((value, file): &(String, String), now: &jiff::Zoned) -> At {
         return Ok(now.strftime("%H:%M").to_string());
     }
     match iso(value) {
-        Some(_) => Ok(hm_of(value)),
+        Some(_) => Ok(day_and_hm(value, now)),
         None => Err(format!("{file}: paused \"{value}\" is not a time")),
     }
 }

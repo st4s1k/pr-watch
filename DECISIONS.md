@@ -2981,6 +2981,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: a critic and a rival designer argued over the first draft of "Start on a ticket"
   (specs/mytickets-design.png). They put a claim before any PR exists, so PR Watch never starts on a ticket someone
   is on. The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+  Then (2026-11-03, 22:52), on start-on-delivered-ticket: the Start button shows for To Do and for In Progress
+  tickets, with the same three checks as Plan by itself: no PR of any state, no branch, no session. Quiz pick:
+  "In Progress too (Recommended)". (Part 3 of rust-parity-tickets-start.)
 - **Start on a ticket: one PR Watch session per story, in its own clone; its start makes the one Jira move.** Start
   shows on a To Do ticket nobody is on. It looks again at the ticket's branches first, then asks who is on it (the
   rule above). The repo is the watched one with most PRs and branches of the ticket's parent and its children; then
@@ -3224,6 +3227,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   subtasks, and a ticket you claimed is left alone. Was: To Do tickets only. The risk is that a ticket you work on by
   hand, with nothing pushed yet, gets a second worker. So a branch on origin that names the key counts as work. Why:
   the maintainer, quiz 2026-11-03 about 12:05: "Yes, those too".
+  Then (2026-11-03, 22:52), on start-on-delivered-ticket: "no PR" means a PR in any state (open, merged or closed).
+  Plan by itself and Start skip such a ticket quietly, with no line shown, as the old app did
+  (bin/tickets/autoplan.py:74, start.py:207). Quiz pick: "Quiet skip now (Recommended)".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

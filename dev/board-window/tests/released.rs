@@ -204,3 +204,20 @@ fn a_board_version_node_kept_as_nothing_is_read_again() {
     std::fs::write(&file, Value::Object(empty).to_string()).unwrap();
     assert_eq!(read(&t, &[]).rows[0].tag, "Dev board 1.27.3");
 }
+
+#[test]
+fn every_release_of_today_stays_even_past_ten() {
+    let t = Tools::new("today-many");
+    commit_files(&t, "First", &[("a.txt", "a")]);
+    push(&t);
+    let older = |n: usize| (0..n).map(|i| format!("2026-10-30 1{}:00 released v0.0.{i}", i % 10)).collect::<Vec<_>>();
+    let new = |n: usize| (0..n).map(|i| format!("2026-10-31 {:02}:{:02} released v1.0.{i}", i / 6 + 1, i % 6 * 10)).collect::<Vec<_>>();
+    let run = |mut lines: Vec<String>, more: Vec<String>| {
+        lines.extend(more);
+        releases::read(&mut Kept::default(), t.path(), &lines, &now())
+    };
+    let many = run(older(5), new(13));
+    assert_eq!((many.rows.len(), many.today), (13, 13));
+    let few = run(older(20), new(4));
+    assert_eq!((few.rows.len(), few.today), (10, 4));
+}

@@ -6455,3 +6455,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and test runs timed out at launch; after the maintainer added Ghostty a new program started in 0.13 s (nextest docs,
   nexte.st/docs/installation/macos/). The maintainer, 2026-11-02: "yes".
 - **A finding about the description is closed by the edit.** (2026-11-03) The fix session edits the PR description or title with `gh pr edit --body-file` / `--title` (never `--base`), then says `prw reply <id> <text> --description`; no push. A review session never hears fix work and never holds the PR from the fix session. `--folder` marks need a staged change.
+- **A ticket's first PR is opened by PR Watch, on its build session's staged word (2026-11-03).** The session stages
+  its change and writes a commit message file, a title and a description file, then says
+  `prw pr-staged <KEY> --title … --message-file … --body-file …`. PR Watch makes the branch named after the key from the
+  base the plan's `Base:` line names, commits once with the message file, pushes the branch and opens the PR ready for
+  review, never a draft; a second word opens no second PR. The guard still refuses a session's `git switch`, `git commit`
+  and `git push`. Why: the Rust guard let a session run only `git add`, `git rm` and `git mv`, so no first PR could open;
+  who pushes follows "Auto-push needs no dev session", and a PR that opens ready follows "A ticket you start is planned
+  and built by PR Watch's own session". Queue item "My tickets in Rust: Start and the plan as the old app did them",
+  part 2.

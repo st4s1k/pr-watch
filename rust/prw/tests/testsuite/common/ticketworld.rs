@@ -122,11 +122,17 @@ pub fn ticket(key: &str, title: &str) -> Value {
 
 /// A sandbox with two watched repos (only orders has a remote), the tickets read.
 pub fn setup(tickets: &[Value]) -> (World, FakeJira) {
+    let (w, jira, _remote) = setup_with_remote(tickets);
+    (w, jira)
+}
+
+/// `setup`, and the remote of orders it made.
+pub fn setup_with_remote(tickets: &[Value]) -> (World, FakeJira, gitworld::Remote) {
     let jira = jira_of(tickets);
     let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
-    let _remote = gitworld::remote(&w.s);
+    let remote = gitworld::remote(&w.s);
     check(&w, T0);
-    (w, jira)
+    (w, jira, remote)
 }
 
 /// `setup`, then these `tickets` settings (switches and numbers) and these working hours (none: always working) are

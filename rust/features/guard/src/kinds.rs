@@ -324,6 +324,11 @@ const BUILD: Spec = Spec {
         word("repo", &[""], "name the one repo the ticket belongs to"),
         CHANGE,
         word(
+            "pr-staged",
+            &[""],
+            "say your change is staged for the ticket's first PR: `<KEY> --title \"<title>\" --message-file <file> --body-file <file>`; PR Watch branches, commits, pushes and opens it",
+        ),
+        word(
             "fixes-staged",
             &[""],
             "say your change is staged, for PR Watch to push",

@@ -1,0 +1,298 @@
+//! Parity check, part 2 (dev/specs/rust-parity.md): the fix pushes and the fix sessions of the pushes group, settled by
+//! running prw with real git on a temp remote, the fake gh and the fake claude.
+use crate::common;
+
+use std::time::Duration;
+
+use common::ghworld::{answer, node, world_for};
+use common::gitworld::{kept, picture, remote, send, stage, Remote, BRANCH, TITLE};
+use common::server::Server;
+use common::{wait, World, CONFIG};
+use serde_json::json;
+
+const FIXING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
+const T0: &str = "2026-11-02T10:00:00Z";
+const T1: &str = "2026-11-02T10:01:00Z";
+const T10: &str = "2026-11-02T10:10:00Z";
+const FIX: &str = "fix-ORD-5-orders-167";
+
+fn log_of(w: &World, tag: &str) -> String {
+    std::fs::read_to_string(w.log(tag)).unwrap_or_default()
+}
+
+/// A world with PR 167 in Fixing (the picture's findings), a plan session of ORD-5 running, and a fix staged.
+fn staged_world() -> (World, Remote) {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    send(
+        &w.s,
+        vec![picture(&remote.head, json!({"ticket": "ORD-5"}))],
+    );
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    (w, remote)
+}
+
+fn plan_session(w: &World) {
+    let folder = w.folder("plan");
+    let flags = [
+        "--repo",
+        "orders",
+        "--ticket",
+        "ORD-5",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    assert_eq!(w.start("plan", "plan", &flags)["result"], "started");
+}
+
+#[test]
+#[ignore = "gap, item rust-parity-push-notes: after a push the ticket's session hears nothing (no push, no post-the-replies, no settle-the-threads)"]
+fn after_a_push_the_ticket_session_is_told_to_settle_the_threads() {
+    let (w, remote) = staged_world();
+    plan_session(&w);
+    stage(&w.s, "fix.txt", "the fix\n");
+    let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.json()["outcome"], "pushed");
+    assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
+    std::thread::sleep(Duration::from_secs(2));
+    let heard = log_of(&w, "plan");
+    assert!(
+        heard.contains("resolve"),
+        "the plan session was told after the push: {heard:?}"
+    );
+}
+
+#[test]
+#[ignore = "gap, item rust-parity-push-notes: Rust pushes at once when the fix session says fixes staged; the old app waited until the private review read the fix"]
+fn staged_fixes_wait_for_the_private_review_to_read_them() {
+    let (w, remote) = staged_world();
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = [
+        "state",
+        "item",
+        "orders#167",
+        "f1",
+        "found",
+        "--by",
+        "app",
+        "--job",
+        &job,
+        "--kind",
+        "finding",
+    ];
+    assert_eq!(w.s.prw(&item).code, 0);
+    assert_eq!(w.s.prw(&["ack", "orders", "167", "f1"]).code, 0);
+    let folder = stage(&w.s, "fix.txt", "the fix\n");
+    let said = w.s.prw(&[
+        "reply",
+        "orders",
+        "167",
+        "f1",
+        "Fixed: renamed.",
+        "--folder",
+        folder.to_str().unwrap(),
+    ]);
+    assert_eq!(said.code, 0, "{}", said.err);
+    let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(
+        run.json()["outcome"],
+        "staged",
+        "pushed with no private review read of the fix: {}",
+        remote.over_main(&w.s).0
+    );
+}
+
+#[test]
+#[ignore = "gap, item rust-parity-team-comments-2: a reply on a failing check moves it to Debating (given to the private review) and the card does not show the word; the old app kept it for the card only"]
+fn a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review() {
+    let (w, _) = staged_world();
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = [
+        "state",
+        "item",
+        "orders#167",
+        "k1",
+        "found",
+        "--by",
+        "app",
+        "--job",
+        &job,
+        "--kind",
+        "check",
+    ];
+    assert_eq!(w.s.prw(&item).code, 0);
+    let said =
+        w.s.prw(&["reply", "orders", "167", "k1", "flaky on CI, run it again"]);
+    assert_eq!(said.code, 0, "{}", said.err);
+    let items = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
+    let row = items["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["item"] == "k1")
+        .unwrap()
+        .clone();
+    let server = Server::start(&w.s, &[]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let card = status["myPrs"][0].to_string();
+    assert_ne!(row["state"], "debating", "given to the review: {row}");
+    assert!(
+        card.contains("flaky on CI"),
+        "the card does not show the word"
+    );
+    server.stop();
+}
+
+/// GitHub's world: PR 167 of yours with a teammate's comment (`ann`, t-1) and a finding of yours.
+fn github(w: &World, remote: &Remote, comment: bool) {
+    let thread = |id: &str, by: &str, body: &str| {
+        json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
+            "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": body,
+                "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
+    };
+    let mut threads = vec![thread("PRRT_me", "me", "rename it")];
+    if comment {
+        threads.push(thread("t-1", "ann", "why?"));
+    }
+    let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH,
+        "reviewThreads": {"nodes": threads}});
+    let prs = [(167, node(167, "me", TITLE, fields))];
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+fn at(w: &World, now: &str, words: &[&str]) -> testkit::Run {
+    *w.now.borrow_mut() = now.into();
+    let run = w.run(&[], "", words);
+    assert_eq!(run.code, 0, "{words:?}: {}{}", run.out, run.err);
+    run
+}
+
+#[test]
+fn tell_again_sends_the_open_work_to_the_session_once_more() {
+    let w = World::new(FIXING);
+    let remote = remote(&w.s);
+    github(&w, &remote, true);
+    at(&w, T0, &["check", "--once"]);
+    let folder = w.folder("fix");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "167",
+        "--ticket",
+        "ORD-5",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    w.start("fix", "fix", &flags);
+    at(&w, T1, &["check", "--once"]);
+    let heard = |w: &World| log_of(w, "fix").matches("why?").count();
+    assert!(wait(|| heard(&w) == 1), "told once: {}", log_of(&w, "fix"));
+    at(&w, T1, &["check", "--once"]);
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(heard(&w), 1, "a second check says nothing new");
+
+    let server = Server::start(&w.s, &[("PRW_NOW", T1)]);
+    let press = |what: &str| {
+        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what,
+            "session": FIX, "name": FIX});
+        server.api("POST", "/api/action", &body).json()
+    };
+    assert_eq!(press("stop")["ok"], true);
+    assert_eq!(press("again")["ok"], true);
+    server.stop();
+    at(&w, T1, &["check", "--once"]);
+    assert!(
+        wait(|| heard(&w) == 2),
+        "Tell again sent the open work once more: {}",
+        log_of(&w, "fix")
+    );
+}
+
+fn end(w: &World) {
+    let id = w.session(FIX).expect("a fix session runs")["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(w.s.prw(&["send", &id, "quit"]).code, 0);
+    assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+}
+
+#[test]
+#[ignore = "gap, item rust-parity-fix-sessions: a fix session that ended is started again at every check, not once"]
+fn a_fix_session_that_ended_twice_is_not_started_a_third_time() {
+    let w = World::new(FIXING);
+    let remote = remote(&w.s);
+    github(&w, &remote, true);
+    at(&w, T0, &["check", "--once"]);
+    at(&w, T10, &["check", "--once"]);
+    assert!(w.session(FIX).is_some(), "the fix session started");
+
+    // it ends with work waiting: started once more
+    end(&w);
+    at(&w, T10, &["check", "--once"]);
+    assert!(w.session(FIX).is_some(), "started again, once");
+
+    // that one ends too: nothing starts by itself a third time
+    end(&w);
+    at(&w, T10, &["check", "--once"]);
+    assert!(
+        w.session(FIX).is_none(),
+        "a third fix session started by itself"
+    );
+}
+
+#[test]
+#[ignore = "gap, item rust-parity-fix-sessions: the fix session starts after 10 minutes in Fixing although the ticket's session answered the finding"]
+fn a_ticket_session_that_answers_keeps_the_fix_session_away() {
+    let w = World::new(FIXING);
+    let remote = remote(&w.s);
+    github(&w, &remote, false);
+    at(&w, T0, &["check", "--once"]);
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let item = [
+        "state",
+        "item",
+        "orders#167",
+        "f1",
+        "found",
+        "--by",
+        "app",
+        "--job",
+        &job,
+        "--kind",
+        "finding",
+    ];
+    at(&w, T0, &item);
+    plan_session(&w);
+    at(&w, T1, &["check", "--once"]);
+    let ack = w.run(
+        &[("PR_WATCH_BACKGROUND", "plan-ORD-5-orders")],
+        "",
+        &["ack", "orders", "167", "f1"],
+    );
+    assert_eq!(ack.code, 0, "{}{}", ack.out, ack.err);
+    at(&w, T10, &["check", "--once"]);
+    assert!(
+        w.session(FIX).is_none(),
+        "the fix session took the PR from a session that answers"
+    );
+}

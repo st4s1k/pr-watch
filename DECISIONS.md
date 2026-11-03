@@ -776,6 +776,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and decide if I want to enable the autofix, but I still want to be able to enable the fully automated flow somehow",
   "full auto only for the ticket impl", "maybe a dialog?", "the dialog looks good". So the choice is made at Start, and
   every other new PR waits for you.
+  Then (2026-11-03): in Rust the top Fully automatic switch stays each new ticket's default. It is `tickets.auto_full`,
+  off by default, set by the Then of 2026-10-23 in "Start on a ticket". A ticket follows it until its own choice is
+  set, and its own choice wins. The Rust app had read no switch and set every ticket on. Why: the maintainer, quiz
+  2026-11-03 about 12:05: "Each ticket's default".
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** (Which session: one per ticket since 2026-10-07, the rule below; no picker.)
   It finds the session itself in Claude Code's own list (bin/devsession/devsession.py): one that
@@ -3186,6 +3190,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   congruency is key".
   Then (2026-10-17) Ready goes: the PR opens ready (rule above); an old config's `auto_ready` is read as nothing and
   drops at the next save.
+  Then (2026-11-03): Plan also starts a ticket of yours in an active sprint if it is In Progress. It must have no
+  branch on origin that names its key, no PR and no session. The other rules stay. Nothing blocks it, it heads no
+  subtasks, and a ticket you claimed is left alone. Was: To Do tickets only. The risk is that a ticket you work on by
+  hand, with nothing pushed yet, gets a second worker. So a branch on origin that names the key counts as work. Why:
+  the maintainer, quiz 2026-11-03 about 12:05: "Yes, those too".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

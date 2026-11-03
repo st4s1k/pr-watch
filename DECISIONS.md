@@ -6259,6 +6259,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   topic's own file. The maintainer's questions still come one topic at a time, the urgent first. Only the dev chat
   writes DECISIONS.md, memory and the queue. Why: the maintainer, "can agents work on topics in parallel and you just
   orchestrate and relay questions?"; quiz "Dig all, answer one by one".
+  Then (2026-11-03): a big chat hands over without settling. /handover saves the open topic and the hand-over,
+  clears the chat and goes on with the same topic. /settle checks the decision and the item, then runs /handover.
+  The size hook asks for /handover from 5 MB, then every 5 MB more. It asks at the first point where the topic
+  waits only on agents or the maintainer. Why: the maintainer, "don't forget to settle periodically if chat size
+  grows", then "or make it a separate command / hook, that settle uses, cause settle has a certain responsibility
+  attached to it" (tools item handover-command).
 - **The devboard is an app a developer installs by choice (2026-11-01).** No DMG and not in dev/setup.sh: one dev
   command builds it into ~/Applications from the clone (it reads the clone's state, so a developer has the clone), and
   it restarts itself on new devboard code; /devboard goes. Why: the maintainer, "Can devboard be an actual installer

@@ -390,3 +390,21 @@ test('a stopped tools runner is not restarted when its code changed', async () =
   assert.equal(await toolsLoop(w), 'stopped')
   assert.equal(w.restarts, 0)
 })
+
+// The maintainer, 2026-11-01: a mark made during a Pause wait goes first when the pause clears
+for (const marked of [true, false]) {
+  test(`a Pause that clears picks again: ${marked ? 'the VIP marked during the wait goes first' : 'with no mark the first item starts'}`, async () => {
+    const w = toolsKit()
+    w.items = ['First item.']
+    w.sessions = [{ result: 'READY abc x', stop: true }]
+    let waited = false
+    w.paused = () => !waited
+    w.sleep = () => {
+      waited = true
+      if (marked) w.req = ASKED
+    }
+    await toolsLoop(w)
+    const first = w.said.find((l) => l.startsWith('start: '))
+    assert.equal(first, marked ? 'start: Asked.' : 'start: First item.')
+  })
+}

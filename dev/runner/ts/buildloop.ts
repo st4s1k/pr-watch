@@ -258,6 +258,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         start = from
         continue
       }
+      if ((w.vipItem?.() ?? null)?.item !== vip?.item) {   // a mark came (or went) during the wait: pick again, VIPs first
+        start = from
+        continue
+      }
       const picked = w.lane === 'testfix' && !vip ? pickBatch(work) : []
       const batch = recheck(w, picked, w.mainHead(), () => w.came(w.stop))   // the tests runner: items passing on main leave with no session
       if (batch.length < picked.length || (picked.length && w.came(w.stop))) {   // or a STOP: the pass top ends it

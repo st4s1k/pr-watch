@@ -2495,6 +2495,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   note, marks and releases, the release also when a step fails. The single steps stay for a pass by hand.
   Why: the maintainer: "bookkeeping takes a lot of actions, I wonder why"; each action is a model turn, and about 20
   of one pass's 47 were pr-watch's own steps.
+  Then (2026-11-03): the lock is a pass's only change request. When findings stand (`--verdict request`), the end
+  posts no review, as the old app did. The Rust port of 2026-10-30 posted a new change request there, and a
+  teammate's PR stayed blocked by it.
 - **Every review pass ends with one triage note**, the last thing on the PR: what is still open, or "Nothing
   outstanding" and how each earlier comment ended.
   Why: the maintainer: "there are no triage notes anymore, saying that nothing is outstanding" (a PR was approved

@@ -230,6 +230,11 @@ Sort them by what each one needs to already exist:
   cloud resource, a secret), is left as it is: no assign, no move, no work. Why: the user's rule for the team's
   infrastructure subtasks.
 - **A subtask that only adds a caller waits** for the thing it calls.
+- **A change to what another service or a running copy reads goes in three steps:** a database column, a REST field
+  or endpoint, a Kafka message field. Each step is merged and deployed before the next. Expand: add the new beside
+  the old. Migrate: move every reader and writer to the new. Contract: remove the old only when nothing reads it.
+  Services deploy one by one, so a rename in one step breaks the service that still reads the old name. The schema
+  registry already guards Kafka messages; the steps matter most for columns and REST.
 
 Write the chosen order in `WORK.md` with one line of why for each, especially where it differs from
 the numbering. Then work them one at a time in that order. Typical case: the consumer is numbered before the state

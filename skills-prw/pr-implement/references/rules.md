@@ -31,6 +31,9 @@ description.
   PR's merge. New ticket: `prw ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
   Why: the maintainer, 2026-10-29, ABC-1: 8 comments came after #169 merged and the session asked for a ticket at
   once.
+- **A rename or removal another service reads** (a column, a REST field or endpoint, a Kafka field): three changes,
+  each merged and deployed before the next: expand (add the new beside the old), migrate (move every reader and
+  writer), contract (remove the old when nothing reads it). The story's session orders them (ticket-workflow, step 5).
 - **A harmless style ask:** followed, even where you would write it otherwise.
 - **An optional comment on an approved PR:** one that says "nit", "optional", "could" or "consider" is done when
   it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,

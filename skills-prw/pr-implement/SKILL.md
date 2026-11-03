@@ -177,7 +177,8 @@ easily view them and copy them for people who make the architectural or design d
    already exists, so nothing is built twice.
 5. **Plan.** `prw step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
    with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
-   says; one that still has no test is a question, never a guess. Its `Base:`
+   says; one that still has no test is a question, never a guess. Its first line is `Goal:` and one sentence in your
+   own words: what changes, for whom. Never the ticket's title copied; a misread ticket then shows in five seconds. Its `Base:`
    line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Write
    nowhere else outside your folder.
 6. **Wait.** `prw step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
@@ -314,6 +315,8 @@ base, by the tests skill; `done` means it passes with the change. Each criterion
 
 ```markdown
 # ABC-123 · Cancel a pending order
+
+Goal: a customer can cancel an order that has not shipped yet, and the money goes back.
 
 Repo: api
 Why this repo: the parent's other PRs are there

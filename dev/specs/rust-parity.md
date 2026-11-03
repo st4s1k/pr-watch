@@ -60,6 +60,28 @@ Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `
 | Jira write | nothing for a story that is not yours or its subtasks | different | act_jira_foreign.rs, rust-parity-jira-foreign-story |
 | Jira write | create once, a likely duplicate waits for your answer | in Rust | act_jira_create.rs |
 
+## Part 3 of the check (2026-11-03): the "in Rust" lines that people see, run once
+
+Method: as part 2, and in both directions. First the GitHub writes: every write call of the old app (`bin/`: `gh api -X`,
+`gh pr merge/edit`, `requested_reviewers`) against every write call of Rust (`rust/`). Built so far: part 1, the GitHub writes.
+Left for the next parts: the Git pushes and Jira writes beyond part 2's table, then the buttons and menus of each screen.
+
+| Write | Old app | Rust | Test or item |
+|---|---|---|---|
+| Review lock, its refresh, its dismissal | review-status.py, prwatch.py | in Rust | act_review_post.rs, reviews_lock_note.rs |
+| Verdict, comments, closing note | watch-prs.py | in Rust | act_review_post.rs |
+| Triage note, older notes deleted | watch-prs.py:755 | in Rust | reviews_words.rs |
+| Reply in its thread | teamcomments/post.py | in Rust | act_post_reply.rs |
+| Merge | automerge/merge.py | in Rust | act_merge.rs |
+| Review requested | reviewask/request.py | in Rust | pr_merge.rs |
+| Failed check run again | checkpass | in Rust | pr_merge.rs |
+| Merged PR's branch deleted | server | in Rust | pr_merge.rs |
+| Base of a PR on a merged PR moved to main | rebase/basemerged.py | different (Rust never changes a base) | act_base_change.rs, rust-parity-base-change |
+| Failing checks in the triage note or a comment of its own | checkpass.py | missing | rust-parity-short-passes |
+| Conflict suggestions as one comment on others' PRs | rebase/conflictsteps.py | missing | rust-parity-short-passes |
+
+A write that Rust makes and the old app never made: none found; every Rust write above has an old one.
+
 Not yet run (part 2): one rebase run at a time, the lock; resolving threads (the session is told never to resolve one).
 
 ## Questions for the maintainer (not queued: possibly not needed)

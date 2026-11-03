@@ -8,7 +8,7 @@ metadata:
 
 <!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
-     dashboard's Errors panel. Your team's details live in TEAM.md beside this file; a release never touches it.
+     dashboard's Errors panel. Your team's details live in TEAM.md in your own skill's folder (or beside this file); a release never touches it.
      For everyone: change this skill in the pr-watch repository. -->
 
 # Delivering a ticket, start to finish
@@ -25,7 +25,8 @@ being asked and what to ask first.
 
 ## Your team (TEAM.md)
 
-Your team's own details are not in this file. Read `TEAM.md` in this skill's folder before step 1. It has six parts:
+Your team's own details are not in this file. Read `TEAM.md` before step 1: in the folder of the skill that sent you here (a team skill that loads this one keeps it
+there, with its own rules, which win over this file where they differ); with no such skill, in this skill's folder. It has six parts:
 the Jira site and projects, the teams, the repos and their services, the people and their roles, the dev
 environment, and how to create a ticket (the write-ticket skill reads it). The Jira site, the tickets folder and the watched repos also come from PR Watch's settings
 (`prw config jira_site`, `tickets_dir`, `services`).

@@ -6630,3 +6630,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   One bad hand-written file no longer blocks the queue sync. The good files are committed. The refused one is left out
   with its own error row, and its `.md` is never deleted as a stray. A file with only a wrong lane takes the lane
   from its folder.
+- **PR Watch's ticket skill is `prw-ticket-workflow`; your `ticket-workflow` is your own small skill (2026-11-04).**
+  The maintainer's ask, 2026-11-04: "api-ticket-workflow becomes ticket-workflow, and ticket-workflow becomes
+  prw-ticket-workflow, separation of concerns and customization", then "yes, option 3" (01:47). The shipped skill is
+  replaced on each release. The user's `ticket-workflow` is a real folder with `TEAM.md` and the team's rules. It keeps
+  the triggers ("start <KEY>", "what's next"), loads `prw-ticket-workflow` first, and its rules win where they differ.
+  The shipped skill reads `TEAM.md` from the folder of the skill that sent it. Release never touches the user's
+  skill, like `TEAM.md` today. The ticket board and the other skills keep naming `ticket-workflow`, which is the
+  user's. Option 1, a rules part in `TEAM.md`, was weighed and not taken.
+  Step one is done by hand on the maintainer's Mac, with the TEAM.md edit and `THIN-SKILL.example.md` in
+  `skills-prw/ticket-workflow/`. The repo folder keeps its name until step two, because the installers (`bin/skillsync.py`,
+  `skills.rs`) find the skill by that name. Step two is the queue item prw-skill-rename in `later/rust`, one rename in
+  the installer, the session lists and the tests, and it waits for the port (2026-11-03 22:30). Until then the
+  hand-made `prw-ticket-workflow` on his Mac gets no release updates.

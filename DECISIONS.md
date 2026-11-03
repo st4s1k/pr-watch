@@ -4978,6 +4978,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
   on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
   pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.
+  Then (2026-11-03): a VIP waits for the items it needs. Those items count as VIP too, all the way down and in any
+  lane, while it is queued (tools item vip-waits-for-needs-and-lifts-them). Was: no rule said what a VIP does with its
+  needs, and the Rust runner built it first. Why: on 2026-11-03 the Rust lane was about to build parity check part 3
+  before part 2.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

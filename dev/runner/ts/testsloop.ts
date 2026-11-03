@@ -9,7 +9,7 @@
 // one in testsworld.mjs.
 import { queueBugs } from './bugitems.ts'
 import { checkout, type CheckoutWorld } from './checkout.ts'
-import { holds, POLL, whoWaits, type Hold, type MacWait } from './macwait.ts'
+import { holds, POLL, waitsIn, whoWaits, type Hold, type MacRead } from './macwait.ts'
 import { suite, type SuiteWorld } from './suite.ts'
 import { sonarLook, type SonarWorld } from './sonar.ts'
 import { nightDue, planRun, type PickWorld } from './testpick.ts'
@@ -17,7 +17,7 @@ import { vendorLook, type VendorWorld } from './vendored.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 
 export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & SonarWorld & VendorWorld & {
-  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
+  macWaits(): MacRead                               // the ticket sessions that wait for the Mac, or why the read failed
   newestTag(): string                               // the newest release tag, vX.Y.Z, fetched first; '' when none
   commitOf(tag: string): string
   testedTag(): string                               // state/.tested-tag: the last tag tested
@@ -97,7 +97,7 @@ export async function testsLook(w: TestsJobWorld, told = new Set<string>(), hold
 // that waits for the Mac skips it: the next release scans. The bundled files' look (vendored.ts) is quick and needs no Mac
 function scan(w: TestsJobWorld, tag: string) {
   vendorLook(w, tag)
-  if (!w.macWaits()?.length) sonarLook(w, tag)
+  if (!waitsIn(w.macWaits()).length) sonarLook(w, tag)
 }
 
 // The tests job, until Stop, or until its code changed (it starts again on the new files)

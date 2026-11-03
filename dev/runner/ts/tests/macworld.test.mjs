@@ -1,5 +1,5 @@
 // The ticket sessions' wait for the Mac in the real world (runner/ts/macworld.mjs) on a temp folder: a made-up
-// pr-watch-ctl.sh (a list, usage text, nothing there), and a made-up tests/run.sh that ends by itself or runs on until a
+// prw (a list, usage text, nothing there), and a made-up tests/run.sh that ends by itself or runs on until a
 // wait stops it. Never the app, never the live test folder. Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/macworld.test.mjs
 import assert from 'node:assert/strict'
@@ -18,17 +18,19 @@ const script = (path, body) => {
   chmodSync(path, 0o755)
 }
 
-test('the ctl word: a list, an empty list; usage text, a failing word and no command are null', (it) => {
+test('the prw word: a list, an empty list; each failure has its reason', (it) => {
   const dir = tempDir(it, 'macworld')
-  script(join(dir, 'list'), `echo '${JSON.stringify([WAITS])}'`)
-  script(join(dir, 'empty'), 'echo "[]"')
-  script(join(dir, 'usage'), 'echo "usage: pr-watch-ctl.sh <command>"')
-  script(join(dir, 'fails'), 'echo "[]"; exit 2')
+  script(join(dir, 'list'), `echo '${JSON.stringify({ version: 1, waits: [WAITS] })}'`)
+  script(join(dir, 'empty'), 'echo \'{"version":1,"waits":[]}\'')
+  script(join(dir, 'usage'), 'echo "usage: prw <command>"')
+  script(join(dir, 'fails'), 'echo "bad word" >&2; exit 2')
+  script(join(dir, 'newer'), 'echo \'{"version":2,"waits":[]}\'')
   assert.deepEqual(macWaits(join(dir, 'list')), [WAITS])
   assert.deepEqual(macWaits(join(dir, 'empty')), [])
-  assert.equal(macWaits(join(dir, 'usage')), null)
-  assert.equal(macWaits(join(dir, 'fails')), null)
-  assert.equal(macWaits(join(dir, 'missing')), null)
+  assert.deepEqual(macWaits(join(dir, 'usage')), { failed: 'prw mac-waits --json printed no JSON' })
+  assert.deepEqual(macWaits(join(dir, 'fails')), { failed: 'prw mac-waits --json failed (exit 2): bad word' })
+  assert.deepEqual(macWaits(join(dir, 'newer')), { failed: 'prw mac-waits --json is version 2, the dev tools read 1' })
+  assert.deepEqual(macWaits(join(dir, 'missing')), { failed: 'prw is not found' })
 })
 
 test('a run nobody waits for ends by itself: its lines, TEST_JOBS in its environment', async (it) => {

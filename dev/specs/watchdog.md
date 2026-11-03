@@ -90,52 +90,29 @@ The watchdog also watches PR Watch's flow, not its runners (the maintainer, 2026
 catch bugs in flow in time"). `runner/ts/flowlook.ts` runs after each look, at most once per 10 min (`state/flow.json`
 keeps the time). The signals are pure (`runner/ts/flow.ts`); no AI runs except the one short send.
 
-The contract with the app (the app item "Every ticket and PR move is one line in state-machine.log, and each state has
-a time limit and an expected next step in its table" must print it): `pr-watch-ctl.sh states --json` prints
+The contract with PR Watch is two of its public words (`prw <word> --json`, version 1; the app item
+mac-wait-and-flow-watch-read-prw):
 
-    {"log": "<full path of state-machine.log>",
-     "tables": [{"name": ..., "rows": [{"from": [null|state...], "to": ..., "by": [...]}],
-                 "owners": {state: [words, kind]}, "labels": {state: words},
-                 "limits": {state: minutes}, "expects": {state: [[table, state, minutes], ...]},
-                 "truth": {state: [fact, ...]}}]}
+- `prw tables --json` prints `{"version":1,"tables":[{"name":...,"rows":[...],"states":[{"id":...,"word":...,
+  "owner":...,"limit":minutes|null,"end":false}]}]}`.
+- `prw state moves --since <day> --json` prints `{"version":1,"moves":[{"at":"<UTC time>","tbl":...,"key":...,
+  "from":...,"to":...,"by":...,"version":n,"refused":bool,"why":...}]}`. The day is yesterday's in UTC, as prw reads it, so up to
+  48 h come back; a signal still looks back 24 h.
 
-An expected state may be several, split by `|` ("merge|story|asked"): any of them counts, the line names the first.
+Two signals, from the moves and the tables, no rule per case:
 
-A log line is "<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · <why>]"; the why names other
-keys in full as logged ("· shop#109 merged", "· ABC-101"). Output that is no JSON with a `tables` list means no tables
-(the command prints its usage today): the log is then `state-machine.log` in PR Watch's state folder.
-
-Four signals, from the log, the tables and the app's own files, no rule per case:
-
-- Refused: a move marked "would refuse" or "refused" in the last 24 h, its key not moved on since.
+- Refused: a move prw marks refused in the last 24 h, its key not moved on since.
   "Flow: shop#111/f2 settled → asked by session (finding)".
 - Late: a key's last move (a refused one did not happen) put it in a state past that state's limit.
   "Flow: shop#110 Conflicts with main 5 min (limit 3), owner you".
-- Missed: a move's state expects a later move in some table and it did not come in its minutes: no move of that key, of
-  a key the first move names, or naming the first move's key. A move after its key's previous move counts, not only
-  one after the expecting move (a step logged just before the Merged line). A move whose why says "waits for <key>"
-  expects nothing: the merge of a ticket's last open PR carries the expects. "Flow: ABC-101 pr Merged 09:03, no step
-  finishing after 10 min".
 
-- Truth: a kept PR or ticket step that GitHub or Jira contradicts (`runner/ts/flowtruth.ts`; the maintainer,
-  2026-10-28: "stuck flows and unfulfilled expectations of the state flow in my prs and my tickets relative to
-  GitHub/jira states, all of those could be coded"). The facts come from PR Watch's state folder, no API call. GitHub,
-  per kept PR (`myprs/states.json`, "pr"), from `dashboard-cards.json`: in the repo's open PRs of mine the facts are
-  "open", plus "conflicts" (mergeable CONFLICTING) and "failing" (ci red); not there: "merged" when `merged/read.json`
-  has it, else "gone". Jira, per kept step (`tickets/states.json`, "step"): the `category` of its row in
-  `tickets/read.json` (new, indeterminate, done), its `status` as the words. A state's `truth` lists the facts it
-  allows; a fact it does not list is the signal, a state not in `truth` is not checked, a table with none gives none.
-  A side whose file is over 10 min old is skipped (unknown, no signal). The app's two checks write at different
-  times, so a truth signal is told only on the look after the one that first saw it (10 min later, still true).
-  "Flow: shop#108: the app says In review, GitHub says merged". The watch also queues it as an S · bug item
-  (`flow-truth-<table>-<key>`, title "<key>: the app says X, GitHub says Y."), unless that title is queued already; a
-  refused add is one queue.log line, "watchdog: flow: not queued (<why>)".
+Three signals of the old state-machine.log reads are gone (the maintainer's yes is needed to bring them back): "missed"
+(prw tables have no expected next step), "truth" (GitHub or Jira against a kept state; prw has no such column) and
+"would refuse" (prw has only moves that were refused).
 
-The first three look back 24 h; a missed one also closes when its key moves on; a truth one closes when the facts
-agree again. The Mac's sleep never counts as time in a
-state (`reader/sleep.ts`, as the stuck rule). A look whose states command failed keeps the last look's late and missed
-signals as they were (not told again); a table field of the wrong kind is left out, never a stop of the watchdog (a look
-that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)"; a parked look that throws: "watchdog: parked look failed (<why>)").
+A signal closes when its key moves on. `state/flow.json` is `{at, failed, signals}`. A read that fails (prw missing, an
+exit code, no JSON, another version, no list) is one queue.log line, "watchdog: flow: <reason>", said again only when
+the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`reader/sleep.ts`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)"; a parked look that throws: "watchdog: parked look failed (<why>)").
 
 **The parked look** (each look; `runner/ts/parkwaits.ts`, `devboard/hooks/reader/parkwait.ts`): a parked item whose `Waits:`
 lines are all met goes back to its lane, its Waits cleared (`queuedir.mjs` `unparkAll`, by "the watchdog"). Kinds:
@@ -144,12 +121,10 @@ lines are all met goes back to its lane, its Waits cleared (`queuedir.mjs` `unpa
 (<condition>)", in queue.log and to pr-watch-dev. A wait it cannot read keeps the item parked (its Parked row says "can't
 check '<text>'"); a move that fails is one Errors row, tried again at the next look. An item with no Waits is left alone.
 
-`state/flow.json`: `{at, day, signals: [{id, key, kind, table, state, since, first, said, line}]}`. A signal closes when
-its key moves on, and is dropped. One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps
-it) per look with something new, one line a new signal, once: said stays set. A session that is not there, or a send
-that fails, leaves them unsaid for the next look and writes "watchdog: flow: pr-watch-dev not reached (<why>)" to
-queue.log. A message held for an approval counts as said. Without tables the first line of the day says "Flow: time
-limits from PR Watch's next release". The dev session triages (README.md, the flow watch).
+One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps it) per look with something new, one
+line a new signal, once: said stays set. A session that is not there, or a send that fails, leaves them unsaid for the
+next look and writes "watchdog: flow: pr-watch-dev not reached (<why>)" to queue.log. A message held for an approval
+counts as said. The dev session triages (README.md, the flow watch).
 
 ## The three systems' daily run
 

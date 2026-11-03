@@ -7,7 +7,7 @@
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
-// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), puts a parked
+// It also reads PR Watch's moves through prw every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), puts a parked
 // item back in its lane when all its Waits are met (parkwaits.ts), and starts the three systems' daily run once a day
 // (systemsday.ts).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
@@ -24,7 +24,7 @@ import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../d
 import { HAND, laneLines, LANES, leftToYou, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
 import { parkLook, type ParkWorld } from './parkwaits.ts'
-import type { MacWait } from './macwait.ts'
+import { waitsIn, type MacRead } from './macwait.ts'
 import { cutDue, type ReleaseWorld } from './release.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
@@ -49,7 +49,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pi
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
-  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac: the runners hold
+  macWaits(): MacRead                              // the ticket sessions that wait for the Mac: the runners hold
   steps(answer: string): string                     // a runner session's steps, as live writes them (<answer>.live)
   mtime(path: string): number | null                // when a file was last written to (ms); null: not there
   asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
@@ -257,7 +257,7 @@ function seeNow(w: WatchWorld) {
   const heldAt = Number(w.read(HELD_FILE).trim()) || 0
   return { log, own: laneLines(log), table, held, now, pid, heldAt: heldAt ? new Date(heldAt * 1000) : null, firstSeen: seePids(w, table),
     lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w),
-    yields: (w.macWaits() ?? []).length > 0 }   // a hold is no hang (macwait.ts)
+    yields: waitsIn(w.macWaits()).length > 0 }   // a hold is no hang (macwait.ts)
 }
 
 // A runner paused by you: the header's Pause or its own; the tests job by its own

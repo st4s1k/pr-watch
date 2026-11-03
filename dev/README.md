@@ -181,7 +181,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of
   trouble, at most 3 in 12 h a lane. The flow watch (2026-10-21, the maintainer: "a monitoring of some sort, to catch
-  bugs in flow in time") reads PR Watch's move log and tells the dev session one line per new signal.
+  bugs in flow in time") reads PR Watch's moves and tables through prw and tells the dev session one line per new signal.
 - A built item that comes a third time unchanged stops the runner ("no progress on ... twice"; 2026-10-08: the
   one-look item stopped the runner after two parts, so each part built resets the count).
 

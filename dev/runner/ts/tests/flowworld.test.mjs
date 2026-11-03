@@ -1,13 +1,11 @@
 // The flow watch's real world (runner/ts/flowworld.mjs) on a temp folder: the sessions' records in a made-up
-// ~/.claude/sessions, a made-up claude first on PATH (what it was given, what it printed), a made-up states command.
+// ~/.claude/sessions, a made-up claude first on PATH (what it was given, what it printed), a made-up prw.
 // Never the live sessions or the app. Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/flowworld.test.mjs
 import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { gzipSync } from 'node:zlib'
-import { ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { flowWorld, tellSession } from '../flowworld.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -68,22 +66,16 @@ test('HELD counts as sent; FAILED and an empty run are failed, with why', (it) =
   assert.deepEqual(tellSession('dev-chat', 'x', folder, dir), { status: 'failed', why: 'error: not logged in' })
 })
 
-test('the states command: its output; none, or one that fails to run, is null', (it) => {
+test('the prw reads: the words they pass, their JSON; a failing prw is a reason', (it) => {
   const { home } = setup(it, '')
-  script(join(home, 'ctl'), 'echo "$@"')
-  assert.equal(flowWorld({ s: home }, join(home, 'ctl')).states(), 'states --json\n')
-  assert.equal(flowWorld({ s: home }, join(home, 'missing')).states(), null)
-})
-
-test('appLog reads the archived day, then today\'s', (it) => {
-  const { home } = setup(it, '')
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  mkdirSync(join(home, 'archive'))
-  writeFileSync(join(home, 'archive', `state-machine-${ymd(yesterday)}.log.gz`), gzipSync('2026-10-28T23:59:00Z old line\n'))
-  writeFileSync(join(home, 'state-machine.log'), '2026-10-29T00:01:00Z new line\n')
-  const log = flowWorld({ s: home }, join(home, 'ctl')).appLog(join(home, 'state-machine.log'))
-  assert.equal(log, '2026-10-28T23:59:00Z old line\n2026-10-29T00:01:00Z new line')
+  script(join(home, 'prw'), `echo "$@" >> "${home}/prw.args"\necho '{"version":1,"tables":[]}'`)
+  const world = flowWorld({ s: home }, join(home, 'prw'))
+  assert.deepEqual(world.tables(), { json: { version: 1, tables: [] } })
+  assert.deepEqual(world.moves('2026-11-02'), { json: { version: 1, tables: [] } })
+  assert.equal(readFileSync(join(home, 'prw.args'), 'utf8'), 'tables --json\nstate moves --since 2026-11-02 --json\n')
+  script(join(home, 'bad'), 'echo oops >&2; exit 2')
+  assert.deepEqual(flowWorld({ s: home }, join(home, 'bad')).tables(), { failed: 'prw tables --json failed (exit 2): oops' })
+  assert.deepEqual(flowWorld({ s: home }, join(home, 'missing')).tables(), { failed: 'prw is not found' })
 })
 
 test('the dev chat is found by the clone folder, whatever its name', (it) => {

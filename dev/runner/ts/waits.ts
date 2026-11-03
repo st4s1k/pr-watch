@@ -6,7 +6,7 @@
 // WaitsWorld, the real one in waitsworld.mjs.
 
 import { loginWhy, type LoginWorld } from './login.ts'
-import { holds, POLL, type Hold, type MacWait } from './macwait.ts'
+import { holds, POLL, type Hold, type MacRead } from './macwait.ts'
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
 export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
@@ -25,7 +25,7 @@ export type WaitsWorld = {
   waiting?(why: string): void                       // this lane waits by a rule, with its words ('' ends it): control.ts's setWait
   red(): string | null                              // the health check: null when green, else its "red: <why>"
   login?: LoginWorld                                // state/login-failed and its probe (a made-up world may have none)
-  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
+  macWaits(): MacRead                               // the ticket sessions that wait for the Mac, or why the read failed
   say(line: string): void                           // a queue.log line
   sleep(seconds: number): void
 }

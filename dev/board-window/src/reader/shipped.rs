@@ -126,13 +126,13 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
     let (size, kind, md) = item_file(kept, c, &item);
-    let sized = (size.map_or("", Size::word), kind.map_or("", Kind::word));
+    let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     Ok(Flight {
         item: parts::in_flight(&dots_off(&item), &md, Some(&title)),
         commit: commit.clone(),
         pushed: own.pushed.clone(),
         size,
-        kind,
+        kind: kind.clone(),
         units: units(c, None, &commit, &item),
         usual: buildcosts::expected(c.with.built, sized.0, sized.1),
         stages: all,

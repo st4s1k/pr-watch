@@ -213,7 +213,7 @@ fn the_building_item_has_spent_and_ran() {
     fs::create_dir_all(t.path().join("queue/done/bugs")).unwrap();
     fs::rename(t.path().join("queue/bugs/b.json"), t.path().join("queue/done/bugs/b.json")).unwrap();
     let rows = lane(&t, "bugs", &runners, &no_prices());
-    assert_eq!((rows.rows[0].id.as_str(), rows.rows[0].size, rows.rows[0].kind), ("b", Some(Size::S), Some(Kind::Bug)));
+    assert_eq!((rows.rows[0].id.as_str(), rows.rows[0].size, rows.rows[0].kind.clone()), ("b", Some(Size::S), Some(Kind::Bug)));
     assert!(rows.bad.is_empty(), "{:?}", rows.bad);
     let rows = lane(&t, "bugs", &[("bugs", Ok(builds("Nowhere to be found", 1, 0.1)))], &no_prices());
     assert_eq!((rows.rows[0].title.as_str(), rows.rows[0].size, rows.rows[0].building), ("Nowhere to be found", None, true));

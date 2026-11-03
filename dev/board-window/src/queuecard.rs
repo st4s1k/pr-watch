@@ -61,7 +61,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
         .iter()
         .enumerate()
         .map(|(i, x)| Row {
-            cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind)],
+            cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
             title: x.title.clone(),
             note: after_note(x, &next),
             building: x.building,

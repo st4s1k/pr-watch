@@ -8,7 +8,7 @@ import { BOLD, plain } from './text.ts'
 export type Item = { title: string; size: string; kind: string }
 
 const TITLE = new RegExp(String.raw`^(?:\d+\.|-) ` + BOLD)  // its bold title (queuefile.title)
-export const TAG = /\*\((S|M|L|XL) · (\w+)\)\*/              // its first tag, wherever it sits (queuefile.TAG)
+export const TAG = /\*\((S|M|L|XL) · ([a-z-]+)\)\*/              // its first tag, wherever it sits (queuefile.TAG)
 
 // Lines read as one line
 const oneLine = (lines: string[]) => lines.map((l) => l.trim()).filter(Boolean).join(' ')

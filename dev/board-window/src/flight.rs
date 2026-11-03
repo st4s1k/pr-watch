@@ -121,7 +121,7 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
     grid(ui, &format!("{key} item facts"), 2, |ui| {
         row(ui, "Size", |ui| {
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
-            ui.label(RichText::new(f.kind.map_or("", |k| k.word())).color(TEXT2));
+            ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(TEXT2));
         });
         row(ui, "Commit", |ui| {
             ui.add(Icon::Commit.image(16.0, TEXT3));

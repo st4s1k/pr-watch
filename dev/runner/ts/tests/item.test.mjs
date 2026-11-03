@@ -24,6 +24,15 @@ test('parity is a kind of its own', () => {
   assert.ok(!isRefused(fromText('a', 'rust', '**T** *(S · parity)*\n', TITLES)))
 })
 
+test('any one-word kind is accepted and shown as written; an empty or two-word kind is refused', () => {
+  const got = checkItem({ ...simple, kind: 'ui-fix' }, 'tools/a-b.json')
+  assert.ok(!isRefused(got) && got.kind === 'ui-fix')
+  assert.ok(toJson(got).includes('"kind": "ui-fix"'))
+  assert.ok(textOf(got, '').includes('*(S · ui-fix)*'))
+  assert.ok(!isRefused(fromText('a', 'tools', '**T** *(S · weird)*\n', TITLES)))
+  for (const kind of ['', 'two words', 'two-Words', 'Weird', 'a_b', 'a-', 3]) assert.ok(isRefused(checkItem({ ...simple, kind }, 'tools/a-b.json')), String(kind))
+})
+
 test('where a path is: its state, its lane and its id', () => {
   assert.deepEqual(whereOf('tools/a.json'), { state: 'queued', lane: 'tools', id: 'a' })
   assert.deepEqual(whereOf('parked/app/b.c.json'), { state: 'parked', lane: 'app', id: 'b.c' })
@@ -54,7 +63,7 @@ test('a simple item\'s JSON holds only its needed fields and the queued time, in
 
 test('a fault is one plain line naming the key or the value', () => {
   const faults = [
-    [{ kind: 'kind' }, 'tools/a-b.json: kind "kind" is not one of bug, parity, behaviour, feature, docs, polish'],
+    [{ kind: 'two words' }, 'tools/a-b.json: kind "two words" is not one word of lowercase letters and hyphens'],
     [{ size: 'XXL' }, 'size "XXL"'], [{ pinned: false }, 'pinned false'], [{ foo: 1 }, 'tools/a-b.json: unknown key "foo"'],
     [{ id: 'a' }, 'tools/a-b.json: id "a" is not its file name "a-b"'],
     [{ lane: 'app' }, 'tools/a-b.json: lane "app" but its folder is tools'],
@@ -107,11 +116,11 @@ test('readAll: every state\'s folder and every .md, its faults and its orphans',
   writeItem(root, 'later', { ...simple, ...lists, id: 'l', content: ['items/l.md'] })
   writeItem(root, 'done', { ...simple, ...lists, id: 'd', lane: 'tests', content: ['items/d.md'] })
   for (const id of ['a', 'p', 'l', 'd', 'extra']) put(root, `items/${id}.md`, 'x\n')
-  put(root, 'tools/broken.json', text({ ...simple, id: 'broken', kind: 'nope' }))
+  put(root, 'tools/broken.json', text({ ...simple, id: 'broken', kind: 'no pe' }))
   const got = readAll(root)
   assert.deepEqual(got.items.map((f) => f.rel).sort(), ['done/tests/d.json', 'later/tools/l.json', 'parked/app/p.json', 'tools/a.json'])
   assert.equal(got.refused.length, 1)
-  assert.ok(got.refused[0].includes('tools/broken.json') && got.refused[0].includes('"nope"'))
+  assert.ok(got.refused[0].includes('tools/broken.json') && got.refused[0].includes('"no pe"'))
   assert.ok(got.orphans.some((l) => l.includes('items/extra.md')))
   assert.deepEqual(readdirSync(join(root, 'items')).length, 5)
 })
@@ -218,9 +227,9 @@ test('a list that is null is refused; a state that is no state is not written', 
   assert.throws(() => writeItem(tempDir(t, 'item-state'), 'cut', { ...simple, ...lists }))
 })
 
-test('conversion: a bad tag is refused naming the value; no title is refused', () => {
+test('conversion: an unknown one-word kind is kept; no title is refused', () => {
   const kind = fromText('a', 'tools', '**T** *(S · kind)* x\n', TITLES)
-  assert.ok(isRefused(kind) && kind.refused.includes('kind "kind"'), JSON.stringify(kind))
+  assert.ok(!isRefused(kind) && kind.item.kind === 'kind', JSON.stringify(kind))
   const size = fromText('a', 'tools', '**T** *(XL · bug)* x\n', TITLES)
   assert.ok(!isRefused(size) && size.item.size === 'XL', JSON.stringify(size))
   assert.ok(isRefused(fromText('a', 'tools', 'No bold *(S · bug)*\n', TITLES)))
@@ -316,7 +325,7 @@ test('moveItem with a change that breaks a field is refused and writes nothing',
   const taken = moveItem(root, from, 'done')
   assert.ok(isRefused(taken) && taken.refused.includes('already there'), JSON.stringify(taken))
   assert.ok(existsSync(join(root, from)))
-  assert.ok(isRefused(writePair(root, 'queued', { ...pairOf, kind: 'nope' }, 'x\n')))
+  assert.ok(isRefused(writePair(root, 'queued', { ...pairOf, kind: 'no pe' }, 'x\n')))
 })
 
 test('deletePair takes both files; its undo puts both back', (t) => {
@@ -383,12 +392,12 @@ test('convertAll: queued, parked (a cut too) and done .item files become pairs, 
   assert.deepEqual([all.refused, all.orphans, all.items.length], [[], [], 8])
 })
 
-test('convertAll: one bad file (unknown kind) writes no pair and leaves every .item', (t) => {
-  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': '**Big.** *(S · weird)* Words.\n' })
+test('convertAll: one bad file (no bold title) writes no pair and leaves every .item', (t) => {
+  const root = oldRoot(t, 'item-convert-bad', { ...OLD, 'tools/zz-big.item': 'no bold title here\n' })
   const got = convertAll(root)
   assert.equal(got.count, undefined)
   assert.equal(got.faults.length, 1)
-  assert.ok(got.faults[0].includes('kind "weird"'), got.faults[0])
+  assert.ok(got.faults[0].includes('no bold title'), got.faults[0])
   const files = readdirSync(root, { recursive: true }).filter((n) => statSync(join(root, n)).isFile())
   assert.deepEqual(files.filter((n) => !n.endsWith('.item')), [])
   assert.equal(files.length, 9)

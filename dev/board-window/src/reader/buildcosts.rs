@@ -275,7 +275,7 @@ pub fn minutes_of(builds: &[Built], size: &str, kind: &str) -> Option<f64> {
 /// so far and how long it ran
 pub fn price(rows: &mut [QueueRow], built: &[Built], usual: Option<f64>, unit: Option<f64>, building: Option<&Building>) {
     for row in rows.iter_mut() {
-        let (size, kind) = (row.size.map_or("", Size::word), row.kind.map_or("", Kind::word));
+        let (size, kind) = (row.size.map_or("", Size::word), row.kind.as_ref().map_or("", Kind::word));
         row.cost = expected(built, size, kind);
         row.window_pct = row.cost.zip(unit).map(|(cost, unit)| window_pct(cost, unit));
         row.minutes = minutes_of(built, size, kind).or(usual).filter(|m| *m != 0.0);

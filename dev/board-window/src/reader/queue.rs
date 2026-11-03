@@ -127,7 +127,7 @@ fn row(item: &Item, md: &str, tools: &Path, n: usize) -> QueueRow {
         id: item.id.clone(),
         title: dots_off(&item.title),
         size: Some(item.size),
-        kind: Some(item.kind),
+        kind: Some(item.kind.clone()),
         md: md.to_string(),
         spec: spec.map_or(String::new(), |p| p.display().to_string()),
         ..QueueRow::default()

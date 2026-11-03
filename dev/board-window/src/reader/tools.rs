@@ -191,13 +191,13 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
         all[3].detail = "waits for the runner".into();
     }
     let began = r.since.map_or(String::new(), hm);
-    let (size, kind) = (r.size.map_or("", Size::word), r.kind.map_or("", Kind::word));
+    let (size, kind) = (r.size.map_or("", Size::word), r.kind.as_ref().map_or("", Kind::word));
     Ok(InFlight::Item(Flight {
         item: r.item.clone(),
         commit: String::new(),
         pushed: None,
         size: r.size,
-        kind: r.kind,
+        kind: r.kind.clone(),
         units: units(r, sessions, built),
         usual: buildcosts::expected(built, size, kind).filter(|_| r.by == By::Runner),
         stages: all,

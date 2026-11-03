@@ -8,7 +8,7 @@ import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { checkItem, fromText, isRefused, LANES, noDots, orphans, textOf, titleOf, toJson } from '../../devboard/hooks/reader/item.ts'
 
 const STATE_OF = { '': 'queued', 'parked/': 'parked', 'later/': 'later', 'done/': 'done' }   // the folder before the lane: queued has none
-const FOLDERS = Object.keys(STATE_OF)
+export const FOLDERS = Object.keys(STATE_OF)
 
 // The item at <rel> (its path under <root>, the queue folder) or { refused } with one line
 export function readItem(root, rel) {

@@ -172,7 +172,8 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                     room_bar(p, d, now, week);
                 }
             }
-            let at = p.pointer_coordinate();
+            // only inside the chart, as the week chart: the plot's own pointer reads the whole window
+            let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
             if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {
                 p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
             }

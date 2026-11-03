@@ -355,3 +355,19 @@ fn a_course_that_is_not_read_is_not_0_in_the_sessions_line() {
     let h = drawn_from(Board::new(r), WIDE);
     assert!(!words_in_usage(&h).iter().any(|x| x.words.contains("the gate never stops these")), "the line claims PR Watch used 0 %");
 }
+
+#[test]
+fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
+    // the maintainer, 2026-11-04: "day view still follows my cursor outside the chart unlike week view on usage"
+    let mut h = board(WIDE);
+    pick(&mut h, "chart", "Day");
+    settle(&mut h);
+    let chart = card(&h, "DAY CHART").frame;
+    let x = chart.lerp_inside(egui::vec2(0.5, 0.5)).x;
+    h.hover_at(egui::pos2(x, chart.top() - 20.0));
+    settle(&mut h);
+    assert!(!shows(&h, "18:00 to 19:00"), "a pointer above the day chart shows an hour");
+    h.hover_at(egui::pos2(x, chart.center().y));
+    settle(&mut h);
+    assert!(shows(&h, "18:00 to 19:00"), "a pointer inside the day chart shows no hour");
+}

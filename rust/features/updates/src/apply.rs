@@ -236,9 +236,17 @@ fn fast_forward(state_dir: &Path, here: &Here, info: &Value, how: &str) -> Value
 
 /// The installed skills merged with the release's, one step line; a clash goes to Errors, once per file and release.
 fn merge_skills(state_dir: &Path, release_dir: &Path, release: &str) -> String {
+    let removed = match prw_install::skills::retire_installed(state_dir) {
+        Ok(count) => count,
+        Err(why) => return format!("skills: not merged ({why})"),
+    };
     match prw_install::merge::update(state_dir, release_dir) {
         Err(why) => format!("skills: not merged ({why})"),
         Ok(done) => {
+            let installed = match prw_install::skills::install_new(state_dir, release_dir) {
+                Ok(count) => count,
+                Err(why) => return format!("skills: not installed ({why})"),
+            };
             for clash in &done.clashes {
                 let mut report = Report::new(
                     "skills",
@@ -252,8 +260,10 @@ fn merge_skills(state_dir: &Path, release_dir: &Path, release: &str) -> String {
                 prw_errors::report(state_dir, &report);
             }
             format!(
-                "skills: {} merged, {} kept as yours",
+                "skills: {} merged, {} installed, {} removed, {} kept as yours",
                 done.merged,
+                installed,
+                removed,
                 done.clashes.len()
             )
         }

@@ -322,6 +322,33 @@ pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
     Ok(lines)
 }
 
+/// An update takes out the retired skills as `install` does: how many went.
+pub fn retire_installed(state_dir: &Path) -> Result<usize, String> {
+    Ok(retire(state_dir, false)?.len())
+}
+
+/// An update installs each review skill of the release that has no copy and no link yet: how many. An optional skill,
+/// a folder of your own and a link elsewhere stay as they are.
+pub fn install_new(state_dir: &Path, release: &Path) -> Result<usize, String> {
+    let ask = Ask {
+        force: false,
+        dry: false,
+        review: true,
+        extras: &[],
+    };
+    let mut installed = 0;
+    for name in names(release) {
+        let new = !OPTIONAL.contains(&name.as_str())
+            && matches!(state(state_dir, &name)?, Link::Missing)
+            && !copy_dir(state_dir, &name).is_dir();
+        if new {
+            install_one(state_dir, release, &name, &ask, false)?;
+            installed += 1;
+        }
+    }
+    Ok(installed)
+}
+
 /// Which of the skill links to take out.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Which {

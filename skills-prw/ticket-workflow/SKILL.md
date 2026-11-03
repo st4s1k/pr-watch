@@ -595,6 +595,9 @@ touch: that is a ticket of its own. Why: the maintainer adopted the boy-scout ru
 **When the ticket and the architecture disagree, the ticket wins.** Flag the conflict in
 `INCONSISTENCIES.md` and keep going. Do not stall.
 
+Never `git add -N` a new file. Why: an intent-to-add file counts as uncommitted for `git status --porcelain
+--untracked-files=no`, so Auto-rebase skips the branch and the fixed-locally stash fails.
+
 **When something is blocked on another ticket, hardcode a safe placeholder** so the flow still works,
 with a TODO naming the ticket and showing exactly what to put there instead.
 
@@ -617,6 +620,11 @@ Two traps in scripted undo checks:
   or from the reports. Why: a test whose code path logs an expected exception puts its own name in the log through
   the stack trace, so a log grep lists it as failed under every break while it passes. Nested test classes may be
   missing from the outer class's report; the summary block lists them.
+- **The IDE can save a planted break back into the file.** An editor that had the file open while a break was in it
+  keeps that version in its buffer, and the user's next format pass writes it to disk. Before break checks, tell the
+  user which files they will touch and to leave them alone. After the user's IDE pass, diff the folder against the
+  staged copy (`git diff`, ignoring import order) before staging again, and look at every line that is not an import.
+  Why: a format pass once saved `while (false)` from a loop check over the fixed code, and only that diff caught it.
 
 ### Changes to state, retries or conditions — three checks before calling it done
 
@@ -661,6 +669,7 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
 - **Never commit or push new work.** The user optimises imports, reviews, and pushes. Soft-reset the branch and say what is
   staged. Only push when told to. Standing exceptions: rebasing a dependent branch whose commit is unchanged when PR
   Watch does not (§7), and PR Watch's flow below.
+- **Run `prw writing check <file>` on every Jira comment before posting it.**
 - **On a PR PR Watch covers, follow its flow without asking the user.** Build and stage each fix, answer the finding or
   comment with `prw reply` / `prw comment`, then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
@@ -725,6 +734,11 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   merges and it targets `main` (after the rebase onto `main`). Until then its Tests line says so and gives the local
   check: "Tests: no CI run while stacked on #<n>; it runs once this PR targets `main`. Locally on
   `<sha>`: `<TestClass>` 7/7, lint 0."
+  **Nothing merges into a branch other than `main`, and an approval on a stacked PR does not count.** The stack is
+  merged one PR at a time: the bottom PR merges into `main`, then the next one is rebased onto `main`, retargeted,
+  and gets its CI run and its review there. Do not hold a push because it may drop an approval on a stacked PR; PR
+  Watch asks the reviewer again (PR Watch DECISIONS, "Ask for reviewers"). Why: the user, "approves don't matter on non-into-main branches, cause it's gonna be merged one by one and rebased each
+  time".
 - **A PR that removes or renames a method breaks PRs merged just before it, without a conflict.** GitHub's
   "mergeable" only checks text: a PR merged first may add new callers of the removed method, and `main` stops
   compiling. Before it merges, rebase it on the latest `main` and compile everything, tests included, and say in

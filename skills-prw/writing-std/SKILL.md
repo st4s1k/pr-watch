@@ -144,8 +144,11 @@ question round has it.
 
 - Put the most important question first.
 - Say what you need back, such as a yes, a choice between two, a number, a name or a date.
-- Give each question your recommended answer, worded so that one "yes" settles it: "I will keep the limit at 5
-  retries. Yes?"
+- To people outside the team who decide, such as the architect or Compliance, state the facts and the options. Do not
+  recommend an answer in the message. The question file keeps `pick` and `pickWhy` for your own user to see, and they
+  are not sent. Why: the maintainer, "do not recommend".
+- To your own user, give each question your recommended answer, worded so that one "yes" settles it: "I will keep the
+  limit at 5 retries. Yes?"
 - Ask only what is unblocked now. A question that depends on another open answer waits for the next message.
 
 ## AI tells (unslop)
@@ -315,11 +318,12 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   order of 10.00 for…". Why: colon-packed one-liners were rejected as hard to read: "use words,
   grammar, make it easy to read, tie together parts of the sentence".
 
-- **Only ask what the reader must decide.** Anything their own docs already settle, or that we will do anyway,
-  is an FYI ("we'll do X; nothing needed unless you disagree"), not a question. Open with the count ("one
-  question and two fyis") and put each ask first in its item. **Why:** 2026-09-29, three questions to the
-  architect got no reply. Two were already answered by the architect's own docs, and every ask sat at the end
-  of a long paragraph. The maintainer: "maybe the points are too obfuscated?"
+- **Only ask what the reader must decide.** A message to the architect carries only questions. What is undefined
+  becomes a question. What is settled stays out of it and goes in the status comment or the PR. Open with the count,
+  "3 questions", and put each ask first in its item. **Why:** 2026-09-29, three questions to the architect got no
+  reply. Two were already answered by the architect's own docs, and every ask sat at the end of a long paragraph. The
+  maintainer: "maybe the points are too obfuscated?" On 2026-11-04: "don't overload sam's head with fyi's if
+  something is undefined, make it a question".
   Same for a closing "ok?" on a limit nobody can change. On 2026-09-30, "a crash can still leave a gap, ok?" was
   left open in a ticket as a question, and the maintainer said "I thought we resolved all". State the limit as a fact.
 

@@ -2,6 +2,7 @@
 //! every occurrence a row of `error_history` (the Logs sheet's Errors tab). Nothing here raises: a failure to report
 //! must not stop what failed.
 use std::path::Path;
+use std::sync::OnceLock;
 
 use prw_core::store::{self, Connection};
 use prw_core::{clock, notify, paths, power, settings};
@@ -13,7 +14,7 @@ use crate::text;
 const DETAIL_MAX: usize = 4000;
 const COLUMNS: &str =
     "id, key, source, severity, message, detail, fix_hint, link, repo, pr, reporter, count, \
-    first_seen, last_seen, recovered_at, acknowledged_at, back, notice, notice_at, failing_since";
+    first_seen, last_seen, recovered_at, acknowledged_at, back, notice, notice_at, failing_since, version";
 
 /// One error as it is kept.
 #[derive(Clone, Debug)]
@@ -39,6 +40,8 @@ pub struct Record {
     pub notice: Option<String>,
     pub notice_at: Option<i64>,
     pub failing_since: Option<i64>,
+    /// The release that last had it (None: kept before records carried it).
+    pub version: Option<String>,
 }
 
 impl Record {
@@ -64,6 +67,7 @@ impl Record {
             notice: row.get(17)?,
             notice_at: row.get(18)?,
             failing_since: row.get(19)?,
+            version: row.get(20)?,
         })
     }
 
@@ -123,6 +127,13 @@ impl Report {
     }
 }
 
+static RELEASE: OnceLock<fn() -> String> = OnceLock::new();
+
+/// Says where the running release comes from (the updates part cannot be a dependency here); the program sets it once.
+pub fn release_from(release: fn() -> String) {
+    let _ = RELEASE.set(release);
+}
+
 /// Who runs this: the session whose environment names it, else you.
 pub fn caller() -> String {
     match std::env::var("PR_WATCH_BACKGROUND") {
@@ -154,7 +165,15 @@ pub fn report(state_dir: &Path, given: &Report) -> Option<(Record, bool)> {
     let mut conn = store::open(&paths::db(state_dir)).ok()?;
     let silent = given.quiet || power::is_off(state_dir);
     let every = rules::still_failing_minutes(state_dir);
-    let (record, new, said) = keep(&mut conn, given, clock::now(), every, silent)?;
+    let release = RELEASE.get().map(|release| release());
+    let (record, new, said) = keep(
+        &mut conn,
+        given,
+        clock::now(),
+        every,
+        silent,
+        release.as_deref(),
+    )?;
     if said {
         announce(state_dir, &record);
     }
@@ -168,6 +187,7 @@ fn keep(
     now: i64,
     every: i64,
     silent: bool,
+    version: Option<&str>,
 ) -> Option<(Record, bool, bool)> {
     let severity = if SEVERITIES.contains(&given.severity.as_str()) {
         given.severity.as_str()
@@ -218,6 +238,7 @@ fn keep(
         notice: None,
         notice_at: None,
         failing_since: Some(now),
+        version: None,
     });
     // A stretch is new when it never was, when it was fixed since the last time, or when it was quiet for an hour.
     let new = found.as_ref().is_none_or(|old| {
@@ -243,6 +264,7 @@ fn keep(
     record.reporter = given.reporter.clone();
     record.count += 1;
     record.last_seen = now;
+    record.version = version.map(String::from).or(record.version);
     record.recovered_at = None;
     let notice = rules::next_notice(&record.facts(), now, every).filter(|_| !silent);
     if let Some(notice) = notice {
@@ -257,13 +279,13 @@ fn keep(
 fn save(tx: &rusqlite::Transaction, record: &Record) -> rusqlite::Result<()> {
     tx.execute(
         &format!(
-            "INSERT OR REPLACE INTO errors ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)"
+            "INSERT OR REPLACE INTO errors ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)"
         ),
         params![
             record.id, record.key, record.source, record.severity, record.message, record.detail, record.fix_hint,
             record.link, record.repo, record.pr, record.reporter, record.count, record.first_seen, record.last_seen,
             record.recovered_at, record.acknowledged_at, record.back, record.notice, record.notice_at,
-            record.failing_since,
+            record.failing_since, record.version,
         ],
     )
     .map(|_| ())

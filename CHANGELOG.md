@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Each error record carries the release it happened on
+
+- **Added** Nothing changes for you in PR Watch. Each error record now keeps `version`, the release it last happened
+  on, and a repeat updates it. `prw errors --json` shows it on each record.
+- **Changed** The shape of `prw errors --json` is now `version` 2. The database schema is 11.
+
 ### Parity check, part 2: 111 unsure lines settled by running prw
 
 - **Added** Nothing changes for you, only tests and a spec. 101 tests in `rust/prw/tests/testsuite` run `prw` as a program

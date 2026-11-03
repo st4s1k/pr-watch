@@ -185,7 +185,7 @@ fn errors_are_kept_announced_once_and_come_back() {
     );
     assert_eq!(acked["errors"][0]["acknowledged"], true);
     let open = s.prw(&["errors", "--json"]).json();
-    assert_eq!(open["version"], 1);
+    assert_eq!(open["version"], 2);
     assert_eq!(open["errors"].as_array().unwrap().len(), 0);
     assert_eq!(
         s.prw(&["errors", "--all", "--json"]).json()["errors"]

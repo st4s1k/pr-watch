@@ -133,8 +133,13 @@ pub fn finish(reply: Reply) -> ExitCode {
 
 /// A `--json` answer: `fields` with the version first.
 pub fn json(fields: Value) -> String {
+    json_versioned(VERSION, fields)
+}
+
+/// A `--json` answer whose shape has its own version (a change to the shape is a new version).
+pub fn json_versioned(version: u32, fields: Value) -> String {
     let mut body = Map::new();
-    body.insert("version".into(), VERSION.into());
+    body.insert("version".into(), version.into());
     if let Value::Object(fields) = fields {
         body.extend(fields);
     }

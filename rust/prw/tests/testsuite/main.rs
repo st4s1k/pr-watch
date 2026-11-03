@@ -25,6 +25,7 @@ mod clone_protocol;
 mod controls;
 mod controls_own;
 mod errors_health;
+mod errors_release;
 mod first_run;
 mod ground_and_door;
 mod guard;

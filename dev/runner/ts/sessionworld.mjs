@@ -10,6 +10,7 @@ import { backAt, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
+import { endLeftovers } from './leftoversworld.mjs'
 import { guardSettings } from './screen.ts'
 import { mcpWithout, session, settingsOf } from './session.ts'
 import { settingsAt } from './tools/settings.mjs'
@@ -34,6 +35,7 @@ async function runClaude(f, dir, answer, label, args, bin = 'claude') {
   if (claude.pid) writeFileSync(answer + '.pid', claude.pid + '\n')
   await Promise.all([exited(claude), exited(live)])
   rmSync(answer + '.pid', { force: true })
+  endLeftovers(dir, `${f.lane || 'queue'} ${label} session`, sayer(f), f.t)   // what it started and left running
 }
 
 // The full sha of commit <sha> in <dirs>: itself when it is one; a folder's HEAD when only that starts with <sha>'s

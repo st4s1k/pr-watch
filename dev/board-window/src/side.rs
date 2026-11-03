@@ -102,7 +102,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             }
             if s.cleanup.is_empty() {
                 if action(ui, b, Icon::CleanUp, "Clean up", "", Kind::Plain, vec![]) {
-                    b.failed.push("Clean up: no idle session to clean up.".into());
+                    b.fail("Clean up: no idle session to clean up.", jiff::Timestamp::now().as_millisecond());
                 }
             } else {
                 // it names them first: the card is folded at first, and you have not seen the list (the old board asked)

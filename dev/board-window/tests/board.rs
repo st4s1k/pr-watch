@@ -871,5 +871,5 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     click(&mut h, "Pause here", 0);
     wait_for(&mut h, &rec, 1);
     assert!(!common::holds_of(&h.state().read).here.contains_key("queue"), "the row is back");
-    assert!(h.state().failed.iter().any(|f| f.starts_with("Pause here") && f.ends_with("failed: it broke")), "{:?}", h.state().failed);
+    assert!(h.state().failed.iter().any(|f| f.words.starts_with("Pause here") && f.words.ends_with("failed: it broke")), "{:?}", h.state().failed);
 }

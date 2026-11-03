@@ -77,9 +77,19 @@ fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
     let mut h = running(read(), &rec, WIDE);
     fold(&mut h, "Tools"); // folded at first
     click_in(&mut h, "TOOLS IN FLIGHT", "Session");
-    click_in(&mut h, "TOOLS IN FLIGHT", "Pause");
+    click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
     wait_for(&mut h, &rec, 2);
     assert_eq!(rec.calls(), ["session-window 84603 build", "pause tools"]);
+}
+
+#[test]
+fn the_tests_lane_pauses_runner_and_job_apart() {
+    let rec = Recorder::new();
+    let mut h = running(read(), &rec, WIDE);
+    click_in(&mut h, "TESTS IN FLIGHT", "Pause runner");
+    click_in(&mut h, "TESTS TEST RUNS", "Pause job");
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["pause testfix", "pause tests"]);
 }
 
 #[test]
@@ -362,16 +372,16 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     assert!(rec.calls().is_empty(), "the window reads the log itself: {:?}", rec.calls());
     h.get_by_label("one"); // the log's lines open in place under the card
     h.get_by_label("two");
-    click_in(&mut h, "TESTS", "Pause");
+    click_in(&mut h, "TESTS", "Pause job");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["pause tests"]);
     let mut r = read();
     set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
-    click_in(&mut h, "TESTS", "Resume");
+    click_in(&mut h, "TESTS", "Resume job");
     common::tests_job(&mut r, |j| j.state = board_window::reader::testsjob::JobState::Off);
     let mut h = running(r, &rec, WIDE);
-    click_in(&mut h, "TESTS", "Start");
+    click_in(&mut h, "TESTS", "Start job");
     wait_for(&mut h, &rec, 3);
     assert_eq!(&rec.calls()[1..], ["resume tests", "start-tests"]);
 }

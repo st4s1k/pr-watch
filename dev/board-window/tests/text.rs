@@ -231,3 +231,26 @@ fn a_closed_rows_cut_title_ends_in_an_ellipsis() {
     h.run_steps(4);
     assert!(h.query_all(By::new().label(title.as_str())).count() >= 2, "the whole title shows on hover");
 }
+
+#[test]
+fn a_cut_text_ending_in_a_time_is_one_line_high() {
+    // a stage's detail too long for its column, ending in "since 10:14", takes one line as any cut text does
+    let drawn = |detail: &str| {
+        let mut r = saved();
+        common::item(&mut r, "tools", |f| {
+            let stage = f.stages.first_mut().expect("a stage");
+            stage.state = board_window::reader::shipping::StageState::Running;
+            stage.detail = detail.to_string();
+        });
+        let mut b = Board::new(r);
+        b.folded.remove("TOOLS"); // folded at first
+        drawn_from(b, 560.0)
+    };
+    let timed = drawn("cargo runs the whole suite now · since 10:14");
+    let plain = drawn("cargo runs the whole suite now");
+    let (a, b) = (card(&timed, "TOOLS IN FLIGHT").frame.height(), card(&plain, "TOOLS IN FLIGHT").frame.height());
+    assert!((a - b).abs() < 0.5, "the timed detail makes the card {a} high, the plain one {b}");
+    let (texts, _) = texts_and_dots(&timed);
+    let line = texts.iter().find(|t| t.words.contains("10:14")).expect("the timed detail is painted");
+    assert!(line.rect.height() < 1.5 * 14.0, "the detail is {} high", line.rect.height());
+}

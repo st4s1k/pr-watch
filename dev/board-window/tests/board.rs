@@ -20,7 +20,7 @@ use std::time::Duration;
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
 /// header, the Tools lane too): Usage before Notifications and Errors, which run full width under the top; a lane's
 /// header comes before its parts, and an empty Done or Parked is not drawn (Rust's)
-const CARDS: [&str; 28] = [
+const CARDS: [&str; 29] = [
     "RUNNERS",
     "SETTINGS",
     "USAGE",
@@ -42,6 +42,7 @@ const CARDS: [&str; 28] = [
     "BUGS PARKED",
     "TESTS",
     "TESTS IN FLIGHT",
+    "TESTS TEST RUNS",
     "TESTS QUEUE",
     "TESTS DONE",
     "TESTS PARKED",
@@ -67,11 +68,13 @@ const SECTIONS: [&str; 12] = [
     "RUST",
 ];
 
-/// Each button's face and how many the board has at least: Pause all and Stop all on Runners, Pause on each runner's row (5), on each open
-/// lane's In flight (4, Tools folded) and on the Tests lane's header; a page's arrows under a
+/// Each button's face and how many the board has at least: Pause all and Stop all on Runners, Pause on each runner's row (5), Pause runner on each open
+/// lane's In flight (4, Tools folded), Pause job on the Tests lane's Test runs part; a page's arrows under a
 /// long table
-const BUTTONS: [(&str, usize); 8] = [
-    ("Pause", 10),
+const BUTTONS: [(&str, usize); 10] = [
+    ("Pause", 5),
+    ("Pause runner", 4),
+    ("Pause job", 1),
     ("Pause all", 1),
     ("Stop all", 1),
     ("Log", 2),

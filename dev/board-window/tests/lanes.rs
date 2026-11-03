@@ -265,3 +265,18 @@ fn all_five_lanes_show_the_same_four_headings() {
         }
     }
 }
+
+#[test]
+fn the_tests_lane_has_a_runner_and_a_test_runs_part() {
+    let h = common::drawn_from(Board::new(saved()), common::WIDE);
+    let lane = card(&h, "TESTS").frame;
+    let (flight, runs, queue) = (card(&h, "TESTS IN FLIGHT").frame, card(&h, "TESTS TEST RUNS").frame, card(&h, "TESTS QUEUE").frame);
+    assert!(flight.max.y <= runs.min.y + 0.5 && runs.max.y <= queue.min.y + 0.5, "In flight, Test runs, Queue, top down");
+    let at = |label: &str| h.query_all_by_label(label).map(|n| n.rect()).filter(|r| lane.contains(r.center())).collect::<Vec<_>>();
+    let last = at("Last run");
+    assert!(last.iter().any(|r| runs.contains(r.center())), "Last run is in Test runs");
+    assert!(last.iter().all(|r| !flight.contains(r.center())), "Last run is not in In flight");
+    for label in ["Pause", "Pause job", "Pause runner", "Resume", "Start"] {
+        assert!(at(label).iter().all(|r| r.center().y >= flight.min.y), "{label} sits in the Tests lane's title row");
+    }
+}

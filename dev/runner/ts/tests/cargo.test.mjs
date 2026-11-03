@@ -124,3 +124,25 @@ test('the builder and fix notes ask only for tests by name', () => {
   const todo = cargoFailing('abc', ['test', 'prw t1'], 'l').todo
   assert.ok(!todo.includes('`$HOME/.cargo/bin/cargo nextest run` and') && todo.includes('never the whole suite'))
 })
+
+// The tests nextest failed run alone once; a stand-in nextest that fails a_job_fails in the full run only (-E: the rerun)
+const FLAKY = 'echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"; case "$*" in *-E*) exit $RERUN;; esac\n'
+const rerunWith = (t, again) => {
+  const k = standIn(t, 'nextest', FLAKY.replace('$RERUN', again))
+  const flakes = []
+  return { k, flakes, bad: runCargo(k.fix, k.log, k.cargo, (run) => run(), (tests) => flakes.push(...tests)) }
+}
+
+test('runCargo: a test that fails then passes alone is a flake, and the step passes', (t) => {
+  const r = rerunWith(t, 0)
+  assert.deepEqual(r.bad, [])
+  assert.deepEqual(r.flakes, ['prw::jobs a_job_fails'])
+  const log = readFileSync(r.k.log, 'utf8')
+  assert.ok(log.includes('rerunning 1 failed') && log.includes('$ cargo test --doc'))   // the doctests still run
+})
+
+test('runCargo: a test that fails twice goes on to the fix session', (t) => {
+  const r = rerunWith(t, 1)
+  assert.deepEqual(r.bad, ['test', 'prw::jobs a_job_fails'])
+  assert.deepEqual(r.flakes, [])
+})

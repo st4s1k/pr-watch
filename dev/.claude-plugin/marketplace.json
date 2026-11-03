@@ -5,7 +5,7 @@
     {
       "name": "devboard",
       "source": "./devboard",
-      "description": "/devboard: a pane with everything the pr-watch development flow runs, and one status line. Only in a pr-watch clone and its folders."
+      "description": "The dev board's TypeScript reader and its tests."
     }
   ]
 }

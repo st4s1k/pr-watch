@@ -116,3 +116,32 @@ fn own_name_by_parent_pid() {
     assert_eq!(own_name(&dir, "new", &[3]), "");
     assert_eq!(own_name(&dir, "old", &[]), "topic-a");
 }
+
+/// The UserPromptSubmit hook run on `prompt`: what it printed
+fn prompted(w: &World, prompt: &str) -> String {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_board-window"))
+        .args(["topics", "prompt"])
+        .arg(w.tools())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let json = serde_json::json!({ "prompt": prompt }).to_string();
+    child.stdin.take().unwrap().write_all(json.as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+#[test]
+fn a_prompt_naming_one_open_topic_titles_the_chat() {
+    let w = World::new("prompt");
+    fs::write(w.tools().join("topics/overnight.md"), "# overnight\n\nThe night.\n\nState: open. Opened: 2026-11-03\n").unwrap();
+    let said: serde_json::Value = serde_json::from_str(&prompted(&w, "settle overnight")).unwrap();
+    assert_eq!(said["hookSpecificOutput"]["sessionTitle"], "overnight");
+    assert_eq!(said["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit");
+    assert_eq!(prompted(&w, "a and overnight"), "", "two topics named");
+    assert_eq!(prompted(&w, "nothing here"), "", "none named");
+    assert_eq!(prompted(&w, "overnights"), "", "not a whole word");
+    assert_eq!(prompted(&w, "not json"), "", "bad input prints nothing");
+}

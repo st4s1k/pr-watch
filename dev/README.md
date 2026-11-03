@@ -18,8 +18,8 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
 3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing.
-4. Open Claude Code in the clone (`claude`) and type `/devboard`: it opens the dev board's window (below). A new Mac's
-   runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
+4. Optional: run `dev/board-window/target/release/board-window app`. It puts the Devboard app in `~/Applications`.
+   dev/setup.sh never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
 each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
@@ -71,7 +71,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `runner/`: the runner in TypeScript, in `ts/` (below): `commands.mjs` and `parts.mjs` (the commands, with their
   help), `tools/` (one file per tool, `run-queue.sh <tool>`), `ts.sh` (finds node), `prompt*.md` (the sessions'
   prompts), `charter.md` (who does what; every runner session's prompt opens with it), `tools-runner.sh`.
-- `devboard/`: the Claude Code plugin that holds only `/devboard` (it names the session and opens the window); `hooks/reader/`
+- `devboard/`: the plugin folder, which holds no command now; `hooks/reader/`
   keeps what the runner imports from the old TypeScript reader, `hooks/statefiles.ts` the runner's state files as it writes
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
   Python left and its tests, the runner's tests, the window's tests, the strings.
@@ -318,7 +318,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` in a session in the clone. When main has newer window code, a
-"Restart to update" button shows beside Live: it builds, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
+this laggy devboard plugin/mod"). Open it: the Devboard app, or `run-queue.sh board-window`. When main has newer window code it restarts itself in
+its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

@@ -13,15 +13,13 @@ Build after the weekly usage reset (Mon 08:00), not on the last points of a week
 ## What it is
 
 A window of its own, drawn with egui: the Rust program in `board-window/` (DECISIONS "The dev board is a window of
-its own, drawn with egui, not a Claude Code plugin", 2026-10-29). `/devboard` opens it. The terminal board it replaces Its Dock, app switcher and Cmd+Tab icon is the PR mark with an amber "</>" badge on a violet squircle (`board-window/assets/devboard-icon.png`, `src/icon.rs`; the maintainer, 2026-10-30, variant B).
+its own, drawn with egui, not a Claude Code plugin", 2026-10-29). The Devboard app (`board-window app`, `src/bundle.rs`; the maintainer, 2026-11-01: "App, no DMG, but only by choice") or `run-queue.sh board-window` opens it. The terminal board it replaces Its Dock, app switcher and Cmd+Tab icon is the PR mark with an amber "</>" badge on a violet squircle (`board-window/assets/devboard-icon.png`, `src/icon.rs`; the maintainer, 2026-10-30, variant B).
 ran inside the Claude session (17 to 90 % CPU and about 1 GB with it open) and drew its charts as pictures Claude Code
 placed and deleted itself (the leftover chart lines). The layout and every look are in `mockups/board-window/`
 (pictures and `ux-check.md`); how it opens, reads and acts is below ("The window").
 
-- **The plugin keeps only `/devboard`** (the maintainer, 2026-10-29, quiz "Only /devboard"): it names the session
-  pr-watch-dev and runs `run-queue.sh board-window`, with no Claude turn. No pane, no read loop, no toasts, no line
-  under the prompt. When another live session has the name, `/devboard` asks to take it over (Yes stops that session,
-  No opens nothing). `/progress` is the progress skill, which runs `run-queue.sh progress`.
+- **The plugin keeps no command** (the maintainer, 2026-10-29, quiz "Only /devboard"; the command went with the app,
+  2026-11-01). No pane, no read loop, no toasts, no line under the prompt. `/progress` is the progress skill, which runs `run-queue.sh progress`.
 - **One reader** (`board-window/src/reader/`, Rust): it reads the runners' files and processes and gives every number the
   board shows, typed. The window reads with it in its own process, no node (`live.rs`); `/progress` is the same read as lines,
   `board-window progress <tools> [flags]` (`src/progress/`, run by `run-queue.sh progress`, which builds the program first);
@@ -31,9 +29,6 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `usage.chart` itself (the gate's room, where builds stop, the builds' line and each day; `board-window/src/chart.rs`). The
   runner's state files as it writes them are described once, `hooks/statefiles.ts`, shared with the runner's parts in
   TypeScript (`runner/ts/`, specs/runner-typescript.md); `hooks/reader/` keeps only what the runner imports.
-- **Only where it belongs:** `/devboard` exists only in an interactive session whose folder is a pr-watch clone or a
-  folder under it (`hooks/places.ts`; the maintainer, 2026-10-13: "I think your picks are reasonable"). Anywhere else
-  (service repos, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
 - **Every button runs a `run-queue.sh` command and never edits a file.** The list is below ("The window").
 
 ## Rules
@@ -43,8 +38,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   the gate's mode. No secrets on the page (no tokens, no account e-mail).
 - A control has one look per kind (`mockups/board-window/ux-check.md`). No file of the window's Rust or of the plugin's
   TypeScript passes 300 lines.
-- Tests: `devboard/check.sh` runs them all. The plugin's (`claude plugin test`: `/devboard` runs the program and
-  registers nothing else), the reader's (a made-up world, `tests/world.ts`), the type check, the runner's, and the
+- Tests: `devboard/check.sh` runs them all. The plugin's (`claude plugin test`: it registers nothing), the reader's (a made-up world, `tests/world.ts`), the type check, the runner's, and the
   window's (`cargo test` in `board-window/`: each button gives its command to a recorder, a stand-in `run-queue.sh`
   gives reads, egui_kittest presses hover, fold, sort and resize). Nothing real runs in a test.
 - Its words follow `specs/writing-std.md` (the maintainer, 2026-10-07: "you can apply those standards to the mods as
@@ -54,10 +48,10 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 
 ## The window (2026-10-29)
 
-- **Open it:** `/devboard` runs `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
+- **Open it:** the Devboard app or `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
   `state/board-window.pid`. One window (the maintainer, 2026-10-31, quiz: "Bring it to the front"): the window holds
   `state/board-window.lock` while it runs (`once.rs`; the OS drops the lock when the process ends, so a stale one blocks
-  nothing). A second `/devboard` or start opens nothing, brings the open window to the front (it writes
+  nothing). A second start opens nothing, brings the open window to the front (it writes
   `state/board-window.front`, which the open one watches) and says "The devboard is already open: brought it to the
   front." Restart to update's new window waits for the old one's lock. The program missing, cargo builds it first
   (`dev/setup.sh` builds it too). It runs apart from the session; its words go to `state/board-window.log`.
@@ -82,8 +76,8 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   `tests/costly.rs`). A dismissal is by the lane and the item's part, so a cost that moves on does not bring it back.
 - **Restart to update** (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
   whatever"): when the clone's main has a newer commit that touches the program (`src/`, `assets/`, `fixtures/`,
-  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one), checked after each `git fetch`, the button shows beside
-  Live. It runs `board-window restart <x,y,w,h>`: cargo builds, a good build opens the new window at this one's size and
+  `Cargo.toml`, `Cargo.lock`; `build.rs` stamps the built one), checked after each `git fetch`, the window restarts itself, once per window, unless a popup is open (`restart::due`); the button shows beside
+  Live as the retry after a failed build. It runs `board-window restart <x,y,w,h>`: cargo builds, a good build opens the new window at this one's size and
   place and the old one closes; a failed build is a line in Notifications and the old window stays. While it builds the
   button says "Building…". The old window removes the pid file only while it holds its own pid. The new window
   waits for the old one's lock (`state/board-window.lock`), then opens.

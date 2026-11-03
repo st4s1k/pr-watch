@@ -1,7 +1,7 @@
 // board-window <tools folder>: the dev board's window (`run-queue.sh board-window` starts it). It reads the board itself, from
 // the files (live.rs and reader/; git fetch and the usage call run beside it, slow.rs), runs every button as a run-queue.sh
 // command (run.rs), and keeps its pid in state/board-window.pid while it runs, for board-window.mjs. `board-window progress
-// <tools> [flags]` is /progress, no window (progress/); `board-window settle ...` is /settle's save and Stop hook (settle.rs). The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
+// <tools> [flags]` is /progress, no window (progress/); `board-window app` makes the Devboard app (bundle.rs); `board-window settle ...` is /settle's save and Stop hook (settle.rs). The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
 // hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
 use board_window::{live, once, restart, slow, Board, Shell};
@@ -23,13 +23,21 @@ fn main() -> eframe::Result {
     if args.first().is_some_and(|a| a == "topics") {
         std::process::exit(board_window::topics::main(&args[1..]));
     }
-    let Some(tools) = std::env::args().nth(1).map(PathBuf::from) else {
+    // `board-window app`: puts the Devboard app in ~/Applications (bundle.rs), no window
+    if args.first().is_some_and(|a| a == "app") {
+        std::process::exit(board_window::bundle::main(&args[1..]));
+    }
+    // started from the Dock the app has no tools argument (or a -psn one): its clone is where its link points
+    let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
+    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| board_window::bundle::tools_of(&e))).flatten();
+    let Some(tools) = own.or_else(|| args.first().filter(|_| !from_app).map(PathBuf::from)) else {
         eprintln!("usage: board-window <tools folder>");
         std::process::exit(2);
     };
-    let place = restart::handed(std::env::args().nth(2).as_deref());
+    let second = if from_app { None } else { args.get(1) };
+    let place = restart::handed(second.map(String::as_str));
     // a restart's new window (it has a second argument: the place, or the word "restart") waits for the old one to let go
-    let lock = match once::start(&tools, std::env::args().nth(2).is_some()) {
+    let lock = match once::start(&tools, second.is_some()) {
         once::Start::Open(file) => file,
         once::Start::Front => {
             println!("{}", once::ALREADY);
@@ -59,6 +67,7 @@ fn main() -> eframe::Result {
             // the window opens at once, saying it reads; the first reading fills it in
             let mut board = Board::running(serde_json::Value::Null, shell);
             board.tools = Some(tools.clone());
+            board.restart.tried = second.is_some(); // a window a restart opened never restarts by itself: no loop when main stays "newer"
             board.web = board_window::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
             let newer = board.restart.newer.clone();

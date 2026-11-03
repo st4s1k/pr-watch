@@ -7,6 +7,7 @@ mod after;
 mod app;
 mod area;
 mod budget;
+pub mod bundle;
 pub mod cards;
 mod cells;
 pub mod chart;

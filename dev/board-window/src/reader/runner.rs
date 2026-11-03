@@ -128,7 +128,7 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
         (false, true) => tools_stop(kept, lines),
         (false, false) => lanes::stopped(kept, lines),
     };
-    let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now);
+    let building = building::of(lane, &w.sessions.runner, lines, w.table, w.now).or_else(|| if alive && !tools { building::started(lines, w.now) } else { None });
     let ship = if tools { None } else { ship_of(w, i, lines)? };
     let building_now = if tools { tools_builds(kept, w.state) } else { building.is_some() };
     let shipping_now = ship.as_ref().is_some_and(Ship::shipping);

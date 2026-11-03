@@ -23,7 +23,7 @@ fn a_paused_entry_that_is_no_time_is_red() {
     let why = h.lanes["bugs"].clone().unwrap_err();
     assert!(why.starts_with("state/holds.json"), "{why}");
     assert!(why.contains("\"yesterday-ish\""), "{why}");
-    assert_eq!(h.lanes["tools"], Ok(at("05:30")));
+    assert_eq!(h.lanes["tools"], Ok(at("10-30 05:30")));
     t.file("state/PAUSED-testfix", "later\n");
     let why = read_in(&t).lanes["testfix"].clone().unwrap_err();
     assert!(why.starts_with("state/PAUSED-testfix"), "{why}");
@@ -63,7 +63,7 @@ fn a_paused_file_and_holds_json_pause_bugs_once() {
     t.file("state/PAUSED-tests", "");
     let h = read_in(&t);
     assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "tests"]);
-    assert_eq!(h.lanes["bugs"], Ok(at("05:30")), "holds.json first");
+    assert_eq!(h.lanes["bugs"], Ok(at("10-30 05:30")), "holds.json first");
     assert!(h.lanes["tests"].as_ref().is_ok_and(|s| s.len() == 5), "an empty file is now");
 }
 

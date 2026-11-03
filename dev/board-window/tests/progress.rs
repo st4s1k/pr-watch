@@ -157,3 +157,12 @@ fn the_tools_item_spent_is_its_session_s_cost_and_all_of_its_cost_in_its_check_w
     assert_eq!(spent("check"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.9}), "all of it");
     assert_eq!(spent("build"), serde_json::json!({"title": "The tools item", "building": true, "cost": 0.9, "spent": 0.0}), "no session: nothing yet");
 }
+
+#[test]
+fn a_lane_with_a_start_and_no_end_builds_and_a_pause_of_another_day_says_its_day() {
+    // the state of 2026-11-03 13:15: the Rust lane started an item at 12:50 and has no flight file; two lanes were paused the day before
+    let lines = Case::new("lanes").lines(&["--peek"]);
+    assert!(lines.contains("\n  Rust    Parity check, part 2: settle the unsure lines · 90 of ~12 min\n"), "{lines}");
+    assert!(lines.contains("the bug runner by you since 10-30 12:30: it goes on at Resume"), "{lines}");
+    assert!(lines.contains("the runner by you since 10-30 12:30: it goes on at Resume"), "{lines}");
+}

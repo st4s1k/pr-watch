@@ -11,7 +11,7 @@ use crate::{read, words, work};
 
 const DECISIONS: &str = "ticket-decisions";
 /// The longest answer or agreement, in characters: a pasted thread fits.
-const LONGEST: usize = 20000;
+pub(crate) const LONGEST: usize = 20000;
 const NO_LINK: &str = "Add the link to where it was decided: a decision is cited by its link";
 
 /// The story a ticket's decisions belong to: its parent's key, else its own.

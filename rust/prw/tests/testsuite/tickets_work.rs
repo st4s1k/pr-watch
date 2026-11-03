@@ -73,7 +73,7 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
     assert_eq!(kept(&w, "API-5121")["state"], "plan", "nothing moved");
     assert_eq!(say(&w, id, &["step", "API-5121", "nonsense"]).code, 2);
     assert_eq!(
-        say(&w, id, &["ask", "API-5121", "Which", "flag", "name?"]).code,
+        say(&w, id, &["ask", "API-5121", "Which flag name?"]).code,
         0
     );
     assert_eq!(stage(&w, "API-5121")["asks"], "Which flag name?");
@@ -194,10 +194,7 @@ fn a_reply_that_is_a_question_to_move_to_orders_moves_nothing_and_a_yes_moves_it
     assert!(prompt(&w, "move", 0).contains("No repo is picked yet"));
 
     let version = || stage(&w, "API-7")["version"].clone();
-    assert_eq!(
-        say(&w, id, &["ask", "API-7", "Move", "to", "orders?"]).code,
-        0
-    );
+    assert_eq!(say(&w, id, &["ask", "API-7", "Move to orders?"]).code, 0);
     let why = post(
         &server,
         "/api/tickets/answer",
@@ -217,10 +214,7 @@ fn a_reply_that_is_a_question_to_move_to_orders_moves_nothing_and_a_yes_moves_it
         "{log}"
     );
 
-    assert_eq!(
-        say(&w, id, &["ask", "API-7", "Move", "to", "orders?"]).code,
-        0
-    );
+    assert_eq!(say(&w, id, &["ask", "API-7", "Move to orders?"]).code, 0);
     let yes = post(
         &server,
         "/api/tickets/answer",

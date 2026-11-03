@@ -125,12 +125,13 @@ pub fn asked(conn: &Connection, key: &str) -> Option<String> {
     open.then(|| note(conn, ASKED, key)).flatten()
 }
 
-/// `prw ask <KEY> "<question>"`: one question for you; the session then waits for the answer.
+/// `prw ask <KEY> "<question>"`: one question for you, or a round (`questions`, round.rs: `text` holds them as one
+/// line); the session then waits for the answer.
 pub fn ask(
     reg: &Registry,
     conn: &mut Connection,
     session: &str,
-    (key, text): (&str, &str),
+    (key, text, questions): (&str, &str, &[Value]),
     now: i64,
 ) -> Result<String, String> {
     if text.trim().is_empty() {
@@ -143,6 +144,7 @@ pub fn ask(
     }
     question_move(reg, conn, (key, "ask", &by(session)), now)?;
     put(conn, ASKED, key, text.trim())?;
+    crate::round::keep_round(conn, key, (text.trim(), questions))?;
     mirror::show(conn, key, ("ask", text.trim()), "session", json!({}), now);
     Ok(format!(
         "{key}: asked; wait for the answer, PR Watch brings it"

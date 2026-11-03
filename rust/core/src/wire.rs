@@ -9,7 +9,7 @@ use serde_json::{Map, Value};
 pub const VERSION: u32 = 1;
 
 /// Flags that take the next token as their value.
-const VALUED: [&str; 45] = [
+const VALUED: [&str; 46] = [
     "--after",
     "--blocks",
     "--by",
@@ -36,6 +36,7 @@ const VALUED: [&str; 45] = [
     "--parent",
     "--pr",
     "--project",
+    "--recommended",
     "--relates",
     "--reply",
     "--reply-to",
@@ -148,28 +149,34 @@ pub fn split_command(raw: &[String]) -> (&[String], &[String]) {
 pub struct Args {
     words: Vec<String>,
     flags: Vec<(String, Option<String>)>,
+    /// For each flag, how many words came before it: `ask` ties a flag to the question just before it.
+    after: Vec<usize>,
 }
 
 impl Args {
     pub fn parse(raw: &[String]) -> Result<Args, Failure> {
         let mut words = Vec::new();
-        let mut flags = Vec::new();
+        let (mut flags, mut after) = (Vec::new(), Vec::new());
         let mut tokens = raw.iter();
         while let Some(token) = tokens.next() {
             if VALUED.contains(&token.as_str()) {
-                let value = tokens
-                    .next()
-                    .ok_or_else(|| usage(format!("{token} needs a value")))?;
-                flags.push((token.clone(), Some(value.clone())));
+                // a flag with no value is kept without one: the word it belongs to says its own usage line
+                flags.push((token.clone(), tokens.next().cloned()));
+                after.push(words.len());
             } else if PLAIN.contains(&token.as_str()) {
                 flags.push((token.clone(), None));
+                after.push(words.len());
             } else if token.starts_with("--") {
                 return Err(usage(format!("{token} is not a flag of any word")));
             } else {
                 words.push(token.clone());
             }
         }
-        Ok(Args { words, flags })
+        Ok(Args {
+            words,
+            flags,
+            after,
+        })
     }
 
     pub fn words(&self) -> Vec<&str> {
@@ -191,6 +198,16 @@ impl Args {
             .iter()
             .filter(|(flag, _)| flag == name)
             .filter_map(|(_, value)| value.as_deref())
+            .collect()
+    }
+
+    /// Every use of the valued flag `name`, in order: (the words before it, its value; none when it has none).
+    pub fn placed(&self, name: &str) -> Vec<(usize, Option<&str>)> {
+        self.flags
+            .iter()
+            .zip(&self.after)
+            .filter(|((flag, _), _)| flag == name)
+            .map(|((_, value), at)| (*at, value.as_deref()))
             .collect()
     }
 

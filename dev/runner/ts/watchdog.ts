@@ -231,6 +231,18 @@ function noteSleep(w: WatchWorld) {
   return asleep
 }
 
+// When each process was first seen, in state/.watchdog-pids ("<pid> <seconds>"): a new one is a sign of life (lanehang.ts)
+function seePids(w: WatchWorld, table: { pid: string }[]): Record<string, number> {
+  const old: Record<string, number> = {}
+  for (const l of w.read(PIDS_FILE).split('\n')) { const [pid, at] = l.split(' '); if (pid && at !== undefined) old[pid] = Number(at) }
+  const first = Object.keys(old).length === 0       // no earlier look: all are old to us (0), none new
+  const now: Record<string, number> = {}
+  for (const p of table) now[p.pid] = old[p.pid] ?? (first ? 0 : w.seconds())
+  w.write(PIDS_FILE, Object.entries(now).map(([pid, at]) => `${pid} ${at}\n`).join(''))
+  return now
+}
+const PIDS_FILE = '.watchdog-pids'
+
 // What the watchdog sees now: queue.log and each lane's lines, the processes, the waits, the ship lock's holder, the
 // Mac's sleep
 function seeNow(w: WatchWorld) {
@@ -243,7 +255,7 @@ function seeNow(w: WatchWorld) {
   const held = w.held()
   if (held) w.write(HELD_FILE, `${w.seconds()}\n`)    // the last look that saw a hold: when it ends, the sessions' quiet time starts
   const heldAt = Number(w.read(HELD_FILE).trim()) || 0
-  return { log, own: laneLines(log), table, held, now, pid, heldAt: heldAt ? new Date(heldAt * 1000) : null,
+  return { log, own: laneLines(log), table, held, now, pid, heldAt: heldAt ? new Date(heldAt * 1000) : null, firstSeen: seePids(w, table),
     lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w),
     yields: (w.macWaits() ?? []).length > 0 }   // a hold is no hang (macwait.ts)
 }

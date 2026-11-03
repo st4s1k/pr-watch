@@ -172,10 +172,25 @@ test("a ship's Tests 60 min old, its report gone, is not stuck while its tests l
   const seen = { log, own: laneLines(log), table, held: false, now: new Date(NOW * 1000), pid: '', lock: '', asleep: [] }
   const at = (path, minutes) => lookOf(lane('runner'), seen, () => new Set(['101']), () => '',
     (p) => (p === path ? (NOW - minutes * 60) * 1000 : null))
-  assert.deepEqual(lifeFiles(table, new Set(['101'])), [`${dir}/sessions/tests-abc1234.log`, `${dir}/sessions/tests-abc1234-main.log`])
+  assert.deepEqual(lifeFiles(table, new Set(['101'])), [`${dir}/sessions/tests-abc1234.log`, `${dir}/sessions/tests-abc1234-main.log`,
+    `${dir}/sessions/cargo-abc1234.log`])
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234-main.log`, 1)), null)
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 1)), null)
   assert.equal(stuckIn(lane('runner'), at(`${dir}/sessions/tests-abc1234.log`, 50))?.stage, 'Tests')
+})
+
+test("a ship's Push 42 min old (usually 14) whose tree gained a process 1 min ago, or whose cargo log grew, is not stuck; neither, it is", () => {
+  const log = [ago(70, 'start: A.'), ago(61, '  build session: READY abc1234def A.'), ago(55, '  abc1234 passes cargo'),
+    ago(48, '  abc1234 parses'), ago(42, '  abc1234 passes its changed files\' tests')]
+  const dir = '/t/dev'
+  const table = [proc('101', '100', 2500, `node ${dir}/runner/ts/cli.mjs ship abc1234def`), proc('102', '101', 60, 'cargo nextest run')]
+  const seen = (firstSeen) => ({ log, own: laneLines(log), table, held: false, now: new Date(NOW * 1000), pid: '', lock: '', asleep: [], firstSeen })
+  const at = (firstSeen, mtimeOf) => lookOf(lane('runner'), seen(firstSeen), () => new Set(['101', '102']), () => '', mtimeOf)
+  assert.equal(stuckIn(lane('runner'), at({ 101: NOW - 3000, 102: NOW - 60 }))?.stage === undefined, true)     // a new process
+  assert.equal(stuckIn(lane('runner'), at({ 101: NOW - 3000, 102: NOW - 1800 }))?.stage, 'Push')              // none new for 30 min
+  assert.ok(lifeFiles(table, new Set(['101'])).includes(`${dir}/sessions/cargo-abc1234.log`))
+  const cargo = (p) => (p === `${dir}/sessions/cargo-abc1234.log` ? (NOW - 60) * 1000 : null)
+  assert.equal(stuckIn(lane('runner'), at({ 101: NOW - 3000, 102: NOW - 1800 }, cargo)), null)                 // the log grew
 })
 
 test('a triage that sat held (a network pause) is stuck only when quiet past its time after the hold ended', () => {

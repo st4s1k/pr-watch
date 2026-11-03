@@ -74,7 +74,7 @@ export const wire = {
   refresh: (): void => {},                                 // register.tsx: read the board again (a planning step was seen)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
-  refreshJira: (): void => {},                             // jira.ts: read Jira again (a story was picked)
+  refreshJira: (_now?: boolean): void => {},               // jira.ts: read Jira again (a story was picked; now: Refresh, past the cache)
   tell: async (text: string): Promise<void> => {},         // notices.ts: tell Claude, as the plugin's message
   afterRead: {} as Record<string, () => Promise<void>>,    // after each read, by feature (talk: load the conversations)
 }

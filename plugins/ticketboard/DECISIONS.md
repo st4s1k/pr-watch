@@ -466,3 +466,6 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   ticketboard in a separate terminal is it broken or what?"). The move to prw deleted jira-ticket's `config.sh`, so the
   tickets folder fell back to `~/tickets` and every session counted as away. The reader runs `~/.local/bin/prw config
   <key>`. The messages for a missing story or tickets folder name the folder searched. The `~/tickets` fallback stays.
+- **0.37.7 Refresh reads Jira too** (pr-watch-dev, 2026-11-03; the maintainer: "yes make it refresh jira"). Refresh
+  asked GitHub and the local files only; the Jira card waited for its 2-minute timer and cache. Now Refresh also reads
+  Jira at once, past the cache. The saved XML exports stay as they are: the jira-ticket skill fetches them.

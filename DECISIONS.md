@@ -5024,7 +5024,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   item. Changed 2026-11-02: each row shows its place 1 to N in the order shown (1 builds next), "after <item>" is a
   small grey note after the title, the building item sits under In flight, VIP is one divider "VIP · N" instead of a
   pill per row, and Kind shows only when it is not "bug" (the maintainer, on the Rust Queue table: "yes, place 1 to
-  40"; queued as `devboard-queue-table-reads-plainly`). Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
+  40"; queued as `devboard-queue-table-reads-plainly`). Then (2026-11-03): Kind stays as it is while nearly every row is "bug". It fills once the kind parity marks the Rust copy work, so only real bugs stay blank (items-kind-parity). The maintainer: "yes". Why: the maintainer, 2026-10-30: "hard to distinguish which queue is which quickly visually, I'm wondering with
   my eyes trying to find the title, maybe the title is not the only thing that can be helpful for visual navigation";
   on the mockup: "I also like the chevrons and lines creates a clear separation and direction to follow", "how about
   pinning every title up to the visible content?"; then quiz "Queue C2". Queued as `board-lanes-look`.
@@ -5807,6 +5807,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Gemini 3.8 Flash on high scores 31 on Artificial Analysis' index, as Sonnet 5.5 on medium (30), against Sonnet high's
   41, at $7.77 a task against $1.64; its read-only queue check named two items shipped that were not. Why: the
   maintainer, "keep all claude".
+  Then (2026-11-03): every build and fix runs on Antigravity's Gemini 4 Argon high first; plans, grooms, reviews and
+  the docs sweep stay on Claude. When Argon's week is out or a run stops partway, the session goes on as Claude at
+  once, as today. Why: Argon's week was 100 % left and Antigravity's Claude week 1 %; Argon trails Claude by 3 to 8
+  points on coding boards, far above Flash (dev/topics/antigravity-argon.md). The maintainer: "nah, I want some coding
+  tasks building, why not?", then "every build on Argon first" (tools item builds-on-argon).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they

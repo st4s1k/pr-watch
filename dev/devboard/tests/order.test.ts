@@ -45,6 +45,11 @@ test('in a size the kind decides, then the oldest Queued, the move-outs last', (
   expect(titles(blocks)).toEqual(['Bug', 'Feature old', 'Feature new', 'Polish', 'Move-out: a part'])
 })
 
+test('a parity item sorts after a bug and before a behaviour of the same size', () => {
+  const blocks = [item(1, 'Behaviour', 'S · behaviour'), item(2, 'Parity', 'S · parity'), item(3, 'Bug', 'S · bug')]
+  expect(titles(blocks)).toEqual(['Bug', 'Parity', 'Behaviour'])
+})
+
 test('Pinned first stays over the turns and a 3-day item', () => {
   const old = [stamp(100)]
   const blocks = [item(1, 'Old', 'L · feature').concat(old), item(2, 'Here', 'M · feature', 'Pinned: after the foundation.').concat(old),

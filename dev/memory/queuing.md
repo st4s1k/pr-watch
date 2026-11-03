@@ -64,6 +64,10 @@ edit a queue file a runner may already have picked up.
 the stale "AC 9 partly · you" fix without checking. The overlap check comes before the offer: an offer to queue names
 the item it folds into, or says none covers it.
 
+Before a brief that changes a queued item, I read the lane's last lines in dev/state/queue.log myself. An item that is
+READY or in test gets a follow-up item, never a re-add. On 2026-11-03 at 16:20 I sent an agent to re-add parity check
+part 3 with the docs. Part 3 had been READY since 16:18. The agent stopped only because the brief said to check.
+
 ## Decisions go into DECISIONS.md, not memory
 
 A pivotal decision is written into DECISIONS.md the day it is made, never only into a memory note. From then on, new
@@ -121,3 +125,18 @@ queued, not after. **Why:** 2026-11-03 fix 1 for the hung re-reviews was queued 
 DECISIONS.md:542 rules out (a new head always gets a new session); the check came back after the build had started
 at 01:38, and a follow-up item was needed. **How to apply:** grep DECISIONS for the flow's words first; the brief to a
 queuing agent names the lines it must follow.
+
+## An item builds what the quiz picked
+
+An item builds the pick the quiz chose. A change to the pick is asked first, never only told after. **Why:**
+2026-11-03 the pick said copied text gets a warning. I queued the items with no warning and told the maintainer only in
+the morning summary. **How to apply:** before queuing, read the pick next to the item text. A part I would change
+becomes a question in the same reply.
+
+## A promise to queue later is queued now
+
+A plan or spec line that says an item is queued at a later event is queued the same day. The item gets a `Needs:` line
+on the item that is that event. **Why:** 2026-11-03 three dev tools were found blind since the switch on 31 Oct.
+`dev/specs/rust-migration.md:421` had promised one tools item, queued at the switch, to move them onto prw. No one
+queued it. **How to apply:** when a plan says "queued at" or "at the switch", queue that item now with
+`Needs: item <the event's item> done`.

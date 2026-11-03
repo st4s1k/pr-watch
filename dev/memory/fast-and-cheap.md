@@ -1,6 +1,6 @@
 ---
 name: fast-and-cheap
-description: "PR Watch is not production code; take risks, move fast and forward, as cheap as possible; no trial runs or parity checks"
+description: "PR Watch is not production code; take risks, move fast and forward, as cheap as possible; no trial runs; a one-pass parity run of what people see is fine"
 metadata:
   node_type: memory
   type: feedback
@@ -18,3 +18,8 @@ cheap as possible".
 **How to apply:** when planning, offer the cheapest path first and name the risk in one line; don't add trial
 periods, side-by-side runs, safety gates or extra checks unless the maintainer asks. A test that a build needs to
 prove its own change still counts (see [[least-code-same-features]]). Related: [[usage]], [[queuing]].
+
+Since 2026-11-03 a parity check that runs the app is fine. The days-long run beside the old app is still out. Five
+live bugs that day sat on lines a code-only check had marked done. So the maintainer said yes to running every line
+people see once in Rust, against the old app (parity check part 2). **How to apply:** a check that runs what people
+see, in one pass, is cheap enough to offer. A trial period of days is not.

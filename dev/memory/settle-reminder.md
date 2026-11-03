@@ -31,3 +31,23 @@ settled, and the resume after /settle checks the waiting topics. So it waits in 
 pictures in dev/topics/images/); /settle comes only once the open topic settles, and its hand-over points at every
 waiting file. The steps are in dev/skills/settle/SKILL.md. The hook listing open topics by itself is the tools item
 topic-files.
+
+Since 2026-11-03 11:35, a waiting topic no longer sits idle. A background Sonnet agent starts on it at once. It
+writes the facts, cause, queued items, options, pick and questions in a "## Dig" section of the topic's own file. The
+maintainer chose this over two or all topics debated side by side, since their answers are the bottleneck. Their
+questions still come one topic at a time. DECISIONS "Chats settle by topic" has it, and the settle skill has the steps.
+
+Since 2026-11-03 17:15 git ignores dev/topics/ as a whole, notes and pictures (dev/.gitignore). The maintainer's quiz
+pick was to keep them out of git. They hold work names and screenshots, and the commit check refuses those names.
+Decisions and items carry what lasts.
+
+A topic that waits only on agents counts as settled. Save and clear at once, carrying the new message, and never work
+the new topic in the old chat. The agents' reports land in their topic files. Why: on 2026-11-03 ready-to-merge-rows
+was settled at 16:21, but I waited for agents and worked the review queue and eight more topics in that chat. The 15
+MB limit came at 17:48. The maintainer: "should've settled more often".
+
+On 2026-11-03 at 18:43 the maintainer reminded me to settle as the chat grows, too. A minute later they asked for size
+to get its own command, since /settle has its own job. So a big chat gets /handover, queued as a tools item that day.
+It saves the open topic and the hand-over, clears, and goes on with the same topic. /settle runs it after its own
+checks. Until it ships, I hand over past about 5 MB, once the open topic waits only on agents. I save that topic with
+`settle save` and "done" set to false. The 15 MB hook stays the backstop until then.

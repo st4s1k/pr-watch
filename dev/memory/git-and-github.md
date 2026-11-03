@@ -1,6 +1,6 @@
 ---
 name: git-and-github
-description: "Commits and repos: the private personal copy, delete only on the maintainer's word"
+description: "Commits and repos: the private personal copy, delete only on the maintainer's word; job repos need GH_HOST set to the job host"
 metadata:
   node_type: memory
   type: feedback
@@ -50,3 +50,11 @@ history is the backup. Check first that git holds the same content; if it does n
 
 **Why:** the maintainer (2026-10-08), on removing the open-channel skill: "yes but I don't want a ton of stale dead
 backups in my system".
+
+## The job repos are on the company's GitHub
+
+The job repos live on the job GitHub host. gh is signed in there and on github.com, and it asks github.com by default.
+
+**Why:** 2026-11-03 my `gh pr view` on a job repo came back "Could not resolve to a Repository". It had asked github.com.
+
+**How to apply:** run gh for a job repo with `GH_HOST` set to the job host.

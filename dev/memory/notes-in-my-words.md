@@ -26,3 +26,10 @@ memory notes, the hand-over. **Why:** 2026-11-03 the maintainer asked for writin
 quiz picked naming it plus the check (DECISIONS "One writing-std skill holds every writing standard"). That night the
 hand-over alone had five sentences over 25 words. **How to apply:** put the new text in a scratch file and run the
 check. Fix what it flags, then save; older text stays as it is.
+
+A time in a note comes from `date`, run just before. **Why:** 2026-11-03 I wrote 08:15 for a script the maintainer ran
+just before 11:08. Three hours had passed between two of their messages. **How to apply:** run `date '+%H:%M'` before
+a time goes into a note or a summary.
+
+Since 2026-11-03 15:19, the topic-check hook's line says when each message came. A note's time for a message is that
+one. **Why:** the same day I wrote four guessed times into topic files again (14:35, 14:40, 14:42 and 14:55).

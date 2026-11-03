@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-10-27T09:52:15.377Z
+  modified: 2026-11-03T11:53:19.741Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -77,6 +77,33 @@ My own claims too: a place in a queue, a state, "it's running". 2026-10-27 I sai
 
 Reasons too: 2026-10-30 I gave "Tailscale points at that port" as the saved port's reason, but Tailscale had been removed long before (DECISIONS "Phone access is Same Wi-Fi only"). Before giving a reason that names a part of the app, grep DECISIONS for it.
 
+Quiz options too. On 2026-11-03 I marked "a draft PR" Recommended for API-4843's first PR. DECISIONS says a ticket's
+PR opens ready, by the maintainer's own rule, so a second quiz was needed. An option that says how the app acts is
+checked in DECISIONS before the quiz goes out.
+
+For a Rust bug, a quiz option also says what the old app did. On 2026-11-03 I offered a plain comment for the
+review's end. The old app posted nothing there (bin/watch-prs.py:919), and the maintainer had to ask for the old way.
+Read the Python twin before the quiz goes out.
+
+Build states too. On 2026-11-03 I said parity check part 2 had not started, and that the runners were paused since
+12:30. It had started at 12:50, and the pause was from the day before, on three lanes only. I had read a missing Rust
+flight file as idle and cut the progress output short. Before saying what builds, read the lane's last
+`[<lane>] start:` line in dev/state/queue.log and the whole Running now block.
+
+Pictures too. Name the screen by its top bar before an agent's brief describes it. On 2026-11-03 I told the Errors
+dig that both pictures showed the devboard. One showed the Errors link of PR Watch's own app.
+
+Versions too. Read the app's version at brief time, from its Info.plist and `ps`, never from an older dig. On
+2026-11-03 at 16:18 I briefed the review-queue dig with v1.286.0, a fact from a dig at 15:40. The app had updated itself
+to 1.287.0 at 15:48.
+
+A topic's place too. On 2026-11-03 I told the maintainer a new topic came right after the open one. Fourteen older
+waiting topics came first. The resume takes waiting topics oldest first, and "(after X)" names only the topic open
+when one came. Count the older waiting topics before saying a place.
+
+A ticket's kind too. On 2026-11-03 I called a story a subtask, from its folder path alone. Its export said story,
+under an epic. Read the kind from the export before naming it.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from
@@ -120,6 +147,8 @@ mode", "no quizzes", "ship what you can".
 
 **How to apply:** a choice that would be a quiz becomes "Went with <pick>: <why>" in the reply; open choices that
 cannot wait for my pick are kept for when they are back, listed in the hand-over.
+
+Mode remote too, since 2026-11-03 18:34. No quizzes in mode remote until the maintainer asks something, such as how the progress is. A quiz stops the turn while they are away, so nothing else moves. A choice takes my Recommended pick when it stays within what they asked and can be undone, said as "Went with <pick>: <why>". Anything else waits for them and goes in the hand-over.
 
 ## Check a button works before asking them to press it
 

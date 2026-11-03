@@ -1,9 +1,9 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate first, a quiz to settle; answer every question; items by title; pictures with paths; check agent claims and my reasons; no assumed balances; teach the options before a quiz; no quizzes while they drive
+- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate first, a quiz to settle; answer every question; items by title; pictures with paths; check agent claims and my reasons; no assumed balances; teach the options before a quiz; no quizzes while they drive or in mode remote
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); stop a finished agent; sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; a yes over DECISIONS.md's bar goes there the same day; keep going when told to do the queue
 - [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call
-- [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word
+- [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word; job repos need GH_HOST set to the job host (see the note)
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
 - [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused; a ref delete on origin refused
 - [Session names](session-names.md) — ticket board names sessions <title number>-<repo>; the agreed live-session rule
@@ -13,11 +13,11 @@
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; say "Back to /effort medium" once the hard topic is settled
 - [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps; tell them by their PRs per repo
 - [Dev board instrument look](dev-board-instrument-look.md) — the board window is dense like Blender or IntelliJ: 22 px rows, small flat buttons, radius 3, no big numbers
-- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs, side-by-side or parity checks
+- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs or side-by-side runs; a one-pass parity run of what people see is fine
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
 - [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": run that part right after it
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
-- [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures
+- [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quote the maintainer only in a Confirmed line, a carried message, a waiting topic; new text passes prw writing check

@@ -81,7 +81,7 @@ skill." Then it drops the generic rules it repeated, and keeps only its own: tem
   places), sprint-refinement (one place).
 - The release notes. The maintainer, 2026-10-08: "release notes should use writing-std skill". In pr-watch-tools,
   runner/prompt.md step 5 has build sessions write the CHANGELOG section to the skill. runner/ship.py refuses the
-  section while the build's own check.py finds a sentence over 25 words. Past sections are not checked. Then the
+  section while the installed `prw writing check` finds a sentence over 25 words. Past sections are not checked. Then the
   pr-watch-dev session adds one line to the note at the top of CHANGELOG.md: each entry is written to the
   writing-std skill.
 

@@ -1,6 +1,6 @@
 // ship-docs (runner/ts/shipdocs.ts and its checks; it was ship.py) on a made-up build folder:
 // --changelog: the section goes under "## Unreleased" only when each line is a tagged bullet and no sentence is over
-// 25 words (the build's own writing-std check); else nothing is written and the lines are named. Past sections are
+// 25 words (prw writing check); else nothing is written and the lines are named. Past sections are
 // not checked. It writes nothing to WORK.md or dev/tests-work.md, whatever the options (a build on the old prompt may
 // still pass --remove and --in-progress: ignored). Each run refuses the hand cursor under dashboard/ and a picture that
 // shows a real word. Real git and the tool itself: shipdocsworld.test.mjs.
@@ -40,7 +40,6 @@ Worked by the bug runner.
 
 - later
 `
-const CHECK = `${WT}/skills/writing-std/check.py`
 
 // A section whose bullet's second sentence has this many words
 const section = (words, tag = '**Fixed**') =>
@@ -62,7 +61,7 @@ function writing(text, path) {
 function world({ files = {}, folder = WT, added = [], pictures = [], shows = {}, check } = {}) {
   const w = {
     tools: '/t', folder, written: {},
-    files: { [`${WT}/CHANGELOG.md`]: CHANGELOG, [`${WT}/WORK.md`]: WORK, [CHECK]: 'the check', ...files },
+    files: { [`${WT}/CHANGELOG.md`]: CHANGELOG, [`${WT}/WORK.md`]: WORK, ...files },
     read: (path) => {
       if (!(path in w.files)) throw new Error(`no ${path}`)
       return w.files[path]
@@ -79,7 +78,7 @@ function world({ files = {}, folder = WT, added = [], pictures = [], shows = {},
       if (said instanceof Error) throw said
       return said
     },
-    writing: (path, file) => (check ? check(path, file) : writing(w.files[file], file)),
+    writing: (file) => (check ? check(file) : writing(w.files[file], file)),
   }
   return w
 }
@@ -102,7 +101,7 @@ test('a tests or tools build adds no CHANGELOG section: refused, nothing written
     assert.deepEqual(w.written, {})
   }
   for (const folder of ['/w/dev', '/w/bugs']) {
-    const w = world({ folder, files: { '/s/section.md': section(3), [`${folder}/CHANGELOG.md`]: CHANGELOG, [`${folder}/skills/writing-std/check.py`]: 'the check' } })
+    const w = world({ folder, files: { '/s/section.md': section(3), [`${folder}/CHANGELOG.md`]: CHANGELOG } })
     assert.equal(shipDocs(w, folder, ['--changelog', '/s/section.md']), '')
     assert.ok(w.written[`${folder}/CHANGELOG.md`])
   }
@@ -125,14 +124,16 @@ test('an untagged bullet is refused; with a long sentence both are named togethe
   assert.match(said, /section\.md:3: 26 words/)
 })
 
-test('a build without the check is refused; a crash of the check is named as one, not as long sentences', () => {
-  const missing = world({ files: { '/s/section.md': section(3) } })
-  delete missing.files[CHECK]
-  assert.match(ship(missing, '--changelog', '/s/section.md'), /\/w\/pr-watch-work\/dev\/skills\/writing-std\/check\.py is missing/)
-  assert.deepEqual(missing.written, {})
-  const { w, said } = changelog(section(3), { check: () => ({ status: 1, out: '', err: 'RuntimeError: Boom\n' }) })
-  assert.match(said, /skills\/writing-std\/check\.py failed \(exit 1\):\n {2}RuntimeError: Boom/)
+test('a missing prw and exit 2 are failures; exit 1 with a stderr line still lists the sentences', () => {
+  let { w, said } = changelog(section(3), { check: () => null })
+  assert.match(said, /prw writing check did not run: prw is not found/)
+  assert.deepEqual(w.written, {})
+  ;({ w, said } = changelog(section(3), { check: () => ({ status: 2, out: '', err: 'no such file\n' }) }))
+  assert.match(said, /prw writing check failed \(exit 2\):\n {2}no such file/)
   assert.doesNotMatch(said, /Split these sentences/)
+  assert.deepEqual(w.written, {})
+  ;({ w, said } = changelog(section(3), { check: () => ({ status: 1, out: 'a.md:3: 26 words\n', err: 'prw: 1 long\n' }) }))
+  assert.match(said, /Split these sentences:\n {2}a\.md:3: 26 words/)
   assert.deepEqual(w.written, {})
 })
 

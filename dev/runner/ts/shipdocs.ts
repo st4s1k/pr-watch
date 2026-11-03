@@ -15,9 +15,9 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import type { Added } from './builddiff.ts'
 import { handRefusal, PAGES } from './handcheck.ts'
 import { nameRefusal } from './namecheck.ts'
-import { lastName, trimSlashes } from './names.ts'
+import { lastName } from './names.ts'
 import type { Shown } from '../../pictures/realwords.ts'
-import { CHECK, writingRefusal, type Ran } from './writingcheck.ts'
+import { writingRefusal, type Ran } from './writingcheck.ts'
 
 export type ShipDocsWorld = {
   tools: string                                     // the tools root, named in the refusals
@@ -28,7 +28,7 @@ export type ShipDocsWorld = {
   added(paths: string[]): Added[]                   // the lines the build adds under these paths (builddiff.mjs)
   pictures(): string[]                              // its side-by-side pictures: new or changed tests/looks/*.png, real PNGs
   shows(picture: string): Shown[]                   // the real words a picture shows (realwords.check), Failed when unread
-  writing(check: string, section: string): Ran      // the writing-std check run on the section file
+  writing(section: string): Ran | null              // prw writing check run on the section file; null: no prw
 }
 
 const QUIET = ['testfix', 'testfix-fix', 'tools']   // build folders of the tests runner (world.mjs LANES) and the tools runner
@@ -83,8 +83,7 @@ export function shipDocs(w: ShipDocsWorld, wt: string, args: string[]): string {
     section = w.read(sectionFile).trim()
     const bad = untagged(section)
     refused.push(bad.length ? FORMAT + bad.join('\n  ') : null)
-    const check = `${trimSlashes(wt)}/${CHECK}`
-    refused.push(writingRefusal(check, w.isFile(check) ? w.writing(check, sectionFile) : null))   // a sentence over 25 words
+    refused.push(writingRefusal(w.writing(sectionFile)))   // a sentence over 25 words
   }
   const told = refused.filter((r): r is string => !!r)
   if (told.length) return told.join('\n\n')

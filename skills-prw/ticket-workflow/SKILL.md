@@ -597,7 +597,7 @@ touch: that is a ticket of its own. Why: the maintainer adopted the boy-scout ru
 
 Before the branch has a PR, mark a new file intent-to-add the moment it is written (`git add -N <path>`), so the
 IDE's Local Changes shows it. Once the PR is open, stage a new file normally and never `git add -N`. Why: PR Watch
-watches only a branch with a PR, and there an intent-to-add file counts as uncommitted for `git status --porcelain
+watches only a branch with a PR. There an intent-to-add file counts as uncommitted for `git status --porcelain
 --untracked-files=no`, so Auto-rebase skips the branch and the fixed-locally stash fails.
 
 **When something is blocked on another ticket, hardcode a safe placeholder** so the flow still works,

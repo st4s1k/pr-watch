@@ -2,7 +2,7 @@
 //! sprint open (its Done tickets in a fold under it), "Started, outside this sprint", a fold per future sprint,
 //! "Backlog", a fold per past sprint, "Done, no sprint". A story goes as one unit with its subtasks under it, placed
 //! by the story's row. A row that is someone else's is grey and says whose it is.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::DateTime;
 use prw_core::store::Connection;
@@ -10,7 +10,7 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{card, flow, moves, others, read, stage};
+use crate::{button, card, flow, moves, others, read, stage};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -75,6 +75,7 @@ fn side(row: &Value) -> Value {
 
 /// What a row knows beyond the Jira read: its PRs and the kept step.
 struct Kept<'a> {
+    head: bool,
     state_dir: &'a std::path::Path,
     conn: &'a Connection,
     prs: &'a [Pr],
@@ -120,7 +121,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": null, "card": card::of(kept.state_dir, kept.conn, key), "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key), "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
         "stage": stage_line.unwrap_or(Value::Null),
     });
     if theirs {
@@ -381,11 +382,17 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let said = moves::said(conn, clock::now());
     let prs = prs::by_ticket(conn);
     let steps = flow::steps_of(conn, &all);
+    let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
+    let heads: HashSet<&str> = all
+        .iter()
+        .filter_map(|row| row["parent"]["key"].as_str())
+        .collect();
     let lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
             let kept = Kept {
+                head: heads.contains(key.as_str()),
                 state_dir,
                 conn,
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
@@ -394,7 +401,6 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
             (key.clone(), line(row, said.get(&key), &kept))
         })
         .collect();
-    let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
     let nested = |row: &Value| {
         row["parent"]["key"]
             .as_str()

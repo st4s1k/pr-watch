@@ -11,11 +11,10 @@ use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log, settings};
-use prw_sessions::record;
 use serde_json::Value;
 
 use crate::flow::{blocker, move_step, steps_of, TABLE};
-use crate::{branches, claims, prs, read, work};
+use crate::{branches, button, claims, prs, read, work};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -68,7 +67,7 @@ fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<St
 /// key. A branch that cannot be looked up is not nothing.
 fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
     !prs::has_any(conn, key)
-        && record::all(conn).is_ok_and(|all| all.iter().all(|one| one.key != key))
+        && button::no_session(conn, key)
         && branches::naming(state_dir, key).is_ok_and(|found| found.is_empty())
 }
 

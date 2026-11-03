@@ -6,13 +6,14 @@
 // place, keeping its first line; its text goes under the row, across the table from the Title column, one row open on
 // the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
 // board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). The row where builds pause is amber with a pause mark, and it and the rows
-// under it fade, as the terminal board fades what waits. Under a long list: its pages (pages.rs).
+// under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
 use crate::rowmenu::{actions, has_action, menu, tint};
 use crate::run::Cmd;
 use crate::icons::Icon;
 use crate::pages::{footer, Page};
+use crate::wheel::wheel;
 use crate::widths::{fit_all, width};
 use crate::theme::{regular, COLUMNS, LINE, BODY, SMALL, TEXT2, TEXT3};
 use crate::Board;
@@ -147,27 +148,27 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     }
     let n = shown(b, t.key, t.first).min(rows.len());
     let total = rows.len();
-    let pages = total.div_ceil(n.max(1));
-    let page = b.pages.get(t.key).copied().unwrap_or(0).min(pages - 1);
-    let (sorted_now, from) = (b.sorts.contains_key(t.key), page * n);
+    let from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
+    let sorted_now = b.sorts.contains_key(t.key);
     let all = sorted(b, t.key, rows);
     // fade from the paused row on, unless the list is sorted: then its order is no queue
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
-    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
     let ctx = ui.ctx().clone();
+    let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions));
+    // fit to every row, so the columns stay put while the rows move
+    let widths = fit_all(&ctx, t.columns, &all, ui_room, slot);
+    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
+    let top = ui.cursor().top();
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
-    let ui_room = ui.available_width();
     let mut builder = TableBuilder::new(ui)
         .id_salt(t.key)
         .vscroll(false)
         .striped(true)
         .cell_layout(Layout::left_to_right(Align::Center))
         .sense(Sense::click());
-    let slot = action_slot(&ctx, t.actions);
-    let widths = fit_all(&ctx, t.columns, &rows, ui_room, slot);
     let mut names = vec![]; // where each column name stands, for the pinned copy (pin.rs)
     for (i, c) in t.columns.iter().enumerate() {
         builder = builder.column(column(c, widths[i]));
@@ -299,6 +300,10 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             }
         });
     crate::pin::note_columns(&ctx, t.key, names);
+    let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
+    if let Some(first) = wheel(&ctx, t.key, area, from, n, total) {
+        b.pages.insert(t.key.into(), first);
+    }
     ctx.data_mut(|d| match now {
         Some(i) => {
             d.insert_temp(hovered_id(t.key), i);
@@ -308,14 +313,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         }
     });
     if total > t.first.min(total) || b.rows.contains_key(t.key) {
-        let p = Page {
-            from,
-            count: rows.len(),
-            total,
-            page,
-            pages,
-        };
-        footer(ui, b, t.key, p);
+        footer(ui, b, t.key, Page { from, count: rows.len(), total });
     }
 }
 

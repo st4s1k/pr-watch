@@ -6604,3 +6604,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   reviewers"). Why, the maintainer on recommending, 2026-11-04: "do not recommend". On fyis, "don't overload sam's
   head with fyi's if something is undefined, make it a question". On stacks, "approves don't matter on non-into-main
   branches, cause it's gonna be merged one by one and rebased each time". And at 01:14 a "yes" to all of it.
+- **The review lock shows its six steps as rows from step 1 (2026-11-04).** One row per step holds its bar, its name
+  and one line of what it does. A skipped step says why. The horizontal stepper and the numbered list in the fold go.
+  This is a Then on the entries at `:2476-2481`, `:2491-2496` and `:6135-6137`. Line 1, `Waiting for` and `Updated`
+  stay, because `bin/cardread.py` reads them. Step 6 says "gives its verdict" in place of "approves or asks for
+  changes". Rust item review-steps-as-rows, queued in the Rust lane now and not in `later/`. Why: the maintainer,
+  2026-11-03: "how review works should always be visible, as soon as the progress message appears". Then
+  2026-11-04: "b", then "queue it now in rust lane".

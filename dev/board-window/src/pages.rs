@@ -7,13 +7,11 @@ use eframe::egui::{Align, Layout, RichText, Ui};
 
 const PICKS: [&str; 5] = ["4", "6", "8", "10", "all"];
 
-/// The table's page and the rows it shows: from, how many, of how many
+/// The rows a table shows: its first, how many, of how many
 pub struct Page {
     pub from: usize,
     pub count: usize,
     pub total: usize,
-    pub page: usize,
-    pub pages: usize,
 }
 
 pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page) {
@@ -29,11 +27,12 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page) {
             .color(TEXT3),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if quiet(ui, b, Icon::Right, "Next page", key, p.page + 1 < p.pages, vec![]) {
-                b.pages.insert(key.into(), p.page + 1);
+            let end = p.from + p.count;
+            if quiet(ui, b, Icon::Right, "Next page", key, end < p.total, vec![]) {
+                b.pages.insert(key.into(), (p.from + p.count).min(p.total - p.count));
             }
-            if quiet(ui, b, Icon::Left, "Previous page", key, p.page > 0, vec![]) {
-                b.pages.insert(key.into(), p.page - 1);
+            if quiet(ui, b, Icon::Left, "Previous page", key, p.from > 0, vec![]) {
+                b.pages.insert(key.into(), p.from.saturating_sub(p.count));
             }
             let face = match b.rows.get(key) {
                 Some(&usize::MAX) => "all".to_string(),

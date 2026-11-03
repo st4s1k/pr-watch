@@ -49,6 +49,7 @@ mod notes;
 mod now;
 pub mod once;
 mod pages;
+mod wheel;
 mod parts;
 mod paths;
 mod pin;
@@ -115,7 +116,7 @@ pub struct Board {
     pub touched: HashMap<String, bool>, // the parts you folded or opened, and whether each is folded now (kept)
     pub sorts: HashMap<String, (usize, bool)>, // a table's column and whether it goes up
     pub rows: HashMap<String, usize>,
-    pub pages: HashMap<String, usize>,
+    pub pages: HashMap<String, usize>, // a cut table's first row shown (pages.rs, wheel.rs)
     pub opened: Option<(String, String)>, // the one open row: its table's key and its title
     pub log: bool,                        // Sessions' Log opened the log under it
     pub picks: HashMap<String, String>,   // a choice's or a dropdown's name, and what it shows now

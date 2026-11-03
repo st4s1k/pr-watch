@@ -152,3 +152,7 @@ When the maintainer says to take a UI item now and the topic's Dig already descr
 same reply whether they want the picture first. **Why:** 2026-11-03 23:07 "move B ahead, take it now"; I sent a mockup
 agent, and at 23:09 they said "don't waste time on mockup now". **How to apply:** the offer of a picture is one line,
 never a started agent.
+
+queue-add takes a Markdown item, not JSON: the first line is `**<title>** *(S · bug)*`, then Why, What you'll see,
+Expected, Confirmed. It writes the .json and dev/queue/items/<name>.md itself. Why: on 2026-11-03 I gave it JSON and
+wrote items/ by hand, and it refused twice.

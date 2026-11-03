@@ -3,7 +3,21 @@
 use board_window::held::{hold, World};
 use serde_json::{json, Value};
 
-fn world(name: &str) -> World {
+// the temp folder goes when the test ends, a failed one included
+struct Temp(World, std::path::PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.1);
+    }
+}
+impl std::ops::Deref for Temp {
+    type Target = World;
+    fn deref(&self) -> &World {
+        &self.0
+    }
+}
+
+fn world(name: &str) -> Temp {
     let dir = std::env::temp_dir().join(format!("dev-guard-held-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -16,7 +30,7 @@ fn world(name: &str) -> World {
     let guard = "grep -q 'TMPDIR\\|prw repo' && { echo 'outside its folders' >&2; exit 2; }; exit 0 # guard ";
     let settings = json!({"hooks": {"PreToolUse": [{"hooks": [{"command": guard}]}]}}).to_string();
     let sessions = json!({"sessions": [{"id": "plan-API-4843", "command": ["claude", "--settings", settings]}]}).to_string();
-    World { decisions: dir.join("DECISIONS.md"), held_dir: dir.join("held"), sessions }
+    Temp(World { decisions: dir.join("DECISIONS.md"), held_dir: dir.join("held"), sessions }, dir)
 }
 
 fn quiz(q: &str) -> Value {
@@ -38,7 +52,7 @@ fn a_quiz_with_a_draft_pr_is_held_once_with_the_decisions_line() {
 
 #[test]
 fn a_quiz_with_no_matching_words_passes() {
-    assert!(hold(&quiz("Which colour for the button?"), &world("plain")).is_none());
+    assert!(hold(&quiz("Which colour for the button?"), &*world("plain")).is_none());
 }
 
 #[test]

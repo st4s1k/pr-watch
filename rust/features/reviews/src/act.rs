@@ -11,14 +11,15 @@ use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{claim, holds, level, pass, start, ticketprint, view};
+use crate::{claim, closes, holds, level, pass, start, ticketprint, view};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     crate::session::sweep(ctx, state_dir);
-    let done = settle(ctx, state_dir)
+    let done = closes::run(ctx, state_dir)
+        .and_then(|()| settle(ctx, state_dir))
         .and_then(|()| ticketprint::watch(ctx, state_dir))
         .and_then(|()| discover(ctx, state_dir))
         .and_then(|()| start::next(ctx, state_dir))

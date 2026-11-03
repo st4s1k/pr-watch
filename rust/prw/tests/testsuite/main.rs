@@ -42,6 +42,7 @@ mod reviews_one_row;
 mod reviews_out_of_date;
 mod reviews_pass_moves_pr;
 mod reviews_private;
+mod reviews_private_closes;
 mod reviews_queue;
 mod reviews_second_pass_words;
 mod reviews_words;

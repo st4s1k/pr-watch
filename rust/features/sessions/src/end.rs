@@ -3,14 +3,16 @@
 use std::path::Path;
 use std::time::Duration;
 
-use prw_core::clock;
 use prw_core::session::client;
 use prw_core::store::Connection;
+use prw_core::{clock, log, settings};
 
 use crate::record::{self, Record};
 
 /// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
+/// The kind of a review session.
+const REVIEW: &str = "review";
 /// How long a closed host may take to go.
 const CLOSING: Duration = Duration::from_secs(3);
 
@@ -29,15 +31,37 @@ pub fn wait_gone(state_dir: &Path, id: &str, limit: Duration) {
     }
 }
 
+/// True when `session` has lasted past its time at `now`. A review session stays open `stay_open_minutes` after its
+/// pass instead of the Idle table's time, and not while its terminal is open (`attached`).
+fn lasted(session: &Record, attached: bool, state_dir: &Path, now: i64) -> bool {
+    let since = session.event_at.max(session.began);
+    if session.kind != REVIEW {
+        return crate::overdue(&session.state, since, now);
+    }
+    session.state == "idle"
+        && !attached
+        && now > since + settings::stay_open_minutes(state_dir) * 60
+}
+
 /// Ends the records whose host is gone, and closes the sessions that have lasted past their state's time (Starting
 /// that never became Working, Idle for too long).
 pub fn reap(conn: &mut Connection, state_dir: &Path) -> Result<(), String> {
     let now = clock::now();
     for session in record::live(conn)? {
         let starting = session.state == "starting" && session.began + START_GRACE > now;
-        if !starting && client::info(state_dir, &session.host).is_err() {
+        let info = client::info(state_dir, &session.host);
+        if !starting && info.is_err() {
             record::set_state(conn, &session.id, "ended")?;
-        } else if crate::overdue(&session.state, session.event_at.max(session.began), now) {
+            continue;
+        }
+        let attached = info.is_ok_and(|info| info["attached"] == true);
+        let overdue = if session.state == "starting" {
+            crate::overdue(&session.state, session.began, now)
+        } else {
+            lasted(&session, attached, state_dir, now)
+        };
+        if overdue {
+            log::action(&format!("{}: closed: idle too long", session.id));
             close(conn, state_dir, &session)?;
         }
     }

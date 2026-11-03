@@ -11,6 +11,7 @@ use prw_pr::pr::Pr;
 use prw_push::key_of;
 use serde_json::Value;
 
+use crate::closes;
 use crate::press::{no, said, Said};
 
 /// The item move each mark makes.
@@ -59,6 +60,7 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if let Err(why) = kept {
         return no(format!("{toast}: {}", why.line));
     }
+    let _ = closes::check(ctx, state_dir, &key);
     let word = if mark.is_empty() { "open again" } else { mark };
     said(true, format!("{toast}: {id} marked {word}"))
 }

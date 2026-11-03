@@ -133,6 +133,12 @@ pub fn setup(tickets: &[Value]) -> (World, FakeJira) {
 /// saved: the first read of Jira starts nothing.
 pub fn setup_with(tickets: &[Value], settings: Value, hours: Option<Value>) -> (World, FakeJira) {
     let (w, jira) = setup(tickets);
+    save_tickets(&w, &jira, settings, hours);
+    (w, jira)
+}
+
+/// These `tickets` settings and working hours saved again, as the Settings screen would.
+pub fn save_tickets(w: &World, jira: &FakeJira, settings: Value, hours: Option<Value>) {
     let repos = [("acme/ops", "ops"), ("acme/orders", "orders")];
     let mut block = settings;
     block["jira_moves"] = serde_json::from_str(MOVES).unwrap();
@@ -142,7 +148,6 @@ pub fn setup_with(tickets: &[Value], settings: Value, hours: Option<Value>) -> (
         config["working_hours"] = hours;
     }
     w.s.config(&config.to_string());
-    (w, jira)
 }
 
 /// The prompts the programs started under `tag` were given that hold `needle`.

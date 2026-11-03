@@ -5,8 +5,11 @@
 //! ticket's PRs, those open now and those that come.
 use crate::common;
 
+use common::ghworld::{answer, node, open_prs_with};
 use common::jiraworld::issue;
-use common::ticketworld::{check_with, github, kept, post, say, serve, setup_with, ticket};
+use common::ticketworld::{
+    check_with, github, kept, post, save_tickets, say, serve, setup_with, ticket,
+};
 use serde_json::{json, Value};
 
 const IN: &str = "2026-11-02T09:01:00Z";
@@ -189,4 +192,145 @@ fn the_cards_fully_automatic_switch_sets_auto_fix_and_auto_push_of_its_prs() {
         "a check does not set it again"
     );
     server.stop();
+}
+
+fn switch_of(w: &common::World, pr: &str, name: &str) -> Option<i64> {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    db.query_row(
+        "SELECT value FROM switches WHERE key = ?1 AND name = ?2",
+        [pr, name],
+        |row| row.get(0),
+    )
+    .ok()
+}
+
+#[test]
+fn a_ticket_follows_the_top_fully_automatic_switch_until_its_own_choice_is_set() {
+    let (w, jira) = setup_with(
+        &[
+            ticket("API-10", "Add the void flag to orders"),
+            ticket("API-11", "Add the audit line to orders"),
+            ticket("API-12", "Add the export to orders"),
+        ],
+        json!({"auto_full": true}),
+        None,
+    );
+    let server = serve(&w, "top");
+    // API-10 follows the switch (on); API-11 is set off by hand in Start's dialog; API-12 follows too
+    for body in [
+        json!({"key": "API-10"}),
+        json!({"key": "API-11", "full": false}),
+        json!({"key": "API-12", "full": true}), // like the switch: it follows
+    ] {
+        let started = post(&server, "/api/tickets/start", &body);
+        assert_eq!(started["ok"], true, "{started}");
+    }
+    github(
+        &w,
+        &[
+            (10, "API-10", "open"),
+            (11, "API-11", "open"),
+            (12, "API-12", "open"),
+        ],
+    );
+    check_with(&w, IN, "top");
+    for (pr, want) in [("orders#10", 1), ("orders#11", 0), ("orders#12", 1)] {
+        for name in ["auto_fix", "auto_push"] {
+            assert_eq!(switch_of(&w, pr, name), Some(want), "{pr} {name}");
+        }
+    }
+
+    // the top switch off, then on: only the tickets that follow it (API-10, API-12) and their open PRs change
+    for (top, at, want) in [
+        (false, "2026-11-02T09:02:00Z", 0),
+        (true, "2026-11-02T09:03:00Z", 1),
+    ] {
+        save_tickets(&w, &jira, json!({"auto_full": top}), None);
+        check_with(&w, at, "top");
+        for (pr, want) in [("orders#10", want), ("orders#11", 0), ("orders#12", want)] {
+            assert_eq!(
+                switch_of(&w, pr, "auto_fix"),
+                Some(want),
+                "{pr} with the switch {top}"
+            );
+        }
+    }
+    server.stop();
+}
+
+#[test]
+fn a_ticket_follows_the_top_switch_when_it_is_off_too() {
+    let (w, _jira) = setup_with(
+        &[ticket("API-10", "Add the void flag to orders")],
+        json!({"auto_full": false}),
+        None,
+    );
+    let server = serve(&w, "topoff");
+    post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
+    github(&w, &[(10, "API-10", "open")]);
+    check_with(&w, IN, "topoff");
+    assert_eq!(switch_of(&w, "orders#10", "auto_fix"), Some(0));
+    assert_eq!(switch_of(&w, "orders#10", "auto_push"), Some(0));
+    server.stop();
+}
+
+fn progressing(key: &str) -> Value {
+    issue(
+        key,
+        &format!("Working on orders {key}"),
+        "Story",
+        ("In Progress", "indeterminate"),
+        Some("active"),
+    )
+}
+
+/// What origin says of the branches that name `key`.
+fn branches(key: &str, names: &[&str]) -> Value {
+    let nodes: Vec<Value> = names.iter().map(|name| json!({"name": name})).collect();
+    answer(
+        &["api", "graphql"],
+        &[&format!("key={key}")],
+        json!({"data": {"repository": {"refs": {"nodes": nodes}}}}).to_string(),
+    )
+}
+
+#[test]
+fn plan_by_itself_also_starts_an_in_progress_ticket_with_nothing_on_it() {
+    let (w, jira) = setup_with(
+        &[
+            progressing("API-20"),
+            progressing("API-21"),
+            progressing("API-22"),
+            progressing("API-23"),
+        ],
+        json!({}),
+        None,
+    );
+    // API-22 has a PR of yours; API-21 a branch on origin that names it (API-23's is "API-230": another ticket's)
+    open_prs_with(
+        &w.s,
+        &[(22, node(22, "me", "API-22 Do the thing", json!({})))],
+        vec![
+            branches("API-21", &["feature/api-21-void"]),
+            branches("API-23", &["API-230-other"]),
+            branches("API-20", &[]),
+        ],
+    );
+    check_with(&w, IN, "idle");
+    save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 4}), None);
+    check_with(&w, "2026-11-02T09:02:00Z", "idle");
+    assert_eq!(state_of(&w, "API-20"), "read", "nothing on it");
+    assert_eq!(state_of(&w, "API-23"), "read", "a branch of another ticket");
+    assert_eq!(state_of(&w, "API-21"), "", "a branch on origin names it");
+    assert_eq!(state_of(&w, "API-22"), "", "a PR of yours");
+    assert!(
+        common::wait(|| common::ticketworld::sent(&w, "idle", "Ticket API-20").len() == 1),
+        "its plan session heard the ticket"
+    );
+    // a second check starts nothing twice
+    check_with(&w, "2026-11-02T09:03:00Z", "idle");
+    assert_eq!(
+        common::ticketworld::sent(&w, "idle", "Ticket API-20").len(),
+        1
+    );
 }

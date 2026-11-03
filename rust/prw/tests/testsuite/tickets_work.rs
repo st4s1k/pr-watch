@@ -7,7 +7,8 @@ use crate::common;
 use common::gitworld;
 use common::jiraworld::issue;
 use common::ticketworld::{
-    check, github, jira_of, kept, post, prompt, say, serve, setup, stage, sub, ticket, world,
+    check, github, jira_of, kept, post, prompt, say, serve, setup, setup_with, stage, sub, ticket,
+    world,
 };
 use common::{flag, tag_env, wait};
 use serde_json::{json, Value};
@@ -265,10 +266,14 @@ fn the_session_moves_its_own_work_with_prw_repo_only_to_a_watched_other_repo() {
 
 #[test]
 fn the_prs_of_a_ticket_pr_watch_started_get_auto_fix_and_auto_push_but_other_tickets_do_not() {
-    let (w, _jira) = setup(&[
-        ticket("API-5121", "Add the void flag to orders"),
-        ticket("API-9", "Another orders thing"),
-    ]);
+    let (w, _jira) = setup_with(
+        &[
+            ticket("API-5121", "Add the void flag to orders"),
+            ticket("API-9", "Another orders thing"),
+        ],
+        json!({"auto_full": true}),
+        None,
+    );
     let server = serve(&w, "switch");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
@@ -466,5 +471,57 @@ fn a_tickets_checkout_stays_while_its_resumed_session_works_in_it() {
     assert!(wait(|| w.state_of(id.0) == "working"));
     check(&w, "2026-11-02T09:07:00Z");
     assert!(folder.join(".git").exists(), "a session runs there");
+    server.stop();
+}
+
+/// A ticket whose title names no repo and whose text uses these code names.
+fn naming(key: &str, names: &str) -> Value {
+    let mut one = ticket(key, "Retry the void");
+    one["fields"]["description"] = json!({"type": "doc", "version": 1, "content": [{"type": "paragraph",
+        "content": [{"type": "text", "text": format!("Change {names} in the handler.")}]}]});
+    one
+}
+
+/// GitHub's code search: `repo` holds `name`.
+fn code_in(repo: &str, name: &str) -> Value {
+    json!({"args": ["search", "code"], "has": [name, repo], "stdout": r#"[{"path": "a/B.java"}]"#})
+}
+
+#[test]
+fn start_picks_the_repo_whose_code_holds_the_names_the_ticket_uses_and_no_repo_when_two_do() {
+    let (w, _jira) = setup(&[
+        naming("API-31", "OrderService and void_flag"),
+        naming("API-32", "PaymentGateway and LedgerEntry"),
+    ]);
+    w.s.world(
+        &json!({"answers": [
+            code_in("acme/orders", "OrderService"),
+            code_in("acme/orders", "void_flag"),
+            code_in("acme/orders", "PaymentGateway"),
+            code_in("acme/ops", "LedgerEntry"),
+            {"args": ["search", "code"], "stdout": "[]"},
+        ]})
+        .to_string(),
+    );
+    let server = serve(&w, "code");
+
+    // two names of orders, none of ops: orders
+    let one = post(&server, "/api/tickets/start", &json!({"key": "API-31"}));
+    assert_eq!(one["ok"], true, "{one}");
+    let first = prompt(&w, "code", 0);
+    assert!(first.contains("Repo: orders"), "{first}");
+    assert!(
+        first.contains(&format!(
+            "($WORK): {}",
+            w.s.state().join("tickets/API-31").display()
+        )),
+        "{first}"
+    );
+
+    // one name in each repo: a tie is no pick, the session names the repo
+    let two = post(&server, "/api/tickets/start", &json!({"key": "API-32"}));
+    assert_eq!(two["ok"], true, "{two}");
+    let second = prompt(&w, "code", 1);
+    assert!(second.contains("No repo is picked yet"), "{second}");
     server.stop();
 }

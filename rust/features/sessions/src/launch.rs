@@ -235,11 +235,16 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
 /// (`prw event`), what the kind's table allows, the attribution off
 /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
 fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id: &str) -> Value {
+    // a plan or build session also writes its ticket's folder and reads the skills (never writes them)
+    let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
+    let mut folders = vec![options.folder.clone()];
+    folders.extend(on_ticket.then(|| paths::ticket_work(state_dir, job.ticket)));
     let limits = json!({
         "kind": options.words.spec().name,
-        "folders": [options.folder],
+        "folders": folders,
+        "read": if on_ticket { vec!["~/.claude/skills"] } else { Vec::new() },
         "jira_keys": [job.ticket],
-        "tickets_dir": settings::setting(state_dir, "tickets_dir"),
+        "tickets_dir": settings::setting(state_dir, "tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
     });
     let guard = format!(

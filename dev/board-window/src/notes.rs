@@ -5,6 +5,7 @@ use crate::cards::{section, Head};
 use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
 use crate::lane::unread_lines;
+use crate::nosession::action_why;
 use crate::run::cmd;
 use crate::parts::fact;
 use crate::read::{errors as errors_of, lanes, released, systems, tests_job};
@@ -184,7 +185,8 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
                 let mut clear = vec!["errorwatch", "--clear-shown"];
                 clear.extend(done.iter().map(String::as_str));
                 let command = if done.is_empty() { vec![] } else { cmd(&clear) };
-                action(ui, b, Icon::CleanUp, "Clear done", "", Kind::Plain, command);
+                let why = done.is_empty().then_some("No finished error to clear.");
+                action_why(ui, b, Icon::CleanUp, "Clear done", "", Kind::Plain, why, command);
             }
         },
         |ui, b| {

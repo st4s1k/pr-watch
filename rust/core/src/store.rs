@@ -8,7 +8,7 @@ pub use rusqlite::Connection;
 use rusqlite::TransactionBehavior;
 
 /// The steps of the schema: step N takes the db from version N-1 to N.
-const STEPS: [&str; 9] = ["
+const STEPS: [&str; 10] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -71,6 +71,11 @@ CREATE TABLE drafts (chat TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE ticket_asks (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 ", "
 CREATE TABLE memory (key TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL);
+", "
+ALTER TABLE sessions ADD COLUMN doing TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN waits TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN waits_on TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN line_at INTEGER NOT NULL DEFAULT 0;
 "];
 
 /// The schema version this build expects: the number of steps.

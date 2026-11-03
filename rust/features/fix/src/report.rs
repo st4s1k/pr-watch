@@ -6,37 +6,34 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_push::{key_of, post};
-use prw_sessions::record::{self, Change};
+use prw_sessions::event::one_line;
+use prw_sessions::record::{self, Line};
 
 /// The steps that can fail on the network.
 const STEPS: [&str; 2] = ["replies", "description"];
 
-/// `prw now`: the live line of the session `id`; `waits` and `on` say what it waits for. Empty text clears it.
+/// `prw now`: the live line of the session `id`; `waits` and `on` say what it waits for and on whom. Empty text clears it.
 pub fn now(
     ctx: &mut Ctx,
     id: &str,
     text: &str,
     waits: Option<(&str, &str)>,
 ) -> Result<String, Failure> {
-    let session = record::get(ctx.conn, id)
+    record::get(ctx.conn, id)
         .map_err(refused)?
         .ok_or_else(|| refused(format!("{id} is no session of PR Watch")))?;
-    let line = match waits {
-        Some((what, who)) => format!("{text} · waits for {what} on {who}"),
-        None => text.to_string(),
+    let (waits, on) = waits.unwrap_or_default();
+    let line = Line {
+        doing: one_line(text),
+        waits: waits.into(),
+        on: on.into(),
+        at: if text.is_empty() { 0 } else { ctx.now },
     };
-    let change = Change {
-        state: None,
-        event: &session.event,
-        now: Some(&line),
-        tool: None,
-        restarted: None,
-    };
-    record::change(ctx.conn, id, &change, session.event_at).map_err(refused)?;
-    Ok(if line.is_empty() {
-        format!("{id}: line cleared\n")
-    } else {
-        format!("{id}: {line}\n")
+    record::set_line(ctx.conn, id, &line).map_err(refused)?;
+    Ok(match (text.is_empty(), waits.is_empty()) {
+        (true, _) => format!("{id}: line cleared\n"),
+        (false, true) => format!("{id}: {}\n", line.doing),
+        (false, false) => format!("{id}: {}; waits for {waits} ({on})\n", line.doing),
     })
 }
 

@@ -31,6 +31,17 @@ pub struct Record {
     pub tool_at: i64,
     /// True after a SessionEnd with no done started it again; a stop clears it.
     pub restarted: bool,
+    /// The line it keeps about itself (`prw now`): what it does, what it waits for and on whom, and when it said so.
+    pub line: Line,
+}
+
+/// What a session says about itself: `waits` and `on` come together or not at all.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Line {
+    pub doing: String,
+    pub waits: String,
+    pub on: String,
+    pub at: i64,
 }
 
 /// What a claim got.
@@ -47,7 +58,7 @@ pub enum Claim {
     Waits { live: usize, cap: usize },
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at";
 
 /// The sessions that hold what `?1` (the PR) and `?2` (the ticket) name: the PR's, else a ticket's with no PR.
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
@@ -71,6 +82,12 @@ fn read(row: &Row) -> rusqlite::Result<Record> {
         tool: row.get(14)?,
         tool_at: row.get(15)?,
         restarted: row.get::<_, i64>(16)? != 0,
+        line: Line {
+            doing: row.get(17)?,
+            waits: row.get(18)?,
+            on: row.get(19)?,
+            at: row.get(20)?,
+        },
     })
 }
 
@@ -280,6 +297,31 @@ pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), String
     tx.execute(
         "UPDATE sessions SET state = 'starting', began = ?2 WHERE id = ?1",
         params![id, began],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
+/// The live session that holds `word`: a ticket's key, or a PR as `<repo>#<number>`.
+pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND (pr = ?1 OR key = ?1)
+             ORDER BY since DESC LIMIT 1"
+        ),
+        [word],
+        read,
+    )
+    .optional()
+    .map_err(broken)
+}
+
+/// Keeps `line` as the session's own line (an empty one clears it).
+pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
+        params![id, line.doing, line.waits, line.on, line.at],
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)

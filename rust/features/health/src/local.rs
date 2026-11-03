@@ -2,7 +2,7 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::{paths, store};
+use prw_core::{clock, paths, store};
 use prw_errors::Record;
 
 use crate::Problem;
@@ -98,20 +98,55 @@ pub fn sessions(state_dir: &Path) -> Vec<Problem> {
         .collect()
 }
 
-/// Each error that needs you: open, and an error or worse.
+/// A live session waits on PR Watch this long before it is a problem.
+const WAIT_MINUTES: i64 = 30;
+/// An error is a problem once it has failed this long since it was first seen ...
+const ERROR_MINUTES: i64 = 60;
+/// ... and was seen again within this long.
+const SEEN_MINUTES: i64 = 30;
+
+/// Each live session whose own line (`prw now`) waits on PR Watch for over 30 minutes.
+pub fn waits(state_dir: &Path) -> Vec<Problem> {
+    let Ok(conn) = store::open(&paths::db(state_dir)) else {
+        return Vec::new();
+    };
+    let now = clock::now();
+    prw_sessions::record::live(&conn)
+        .unwrap_or_default()
+        .iter()
+        .filter(|one| {
+            one.line.on.eq_ignore_ascii_case("pr watch") && now - one.line.at > WAIT_MINUTES * 60
+        })
+        .map(|one| {
+            Problem::new(
+                &format!("waits:{}", one.id),
+                format!("session {} waits for PR Watch", one.id),
+            )
+            .since(one.line.at, &one.line.waits)
+        })
+        .collect()
+}
+
+/// Each open error above info that was first seen over an hour ago and seen in the last 30 minutes. The health
+/// check's own records are left out.
 pub fn errors(state_dir: &Path) -> Vec<Problem> {
     let Ok(conn) = store::open(&paths::db(state_dir)) else {
         return Vec::new();
     };
+    let now = clock::now();
     let records: Vec<Record> = prw_errors::list(&conn, false).unwrap_or_default();
     records
         .iter()
-        .filter(|record| matches!(record.severity.as_str(), "error" | "critical"))
+        .filter(|record| {
+            record.severity != "info"
+                && record.source != "health"
+                && record.recovered_at.is_none()
+                && now - record.first_seen > ERROR_MINUTES * 60
+                && now - record.last_seen <= SEEN_MINUTES * 60
+        })
         .map(|record| {
-            Problem::new(
-                &format!("error:{}", record.id),
-                format!("{}: {}", record.source, record.message),
-            )
+            Problem::new(&format!("error:{}", record.id), record.source.clone())
+                .since(record.first_seen, &record.message)
         })
         .collect()
 }

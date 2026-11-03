@@ -454,3 +454,43 @@ fn what_prw_does_to_a_pr_part_two() {
     check(T20);
     assert_eq!(session_log(&w, "plan5").matches("too late?").count(), 1);
 }
+
+const REBASING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_rebase": {"on": true},
+    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
+
+/// A PR in Fixing that is behind main is rebased once its fix session has ended, never under one that runs.
+#[test]
+fn a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended() {
+    let w = World::new(REBASING);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    let check = |now| {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    check(T0);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    check(T10);
+    let session = w.session(FIX).expect("one fix session");
+
+    // main moves while the session runs: the PR is behind, and nothing is rebased under the session
+    remote.main_moves(&w.s, "c.txt", "from main\n");
+    github(
+        &w,
+        &remote,
+        json!({"baseRefName": "main", "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"}),
+    );
+    check(T20);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+
+    // the session ends: the next check rebases the PR, one commit over the new main
+    let quit = w.s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
+    assert_eq!(quit.code, 0, "{}", quit.err);
+    assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+    check(T20);
+    assert_ne!(remote.branch_head(&w.s), remote.head);
+    assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
+    assert_eq!(remote.file(&w.s, "c.txt"), "from main");
+}

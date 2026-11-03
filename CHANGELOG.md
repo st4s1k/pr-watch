@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's first PR opens from the session's staged word
+- **Added** On a ticket you start, the build session stages its change and says `prw pr-staged <KEY>`. PR Watch then
+  makes the branch named after the key, commits once, pushes it and opens the PR ready for review, never a draft.
+- **Changed** The `pr-implement` skill no longer runs `git switch`, `git push` or `gh pr create`. The guard refused
+  them, so no first PR could open. The Branch and PR steps now stage and say the word.
+- **Changed** A second word opens no second PR.
+
 ### Checked every GitHub write against the old app
 
 - **Added** Nothing changes for you, only tests and a list. `dev/specs/rust-parity.md` now names the run that shows each

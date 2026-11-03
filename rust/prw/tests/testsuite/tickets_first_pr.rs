@@ -1,0 +1,193 @@
+//! A ticket's first PR, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh, the fake claude
+//! and a real git remote. The build session stages its change in the ticket's folder and says `prw pr-staged`: PR Watch
+//! makes the branch named after the key from the plan's base, commits with the session's message file, pushes the
+//! branch and opens the PR ready for review (never a draft). A second word opens no second PR, and My PRs shows the PR.
+use crate::common;
+
+use common::ghworld::{answer, node, open_prs_with};
+use common::gitworld::git;
+use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, ticket};
+use serde_json::{json, Value};
+
+const KEY: &str = "API-10";
+const ID: &str = "plan-API-10-orders";
+const URL: &str = "https://github.com/acme/orders/pull/167";
+
+fn creates(w: &common::World) -> Vec<Vec<String>> {
+    w.s.gh_calls()
+        .into_iter()
+        .filter(|call| call.starts_with(&["pr".to_string(), "create".to_string()]))
+        .collect()
+}
+
+#[test]
+fn the_staged_word_opens_the_first_pr_from_the_plans_base_and_a_second_opens_none() {
+    let (w, _jira, remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+    let server = serve(&w, "first");
+    let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
+    assert_eq!(started["ok"], true, "{started}");
+    let me = (ID, "first");
+    for word in ["plan", "planned"] {
+        assert_eq!(say(&w, me, &["step", KEY, word]).code, 0, "{word}");
+    }
+    let built = w.run(
+        &[],
+        "",
+        &["state", "move", "step", KEY, "build_it", "--by", "you"],
+    );
+    assert_eq!(built.code, 0, "{}", built.err);
+
+    // the plan names the base; the session stages its change and writes its texts
+    let work = w.s.state().join("tickets").join(KEY);
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(
+        work.join("plan.md"),
+        "# API-10\n\nRepo: orders\nBase: main, nothing it needs is only in an open PR\n",
+    )
+    .unwrap();
+    let folder = w.s.state().join("checkouts/tickets/orders-API-10");
+    std::fs::write(folder.join("void.txt"), "the void flag\n").unwrap();
+    git(&w.s, &folder, &["add", "void.txt"]);
+    let (message, body) = (work.join("commit.md"), work.join("description.md"));
+    std::fs::write(
+        &message,
+        "Add the void flag to orders\n\nWhy: it was missing.\n",
+    )
+    .unwrap();
+    std::fs::write(&body, "What: the void flag.\nWhy: API-10.\n").unwrap();
+    let words = |title: &'static str| {
+        [
+            "pr-staged",
+            KEY,
+            "--title",
+            title,
+            "--message-file",
+            message.to_str().unwrap(),
+            "--body-file",
+            body.to_str().unwrap(),
+        ]
+        .map(String::from)
+    };
+    let said = |title| {
+        let owned = words(title);
+        let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+        say(&w, me, &args)
+    };
+
+    // only after the tests: the step is Building, not Testing
+    w.s.world(
+        &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
+    );
+    let early = said("Add the void flag");
+    assert_eq!(early.code, 2, "{}", early.out);
+    assert!(early.err.contains("step"), "{}", early.err);
+    assert!(creates(&w).is_empty());
+    assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
+
+    // the word: one branch named after the key, one commit with the message file, one PR, ready for review
+    let opened = said("Add the void flag");
+    assert_eq!(opened.code, 0, "{}", opened.err);
+    assert!(opened.out.contains(URL), "{}", opened.out);
+    assert_eq!(kept(&w, KEY)["state"], "pr");
+    assert_eq!(remote.commits_over(&w.s, "main", KEY), 1);
+    assert_eq!(remote.file_of(&w.s, KEY, "void.txt"), "the void flag");
+    assert_eq!(
+        git(&w.s, &remote.dir, &["log", "-1", "--format=%s", KEY]),
+        "Add the void flag to orders"
+    );
+    let made = creates(&w);
+    assert_eq!(made.len(), 1, "{made:?}");
+    let at = |flag: &str| {
+        let place = made[0].iter().position(|arg| arg == flag).unwrap();
+        made[0][place + 1].clone()
+    };
+    assert_eq!(
+        (at("--base"), at("--head"), at("--title")),
+        (
+            "main".into(),
+            KEY.into(),
+            "[API-10] Add the void flag".into()
+        )
+    );
+    assert_eq!(at("--body-file"), body.to_str().unwrap());
+    assert!(!made[0].iter().any(|arg| arg.contains("draft")), "{made:?}");
+    // the ticket's folder lets go of the branch for the PR's own fix session
+    assert_eq!(
+        git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
+        "HEAD"
+    );
+
+    // a second word opens no second PR and pushes nothing new
+    let again = said("Add the void flag");
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.contains("no second PR"), "{}", again.out);
+    assert_eq!(creates(&w).len(), 1);
+    assert_eq!(remote.commits_over(&w.s, "main", KEY), 1);
+
+    // My PRs shows it at the next check
+    let pr: Value = node(
+        167,
+        "me",
+        "[API-10] Add the void flag",
+        json!({"headRefName": KEY}),
+    );
+    open_prs_with(&w.s, &[(167, pr)], vec![]);
+    check(&w, "2026-11-02T09:05:00Z");
+    let cards = w.run(&[], "", &["cards", "--json"]).json();
+    assert!(
+        cards["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|card| card["key"] == "orders#167"),
+        "{cards}"
+    );
+}
+
+#[test]
+fn a_word_with_nothing_staged_opens_no_pr() {
+    let (w, _jira, _remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+    let server = serve(&w, "bare");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+        true
+    );
+    let me = (ID, "bare");
+    for word in ["plan", "planned"] {
+        assert_eq!(say(&w, me, &["step", KEY, word]).code, 0);
+    }
+    assert_eq!(
+        w.run(
+            &[],
+            "",
+            &["state", "move", "step", KEY, "build_it", "--by", "you"]
+        )
+        .code,
+        0
+    );
+    assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
+    let text = w.s.home().join("text.md");
+    std::fs::write(&text, "x\n").unwrap();
+    let t = text.to_str().unwrap();
+    w.s.world(
+        &json!({"answers": [answer(&["pr", "create"], &[], format!("{URL}\n"))]}).to_string(),
+    );
+    let run = say(
+        &w,
+        me,
+        &[
+            "pr-staged",
+            KEY,
+            "--title",
+            "Add it",
+            "--message-file",
+            t,
+            "--body-file",
+            t,
+        ],
+    );
+    assert_eq!(run.code, 2, "{}", run.out);
+    assert!(run.err.contains("nothing is staged"), "{}", run.err);
+    assert!(creates(&w).is_empty());
+    assert_eq!(kept(&w, KEY)["state"], "test");
+}

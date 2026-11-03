@@ -1,4 +1,4 @@
-//! The words of a ticket's own session: `prw step | ask | unask | question | decided | repo | ticket-needed`. They parse
+//! The words of a ticket's own session: `prw step | pr-staged | ask | unask | question | decided | repo | ticket-needed`. They parse
 //! the call and print the answer; what they do is in prw-tickets. The session is the one named in
 //! `PR_WATCH_BACKGROUND`, which PR Watch sets in every session it starts.
 use std::path::Path;
@@ -15,6 +15,7 @@ pub fn answers(word: &str) -> bool {
         "claim-ticket",
         "unclaim-ticket",
         "step",
+        "pr-staged",
         "ask",
         "unask",
         "question",
@@ -56,13 +57,22 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
             return Err(Failure { code: 3, line });
         }
     }
-    if let ("step", [key, "pr"]) = (word, rest) {
+    if let ("step", [key, "pr"]) | ("pr-staged", [key]) = (word, rest) {
         if let Some(line) = prw_tickets::left(state_dir, key) {
             return Err(Failure { code: 3, line });
         }
     }
     let said = match (word, rest) {
         ("step", [key, step]) => prw_tickets::say_step(registry, &mut conn, &me, (key, step), now),
+        ("pr-staged", [key]) => {
+            let given = |name| args.flag(name).unwrap_or("");
+            let first = prw_tickets::FirstPr {
+                title: given("--title"),
+                message_file: given("--message-file"),
+                body_file: given("--body-file"),
+            };
+            prw_tickets::open_first_pr(state_dir, registry, &mut conn, (key, &me), &first, now)
+        }
         ("ask", [key, ..]) => {
             let asked = round_of(args).ok_or_else(|| usage(ASK_USAGE))?;
             let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
@@ -149,4 +159,4 @@ fn round_of(args: &Args) -> Option<Vec<Asked>> {
     (!asked.is_empty()).then_some(asked)
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";
+const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\"";

@@ -4,7 +4,7 @@
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
 import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
-import { lanes as split, RUST as RUST_TAG, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
+import { lanes as split, RUST as RUST_TAG, RUST2 as RUST2_TAG, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
 import { idOf, laneBy, LANE_ROWS, RUNNERS, type LaneId, type RunnerState } from './lanetable.ts'
 import { parse } from './testsjob.ts'
 
@@ -14,6 +14,7 @@ export const BUGS = tmux('bugs')
 export const TESTFIX = tmux('tests')          // the tests runner (the tests job's own: TESTS)
 export const TOOLS = tmux('tools')
 export const RUST = tmux('rust')
+export const RUST2 = 'pr-watch-rust-2'        // the Rust lane's second builder (builders.ts); it shares the lane's Pause
 export const TESTS = tmux('suite')
 export const ERRORS = tmux('errors')
 export const HEALTH = tmux('health')
@@ -46,10 +47,10 @@ export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: Pau
 // line's its suite still runs to its end)
 export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boolean) => !!l.pause && ((l.runner && top) || own(l.pause))
 
-export const LANES: Lane[] = LANE_ROWS.map((r) => ({
+export const LANES: Lane[] = [...LANE_ROWS.map((r) => ({
   key: r.session!, name: r.label, tmux: r.tmux!, runner: r.kind === 'runner',
   ...(r.kind === 'runner' || r.kind === 'job' ? { pause: r.state as PauseLane } : {}),
-}))
+})), { key: 'rust2', name: 'the second Rust runner', tmux: RUST2, runner: true, pause: 'rust' }]
 
 // Each lane's own lines (its tag taken off), by its key; the health loop writes none
 export function laneLines(log: string[]): Record<string, string[]> {
@@ -61,6 +62,7 @@ export function laneLines(log: string[]): Record<string, string[]> {
     testfix: tagged(log, TESTFIX_TAG),
     tools: tagged(log, '[tools] '),
     rust: tagged(log, RUST_TAG),
+    rust2: tagged(log, RUST2_TAG),
     tests: log.filter((_, i) => job.has(i)),
     errors: tagged(log, 'errors: '),
     health: [],

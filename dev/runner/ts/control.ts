@@ -108,7 +108,7 @@ const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it wo
 // restart of a lane whose ship hung); LANE= is the lane's env name in the lanes table ('' for the feature runner)
 const runnerCommand = (t: string, name: string, first: string) => {
   if (name === TOOLS) return `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop`
-  if (name === RUST2) return `LANE=rust BUILDER=2 FIRST= ${NICE} ${t}/run-queue.sh loop`   // the Rust lane's second builder
+  if (name === RUST2) return `LANE=rust BUILDER=2 FIRST=${first} ${NICE} ${t}/run-queue.sh loop`   // the Rust lane's second builder
   const lane = laneBy('tmux', name)?.env
   return `${lane ? `LANE=${lane} ` : ''}FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
 }
@@ -136,6 +136,7 @@ export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, watchdogComm
 // A runner started, its stop and its old wait gone first; false when it runs already
 export function startRunner(w: ControlWorld, name: string, first = ''): boolean {
   if (w.has(name)) return false
+  w.remove(MARK + name)                             // started by hand: its old restart mark would end it again
   const id = keyOf(name)
   setHold(w, 'stopped', id, '')
   setWait(w, id, '')

@@ -51,7 +51,8 @@ pub struct Seen<'a> {
 }
 
 /// The runners that wait for an item: lane key, name, and what they wait for
-const WAITING: [(&str, &str, &str); 3] = [("bugs", "bug runner", "bug"), ("testfix", "tests runner", "failing test"), ("rust", "Rust runner", "Rust item")];
+const WAITING: [(&str, &str, &str); 4] =
+    [("bugs", "bug runner", "bug"), ("testfix", "tests runner", "failing test"), ("rust", "Rust runner", "Rust item"), ("rust2", "second Rust runner", "Rust item")];
 
 fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     StuckRow { key, tone, what, since: since.to_string() }

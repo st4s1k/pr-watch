@@ -1,4 +1,4 @@
-// Each runner's state (the read in Rust, part 5): one enum for all five runners (restarting, stopped, off, stopping,
+// Each runner's state (the read in Rust, part 5): one enum for all six runners (restarting, stopped, off, stopping,
 // paused, building, shipping, running, waiting), made the same way for each from its process, its own lines in queue.log,
 // the hold files and what it builds and ships. Twin of laneRunner() in devboard/hooks/reader/building.ts, the feature
 // runner's block in progress.ts and runner() in tools.ts, which /progress and the runner's gate still use. A runner whose
@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::Path;
 
-/// What a runner is doing, the same words for all five
+/// What a runner is doing, the same words for all six
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub enum State {
     Restarting,
@@ -62,20 +62,21 @@ struct Row {
     empty: &'static str,
 }
 
-const ROWS: [Row; 5] = [
+const ROWS: [Row; 6] = [
     Row { key: "queue", tmux: "pr-watch-queue", alive: r"^[^ ]*bash [^ ]*run-queue\.sh (loop|push|ship|fix)( |$)", idle: None, empty: "" },
     Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"run-queue\.sh loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
     Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"run-queue\.sh loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
     Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"tools-runner\.sh loop", idle: Some(".tools-idle"), empty: "" },
     Row { key: "rust", tmux: "pr-watch-rust", alive: r"run-queue\.sh loop", idle: Some(".rust-idle"), empty: "no Rust items queued" },
+    Row { key: "rust2", tmux: "pr-watch-rust-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Rust items queued" },
 ];
 
-/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, rust)
+/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, rust, rust2)
 pub fn trees(table: &[Proc], panes: &[(String, String)]) -> Vec<HashSet<String>> {
     procs::trees_in(table, panes, &ROWS.map(|r| r.tmux))
 }
 
-/// What a read of the five runners needs: the tables and files it looks in
+/// What a read of the six runners needs: the tables and files it looks in
 struct World<'a> {
     state: &'a Path,
     repo: &'a Path,
@@ -91,7 +92,7 @@ struct World<'a> {
 fn alive(w: &World, i: usize) -> bool {
     let found = Regex::new(ROWS[i].alive).expect("a fixed pattern");
     let mine = |pid: &str| match i {
-        0 => ![1, 2, 4].iter().any(|t| w.trees[*t].contains(pid)),
+        0 => ![1, 2, 4, 5].iter().any(|t| w.trees[*t].contains(pid)),
         3 => true,
         _ => w.trees[i].contains(pid),
     };
@@ -118,9 +119,9 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, String> {
     let row = &ROWS[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
-    let state_name = PAUSE_ROWS[i].1;
+    let state_name = if i == 5 { "rust" } else { PAUSE_ROWS[i].1 }; // builder 2 shares the Rust lane's stop
     let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(state_name));
-    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file);
+    let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || i == 5); // builder 2 keeps its restart though builder 1 cleared the shared stop
     let last = lines.last().map_or("", String::as_str);
     let paused = lanes::paused(lines).filter(|_| !(whole && i == 0));
     let stopped = match (alive || restarting, tools) {
@@ -161,13 +162,13 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
 /// now under its tmux session
 fn ship_of(w: &World, i: usize, lines: &[String]) -> Result<Option<Ship>, String> {
     let none = HashSet::new();
-    let others: HashSet<String> = [1, 2, 3, 4].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
+    let others: HashSet<String> = [1, 2, 3, 4, 5].iter().flat_map(|t| w.trees[*t].iter().cloned()).collect();
     let rel = if i == 0 { releasing(w.table, &others, false, &none) } else { releasing(w.table, &w.trees[i], true, &none) };
     let run = procs::ship_run(w.table, &w.trees[i]);
     shipping::read(w.repo, lines, rel.as_ref(), run.as_ref(), ROWS[i].key != "testfix", w.now)
 }
 
-/// What the five runners are read from, besides their own lines
+/// What the six runners are read from, besides their own lines
 pub struct Inputs<'a> {
     /// Every process now, or why ps could not say
     pub table: &'a Result<Vec<Proc>, String>,
@@ -180,7 +181,7 @@ pub struct Inputs<'a> {
     pub now: Timestamp,
 }
 
-/// The five runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `lines`: each runner's own lines
+/// The six runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust, rust2). `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, String>)> {
     read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())

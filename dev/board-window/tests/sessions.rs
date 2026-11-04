@@ -462,3 +462,13 @@ fn the_row_and_in_flight_say_where_the_session_runs_and_red_when_they_cannot() {
     h.get_by_label_contains("source unknown · 0.15 M units so far");
     assert!(h.query_by_label_contains("Sonnet 5.5").is_none());
 }
+
+#[test]
+fn a_session_under_the_second_rust_builder_is_its_own() {
+    let w = World::new("sessions-rust2");
+    let table = runner_table("/t/sessions/x-build.txt", "claude -p # Who does what");
+    let panes = [("pr-watch-rust-2".to_string(), "101".to_string())];
+    let got = sessions::read_in(&mut Kept::default(), &w.dirs(), &Ok(ps_lines(&table)), &panes, &rows(), at("2026-10-31T00:55:00+02:00"));
+    assert_eq!(got.runner.len(), 1, "{:?}", got.runner);
+    assert_eq!(got.runner[0].lane, "rust2", "not the feature runner's (the empty lane)");
+}

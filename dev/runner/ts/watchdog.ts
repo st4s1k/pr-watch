@@ -17,6 +17,7 @@ import { ALL, OFF_WHY } from '../../devboard/hooks/reader/holds.ts'
 import { idOf, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { labels, under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
+import { buildersOf, RUST2 } from './builders.ts'
 import { holdsOf, keyOf, RUNNERS, setHold, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
 import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
@@ -103,7 +104,7 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (cure.how === 'again') mark(w, l, k.lines, r.n)
   if (cure.how !== 'done') return true
   const busy = w.has(CUT)
-  const lane = laneBy('session', l.key)?.env ?? ''   // LANE= of that runner; '' for the feature runner, a job or a loop
+  const lane = l.tmux === RUST2 ? 'rust BUILDER=2' : laneBy('session', l.key)?.env ?? ''   // LANE= of that runner; '' for the feature runner, a job or a loop
   const sha = cure.how === 'done' ? cure.sha : ''
   // the doctor's own commit is pushed first (push releases it), never cut without it
   if (!busy) w.start(CUT, `LANE=${lane} ${w.t}/run-queue.sh ${sha ? `push ${sha}` : 'release'}`)   // its line in its lane's
@@ -280,8 +281,10 @@ export async function lookOnce(w: WatchWorld): Promise<boolean> {
     else up.delete(name)
     w.write(UP, [...up].map((n) => `${n}\n`).join(''))
   }
+  const one = buildersOf(w.read('sessions.json'), 'rust') === 1
   for (const l of LANES) {
     if (w.stopped()) return false
+    if (one && l.tmux === RUST2) continue            // one builder: the second is off, not down
     if (w.there(`.restart-${l.tmux}`)) continue     // a planned restart (run-queue.sh restart) starts it itself
     if (pausedByYou(w, l)) continue                 // its session waits for your Resume: no doctor until then
     const k = lookAt(w, l, seen)

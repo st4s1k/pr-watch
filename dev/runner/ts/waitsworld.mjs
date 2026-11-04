@@ -91,6 +91,7 @@ export function waitsWorld(f) {
     came: (stop) => {                               // stop: a lane id (stopped by you or a rule), or STOPPED (the board's Stop)
       if (stop === '') return false
       if (stop === STOPPED) return isFile(join(f.s, STOPPED))
+      if (f.tmux && isFile(join(f.s, `.restart-${f.tmux}`))) return true   // this runner's own restart: each builder ends at its own mark, though the other cleared the shared stop
       const { holds, stopped } = heldNow(f)
       return held(holds, stopped, stop).held === 'stopped'
     },

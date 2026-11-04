@@ -299,8 +299,7 @@ on main's head, never before a ship (above). Its test steps, the devboard's wind
 Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-rust` (folders `rust`, `rust-fix`) and
 `pr-watch-rust-2` (`rust-2`, `rust-2-fix`; queue.log lines `[rust 2] `) build the next free item each. `state/builders-rust.json`
 holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Rust
-lane's Pause and Stop after. `"rust": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The devboard and the
-watchdog do not see builder 2 yet (part 2).
+lane's Pause and Stop after. `"rust": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Rust card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-rust-2`.
 
 ## The tools runner (2026-10-07)
 

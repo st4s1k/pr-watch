@@ -191,7 +191,7 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
     if found.is_empty() {
         return vec![];
     }
-    let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("rust", "pr-watch-rust")];
+    let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("rust", "pr-watch-rust"), ("rust2", "pr-watch-rust-2")];
     let trees = procs::trees_in(table, panes, &lanes.map(|(_, tmux)| tmux));
     let answers = answers(&dirs.tools.join("sessions"));
     found

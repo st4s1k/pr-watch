@@ -32,7 +32,7 @@ const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, 
 // A world where everything is fine; <over> changes some of it
 const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, HEALTH, ...LANES.map((l) => l.tmux)]), logsDay: ymd(NOW),
   ...switches(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
-  folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
+  builders: 2, folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
 const without = (f, ...names) => ({ ...f, up: new Set([...f.up].filter((n) => !names.includes(n))) })
 const lines = (rule, f) => rule(f).map((p) => p.line)
 
@@ -186,4 +186,10 @@ test("a program that is not built: the board's read says why, in a line", () => 
   } finally {
     rmSync(w.root, { recursive: true })
   }
+})
+
+test('builder 2 down is a problem only with two builders', () => {
+  const gone = without(world(), 'pr-watch-rust-2')
+  assert.deepEqual(lines(lanesRun, gone), ['the second Rust runner is not running · watchdog'])
+  assert.deepEqual(lines(lanesRun, { ...gone, builders: 1 }), [])
 })

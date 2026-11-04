@@ -2,7 +2,8 @@
 pass stays open for questions, then closes (sessionend.py); a pass over its time limit is stopped and gets one more
 try; a session that ended before its pass did is cleaned up and said, with the last lines of its screen; a pass with no
 claim ASK_MINUTES after its start and no work on its screen may be waiting for an answer; one on Opus idle with
-its steps open is told to go on (keepgoing.py); one whose window froze is stopped (frozen.py). A paused pass and one Claude's plan limit stopped have their own turn (the top's pause_turn() and
+its steps open is told to go on (keepgoing.py); one whose window froze is stopped (frozen.py); one whose first message a hook blocked is
+stopped (blocked.py). A paused pass and one Claude's plan limit stopped have their own turn (the top's pause_turn() and
 plan_turn()). What it ends badly goes to the Errors panel, marked recovered when a pass of that repo finishes."""
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import paneinput, tmux  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import (folders, frozen, history, keepgoing, memory, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
+from reviews import (blocked, folders, frozen, history, keepgoing, memory, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
                      sessionend)
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Said, Top  # noqa: E402
@@ -133,6 +134,9 @@ def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name:
                  + ("; queued again, once" if again else "; stopped there twice, not tried again"),
                  f"{short}: review stopped after {record['limit']} min{more}")] \
             + ([] if again else queue.drop_hidden(top, config, running, record.get("repo"), record.get("pr")))
+    hooked = blocked.turn(top, config, sessions, name, record, now, failed)
+    if hooked is not None:
+        return hooked
     stuck = frozen.turn(top, config, sessions, name, record, now, failed)
     if stuck is not None:
         return stuck

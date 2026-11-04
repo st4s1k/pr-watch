@@ -155,6 +155,18 @@ pub fn ensure(
     Ok(place)
 }
 
+/// True when the PR's worktree is not at `head` and holds unsaved changes: Keep or Throw away has something to move.
+pub fn unsaved(git: &Git, state_dir: &Path, repo: &str, number: u64, head: &str) -> bool {
+    let place = worktree(state_dir, repo, number);
+    place.join(".git").exists()
+        && git
+            .run(&place, &["rev-parse", "HEAD"])
+            .is_ok_and(|at| at != head)
+        && git
+            .run(&place, &["status", "--porcelain"])
+            .is_ok_and(|dirty| !dirty.is_empty())
+}
+
 /// The PR's worktree and the commit it is moved to, for a press on its unsaved changes.
 fn held(
     git: &Git,

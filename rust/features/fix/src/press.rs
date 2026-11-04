@@ -5,7 +5,9 @@ use std::path::Path;
 
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_push::checkout::{self, Press};
 use prw_push::key_of;
 use prw_sessions::record;
 use serde_json::Value;
@@ -174,6 +176,35 @@ pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     }
 }
 
+/// Keep or Throw away the unsaved changes of the PR's checkout. Keep then starts the fix session in that folder; a
+/// clash starts none.
+fn unsaved_press(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (key, toast, picture): (&str, &str, &Picture),
+    how: Press,
+) -> Said {
+    let Ok((repo, number)) = prw_push::split(key) else {
+        return (false, format!("{toast}: which PR?"));
+    };
+    if let Err(why) = checkout::press(ctx, state_dir, (repo, number), how) {
+        return (false, format!("{toast}: {}", why.line));
+    }
+    let Press::Keep = how else {
+        return (
+            true,
+            format!("{toast}: unsaved changes thrown away, the checkout is at the PR's head"),
+        );
+    };
+    let Ok(open) = Open::read(ctx, key, picture) else {
+        return (false, format!("{toast}: its items are not readable"));
+    };
+    match act::start(ctx, state_dir, key, picture, &open) {
+        Ok(said) => (true, format!("{toast}: changes kept, {said}")),
+        Err(why) => (false, format!("{toast}: changes kept, {why}")),
+    }
+}
+
 /// The telling row: `start` the fix session now, `give`/`switch` the work to the session picked.
 pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
@@ -183,6 +214,14 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let Ok(picture) = ctx.picture(&key) else {
         return (false, format!("{toast}: its picture is not readable"));
     };
+    let unsaved = match request["do"].as_str() {
+        Some("keep") => Some(Press::Keep),
+        Some("throw") => Some(Press::Throw),
+        _ => None,
+    };
+    if let Some(how) = unsaved {
+        return unsaved_press(ctx, state_dir, (&key, &toast, &picture), how);
+    }
     let Ok(open) = Open::read(ctx, &key, &picture) else {
         return (false, format!("{toast}: its items are not readable"));
     };

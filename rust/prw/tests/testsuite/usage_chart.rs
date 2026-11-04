@@ -57,6 +57,8 @@ fn the_chart_draws_the_weeks_use_against_its_budget_and_where_it_goes_from_there
     let address = format!("{}{PATH}", fake.url);
 
     // a pass of PR Watch's of 200 units, and yours of 11000: a % of the plan costs about 300 units
+    // the start reads no plan (no address): on the fake clock, an hour before the first check, its failed read is old by then
+    *w.now.borrow_mut() = "2026-11-04T11:00:00Z".into();
     let folder = w.folder("orders-201");
     let started = w.start(
         "a",

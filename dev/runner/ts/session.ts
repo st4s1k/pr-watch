@@ -11,7 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolsOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
+import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, poolsOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -298,8 +298,10 @@ export async function session(w: SessionWorld, task: string, label: string, opts
       outTill = refusalUntil(line, w.now())
       w.agyRefused(line, outTill, pool)
     }
-    w.say(`  ${label} session: Antigravity stopped partway: it goes on at once as a Claude session`)
     at++                                            // the next pool, else Claude Code: this pool's rest holds only itself
+    let next = at                                   // what runs next, as the top of the loop will pick it
+    while (next < pools.length && w.source(pools[next]!) !== 'antigravity') next++
+    w.say(`  ${label} session: Antigravity stopped partway: it goes on at once ${next < pools.length ? `on ${poolName(pools[next]!)}` : 'as a Claude Code session'}`)
     goOnAtOnce(AGY_GOES_ON + '\n\n' + base, '')
     cuts = 0                                        // Claude's cut-offs are counted from none
   }

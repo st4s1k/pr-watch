@@ -277,6 +277,7 @@ test('the same commit hanging again in a new ship gets a doctor again', async ()
   }, { result: 'READY - doctor · ended it again' }] })
   await lookOnce(w)
   w.procs = [...w.procs, proc('103', '101', 240, 'node --no-warnings /t/runner/ts/cli.mjs ship 3cf1224abcdef /x/answer Fix x')]
+  w.write('.watchdog-pids', w.read('.watchdog-pids') + '103 0\n')   // a process seen long ago: a new one in a Check is life now
   await lookOnce(w)
   assert.deepEqual(w.tasks, ['doctor', 'doctor'])
 })

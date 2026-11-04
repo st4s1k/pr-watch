@@ -119,6 +119,18 @@ fn run(raw: &[String]) -> Reply {
         }
         ["guard", "words", kind] => prw_guard::kind_words(&args, kind),
         ["checkout", repo, pr] => pushwords::checkout(&state_dir, &registry(), repo, pr),
+        ["checkout-keep", repo, pr] => pushwords::checkout_press(
+            &state_dir,
+            &registry(),
+            (repo, pr),
+            prw_push::checkout::Press::Keep,
+        ),
+        ["checkout-throw", repo, pr] => pushwords::checkout_press(
+            &state_dir,
+            &registry(),
+            (repo, pr),
+            prw_push::checkout::Press::Throw,
+        ),
         ["fixes-staged" | "check-staged", repo, pr] => {
             pushwords::fixes_staged(&state_dir, &registry(), &args, repo, pr)
         }

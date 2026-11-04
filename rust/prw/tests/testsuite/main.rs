@@ -21,6 +21,7 @@ mod act_rules_write;
 mod act_switch;
 mod chats;
 mod check_loop;
+mod checkout_dirty;
 mod clone_protocol;
 mod controls;
 mod controls_own;

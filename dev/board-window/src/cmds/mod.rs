@@ -5,6 +5,8 @@
 // runners still use). Any other command is run-queue.sh's, which node runs.
 pub mod endsession;
 pub mod files;
+pub mod follow;
+pub mod followlines;
 pub mod gateset;
 pub mod lanemark;
 pub mod restart;
@@ -16,9 +18,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 9] = [
+const HELP: [(&str, &str, &str); 10] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("session-window", "<pid> <label>", "a runner's Claude session followed in a Ghostty window of its own (the devboard's Watch and Session)."),
+    ("follow", "<pid> [<label>]", "a runner's Claude session followed live in this terminal until its process is gone; Enter closes it (session-window opens it)."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
     ("set-setting", "<runner|bugs|testfix|tools|rust> <part> [value] | keep-logs-days <7 to 365> | by-size <plan|build> <S|M|L|XL> <effort>", "one runner setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false."),
@@ -40,6 +43,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
     Some(match name.as_str() {
         "gate-set" => gateset::run(tools, rest),
         "session-window" => sessionwindow::run(tools, rest),
+        "follow" => follow::run(rest),
         "lane-mark" => lanemark::run(tools, rest),
         "endsession" => endsession::run(rest),
         "set-setting" => setsetting::run(tools, rest, board),

@@ -153,7 +153,7 @@ fn endsession_says_gone_for_a_pid_that_is_no_claude() {
 fn the_session_script_keeps_only_safe_characters() {
     assert_eq!(
         cmds::sessionwindow::script(Path::new("/dev"), "84603", "build"),
-        "tell application \"Ghostty\" to new window with configuration {command:\"/dev/run-queue.sh follow 84603 'build'\"}"
+        "tell application \"Ghostty\" to new window with configuration {command:\"/dev/board-window/target/release/prw-dev run follow 84603 'build'\"}"
     );
     let script = cmds::sessionwindow::script(Path::new("/dev"), "12; rm -rf", "a\" & do shell script \"x' $(y)");
     let call = script.split("follow ").nth(1).unwrap();
@@ -237,7 +237,7 @@ fn the_door_runs_a_moved_command_and_prints_help() {
     assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
     assert_eq!(run(&["gate-set", "x"]).status.code(), Some(2), "a usage line is exit 2");
     let help = String::from_utf8_lossy(&run(&["help"]).stdout).to_string();
-    assert!(help.contains("gate-set <json>") && help.contains("endsession <pid>"), "{help}");
+    assert!(help.contains("gate-set <json>") && help.contains("endsession <pid>") && help.contains("follow <pid>"), "{help}");
 }
 
 #[test]
@@ -283,4 +283,31 @@ fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
     let file = json_of(&t.join("state/sessions.json"));
     assert_eq!(file["rust"]["builders"], 1);
     assert_eq!(file["rust"]["plan"]["model"], "haiku");
+}
+
+#[test]
+fn follow_prints_a_line_cut_mid_write_once_and_says_the_end() {
+    let t = tools("follow");
+    let path = t.join("log.jsonl");
+    let said = |w: &str| format!(r#"{{"type":"assistant","timestamp":"2026-10-13T18:31:00Z","message":{{"content":[{{"type":"text","text":"{w}"}}]}}}}"#);
+    let (first, second) = (said("first words"), said("second words"));
+    let cut = second.len() / 2;
+    fs::write(&path, format!("{first}\n{}", &second[..cut])).unwrap();
+    let waits = std::cell::Cell::new(0);
+    let mut out: Vec<String> = Vec::new();
+    cmds::follow::follow(
+        &path,
+        || false,
+        &mut |l: &str| out.push(l.to_string()),
+        || {
+            waits.set(waits.get() + 1);
+            if waits.get() == 1 {
+                fs::write(&path, format!("{first}\n{second}\n")).unwrap();
+            }
+        },
+        3.0,
+    );
+    let claude = |w: &str| out.iter().filter(|l| l.contains("claude") && l.contains(w)).count();
+    assert_eq!((claude("first words"), claude("second words")), (1, 1), "{out:?}");
+    assert!(out.last().unwrap().contains("— the session ended —"), "{out:?}");
 }

@@ -6,7 +6,6 @@
 // runner/ts/tools/endsession.mjs and endsession.ts. One line each: ended N, gone N or failed N: <why>.
 use crate::reader::procs::etime_secs;
 use serde_json::Value;
-use std::path::PathBuf;
 use std::process::Command;
 
 const SLACK: f64 = 60.0; // seconds: the process starts a little before it writes its record
@@ -30,10 +29,7 @@ fn claude_for(pid: &str) -> Option<u64> {
 
 /// The session record of `pid`; an empty one when none or half written
 fn record(pid: &str) -> Value {
-    let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"));
-    std::fs::read_to_string(dir.join("sessions").join(format!("{pid}.json"))).ok()
+    std::fs::read_to_string(super::files::claude_dir().join("sessions").join(format!("{pid}.json"))).ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(Value::Null)
 }

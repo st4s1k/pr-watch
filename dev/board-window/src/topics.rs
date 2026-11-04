@@ -77,10 +77,7 @@ pub fn own_name(sessions_dir: &Path, session_id: &str, ancestors: &[u32]) -> Str
 
 /// Claude Code's session records folder
 pub fn sessions_dir() -> PathBuf {
-    let base = std::env::var("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| {
-        PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".claude")
-    });
-    base.join("sessions")
+    crate::cmds::files::claude_dir().join("sessions")
 }
 
 /// This hook's parent processes, nearest first: the Claude chat that ran it is one of them

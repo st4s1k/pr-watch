@@ -13,7 +13,7 @@ case "$1" in start|boot) run_node queuedir ensure >/dev/null 2>&1 || true ;; esa
 # The devboard's own commands run in Rust (board-window/src/cmds/) as `prw-dev run <command>`. An old window's press comes here
 # too, and an old program has no `run`: so the program is built first (a no-op when nothing changed). PRW_DEV_RUN set: the
 # Rust program handed the command back, so it is not sent again.
-case "$1" in gate-set|session-window|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window)
+case "$1" in gate-set|session-window|follow|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window)
   if [ -z "${PRW_DEV_RUN:-}" ]; then
     mkdir -p "$T/state"
     P="$T/board-window/target/release/prw-dev"

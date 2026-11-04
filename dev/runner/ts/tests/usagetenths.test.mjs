@@ -29,20 +29,6 @@ test('a live 37 that was 36 an hour ago, with 0.4 used since, reads 37.4 for the
   const [rc, said] = await c.gate()
   assert.equal(rc, 2)
   assert.ok(said.includes('Build waits for room: 37.4 % of the week is used, the calendar is at 37.2 % (0.2 % ahead)'), said)
-  const out = (await c.run()).out                                         // the % shown stays whole; the pace as the gate's
-  assert.ok(out.includes(' 37 % of the week (resets'), out)
-  assert.ok(out.includes('calendar 37.2 %, 0.2 % ahead, on pace again about'), out)
-  assert.ok(out.includes(", 37.4 % with this Mac's use since it reached 37 % (live, from Anthropic)"), out)
-})
-
-test('the pace words add up from the two numbers shown, with one decimal', async (it) => {
-  const c = usageCase(it)
-  const reset = c.now + 7 * DAY * (1 - 0.166)                             // the calendar at 16.6 %
-  c.rule({ points: 0 })
-  calibrate(c)
-  c.replies([c.now - 30 * MINUTE, 900])                                   // 0.9 % since it went up to 18
-  c.reading(18, reset, { rose: { at: iso(c.now - HOUR), to: 18 } })
-  assert.ok((await c.run()).out.includes('calendar 16.6 %, 2.3 % ahead, on pace again about'))
 })
 
 test("when the live numbers cannot be read, the last reading's tenths stay", async (it) => {

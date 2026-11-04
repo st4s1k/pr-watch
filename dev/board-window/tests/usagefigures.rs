@@ -7,7 +7,7 @@ mod usagecase;
 use jiff::Timestamp;
 use serde_json::{json, Value};
 use std::fs;
-use usagecase::{iso, now, tz, Case, DAY, HOUR};
+use usagecase::{iso, now, tz, week_with_builds, Case, DAY, HOUR};
 
 /// The "Ok" of the figures at `at`
 fn ok(c: &Case, at: i64) -> Value {
@@ -81,23 +81,6 @@ fn the_resume_line_is_5_under_by_default() {
     week(&c, 48.0, &build);
     ok(&c, now());
     assert!(!held(&c).exists(), "under 58 %, though over 53 %");
-}
-
-/// A week of 100000 units, 40 % used: the runners' sessions 40000, PR Watch's 20000, the maintainer's own 40000
-fn week_with_builds(c: &Case, reset: i64, used: f64) {
-    let (clone, tools, checkout) = ("-Users-x-pr-watch", "-Users-x-pr-watch-tools-wt-runner", "-Users-x-tickets--pr-watch-checkouts--a-1");
-    c.runner("b1", now() - 2 * DAY, "build");
-    c.runner("d1", now() - 2 * DAY, "doctor");
-    c.runner("t1", now() - DAY, "build");
-    c.runner("old", reset - 7 * DAY - 13 * HOUR, "build"); // named before the week (12 h before it counts)
-    c.log(clone, "b1", &[(now() - 2 * DAY, 20000.0)]);
-    c.log(clone, "b1/subagents/agent-a", &[(now() - DAY, 10000.0)]);
-    c.log(clone, "d1", &[(now() - DAY, 5000.0)]);
-    c.log(tools, "t1", &[(now() - DAY, 5000.0)]);
-    c.log(clone, "me", &[(now() - 3 * DAY / 2, 30000.0)]);
-    c.log(clone, "old", &[(now() - 3 * DAY / 2, 10000.0)]);
-    c.log(checkout, "p1", &[(now() - DAY, 20000.0)]);
-    c.reading(used, reset, Value::Null);
 }
 
 #[test]

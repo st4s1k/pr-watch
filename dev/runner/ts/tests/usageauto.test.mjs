@@ -122,20 +122,6 @@ test('auto waits over its line, and says until the reset when nothing is left', 
   assert.ok(said.includes(`builds wait until ${new Date(reset / 1000).toLocaleDateString('en-US', { weekday: 'short' })} ${new Date(reset / 1000).toTimeString().slice(0, 5)}.`), said)
 })
 
-test('auto is the pace words with the day it keeps', async (it) => {
-  const c = usageCase(it)
-  autoWeek(c, c.now + 3.5 * DAY, 50)
-  const said = (await c.run()).out
-  assert.ok(said.includes(' % a day), you about 1.0 % a work day'), said)
-  assert.ok(!said.split('\n')[1].includes('no pause'), said)
-})
-
-test('the pace words give no room time when the kept share is the reason', async (it) => {
-  const c = usageCase(it)
-  autoWeek(c, c.now + 3.5 * DAY, 99)                                      // past 100 % less what is kept, on any weekday
-  assert.ok(!(await c.run()).out.split('\n')[1].includes('on pace again'))
-})
-
 // Auto (daily)'s line in pieces: a recalculation starts a piece from where the line stands, the past never moves
 const RESET = local(2026, 10, 26, 8, 0)                                   // a Monday
 const piece = (at, y0, perSec, day) => pieces.piece(at, null, y0, perSec, day)
@@ -249,9 +235,6 @@ test('a gate.json saying auto gets the curve and its words', async (it) => {
   const c = usageCase(it)
   curveWeek(c, c.now + 3.5 * DAY)                                         // the calendar at 50 %, the line near 45 %
   assert.deepEqual(await c.gate(), [0, ''])                               // the builds 20 %: under the line
-  const said = (await c.run()).out.split('\n')[1]
-  assert.match(said, /builds 20\.0 % of their 4\d\.\d % \(5\.0 % under the calendar\)/)
-  assert.ok(!said.includes('no pause'), said)
   assert.equal(c.exists(c.at('state', 'gate-pieces.json')), false)
 })
 
@@ -266,7 +249,6 @@ test('the builds wait over the curve, say so, and run free from the free hour', 
   const free = new Date(t.getFullYear(), t.getMonth(), t.getDate(), t.getHours() - 1)   // free since an hour ago
   c.rule({ mode: 'auto', free_day: free.getDay() || 7, free_hour: free.getHours() })
   assert.deepEqual(await c.gate('--cost', '30'), [0, ''])
-  assert.ok((await c.run()).out.includes('they have no limit until'))
   ;[rc, said] = await c.gate('--cost', '60')                              // the week itself is still 100 %
   assert.equal(rc, 2)
   assert.ok(said.includes('past 100 %'), said)

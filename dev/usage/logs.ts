@@ -3,7 +3,6 @@
 // totals (by size and mtime, usage/usage-cache.json) keeps reruns fast. With the world usage reads and writes through
 // (usageworld.mjs makes it) and the few Python ways the usage modules share: a moment read from ISO words, a sum. Pure.
 import { units } from '../devboard/hooks/reader/cost.ts'
-import { cut } from '../runner/ts/queuefile.ts'
 import type { Row } from './builds.ts'
 import { DAY, isDict, isOSError, isValueError, type Moment, parseIso, truthy, ValueError } from './py.ts'
 
@@ -15,7 +14,6 @@ export type Log = { path: string; size: number; mtime: number; mtimeUs: number }
 
 export type UsageWorld = {
   root: string                                       // Claude Code's session logs: ~/.claude/projects
-  home: string                                       // $HOME: who() names a project folder from it
   files: Files
   now(): number                                      // microseconds
   read(path: string): string | null                  // a file's text; null when it is not there or cannot be read
@@ -118,15 +116,6 @@ export function sessionRows(w: UsageWorld, sids: string[]): Row[] {
     for (const path of w.sessionLogs(sid)) rows.push(...rowsOf(replies(w.log(path)), path))
   }
   return rows
-}
-
-// Who a log is: its project folder from ~ ("~/Workspace/pr/watch"), and a session, a subagent or a workflow
-export function who(path: string, root: string, home: string): string {
-  const rel = path.slice(root.length + 1).split('/')
-  const project = cut(rel[0]!.replaceAll(home.replace(/[^A-Za-z0-9]/gu, '-') + '-', '~/').replaceAll('-', '/'), 40)
-  const at = rel.indexOf('workflows')
-  if (at >= 0) return `${project} workflow ${cut(rel[at + 1] ?? '', 12)}`
-  return `${project} ${rel.includes('subagents') ? 'subagent' : 'session'}`
 }
 
 // The last 7 days' replies, as the plain run reads them each minute (the same cache); null when a log cannot be read

@@ -176,6 +176,7 @@ pub struct Pace {
     pub allowed: Option<f64>,
     pub day: Option<f64>,
     pub day_rate: Option<f64>,
+    pub no_limit: bool, // auto: the builds are free from the free moment on
 }
 
 /// A number to one decimal as Python rounds it
@@ -207,6 +208,10 @@ pub fn pace_fields(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, po
         (p.builds, p.from, p.allowed) = (Some(r1(b.own - y0)), Some(r1(y0)), Some(r1(bg.line - y0)));
     } else {
         p.builds = Some(r1(b.own));
+        if b.mode == Mode::Auto {
+            p.allowed = Some(r1(bg.line)); // the curve now
+            p.no_limit = matches!(&b.track, Track::Curve(c) if c.free.is_some_and(|f| now >= f));
+        }
     }
     if b.mode == Mode::AutoDaily {
         (p.day, p.day_rate) = (b.work.map(|k| r1(k.day)), Some(r1(per_sec * DAY_SECS)));

@@ -1,6 +1,7 @@
-// `prw-dev run usage --series` and `--figures` (the item "The devboard's usage figures and its own eight commands run in
-// Rust", parts 3 and 4): the week every 15 minutes as JSON, for the devboard's chart (twin of usage/usage.ts series()), and the
-// figures of the Usage card and /progress (twin of the plain run's second line). They read and write the files the node run
+// `prw-dev run usage`, with `--series` or `--figures` (the item "The devboard's usage figures and its own eight commands run
+// in Rust", parts 3 to 5): the week every 15 minutes as JSON, for the devboard's chart (twin of usage/usage.ts series()), the
+// figures of the Usage card and /progress, and the plain run's lines in words (report.rs, with sessions.rs for its biggest
+// sessions). They read and write the files the node run
 // still writes (usage/usage-*.json, state/usage-refill.json, gate-held.json, gate-pieces.json), by the same keys and with a
 // temp file and a rename, so the two take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs),
 // week.rs (the week's figure), series.rs (the points), figures.rs (the figures) with look.rs (the gate's look), lines.rs (the
@@ -11,7 +12,9 @@ mod logs;
 mod look;
 mod pieces;
 pub mod plan;
+mod report;
 mod series;
+mod sessions;
 mod week;
 mod workday;
 
@@ -88,6 +91,11 @@ pub fn figures_text(w: &World, now: i64) -> String {
     serde_json::to_string(&figures::figures(w, now)).unwrap_or_else(|e| json!({"Err": e.to_string()}).to_string())
 }
 
+/// `usage` with no arguments as the text it prints: the units, the week in words, per day, the biggest sessions, the builds' share
+pub fn report_text(w: &World, now: i64) -> String {
+    report::report(w, now)
+}
+
 /// `prw-dev run usage --series`
 pub fn run(tools: &Path) -> Result<String, String> {
     let now = jiff::Timestamp::now().as_millisecond();
@@ -98,4 +106,10 @@ pub fn run(tools: &Path) -> Result<String, String> {
 pub fn run_figures(tools: &Path) -> Result<String, String> {
     let now = jiff::Timestamp::now().as_millisecond();
     Ok(figures_text(&World::real(tools), now))
+}
+
+/// `prw-dev run usage`
+pub fn run_report(tools: &Path) -> Result<String, String> {
+    let now = jiff::Timestamp::now().as_millisecond();
+    Ok(report_text(&World::real(tools), now))
 }

@@ -2,7 +2,7 @@
 // reading plus what was used since (usage-anchor.json), else the calibration's estimate (usage-calibration.json); a
 // refill's moment (state/usage-refill.json), where the pace line starts again; the live week's tenths (tenths.ts). Pure.
 import type { Row } from './builds.ts'
-import { DAY, fixed, g, HOUR, isDict, isoformat, key, KeyError, type Moment, pyFloat, seconds, truthy } from './py.ts'
+import { DAY, HOUR, isDict, isoformat, key, KeyError, type Moment, pyFloat, seconds, truthy } from './py.ts'
 import { finer, risen } from './tenths.ts'
 import { jsonOf, loadAll, moment, need, parseOr, sum, type UsageWorld, WEEK, weekRows } from './logs.ts'
 
@@ -97,10 +97,6 @@ export function withTenths(reading: Record<string, unknown>, rows: Row[], until:
   }
   return finer(reading.week as number, reading.rose, sum(rows, (r) => since <= r.at && r.at < until), perPct)
 }
-
-// The week with its tenths in words, after the pace: ", 37.4 % with this Mac's use since it reached 37 %" (the dev board
-// reads it); nothing when it has none
-export const saidTenths = (used: number, week: number) => (used !== week ? `, ${g(used)} % with this Mac's use since it reached ${fixed(week, 0)} %` : '')
 
 // Where the pace line starts: a refill in this week (state/usage-refill.json, read each time), else the week's start
 export function lineStart(w: UsageWorld, weekReset: number, now: number): number {

@@ -5,7 +5,7 @@
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_dev::cmds::usage::{figures_text, series_text, World};
+use prw_dev::cmds::usage::{figures_text, report_text, series_text, World};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -77,6 +77,11 @@ impl Case {
         serde_json::from_str(&figures_text(&self.world(fetch), at)).unwrap()
     }
 
+    /// The plain run's lines of a world whose Anthropic answers `fetch`
+    pub fn report(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> Vec<String> {
+        report_text(&self.world(fetch), now()).lines().map(str::to_string).collect()
+    }
+
     /// What /usage says now, kept fresh: stamped an hour ahead, so the world takes it without asking Anthropic
     pub fn reading(&self, week: f64, reset: i64, rose: Value) {
         let mut reading = json!({"at": iso(now() + HOUR), "window": 10.0, "window_reset": iso(now() + 2 * HOUR), "week": week, "week_reset": iso(reset)});
@@ -111,3 +116,19 @@ impl Case {
     }
 }
 
+/// A week of 100000 units, 40 % used: the runners' sessions 40000, PR Watch's 20000, the maintainer's own 40000
+pub fn week_with_builds(c: &Case, reset: i64, used: f64) {
+    let (clone, tools, checkout) = ("-Users-x-pr-watch", "-Users-x-pr-watch-tools-wt-runner", "-Users-x-tickets--pr-watch-checkouts--a-1");
+    c.runner("b1", now() - 2 * DAY, "build");
+    c.runner("d1", now() - 2 * DAY, "doctor");
+    c.runner("t1", now() - DAY, "build");
+    c.runner("old", reset - 7 * DAY - 13 * HOUR, "build"); // named before the week (12 h before it counts)
+    c.log(clone, "b1", &[(now() - 2 * DAY, 20000.0)]);
+    c.log(clone, "b1/subagents/agent-a", &[(now() - DAY, 10000.0)]);
+    c.log(clone, "d1", &[(now() - DAY, 5000.0)]);
+    c.log(tools, "t1", &[(now() - DAY, 5000.0)]);
+    c.log(clone, "me", &[(now() - 3 * DAY / 2, 30000.0)]);
+    c.log(clone, "old", &[(now() - 3 * DAY / 2, 10000.0)]);
+    c.log(checkout, "p1", &[(now() - DAY, 20000.0)]);
+    c.reading(used, reset, Value::Null);
+}

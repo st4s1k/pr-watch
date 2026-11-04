@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Health in Rust, part 1: the checks list and the Claude login
+- **Added** Nothing changes for you yet, the Rust app is not released. Its Health tab now gets `checks[]` (`id`,
+  `level`, `name`, `text`, `fix`), one green line per rule or one red line per problem.
+- **Added** A `claude auth status` check, kept 10 minutes and asked only while Automatic review is on. A logged-out
+  Claude is one red line with its fix.
+
 ## v1.290.16 · 2026-11-04
 
 ### Review sessions can search `tickets_dir` again

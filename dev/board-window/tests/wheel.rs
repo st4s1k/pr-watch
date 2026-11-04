@@ -1,6 +1,6 @@
 // Only a selected table takes the wheel (the maintainer, 2026-11-04: "scroll on tables should work only when the table is
 // selected, with a highlight of some sort"). The wheel over a table that shows part of its rows moves it a row at a time, as the old terminal board did; `<` and `>`
-// still move a whole window of rows, the footer follows, and at the first or last row the wheel scrolls the board
+// still move a whole window of rows, the footer follows, and at the first or last row the wheel stays in the table
 // (the maintainer, 2026-11-03: "whould be nice to scroll through tables when rows is not "all"").
 mod common;
 use common::{card, settle, texts_and_dots, H};
@@ -113,9 +113,9 @@ fn the_wheel_moves_the_rows_a_row_at_a_time() {
 #[test]
 fn the_arrows_still_move_a_whole_window() {
     let mut h = board(900.0);
+    select(&mut h);
     press(&mut h, "Next page");
     assert_eq!(range(&h), "5–8 of 19");
-    select(&mut h);
     wheel(&mut h, 1.0);
     assert_eq!(range(&h), "6–9 of 19");
     press(&mut h, "Previous page");
@@ -123,13 +123,18 @@ fn the_arrows_still_move_a_whole_window() {
 }
 
 #[test]
-fn at_the_last_row_the_wheel_scrolls_the_board() {
+fn at_the_last_row_a_selected_table_keeps_the_wheel() {
     let mut h = board(840.0);
     let top = card(&h, KEY).frame.min.y;
     select(&mut h);
     wheel(&mut h, 40.0);
     assert_eq!(range(&h), "16–19 of 19");
-    assert!(card(&h, KEY).frame.min.y < top, "the board did not scroll at the last row");
+    assert_eq!(card(&h, KEY).frame.min.y, top, "a selected table keeps the wheel, the board does not move");
+    let at_end = card(&h, KEY).frame.min.y;
+    wheel(&mut h, 10.0);
+    assert_eq!(range(&h), "16–19 of 19");
+    assert_eq!(card(&h, KEY).frame.min.y, at_end, "a selected table keeps the wheel at its last page");
+    assert!(at_end <= top);
 }
 
 #[test]
@@ -220,4 +225,81 @@ fn a_table_stays_inside_its_card() {
     assert!(kind, "a kind of any word shows");
     let frame = card(&h, KEY).frame;
     common::picture(&mut h, "table-in-card", Some(frame));
+}
+
+/// The board's scroll after a wheel over the first row on screen, with the table `rows` set to `size` rows a page
+fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
+    let mut r = saved();
+    let rows = (1..=count)
+        .map(|n| QueueRow { id: format!("r{n}"), title: format!("Row {n:02}"), n, ..QueueRow::default() })
+        .collect();
+    common::queue(&mut r, "rust", |q| q.rows = rows);
+    let mut b = Board::new(r);
+    for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
+        b.folded.insert(k.to_string());
+    }
+    b.rows.insert(KEY.into(), size);
+    let mut h = Harness::builder().with_size(vec2(700.0, 840.0)).with_pixels_per_point(2.0).with_render_cursor(false).build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
+    settle(&mut h);
+    let top = card(&h, KEY).frame.min.y;
+    if select_it {
+        let frame = card(&h, KEY).frame;
+        let at = texts_and_dots(&h).0.into_iter().find(|t| t.words.starts_with("Row ") && frame.contains_rect(t.rect)).expect("a row").rect.center();
+        h.hover_at(at);
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        settle(&mut h);
+    }
+    wheel(&mut h, 4.0);
+    card(&h, KEY).frame.min.y < top
+}
+
+#[test]
+fn a_table_of_one_page_leaves_the_wheel_to_the_board() {
+    assert!(board_scrolls(usize::MAX, true, 12), "Rows all, selected");
+    assert!(board_scrolls(usize::MAX, false, 12), "Rows all, not selected");
+    assert!(board_scrolls(20, true, 12), "fewer rows than a page, selected");
+}
+
+fn click(h: &mut H, at: egui::Pos2) {
+    h.hover_at(at);
+    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+    h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+    settle(h);
+}
+
+fn centre_of(h: &H, words: &str) -> egui::Pos2 {
+    let frame = card(h, KEY).frame;
+    texts_and_dots(h).0.into_iter().find(|t| t.words == words && frame.contains_rect(t.rect)).unwrap_or_else(|| panic!("{words}")).rect.center()
+}
+
+/// The first click anywhere in an unselected table (a row, a head, a page arrow) only selects it (the maintainer, 2026-11-04
+/// 02:07); the Rows menu works at once
+#[test]
+fn a_first_click_only_selects_the_table() {
+    let mut h = board(900.0);
+    assert!(h.state().selected.is_none());
+    let row = centre_of(&h, "Row 01");
+    click(&mut h, row);
+    assert_eq!(h.state().selected.as_deref(), Some(KEY));
+    assert!(h.state().opened.is_none(), "the row stays closed");
+    click(&mut h, row);
+    assert!(h.state().opened.is_some(), "a second click opens it");
+    click(&mut h, row);
+    assert!(h.state().opened.is_none());
+
+    let mut h = board(900.0);
+    let head = centre_of(&h, "Title");
+    click(&mut h, head);
+    assert!(h.state().sorts.is_empty(), "the head only selected");
+    click(&mut h, head);
+    assert!(!h.state().sorts.is_empty(), "then it sorts");
+
+    let mut h = board(900.0);
+    let frame = card(&h, KEY).frame;
+    let arrow = h.query_all(By::new().label("Next page")).find(|n| frame.contains(n.rect().center())).expect("arrow").rect().center();
+    click(&mut h, arrow);
+    assert_eq!(range(&h), "1–4 of 19", "the arrow only selected");
+    click(&mut h, arrow);
+    assert_eq!(range(&h), "5–8 of 19");
 }

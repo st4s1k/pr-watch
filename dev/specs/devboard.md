@@ -160,7 +160,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   Usage 420 pt at least). The window keeps for the next start (eframe's storage, `kept.rs`; nothing else of egui's
   memory): that width, the cards you folded or opened (a card never touched is as at first), each list's rows pick,
   and the Week or Day pick with its day. A table that shows part of its rows has a footer, "1–4 of 59" with Rows, `<` and `>`;
-  a click on it selects it (a 1 px accent border); only a selected table takes the wheel, a row at a time, and the footer follows, and at its first or last row the wheel scrolls the board; a click elsewhere or Esc deselects it (`wheel.rs`). Up and Down scroll the board a row, PageUp and PageDown a window less a row,
+  a click on it selects it (a 1 px accent border); only a selected table takes the wheel, a row at a time, and the footer follows, and at its first or last page it keeps the wheel, the board does not move; a table with one page, or not selected, leaves the wheel to the board; the first click anywhere in an unselected table (a row, a column head, a page arrow) only selects it and does nothing else, except the Rows menu, which works at once (the maintainer, 2026-11-04 02:07); a click elsewhere or Esc deselects it (`wheel.rs`). Up and Down scroll the board a row, PageUp and PageDown a window less a row,
   Home and End go to the ends; nothing scrolls while a box or field has the keyboard (`keys.rs`). An open row has its
   link (`links.rs`): a release's page, or the commit's page for the board's and tools' own releases; a queue item's
   spec; an error's record; In flight's commit once pushed. An open Queue, Parked or Later row shows its item's text as Markdown (`egui_commonmark`; the read

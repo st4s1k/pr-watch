@@ -149,6 +149,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let n = shown(b, t.key, t.first).min(rows.len());
     let total = rows.len();
     let from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
+    // a click in an unselected table only selects it; the table's own controls work once it is (wheel.rs), but the Rows menu
+    let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
     let all = sorted(b, t.key, rows);
     // fade from the paused row on, unless the list is sorted: then its order is no queue
@@ -183,7 +185,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
                         )
                         .frame(false);
-                        if ui.add(head).on_hover_text("Queue order").clicked() {
+                        if ui.add(head).on_hover_text("Queue order").clicked() && armed {
                             b.sorts.remove(t.key); // back to queue order
                         }
                         return;
@@ -203,6 +205,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     if name
                         .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
                         .clicked()
+                        && armed
                     {
                         sort_by(b, t.key, i);
                     }
@@ -285,7 +288,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     {
                         now = Some(i);
                     }
-                    if res.clicked() {
+                    if res.clicked() && armed {
                         b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
                     }
                 });
@@ -310,7 +313,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         }
     });
     if total > t.first.min(total) || b.rows.contains_key(t.key) {
-        footer(ui, b, t.key, Page { from, count: rows.len(), total });
+        footer(ui, b, t.key, Page { from, count: rows.len(), total }, armed);
     }
     let area = Rect::from_min_max(pos2(ui.min_rect().left(), top), ui.min_rect().right_bottom());
     if let Some(first) = wheel(ui, b, t.key, area, (from, n, total)) {

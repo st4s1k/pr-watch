@@ -250,7 +250,13 @@ pub fn release(
         runs::stopped(ctx, &key, false);
     }
     let off = match claim::lock(ctx.conn, &key)?.filter(|lock| lock.session == session) {
-        Some(lock) => lock::take_off(ctx.conn, (repo, number, &key), &lock, (ctx.now, state_dir)),
+        Some(lock) => lock::take_off(
+            ctx.conn,
+            (repo, number, &key),
+            &lock,
+            (ctx.now, state_dir),
+            true,
+        ),
         None => Ok(()),
     };
     claim::release(ctx.conn, &key, session)?;
@@ -305,7 +311,14 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
                 );
             }
         } else if !live
-            && lock::take_off(ctx.conn, (&repo, number, &key), &lock, (ctx.now, state_dir)).is_ok()
+            && lock::take_off(
+                ctx.conn,
+                (&repo, number, &key),
+                &lock,
+                (ctx.now, state_dir),
+                true,
+            )
+            .is_ok()
         {
             off += 1;
         }

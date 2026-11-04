@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A pass that ends early says where it stopped on GitHub
+
+- **Fixed** A review that ends early no longer says "Reviewed" on the PR's lock. The lock now says "Stopped at step N · not reviewed". The steps from N on stay grey, not green. This covers `prw review end-pass --no-mark`, `prw review release` and `prw review tidy`. Before, a pass cut short by GitHub timeouts showed "Reviewed 38e4bda · nothing to fix" with no diff read.
+
 ## v1.291.2 · 2026-11-05
 
 ### A teammate's PR that no rule reviews waits quietly in Waits for GitHub

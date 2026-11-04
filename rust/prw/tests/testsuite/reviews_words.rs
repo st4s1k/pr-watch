@@ -369,7 +369,8 @@ fn a_post_gh_refuses_is_exit_one_with_one_line_and_marks_nothing_and_the_lock_go
     let all = writes(&s);
     let after: Vec<&String> = all.iter().skip(before).collect();
     assert!(
-        after[0].contains("reviews/9001 -X PUT") && body_of(after[0]).contains("Reviewed"),
+        after[0].contains("reviews/9001 -X PUT")
+            && body_of(after[0]).contains("Stopped at step 1 · not reviewed"),
         "{after:?}"
     );
     assert!(after[1].contains("reviews/9001/dismissals"), "{after:?}");

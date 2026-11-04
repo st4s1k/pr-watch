@@ -10,7 +10,7 @@ mod gatewords;
 mod holdwords;
 mod jobwords;
 mod json;
-mod lines;
+pub(crate) mod lines;
 mod running;
 
 use crate::reader::{overlay_at, Kept, Moment};

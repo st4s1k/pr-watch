@@ -575,3 +575,11 @@ test('both pools resting or off: a build runs on Claude Code at once', async () 
   await session(w, 'Do it.', 'build')
   assert.deepEqual(w.calls.map((c) => c.bin), ['claude'])
 })
+
+test('the log names what runs next after a refusal: Argon after the Claude pool, Claude Code after Argon (2026-11-04)', async () => {
+  const w = world({ source: 'both', runs: [{ answer: '', err: QUOTA }, { answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
+  await session(w, 'Do it.', 'build')
+  const lines = w.said.filter((l) => l.includes('stopped partway'))
+  assert.deepEqual(lines, ["  build session: Antigravity stopped partway: it goes on at once on Antigravity's Argon",
+    '  build session: Antigravity stopped partway: it goes on at once as a Claude Code session'])
+})

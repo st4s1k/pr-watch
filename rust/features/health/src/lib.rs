@@ -1,12 +1,14 @@
 //! Health: "am I healthy?" as one answer, green or one line per problem. GitHub's login per host and each repo, the
 //! state folder's size, the config, the last check, the sessions and the errors that need you. A config that does not
 //! parse gives only its own line.
+mod flow;
 mod github;
 mod local;
 
 use std::path::Path;
 
 use prw_core::clock;
+use prw_core::table::Registry;
 use serde_json::{json, Value};
 
 /// One thing wrong: a stable id (its rule first, `rule:what`), what is wrong, since when and the detail if any.
@@ -97,7 +99,7 @@ impl Health {
     }
 }
 
-pub fn check(state_dir: &Path) -> Health {
+pub fn check(state_dir: &Path, registry: &Registry) -> Health {
     let at = clock::now();
     if let Some(broken) = local::config(state_dir) {
         return Health {
@@ -111,5 +113,6 @@ pub fn check(state_dir: &Path) -> Health {
     problems.extend(local::sessions(state_dir));
     problems.extend(local::waits(state_dir));
     problems.extend(local::errors(state_dir));
+    problems.extend(flow::late(state_dir, registry));
     Health { problems, at }
 }

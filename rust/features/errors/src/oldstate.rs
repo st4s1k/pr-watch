@@ -1,0 +1,154 @@
+//! PR Watch's state folder is `~/.pr-watch`. A folder from before the move (Application Support's state folder, the
+//! `state_dir` an old config named, `<tickets_dir>/.pr-watch`) is named in Errors under "state folder" until it is
+//! gone: with the programs that still use it, or, when none does, with the line that removes it. Looked at most every
+//! 15 minutes (`lsof` and `ps` take a second each).
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use prw_core::store::Connection;
+use prw_core::{home, keep, process, settings};
+
+use crate::{recovered, report, Report};
+
+const SOURCE: &str = "state folder";
+const EVERY: i64 = 15 * 60;
+const LOOK: Duration = Duration::from_secs(20);
+const DOCKER: &str = "Docker Desktop";
+/// The programs asked: never counted as a user.
+const LISTERS: [&str; 2] = ["lsof", "ps"];
+
+/// The old state folders still on disk, but `current`; real paths, sorted.
+fn old_folders(state_dir: &Path) -> Vec<PathBuf> {
+    let mut named: Vec<PathBuf> = Vec::new();
+    if let Some(user) = std::env::var_os("HOME").map(PathBuf::from) {
+        named.push(user.join("Library/Application Support/PR Watch/state"));
+    }
+    if let Some(old) = settings::setting(state_dir, "state_dir").as_str() {
+        named.push(PathBuf::from(old));
+    }
+    if let Some(tickets) = settings::setting(state_dir, "tickets_dir").as_str() {
+        named.push(Path::new(tickets).join(home::FOLDER));
+    }
+    let current = state_dir.canonicalize().unwrap_or(state_dir.into());
+    let mut found: Vec<PathBuf> = named
+        .iter()
+        .filter_map(|folder| folder.canonicalize().ok())
+        .filter(|folder| folder.is_dir() && *folder != current)
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn name_of(command: &str) -> String {
+    let base = command.rsplit('/').next().unwrap_or(command);
+    if base.starts_with("com.docker.") {
+        DOCKER.into()
+    } else {
+        base.into()
+    }
+}
+
+fn ask(program: &str, args: &[&str]) -> String {
+    let mut command = Command::new(program);
+    command.args(args);
+    process::run(command, program, LOOK)
+        .map(|reply| reply.out)
+        .unwrap_or_default()
+}
+
+/// The programs using `folder`, as (pid, name): those with a file of it open and those started with it in their
+/// environment.
+fn users(folder: &str) -> Vec<(u32, String)> {
+    let mut found = Vec::new();
+    let mut pid = 0;
+    for line in ask("lsof", &["-Fpc", "+D", folder]).lines() {
+        if let Some(number) = line.strip_prefix('p').and_then(|n| n.parse().ok()) {
+            pid = number;
+        } else if let Some(command) = line.strip_prefix('c').filter(|_| pid != 0) {
+            found.push((pid, name_of(command)));
+            pid = 0;
+        }
+    }
+    let held = format!("={folder}");
+    for line in ask("ps", &["-Ewwx", "-o", "pid=,command="]).lines() {
+        let mut words = line.split_whitespace();
+        let (Some(number), Some(command)) = (words.next(), words.next()) else {
+            continue;
+        };
+        let name = name_of(command);
+        let uses = line.match_indices(&held).any(|(at, _)| {
+            line[at + held.len()..]
+                .chars()
+                .next()
+                .is_none_or(|next| next == '/' || next.is_whitespace())
+        });
+        if let (Ok(pid), true) = (number.parse(), uses) {
+            if !LISTERS.contains(&name.as_str()) {
+                found.push((pid, name));
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// `Docker Desktop (47110, 47295), zsh (812)`: the pids of each name together.
+fn programs(found: &[(u32, String)]) -> String {
+    let mut names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (pid, name) in found {
+        names.entry(name).or_default().push(pid.to_string());
+    }
+    names
+        .iter()
+        .map(|(name, pids)| format!("{name} ({})", pids.join(", ")))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn name(state_dir: &Path, folder: &Path) {
+    let shown = folder.display();
+    let found = users(&shown.to_string());
+    let line = if found.is_empty() {
+        let mut line = Report::new(
+            SOURCE,
+            "info",
+            &format!("{shown} is PR Watch's old folder and nothing uses it."),
+        );
+        line.fix_hint = Some(format!("rm -rf '{shown}'"));
+        line
+    } else {
+        Report::new(
+            SOURCE,
+            "warning",
+            &format!(
+                "{shown} is PR Watch's old folder, still used by {}. Quit and reopen these.",
+                programs(&found)
+            ),
+        )
+    };
+    report(state_dir, &line);
+}
+
+/// The check's turn: the old folders are named in Errors, at most every 15 minutes; once none is left the records
+/// work again.
+pub fn look(state_dir: &Path, conn: &mut Connection, now: i64) {
+    let last = keep::note_get(conn, "oldstate", "at")
+        .ok()
+        .flatten()
+        .and_then(|at| at.parse::<i64>().ok());
+    if last.is_some_and(|at| (0..EVERY).contains(&(now - at))) {
+        return;
+    }
+    let folders = old_folders(state_dir);
+    for folder in &folders {
+        name(state_dir, folder);
+    }
+    if folders.is_empty() {
+        recovered(state_dir, SOURCE);
+    }
+    let _ = keep::note_put(conn, "oldstate", "at", &now.to_string());
+}

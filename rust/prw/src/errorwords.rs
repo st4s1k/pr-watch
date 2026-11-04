@@ -2,6 +2,7 @@
 //! is in prw-errors and prw-health.
 use std::path::Path;
 
+use prw_core::table::Registry;
 use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, paths, store};
 use prw_errors::{json as record_json, Record, Report};
@@ -102,8 +103,8 @@ pub fn acknowledge(state_dir: &Path, args: &Args, ids: &[&str]) -> Reply {
 }
 
 /// `prw health [--json]`: "PR Watch: green" (exit 0), or one line per problem (exit 1).
-pub fn health(state_dir: &Path, args: &Args) -> Reply {
-    let found = prw_health::check(state_dir);
+pub fn health(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
+    let found = prw_health::check(state_dir, registry);
     let answer = if args.json() {
         wire::json(found.json())
     } else {

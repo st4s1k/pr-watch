@@ -197,6 +197,27 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
         refused.err
     );
 
+    // a chat's session is held by the same limit: it does not start and the refusal names the limit
+    let chat = w.run(
+        &env,
+        "",
+        &[
+            "sessions",
+            "start",
+            "chat",
+            "--ticket",
+            "chat-1",
+            "--folder",
+            folder.to_str().unwrap(),
+        ],
+    );
+    assert_ne!(chat.code, 0);
+    assert!(
+        chat.err.contains("PR Watch waits for its week budget"),
+        "{}",
+        chat.err
+    );
+
     // Open in my session: your own session on the held PR, in your folder of the repo, started with the line a pass
     // would run; the limit does not hold it, and the PR's pass stays in line
     let yours = w.folder("orders-yours");

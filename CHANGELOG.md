@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Sessions and the self-check in Rust, part 2: sessions that end by themselves, late moves, old folders
+
+- **Added** A fix session that no record knows now ends by itself. Its ticket must be Done in Jira, its PR merged
+  or closed, and it must have run an hour with no terminal open. The check says which session it ended.
+- **Added** Health names a key that stayed in a state past that state's time limit (`late`), for a day after the
+  move, with its owner.
+- **Added** Errors names an old state folder under "state folder" with the programs still using it, or with the
+  `rm -rf` line when none does. It looks at most every 15 minutes.
+- **Changed** A chat's session now waits for the usage limit like every other session, and the thread says which
+  limit holds it.
+- **Fixed** Health no longer lists a login or repo problem while the network is down; that is a pause, not an error.
+
 ## v1.290.4 · 2026-11-04
 
 ### Stopped starting a review session for a Not reviewed PR without Review now

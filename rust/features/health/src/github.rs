@@ -37,6 +37,8 @@ pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
                 &format!("login:{host}"),
                 format!("gh is not logged in on {host}"),
             )),
+            // No network is a pause, not a problem.
+            Err(why) if prw_loop::is_network(&why) => {}
             Err(why) => found.push(Problem::new(
                 &format!("login:{host}"),
                 format!("gh cannot sign in on {host}: {}", said(why)),

@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 prw-chat.workspace = true
 prw-core.workspace = true
+prw-errors.workspace = true
 prw-fix.workspace = true
 prw-merge.workspace = true
 prw-pr.workspace = true

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a plan usage read that waited and stopped the PR checks
+
+- **Fixed** PR checks no longer stop while your plan's usage cannot be read. The read has a limit of 10 s. Past it the
+  usage counts as unread, as after any failed read, and the checks go on.
+- **Fixed** On macOS the `security` command that reads the Claude login is ended at that limit. A keychain dialog
+  nobody answers no longer holds `prw serve`.
+
 ### Settings in Rust, part 2: the rows
 - **Added** Nothing changes for you yet, the Rust app is not live. Its Settings now lists each repo as a row. A row has
   Auto review, Short name, Host, Local folder and the Auto-rebase check. A search of your GitHub repos adds one.

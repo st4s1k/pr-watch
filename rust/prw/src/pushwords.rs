@@ -40,6 +40,19 @@ pub fn checkout(state_dir: &Path, registry: &Registry, repo: &str, pr: &str) -> 
     Ok(format!("{}\n", folder.display()))
 }
 
+/// `prw checkout-keep` and `prw checkout-throw`: the unsaved changes of a PR's checkout that no session works in.
+pub fn checkout_press(
+    state_dir: &Path,
+    registry: &Registry,
+    (repo, pr): (&str, &str),
+    how: checkout::Press,
+) -> Reply {
+    let mut conn = open(state_dir)?;
+    let ctx = ctx(state_dir, &mut conn, registry);
+    let folder = checkout::press(&ctx, state_dir, (repo, number(pr)?), how)?;
+    Ok(format!("{}\n", folder.display()))
+}
+
 pub fn fixes_staged(
     state_dir: &Path,
     registry: &Registry,

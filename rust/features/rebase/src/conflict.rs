@@ -54,14 +54,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     let (repo, git, number) = tools(state_dir, key).map_err(|why| why.line)?;
     let mut folder = checkouts::worktree(state_dir, &repo.name, number);
     if !git.rebasing(&folder) {
-        folder = checkouts::ensure(
-            &git,
-            state_dir,
-            &repo,
-            number,
-            &picture.branch,
-            &picture.head,
-        )?;
+        folder = prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
         if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {

@@ -59,15 +59,8 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Ran, Failure> {
         }
     }
     let (repo, git, number) = tools(state_dir, key)?;
-    let folder = checkouts::ensure(
-        &git,
-        state_dir,
-        &repo,
-        number,
-        &picture.branch,
-        &picture.head,
-    )
-    .map_err(refused)?;
+    let folder =
+        prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
     let under = match &built_on {
         None => retarget::stranded(&git, &folder, &repo, &picture)?,
         Some(_) => None,

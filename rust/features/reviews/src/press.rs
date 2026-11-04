@@ -41,13 +41,18 @@ struct Target {
     picture: Picture,
 }
 
-fn target(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<Target, Said> {
+/// The PR a press names: a watched repo and a number, open or not. Its key and its name for the toast.
+fn named(state_dir: &Path, request: &Value) -> Result<(String, String), Said> {
     let name = request["repo"].as_str().unwrap_or_default();
     let number = request["pr"].as_u64().unwrap_or_default();
     if settings::repo(state_dir, name).is_none() || number == 0 {
         return Err(no("which PR?"));
     }
-    let (key, toast) = (key_of(name, number), format!("{name} #{number}"));
+    Ok((key_of(name, number), format!("{name} #{number}")))
+}
+
+fn target(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<Target, Said> {
+    let (key, toast) = named(state_dir, request)?;
     let open = ctx
         .row(&key)
         .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed));
@@ -338,28 +343,29 @@ fn end_session(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), prw_cor
     }
 }
 
-/// Close: a finished pass's window closes now. A pass that runs is ended with Stop.
+/// Close: a finished pass's window closes now, whatever its PR's state (merged, closed or draft too). A pass that
+/// runs is ended with Stop.
 pub fn close(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let on = match target(ctx, state_dir, request) {
-        Ok(on) => on,
+    let (key, toast) = match named(state_dir, request) {
+        Ok(named) => named,
         Err(said) => return said,
     };
     if matches!(
-        pass::state(ctx, &on.key).ok().flatten().as_deref(),
+        pass::state(ctx, &key).ok().flatten().as_deref(),
         Some("running" | "paused")
     ) {
-        return failed(&on.toast, "its review has not ended: Stop ends it");
+        return failed(&toast, "its review has not ended: Stop ends it");
     }
-    let session = record::of_pr(ctx.conn, &on.key)
+    let session = record::of_pr(ctx.conn, &key)
         .ok()
         .flatten()
         .filter(|session| session.kind == "review");
     match session {
         Some(session) => match end::close(ctx.conn, state_dir, &session) {
-            Ok(()) => said(true, format!("{}: its session is closed", on.toast)),
-            Err(why) => failed(&on.toast, why),
+            Ok(()) => said(true, format!("{toast}: its session is closed")),
+            Err(why) => failed(&toast, why),
         },
-        None => failed(&on.toast, "no session is open"),
+        None => failed(&toast, "no session is open"),
     }
 }
 
@@ -466,11 +472,13 @@ pub fn at_once(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     };
     let now = rules::at_once(state_dir, queue) as u64;
     if n > now && request["ack"].as_bool() != Some(true) {
+        let title = format!("Add another {worker} worker?");
+        let sub = format!("{n} reviews would run at the same time, each using your Claude usage.");
         return Said {
             ok: false,
-            message: format!("Add another {worker} worker?"),
+            message: title.clone(),
             extra: json!({"ask": {
-                "text": format!("{n} reviews would run at the same time, each using your Claude usage."),
+                "title": title, "sub": sub, "text": sub,
                 "queue": queue, "n": n, "yes": "Add a worker",
             }}),
         };

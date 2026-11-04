@@ -121,9 +121,6 @@ pub fn start(
             Ok(format!("the fix session {id} started"))
         }
         Started::Has(id) => Ok(format!("{id} holds it already")),
-        Started::Waits { live, cap } => Err(format!(
-            "{live} sessions run, the cap is {cap}: it waits its turn"
-        )),
     }
 }
 

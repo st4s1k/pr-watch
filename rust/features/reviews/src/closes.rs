@@ -23,6 +23,33 @@ pub fn pass_began(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     keep::note_del(ctx.conn, ENDED, key)
 }
 
+/// A session that stays open: its terminal is open, or it works on a message since its pass ended at `ended`.
+fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
+    let busy = matches!(session.state.as_str(), "working" | "waits_for_approval")
+        && session.event_at > ended;
+    busy || client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true)
+}
+
+/// Closes `session`, the older review session of `key`, for the newer pass that is about to start. Not when it is a
+/// fix, conflict or check session, or when it is held (see `held`). True when it is closed.
+pub fn replace(ctx: &mut Ctx, state_dir: &Path, key: &str, id: &str) -> Result<bool, Failure> {
+    let Some(session) = record::get(ctx.conn, id)
+        .map_err(refused)?
+        .filter(|session| session.kind == "review" && session.pr == key)
+    else {
+        return Ok(false);
+    };
+    let ended = keep::note_get(ctx.conn, ENDED, key)?
+        .and_then(|at| at.parse::<i64>().ok())
+        .unwrap_or_default();
+    if held(state_dir, &session, ended) {
+        return Ok(false);
+    }
+    end::close(ctx.conn, state_dir, &session).map_err(refused)?;
+    log::action(&format!("{key}: {id} closed: replaced by a newer review"));
+    Ok(true)
+}
+
 /// Closes the session of `key` if its private pass ended with nothing left to answer.
 pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
     let Some(ended) = keep::note_get(ctx.conn, ENDED, key)?.and_then(|at| at.parse::<i64>().ok())
@@ -39,11 +66,10 @@ pub fn check(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> 
     if ended < session.began {
         return Ok(());
     }
-    let busy = matches!(session.state.as_str(), "working" | "waits_for_approval")
-        && session.event_at > ended;
-    let attached =
-        client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true);
-    if busy || attached || !ctx.picture(key)?.mine || items::open_findings(ctx, key)? > 0 {
+    if held(state_dir, &session, ended)
+        || !ctx.picture(key)?.mine
+        || items::open_findings(ctx, key)? > 0
+    {
         return Ok(());
     }
     end::close(ctx.conn, state_dir, &session).map_err(refused)?;

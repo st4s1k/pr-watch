@@ -1,5 +1,4 @@
-//! How a session ends: closed by prw (its owner is done, or it sat idle too long), or gone with its host. A place
-//! under the cap is given back when its record ends.
+//! How a session ends: closed by prw (its owner is done, or it sat idle too long), or gone with its host.
 use std::path::Path;
 use std::time::Duration;
 

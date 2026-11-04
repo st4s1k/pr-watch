@@ -48,7 +48,7 @@ async fn action(State(app): State<App>, Json(request): Json<Value>) -> Response 
         "end-rogue" => sessions::end_rogue(&app, &request).await,
         word => match (fixpress::answers(word), reviewpress::answers(word)) {
             (Some(press), _) => fixpress::run(&app, press, &request),
-            (None, Some(press)) => reviewpress::run(&app, press, &request),
+            (None, Some(press)) => reviewpress::run(&app, press, &request).await,
             (None, None) => match settingspress::settings_action(&app, word, &request).await {
                 Some(answer) => answer,
                 None => crate::routes::not_yet().await,

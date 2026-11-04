@@ -16,6 +16,7 @@ use prw_push::key_of;
 use serde::{Deserialize, Serialize};
 
 use crate::claim;
+use crate::closes;
 use crate::level::{self, Level};
 use crate::runs::{self, Ended, How};
 use crate::{github, lock, pass};
@@ -297,33 +298,36 @@ pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Res
     if pass::state(ctx, key)?.as_deref() == Some("running") {
         pass::go(ctx, key, "done", &format!("session:{session}"))?;
         pass::ended_on(ctx, key, head)?;
+        closes::pass_ended(ctx, key)?;
         let word = if runs::posted(ctx.conn, key)? > 0 {
             "findings"
         } else {
             "nothing"
         };
-        review_over(ctx, key, word)?;
+        review_over(ctx, key, word, false)?;
     }
     Ok(())
 }
 
-/// The PR's In review job (not a private review of yours) ends with the pass: the PR goes where its picture says.
-fn review_over(ctx: &mut Ctx, key: &str, word: &str) -> Result<(), Failure> {
+/// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends its
+/// job with `self-end`, so `own` (the sweeper's) is the only way it is moved here.
+fn review_over(ctx: &mut Ctx, key: &str, word: &str, own: bool) -> Result<(), Failure> {
     let Ok((kept, state)) = ctx.row(key) else {
         return Ok(());
     };
-    if state == Pr::InReview && kept.job.starts_with("review-") && !ctx.picture(key)?.mine {
+    if state == Pr::InReview && kept.job.starts_with("review-") && (own || !ctx.picture(key)?.mine)
+    {
         done::apply(ctx, key, word, &kept.job)?;
     }
     Ok(())
 }
 
-/// Passes that ended while their PR stayed In review on the same head (before this move existed): the PR moves on.
+/// Passes that ended while their PR stayed In review on the same head: the PR moves on, yours too.
 fn move_stuck(ctx: &mut Ctx) {
     for key in pass::keys_in(ctx, "ended").unwrap_or_default() {
         let same = ctx.picture(&key).ok().map(|picture| picture.head);
         if same.is_some() && pass::ended_head(ctx, &key).ok().flatten() == same {
-            let _ = review_over(ctx, &key, "nothing");
+            let _ = review_over(ctx, &key, "nothing", true);
         }
     }
 }

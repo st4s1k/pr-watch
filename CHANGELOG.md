@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A worker is one PR's whole review flow
+
+- **Changed** A queued review now waits only for a free worker. A worker is one PR's whole review, fix, conflict and
+  check flow, so idle sessions and ticket sessions hold none. The box's "N busy" counts these PRs.
+- **Changed** A review that waits for a free worker says "Waits for a free worker" on its row. A new push closes its
+  PR's older review session first, unless its terminal is open or you wrote to it.
+- **Fixed** The limit of 4 live sessions (`max_sessions`) is gone. It held a review back while idle sessions sat open.
+- **Fixed** The plus and minus buttons keep the number you pressed. End session closes a finished review of a merged,
+  closed or draft PR. Your PR stuck In review after its pass ended moves on at the next check.
+
 ## v1.290.5 · 2026-11-04
 
 ### Fixed a private review's end refused after its PR moved on

@@ -232,3 +232,32 @@ fn automatic_review_queues_only_what_the_winning_level_starts() {
     check(&w, T1);
     assert_eq!(running(&w), ["review-orders-202"]);
 }
+
+#[test]
+fn a_not_reviewed_pr_never_starts_without_review_now() {
+    // a pass queued before the PR became Not reviewed is dropped when a worker frees up, never started without --full
+    let w = world(r#"}]}"#, 1);
+    check(&w, T1);
+    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(w.launches("rev", 1).len(), 1);
+    w.s.config(&config(
+        r#", "review_level": "comments", "auto_review": false}], "groups": {"Core": ["bob", "dee"]}, "rules": [{"group": "Core", "review_level": "none"}]}"#,
+    ));
+    let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
+    assert_eq!(stop.code, 0, "{}", stop.err);
+    assert!(
+        running(&w).is_empty(),
+        "queued Not reviewed passes are dropped, not started without --full"
+    );
+
+    // a check queues no pass for a Not reviewed PR; Review now starts it with --full
+    check(&w, T1);
+    assert!(running(&w).is_empty());
+    let now = prw(&w, T1, &["review-now", "orders", "202"]);
+    assert_eq!(now.code, 0, "{}", now.err);
+    let heard = prompt(&w.launches("rev", 2)[1]);
+    assert!(
+        heard.contains("`prw review start-pass orders 202 --full`"),
+        "{heard}"
+    );
+}

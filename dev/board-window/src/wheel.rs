@@ -1,8 +1,9 @@
 // A click selects a table that shows part of its rows (a border round it); the wheel over a selected table moves its
 // rows a row at a time, 22 pt of wheel a row, as the old terminal board did (the maintainer, 2026-11-04: yes to "the
 // mouse wheel over a paged table moves it a row at a time", then "scroll on tables should work only when the table is
-// selected"). A click elsewhere or Esc deselects. At the first row going up and at the last going down, and while no table is selected,
-// the wheel is left to the board.
+// selected"). A click elsewhere or Esc deselects. A selected table with more pages keeps the wheel, also at its first and
+// last page (the maintainer, 2026-11-04 02:04: "if I selected a table, scrolling is contained only to the table"); a table
+// with one page, and one not selected, leave the wheel to the board.
 use crate::cells::ROW_HIGH;
 use crate::theme::ACCENT;
 use crate::Board;
@@ -33,12 +34,11 @@ pub fn wheel(ui: &Ui, b: &mut Board, key: &str, area: Rect, rows: (usize, usize,
     let rest = Id::unique(("board-window-wheel", key));
     let dy = ctx.input(|i| i.smooth_scroll_delta.y);
     let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| area.contains(p));
-    let room = if dy < 0.0 { from + n < total } else { from > 0 };
-    if n >= total || dy == 0.0 || !over || !room {
+    if n >= total || dy == 0.0 || !over {
         ctx.data_mut(|d| d.remove::<f32>(rest));
         return None;
     }
-    ctx.input_mut(|i| i.smooth_scroll_delta.y = 0.0);
+    ctx.input_mut(|i| i.smooth_scroll_delta.y = 0.0); // also at the first and last page: the board does not move
     let rows = ctx.data_mut(|d| {
         let sum = d.get_temp::<f32>(rest).unwrap_or(0.0) - dy / ROW_HIGH;
         d.insert_temp(rest, sum.fract());

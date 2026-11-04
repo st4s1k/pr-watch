@@ -14,7 +14,7 @@ pub struct Page {
     pub total: usize,
 }
 
-pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page) {
+pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(format!(
@@ -28,10 +28,10 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page) {
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let end = p.from + p.count;
-            if quiet(ui, b, Icon::Right, "Next page", key, end < p.total, vec![]) {
+            if quiet(ui, b, Icon::Right, "Next page", key, end < p.total, vec![]) && armed {
                 b.pages.insert(key.into(), (p.from + p.count).min(p.total - p.count));
             }
-            if quiet(ui, b, Icon::Left, "Previous page", key, p.from > 0, vec![]) {
+            if quiet(ui, b, Icon::Left, "Previous page", key, p.from > 0, vec![]) && armed {
                 b.pages.insert(key.into(), p.from.saturating_sub(p.count));
             }
             let face = match b.rows.get(key) {

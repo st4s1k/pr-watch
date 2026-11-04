@@ -4,7 +4,7 @@
 // the watchdog and the Antigravity quota (part 3; a value it does not know is an error, drawn red and counted in the header),
 // then Sessions and the Log (part 4).
 // holds.rs, settings.rs (with models.rs: the model rows), watchdog.rs (with doctors.rs and procs.rs) and quota.rs make them.
-// usage.rs makes the Usage (part 12): usageline.rs reads the numbers of usage's kept line, gaterule.rs gate.json, series.rs the week
+// usage.rs makes the Usage (part 12): cmds/usage/figures.rs makes the numbers the usage card shows, gaterule.rs gate.json, series.rs the week
 // hour by hour; shares.rs each runner's share of the week from its sessions' logs.
 // log.rs reads queue.log with its archive days; loglines.rs makes the Log card's lines of them.
 // sessions.rs makes the Sessions card: the runners' sessions with what each cost so far, where it runs and on which model
@@ -81,7 +81,6 @@ pub mod testsjob;
 pub mod tools;
 pub mod transcripts;
 pub mod usage;
-pub mod usageline;
 pub mod waiting;
 pub mod watchdog;
 pub mod when;

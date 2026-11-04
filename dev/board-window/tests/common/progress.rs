@@ -1,7 +1,7 @@
 // The saved state folders of /progress, tests/progress/<case>/: a tools folder's files (state/, queue/, sessions/, inbox/,
-// usage/, home/ with Claude's records, work/), a stand-in run-queue.sh that prints the two lines of `usage`, and beside them
-// what stands in for the Mac: ps.txt, panes.txt, now.txt, releases.txt (tag, time and subjects of the repo's releases, tab
-// separated; the log names a commit by its release, {sha:v1.2.3}), expected.txt (the lines node printed on the folder, kept as a file) and, for room, room.json (the figures
+// usage/, home/ with Claude's records, work/), and beside them what stands in for the Mac: ps.txt, panes.txt, now.txt, plan.json
+// (what Anthropic answers about the plan, in this Mac's time with no zone; none: no login), releases.txt (tag, time and subjects of the repo's releases, tab
+// separated; the log names a commit by its release, {sha:v1.2.3}), expected.txt (the lines printed on the folder, kept as a file; the Usage lines are the Rust ones, checked against node once on the real logs) and, for room, room.json (the figures
 // node's gate gave on it). `Case::new` puts the folder in a tools folder of its own above a git repo with those releases.
 use super::{commit_at, git, Tools};
 use std::fs;
@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static MADE: AtomicUsize = AtomicUsize::new(0);
 
 /// What stands in for the Mac, not part of the tools folder
-const OUTSIDE: [&str; 6] = ["expected.txt", "room.json", "releases.txt", "ps.txt", "panes.txt", "now.txt"];
+const OUTSIDE: [&str; 7] = ["expected.txt", "room.json", "releases.txt", "ps.txt", "panes.txt", "now.txt", "plan.json"];
 
 pub fn source(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/progress").join(name)
@@ -40,6 +40,8 @@ pub struct Case {
     pub name: String,
     /// A ps listing of its own, in place of the case's ps.txt
     ps: Option<PathBuf>,
+    /// Anthropic's answer of its own, in place of the case's plan.json (a file that is not there: no login)
+    plan: Option<PathBuf>,
 }
 
 impl Case {
@@ -47,7 +49,7 @@ impl Case {
     pub fn new(name: &str) -> Case {
         let tools = Tools::new(&format!("progress-{name}-{}", MADE.fetch_add(1, Ordering::Relaxed)));
         copy(&source(name), tools.path(), true);
-        let case = Case { tools, name: name.to_string(), ps: None };
+        let case = Case { tools, name: name.to_string(), ps: None, plan: None };
         let day = case.now().split('T').next().unwrap().to_string();
         let releases = fs::read_to_string(source(name).join("releases.txt")).unwrap();
         let dir = case.tools.path().parent().unwrap().to_path_buf();
@@ -77,6 +79,12 @@ impl Case {
         self
     }
 
+    /// The same case with no login: Anthropic gives no numbers
+    pub fn with_no_plan(mut self) -> Case {
+        self.plan = Some(self.path().join("no-plan.json"));
+        self
+    }
+
     /// The moment the case is read at, "2026-10-31T16:08"
     pub fn now(&self) -> String {
         fs::read_to_string(source(&self.name).join("now.txt")).unwrap().trim().to_string()
@@ -96,6 +104,7 @@ impl Case {
         let from = source(&self.name);
         vec![
             ("PRW_NOW", PathBuf::from(self.now())),
+            ("PRW_PLAN", self.plan.clone().unwrap_or_else(|| from.join("plan.json"))),
             ("PRW_PS", self.ps.clone().unwrap_or_else(|| from.join("ps.txt"))),
             ("PRW_PANES", from.join("panes.txt")),
             ("HOME", self.path().join("home")),

@@ -32,5 +32,5 @@ Needs your answer
      Waits for the maintainer to choose the look.
 
 Usage
-  30.4 % of the week · calendar 33.0 % · 3 points to spare
-  builds pause past 5 points ahead, no pause from Sun 20:00
+  30.0 % of the week · calendar 33.0 % · 3.0 points to spare
+  builds pause past 5 points ahead, no pause from Wed 16:00

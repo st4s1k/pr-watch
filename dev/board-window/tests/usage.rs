@@ -264,12 +264,16 @@ fn the_week_row_keeps_its_reset_whole() {
         }
     }
     let narrow = narrow.expect("a window with two columns");
-    assert!(card(&h, "USAGE").frame.width() >= 700.0, "the card at {narrow}");
-    for window in [narrow, 940.0] {
+    for window in [narrow, 940.0, 1300.0] {
         h.set_size(egui::vec2(window, 900.0));
         settle(&mut h);
         assert!(two_columns(&h), "two columns at {window}: {} {} card {}", h.get_by_label("Runs out").rect().min.x, h.get_by_label("5-hour window").rect().min.x, card(&h, "USAGE").frame.width());
         assert!(shows(&h, "builds held") && shows(&h, "ahead"), "both pills at {window}");
+        // two by two: the right column starts at about half the card, so neither column is wider than half of it
+        let (card, x) = (card(&h, "USAGE").frame, |name: &str| h.get_by_label(name).rect().min.x);
+        if window == 1300.0 {
+            assert!(x("Runs out") - x("5-hour window") <= card.width() / 2.0 + 8.0, "a column wider than half the card at {window}");
+        }
         let label = h.get_by_label(reset).rect();
         let font = board_window::theme::regular(board_window::theme::BODY);
         let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE).size().x);
@@ -370,4 +374,23 @@ fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
     h.hover_at(egui::pos2(x, chart.center().y));
     settle(&mut h);
     assert!(shows(&h, "18:00 to 19:00"), "a pointer inside the day chart shows no hour");
+}
+
+/// The maintainer, 2026-11-04: a plan with no 5-hour limit has three figures. Two by two: This week and Calendar side by
+/// side, Runs out alone under This week; at 1300 pt and at the narrowest window with two columns
+#[test]
+fn three_figures_sit_two_by_two() {
+    let mut r = saved();
+    common::line(&mut r, |l| l.window = None);
+    common::usage(&mut r, |u| u.held = true);
+    let mut h = drawn_from(Board::new(r), WIDE);
+    for window in [1300.0, 1200.0] {
+        h.set_size(egui::vec2(window, 900.0));
+        settle(&mut h);
+        let frame = card(&h, "USAGE").frame;
+        let at = |name: &str| h.get_all_by_label(name).map(|n| n.rect().min).find(|p| frame.contains(*p)).unwrap_or_else(|| panic!("no {name} in the card"));
+        let (week, cal, runs) = (at("This week"), at("Calendar"), at("Runs out"));
+        assert!((week.y - cal.y).abs() < 4.0 && cal.x > week.x + 100.0, "This week and Calendar side by side at {window}: {week:?} {cal:?} {runs:?}");
+        assert!(runs.y > week.y + 8.0 && (runs.x - week.x).abs() < 4.0, "Runs out under This week at {window}");
+    }
 }

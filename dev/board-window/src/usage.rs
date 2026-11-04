@@ -158,20 +158,33 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             "at this week's pace".into(),
         ),
     ]).collect();
+    let mut all = all;
+    if all.len() == 3 {
+        all.swap(1, 2); // no 5-hour limit: the week and the calendar side by side, Runs out under the week
+    }
     let half = all.len().div_ceil(2);
+    let (gap, total) = (ui.spacing().item_spacing.x, ui.available_width());
+    // under 700 pt two columns fit only with each note on its own line under its value (the maintainer, 2026-11-04: "1,
+    // note under the value": the card is about 604 pt at the widest content); too narrow even so, one column
+    let under = total < 700.0;
     let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
-        grid(ui, id, 3, |ui| {
-            for (name, value, tone, beside, note) in rows {
-                figure(ui, name, value, *tone, beside, note);
-            }
-        });
+        if under {
+            grid(ui, id, 2, |ui| rows.iter().for_each(|f| stacked(ui, f)));
+        } else {
+            grid(ui, id, 3, |ui| {
+                for (name, value, tone, beside, note) in rows {
+                    figure(ui, name, value, *tone, beside, note);
+                }
+            });
+        }
     };
-    if ui.available_width() < 700.0 {
+    let two_fit = !under || need_under(ui, &all[..half]) + gap + need_under(ui, &all[half..]) <= total;
+    if !two_fit {
         rows(ui, "figures", &all);
     } else {
         // the left column is as wide as its rows need when that is over half, so a time in a note is never cut
-        let (gap, total) = (ui.spacing().item_spacing.x, ui.available_width());
-        let left = need(ui, &all[..half]).max((total - gap) / 2.0).min(total - gap - 160.0);
+        let wanted = if under { 0.0 } else { need(ui, &all[..half]) };
+        let left = wanted.max((total - gap) / 2.0).min(total - gap - 160.0);
         let side = |ui: &mut Ui, width: f32, id: &str, part: &[Figure]| {
             let layout = egui::Layout::top_down(egui::Align::Min);
             ui.allocate_ui_with_layout(vec2(width, 0.0), layout, |ui| rows(ui, id, part));
@@ -181,6 +194,37 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             side(ui, total - gap - left, "figures right", &all[half..]);
         });
     }
+}
+
+/// One figure with its note under the value: name, then the value with its pills and the note beneath
+fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure) {
+    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| ui.label(RichText::new(*name).color(TEXT2)));
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let colour = if *tone == Tone::Plain { crate::theme::TEXT } else { tone.colour() };
+        ui.label(RichText::new(value).font(semibold(BODY)).color(colour));
+        if !beside.is_empty() {
+            ui.horizontal_wrapped(|ui| {   // the pills go under the value, and under each other when the column is narrow
+                for (words, tone, hover) in beside {
+                    let res = crate::parts::pill(ui, words, *tone, false);
+                    if !hover.is_empty() {
+                        res.on_hover_text(hover);
+                    }
+                }
+            });
+        }
+        ui.label(RichText::new(note).color(TEXT3));
+    });
+    ui.end_row();
+}
+
+/// How wide a column of stacked figures needs to be: the widest name, then the widest value or note (pills wrap)
+fn need_under(ui: &Ui, rows: &[Figure]) -> f32 {
+    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
+    let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
+    let name = widest(&|f| width(ctx, f.0, regular(BODY)));
+    let value = widest(&|f| width(ctx, &f.1, semibold(BODY)).max(width(ctx, &f.4, regular(BODY))));
+    name + value + gap + 4.0
 }
 
 /// How wide a column of figure rows is drawn: the widest name, value with its pills and note, the grid's two gaps

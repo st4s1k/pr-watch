@@ -891,9 +891,8 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 ## 2. Gaps found (each alone)
 
 ### Health (ui/health)
-- missing: GET /api/health answers {green, at, problems[{id,text}]}. The Health list reads `checks[]` with id, level
-  (green/amber/red), name, text, fix. Without `checks` the page throws and shows "The dashboard did not answer". The
-  `fresh=1` parameter (Check again) is also ignored. (reports.rs health(), rust/features/health/src/lib.rs json())
+- in Rust (part 1): GET /api/health has `checks[]` (id, level, name, text, fix); `claude auth status` is a check (health/src/claude.rs).
+- missing: Claude reachability probe and the pause when Claude does not answer.
 
 ### Activity (ui/activity, ui/modelweek)
 - missing: /api/activity has no `models` (lines: kind, label, model, passes, found, missed, units, share). "Models

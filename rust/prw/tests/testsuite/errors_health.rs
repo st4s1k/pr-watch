@@ -116,6 +116,7 @@ fn errors_health_activity_and_logs_report_what_prw_did() {
     a_stopped_check_is_said_in_errors();
     health_is_green_and_names_what_fails();
     health_answers_at_once_from_the_last_result();
+    the_health_tab_gets_its_checks_and_claude_login();
     activity_lists_the_pass_and_the_push();
     logs_open_and_the_bundle_holds_no_token();
     the_stream_prints_a_move_made_by_another_process();
@@ -333,6 +334,53 @@ fn health_answers_at_once_from_the_last_result() {
     );
     assert_eq!(plain["at"], first["at"], "{plain}");
     server.stop();
+}
+
+/// The tab reads `checks[]` (id, level, name, text, fix); a logged-out Claude is one red line, and `claude` is
+/// asked once in ten minutes.
+fn the_health_tab_gets_its_checks_and_claude_login() {
+    let s = Sandbox::new(PRW);
+    s.config(QUIET);
+    s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
+    let green = s.prw(&["health", "--json"]).json();
+    let checks = green["checks"].as_array().unwrap();
+    assert!(checks.len() >= 5, "{green}");
+    for check in checks {
+        assert_eq!(check["level"], "green", "{check}");
+        for key in ["id", "name", "text", "fix"] {
+            assert!(check[key].is_string(), "{key} in {check}");
+        }
+    }
+    assert!(checks.iter().any(|c| c["id"] == "claude"), "{green}");
+
+    let (code, found) = {
+        let run = s.prw_with(
+            &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
+            "",
+            &["health", "--json"],
+        );
+        (run.code, run.json())
+    };
+    assert_eq!(code, 1, "{found}");
+    let red: Vec<&Value> = found["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["level"] == "red")
+        .collect();
+    assert_eq!(red.len(), 1, "{found}");
+    assert_eq!(red[0]["id"], "claude");
+    assert!(red[0]["text"].as_str().unwrap().contains("not logged in"));
+    assert!(!red[0]["fix"].as_str().unwrap().is_empty());
+
+    // Automatic review off: Claude is not asked.
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0, "auto_review": {"on": false}}"#);
+    let off = s.prw_with(
+        &[("FAKE_CLAUDE_LOGGED_OUT", "1")],
+        "",
+        &["health", "--json"],
+    );
+    assert_eq!(off.code, 0, "{}", off.out);
 }
 
 fn activity_lists_the_pass_and_the_push() {

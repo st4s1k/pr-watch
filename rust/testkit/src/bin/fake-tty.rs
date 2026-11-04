@@ -44,6 +44,12 @@ fn main() {
     if arguments.first().is_some_and(|word| word == "plugin") {
         return plugin(&arguments[1..]);
     }
+    if arguments.starts_with(&["auth".to_string(), "status".to_string()]) {
+        // `claude auth status`: logged in unless FAKE_CLAUDE_LOGGED_OUT is set.
+        let out = std::env::var_os("FAKE_CLAUDE_LOGGED_OUT").is_some();
+        println!("{{\"loggedIn\": {}}}", !out);
+        return;
+    }
     if let Some(file) = std::env::var_os("FAKE_TTY_ARGS") {
         let env: serde_json::Map<String, serde_json::Value> = ENV
             .iter()

@@ -135,3 +135,12 @@ fn the_quota_is_kept_with_its_output_or_why_it_failed() {
     let _failing = slow::start(w.path(), calls("echo 'not signed in' >&2; exit 1"), wake, Default::default());
     assert!(until(3, || kept().is_some_and(|k| k["ok"] == false && k["err"].as_str().unwrap().ends_with("exit 1: not signed in"))), "{:?}", kept());
 }
+
+#[test]
+fn the_series_call_is_prw_dev() {
+    let tools = Path::new("/x/tools");
+    let series = Calls::of(tools).series;
+    assert_eq!(series[0], "/x/tools/board-window/target/release/prw-dev");
+    assert_eq!(series[1..], ["run", "usage", "--series"], "the built program, not bash and run-queue.sh");
+    assert!(series.iter().all(|word| word != "bash" && !word.ends_with("run-queue.sh")));
+}

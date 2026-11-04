@@ -20,8 +20,7 @@
 //                               week plus them held under 100 % less that; no override, no last-12-h exemption
 //     run-queue.sh usage --since ISO      all use on this Mac since a moment, every session (not one build's cost)
 //     run-queue.sh usage --session SID..  units of those sessions alone: <sid>.jsonl and <sid>/**/*.jsonl (queue.log's cost)
-//     run-queue.sh usage --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series()
-//                               below), the builds' own use beside it (builds.ts: the runners' sessions)
+//     run-queue.sh usage --series         in Rust: prw-dev run usage --series (board-window/src/cmds/usage/)
 //     run-queue.sh usage --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
 //                               window, and when each resets (ISO); later runs estimate both, and the daily pace
 //
@@ -37,43 +36,17 @@
 // times. Its parts: logs.ts (the session logs), reading.ts (the week's figure), watch.ts (the gate's look), words.ts (what
 // it says). Pure: usageworld.mjs reads and writes for it; runner/ts/tools/usage.mjs is the command.
 import * as budgets from './budget.ts'
-import type { Walk } from './budget.ts'
 import { parts, type Row, share } from './builds.ts'
-import { DAY, fixed, HOUR, isOSError, isoformat, isValueError, key, KeyError, localMidnight, pyFloat, pyMax, round, seconds,
+import { DAY, fixed, HOUR, isOSError, isoformat, isValueError, key, KeyError, localMidnight, pyFloat, pyMax, seconds,
   strftime } from './py.ts'
 import { jsonOf, loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld, WEEK } from './logs.ts'
-import { fromAnchor, lineStart, live, liveWeek, saidTenths, weekNow, weekRead, windows } from './reading.ts'
-import { AUTOS, course, FREE_HOURS, gate, gateArgs, gatePoints, hold, runnerIds, watch, workDay } from './watch.ts'
+import { fromAnchor, lineStart, live, liveWeek, saidTenths, weekRead, windows } from './reading.ts'
+import { AUTOS, gate, gateArgs, gatePoints, hold, runnerIds, watch, workDay } from './watch.ts'
 import { sessionLines } from './sessions.ts'
 import { looked, needsWords, side, waitBudget, waitKept, when } from './words.ts'
 
 export { live, when }
 export { replies, type UsageWorld } from './logs.ts'
-
-// The week every 15 minutes, for the dev board's chart in Ghostty (specs/board-ghostty.md; the maintainer, 2026-10-14:
-// "for the day view it's more rough ... maybe we should take 15 to 30 min"): {points: [[x, y], ...] with x in % of the
-// week's time from its start (Monday to Monday) and y in % of the week used: the week's course (course(), the one the
-// gate walks); builds: the same for the runners' own sessions (builds.ts; the maintainer, 2026-10-14: "will builds still
-// happen the whole week alongside with my work?"), at the same x; prwatch: what PR Watch's sessions used, the same course
-// (its last point is the week's total of theirs; your own sessions are the week less builds less PR Watch at each point);
-// from: where the pace line starts (a refill, else 0); opens: where the week's last 12 h start; days: each day's name
-// from the start; start: when the week started (ISO), for the Day view's hours}. null with no numbers
-export async function series(w: UsageWorld, now: number) {
-  const rows = loadAll(w, now - WEEK)              // as the plain run each minute, so the cache keeps the same files
-  const week = await weekNow(w, now, rows)
-  if (!week) return null
-  const [used, weekReset] = week
-  const [start, begin] = [weekReset - WEEK, lineStart(w, weekReset, now)]
-  const span = seconds(weekReset - start)
-  const x = (at: number) => round((seconds(at - start) / span) * 100, 2)
-  const drawn = (walk: Walk) => walk.map(([at, y]) => [x(at), round(y, 2)])
-  const [mine, theirs] = parts(rows, w.root, runnerIds(w, begin))
-  const own = share(mine, rows, used, begin, now)  // course() scales by its rows: the builds' share keeps the week's
-  const other = share(theirs, rows, used, begin, now)
-  return { points: drawn(course(rows, used, begin, now)), builds: drawn(course(mine, own, begin, now)),
-    prwatch: drawn(course(theirs, other, begin, now)), from: x(begin), opens: x(weekReset - FREE_HOURS * HOUR),
-    days: [0, 1, 2, 3, 4, 5, 6].map((d) => strftime(start + d * DAY, '%a')), start: isoformat(start) }
-}
 
 // The builds' own use so far, in words: "builds 36.1 % of the week since Mon 07:59 (the runners' own sessions) · PR Watch
 // 7.9 %"
@@ -220,10 +193,6 @@ export async function report(w: UsageWorld, now: number) {
 export async function main(args: string[], w: UsageWorld): Promise<number> {
   const now = w.now()
   const [first] = args
-  if (first === '--series') {
-    w.out(JSON.stringify((await series(w, now)) ?? {}))
-    return 0
-  }
   if (first === '--calibrate') {
     calibrate(w, args, now)
     return 0

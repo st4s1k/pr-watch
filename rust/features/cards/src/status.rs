@@ -40,7 +40,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
         "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
-        "behindMain": (pic.behind_main || pic.conflicts).then(|| json!({"branch": pic.branch, "main": pic.base, "conflicts": pic.conflicts})),
+        "behindMain": (pic.behind_main || pic.conflicts).then(|| json!({"branch": pic.base, "main": pic.base, "conflicts": pic.conflicts})),
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,

@@ -189,9 +189,38 @@ fn closed(record: &Record) -> Value {
     })
 }
 
+/// The PRs whose conflict session lives, by `<repo>#<number>`: the session's id and when its host began.
+pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, String> {
+    Ok(record::all(conn)?
+        .into_iter()
+        .filter(|record| {
+            record.kind == "conflict" && record.state != "ended" && !record.pr.is_empty()
+        })
+        .map(|record| (record.pr, (record.id, record.began)))
+        .collect())
+}
+
+/// A card's conflict point (in `missing` and in the ready line) names the session that solves it.
+fn name_solver(card: &mut Value, who: &str) {
+    let name = |list: &mut Value| {
+        for point in list.as_array_mut().into_iter().flatten() {
+            if point["kind"] != "conflict" {
+                continue;
+            }
+            let say = point["say"].as_str().unwrap_or_default();
+            let words = say.rsplit_once(" · ").map_or(say, |(words, _)| words);
+            point["say"] = json!(format!("{words} · {who}"));
+            point["owner"] = json!(who);
+        }
+    };
+    name(&mut card["ready"]["missing"]);
+    name(&mut card["ready"]["line"]["items"]);
+}
+
 /// Puts `live` and `past` on every card of the status: the lines of the sessions that work on a PR, and the review
-/// session of one that has none now.
+/// session of one that has none now; `solve` and the conflict point's owner while its conflict session lives.
 pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
+    let solving = solving(conn)?;
     let mut lines: HashMap<String, Vec<Value>> = HashMap::new();
     let mut past: HashMap<String, Value> = HashMap::new();
     for record in record::all(conn)? {
@@ -221,6 +250,10 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
             .cloned()
             .unwrap_or(Value::Null);
         card["live"] = json!(held);
+        if let Some((who, began)) = solving.get(&key) {
+            card["solve"] = json!({"who": who, "at": stamp(*began)});
+            name_solver(card, who);
+        }
     };
     for list in state["repos"].as_array_mut().into_iter().flatten() {
         list["prs"]

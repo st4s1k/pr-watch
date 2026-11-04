@@ -65,7 +65,14 @@ fn missing(card: &Card) -> Vec<Value> {
         found.push(point(
             6,
             "conflict",
-            "Conflicts with main",
+            &format!(
+                "Conflicts with {}",
+                if pic.base.is_empty() {
+                    "main"
+                } else {
+                    &pic.base
+                }
+            ),
             &owner,
             Some("Rebase now"),
         ));

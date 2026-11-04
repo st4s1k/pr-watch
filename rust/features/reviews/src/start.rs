@@ -141,7 +141,9 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
         dropped.map_err(|why| why.line)?;
-        return Ok(None);
+        return Err(format!(
+            "{key} is not reviewed by itself: its pass is dropped"
+        ));
     }
     let words = if picture.mine {
         crate::mine::first_words(repo, &number)

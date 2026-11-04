@@ -10,6 +10,7 @@ build = "build.rs"
 [[bin]]
 name = "pr-watch-session"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 prw-core.workspace = true

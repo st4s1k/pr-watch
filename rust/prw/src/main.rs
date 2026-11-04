@@ -77,7 +77,7 @@ fn run(raw: &[String]) -> Reply {
         ["report", text, number] => errorwords::report(&state_dir, &args, text, Some(number)),
         ["errors"] => errorwords::errors(&state_dir, &args),
         ["errors-ack", ids @ ..] => errorwords::acknowledge(&state_dir, &args, ids),
-        ["health"] => errorwords::health(&state_dir, &args),
+        ["health"] => errorwords::health(&state_dir, &registry(), &args),
         ["daily"] => daily::run(&state_dir, &registry()),
         ["state", rest @ ..] => state::run(&state_dir, &registry(), &args, rest),
         ["check"] => check::run(&state_dir, &registry(), &args),

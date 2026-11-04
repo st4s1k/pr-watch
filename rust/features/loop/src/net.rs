@@ -35,11 +35,18 @@ pub fn unreachable(state_dir: &Path) -> bool {
     hosts.into_iter().any(
         |host| match gh.call(host, &["api".into(), "rate_limit".into()], LIMIT) {
             Ok(_) => false,
-            Err(Failed::TimedOut) => true,
-            Err(Failed::Said(why)) => {
-                let why = why.to_lowercase();
-                NETWORK.iter().any(|words| why.contains(words))
-            }
+            Err(failed) => is_network(&failed),
         },
     )
+}
+
+/// True when gh failed because the network is gone: a pause, not an error.
+pub fn is_network(failed: &Failed) -> bool {
+    match failed {
+        Failed::TimedOut => true,
+        Failed::Said(why) => {
+            let why = why.to_lowercase();
+            NETWORK.iter().any(|words| why.contains(words))
+        }
+    }
 }

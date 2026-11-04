@@ -1823,6 +1823,7 @@ version = "0.1.0"
 dependencies = [
  "prw-chat",
  "prw-core",
+ "prw-errors",
  "prw-fix",
  "prw-merge",
  "prw-pr",

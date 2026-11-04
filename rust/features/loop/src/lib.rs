@@ -10,6 +10,7 @@ mod steps;
 mod watcher;
 
 pub use chip::health;
+pub use net::is_network;
 pub use prw_core::power::is_off;
 pub use schedule::Timing;
 pub use steps::running as check_running;

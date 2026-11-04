@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session whose first message a hook blocks is ended and reported
+
+- **Fixed** A review session that a hook in your Claude Code settings blocks at its first message no longer sits
+  "running". PR Watch now ends it within a minute and puts the pass back in line once.
+- **Fixed** Errors shows one line that names the hook and its words, for example "SonarQube secret scanning is
+  inactive: not authenticated". A second blocked session of the same PR adds no second line.
+
 ## v1.290.9 · 2026-11-04
 
 ### Fixed a new fix session getting comments that were already answered

@@ -471,6 +471,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   Jira at once, past the cache. The saved XML exports stay as they are: the jira-ticket skill fetches them.
 - **Next: a Jira change re-saves the story's exports** (pr-watch-dev, 2026-11-04; the maintainer, 02:17: "ticketboard
   auto refresh should also sync jira", then 02:32: "only when jira changes, why force download that changes nothing").
-  The Jira card already reads each ticket's `updated` every 2 minutes. When one is newer than its saved XML, the board
-  runs `prw jira sync` for the picked story only. No timer sync, no sync on an unchanged Refresh. The board may write
-  the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.
+  Each refresh asks Jira one count: the story's tickets with `updated` after the last seen time, no rows back
+  (`maxResults=0`). At 0 nothing more runs. Above 0 the board reads those tickets and runs one `prw jira sync` for
+  the picked story. This replaces the full Jira read every 2 minutes. Jira webhooks are out: they need a Jira admin and
+  a public address (the maintainer, 02:34: "I need a solution that can work on every refresh and is not expensive",
+  then "yes"). The board may write the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.

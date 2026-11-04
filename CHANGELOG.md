@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review sessions can search `tickets_dir` again
+
+- **Fixed** A review can again search the ticket folder for the ticket's `WORK.md` record. The Rust launch never gave
+  `tickets_dir` to Claude Code with `--add-dir`, so don't-ask mode refused the search. A review now adds it when the
+  folder exists.
+
 ### My PRs cards in Rust: the Base moved pill, the changes link and the commit count
 - **Changed** Nothing changes for you yet, the Rust app is not live. Its My PRs cards now carry `staleMain` (the
   "Base moved" pill), `changesUrl` (the link on "Changes requested") and `commits` (for "2 commits: fold them into one").

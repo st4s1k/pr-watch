@@ -2,7 +2,7 @@
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); stop a finished agent; sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs; decide what my findings settle, never ask what the maintainer must look into
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; a yes over DECISIONS.md's bar goes there the same day; keep going when told to do the queue
-- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call
+- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call; never name a shell variable path; unpark by hand with queuedir unpark
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word; job repos need GH_HOST set to the job host (see the note)
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
 - [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused; a ref delete on origin refused
@@ -16,7 +16,7 @@
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs or side-by-side runs; a one-pass parity run of what people see is fine
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
-- [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": run that part right after it
+- [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": run that part right after it; a commit runs here only once this checkout's main has it
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once

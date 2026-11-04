@@ -5,7 +5,7 @@ use crate::common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::ghworld::{mine, open_prs};
+use common::ghworld::{answer, mine, open_prs, open_prs_with};
 use common::gitworld::{git, kept, remote, Remote, BRANCH};
 use common::server::Server;
 use common::{wait, World, PRW};
@@ -46,12 +46,17 @@ fn two_behind(s: &Sandbox) -> (Remote, String) {
     let remote = remote(s);
     let other = second_branch(s, &remote);
     remote.main_moves(s, "c.txt", "from main\n");
-    open_prs(
+    open_prs_with(
         s,
         &[
             mine(167, (&remote.head, BRANCH, "main"), "behind"),
             mine(169, (&other, OTHER, "main"), "behind"),
         ],
+        vec![answer(
+            &["api", "repos/acme/orders/branches/main"],
+            &[],
+            "mainsha1234\n".into(),
+        )],
     );
     (remote, other)
 }

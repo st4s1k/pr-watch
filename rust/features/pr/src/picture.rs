@@ -117,6 +117,16 @@ pub struct Picture {
     /// The page of the review that asks for changes (the latest of those still open); "" when none does.
     pub changes_url: String,
     pub stale_main: Option<StaleMain>,
+    /// GitHub's merge state (`BLOCKED` when a rule of the repo holds the merge).
+    pub merge_state: String,
+    /// While GitHub blocks the merge: the checks other open PRs into the same base ran that this one never ran.
+    pub missing_checks: Vec<String>,
+    /// Your own PR: how many of its base's commits the branch lacks (0: none or not read), where it left the base
+    /// (short sha), the base's head compared with, and the open PR whose branch the base is (0: none).
+    pub behind_by: u32,
+    pub forked: String,
+    pub tip: String,
+    pub base_pr: u64,
     /// The ticket's status in Jira.
     pub ticket_status: String,
     /// A change you asked for in a chat is open (kept by prw until its owner's done).

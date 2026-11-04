@@ -8,6 +8,7 @@ use prw_core::settings::Repo;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
+use crate::behind;
 use crate::query::{self, BATCH};
 use crate::read;
 
@@ -94,7 +95,7 @@ fn read_with(
             numbers.push(*number);
         }
     }
-    let (mut pictures, mut names) = (Vec::new(), Vec::new());
+    let (mut pictures, mut names, mut ran) = (Vec::new(), Vec::new(), Vec::new());
     for (at, batch) in numbers.chunks(BATCH).enumerate() {
         let first = at * BATCH + 1;
         let name = format!("PRs {first}–{}", first + batch.len() - 1);
@@ -106,8 +107,38 @@ fn read_with(
             if node.is_object() {
                 let (picture, who) = read::picture(&repo.name, &repo.me, node);
                 pictures.push(picture);
+                ran.push(behind::ran(node));
                 names.extend(who);
             }
+        }
+    }
+    behind::fill_missing(&mut pictures, &ran);
+    for at in 0..pictures.len() {
+        if behind::wanted(&pictures[at]) {
+            let pic = pictures[at].clone();
+            let (tip, base_pr) = match behind::sibling_tip(&pictures, &pic.base) {
+                Some((tip, number)) => (tip, number),
+                None => (
+                    ask(
+                        format!("{} base", pic.base),
+                        behind::tip_args(&repo.repo, &pic.base),
+                    )
+                    .map(|out| out.trim().to_string())
+                    .unwrap_or_default(),
+                    0,
+                ),
+            };
+            if tip.is_empty() {
+                continue;
+            }
+            let compare = behind::compare_args(&repo.repo, &tip, &pic.head);
+            if let Ok(out) = ask(format!("{} compare", pic.key), compare) {
+                let (lacks, forked) = behind::compared(&out);
+                pictures[at].behind_by = lacks;
+                pictures[at].forked = forked;
+            }
+            pictures[at].tip = tip.chars().take(7).collect();
+            pictures[at].base_pr = base_pr;
         }
     }
     Ok(Read { pictures, names })

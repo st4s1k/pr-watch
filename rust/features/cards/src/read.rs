@@ -15,6 +15,9 @@ const TICKET_CHANGED: &str = "ticket-changed";
 const REFS_CHANGED: &str = "refs-changed";
 /// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
 const OFFERED: &str = "review-offered";
+/// When the offer was made, and the lock a pass has up on the PR.
+const OFFERED_AT: &str = "review-offered-at";
+const LOCK: &str = "review-lock";
 /// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
 const DROPPED: &str = "review-dropped";
 
@@ -63,6 +66,10 @@ pub struct Card {
     pub changed_since: String,
     /// The head a review pass offered for your approval (Approve), until it is posted or the head changes.
     pub offered: Option<String>,
+    /// When that offer was made (the card's Ready since); empty without one.
+    pub offered_at: String,
+    /// A review pass has its lock up on the PR.
+    pub lock_live: bool,
     /// The head a pass's lock took your approval at; Approve again offers it back until GitHub counts one of yours.
     pub dropped: Option<String>,
     /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
@@ -157,6 +164,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                 .collect::<Vec<_>>()
                 .join(", "),
             offered: keep::note_get(conn, OFFERED, &kept_key)?,
+            offered_at: keep::note_get(conn, OFFERED_AT, &kept_key)?.unwrap_or_default(),
+            lock_live: keep::note_get(conn, LOCK, &kept_key)?.is_some(),
             dropped: keep::note_get(conn, DROPPED, &kept_key)?,
             pushed: keep::note_get(conn, "pushed", &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())

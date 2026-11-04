@@ -4,7 +4,7 @@
 //! Comments only and no approval, so an approval needs a rule someone wrote.
 use std::path::Path;
 
-use prw_settings::effective;
+use crate::effective;
 use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -12,6 +12,11 @@ pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 pub struct Level {
     pub level: &'static str,
     pub auto_approve: bool,
+    /// What decided the level, as the card's tooltip says it: a rule ("bob", "orders · Other team"), the repo, or
+    /// "global".
+    pub why: String,
+    /// A rule decided the level.
+    pub by_rule: bool,
 }
 
 fn text(value: &Value) -> String {
@@ -127,15 +132,39 @@ fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Lev
         .chain(own)
         .chain(std::iter::once(&config))
         .collect();
-    let level = sources
+    let (level, decider) = sources
         .iter()
-        .find_map(|source| {
+        .enumerate()
+        .find_map(|(at, source)| {
             LEVELS
                 .iter()
                 .find(|name| source["review_level"].as_str() == Some(name))
+                .map(|name| (*name, at))
         })
-        .copied()
-        .unwrap_or("comments");
+        .unwrap_or(("comments", sources.len() - 1));
+    let by_rule = decider < rules.len();
+    let why = if by_rule {
+        let rule = rules[decider].2;
+        let repo_name = repo_entry.map_or(repo, |entry| entry["name"].as_str().unwrap_or(repo));
+        let who = ["group", "author"]
+            .iter()
+            .map(|key| rule[key].as_str().unwrap_or_default().trim())
+            .find(|name| !name.is_empty())
+            .unwrap_or_default();
+        let on_repo = !text(&rule["repo"]).is_empty();
+        [if on_repo { repo_name } else { "" }, who]
+            .iter()
+            .filter(|part| !part.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" · ")
+    } else if decider == rules.len() && repo_entry.is_some() {
+        repo_entry.map_or(String::new(), |entry| {
+            entry["name"].as_str().unwrap_or(repo).to_string()
+        })
+    } else {
+        "global".to_string()
+    };
     // A rule's switch and the repo's own are a plain true or false. Everyone's is `{"on": true}`, as Settings saves it.
     let auto_approve = sources
         .iter()
@@ -144,10 +173,21 @@ fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Lev
     Level {
         level,
         auto_approve,
+        why,
+        by_rule,
     }
 }
 
 impl Level {
+    /// The level a Review now runs at: Only when you ask runs a Full review where a rule says so, else Comments only.
+    pub fn pass(&self) -> &'static str {
+        match (self.level, self.by_rule) {
+            ("ask", true) => "full",
+            ("ask", false) => "comments",
+            (level, _) => level,
+        }
+    }
+
     pub fn comments_only(&self) -> bool {
         matches!(self.level, "comments" | "none")
     }

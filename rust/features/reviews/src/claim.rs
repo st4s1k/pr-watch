@@ -9,6 +9,8 @@ const CLAIM: &str = "review-claim";
 const LOCK: &str = "review-lock";
 const DONE: &str = "review-done";
 const OFFER: &str = "review-offered";
+/// When the offer was made (the card's Ready since).
+const OFFER_AT: &str = "review-offered-at";
 const DROPPED: &str = "review-dropped";
 const NOTE: &str = "review-note";
 
@@ -152,8 +154,19 @@ pub fn offered(conn: &Connection, key: &str) -> Result<Option<String>, Failure> 
 
 pub fn offer(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(), Failure> {
     match head {
-        Some(head) => keep::note_put(conn, OFFER, key, head),
-        None => keep::note_del(conn, OFFER, key),
+        Some(head) => {
+            keep::note_put(
+                conn,
+                OFFER_AT,
+                key,
+                &prw_core::clock::stamp(prw_core::clock::now()),
+            )?;
+            keep::note_put(conn, OFFER, key, head)
+        }
+        None => {
+            keep::note_del(conn, OFFER_AT, key)?;
+            keep::note_del(conn, OFFER, key)
+        }
     }
 }
 

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs cards in Rust, part 2: lock, ready time, level, lacks and missing checks
+
+- **Added** Nothing changes for you yet. The Rust app's cards of other people's PRs now carry `liveLock`, `readyAt`,
+  `level` and `levelWhy`. Your own cards carry `behindMain.behind`, `forked`, `pr`, `mergeState` and `missingChecks`.
+- **Added** A PR that names its Jira key only in its description now gets that ticket.
+- **Changed** A blocked PR's Merge line says which checks never ran on it.
+
 ## v1.291.0 · 2026-11-04
 
 ### Fixed a PR flipping between In review and Waits for GitHub

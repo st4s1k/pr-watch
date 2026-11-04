@@ -31,7 +31,6 @@ fn others_world(w: &World) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: a card of someone else's PR has level null and no levelWhy, whatever the rules say"]
 fn a_card_of_anothers_pr_has_its_level_and_why_the_rule_gave_it() {
     let w = World::new(RULED);
     others_world(&w);
@@ -44,7 +43,7 @@ fn a_card_of_anothers_pr_has_its_level_and_why_the_rule_gave_it() {
         "level {} levelWhy {}",
         bob["level"], bob["levelWhy"]
     );
-    assert!(bob["levelWhy"].is_string(), "levelWhy {}", bob["levelWhy"]);
+    assert_eq!(bob["levelWhy"], "bob", "levelWhy {}", bob["levelWhy"]);
 }
 
 #[test]

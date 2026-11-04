@@ -12,6 +12,7 @@ pub mod file;
 pub mod github;
 pub mod headerview;
 mod keep;
+pub mod level;
 pub mod pattern;
 pub mod permissions;
 pub mod presetapply;

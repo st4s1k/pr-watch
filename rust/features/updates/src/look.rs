@@ -209,7 +209,12 @@ pub fn local_state(
 pub fn check(state_dir: &Path, seen: bool) -> Value {
     let cfg = cfg(state_dir);
     let previous = saved::read(state_dir);
-    let outcome = Here::find().and_then(|here| {
+    let here = match Here::find() {
+        Ok(here) => here,
+        // Not the app or a checkout: only said, never saved as the shared status the page shows.
+        Err(why) => return json!({"error": why.chars().take(240).collect::<String>()}),
+    };
+    let outcome: Result<Value, String> = (|| {
         let git = here.git().ok();
         let found = fetch(&here, git.as_ref())?;
         let mut info = local_state(state_dir, &here, git.as_ref(), &cfg, Some(&found))?;
@@ -217,7 +222,7 @@ pub fn check(state_dir: &Path, seen: bool) -> Value {
             .into_iter()
             .for_each(|map| map.extend(found.as_object().cloned().unwrap_or_default()));
         Ok(info)
-    });
+    })();
     let (mut info, failure) = match outcome {
         Ok(info) => (info, None),
         Err(why) => (previous.clone(), Some(why)),
@@ -357,4 +362,31 @@ pub fn look_now(state_dir: &Path) -> Value {
         }
     }
     json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": status(state_dir)})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
+        let state = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target")
+            .join(format!("look-refused-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&state);
+        fs::create_dir_all(&state).unwrap();
+        let before = json!({"checkedAt": "2026-11-01T12:00:00Z", "newVersion": "v1.0.0"});
+        saved::write(&state, &before);
+        std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
+        let said = look_now(&state);
+        let after = saved::read(&state);
+        let _ = fs::remove_dir_all(&state);
+        assert_eq!(said["ok"], false);
+        assert!(said["message"]
+            .as_str()
+            .unwrap()
+            .contains("neither the app"));
+        assert_eq!(after, before);
+    }
 }

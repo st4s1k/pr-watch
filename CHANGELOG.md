@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### prw through its PATH link is the app, and a refused update check leaves the Update card alone
+
+- **Fixed** `prw update check` through `~/.local/bin/prw` now says "up to date" instead of "neither the app nor a git
+  checkout". `Here::find` follows the link before it looks for `VERSION` or `.git`.
+- **Fixed** A check refused because this copy is not the app or a checkout is only printed. It no longer writes an
+  error into the update status the Update card shows.
+
 ### The check's steps show their time bars, seconds and lines again
 
 - **Fixed** The "Last check" panel shows a time bar per repo again, each opening to its calls and PRs. Each step has its own

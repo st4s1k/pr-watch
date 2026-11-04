@@ -12,7 +12,7 @@ import { bugWorld, ownEnv, sayer } from './world.mjs'
 
 const CARGO = join(homedir(), '.cargo', 'bin', 'cargo')
 const FREE = [['fmt', ['fmt', '--check']], ['clippy', ['clippy', '--all-targets', '--', '-D', 'warnings']]]
-const LOCKED = [['test', ['nextest', 'run']], ['doctest', ['test', '--doc']]]   // the test steps, under the lock; nextest runs no doctests
+const LOCKED = [['test', ['nextest', 'run', '--no-fail-fast']], ['doctest', ['test', '--doc']]]   // the test steps, under the lock; nextest runs no doctests; --no-fail-fast: a failure never leaves tests unrun
 
 // One full cargo test run at a time on this Mac: one lock, beside cargo's own (worktrees have their own state/)
 export const CARGO_LOCK = join(homedir(), '.cargo', 'prw-test.lock')
@@ -44,7 +44,7 @@ function rerunAlone(fix, tests, log, cargo) {
   const again = `${log}.rerun`
   appendFileSync(log, `rerunning ${tests.length} failed test(s) alone, ${JOBS} at a time (see ${again})\n`)
   const fd = openSync(again, 'w')
-  const ran = spawnSync(cargo, ['nextest', 'run', '--test-threads', String(JOBS), '-E', filter],
+  const ran = spawnSync(cargo, ['nextest', 'run', '--no-fail-fast', '--test-threads', String(JOBS), '-E', filter],
     { cwd: join(fix, 'rust'), env: ownEnv({}), stdio: ['ignore', fd, fd] })
   closeSync(fd)
   if (ran.status === 0) return []

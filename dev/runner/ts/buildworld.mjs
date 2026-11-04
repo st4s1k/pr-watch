@@ -13,6 +13,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { keyed, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
+import { takenBy } from './builders.ts'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
 import { groomOn } from './groom.ts'
@@ -22,6 +23,7 @@ import { keepWork } from './keepwork.mjs'
 import { laneMark } from './lanestate.mjs'
 import { park, retryAlone } from './park.ts'
 import { planWorld } from './planworld.mjs'
+import { load, update } from './records.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import * as queuedir from './queuedir.mjs'
 import { unmet } from '../../devboard/hooks/reader/needwait.ts'
@@ -105,6 +107,14 @@ export function buildWorld(f, shipHow = undefined) {
   const seenFile = join(f.s, `queue-seen-${fl}.json`)
   let folderAdded = []
   const shipTitles = new Set()                        // the titles the loop gave to ship, till it answers: hidden from the next pick
+  // The Rust lane's two builders (builders.ts): state/builders-rust.json holds each one's titles, its build and its
+  // ships, written only under records.mjs's lock. Other lanes have one builder: they hold nothing and claim all
+  const claims = join(f.s, 'builders-rust.json')
+  let building = ''                                   // the title this builder claimed last
+  const mine = () => [...new Set([building, ...shipTitles].filter(Boolean))]
+  const note = () => f.lane === 'rust' && update(claims, {}, (r) => { r[f.builder] = mine() })
+  const theirs = (title) => f.lane === 'rust' && takenBy(load(claims, {}), f.builder, title)   // the other builder has it
+  note()                                              // a start clears the builder's earlier claim
   const turnNow = () => {
     try {
       const key = laneBy('folder', fl)?.state ?? fl
@@ -159,7 +169,8 @@ export function buildWorld(f, shipHow = undefined) {
         ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
       const done = doneIds(queuedir.ROOT)           // a need is met when its item is in any lane's done/
       const files = queuedir.items(fl).filter((i) => inboxItem(i.text) && unmet(i.text, done).length === 0 &&
-        !inFlight.some((s) => sameTitle(titleOf(i.text), s)) && ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)))
+        !inFlight.some((s) => sameTitle(titleOf(i.text), s)) && ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)) &&
+        !theirs(titleOf(i.text)))
       const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())
       return sorted.map((idx) => ({ title: titleOf(files[idx].text), text: files[idx].text.trim() }))
     },
@@ -177,9 +188,24 @@ export function buildWorld(f, shipHow = undefined) {
     prompt: () => readText(runner('prompt.md')),
     testRules: (base) => testsSection(gitOut(f.repo, 'show', `${base}:WORK.md`)),
     session: sessionIn(f, f.repo, f.stop),
+    // true when this builder may build <title>: the other one does not hold it (the next workAt leaves a refused one out)
+    claim: (title) => {
+      if (f.lane !== 'rust') return true
+      let ok = false
+      update(claims, {}, (r) => {
+        ok = !takenBy(r, f.builder, title)
+        if (ok) r[f.builder] = [...new Set([title, ...shipTitles])]
+      })
+      if (ok) building = title
+      return ok
+    },
     ship: (sha, title, past = false) => {
       shipTitles.add(title)
-      return shipBeside(pass.say, sha, title, shipHow, past).finally(() => shipTitles.delete(title))
+      note()
+      return shipBeside(pass.say, sha, title, shipHow, past).finally(() => {
+        shipTitles.delete(title)
+        note()
+      })
     },
     lastShipped: () => laneMark(f.s, f.marks, 'shipped').trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),
@@ -192,7 +218,7 @@ export function buildWorld(f, shipHow = undefined) {
       return part
     },
     // VIP (vip.ts): the lane's first mark while its item is queued and not being shipped; one item's mark gone
-    ...vipWorld(f, () => queuedir.items(fl), (title) => [...shipTitles].some((s) => sameTitle(s, title))),
+    ...vipWorld(f, () => queuedir.items(fl), (title) => [...shipTitles].some((s) => sameTitle(s, title)) || theirs(title)),
     keepWork,
     setAside: (base) => {
       git(f.dev, 'stash', '-q', '-u')

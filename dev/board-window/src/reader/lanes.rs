@@ -15,6 +15,7 @@ const BUGS: &str = "[bugs] ";
 const TOOLS: &str = "[tools] ";
 const TESTFIX: &str = "[testfix] ";
 const RUST: &str = "[rust] ";
+const RUST2: &str = "[rust 2] ";
 const ERRORS: &str = "errors: ";
 
 fn re(pattern: &str) -> Regex {
@@ -80,7 +81,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         let note = note_of(log, i);
         let line = note.unwrap_or(l);
         let words = text(line);
-        if job.contains(&i) || [ERRORS, TOOLS, TESTFIX, RUST].iter().any(|tag| words.starts_with(tag)) {
+        if job.contains(&i) || [ERRORS, TOOLS, TESTFIX, RUST, RUST2].iter().any(|tag| words.starts_with(tag)) {
             continue;
         }
         if words.starts_with(BUGS) && stamped(line) {
@@ -216,4 +217,18 @@ pub fn not_applied(log: &[String], now: Timestamp) -> Vec<NotApplied> {
 /// runner's
 pub fn lock_wait(lines: &[String]) -> bool {
     lines.iter().rev().find(|l| !NOT_A_LANE.is_match(l)).is_some_and(|l| WAITS.is_match(text(l)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split;
+
+    #[test]
+    fn split_leaves_the_second_rust_builders_lines_out_of_every_lane() {
+        let log = ["2026-11-04 10:00 [rust 2] start: an item", "2026-11-04 10:01 [rust] start: another"].map(String::from);
+        let lanes = split(&log);
+        let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
+        assert!(of("queue").is_empty(), "not in the feature runner's lines");
+        assert_eq!(of("rust"), ["2026-11-04 10:01 start: another"], "nor in the Rust runner's");
+    }
 }

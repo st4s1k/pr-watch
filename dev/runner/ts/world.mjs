@@ -14,6 +14,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
+import { RUST2_TAG } from './builders.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
 import { pastLines } from './logrotateworld.mjs'
@@ -248,8 +249,9 @@ export function folders(env = process.env) {
   const w = existsSync(w0) ? realpathSync(w0) : w0   // setup.sh's link to pr-watch-work.noindex: the real folder, always
   const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
-  const own = LANES[lane] ?? LANES['']
-  return { t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
+  const second = lane === 'rust' && env.BUILDER === '2'   // the Rust lane's second builder: its own folders and tag; its stop and pauses are the lane's
+  const own = second ? { ...LANES.rust, dev: 'rust-2', fix: 'rust-2-fix', marks: 'rust2', tag: RUST2_TAG } : LANES[lane] ?? LANES['']
+  return { builder: env.BUILDER || '1', t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
     dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane,
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
@@ -271,7 +273,7 @@ export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll
 // What the runner takes from its environment (its lane, the lock its caller holds, who it is in a lock, a built commit
 // to ship first), the folders its bash once handed its parts (a runner started before step 8 still has them), and the
 // clone and build folders a test names (a check the runner runs finds its own)
-export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED',
+export const TAKEN = ['LANE', 'BUILDER', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED',
   'PR_WATCH_REPO', 'PR_WATCH_WORK', 'PR_WATCH_TOOLS']
 
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools

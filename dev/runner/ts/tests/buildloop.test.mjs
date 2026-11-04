@@ -153,6 +153,15 @@ test('the next item builds on the one being shipped, said so', async () => {
   assert.ok(w.steps.includes('ship sha2'))
 })
 
+test('a builder skips the item the other one builds: its claim is refused, the next pass leaves it out', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1', 'Second.')] })
+  w.claim = (item) => item !== 'First.'
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(w.tasks.length, 1)
+  assert.match(w.tasks[0], /Your item: Second\./)
+  assert.ok(w.tasks.every((t) => !t.includes('First.')) && !w.said.includes('start: First.'))
+})
+
 test('the turn moves on at start, never on a pause-here pick', async () => {
   const w = world({ items: ['First.', 'Second.'], sessions: [ready('sha1')] })
   w.pauseHereAt = 'Second.'

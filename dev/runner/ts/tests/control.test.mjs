@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { holdsOf, pause, pauseAt, resume, RUNNERS, setWait, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
+import { holdsOf, keyOf, pause, pauseAt, resume, RUNNERS, setWait, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -28,7 +28,8 @@ test('start starts each loop that does not run, in order, the runners with their
     'pr-watch-errors nice -n 10 /t/run-queue.sh errors', `pr-watch-tests ${NICE} /t/run-queue.sh tests`,
     `pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`,
     `pr-watch-testfix LANE=testfix FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-tools-runner LANE=tools ${NICE} /t/runner/tools-runner.sh loop`,
-    `pr-watch-rust LANE=rust FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-queue FIRST=abc1234 ${NICE} /t/run-queue.sh loop`])
+    `pr-watch-rust LANE=rust FIRST= ${NICE} /t/run-queue.sh loop`,
+    `pr-watch-rust-2 LANE=rust BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-queue FIRST=abc1234 ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(marks(w), [])                    // no restart waits: its mark goes too
   assert.deepEqual(w.printed, ['started: tmux attach -t pr-watch-queue (log: /t/state/queue.log)'])
 })
@@ -370,16 +371,16 @@ test('resume adds the time the tools build was held to its record; none while an
   assert.deepEqual(JSON.parse(other.files.get('tools-flight.json')).held, { build: 60 })
 })
 
-test('five builds at once: the runners are the feature, bug, tests, tools and Rust runners, start starts those five, no sixth', () => {
-  assert.deepEqual(RUNNERS.map((r) => r.name), ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust'])
+test('six builds at once: the runners are the feature, bug, tests, tools and two Rust runners, start starts those six, no seventh', () => {
+  assert.deepEqual(RUNNERS.map((r) => r.name), ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-rust-2'])
   const w = controlWorld()
   startAll(w, '')
   const runners = w.started.filter((c) => c.includes('run-queue.sh loop') || c.includes('tools-runner.sh loop'))
-  assert.equal(runners.length, 5)
+  assert.equal(runners.length, 6)
   assert.deepEqual(w.started.map((c) => c.split(' ')[0]).filter((n) => RUNNERS.some((r) => r.name === n)),
-    ['pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-queue'])
+    ['pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-rust-2', 'pr-watch-queue'])
   const again = w.started.length
-  startAll(w, '')                                   // every one runs now: none starts again, no sixth
+  startAll(w, '')                                   // every one runs now: none starts again, no seventh
   assert.equal(w.started.length, again)
 })
 
@@ -389,4 +390,19 @@ test('start-bugs starts the bug runner alone, its STOP file gone', () => {
   assert.deepEqual(w.started, [`pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(marks(w), ['STOP'])              // the others' files stay
   assert.deepEqual(w.printed, ['the bug runner runs: tmux attach -t pr-watch-bugs'])
+})
+
+test('the second Rust builder starts with the runners, unless sessions.json says one builder; its key is the Rust lane', () => {
+  const w = controlWorld()
+  startAll(w, '')
+  assert.ok(w.started.includes(`pr-watch-rust-2 LANE=rust BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`))
+  const one = controlWorld({ files: { 'sessions.json': '{"rust":{"builders":1}}' } })
+  startAll(one, '')
+  assert.ok(!one.tmux.has('pr-watch-rust-2'))
+  assert.equal(keyOf('pr-watch-rust-2'), 'rust')
+  const only = controlWorld()
+  startOne(only, 'start-rust')
+  assert.ok(only.tmux.has('pr-watch-rust') && only.tmux.has('pr-watch-rust-2'))
+  stopAfter(only, 'stop-rust')
+  assert.deepEqual(marks(only), ['STOP-rust'])
 })

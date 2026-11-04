@@ -11,13 +11,14 @@ export const BUGS = '[bugs] '
 export const TOOLS = '[tools] '
 export const TESTFIX = '[testfix] '
 export const RUST = '[rust] '
+export const RUST2 = '[rust 2] '
 const ERRORS = 'errors: '
 const STOP = /stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on/
 const SETTLED = /ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked /   // failures before it are past
 const NOT_APPLIED = /^(\[bugs\] |\[testfix\] |\[rust\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
 
 // A line of another lane than the one read: the tools, bug or tests runner's or the errors loop's
-export const otherLane = (line: string) => [TOOLS, BUGS, TESTFIX, RUST, ERRORS].some((tag) => line.slice(17).startsWith(tag))
+export const otherLane = (line: string) => [TOOLS, BUGS, TESTFIX, RUST, RUST2, ERRORS].some((tag) => line.slice(17).startsWith(tag))
 
 // What a "start: " line builds
 export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
@@ -37,7 +38,8 @@ export function lanes(log: string[], job: Set<number>) {
     const note = noteOf(log, i)
     const line = note ?? l
     const text = line.slice(17)
-    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS) || text.startsWith(TESTFIX) || text.startsWith(RUST)) return
+    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS) || text.startsWith(TESTFIX) || text.startsWith(RUST) ||
+      text.startsWith(RUST2)) return
     if (text.startsWith(BUGS) && stamp(line)) bugs.push(note ? l : l.slice(0, 17) + text.slice(BUGS.length))
     else items.push(l)
   })

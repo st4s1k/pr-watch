@@ -1,4 +1,4 @@
-//! Settings › Tickets' addresses: your instructions (the list, add, edit, remove, and the skill of Start in my session)
+//! Settings › Claude Code's addresses: your instructions (the list, add, edit, remove, and the skill of Start in my session)
 //! and a session's draft. A change answers with the list after it, a refused one with its words and a 400.
 use std::collections::HashMap;
 use std::path::Path;

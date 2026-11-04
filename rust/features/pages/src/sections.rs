@@ -67,7 +67,7 @@ pub const SECTIONS: [Section; 14] = [
     section(
         "claude",
         "Claude Code",
-        "What a Claude session you open yourself gets from PR Watch.",
+        "How Claude works for you: your instructions, and what a session you open yourself gets.",
     ),
     section(
         "phone",

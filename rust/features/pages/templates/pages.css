@@ -10,3 +10,5 @@ ul.names { list-style: none; margin: 0; padding: 0; }
 ul.names li { padding: var(--space-xs) 0; border-bottom: 1px solid var(--hair); }
 details.advanced { margin-top: var(--space-m); }
 details.advanced summary { cursor: default; color: var(--muted); padding: var(--space-xs) 0; }
+.pagehead { max-width: var(--page-max); margin: 0 auto; padding: var(--space-m) var(--space-l) 0; box-sizing: border-box; }
+.pagehead a { font-weight: 550; }

@@ -524,7 +524,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             target = parts.url ?? base
         }
         let here = web.url                                // the same card or sheet again: it shows again, no reload
-        let elsewhere = here == nil || here?.host != base.host || here?.port != base.port
+        func page(_ url: URL?) -> String { url?.path.isEmpty == false ? url!.path : "/" }
+        let elsewhere = here == nil || here?.host != base.host || here?.port != base.port || page(here) != page(base)   // /settings is another page: ⌘1 loads the dashboard
         if hash != nil, here == target { web.evaluateJavaScript("dispatchEvent(new HashChangeEvent('hashchange'))") }
         else if elsewhere || hash != nil { web.load(URLRequest(url: target)) }
         whenPainted {                                     // no empty window: it comes up painted

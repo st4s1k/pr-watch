@@ -8,6 +8,22 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings looks like the dashboard, with a way back
+- **Changed** Settings now has the dashboard's fonts, buttons and fold arrows, and a header with `‹ Dashboard`.
+  Before, "Undo last save" and the Advanced arrow were the browser's own.
+- **Changed** General shows its name field (Title) at once, not under Advanced.
+- **Changed** Claude Code's line in the Settings list says "How Claude works for you: your instructions, and what a
+  session you open yourself gets".
+- **Fixed** View › Dashboard (⌘1) did nothing on Settings. It now opens the dashboard from any page.
+
+### Settings looks like the dashboard, with a way back
+- **Changed** Settings now has the dashboard's fonts, buttons and fold arrows, and a header with `‹ Dashboard`.
+  Before, "Undo last save" and the Advanced arrow were the browser's own.
+- **Changed** General shows its name field (Title) at once, not under Advanced.
+- **Changed** Claude Code's line in the Settings list says "How Claude works for you: your instructions, and what a
+  session you open yourself gets".
+- **Fixed** View › Dashboard (⌘1) did nothing on Settings. It now opens the dashboard from any page.
+
 ### prw through its PATH link is the app, and a refused update check leaves the Update card alone
 
 - **Fixed** `prw update check` through `~/.local/bin/prw` now says "up to date" instead of "neither the app nor a git

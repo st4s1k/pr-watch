@@ -6588,6 +6588,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   hold": a review does not approve a PR GitHub calls conflicting, as the old app held it, bin/watch-prs.py:774-786
   and :890 (rust-parity-review-holds-conflicting). Ask (a), start-pass and self-start print the mergeable state:
   "not in the old app, so it goes to dev/queue/later/ as comfort work" (rust-start-pass-prints-mergeable-state).
+  Then (2026-11-04, 21:09), from comfort-in-running-lanes. While the Rust lane has items, queue-add refuses a tools or
+  app item with neither a "Speeds:" line nor "Placed: last". Comfort goes to `later/` with "Placed: last", and
+  `--force` skips the check, as the runners' own adds use it (tools item queue-add-comfort-to-later). Why: comfort
+  items went into tools twice on 2026-11-04, and their kind does not tell comfort from speed. The maintainer said yes.
 - **The devboard's usage figures and its own commands move to Rust now (2026-11-04).** The devboard runs `usage` and
   its eight own commands in Rust, as `devboard run <command>` inside its own program. The eight are gate-set,
   session-window, lane-mark, endsession, set-setting, api-credit, antigravity and the restart. `run-queue.sh` forwards them, so hooks and

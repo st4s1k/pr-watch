@@ -73,3 +73,8 @@ test('a second fix session, after the first ended with no result line, is a fix 
   expect(r).toMatchObject({ stage: 'Check', usual: u.Fix, session: 'fix' })
   expect(stuck(new Date(2026, 9, 7, 11, 13), r!.since, null, r!.usual)).toBe(false)
 })
+
+test('"runs cargo" starts the Check, not a longer Push', () => {
+  const lines = [at('04:14', '  216f2fa parses'), at('04:14', '  216f2fa runs cargo')]
+  expect(shipStage(lines, new Date(2026, 9, 7, 4, 10), usuals(lines))).toMatchObject({ stage: 'Check' })
+})

@@ -34,7 +34,7 @@ pub(super) fn watchdog_words(c: &Ctx) -> &'static str {
 pub(super) fn stuck_ship(c: &Ctx, u: &hang::Usual, ship: &Ship) -> Option<(StageName, f64, f64)> {
     let r = hang::ship_stage(c.lines, hang::since(c.now, ship.secs?), u)?;
     let life = hang::newest(hang::last_at(c.lines), r.session.and_then(|s| steps(c).get(s).copied().flatten()));
-    if hang::waits(&r, c.held, c.theirs) || !hang::stuck(c.now, r.since, life, r.usual, &c.asleep) {
+    if hang::waits(&r, c.held, c.theirs, c.cargo) || !hang::stuck(c.now, r.since, life, r.usual, &c.asleep) {
         return None;
     }
     let name = match r.step {

@@ -1,6 +1,6 @@
 //! The review queue's presses on the page (`POST /api/action`): Review now, Stop, Close, Pause, Resume, the busy
 //! question's answer, your own order and how many passes run at once. They answer `{"ok", "message"}` and what else
-//! the page reads (`busy`, `ask`); 400 when the press did not do it, but for the question a raise asks.
+//! the page reads (`busy`, `ask`); 400 when the press did not do it, but for the question a raise asks. Every answer carries the state in `status`, a refused one too.
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
@@ -29,7 +29,7 @@ pub fn answers(word: &str) -> Option<Press> {
     }
 }
 
-pub fn run(app: &App, press: Press, request: &Value) -> Response {
+pub async fn run(app: &App, press: Press, request: &Value) -> Response {
     let shared = &app.shared;
     let said = shared.with_db(|conn| {
         let mut ctx = Ctx {
@@ -51,5 +51,6 @@ pub fn run(app: &App, press: Press, request: &Value) -> Response {
     for (name, value) in said.extra.as_object().into_iter().flatten() {
         body[name] = value.clone();
     }
+    crate::cards::put_state(app, &mut body).await;
     (code, Json(body)).into_response()
 }

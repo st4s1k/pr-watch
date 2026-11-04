@@ -1,5 +1,5 @@
 //! One record per session in pr-watch.db: who owns it. A job claims its place here before its host starts, in one
-//! write: the PR's session if it has one, else a place under the cap, else it waits. Nothing else keeps who owns a
+//! write: the PR's session if it has one, else a new place. Nothing else keeps who owns a
 //! session, and a message finds its session by the PR here, never by a name.
 use prw_core::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
@@ -54,8 +54,6 @@ pub enum Claim {
     Resumed(String),
     /// This live session already holds the PR (or the ticket, when the job has no PR).
     Has(String),
-    /// `live` sessions run and the cap is `cap`: the job waits its turn.
-    Waits { live: usize, cap: usize },
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at";
@@ -97,12 +95,7 @@ fn broken(why: rusqlite::Error) -> String {
 
 /// Claims a place for `wanted` (its `id` is the name to try; a taken name gets a round: `-2`, `-3`). With `resumes`
 /// the PR's ended session of the kind is taken up again; without, the job gets a new session.
-pub fn claim(
-    conn: &mut Connection,
-    wanted: &Record,
-    cap: usize,
-    resumes: bool,
-) -> Result<Claim, String> {
+pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, String> {
     let tx = store::write(conn).map_err(broken)?;
     let held = tx
         .query_row(
@@ -117,17 +110,6 @@ pub fn claim(
         .map_err(broken)?;
     if let Some(id) = held {
         return Ok(Claim::Has(id));
-    }
-    let live: i64 = tx
-        .query_row(
-            "SELECT count(*) FROM sessions WHERE state != 'ended'",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(broken)?;
-    let live = usize::try_from(live).unwrap_or_default();
-    if live >= cap {
-        return Ok(Claim::Waits { live, cap });
     }
     let before = if !resumes {
         None

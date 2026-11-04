@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use prw_core::session::{env, start};
-use prw_core::{clock, paths, settings, store};
+use prw_core::{clock, paths, store};
 
 use crate::record::{self, Claim, Record};
 
@@ -36,15 +36,11 @@ pub fn open(
         folder: folder.display().to_string(),
         ..Record::default()
     };
-    let (id, resume) =
-        match record::claim(&mut conn, &wanted, settings::session_cap(state_dir), true)? {
-            Claim::Has(_) => return Err("your session on it runs already".into()),
-            Claim::Waits { live, cap } => {
-                return Err(format!("{live} sessions run, the cap is {cap}"));
-            }
-            Claim::Placed(id) => (id, false),
-            Claim::Resumed(id) => (id, true),
-        };
+    let (id, resume) = match record::claim(&mut conn, &wanted, true)? {
+        Claim::Has(_) => return Err("your session on it runs already".into()),
+        Claim::Placed(id) => (id, false),
+        Claim::Resumed(id) => (id, true),
+    };
     let session = record::get(&conn, &id)?.ok_or_else(|| format!("{id} is not kept"))?;
     let mut command = vec![
         claude.display().to_string(),

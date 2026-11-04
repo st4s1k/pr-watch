@@ -69,6 +69,7 @@ mod reviews_private_closes;
 mod reviews_queue;
 mod reviews_second_pass_words;
 mod reviews_words;
+mod reviews_workers;
 mod serve;
 mod serve_once;
 mod server_ends;

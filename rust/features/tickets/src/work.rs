@@ -168,9 +168,6 @@ fn started(started: launch::Started, key: &str) -> Result<String, String> {
     match started {
         launch::Started::Started(id) => Ok(format!("{key}: started, session {id}")),
         launch::Started::Has(id) => Ok(format!("{key}: session {id} already runs")),
-        launch::Started::Waits { live, cap } => Err(format!(
-            "{live} sessions run and the cap is {cap}: start {key} again when one ends"
-        )),
     }
 }
 

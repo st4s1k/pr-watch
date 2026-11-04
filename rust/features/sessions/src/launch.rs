@@ -20,11 +20,6 @@ pub enum Started {
     Started(String),
     /// A live session already holds the PR (or the ticket): none was started.
     Has(String),
-    /// The cap is full: the job waits its turn.
-    Waits {
-        live: usize,
-        cap: usize,
-    },
 }
 
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
@@ -62,14 +57,8 @@ fn start_as(state_dir: &Path, job: &Job, resumes: bool) -> Result<Started, Strin
             .map_or_else(String::new, |folder| folder.display().to_string()),
         ..Record::default()
     };
-    let (id, resume) = match record::claim(
-        &mut conn,
-        &wanted,
-        settings::session_cap(state_dir),
-        resumes,
-    )? {
+    let (id, resume) = match record::claim(&mut conn, &wanted, resumes)? {
         Claim::Has(id) => return Ok(Started::Has(id)),
-        Claim::Waits { live, cap } => return Ok(Started::Waits { live, cap }),
         Claim::Placed(id) => (id, false),
         Claim::Resumed(id) => (id, true),
     };

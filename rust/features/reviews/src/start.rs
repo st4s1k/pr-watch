@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use prw_core::session::client;
-use prw_core::wire::Failure;
+use prw_core::wire::{self, Failure};
 use prw_guard::Kind;
 use prw_pr::engine::Ctx;
 use prw_sessions::launch::{self, Started};
@@ -11,6 +11,7 @@ use prw_sessions::options::Job;
 use prw_sessions::record;
 use serde_json::json;
 
+use crate::closes;
 use crate::holds::{self, Hold};
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
@@ -87,12 +88,47 @@ pub fn running_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
         .collect())
 }
 
-/// Free workers of a queue.
-pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> {
-    Ok(rules::at_once(state_dir, queue).saturating_sub(running_in(ctx, queue)?.len()))
+/// The sessions that work for a PR: a review, fix, conflict or check session that is starting, working or waiting for
+/// approval. An idle one, a paused review's and a ticket's plan, build or chat session work for none.
+const WORKING: [&str; 4] = ["review", "fix", "conflict", "check"];
+
+/// The PRs that hold a worker: one with a pass that runs, or with a session that works. A worker is one PR's whole
+/// review flow, so a PR counts once, whatever its sessions.
+pub fn workers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    let mut prs = running(ctx)?;
+    let paused = pass::keys_in(ctx, "paused")?;
+    let sessions = record::live(ctx.conn).map_err(wire::refused)?;
+    for session in sessions {
+        let works = WORKING.contains(&session.kind.as_str())
+            && matches!(
+                session.state.as_str(),
+                "starting" | "working" | "waits_for_approval"
+            )
+            && !session.pr.is_empty()
+            && !(session.kind == "review" && paused.contains(&session.pr));
+        if works && !prs.contains(&session.pr) {
+            prs.push(session.pr);
+        }
+    }
+    prs.sort();
+    Ok(prs)
 }
 
-/// Start the session of the queued pass `key`. Ok(None): the cap of sessions is full, it waits its turn.
+/// The PRs that hold a worker of one queue.
+pub fn workers_in(ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
+    Ok(workers(ctx)?
+        .into_iter()
+        .filter(|key| queue_of(ctx, key) == queue)
+        .collect())
+}
+
+/// Free workers of a queue.
+pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> {
+    Ok(rules::at_once(state_dir, queue).saturating_sub(workers_in(ctx, queue)?.len()))
+}
+
+/// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
+/// closed first. `None`: the pass was dropped, nothing started.
 pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, String> {
     let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
     let picture = ctx.picture(key).map_err(|why| why.line)?;
@@ -120,12 +156,20 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         folder: None,
         input: &words,
     };
-    let started = if picture.mine {
-        launch::start_resuming(state_dir, &job)
-    } else {
-        launch::start(state_dir, &job)
+    let go = || {
+        if picture.mine {
+            launch::start_resuming(state_dir, &job)
+        } else {
+            launch::start(state_dir, &job)
+        }
     };
-    match started? {
+    let mut started = go()?;
+    if let Started::Has(older) = &started {
+        if closes::replace(ctx, state_dir, key, older).map_err(|why| why.line)? {
+            started = go()?;
+        }
+    }
+    match started {
         Started::Started(id) => {
             let kept = pass::go(ctx, key, "start", "app")
                 .and_then(|_| pass::started(ctx, key, &id, by_hand))
@@ -136,7 +180,6 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
             Ok(Some(id))
         }
         Started::Has(id) => Err(format!("{id} holds {key}")),
-        Started::Waits { .. } => Ok(None),
     }
 }
 
@@ -164,6 +207,7 @@ pub fn tell(ctx: &Ctx, state_dir: &Path, key: &str, text: &str) {
 /// holds. Every queued pass keeps its holds as the record says.
 pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let rules = rules::read(state_dir);
+    let working = workers(ctx)?;
     let mut free = std::collections::HashMap::new();
     for queue in [PRS, MINE] {
         free.insert(queue, self::free(ctx, state_dir, queue)?);
@@ -187,15 +231,19 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let holds = holds_for(ctx, state_dir, &rules, entry)?;
         holds::put(ctx.conn, &key, holds.clone())?;
         let workers = free.entry(queue_of(ctx, &key)).or_default();
-        if !holds.is_empty() || *workers == 0 {
+        // a PR that holds a worker already needs no other
+        let has = working.contains(&key);
+        if !holds.is_empty() || (*workers == 0 && !has) {
             continue;
         }
         match begin(ctx, state_dir, &key) {
+            Ok(None) => {}
             Ok(Some(id)) => {
-                *free.entry(queue_of(ctx, &key)).or_default() -= 1;
+                if !has {
+                    *free.entry(queue_of(ctx, &key)).or_default() -= 1;
+                }
                 prw_core::log::action(&format!("{key}: the review session {id} started"));
             }
-            Ok(None) => {}
             Err(why) => prw_core::log::action(&format!("{key}: the review did not start: {why}")),
         }
     }
@@ -210,6 +258,6 @@ pub fn busy_question(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<serde_jso
     let worker = rules::worker(queue).unwrap_or("review");
     Ok(json!({
         "text": format!("All {cap} {worker} workers are busy. Start {repo} #{number} now?"),
-        "queue": queue, "key": key, "running": running_in(ctx, queue)?, "options": ["pause", "add", "wait"],
+        "queue": queue, "key": key, "running": workers_in(ctx, queue)?, "options": ["pause", "add", "wait"],
     }))
 }

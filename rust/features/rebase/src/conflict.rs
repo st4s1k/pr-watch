@@ -86,9 +86,6 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     match launch::start(state_dir, &job)? {
         Started::Started(id) => Ok(format!("the conflict session {id} started")),
         Started::Has(id) => Ok(format!("{id} holds it already")),
-        Started::Waits { live, cap } => Err(format!(
-            "{live} sessions run, the cap is {cap}: it waits its turn"
-        )),
     }
 }
 

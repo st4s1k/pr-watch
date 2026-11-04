@@ -53,18 +53,6 @@ pub fn start(
         Ok(Started::Started(id) | Started::Has(id)) => {
             store::set(conn, &chat.id, Some(&id), "started", "")
         }
-        Ok(Started::Waits { live, cap }) => {
-            let why =
-                format!("{live} sessions run, the cap is {cap}: the chat's session waits its turn");
-            store::set(conn, &chat.id, None, "stopped", &why)?;
-            status(
-                conn,
-                &chat.id,
-                &format!("Its session has not started: {why}."),
-                now,
-            );
-            Err(why)
-        }
         Err(why) => {
             status(
                 conn,

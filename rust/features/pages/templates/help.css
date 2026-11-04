@@ -1,0 +1,11 @@
+/* The "?" after a name and its tooltip (src/tip.rs, static/tip.js): a 14 px circle, "?" in the muted text colour on
+   the soft background; the tooltip in the page's dark-on-light style. It shows while the pointer is on the circle or
+   the tooltip (a bridge of 8 px keeps it open across the gap), on keyboard focus, and after a tap (.open). */
+.swhelp { position: relative; display: inline-grid; place-items: center; flex: none; width: 14px; height: 14px; margin-left: 6px; border-radius: 50%; background: var(--grey-bg); color: var(--muted); font-size: var(--size-tiny); font-weight: 700; line-height: 1; vertical-align: middle; cursor: help; user-select: none; }
+.swhelp:hover, .swhelp:focus-visible { color: var(--text); }
+.swhelp:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.swhelp .tip { display: none; position: fixed; z-index: 60; width: max-content; max-width: min(280px, calc(100vw - 12px)); padding: var(--space-s) 10px; border-radius: var(--radius-s); background: var(--text); color: var(--panel); box-shadow: var(--shadow); font-size: var(--size-small); font-weight: 450; line-height: 1.4; text-align: left; cursor: auto; }
+.swhelp .tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.swhelp .tip.up::before { top: auto; bottom: -8px; }
+.swhelp:hover .tip, .swhelp:focus .tip, .swhelp.open .tip { display: block; }
+.swhelp .tip a.more { color: inherit; font-weight: 650; text-decoration: underline; }

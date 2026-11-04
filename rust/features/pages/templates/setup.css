@@ -47,7 +47,6 @@ input[type=text], input[type=search], select { width: 100%; box-sizing: border-b
 .addrow input { flex: 1; }
 .teambox { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-l); }
 .teambox > b { display: block; }
-.teambox .hint { display: block; margin: 2px 0 8px; }
 .teampick { display: flex; gap: 8px; }
 .opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--line); }
 .opt.dim { opacity: .6; }
@@ -60,9 +59,6 @@ input[type=text], input[type=search], select { width: 100%; box-sizing: border-b
 .switch input:checked + .track::after { background: var(--knob); transform: translateX(12px); }
 .switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 2px; }
 .switch.dim input:checked + .track { background: var(--grey); box-shadow: var(--track-still); }
-.swhelp { position: relative; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 6px; border-radius: 50%; background: var(--grey-bg); color: var(--muted); font-size: var(--size-tiny); font-weight: 700; line-height: 1; vertical-align: middle; cursor: help; }
-.swhelp .tip { display: none; position: absolute; z-index: 60; left: 0; top: 20px; width: max-content; max-width: 280px; padding: var(--space-s) 10px; border-radius: var(--radius-s); background: var(--text); color: var(--panel); font-size: var(--size-small); font-weight: 450; line-height: 1.4; text-align: left; }
-.swhelp:hover .tip, .swhelp:focus .tip { display: block; }
 .bigdone { text-align: center; padding: 10px 0; }
 .bigdone .icon { width: 44px; height: 44px; border-radius: var(--radius-l); margin: 0 auto 8px; display: grid; }
 .bigdone .icon svg { width: 22px; height: 22px; }

@@ -75,6 +75,7 @@ impl Pages {
         let mut all = json!({
             "token": self.token,
             "theme": self.theme(),
+            "docs": self.setup.docs,
         });
         if let (Some(all), Some(own)) = (all.as_object_mut(), context.as_object()) {
             all.extend(own.clone());

@@ -65,10 +65,10 @@ const readyFold = (() => {
     const clock = ((row.item.clock || {}).text);
     if (told && t) {
       const title = [tellingUi.hover(t), ...(ctx.told ? ctx.told.facts : []), clock, ...(pr.live || []).map(one => one.text)].filter(Boolean).join(" · ");
-      return `<span class="mostate rfwho">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" title="${esc(title)}">${esc(name)}</b></span>`;
+      return `<span class="mostate rfwho" title="${esc(name)}">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" title="${esc(title)}">${esc(name)}</b></span>`;
     }
     const why = you ? mineMove.why(pr, mineState(pr), view) : "";
-    return `<span class="mostate rfwho"${why ? ` title="${esc(why)}"` : ""}>${you ? ask(pr, row.item) + "You" : esc(name)}</span>`;
+    return `<span class="mostate rfwho" title="${esc(why || name)}">${you ? ask(pr, row.item) + "You" : esc(name)}</span>`;
   }
   function green(pr, list) {                            // the points with nothing open, named once
     const open = new Set([...list.map(x => x.point), ...pr.ready.missing.map(m => m.point)]);

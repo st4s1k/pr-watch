@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A long session line on a PR card is cut with "…"
+
+- **Fixed** A long session line no longer runs out of the card. In the Ready fold the owner cell takes at most half the row, so it no longer covers the title or the name. Under a stepper step the line stays on one line. Both end in "…" and show the full text on hover.
+
 ## v1.290.12 · 2026-11-04
 
 ### A checkout with unsaved changes and no session says so

@@ -105,12 +105,12 @@ It is not the ticket's project or its key range: a story that changes the paymen
 `payments-api/` even when its key sits next to orders tickets. When in doubt, ask — do not scatter a
 ticket into the repo you happen to be standing in if the work lands elsewhere.
 
-**Ours vs `_external/`** — decided by the **service**, not by the Jira `Team` field. The team's own
-services (`prw config services`) are ours: any ticket whose work lands in one of them is ours and sits under
-`<service>/`, even when its epic reads another team (epics of other teams routinely hold our stories).
-Only for a service outside that list does the `Team` field decide: our team is `prw config jira_team`;
-anything else goes under `_external/<service>/` — tracked because our work is blocked on it or consumes
-its contract, never picked up as a work item. `prw jira sync` applies this rule for you.
+**Ours vs `_external/`** — a service on the team's list (`prw config services`) is ours: its tickets sit under
+`<service>/`. Any other service is ours when the story's own Team is our team (`prw config jira_team`). The epic's
+Team never decides (epics of other teams routinely hold our stories). The rest goes under `_external/<service>/` —
+tracked because our work is blocked on it or consumes its contract, never picked up as a work item.
+`prw jira sync` applies this rule for you. It reuses the story folder that exists, and says why on stderr when it
+files under `_external/`.
 
 **Root** — the work root, one level up at most; **epic** — the folder it sits in:
 
@@ -119,7 +119,7 @@ its contract, never picked up as a work item. `prw jira sync` applies this rule 
 - Issue is a **Story / Bug / Task** whose parent is an **Epic** → root is the issue itself.
   Folder `<service>/<EPIC>/<OWN-KEY>/`. The epic's own XML is saved once as
   `<service>/<EPIC>/<EPIC>.xml`; it is context, never a work item.
-- A root that already exists flat under `<service>/<ROOT>/` stays there; the script does not move it.
+- A root that exists under any service folder stays there; the sync does not move it.
 
 Download into the folder: the root XML, plus every sub-task listed in the root's `<subtasks>`.
 That is why a story folder holds the story and all of its sub-tasks, while a sub-task-less bug's

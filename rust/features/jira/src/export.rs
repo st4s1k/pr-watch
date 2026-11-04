@@ -9,7 +9,7 @@ use prw_core::jira::Jira;
 use prw_core::wire::{usage, Failure, Reply};
 use prw_core::{home, settings};
 
-use crate::{adf, failure, open, xml};
+use crate::{adf, failure, filing, open, xml};
 
 /// The issue's XML export, checked to be the issue's.
 pub fn xml_of(jira: &Jira, key: &str) -> Result<String, Failure> {
@@ -110,8 +110,9 @@ fn service_of(named: Option<&str>, root: &str, key: &str) -> Result<String, Fail
     })
 }
 
-/// A ticket, its parent and its subtasks into `<tickets_dir>/<service>/<EPIC>/<ROOT>/`, under `_external/` when the
-/// service is not ours and the Team field is not ours.
+/// A ticket, its parent and its subtasks into `<tickets_dir>/<service>/<EPIC>/<ROOT>/`. A service on the team's list is
+/// ours; any other is ours when the story's own Team is our team (the epic's never decides); the rest goes under
+/// `_external/<service>/`. The story folder that exists is reused, and a line on stderr says why it is under `_external/`.
 pub fn sync(state_dir: &Path, key: &str, service: Option<&str>) -> Reply {
     let tickets = tickets_dir(state_dir)?;
     let jira = open(state_dir)?;
@@ -140,29 +141,37 @@ pub fn sync(state_dir: &Path, key: &str, service: Option<&str>) -> Reply {
         }
     }
     let service = service_of(service, &root, key)?;
-    let ours = settings::watched(state_dir)
+    let root_xml = get(&root)?;
+    let listed: Vec<String> = settings::watched(state_dir)
         .iter()
-        .any(|repo| repo.name == service);
+        .map(|repo| repo.repo.rsplit('/').next().unwrap_or("").to_string())
+        .collect();
     let our_team = settings::setting(state_dir, "jira_team");
     let our_team = our_team.as_str().unwrap_or("");
-    let base = if ours {
-        tickets.join(&service)
-    } else {
-        let team = xml::team(&get(if epic.is_empty() { key } else { &epic })?);
-        if !our_team.is_empty() && team == our_team {
-            tickets.join(&service)
-        } else {
-            tickets.join("_external").join(&service)
+    let team = xml::team(&root_xml);
+    let ours = filing::is_ours(&listed, &service, &team, our_team);
+    let dir = match filing::existing(&tickets, &root) {
+        Some(found) => found,
+        None => {
+            let base = filing::fresh(&tickets, &service, ours);
+            if epic.is_empty() {
+                base.join(&root)
+            } else {
+                base.join(&epic).join(&root)
+            }
         }
     };
-    // a root that already sits flat under the service keeps its place (the old layout)
-    let dir = if base.join(&root).is_dir() || epic.is_empty() {
-        base.join(&root)
-    } else {
-        write(&base.join(&epic).join(format!("{epic}.xml")), &get(&epic)?)?;
-        base.join(&epic).join(&root)
-    };
-    let root_xml = get(&root)?;
+    if filing::is_external(&tickets, &dir) {
+        eprintln!("{}", filing::why_external(&service, &root, &team, our_team));
+    }
+    if !epic.is_empty()
+        && dir
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|name| *name == *epic)
+    {
+        write(&dir.with_file_name(format!("{epic}.xml")), &get(&epic)?)?;
+    }
     write(&dir.join(format!("{root}.xml")), &root_xml)?;
     for sub in xml::subtasks(xml::item_of(&root_xml)) {
         write(&dir.join(format!("{sub}.xml")), &get(&sub)?)?;

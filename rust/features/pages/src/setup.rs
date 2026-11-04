@@ -1,12 +1,11 @@
 //! The first run at /setup as HTML and htmx: screen 1 ("Before you start", only when something blocks), screen 2 ("Your
 //! repos"), Start watching and its end. Every screen stays on the path /setup (the desktop app tests it); the parts
 //! htmx swaps in are the addresses under it.
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use axum::extract::{Query, State};
 use axum::http::{header, StatusCode};
@@ -23,7 +22,6 @@ use serde_json::{json, Value};
 use crate::look::Pages;
 
 const SCRIPT: &str = include_str!("../static/setup.js");
-const KEPT: Duration = Duration::from_secs(300);
 /// What a run again opens in Settings, in the order of the end screen: the section and what it is for.
 const LATER: [(&str, &str, &str); 4] = [
     (
@@ -51,27 +49,31 @@ pub type FirstCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Value> + Send>
 pub type Uninstall =
     Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = Result<Value, String>> + Send>> + Send + Sync>;
 
-/// What the first run needs from the server around it.
+/// What Phone shows: `{on, status, url, network, lines [{text, level}], qr}`.
+pub type PhoneState = Arc<dyn Fn() -> Value + Send + Sync>;
+
+/// Phone switched on or off; answers the server's `(status code, {ok, message, phone})`.
+pub type PhoneSwitch =
+    Arc<dyn Fn(bool) -> Pin<Box<dyn Future<Output = (u16, Value)> + Send>> + Send + Sync>;
+
+/// What the first run and Settings need from the server around them.
 #[derive(Clone)]
 pub struct Setup {
     pub first_check: FirstCheck,
     pub uninstall: Uninstall,
+    pub phone_state: PhoneState,
+    pub phone_switch: PhoneSwitch,
     /// `default-presets.json` of the install.
     pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.
     pub support: PathBuf,
 }
 
-/// When a host's repos were asked, and what gh said.
-type Remembered = (Instant, Arc<Vec<Seen>>);
-
 #[derive(Clone)]
 struct Run {
     pages: Pages,
     setup: Setup,
     login: Arc<Mutex<Option<DeviceLogin>>>,
-    /// Every repo you can see, per host, for the search.
-    seen: Arc<Mutex<HashMap<String, Remembered>>>,
 }
 
 type Fields = Vec<(String, String)>;
@@ -114,7 +116,6 @@ pub fn routes<S: Clone + Send + Sync + 'static>(pages: Pages, setup: Setup) -> R
         pages,
         setup,
         login: Arc::default(),
-        seen: Arc::default(),
     };
     Router::new()
         .route("/setup", get(index))
@@ -219,24 +220,12 @@ struct Looked {
     seen: Result<Arc<Vec<Seen>>, String>,
 }
 
-/// Every repo you can see, asked of gh at most every five minutes: the search types often.
-fn seen_on(run: &Run, host: &str) -> Result<Arc<Vec<Seen>>, String> {
-    if let Some((at, list)) = lock(&run.seen).get(host) {
-        if at.elapsed() < KEPT {
-            return Ok(list.clone());
-        }
-    }
-    let list = Arc::new(repos::seen(host)?);
-    lock(&run.seen).insert(host.to_string(), (Instant::now(), list.clone()));
-    Ok(list)
-}
-
 /// The three things screen 2 asks gh, at once.
-fn look(run: &Run, host: &str) -> Looked {
+fn look(host: &str) -> Looked {
     let now = clock::now();
     std::thread::scope(|scope| {
         let worked = scope.spawn(|| repos::worked(host, now));
-        let seen = scope.spawn(|| seen_on(run, host));
+        let seen = scope.spawn(|| repos::seen_kept(host));
         Looked {
             login: repos::login(host),
             worked: worked.join().unwrap_or_else(|_| Err("gh stopped".into())),
@@ -248,7 +237,7 @@ fn look(run: &Run, host: &str) -> Looked {
 /// Screen 2's data. A run again starts from the saved repos and the saved switch; a first run from where you worked.
 fn repos_context(run: &Run, host: &str, chosen: Choice) -> Value {
     let state_dir = &run.pages.state_dir;
-    let found = look(run, host);
+    let found = look(host);
     let saved = start::saved(state_dir);
     let claude = programs::find("claude").is_some();
     let worked: &[repos::Worked] = found.worked.as_deref().unwrap_or_default();
@@ -506,8 +495,7 @@ async fn search(State(run): State<Run>, Query(query): Query<Fields>) -> Response
     let host = host_of(&run, one(&query, "host"));
     let words = one(&query, "q").unwrap_or_default().to_lowercase();
     let (ticked, listed) = (all(&query, "repo"), all(&query, "shown"));
-    let again = run.clone();
-    let found = blocking(move || seen_on(&again, &host)).await;
+    let found = blocking(move || repos::seen_kept(&host)).await;
     let Some(found) = found else {
         return broken();
     };

@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings in Rust, part 2: the rows
+- **Added** Nothing changes for you yet, the Rust app is not live. Its Settings now lists each repo as a row. A row has
+  Auto review, Short name, Host, Local folder and the Auto-rebase check. A search of your GitHub repos adds one.
+- **Added** A Model and an Effort list for each of the 10 kinds of session, saved as `auto_review.models.<kind>`.
+- **Added** Phone shows its address with Copy, its QR code and what blocks it. The switch acts at once and keeps
+  `phone_access` in `config.json`.
+- **Changed** The search of the first run and Settings share one list of your repos, asked of GitHub every 5 minutes.
+
 ### Health in Rust, part 1: the checks list and the Claude login
 - **Added** Nothing changes for you yet, the Rust app is not released. Its Health tab now gets `checks[]` (`id`,
   `level`, `name`, `text`, `fix`), one green line per rule or one red line per problem.

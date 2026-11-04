@@ -1,7 +1,8 @@
 //! Screen 2's repos: where you opened or reviewed a PR in the last 90 days (read through gh in two calls), every repo
 //! you can see (for the search), and a repo you add by name.
-use std::collections::BTreeMap;
-use std::time::Duration;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use prw_core::clock;
 use prw_core::gh::{Failed, Gh};
@@ -9,6 +10,8 @@ use prw_settings::github;
 
 const DAYS: i64 = 90;
 const LIMIT: Duration = Duration::from_secs(60);
+/// How long a host's list of repos is kept: the search types often.
+const KEPT: Duration = Duration::from_secs(300);
 const LIST: &str =
     "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member";
 
@@ -130,6 +133,28 @@ pub fn seen(host: &str) -> Result<Vec<Seen>, String> {
             })
         })
         .collect())
+}
+
+type Remembered = (Instant, Arc<Vec<Seen>>);
+static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
+
+/// `seen`, asked of gh at most every five minutes per host (the first run's search and Settings' search share it).
+pub fn seen_kept(host: &str) -> Result<Arc<Vec<Seen>>, String> {
+    let held = || {
+        REMEMBERED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    };
+    if let Some((at, list)) = held().get_or_insert_with(HashMap::new).get(host) {
+        if at.elapsed() < KEPT {
+            return Ok(list.clone());
+        }
+    }
+    let list = Arc::new(seen(host)?);
+    held()
+        .get_or_insert_with(HashMap::new)
+        .insert(host.to_string(), (Instant::now(), list.clone()));
+    Ok(list)
 }
 
 /// None when gh can read `repo` on `host`, else gh's reason.

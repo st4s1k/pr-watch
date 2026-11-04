@@ -239,3 +239,45 @@ fn a_private_review_with_nothing_left_to_answer_closes_its_session() {
         actions(&w)
     );
 }
+
+/// A check moved the PR to Fixing while the private review ran: self-end still loads the findings file.
+#[test]
+fn a_private_review_ends_when_its_pr_moved_to_fixing_meanwhile() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    check(&w, 0);
+    let server = serve(&w, 0);
+    press(&server);
+    server.stop();
+    let run = |word: &str, extra: &[&str]| {
+        let mut all = vec!["review", word, "orders", "167"];
+        all.extend(extra);
+        *w.now.borrow_mut() = at(0).into();
+        w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", &all)
+    };
+    let start = run("self-start", &[]);
+    assert_eq!(start.code, 0, "{}", start.err);
+    let file = start
+        .out
+        .lines()
+        .find_map(|line| line.strip_prefix("findings file: "))
+        .unwrap()
+        .to_string();
+    let text = json!({"head": remote.head, "summary": "done", "findings": [finding("Rename it", "")], "fixed": []});
+    std::fs::write(&file, text.to_string()).unwrap();
+
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let moved = db
+        .execute(
+            "UPDATE states SET state = 'fixing', owner_job = 'fix-ORD-5-orders-167' WHERE tbl = 'pr' AND key = 'orders#167'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(moved, 1, "the PR's row");
+    drop(db);
+
+    let end = run("self-end", &["--file", &file]);
+    assert_eq!(end.code, 0, "{}", end.err);
+    assert!(end.out.contains("1 open finding"), "{}", end.out);
+}

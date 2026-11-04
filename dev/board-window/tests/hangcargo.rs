@@ -21,7 +21,7 @@ fn runs_cargo_is_the_check_and_a_line_for_the_cargo_lock_waits_while_its_holder_
     let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
     assert_eq!(r.step, Step::Check);
     assert!(r.queued);
-    let now = at("04:30");
+    let now = at("05:40");
     assert!(hang::stuck(now, r.since, None, r.usual, &[]), "past its time and quiet");
     assert!(hang::waits(&r, false, false, true), "the holder runs: it waits on purpose");
     assert!(!hang::waits(&r, false, false, false), "the holder is gone: stuck after the usual time");

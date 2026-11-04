@@ -36,22 +36,40 @@ fn rank(rule: &Value) -> u32 {
 }
 
 fn in_group(config: &Value, group: &str, login: &str) -> bool {
-    config["groups"][group]
-        .as_array()
+    config["groups"]
+        .as_object()
         .into_iter()
         .flatten()
+        .filter(|(name, _)| name.trim().to_lowercase() == group)
+        .flat_map(|(_, members)| members.as_array().into_iter().flatten())
         .any(|member| text(member) == login)
 }
 
-fn applies(config: &Value, rule: &Value, repo: &str, login: &str) -> bool {
+fn repo_matches(config: &Value, own: Option<&Value>, repo: &str, given: &str) -> bool {
+    if given.is_empty() || given == repo || given.rsplit('/').next() == Some(repo) {
+        return true;
+    }
+    let Some(entry) = own else {
+        return false;
+    };
+    let full = text(&entry["repo"]);
+    let host = [text(&entry["host"]), text(&config["github_host"])]
+        .into_iter()
+        .find(|h| !h.is_empty())
+        .unwrap_or_else(|| "github.com".into());
+    given == text(&entry["name"])
+        || given == full
+        || full.rsplit('/').next() == Some(given)
+        || given == format!("{host}/{full}")
+}
+
+fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login: &str) -> bool {
     let (given, group, author) = (
         text(&rule["repo"]),
         text(&rule["group"]),
         text(&rule["author"]),
     );
-    let repo_ok = given.is_empty()
-        || given == repo.to_lowercase()
-        || given.rsplit('/').next() == Some(&repo.to_lowercase());
+    let repo_ok = repo_matches(config, own, repo, &given);
     let who_ok = if !group.is_empty() {
         in_group(config, &group, login)
     } else {
@@ -76,37 +94,33 @@ fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Lev
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
     let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
-    let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .enumerate()
-        .filter(|(_, rule)| applies(&config, rule, &repo_key, &login))
-        .map(|(at, rule)| (rank(rule), at, rule))
-        .collect();
-    rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
-    let switch_off = serde_json::json!({"review_level": "ask"});
-    let own = config["repos"]
+    let repo_entry = config["repos"]
         .as_array()
         .into_iter()
         .flatten()
         .find(|entry| {
             text(&entry["name"]) == repo_key
+                || text(&entry["repo"]) == repo_key
                 || text(&entry["repo"]).rsplit('/').next() == Some(&repo_key)
-        })
-        .map(|entry| {
-            let off = entry["auto_review"].as_bool() == Some(false);
-            if switch_asks
-                && off
-                && !LEVELS
-                    .iter()
-                    .any(|name| entry["review_level"].as_str() == Some(name))
-            {
-                &switch_off
-            } else {
-                entry
-            }
         });
+    let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(_, rule)| applies(&config, repo_entry, rule, &repo_key, &login))
+        .map(|(at, rule)| (rank(rule), at, rule))
+        .collect();
+    rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
+    let switch_off = serde_json::json!({"review_level": "ask"});
+    let own = repo_entry.map(|entry| {
+        let off = entry["auto_review"].as_bool() == Some(false);
+        if switch_asks && off && entry["review_level"].as_str() != Some("none") {
+            &switch_off
+        } else {
+            entry
+        }
+    });
     let sources: Vec<&Value> = rules
         .iter()
         .map(|(_, _, rule)| *rule)

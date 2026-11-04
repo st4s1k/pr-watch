@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Stopped starting a review session for a Not reviewed PR without Review now
+
+- **Fixed** A PR whose review level is Not reviewed no longer starts a review
+  session by itself, only when you press Review now (`prw review-now`). Rules
+  now match groups with capital letters and full `owner/repo` names. A queued
+  pass is also dropped before starting if its PR is Not reviewed.
+
 ### Reviews in Rust go out of date as before, part 2: a reference file changed
 
 - **Fixed** A private review in `prw` now goes out of date when a file it read in a reference repo changes.

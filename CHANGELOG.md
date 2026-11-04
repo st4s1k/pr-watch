@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Parity check, part 3: the later Python, the live bugs and a run of each folder
+
+- **Changed** Nothing changes for you, only tests and a spec. `dev/specs/rust-parity.md` lists the Python commits after the first check. It lists each bug found live since the switch, with its test or item. It also names one `prw` run for each `bin/` folder.
+- **Added** The test file `parity_spotcheck.rs` runs `prw` with the fake gh. It covers a red main (no rerun, no check session), the `switches` word and the order of My PRs.
+- **Fixed** Nothing is fixed here. The run found one wrong line. My PRs is ordered by when PR Watch's state changed, and the old app used GitHub's last activity. The item `rust-parity-card-recency` is queued and its test is ignored.
+
 ## v1.290.2 · 2026-11-04
 
 ### Fixed a review session refused for naming its repo in full

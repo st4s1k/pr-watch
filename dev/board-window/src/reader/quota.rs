@@ -2,6 +2,7 @@
 // `agy -p "/usage"`, which slow.rs runs every 5 minutes and keeps in state/.progress-quota.json as {at, ok, out, err}. One
 // line a limit, four fields split by tabs: the family, the limit, the % left and when it refills (UTC):
 //   Claude and GPT models<TAB>Five Hour Limit Remaining<TAB>49%<TAB>2026-10-31T02:41:42Z
+//   Claude and GPT models<TAB>Five Hour Limit Remaining<TAB>disabled   (a limit that is off: three fields)
 // A line it cannot read, or an agy that failed, is an error with its words, drawn red: never blank.
 use super::Kept;
 use serde::{Deserialize, Serialize};
@@ -14,13 +15,14 @@ pub enum Span {
     Week,
 }
 
-/// One limit of a family: its % left and when it refills (seconds since 1970)
+/// One limit of a family: its % left and when it refills (seconds since 1970); both None for a limit agy says is
+/// "disabled" (the maintainer, 2026-11-04)
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Limit {
     pub family: String,
     pub span: Span,
-    pub left: u8,
-    pub refill: i64,
+    pub left: Option<u8>,
+    pub refill: Option<i64>,
 }
 
 /// What the last run of agy gave: when (seconds since 1970) and a result for each line
@@ -33,21 +35,26 @@ pub struct Quota {
 fn limit(line: &str) -> Result<Limit, String> {
     let bad = |what: &str| format!("agy /usage: {what} in \"{line}\"");
     let fields: Vec<&str> = line.split('\t').map(str::trim).collect();
-    let [family, words, left, refill] = fields[..] else {
-        return Err(bad("expected family, limit, % left and refill time, got another number of fields"));
+    let (family, words, left, refill) = match fields[..] {
+        [family, words, off] if off.eq_ignore_ascii_case("disabled") => (family, words, off, ""),
+        [family, words, left, refill] => (family, words, left, refill),
+        _ => return Err(bad("expected family, limit, % left and refill time, got another number of fields")),
     };
     let span = match words {
         w if w.contains("Five Hour") => Span::FiveHours,
         w if w.contains("Weekly") => Span::Week,
         w => return Err(bad(&format!("limit \"{w}\" is not a 5-hour or a weekly limit"))),
     };
+    if left.eq_ignore_ascii_case("disabled") {
+        return Ok(Limit { family: family.into(), span, left: None, refill: None });
+    }
     let Some(left) = left.strip_suffix('%').and_then(|n| n.trim().parse::<u8>().ok()).filter(|n| *n <= 100) else {
         return Err(bad(&format!("\"{left}\" is not a % left")));
     };
     let Ok(refill) = refill.parse::<jiff::Timestamp>() else {
         return Err(bad(&format!("\"{refill}\" is not a refill time")));
     };
-    Ok(Limit { family: family.into(), span, left, refill: refill.as_second() })
+    Ok(Limit { family: family.into(), span, left: Some(left), refill: Some(refill.as_second()) })
 }
 
 /// A result for each non-empty line of agy's output

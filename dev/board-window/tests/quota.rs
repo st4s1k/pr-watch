@@ -17,18 +17,18 @@ fn at(stamp: &str) -> i64 {
 }
 
 fn limit(family: &str, span: Span, left: u8) -> Result<Limit, String> {
-    Ok(Limit { family: family.into(), span, left, refill: at("2026-11-06T16:41:42Z") })
+    Ok(Limit { family: family.into(), span, left: Some(left), refill: Some(at("2026-11-06T16:41:42Z")) })
 }
 
 #[test]
 fn the_real_output_gives_five_limits() {
     let got = parse(OUT);
     assert_eq!(got.len(), 5);
-    assert_eq!(got[0], Ok(Limit { family: "Gemini Models".into(), span: Span::Week, left: 89, refill: at("2026-11-01T19:26:27Z") }));
-    assert_eq!(got[3], Ok(Limit { family: "Claude and GPT models".into(), span: Span::FiveHours, left: 49, refill: at("2026-10-31T02:41:42Z") }));
+    assert_eq!(got[0], Ok(Limit { family: "Gemini Models".into(), span: Span::Week, left: Some(89), refill: Some(at("2026-11-01T19:26:27Z")) }));
+    assert_eq!(got[3], Ok(Limit { family: "Claude and GPT models".into(), span: Span::FiveHours, left: Some(49), refill: Some(at("2026-10-31T02:41:42Z")) }));
     // a model with a limit of its own: "Weekly" in its limit's words
     assert_eq!(got[4].as_ref().unwrap().span, Span::Week);
-    assert_eq!(got[4].as_ref().unwrap().left, 0);
+    assert_eq!(got[4].as_ref().unwrap().left, Some(0));
 }
 
 #[test]
@@ -78,4 +78,19 @@ fn the_popup_says_local_times() {
     assert_eq!(by("Gemini").cells[1], "100 % left · 05:00");
     assert_eq!(by("Gemini 4 Argon").cells[2], "0 % left · Sun 1 Nov 21:31");
     assert_eq!(by("Gemini 4 Argon").cells[1], "", "a model with a weekly limit only has no 5 hours");
+}
+
+/// The maintainer, 2026-11-04: agy said "Claude and GPT models<TAB>Five Hour Limit Remaining<TAB>disabled" and the popup
+/// showed a red error. A disabled limit is read, and its cell says "off"
+#[test]
+fn a_disabled_limit_is_off_not_an_error() {
+    let got = parse("Claude and GPT models\tFive Hour Limit Remaining\tdisabled\nClaude and GPT models\tWeekly Limit Remaining\t23%\t2026-11-06T16:41:42Z\n");
+    assert!(got.iter().all(|l| l.is_ok()), "{got:?}");
+    let now = at("2026-10-31T00:55:00Z");
+    let rows = quota::rows_in(&Quota { at: now, limits: got.clone() }, now, &jiff::tz::TimeZone::UTC);
+    assert_eq!(rows.len(), 1, "no red row: {rows:?}");
+    assert_eq!(rows[0].cells[1], "off");
+    assert!(rows[0].cells[2].starts_with("23 % left"));
+    // an off limit is no claim of 0 %: the link's tone reads only the limits that are on (23 % left: amber, not red)
+    assert_eq!(quota::tone(&Some(Ok(Quota { at: now, limits: got }))), Tone::Warn);
 }

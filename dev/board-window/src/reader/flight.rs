@@ -110,6 +110,8 @@ pub(super) struct Ctx<'a> {
     pub(super) held: bool,
     /// The other runner holds the ship lock
     pub(super) theirs: bool,
+    /// The other runner holds the cargo tests lock
+    pub(super) cargo: bool,
     pub(super) asleep: Vec<Note>,
 }
 
@@ -123,6 +125,8 @@ pub(super) fn hm(at: Timestamp) -> String {
 pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, String>)> {
     let trees = runner::trees(with.table, with.panes);
     let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
+    let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
+    let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
     let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
     let mut out = vec![];
     for row in &ROWS {
@@ -130,7 +134,8 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
         let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "rust2" { "rust" } else { row.key });
         let theirs = !lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
-        let c = Ctx { row, with, runner, lines, now, held, theirs, asleep: asleep.clone() };
+        let cargo = !cargo_lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&cargo_lock));
+        let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone() };
         out.push((row.key, lane(kept, &c)));
     }
     out

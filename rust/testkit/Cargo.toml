@@ -13,27 +13,38 @@ serde_json.workspace = true
 [[bin]]
 name = "fake-gh"
 path = "src/bin/fake-gh.rs"
+test = false
 
 [[bin]]
 name = "fake-tty"
 path = "src/bin/fake-tty.rs"
+test = false
 
 [[bin]]
 name = "fake-claude"
 path = "src/bin/fake-claude.rs"
+test = false
 
 [[bin]]
 name = "fake-docker"
 path = "src/bin/fake-docker.rs"
+test = false
 
 [[bin]]
 name = "fake-installer"
 path = "src/bin/fake-installer.rs"
+test = false
 
 [[bin]]
 name = "fake-launchctl"
 path = "src/bin/fake-launchctl.rs"
+test = false
 
 [[bin]]
 name = "fake-tmux"
 path = "src/bin/fake-tmux.rs"
+test = false
+
+[lib]
+test = false
+doctest = false

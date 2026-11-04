@@ -12,3 +12,7 @@ prw-install.workspace = true
 prw-pr.workspace = true
 prw-updates.workspace = true
 serde_json.workspace = true
+
+[lib]
+test = false
+doctest = false

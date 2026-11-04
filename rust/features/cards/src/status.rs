@@ -45,7 +45,8 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
         "stale": false, "queued": card.review["queued"], "background": card.review["background"], "notStarted": card.review["notStarted"],
-        "claim": null, "past": null, "live": [],
+        "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
+        "staleMain": pic.stale_main,
     })
 }
 
@@ -90,6 +91,7 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
         .map(finding)
         .collect();
     let extra = json!({
+        "commits": (card.pic.commits > 0).then_some(card.pic.commits),
         "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
         "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": mergeline::line(card, auto),

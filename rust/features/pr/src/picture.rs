@@ -43,6 +43,17 @@ pub struct Review {
     pub head: String,
     /// The review is yours.
     pub mine: bool,
+    /// GitHub's page for the review.
+    pub url: String,
+}
+
+/// The repo's own "Stale main" check on a PR's head: `state` is red, pending or green, `text` its description.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct StaleMain {
+    pub state: String,
+    pub text: String,
+    pub at: String,
 }
 
 /// A teammate's open thread on your PR: its first comment.
@@ -101,6 +112,11 @@ pub struct Picture {
     /// Why the merge waits, one word each (a review requested, a ticket not ready).
     pub waits: Vec<String>,
     pub ticket: String,
+    /// How many commits the PR has (0: not read).
+    pub commits: u32,
+    /// The page of the review that asks for changes (the latest of those still open); "" when none does.
+    pub changes_url: String,
+    pub stale_main: Option<StaleMain>,
     /// The ticket's status in Jira.
     pub ticket_status: String,
     /// A change you asked for in a chat is open (kept by prw until its owner's done).

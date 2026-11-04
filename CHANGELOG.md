@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Errors sheet's Health answers in time
+
+- **Fixed** The Errors sheet lists its Health checks as soon as it opens. `/api/health` took 12 s and the page said
+  "The dashboard did not answer."
+- **Changed** `/api/health` now returns the last result at once, with its time in `at`. It runs the checks again only
+  on `fresh=1` (Check again), or when there is no result yet.
+- **Changed** The `gh` probes of each repo run in parallel, and beside the local checks.
+
 ### The Jira sync files a story by its repo's folder and its own Team
 - **Fixed** `prw jira sync` no longer files a story of your team under `_external/`. A service counts as ours when it
   is the folder part of a watched repo (`acme-svc-payouts`), not its short name. Otherwise the story's own Team decides,

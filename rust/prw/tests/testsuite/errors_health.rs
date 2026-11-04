@@ -115,6 +115,7 @@ fn errors_health_activity_and_logs_report_what_prw_did() {
     errors_are_kept_announced_once_and_come_back();
     a_stopped_check_is_said_in_errors();
     health_is_green_and_names_what_fails();
+    health_answers_at_once_from_the_last_result();
     activity_lists_the_pass_and_the_push();
     logs_open_and_the_bundle_holds_no_token();
     the_stream_prints_a_move_made_by_another_process();
@@ -291,7 +292,7 @@ fn health_is_green_and_names_what_fails() {
         text.contains("github.com") && text.contains("401"),
         "{text}"
     );
-    assert_eq!(get(&server, "/api/health")["green"], false);
+    assert_eq!(get(&server, "/api/health?fresh=1")["green"], false);
 
     // A repo that does not read is named too.
     s.world(&health_world((0, "me\n"), (1, "HTTP 404: Not Found")));
@@ -306,6 +307,31 @@ fn health_is_green_and_names_what_fails() {
         .as_str()
         .unwrap()
         .contains("config.json"));
+    server.stop();
+}
+
+/// A slow probe (gh hangs 4 s) does not hold the page: the plain call gives the last result at once, only
+/// `fresh=1` waits for a new run.
+fn health_answers_at_once_from_the_last_result() {
+    let s = Sandbox::new(PRW);
+    s.config(QUIET);
+    s.world(&health_world((0, "me\n"), (0, "acme/orders\n")));
+    let server = serve(&s, &[]);
+    let first = get(&server, "/api/health");
+    assert_eq!(first["green"], true, "{first}");
+
+    let mut slow: Value =
+        serde_json::from_str(&health_world((0, "me\n"), (0, "acme/orders\n"))).unwrap();
+    slow["answers"][0]["sleep_ms"] = json!(4000);
+    s.world(&slow.to_string());
+    let began = std::time::Instant::now();
+    let plain = get(&server, "/api/health");
+    assert!(
+        began.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        began.elapsed()
+    );
+    assert_eq!(plain["at"], first["at"], "{plain}");
     server.stop();
 }
 

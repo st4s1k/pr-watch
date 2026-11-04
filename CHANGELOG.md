@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The Jira sync files a story by its repo's folder and its own Team
+- **Fixed** `prw jira sync` no longer files a story of your team under `_external/`. A service counts as ours when it
+  is the folder part of a watched repo (`acme-svc-payouts`), not its short name. Otherwise the story's own Team decides,
+  never the epic's.
+- **Fixed** A second sync from another repo writes into the story folder that exists. It makes no second copy.
+- **Added** When a story goes under `_external/`, one line on stderr says why.
+
 ## v1.290.13 · 2026-11-04
 
 ### A long session line on a PR card is cut with "…"

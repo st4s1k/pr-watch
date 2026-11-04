@@ -166,12 +166,6 @@ fn fetch_root_sync_text_and_render_read_the_ticket() {
         .home()
         .join("tickets/orders/API-100/API-100.xml")
         .is_file());
-    // an outside team's service goes under _external/
-    assert_eq!(s.prw(&["jira", "sync", "API-2", "billing"]).code, 0);
-    assert!(s
-        .home()
-        .join("tickets/_external/billing/API-100/API-1/API-2.xml")
-        .is_file());
     // render prints an export as plain text
     let shown = s
         .prw(&[
@@ -191,6 +185,13 @@ fn fetch_root_sync_text_and_render_read_the_ticket() {
         shown.contains("COMMENTS (1)") && shown.contains("A comment"),
         "{shown}"
     );
+    // an outside team's service goes under _external/ (on a fresh tickets folder: a folder that exists is reused)
+    std::fs::remove_dir_all(s.home().join("tickets")).unwrap();
+    assert_eq!(s.prw(&["jira", "sync", "API-2", "billing"]).code, 0);
+    assert!(s
+        .home()
+        .join("tickets/_external/billing/API-100/API-1/API-2.xml")
+        .is_file());
     assert!(jira.writes().is_empty());
 }
 
@@ -661,4 +662,138 @@ fn create_takes_the_labels_the_caller_names_over_the_siblings() {
     let (_, fields) =
         create_under_a_story("me-1", &["BE", "iCore"], "Pin it.", &["--labels", "BE"]);
     assert_eq!(fields["labels"], json!(["BE"]));
+}
+
+fn team_field(team: &str) -> String {
+    format!("<customfield><customfieldname>Team</customfieldname><customfieldvalues>{team}</customfieldvalues></customfield>")
+}
+
+/// A story under an epic, with the given Teams, and a sandbox whose one repo is `acme/acme-orders` (short name `orders`).
+fn filing_world(story_team: &str, epic_team: &str) -> (FakeJira, Sandbox) {
+    let world = vec![
+        (
+            xml_route("API-100"),
+            export("API-100", "Epic", "Open", "", &[], &team_field(epic_team)),
+        ),
+        (
+            xml_route("API-1"),
+            export(
+                "API-1",
+                "Story",
+                "To Do",
+                "API-100",
+                &[],
+                &team_field(story_team),
+            ),
+        ),
+    ];
+    let jira = start(&world);
+    let s = Sandbox::new(PRW);
+    s.config(
+        &json!({"me": "me", "jira_site": jira.url, "jira_team": "Mine", "tickets_dir": s.home().join("tickets"),
+            "repos": [{"repo": "acme/acme-orders", "name": "orders"}]})
+        .to_string(),
+    );
+    s.jira_login();
+    (jira, s)
+}
+
+#[test]
+fn sync_compares_the_folder_part_of_the_repo_not_its_short_name() {
+    let (jira, s) = filing_world("", "Other");
+    let named = s.prw(&["jira", "sync", "API-1", "acme-orders"]);
+    assert_eq!(named.code, 0, "{}", named.err);
+    assert!(s
+        .home()
+        .join("tickets/acme-orders/API-100/API-1/API-1.xml")
+        .is_file());
+    assert!(!named.err.contains("_external"), "{}", named.err);
+    std::fs::remove_dir_all(s.home().join("tickets")).unwrap();
+    let short = s.prw(&["jira", "sync", "API-1", "orders"]);
+    assert_eq!(short.code, 0, "{}", short.err);
+    assert!(s
+        .home()
+        .join("tickets/_external/orders/API-100/API-1/API-1.xml")
+        .is_file());
+    assert!(
+        short.err.contains("Service orders is not ours and the Team of API-1 is '<absent>', not Mine, so it goes under _external/"),
+        "{}",
+        short.err
+    );
+    assert!(jira.writes().is_empty());
+}
+
+#[test]
+fn the_story_own_team_decides_and_the_epic_team_never_does() {
+    let (jira, s) = filing_world("Mine", "Other");
+    let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(s
+        .home()
+        .join("tickets/billing/API-100/API-1/API-1.xml")
+        .is_file());
+    assert!(s
+        .home()
+        .join("tickets/billing/API-100/API-100.xml")
+        .is_file());
+    assert!(!run.err.contains("_external"), "{}", run.err);
+    assert!(jira.writes().is_empty());
+    let (jira, s) = filing_world("Other", "Mine");
+    let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(s
+        .home()
+        .join("tickets/_external/billing/API-100/API-1/API-1.xml")
+        .is_file());
+    assert!(s
+        .home()
+        .join("tickets/_external/billing/API-100/API-100.xml")
+        .is_file());
+    assert!(
+        run.err.contains("the Team of API-1 is 'Other', not Mine"),
+        "{}",
+        run.err
+    );
+    assert!(jira.writes().is_empty());
+}
+
+#[test]
+fn a_story_folder_that_exists_is_written_into_whatever_service_is_named() {
+    let (jira, s) = filing_world("Other", "Other");
+    let there = s.home().join("tickets/acme-orders/API-100/API-1");
+    std::fs::create_dir_all(&there).unwrap();
+    let run = s.prw(&["jira", "sync", "API-1", "billing"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(there.join("API-1.xml").is_file());
+    assert!(there.parent().unwrap().join("API-100.xml").is_file());
+    assert!(!s.home().join("tickets/_external").exists());
+    assert!(!s.home().join("tickets/billing").exists());
+    assert!(!run.err.contains("_external"), "{}", run.err);
+    assert!(jira.writes().is_empty());
+}
+
+#[test]
+fn of_two_story_folders_the_one_with_work_md_wins_else_the_one_outside_external() {
+    let (jira, s) = filing_world("Other", "Other");
+    let outside = s.home().join("tickets/acme-orders/API-100/API-1");
+    let external = s.home().join("tickets/_external/billing/API-1");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::create_dir_all(&external).unwrap();
+    std::fs::write(outside.join("WORK.md"), "w").unwrap();
+    assert_eq!(s.prw(&["jira", "sync", "API-1", "x"]).code, 0);
+    assert!(outside.join("API-1.xml").is_file() && !external.join("API-1.xml").exists());
+    std::fs::remove_file(outside.join("WORK.md")).unwrap();
+    std::fs::remove_file(outside.join("API-1.xml")).unwrap();
+    assert_eq!(s.prw(&["jira", "sync", "API-1", "x"]).code, 0);
+    assert!(outside.join("API-1.xml").is_file() && !external.join("API-1.xml").exists());
+    std::fs::write(external.join("WORK.md"), "w").unwrap();
+    std::fs::remove_file(outside.join("API-1.xml")).unwrap();
+    let run = s.prw(&["jira", "sync", "API-1", "x"]);
+    assert!(external.join("API-1.xml").is_file() && !outside.join("API-1.xml").exists());
+    assert!(
+        run.err.contains("so it goes under _external/"),
+        "{}",
+        run.err
+    );
+    assert!(jira.writes().is_empty());
 }

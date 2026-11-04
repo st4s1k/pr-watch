@@ -8,7 +8,6 @@ use prw_pr::engine::Ctx;
 
 pub const PASS: &str = "pass";
 const SESSION: &str = "pass-session";
-const ENDED: &str = "pass-ended";
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
@@ -75,12 +74,12 @@ pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
 
 /// The pass ended on `head`: it does not start again by itself for that head.
 pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
-    keep::note_put(ctx.conn, ENDED, key, head)?;
+    keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
     keep::note_del(ctx.conn, RESUME, key)
 }
 
 pub fn ended_head(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
-    keep::note_get(ctx.conn, ENDED, key)
+    keep::note_get(ctx.conn, prw_pr::engine::PASS_ENDED, key)
 }
 
 /// A paused pass goes on first at the next free worker, once `after` (the PR that took its worker) has started; ""

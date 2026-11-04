@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a PR flipping between In review and Waits for GitHub
+
+- **Fixed** A PR of someone else whose review pass ended without posting now stays in Waits for GitHub. It no longer
+  flips to In review and back at every check.
+- **Changed** A head a pass already ended on counts as reviewed when the app picks the PR's state. A new head still
+  goes to In review.
+- **Changed** `move_stuck`, which ended the In review job of such a PR at every check, is removed.
+
 ### Fixed a plan usage read that waited and stopped the PR checks
 
 - **Fixed** PR checks no longer stop while your plan's usage cannot be read. The read has a limit of 10 s. Past it the

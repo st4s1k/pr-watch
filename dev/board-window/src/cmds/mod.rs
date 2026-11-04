@@ -13,12 +13,13 @@ pub mod restart;
 pub mod sessionwindow;
 pub mod setsetting;
 pub mod switches;
+pub mod usage;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 10] = [
+const HELP: [(&str, &str, &str); 11] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("session-window", "<pid> <label>", "a runner's Claude session followed in a Ghostty window of its own (the devboard's Watch and Session)."),
     ("follow", "<pid> [<label>]", "a runner's Claude session followed live in this terminal until its process is gone; Enter closes it (session-window opens it)."),
@@ -29,6 +30,7 @@ const HELP: [(&str, &str, &str); 10] = [
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and ends a refusal wait; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
+    ("usage", "--series", "the week every 15 minutes as JSON, for the devboard's chart; usage's other forms are run-queue.sh's."),
 ];
 
 /// Whether `name` is a moved command
@@ -50,6 +52,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
+        "usage" if rest.first().is_some_and(|a| a == "--series") => usage::run(tools),
         _ => return None,
     })
 }

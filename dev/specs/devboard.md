@@ -88,9 +88,9 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   (`tests/live.rs`). The files a running session writes at every step (`live.log`, `<answer>.live`, `suite-<sha7>.log`)
   wake no read: a build would keep the window reading all the while. A read that breaks
   (a panic is a failed read) keeps the last board; the header says "Read failed". Folds, sorts, the open row and the
-  picks stay across reads. `git fetch` (every 5 min), `run-queue.sh usage` (every minute, or when `gate.json` changes) and
-  `agy -p "/usage"` (every 5 min) run on threads of their own (`slow.rs`); the usage line and the week's series are kept
-  in `state/.progress-usage` and `.progress-series`, the read takes them, and each run asks for a read. A read never
+  picks stay across reads. `git fetch` (every 5 min), `run-queue.sh usage` (every minute, or when `gate.json` changes; the only node start left; its series is
+  `prw-dev run usage --series`) and `agy -p "/usage"` (every 5 min) run on threads of their own (`slow.rs`); the
+  usage line and the week's series are kept in `state/.progress-usage` and `.progress-series`, the read takes them, and each run asks for a read. A read never
   waits on them or on a button (`tests/slow.rs`: stand-ins that sleep 10 s). `/progress` runs its own fetch and usage
   call each time (`progress/mod.rs`), keeps the look in `state/.progress-seen` (`--peek` leaves it) and says a fetch that
   failed on stderr. Every clock, process-table, tmux and path read of the reader takes one `Moment` (`reader/moment.rs`),

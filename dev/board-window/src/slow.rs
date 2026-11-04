@@ -1,6 +1,6 @@
 // The three slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min), `run-queue.sh usage`
-// (every minute, or at once when state/gate.json changes) and `agy -p "/usage"`, Antigravity's quota (every 5 min). None
-// holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
+// (every minute, or at once when state/gate.json changes; its series is `prw-dev run usage --series`) and `agy -p "/usage"`,
+// Antigravity's quota (every 5 min). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
 // call's second line and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
 // answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
 // each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
@@ -41,10 +41,12 @@ pub struct Calls {
 }
 
 impl Calls {
-    /// The real ones: fetch in the clone beside the tools folder, `run-queue.sh usage` with and without its series
+    /// The real ones: fetch in the clone beside the tools folder, `run-queue.sh usage`, and its series by the built program
+    /// (`prw-dev run usage --series`: no bash, no node)
     pub fn of(tools: &Path) -> Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
         let run_queue = tools.join("run-queue.sh").display().to_string();
+        let prw_dev = tools.join("board-window/target/release/prw-dev").display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
         let own = home.join(".local/bin/agy");
@@ -52,7 +54,7 @@ impl Calls {
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
             usage: words(&["bash", &run_queue, "usage"]),
-            series: words(&["bash", &run_queue, "usage", "--series"]),
+            series: words(&[&prw_dev, "run", "usage", "--series"]),
             quota: words(&[&agy, "-p", "/usage"]),
             quota_dir: home,
             newer: restart::newer,

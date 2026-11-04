@@ -7,7 +7,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { gaveUp, hoursMinutes, shipStage, stuck, usually, usuals } from '../hooks/reader/hang.ts'
-import { lookOf, stuckIn } from '../hooks/reader/lanehang.ts'
+import { lifeOf, lookOf, stuckIn, type Look } from '../hooks/reader/lanehang.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
 import { LANES } from '../hooks/reader/watchlanes.ts'
 import { at, fakeIo } from './world.ts'
@@ -77,4 +77,19 @@ test('a second fix session, after the first ended with no result line, is a fix 
 test('"runs cargo" starts the Check, not a longer Push', () => {
   const lines = [at('04:14', '  216f2fa parses'), at('04:14', '  216f2fa runs cargo')]
   expect(shipStage(lines, new Date(2026, 9, 7, 4, 10), usuals(lines))).toMatchObject({ stage: 'Check' })
+})
+
+test("a ship's cargo run is timed by the last cargo runs; a new process in the lane's tree is life, none is stuck", () => {
+  const lines = [at('17:10', '  aaaaaaa runs cargo'), at('17:37', '  aaaaaaa passes cargo'), at('19:41', '  bbbbbbb runs cargo'),
+    at('19:44', "  waits for the tools runner's devboard window tests (since 19:39)")]
+  const u = usuals(lines)
+  expect(u.Cargo).toBe(27)
+  const r = shipStage(lines, new Date(2026, 9, 7, 19, 39), u)!
+  expect(r).toMatchObject({ stage: 'Check', usual: 27 })
+  const s = { stage: r.stage, since: r.since, usual: r.usual, sha: '', id: '1', step: null }
+  const look = (now: Date, born: Date | null) => ({ lines, now, born, asleep: [] }) as unknown as Look
+  const at1959 = look(new Date(2026, 9, 7, 19, 59), new Date(2026, 9, 7, 19, 58))
+  expect(stuck(at1959.now, s.since, lifeOf(s, at1959), s.usual)).toBe(false)
+  const late = look(new Date(2026, 9, 7, 21, 5), null)           // 3 x 27 min = 81 min since the last line (19:44)
+  expect(stuck(late.now, s.since, lifeOf(s, late), s.usual)).toBe(true)
 })

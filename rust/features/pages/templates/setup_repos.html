@@ -6,8 +6,7 @@
     <input type="hidden" name="host" value="{{ host }}">
     {% if presets %}
     <div class="teambox">
-      <b>Your team (optional)</b>
-      <span class="hint">Use it ticks the team's repos and fills in its hours and how often it checks.</span>
+      <b>Your team (optional){{ tip("Use it ticks the team's repos and fills in its hours and how often it checks.", docs, "install") }}</b>
       <div class="teampick"><label class="sr" for="team">Your team</label><select id="team" name="team">{% for name in presets %}<option value="{{ name }}"{% if name == preset %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
       <button type="button" hx-post="/setup/team?t={{ token }}" hx-include="#first-run" hx-target="#picks">Use it</button></div>
     </div>
@@ -23,7 +22,7 @@
     <div id="addresult" class="err"></div>
     <div class="opt{% if not claude %} dim{% endif %}">
       <label class="switch{% if not claude %} dim{% endif %}"><input type="checkbox" name="review"{% if review %} checked{% endif %}{% if not claude %} disabled{% endif %}><span class="track"></span><span class="sr">Automatic review</span></label>
-      <div class="text"><b>Automatic review<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">Claude reviews new PRs and pushes in these repos by itself, with your Claude plan. On teammates' PRs it comments in your name; it never approves.</span></span></b>
+      <div class="text"><b>Automatic review{{ tip("Claude reviews new PRs and pushes in these repos by itself, with your Claude plan. On teammates' PRs it comments in your name; it never approves.", docs, "install") }}</b>
         {% if not claude %}<span class="hint">Off until Claude Code is installed.</span>
         <button type="button" hx-post="/setup/fix?t={{ token }}" hx-vals='{"tool": "claude", "screen": "repos"}' hx-include="#first-run" hx-target="#screen">Install Claude Code</button>
         {% if problem %}<span class="err">{{ problem }}</span>{% endif %}{% endif %}

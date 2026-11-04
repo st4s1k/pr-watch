@@ -41,6 +41,7 @@ impl Templates {
         let reloader = AutoReloader::new(move |notifier| {
             let mut env = Environment::new();
             env.set_undefined_behavior(UndefinedBehavior::Strict);
+            env.add_function("tip", crate::tip::tip);
             match &source {
                 Source::Folder(folder) => {
                     env.set_loader(path_loader(folder));

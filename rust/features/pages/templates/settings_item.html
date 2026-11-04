@@ -5,7 +5,7 @@
 <div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}">
   <div class="top">
     <span class="name">{{ item.name }}</span>
-    {% if item.help %}<details class="why"><summary title="What this does">?</summary><p>{{ item.help }}</p></details>{% endif %}
+    {% if item.help %}{{ tip(item.help, docs, section.doc) }}{% endif %}
   </div>
   <div class="controls">
     {% for p in item.parts %}

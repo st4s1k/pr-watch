@@ -6,6 +6,26 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings and the first run: grey explaining lines behind a "?"
+
+- **Changed** Every grey explaining line of Settings and the first run now sits behind a "?" after its name. The words
+  are the same, and the tooltip stays open while the pointer is on it.
+- **Added** A More link ends each tooltip. It opens the section's docs page, and is left out when the copy's GitHub
+  place is not known.
+- **Changed** A tap opens the tooltip on the phone, and it stays inside the window near an edge. The setup's optional
+  rows no longer say their line twice.
+
+### Settings and the first run: grey explaining lines behind a "?"
+
+- **Changed** Every grey explaining line of Settings and the first run now sits behind a "?" after its name. The words
+  are the same, and the tooltip stays open while the pointer is on it.
+- **Added** A More link ends each tooltip. It opens the section's docs page, and is left out when the copy's GitHub
+  place is not known.
+- **Changed** A tap opens the tooltip on the phone, and it stays inside the window near an edge. The setup's optional
+  rows no longer say their line twice.
+
 ## v1.291.1 · 2026-11-05
 
 ### Fixed a fix session that could not write to its scratchpad

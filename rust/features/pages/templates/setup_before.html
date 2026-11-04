@@ -6,7 +6,7 @@
     <div class="crow" data-row="{{ row.key }}">
       <span class="icon{{ "" if row.optional else " red" }}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">{% if row.optional %}<circle cx="8" cy="8" r="3" fill="currentColor"/>{% else %}<path d="M4 4l8 8M12 4l-8 8"/>{% endif %}</svg></span>
       <div class="main">
-        <div class="t">{{ row.title }}{% if row.optional %}<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">{{ row.note }}</span></span>{% endif %}</div>
+        <div class="t">{{ row.title }}{% if row.optional %}{{ tip(row.note, docs, "install") }}{% endif %}</div>
         <div class="fix">
           {% if row.signin %}
             {% if not login or login.done %}<button class="primary" hx-post="/setup/login?t={{ token }}" hx-vals='{"host": "{{ before.host }}"}' hx-target="#screen">Sign in to GitHub</button>{% endif %}
@@ -15,7 +15,6 @@
           {% else %}
             <a class="button" href="{{ row.link }}" target="_blank" rel="noopener">{{ row.button }} ↗</a>
           {% endif %}
-          {% if row.note %}<span class="meta">{{ row.note }}</span>{% endif %}
         </div>
         {% if row.signin and login and not login.done %}
         <div class="logincode">

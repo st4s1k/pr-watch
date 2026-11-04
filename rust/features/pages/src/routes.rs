@@ -17,6 +17,8 @@ use crate::templates::Templates;
 /// The address the live reload's script listens on, outside the token rule while it exists.
 pub const LIVE_STREAM: &str = "/_tower-livereload/event-stream";
 const HTMX: &[u8] = include_bytes!("../static/htmx.min.js");
+/// Places a "?" tooltip and opens it on a tap (`tip.rs`).
+const TIP: &str = include_str!("../static/tip.js");
 
 /// The routes of the htmx pages, ready to merge into the listener's router.
 pub fn router<S: Clone + Send + Sync + 'static>(
@@ -36,6 +38,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
     };
     let router = Router::new()
         .route("/vendor/htmx.js", get(htmx))
+        .route("/tip.js", get(tip))
         .route("/look.css", get(look).with_state(pages.clone()))
         .merge(settings::routes().with_state(pages.clone()))
         .merge(setup::routes(pages, first_run));
@@ -55,6 +58,14 @@ async fn htmx() -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         HTMX,
+    )
+        .into_response()
+}
+
+async fn tip() -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+        TIP,
     )
         .into_response()
 }

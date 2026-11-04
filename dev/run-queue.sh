@@ -10,4 +10,17 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
 [ $# = 0 ] && { run_node help; exit 2; }   # no command is a wrong call: its help, exit 2
 case "$1" in start|boot) run_node queuedir ensure >/dev/null 2>&1 || true ;; esac   # the queue folder is there before the runners read it
+# The devboard's own commands run in Rust (board-window/src/cmds/) as `prw-dev run <command>`. An old window's press comes here
+# too, and an old program has no `run`: so the program is built first (a no-op when nothing changed). PRW_DEV_RUN set: the
+# Rust program handed the command back, so it is not sent again.
+case "$1" in gate-set|session-window|lane-mark|endsession|set-setting|api-credit|antigravity|prw-dev|board-window)
+  if [ -z "${PRW_DEV_RUN:-}" ]; then
+    mkdir -p "$T/state"
+    P="$T/board-window/target/release/prw-dev"
+    "$HOME/.cargo/bin/cargo" build -q --release --manifest-path "$T/board-window/Cargo.toml" >>"$T/state/prw-dev.log" 2>&1 ||
+      { echo "prw-dev did not build: see state/prw-dev.log" >&2; [ -x "$P" ] || exit 1; }   # the program there is still runs
+    PR_WATCH_TOOLS="$T" exec "$P" run "$@"
+  fi ;;
+esac
+unset PRW_DEV_RUN                   # it marks one hand-back only: nothing below this line inherits it
 run_node "$@"

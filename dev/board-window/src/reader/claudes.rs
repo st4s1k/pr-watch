@@ -2,7 +2,7 @@
 // <pid>.json), yours (in the clone or a work folder) and the others, each with its name, folder, state, pid, session id,
 // minutes and whether you named it by hand, and what Clean up ends. A record counts while a claude process runs by that
 // pid and started no later than the record plus a minute (a crashed session leaves its record, and its pid may go to
-// another program, a later claude too); runner/ts/endsession.ts holds to the same. Twin of the second half of
+// another program, a later claude too); cmds/endsession.rs holds to the same. Twin of the second half of
 // devboard/hooks/reader/sessions.ts, firstask.ts and hooks/cleanup.ts.
 use super::procs::Proc;
 use super::sessions::{Dirs, Own, Sessions};

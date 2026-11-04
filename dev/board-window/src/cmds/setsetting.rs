@@ -1,0 +1,149 @@
+// `set-setting`: one runner setting changed in state/sessions.json (the devboard's presses run it), under the lock
+// settingwrite.mjs takes. Three forms: `<runner> <part> [value]`; `keep-logs-days <N>`: the days the dev logs' archive
+// is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes. Twin of
+// runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
+// key stays as it is.
+use super::files::{object, pretty, put_beside, say, with_lock};
+use crate::reader::settings::{by_size, lane, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, LANES, SIZE_EFFORTS};
+use serde_json::{json, Map, Value};
+use std::path::Path;
+
+const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"]; // a runner's name here, its row in LANES by place
+const PARTS: [&str; 6] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source"];
+const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
+const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
+const KEEP_DAYS: i64 = 7;
+const MAX_DAYS: i64 = 365;
+pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|rust> \
+<plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | keep-logs-days <7 to 365> | \
+by-size <plan|build> <S|M|L|XL> <effort>";
+
+/// The text of a known value, or its default
+fn known(got: &Result<String, String>, default: &str) -> Value {
+    json!(got.as_deref().unwrap_or(default))
+}
+
+/// A lane as the file holds it whole: each part checked, a part that is not right its default
+fn lane_json(set: &LaneSet) -> Value {
+    let source = match set.source {
+        Ok(Source::Subscription) => "subscription",
+        Ok(Source::Antigravity) => "antigravity",
+        _ => "api",
+    };
+    json!({
+        "plan": {"model": known(&set.plan.model, "opus"), "effort": known(&set.plan.effort, "by-size")},
+        "build": {"model": known(&set.build.model, "sonnet"), "effort": known(&set.build.effort, "by-size")},
+        "workflows": set.workflows,
+        "source": source,
+    })
+}
+
+/// The lane `part` set to `value`, by the rules of changed() in devboard/hooks/settings.ts
+fn changed(lane: &mut Value, part: &str, value: Option<&str>) {
+    match part {
+        "workflows" => {
+            let now = value.map_or(lane["workflows"] != true, |v| v == "true");
+            lane["workflows"] = json!(now);
+        }
+        "source" => {
+            if let Some(v) = value.filter(|v| SOURCES.contains(v)) {
+                lane["source"] = json!(v);
+            }
+        }
+        _ => {
+            let (stage, key) = part.split_once('.').unwrap_or((part, ""));
+            if let Some(v) = value.filter(|v| !v.is_empty()) {
+                lane[stage][key] = json!(v);
+            }
+        }
+    }
+}
+
+/// A part as the words of queue.log have it: on or off for a switch, else the text
+fn shown(lane: &Value, part: &str) -> String {
+    let at = part.split('.').try_fold(lane, |o, k| o.get(k));
+    match at {
+        Some(Value::Bool(b)) => (if *b { "on" } else { "off" }).into(),
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+        None => "undefined".into(),
+    }
+}
+
+/// sessions.json changed by `change` (which gives the words for queue.log), under the lock, written whole
+fn edit(tools: &Path, change: impl FnOnce(&mut Map<String, Value>) -> Option<(String, String, String)>) -> Result<Option<(String, String, String)>, String> {
+    let file = tools.join("state/sessions.json");
+    let lock = tools.join("state/sessions.json.lock");
+    with_lock(&lock, || {
+        let mut all = object(&file);
+        let said = change(&mut all);
+        put_beside(&file, &(pretty(&Value::Object(all)) + "\n")).map(|_| said)
+    })?
+}
+
+/// queue.log: the setting's name, what it was and is, and who changed it
+fn tell(tools: &Path, board: bool, said: Option<(String, String, String)>) {
+    let Some((name, was, now)) = said.filter(|(_, was, now)| was != now) else { return };
+    let who = if board { "by you, on the board" } else { "by Claude, from the command line" };
+    say(tools, &format!("setting: {name}: {was} → {now}, {who}"));
+}
+
+fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)>, String> {
+    let days = text.parse::<i64>().ok().filter(|d| (KEEP_DAYS..=MAX_DAYS).contains(d)).ok_or(USAGE)?;
+    edit(tools, |all| {
+        let was = all.get("keepLogsDays").map_or(KEEP_DAYS.to_string(), |v| v.as_i64().map_or(v.to_string(), |n| n.to_string()));
+        all.insert("keepLogsDays".into(), json!(days));
+        Some(("days the logs are kept".into(), was, days.to_string()))
+    })
+}
+
+fn by_size_cell(tools: &Path, stage: &str, size: &str, effort: &str) -> Result<Option<(String, String, String)>, String> {
+    if !["plan", "build"].contains(&stage) || !SIZES.contains(&size) || !SIZE_EFFORTS.contains(&effort) {
+        return Err(USAGE.into());
+    }
+    edit(tools, |all| {
+        let rows = by_size(all);
+        let row = |r: &std::collections::BTreeMap<String, Result<String, String>>, defaults: &[(&str, &str)]| -> Map<String, Value> {
+            defaults.iter().map(|(s, d)| ((*s).to_string(), json!(r.get(*s).and_then(|e| e.as_deref().ok()).unwrap_or(d)))).collect()
+        };
+        let (mut plan, mut build) = (row(&rows.plan, &BY_SIZE_PLAN), row(&rows.build, &BY_SIZE_BUILD));
+        let mine = if stage == "plan" { &mut plan } else { &mut build };
+        let was = mine.insert(size.into(), json!(effort)).and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        all.insert("bySize".into(), json!({"plan": plan, "build": build}));
+        Some((format!("by size {stage} {size}"), was, effort.into()))
+    })
+}
+
+fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Result<Option<(String, String, String)>, String> {
+    let at = RUNNERS.iter().position(|r| *r == runner);
+    if at.is_none() || !PARTS.contains(&part) || (part != "workflows" && value.is_none_or(str::is_empty)) {
+        return Err(USAGE.into());
+    }
+    let (key, id) = LANES[at.unwrap_or_default()];
+    edit(tools, |all| {
+        let got = all.get(id).or_else(|| all.get(key)).and_then(Value::as_object).cloned().unwrap_or_default();
+        let mut now = Value::Object(got.clone()); // every key stays (rust.builders too); the checked parts go over it
+        for (part, value) in lane_json(&lane(&got, id)).as_object().into_iter().flatten() {
+            now[part] = value.clone();
+        }
+        let was = shown(&now, part);
+        changed(&mut now, part, value);
+        let after = shown(&now, part);
+        if !key.is_empty() && key != id {
+            all.remove(key);
+        }
+        all.insert(id.into(), now);
+        Some((format!("{runner} {part}"), was, after))
+    })
+}
+
+pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
+    let at = |i: usize| args.get(i).map(String::as_str);
+    let said = match at(0).unwrap_or("") {
+        "keep-logs-days" => keep_days(tools, at(1).unwrap_or(""))?,
+        "by-size" => by_size_cell(tools, at(1).unwrap_or(""), at(2).unwrap_or(""), at(3).unwrap_or(""))?,
+        runner => lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,
+    };
+    tell(tools, board, said);
+    Ok(String::new())
+}

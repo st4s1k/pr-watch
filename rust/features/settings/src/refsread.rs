@@ -1,14 +1,20 @@
 //! `prw read refs sync|status|ls|show|grep|diff|permalink`: what a pass reads of the reference repos, each at the commit
 //! the last sync recorded, never from the folder's own files. A read notes on stderr when the repo was never fetched
 //! here, its last sync failed, or is over an hour old.
+use std::collections::BTreeMap;
 use std::path::Path;
 
-use prw_core::clock;
 use prw_core::git::{said, Git};
+use prw_core::store::Connection;
+use prw_core::{clock, keep, paths, store};
 use serde_json::Value;
 
 use crate::refs::{commit_read, find, folders, line, status, sync};
 
+/// `{repo name: {path: the commit it was first read at}}` for one session.
+pub type Reads = BTreeMap<String, BTreeMap<String, String>>;
+
+const SESSION_READS: &str = "refs-session";
 const OLD: i64 = 3600;
 /// grep options whose value may be the next word (`-A 3`); `-e` takes the pattern the same way.
 const VALUED: [&str; 8] = [
@@ -100,8 +106,16 @@ pub fn run(state_dir: &Path, json: bool, rest: &[&str]) -> Said {
             if failed { Err((1, out.trim_end().to_string())) } else { Ok(out) }
         }
         ["show", key, target] => {
-            let (path, _, commit) = reading(state_dir, key)?;
-            read(&path, &["show", &format!("{commit}:{}", target.trim_matches('/'))], &[]).map(|(_, out)| out)
+            let (path, record, commit) = reading(state_dir, key)?;
+            let clean = target.trim_matches('/');
+            let (_, out) = read(&path, &["show", &format!("{commit}:{clean}")], &[])?;
+            noted(
+                state_dir,
+                record["name"].as_str().unwrap_or(""),
+                &commit,
+                &[clean.to_string()],
+            );
+            Ok(out)
         }
         ["ls", key] | ["ls", key, _] => {
             let folder = rest.get(2).map_or("", |f| f.trim_matches('/'));
@@ -188,15 +202,18 @@ fn grep(state_dir: &Path, args: &[&str]) -> Said {
         git.extend([commit.as_str(), "--"]);
         git.extend(paths.iter().copied());
         let (code, found) = read(&path, &git, &[1])?;
+        let who = record["name"].as_str().unwrap_or("");
         for row in found.lines() {
             match row.strip_prefix(&format!("{commit}:")) {
-                Some(rest) => out.push_str(&format!(
-                    "{}:{rest}\n",
-                    record["name"].as_str().unwrap_or("")
-                )),
+                Some(rest) => out.push_str(&format!("{who}:{rest}\n")),
                 None => out.push_str(&format!("{row}\n")),
             }
         }
+        let named: Vec<String> = grepped(&found, &commit, &options)
+            .into_iter()
+            .filter(|one| read(&path, &["cat-file", "-e", &format!("{commit}:{one}")], &[]).is_ok())
+            .collect();
+        noted(state_dir, who, &commit, &named);
         matched |= code == 0;
     }
     if matched {
@@ -204,6 +221,84 @@ fn grep(state_dir: &Path, args: &[&str]) -> Said {
     } else {
         Err((1, String::new()))
     }
+}
+
+/// The session's reads (`PR_WATCH_BACKGROUND`) kept with `paths` of `repo`, each at the commit it was first read at.
+pub fn noted(state_dir: &Path, repo: &str, commit: &str, paths: &[String]) {
+    let Ok(session) = std::env::var("PR_WATCH_BACKGROUND") else {
+        return;
+    };
+    if session.is_empty() || repo.is_empty() || paths.is_empty() {
+        return;
+    }
+    let Ok(mut conn) = store::open(&paths::db(state_dir)) else {
+        return;
+    };
+    let mut kept = reads_of(&conn, &session);
+    let mine = kept.entry(repo.to_string()).or_default();
+    for one in paths {
+        mine.entry(one.clone())
+            .or_insert_with(|| commit.to_string());
+    }
+    if let Ok(text) = serde_json::to_string(&kept) {
+        let _ = keep::note_put(&mut conn, SESSION_READS, &session, &text);
+    }
+}
+
+pub fn reads_of(conn: &Connection, session: &str) -> Reads {
+    keep::note_get(conn, SESSION_READS, session)
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+pub fn forget_reads(conn: &mut Connection, session: &str) {
+    let _ = keep::note_del(conn, SESSION_READS, session);
+}
+
+fn match_path(rest: &str) -> Option<&str> {
+    for (at, _) in rest.match_indices(':') {
+        if at == 0 {
+            continue;
+        }
+        if let Some((digits, _)) = rest[at + 1..].split_once(':') {
+            if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+                return Some(&rest[..at]);
+            }
+        }
+    }
+    None
+}
+
+fn grepped(found: &str, commit: &str, options: &[String]) -> Vec<String> {
+    let short = |flag: char| {
+        options
+            .iter()
+            .any(|o| o.starts_with('-') && !o.starts_with("--") && o[1..].contains(flag))
+    };
+    let names = options
+        .iter()
+        .any(|o| o == "--files-with-matches" || o == "--name-only")
+        || short('l');
+    let counts = options.iter().any(|o| o == "--count") || short('c');
+    let prefix = format!("{commit}:");
+    let mut list: Vec<String> = found
+        .lines()
+        .filter_map(|line| line.strip_prefix(&prefix))
+        .filter_map(|rest| {
+            if names {
+                Some(rest.to_string())
+            } else if counts {
+                rest.rsplit_once(':').map(|(file, _)| file.to_string())
+            } else {
+                match_path(rest).map(String::from)
+            }
+        })
+        .collect();
+    list.sort();
+    list.dedup();
+    list
 }
 
 /// https://<host>/<owner>/<repo> for a GitHub remote URL (https, ssh or user@host:owner/repo), else None.

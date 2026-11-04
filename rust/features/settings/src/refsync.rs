@@ -250,3 +250,31 @@ pub fn commit_read(state_dir: &Path, path: &str, name: &str) -> Result<(Value, S
     let sha = tip(path, &branch)?;
     Ok((record, sha))
 }
+
+/// Of `paths`, those the repo's commit read (the last sync's) changed since `since`. A `since` the folder does not
+/// have (a force-push on its main) counts every path as changed.
+pub fn changed(state_dir: &Path, name: &str, since: &str, paths: &[String]) -> Vec<String> {
+    let Ok((folder, _)) = crate::refs::find(state_dir, name) else {
+        return Vec::new();
+    };
+    let Some(commit) = saved(state_dir)
+        .get(&folder)
+        .and_then(|r| r["sha"].as_str())
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+    else {
+        return Vec::new();
+    };
+    if git(&folder, &["cat-file", "-e", &format!("{since}^{{commit}}")]).is_err() {
+        return paths.to_vec();
+    }
+    let Ok(out) = git(&folder, &["diff", "--name-only", "-z", since, &commit]) else {
+        return Vec::new();
+    };
+    let listed: Vec<&str> = out.split('\0').filter(|s| !s.is_empty()).collect();
+    paths
+        .iter()
+        .filter(|one| listed.contains(&one.as_str()))
+        .cloned()
+        .collect()
+}

@@ -10,8 +10,9 @@ pub const PR: &str = "pr";
 const ITEM: &str = "item";
 /// The note the passes' owner writes for a card (key: the PR).
 const REVIEW: &str = "reviewcard";
-/// What changed in the ticket since the private review read it (written by the passes' owner).
-const CHANGED: &str = "ticket-changed";
+/// What changed in the ticket or reference repos since the private review read them (written by the passes' owner).
+const TICKET_CHANGED: &str = "ticket-changed";
+const REFS_CHANGED: &str = "refs-changed";
 /// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
 const OFFERED: &str = "review-offered";
 /// The head a pass put its lock over your approval at (Approve again; reviews' claim.rs).
@@ -149,7 +150,12 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             review: keep::note_get(conn, REVIEW, &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
-            changed_since: keep::note_get(conn, CHANGED, &kept_key)?.unwrap_or_default(),
+            changed_since: [TICKET_CHANGED, REFS_CHANGED]
+                .into_iter()
+                .filter_map(|kind| keep::note_get(conn, kind, &kept_key).ok().flatten())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(", "),
             offered: keep::note_get(conn, OFFERED, &kept_key)?,
             dropped: keep::note_get(conn, DROPPED, &kept_key)?,
             pushed: keep::note_get(conn, "pushed", &kept_key)?

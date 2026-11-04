@@ -1,8 +1,10 @@
 //! Reviews in prw: the private review of your own PR goes out of date as before. `prw` runs as a program with real git
-//! on a temp bare remote, the fake gh, the fake claude and a fake Jira. One scenario: the review's session reads the
-//! ticket; a check that finds it unchanged marks nothing; once the ticket is edited in Jira the next check says
+//! on a temp bare remote, the fake gh, the fake claude and a fake Jira. Two scenarios: (1) the review's session reads
+//! the ticket; a check that finds it unchanged marks nothing; once the ticket is edited in Jira the next check says
 //! "ORD-5 edited" on the card and the head is not reviewed any more; the recheck is told what changed and, when it
-//! ends, the mark is gone.
+//! ends, the mark is gone; (2) the review's session reads a file in a reference repo; when that file changes on the
+//! reference repo, the next check says "architecture changed" on the card and un-reviews the head; the recheck is told
+//! the `prw read refs diff` command and, when it ends, the mark is gone.
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -173,5 +175,180 @@ fn a_private_review_goes_out_of_date_when_its_ticket_is_edited() {
         card(&w, T5)["changedSince"],
         Value::Null,
         "the new print matches Jira"
+    );
+}
+
+fn git_in(dir: &std::path::Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+fn reference_repo(w: &World) -> (std::path::PathBuf, std::path::PathBuf) {
+    let bare = w.s.home().join("architecture.git");
+    let writer = w.s.home().join("architecture-writer");
+    let clone = w.s.home().join("architecture");
+    git_in(
+        &w.s.home(),
+        &[
+            "init",
+            "--bare",
+            "--quiet",
+            "--initial-branch=main",
+            bare.to_str().unwrap(),
+        ],
+    );
+    git_in(
+        &w.s.home(),
+        &[
+            "clone",
+            "--quiet",
+            bare.to_str().unwrap(),
+            writer.to_str().unwrap(),
+        ],
+    );
+    git_in(&writer, &["config", "user.email", "arch@example.test"]);
+    git_in(&writer, &["config", "user.name", "Arch"]);
+    std::fs::create_dir_all(writer.join("docs")).unwrap();
+    std::fs::write(writer.join("docs/adr.md"), "Status: proposed\n").unwrap();
+    std::fs::write(writer.join("docs/other.md"), "Other\n").unwrap();
+    git_in(&writer, &["add", "."]);
+    git_in(&writer, &["commit", "--quiet", "-m", "initial"]);
+    git_in(&writer, &["push", "--quiet", "origin", "HEAD:main"]);
+    git_in(
+        &w.s.home(),
+        &[
+            "clone",
+            "--quiet",
+            bare.to_str().unwrap(),
+            clone.to_str().unwrap(),
+        ],
+    );
+    (writer, clone)
+}
+
+fn push_ref(writer: &std::path::Path, path: &str, text: &str) {
+    std::fs::write(writer.join(path), text).unwrap();
+    git_in(writer, &["add", path]);
+    git_in(writer, &["commit", "--quiet", "-m", path]);
+    git_in(writer, &["push", "--quiet", "origin", "HEAD:main"]);
+}
+
+#[test]
+fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
+    let w = World::new(&config("http://unused.test"));
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    let (writer, arch) = reference_repo(&w);
+    w.s.config(
+        &json!({"me": "me", "check_interval": 0,
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "reference_repos": [arch.to_string_lossy()],
+            "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}})
+        .to_string(),
+    );
+
+    // the review syncs and reads docs/adr.md, and leaves one finding
+    check(&w, T0);
+    let (args, log) = (w.log("ood-args"), w.log("ood"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+    let server = Server::start(&w.s, &env);
+    assert_eq!(
+        server
+            .api(
+                "POST",
+                "/api/action",
+                &json!({"action": "review-mine", "repo": "orders", "pr": 167}),
+            )
+            .json()["ok"],
+        true
+    );
+    server.stop();
+    let start = session(&w, &["review", "self-start", "orders", "167"]);
+    assert_eq!(start.code, 0, "{}", start.err);
+    assert_eq!(session(&w, &["read", "refs", "sync"]).code, 0);
+    assert_eq!(
+        session(&w, &["read", "refs", "show", "architecture", "docs/adr.md"]).out,
+        "Status: proposed\n"
+    );
+    let file = start
+        .out
+        .lines()
+        .find_map(|line| line.strip_prefix("findings file: "))
+        .unwrap()
+        .to_string();
+    std::fs::write(
+        &file,
+        json!({"head": remote.head, "summary": "Initial summary", "findings": []}).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        session(
+            &w,
+            &["review", "self-end", "orders", "167", "--file", &file]
+        )
+        .code,
+        0
+    );
+    w.s.prw(&["send", REVIEW, "quit"]);
+    assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
+
+    // an unchanged repo or a change to another file marks nothing
+    check(&w, T2);
+    assert_eq!(card(&w, T2)["changedSince"], Value::Null);
+    push_ref(&writer, "docs/other.md", "Other changed\n");
+    check(&w, T2);
+    assert_eq!(card(&w, T2)["changedSince"], Value::Null);
+    assert_eq!(card(&w, T2)["current"], true);
+    assert_eq!(state(&w), "waits_for_github");
+
+    // a change to docs/adr.md marks the review out of date
+    push_ref(&writer, "docs/adr.md", "Status: accepted\n");
+    check(&w, T3);
+    let card_now = card(&w, T3);
+    assert_eq!(
+        card_now["changedSince"], "architecture changed",
+        "{card_now}"
+    );
+    assert_eq!(card_now["current"], false);
+    check(&w, T4);
+    assert_eq!(state(&w), "in_review");
+    assert_eq!(
+        card(&w, T4)["changedSince"],
+        "architecture changed",
+        "one mark, kept until the short pass"
+    );
+
+    // the short pass checks only the changed file and drops the mark
+    let again = review(&w, &remote.head, T5);
+    assert!(
+        again.contains("pass: a short pass: only architecture changed since the last review"),
+        "{again}"
+    );
+    assert!(
+        again.contains("prw read refs diff architecture ") && again.contains("-- docs/adr.md"),
+        "{again}"
+    );
+    assert!(!again.contains("docs/other.md"), "{again}");
+    assert!(
+        again.contains("earlier findings: 0 stay as they are"),
+        "{again}"
+    );
+    let after = card(&w, T5);
+    assert_eq!(after["changedSince"], Value::Null);
+    assert_eq!(after["current"], true);
+    check(&w, T5);
+    assert_eq!(
+        card(&w, T5)["changedSince"],
+        Value::Null,
+        "the read file moved to the new commit"
     );
 }

@@ -15,7 +15,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::{closes, findings, runs, ticketprint};
+use crate::{closes, findings, refschange, runs, ticketprint};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -129,7 +129,18 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
     closes::pass_began(ctx, key)?;
     let picture = ctx.picture(key)?;
     let changed = ticketprint::marked(ctx.conn, key);
-    ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
+    let refs_due = refschange::begin(
+        ctx,
+        state_dir,
+        key,
+        session,
+        &picture.head,
+        changed.is_some(),
+    )?;
+    let short = refs_due.as_ref().is_some_and(|(only, _)| *only);
+    if !short {
+        ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
+    }
     let rows = items::list(ctx, key)?;
     let mut said = format!(
         "{key}: private review, nothing goes to GitHub\nhead: {}\nbase: {}\nticket: {}\nfindings file: {}\nyou answer to: {}\n",
@@ -142,14 +153,25 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
     if let Some(say) = changed {
         said.push_str(&format!("{CHANGED_LINE}\n").replace("{say}", &say));
     }
+    if let Some((true, ref line)) = refs_due {
+        said.push_str(&format!("{line}\n"));
+    }
     let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
-    if earlier.is_empty() {
+    if short {
+        said.push_str(&format!(
+            "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"\n",
+            earlier.len()
+        ));
+    } else if earlier.is_empty() {
         said.push_str("earlier findings: none\n");
     } else {
         said.push_str("earlier findings:\n");
         for row in earlier {
             said.push_str(&format!("{}\n", findings::line(ctx, key, row)?));
         }
+    }
+    if let Some((false, ref line)) = refs_due {
+        said.push_str(&format!("{line}\n"));
     }
     let places = places(ctx, key, &rows)?;
     if places.is_empty() {
@@ -190,10 +212,13 @@ pub fn end(
             written.head
         )));
     }
-    findings::keep_all(ctx, key, &job, &written.findings)?;
+    let refs_only = refschange::finish(ctx, key, session, &head)?;
+    findings::keep_all(ctx, key, &job, &written.findings, refs_only)?;
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
     closes::pass_ended(ctx, key)?;
-    keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
+    if !refs_only || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
+        keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
+    }
     let open = items::open_findings(ctx, key)?;
     let word = if open > 0 { "findings" } else { "nothing" };
     done::apply(ctx, key, word, &job)?;

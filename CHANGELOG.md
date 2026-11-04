@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Reviews in Rust go out of date as before, part 2: a reference file changed
+
+- **Fixed** A private review in `prw` now goes out of date when a file it read in a reference repo changes.
+  The card shows `<repo> changed`, queues a recheck, and tells the recheck the `prw read refs diff` command.
+
 ## v1.290.3 · 2026-11-04
 
 ### The Stages popup's PR picker works when a ticket has two or more PRs

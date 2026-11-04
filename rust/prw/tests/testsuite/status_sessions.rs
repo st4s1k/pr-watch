@@ -231,3 +231,130 @@ fn the_sessions_sheet_and_a_cards_session_lines_as_the_page_reads_them() {
     assert!(wait(|| row(&sheet(&server), "rogue1").is_none()), "ended");
     server.stop();
 }
+
+// ---- a conflict row names the session that solves it, and the base it conflicts with
+
+fn conflicting(w: &World, number: u32, branch: &str, base: &str, conflicts: bool) {
+    let one = json!({"key": format!("orders#{number}"), "mine": true, "head": "h1", "base": base, "branch": branch,
+        "title": "Fix the name", "author": "me", "conflicts": conflicts, "behind_main": !conflicts});
+    let run = w.run(
+        &[],
+        &json!({"pictures": [one]}).to_string(),
+        &["state", "pictures", "--json"],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+}
+
+fn session(w: &World, kind: &str, number: &str) -> String {
+    let folder = w.folder(kind);
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        number,
+        "--folder",
+        folder.to_str().unwrap(),
+        "--ticket",
+        "API-4791",
+    ];
+    w.start(kind, kind, &flags)["id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn conflict_row(card: &Value) -> Value {
+    card["ready"]["line"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["kind"] == "conflict")
+        .cloned()
+        .unwrap_or_else(|| panic!("no conflict row in {card}"))
+}
+
+#[test]
+fn a_conflict_row_names_its_live_session_and_the_base_it_conflicts_with() {
+    let w = World::new(CONFIG);
+    conflicting(&w, 172, "feature/API-4791", "main", true);
+    let id = session(&w, "conflict", "172");
+    assert_eq!(id, "conflict-API-4791-orders-172");
+    let tool =
+        json!({"tool_name": "Bash", "tool_input": {"description": "running tests"}}).to_string();
+    assert_eq!(w.event("conflict", &id, "tool", &tool).code, 0);
+    let server = Server::start(&w.s, &[]);
+
+    let card = pr(&get(&server, "/api/status"), "myPrs", 172);
+    assert_eq!(card["behindMain"]["branch"], "main", "{card}");
+    assert_eq!(card["solve"]["who"], id, "{card}");
+    assert!(card["solve"]["at"].is_string(), "{card}");
+    let line = &card["live"][0];
+    assert_eq!(
+        (
+            line["fix"].as_bool(),
+            line["who"].as_str(),
+            line["now"].as_str()
+        ),
+        (Some(true), Some(id.as_str()), Some("running tests")),
+        "{line}"
+    );
+    let row = conflict_row(&card);
+    assert_eq!(row["say"], format!("Conflicts with main · {id}"), "{row}");
+    assert_eq!(row["owner"], id);
+    assert_eq!(
+        card["ready"]["missing"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["kind"] == "conflict")
+            .map(|one| one["owner"].clone()),
+        Some(json!(id))
+    );
+
+    // the session is over: the row keeps its old words and Solve comes back
+    end(&w, &id);
+    let card = pr(&get(&server, "/api/status"), "myPrs", 172);
+    assert_eq!(card["solve"], Value::Null, "{card}");
+    let row = conflict_row(&card);
+    assert!(
+        row["say"].as_str().is_some_and(
+            |say| say.starts_with("Conflicts with main · ") && !say.contains("conflict-")
+        ),
+        "{row}"
+    );
+    assert_ne!(row["owner"], id);
+}
+
+#[test]
+fn a_fix_session_alone_does_not_solve_a_conflict() {
+    let w = World::new(CONFIG);
+    conflicting(&w, 173, "feature/API-4791", "main", true);
+    session(&w, "fix", "173");
+    let server = Server::start(&w.s, &[]);
+    let card = pr(&get(&server, "/api/status"), "myPrs", 173);
+    assert_eq!(card["solve"], Value::Null, "{card}");
+    assert_eq!(card["live"][0]["fix"], true);
+    assert!(!conflict_row(&card)["say"]
+        .as_str()
+        .unwrap()
+        .contains("fix-"));
+}
+
+#[test]
+fn a_conflict_says_the_base_it_is_built_on() {
+    let w = World::new(CONFIG);
+    conflicting(&w, 174, "feature/y", "feature/x", true);
+    let server = Server::start(&w.s, &[]);
+    let card = pr(&get(&server, "/api/status"), "myPrs", 174);
+    assert_eq!(card["behindMain"]["branch"], "feature/x", "{card}");
+    assert!(
+        conflict_row(&card)["say"]
+            .as_str()
+            .unwrap()
+            .starts_with("Conflicts with feature/x · "),
+        "{card}"
+    );
+    conflicting(&w, 175, "feature/y", "main", false);
+    let card = pr(&get(&server, "/api/status"), "myPrs", 175);
+    assert_eq!(card["behindMain"]["branch"], "main", "{card}");
+}

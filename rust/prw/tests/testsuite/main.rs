@@ -49,6 +49,7 @@ mod parity_reviews;
 mod parity_reviews_b;
 mod parity_reviews_c;
 mod parity_reviews_d;
+mod parity_spotcheck;
 mod parity_tickets;
 mod parity_tickets_b;
 mod parity_tickets_c;

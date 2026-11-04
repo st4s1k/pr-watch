@@ -27,7 +27,7 @@ rust-parity-rebase-tell, rust-parity-team-comments-2, rust-parity-waits, rust-pa
 rust-parity-settle-verdicts, rust-parity-private-review, rust-parity-session-words, rust-parity-plan-limit-pass,
 rust-parity-review-tools, rust-parity-page-fields, rust-parity-ticket-chat-borrow, rust-parity-question-copies,
 rust-parity-story-row, rust-parity-session-instructions, rust-parity-session-end, rust-parity-needed-told,
-rust-parity-subtask-order (the first check's rust-parity-push-notes, -short-passes and -tickets-start also have ignored tests).
+rust-parity-subtask-order; from part 3: rust-parity-card-recency (the first check's rust-parity-push-notes, -short-passes and -tickets-start also have ignored tests).
 An item that needs the maintainer's choice first says `Decision first` and parks with that question until it is answered.
 
 ## Part 2 of the check (2026-11-03): settled by running prw
@@ -36,8 +36,8 @@ Method: each line below was run as `prw` with the fake gh, the fake Jira and rea
 kit in `rust/testkit` and `rust/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
 an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts; part 2,
 the 111 other `unsure` lines of Part A to D (rows below, tests in `parity_loop*.rs`, `parity_reviews*.rs`,
-`parity_pushes*.rs`, `parity_tickets*.rs`). Left for part 3: the Python commits after 03cc96464, the live bugs since the
-switch, the spot-checks of the `in Rust` lines that name no test, and the questions as one quiz.
+`parity_pushes*.rs`, `parity_tickets*.rs`); part 3 (2026-11-04): the Python commits after 03cc96464, the live bugs since
+the switch, the spot-checks of the `in Rust` lines that named no test, and the questions as one quiz (below).
 
 Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `bin/rebase`, `bin/reviewask`):
 
@@ -214,6 +214,96 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 542 | tickets/ticketlabels,ticketroot | cannot run cheaply | Rust never reads a ticket folder's WORK.md title or the `<EPIC>/<ROOT>/<KEY>.xml` tree (only `jira/export.rs` checks that WORK.md exists). Its users in the old app are your own sessions found by story label (`ticketsession.py`, `devintro.py`, `ticketfacts.py`, `devsession/ticketnames.py`), which is gap rust-parity-your-sessions of group loop; a real item would test: a folder with `# API-7 — UPL-018: ...` labels story UPL-018, and a session named UPL-018 is the story's | rust-parity-your-sessions (loop group) |
 | 544 | ticketdraftctl | different | `a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_comment`: the session is told only "KEY was created for your ask <id>"; the old line also said it is a subtask of the story, assigned to you, and to put it under Waiting on in the status comment. Ask, open, draft, create: existing `newticket.rs` | rust-parity-needed-told |
 | 703 | page questions | different | existing `tickets_others.rs` lists the question on the tab (top-level `questions` is filled). `the_questions_list_gives_each_its_kind_title_and_who_decides`: the row has no `kind`, `title`, `role`, `at` (it has `for`, `asked`); `a_question_the_session_has_read_the_answer_of_leaves_the_list`: after `prw decided` it stays listed | rust-parity-question-copies |
+
+## Part 3 results (2026-11-04): the later Python, the live bugs, the spot-checks
+
+### Python commits after the first check (03cc96464)
+
+| Commit | What it changed | Rust | Test or item |
+|---|---|---|---|
+| 2cef4c46e | pr-implement asks every blocking question in one round, each with a recommended answer (`ticketctl`, `work.py`, skill) | in Rust | tickets_round.rs `a_round_shows_as_questions_and_goes_to_the_session_as_one_message` |
+| f8f979a54 | My tickets: Accept the recommended answer, one message for the round (`answerround.py`) | in Rust | tickets_round.rs `accept_all_keeps_a_written_answer_and_unask_clears_the_round`, `a_refused_send_keeps_the_last_answer_unkept_so_the_next_press_sends_again` |
+| "A PR has one row in Rust" (11-03) | A PR has one row: rows under a repo's old long name fold into the short-name row | Rust only (a Rust fix; the old app never had two rows) | reviews_one_row.rs |
+| b0349bf6e, bf1a84298, 86f8f2153, 03a1b7998 | Test-only fixes of Python tests | no line: nothing the app does changed | none |
+
+### Bugs found live since the switch (the app's Errors with source `report`, and the Rust items queued 2026-11-01 to 11-03 from live finds)
+
+Each is a thing Rust has and did wrong; the old app did it right (or the word did not exist in it). Reading cannot see these; the first
+check missed them. "Fixed" names the test that shows it now; "queued" names the item.
+
+| Bug | Found | State | Test or item |
+|---|---|---|---|
+| My tickets read no assignee: every ticket "Nobody", none yours | 11-02 | fixed | tickets_assignee.rs `the_search_asks_for_the_assignee_and_each_row_is_yours_theirs_or_nobodys` |
+| Review now refused on a Not reviewed PR; start-pass wanted `--full` | 11-02 | fixed | reviews_second_pass_words.rs `review_now_starts_a_new_session_with_the_whole_prompt_and_full` |
+| The guard refused the tickets folder to a review | 11-01 | fixed | guard.rs `a_review_may_write_in_the_tickets_folder_and_no_other_kind_may` |
+| The guard still refuses `grep`, `rg`, `find` of the tickets folder and `gh repo view` | 11-02 | queued | rust-review-searches-tickets |
+| An update never installed the skills new in its release | 11-03 | fixed | updates.rs `an_update_installs_the_skills_new_in_its_release_and_removes_the_retired` |
+| `prw` through its PATH link did not know it is the app (update check) | 11-01 | queued | rust-update-check-follows-the-link |
+| A fix session cannot write to its own scratchpad (error 3f7439063366) | 11-03 | queued | error-3f7439063366 (bugs lane) |
+| The pr-review skill tells the review a long dash that `prw writing check` refuses (1a05546deded) | 11-03 | queued | error-1a05546deded |
+| `prw review post` hides GitHub's reason on HTTP 422 (1dab50108c52) | 11-03 | queued | error-1dab50108c52 |
+| The guard allows `prw read pr-checks`, which does not exist; `prw read pr` is refused (17af541473b1) | 11-02 | queued | error-17af541473b1 |
+| start-pass refuses a Not reviewed PR PR Watch started a session for (acbad3fd2f8e) | 11-02 | fixed with the Review now line above | reviews_second_pass_words.rs |
+| A private review's self-end is refused after its PR moved to Fixing (f55eecc8146f) | 11-02 | queued | error-f55eecc8146f |
+| `prw review self-start` refuses the repo's full name (44b8740fe672) | 11-02 | queued | error-44b8740fe672 |
+| A new fix session gets comments the last one already fixed and answered, as new (3beb0bb57261) | 11-03 | queued | error-3beb0bb57261 |
+| A private review's folder is not a git repo (bb10a2e8d671) | 11-03 | queued | error-bb10a2e8d671 (lane rust) |
+| A session cannot drop a drafted reply to a teammate's comment (9857cd49bcd8) | 11-04 | queued | error-9857cd49bcd8 (lane rust) |
+| A review whose session went idle keeps its pass open | 11-03 | queued | rust-idle-review-ends-its-pass |
+| A pass ended early says "Reviewed" on GitHub; a head with an ended pass flips In review/Waits; a new pass leaves old locks | 11-02 to 11-03 | queued | rust-early-end-says-where-it-stopped, rust-ended-pass-head-counts-reviewed, rust-new-pass-hides-old-locks |
+| The usage read that waits stops the checks | 11-02 | queued | rust-plan-read-time-limit |
+| The Jira sync files a story under the wrong folder | 11-03 | queued | rust-jira-sync-files-by-the-story |
+| Cards say less than the old ones (ready line, live words, fix-session link, conflict row, the Stages maps) | 11-03 | queued | rust-card-says-what-old-app-said, rust-conflict-row-names-its-session, rust-maps-old-look |
+| Reviews wait for a worker in the old way | 11-03 | queued | rust-review-queue-places |
+| Sessions cannot run `gh api` reads, `prw read refs` paths | 11-03 | queued | rust-guard-gh-api-reads-and-refs-path |
+| The same Rust tests fail in other items' runs | 11-03 | queued | rust-red-tests-same-again |
+
+Every live bug has its line; none is missing from the queue.
+
+### Spot-checks of `in Rust` lines that named no test
+
+Each folder of `bin/` with an `in Rust` line gets one run: a test that runs `prw` as a program with the fake gh (the file or
+test below), run again on 2026-11-04. Three folders had no test and got one (`parity_spotcheck.rs`).
+
+| bin/ folder | The line run | Verdict | Test |
+|---|---|---|---|
+| mainred | A PR built on a red main gets no rerun and no check session; with a green main it gets the rerun | in Rust | parity_spotcheck.rs `a_red_main_blames_no_pr_a_green_main_has_the_red_check_run_again` |
+| prswitches | `switches <repo> <pr> [--json]` | in Rust | parity_spotcheck.rs `the_switches_of_a_pr_are_told_as_lines_and_as_json` |
+| cards | Cards sorted by last activity, newest first | different: Rust sorts by when the state last changed; no `updatedAt`, red-check time, change-request time or resolved thread is read | parity_spotcheck.rs (ignored), item rust-parity-card-recency |
+| activity | Activity sheet, Logs sheet | in Rust | errors_health.rs `activity_lists_the_pass_and_the_push`, `logs_open_and_the_bundle_holds_no_token` |
+| apppush, fixpush | Push with a lease on the head read, a teammate's push first refuses it | in Rust | act_push_lease.rs |
+| automerge | Merge with the head matched | in Rust | act_merge.rs `approved_and_green_is_merged_once_with_the_head_it_read` |
+| branchhold, statesctl | One owner per PR, the order of jobs | in Rust | pr_state.rs; unit test `the_priority_picks_the_highest` (pr/src/flow.rs) |
+| buildwait | `prw mac-waits` | in Rust | guard.rs `a_heavy_build_waits_while_the_computer_is_loaded` |
+| chat, ticketchat | A chat with a session of its own, ended after 30 idle minutes | in Rust | chats.rs `a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_thread_stays` |
+| chatreads | `read code`, `read board` | in Rust | chats.rs `the_read_list_answers_every_address_and_github_and_jira_with_secrets_cut` |
+| checkpass, checksession, failingchecks, shortpasses | A red check runs again once, then the check session | in Rust | pr_merge.rs `a_red_check_runs_again_once_and_then_the_check_session_starts` |
+| claims | `claim`, `unclaim` | in Rust | tickets_work.rs `a_claim_stops_the_ticket_and_its_session_is_refused_with_exit_3_until_you_let_go` |
+| conflictsession, rebase | A rebase and a solved conflict pushed with a lease | in Rust | act_rebase_lease.rs; pr_rebase.rs `a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase` |
+| devsession, handed, thread, settle | Fix session, `change-done`, `reply` | in Rust | pr_fix.rs `a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended`; act_post_reply.rs |
+| errors | Announced once, comes back | in Rust | errors_health.rs `errors_are_kept_announced_once_and_come_back` |
+| guard | Kinds keep inside their folders; refusals are quick | in Rust | guard.rs `the_guard_keeps_a_session_inside_its_kind` |
+| health, selfcheck | Green, or one line per problem | in Rust | errors_health.rs `health_is_green_and_names_what_fails` |
+| logs, statefolder | Rotation, the table of paths | in Rust | ground_and_door.rs `the_ground_and_the_door` |
+| merged | The × takes one off | in Rust | pr_merge.rs (`/api/merged/remove`) |
+| myprs | Review out of date when the ticket is edited | in Rust | reviews_out_of_date.rs `a_private_review_goes_out_of_date_when_its_ticket_is_edited` |
+| netpause, stuckwatch | A drop pauses, leaves no record, never counts as stuck | in Rust | parity_loop.rs `a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it` |
+| newticket, ticketdraftctl | The draft kept, Jira sees nothing until Create | in Rust | newticket.rs `the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_the_converted_body` |
+| phone | The phone may look, not change | in Rust | settings_claude.rs `the_phone_may_look_but_not_change` |
+| planusage | Usage numbers and chart | in Rust | usage.rs; settings_screens.rs `usage_shows_your_plans_numbers_and_what_pr_watch_used` |
+| refs | Reference repos with their fetch time | in Rust | settings_screens.rs `reference_repos_say_when_they_were_fetched_and_fetch_now_fetches_them` |
+| reviewask | Ask one reviewer once | in Rust | pr_merge.rs `a_new_pr_with_nobody_asked_asks_one_reviewer_once` |
+| reviews | Lock, steps | in Rust | status_reviews.rs, reviews_lock_note.rs |
+| sessions | A session runs in a host, opens in a terminal | in Rust | sessions.rs `a_session_runs_in_a_host_and_opens_in_a_terminal`; session_page.rs |
+| settings, setup | Settings read, checked, saved; the first run | in Rust | settings.rs `settings_are_read_checked_saved_undone_and_switched`; first_run.rs |
+| skills, updates | Update installs, merges, swaps | in Rust | updates.rs `an_update_is_found_held_checked_swapped_and_its_skills_merged` |
+| teamcomments | The conversation, a reply answers its comment | in Rust | teammates_comments.rs |
+| terminal | A terminal on a card | in Rust | session_page.rs `the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program` |
+| ticketcheckouts | A checkout goes once its PRs are closed and nothing is unsaved | in Rust | tickets_work.rs |
+| waitmark, waits | Wait marks | in Rust | controls_own.rs `wait_for_someone_holds_the_pr_and_says_who` |
+| extras, claudeupdate, clonetidy | Optional Extras | not run: tied to the questions below | none |
+
+Part 3 found no new question: the one gap (cards) has an old behaviour that is clear, so it is an item, not a question. One wrong line found: cards. The line "Cards sorted by last activity, newest first" was `in Rust`; it is `different`.
 
 ## Questions for the maintainer (not queued: possibly not needed)
 

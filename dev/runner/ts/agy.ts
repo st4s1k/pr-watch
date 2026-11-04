@@ -17,6 +17,8 @@ export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\
 export type Pool = 'claude' | 'gemini'
 export const poolsOf = (label: string): Pool[] => label === 'build' || label === 'fix' ? ['claude', 'gemini'] : ['claude']
 export const ARGON = 'gemini-4-argon'
+// What a pool is called in the log and in the message (2026-11-04: "Antigravity refused" did not say which pool)
+export const poolName = (pool: Pool) => pool === 'gemini' ? "Antigravity's Argon" : "Antigravity's Claude models"
 
 // agy's model: Argon for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
 // default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen

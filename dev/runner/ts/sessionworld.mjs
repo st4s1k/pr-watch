@@ -7,6 +7,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync }
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { backAt, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { poolName } from './agy.ts'
 import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
@@ -94,7 +95,7 @@ export function sessionWorld(given, dir, got) {
     agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
     agyRefused: (words, until, pool) => {           // its pool rests until then, every runner; said once, by the one that began it
       const first = rest(f.s, until, new Date(), pool)
-      const name = pool === 'gemini' ? 'Antigravity Gemini' : 'Antigravity'
+      const name = poolName(pool)
       sayer(f)(`  ${name} refused: ${words} \u00b7 back ${backAt(new Date(until * 1000))}`)
       if (first) tellSession('pr-watch-dev', `${name} refused: back to it ${backAt(new Date(until * 1000))}`, f.s)
     },

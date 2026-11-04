@@ -140,7 +140,7 @@ test('Antigravity refused (its real words): the same task goes on as Claude at o
   assert.ok(second.argv[1].includes('Do the task.') && !second.argv.includes('--resume'))
   const until = Number(read(h.state('antigravity-until')))
   assert.ok(until > Date.now() / 1000 + 2.5 * 3600 && until < Date.now() / 1000 + 3 * 3600, String(until))   // "Resets in 2h49m"
-  assert.match(h.log(), /  Antigravity refused: AGY_ERROR: .*Resets in 2h49m28s.* · back (at \d\d:\d\d|\w{3} \d{1,2} \w{3} \d\d:\d\d)\n/)
+  assert.match(h.log(), /  Antigravity's Claude models refused: AGY_ERROR: .*Resets in 2h49m28s.* · back (at \d\d:\d\d|\w{3} \d{1,2} \w{3} \d\d:\d\d)\n/)
   assert.ok(!h.log().includes('cut off'))
 })
 

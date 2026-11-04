@@ -16,3 +16,5 @@ window" or "the window".
 
 **How to apply:** in every reply and in briefs for agents that write item titles, DECISIONS or screen text. The crate
 and program are `prw-dev`, and the folder name `board-window` stays as a code path. See [[dev-board-instrument-look]].
+
+The program was renamed `prw-dev`, folded into devboard-install (the maintainer, 2026-11-04: "I don't like board window name", then "prw-dev, go ahead"). Name it `prw-dev` in new items; the window stays "the devboard".

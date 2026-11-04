@@ -3,6 +3,7 @@
 use prw_settings::defaults::empty;
 use serde_json::{json, Map, Value};
 
+use crate::repos;
 use crate::rules;
 use crate::rulesview;
 use crate::table::{self, Kind, Lines, Part, Setting};
@@ -107,6 +108,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Kind::Text => ("text", vec![]),
         Kind::Number => ("number", vec![]),
         Kind::Lines(_) => ("lines", vec![]),
+        Kind::Repos => ("repos", vec![]),
         Kind::Action(_) => ("action", vec![]),
         Kind::Rules => ("rules", vec![]),
         Kind::Tool(_) => ("tool", vec![]),
@@ -131,12 +133,17 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
-        "value": value, "on": on, "choices": choices, "error": if matches!(part.kind, Kind::Rules | Kind::Tool(_)) { "" } else { error_of(ask.errors, part.key).unwrap_or("") },
+        "value": value, "on": on, "choices": choices, "error": match part.kind {
+            Kind::Rules | Kind::Tool(_) => "",
+            Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
+            _ => error_of(ask.errors, part.key).unwrap_or(""),
+        },
         "placeholder": if matches!(part.kind, Kind::Text | Kind::Number) && !empty(default) { placeholder } else { String::new() },
-        "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Repos | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
+        "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
     });
     match (part.kind, seen) {
         (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),
+        (Kind::Repos, _) => shown_part["repos"] = repo_rows(ask, &value),
         (Kind::Tool(tool), seen) => {
             shown_part["tool"] = json!(tool);
             shown_part["template"] = json!(template(tool));
@@ -148,6 +155,34 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         _ => {}
     }
     (shown_part, changed)
+}
+
+/// The Repos rows as the template draws them: each with its error (what a refused save or the check said of it, under
+/// `repos.<n>`), its details open when that error is about one of them, and the host a blank one has.
+fn repo_rows(ask: &Ask, value: &str) -> Value {
+    let host = Some(ask.doc.get("github_host"))
+        .and_then(Value::as_str)
+        .filter(|host| !host.is_empty())
+        .unwrap_or("github.com")
+        .to_string();
+    let rows: Vec<Value> = repos::from_text(value)
+        .iter()
+        .enumerate()
+        .map(|(n, row)| {
+            let error = ask
+                .errors
+                .get(&format!("repos.{n}"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let details = ["short name", "host", "local folder"]
+                .iter()
+                .any(|word| error.starts_with(word));
+            json!({"n": n, "repo": row.repo, "on": row.review, "name": row.short(), "host": row.host,
+                "folder": row.folder, "rebase_check": row.rebase_check, "error": error, "open": details})
+        })
+        .collect();
+    let failed = rows.iter().any(|row| row["error"] != json!(""));
+    json!({"rows": rows, "host": host, "failed": failed})
 }
 
 fn item(
@@ -162,11 +197,13 @@ fn item(
         .map(|part| part_view(ask, part, seen))
         .collect();
     let changed = parts.iter().any(|(_, changed)| *changed);
-    let failed = parts.iter().any(|(view, _)| view["error"] != json!(""));
+    let failed = parts
+        .iter()
+        .any(|(view, _)| view["error"] != json!("") || view["repos"]["failed"] == json!(true));
     (
         json!({
             "line": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
-            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Tool(_))),
+            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Tool(_))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
         }),
         changed,

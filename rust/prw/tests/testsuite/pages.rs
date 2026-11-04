@@ -24,7 +24,7 @@ const SECTIONS: [(&str, usize, usize); 14] = [
     ("github", 3, 0),
     ("checking", 3, 2),
     ("automation", 7, 6),
-    ("reviews", 3, 9),
+    ("reviews", 3, 18),
     ("usage", 3, 1),
     ("mine", 1, 0),
     ("tickets", 0, 4),

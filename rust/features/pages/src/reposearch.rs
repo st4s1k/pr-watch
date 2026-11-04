@@ -1,0 +1,56 @@
+//! Settings' repo search: the repos you can see on your GitHub host that have the words in their name, each a button
+//! that adds a row to the Repos list. The list of repos is the first run's (`prw_firstrun::repos::seen_kept`).
+use std::collections::HashMap;
+
+use axum::extract::{Query, State};
+use axum::response::Response;
+use axum::routing::get;
+use axum::Router;
+use prw_firstrun::repos;
+use serde_json::{json, Value};
+
+use crate::look::Pages;
+use crate::settings::{blocking, read};
+
+const SHOWN: usize = 30;
+
+pub fn routes() -> Router<Pages> {
+    Router::new().route("/settings/repos/search", get(search))
+}
+
+/// The found repos `{repo, private}` with the words in their name, at most `SHOWN`; Err says why gh did not answer.
+async fn find(host: String, words: String) -> Result<(Vec<Value>, usize), String> {
+    let list = blocking(move || repos::seen_kept(&host))
+        .await
+        .unwrap_or_else(|| Err("gh stopped".into()))?;
+    let words = words.to_lowercase();
+    let all: Vec<&repos::Seen> = list
+        .iter()
+        .filter(|one| !words.is_empty() && one.repo.to_lowercase().contains(&words))
+        .collect();
+    let shown = all
+        .iter()
+        .take(SHOWN)
+        .map(|one| json!({"repo": one.repo, "private": one.private}))
+        .collect();
+    Ok((shown, all.len()))
+}
+
+async fn search(
+    State(pages): State<Pages>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let host = read(&pages)
+        .ok()
+        .and_then(|doc| doc.raw["github_host"].as_str().map(String::from))
+        .filter(|host| !host.is_empty())
+        .unwrap_or_else(|| "github.com".into());
+    let words = query.get("q").map_or("", |q| q.trim()).to_string();
+    let context = match find(host, words).await {
+        Ok((found, total)) => {
+            json!({"found": found, "more": total.saturating_sub(SHOWN), "error": ""})
+        }
+        Err(said) => json!({"found": [], "more": 0, "error": said}),
+    };
+    pages.html("settings_repo_found.html", context)
+}

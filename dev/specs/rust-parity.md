@@ -996,10 +996,12 @@ Uninstall.
 ### Reviews
 - in Rust: review_level, max_lines, max_per_day, quiet_minutes, max_wait, at_once.prs, at_once.mine, when_busy,
   background, session_minutes, stay_open_minutes.
-- missing: Model per review as the old page had it: one row per kind of session (full, recheck, mine_first,
-  mine_recheck, description, conflict, checks, answers, planning, building), each a model list and an effort list with
-  the /model names. Rust has one free-text Model and Effort pair (auto_review.model/effort); auto_review.models.<kind>.*
-  is checked on Save but has no field. (bin/reviews/models.py KINDS; table.rs "Model per review")
+- in Rust (Settings in Rust, part 2): Model per kind of session: one row for each of the 10 kinds (full, recheck,
+  mine_first, mine_recheck, description, conflict, checks, channel, planning, building) with a Model list and an Effort
+  list, saved under `auto_review.models.<kind>.model` and `.effort` (a row left at "default" is not written).
+  Claude Code's real default effort is not named in the list ("Default (Claude Code's)"). Left: Rust reads the rows
+  full, fix, conflict, checks, planning, building and chat (sessions/src/options.rs); recheck, mine_first,
+  mine_recheck, description and channel are saved but read by no session yet, and fix and chat have no row.
 
 ### Usage
 - in Rust: usage.read (+ numbers tool), usage.window, usage.week, usage.stop_window, usage.stop_week, usage.resume,
@@ -1015,10 +1017,10 @@ Uninstall.
   restore, preview), Rules (rows: repo, author or group, level, approval, conflicts, checks; drag/Alt+Up/Down; "found"
   notes; add, drop; check as you type via /api/rules/check), Effective settings grid, Groups (name: logins lines),
   Reference repos (lines + Fetch now + fetched-at state).
-- missing: per-repo row details: the Auto review switch per repo, Short name, Host, Local folder, Auto-rebase check
-  command. In Rust a repo is one owner/name line; a new repo gets no short name, host or folder from this page (the
-  preset editor does take name, host and off, one line each). (old repoLine(); bin/settings/rows.py repo_name/repo_host)
-- missing: "Add a repo: search yours" (the list of the user's GitHub repos with a search box). Rust has a plain textarea.
+- in Rust (Settings in Rust, part 2): a repo is a row: Auto review, Short name, Host, Local folder and the Auto-rebase
+  check, saved as the old Save wrote them (pages/src/repos.rs; test settings_rows). A row's error stands under it.
+- in Rust (part 2): "Add a repo: search yours, or type owner/name": the search lists your GitHub repos by name
+  (`/settings/repos/search`, the first run's list), a pick adds a row.
 - missing (part 2): the repo's built-in rule shown inside the Rules list (old rulebuiltin, rank 1 line per repo). The grid shows
   the result but I found no built-in row in settings_rules.html.
 
@@ -1026,7 +1028,10 @@ Uninstall.
 - in Rust: jira_site, jira_team, work email, API token, Test, tickets_dir; auto_update, update_beta,
   update_show_whats_new, update_check_interval; skills (review skills, waiting PRs hook = session_list,
   ticket-workflow, ticket board), Permission rules (Add them for me + copy); phone_access switch; update_branch.
-- missing: Phone state under the switch: the address, Copy button, QR code and the lines that say what blocks it
-  (GET /api/phone gives them; no Settings template draws them).
+- in Rust (Settings in Rust, part 2): Phone shows the address, Copy, the QR code and the lines that say what blocks it,
+  and the switch acts at once (pages/src/phone.rs); it keeps `phone_access` in config.json.
+- missing: the "typo in config.json, showing the last good settings" bar reads `state.configProblem`, which prw's state
+  does not carry; Settings shows its own bar for a config that does not read (the app falling back to the last good
+  config is rust-parity-small-state).
 - not a Rust thing (part 2): `label` (LaunchAgent name, old Advanced field) has no row; likely retired with the LaunchAgent, but it is still
   in defaults and checked on Save.

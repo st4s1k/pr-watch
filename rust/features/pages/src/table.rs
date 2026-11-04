@@ -13,8 +13,10 @@ pub enum Kind {
     Number,
     /// A list of values (numbers when they read as one); the first of its kind is what the key takes when left empty.
     Pick(Choices),
-    /// One entry per line: plain, the repos (`owner/name`, the rest of a repo's keys kept) or the groups (`name: logins`).
+    /// One entry per line: plain, or the groups (`name: logins`).
     Lines(Lines),
+    /// The watched repos, one row each (`repos.rs`).
+    Repos,
     /// A button that posts to this address and shows what it answers; it holds no value.
     Action(&'static str),
     /// The rules, one row each (`rules.rs`).
@@ -26,7 +28,6 @@ pub enum Kind {
 #[derive(Clone, Copy, PartialEq)]
 pub enum Lines {
     Plain,
-    Repos,
     Groups,
 }
 
@@ -151,7 +152,40 @@ const THEMES: Choices = &[
     ("cosmic", "Cosmic"),
     ("steampunk", "Steampunk"),
 ];
+const MODELS: Choices = &[
+    ("default", "Default (recommended)"),
+    ("opus", "Opus"),
+    ("fable", "Fable"),
+    ("sonnet", "Sonnet"),
+    ("haiku", "Haiku"),
+];
+const EFFORTS: Choices = &[
+    ("default", "Default (Claude Code's)"),
+    ("low", "Low"),
+    ("medium", "Medium"),
+    ("high", "High"),
+    ("xhigh", "Extra high"),
+    ("max", "Max"),
+];
 const HOW: Choices = &[("auto", "By itself"), ("ask", "Ask me")];
+
+/// A kind of session's model and effort, the keys `auto_review.models.<kind>.model` and `.effort` (Reviews, Advanced).
+macro_rules! model_row {
+    ($kind:literal, $name:literal) => {
+        Setting {
+            name: $name,
+            section: "reviews",
+            advanced: true,
+            group: "",
+            jira: false,
+            help: "The model and effort this kind of session starts with. Default: Claude Code's own.",
+            parts: &[
+                part("Model", concat!("auto_review.models.", $kind, ".model"), Kind::Pick(MODELS)),
+                part("Effort", concat!("auto_review.models.", $kind, ".effort"), Kind::Pick(EFFORTS)),
+            ],
+        }
+    };
+}
 
 macro_rules! jira_moves {
     ($($when:literal $label:literal),*; $extra:expr) => {
@@ -245,18 +279,16 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Review in the background", "reviews", true, "auto_review.background", "The watcher starts a Claude Code session for each PR to review, one per worker."),
     one!("Time limit per pass", "reviews", true, "auto_review.session_minutes", Kind::Number, "Minutes. A background review still running after this is stopped and its lock comes off."),
     one!("Open for questions", "reviews", true, "auto_review.stay_open_minutes", Kind::Number, "Minutes. After its pass a review session stays open this long for your questions. 0: it closes at once."),
-    Setting {
-        name: "Model per review",
-        section: "reviews",
-        advanced: true,
-        group: "",
-        jira: false,
-        help: "The model and effort a review session starts with. Empty: Claude Code's own.",
-        parts: &[
-            part("Model", "auto_review.model", Kind::Text),
-            part("Effort", "auto_review.effort", Kind::Text),
-        ],
-    },
+    grouped(model_row!("full", "Full review of others' PRs"), "Model per kind of session", false),
+    model_row!("recheck", "Recheck of others' PRs"),
+    model_row!("mine_first", "Your first private review"),
+    model_row!("mine_recheck", "Your private recheck"),
+    model_row!("description", "Description-only pass"),
+    model_row!("conflict", "Conflict pass"),
+    model_row!("checks", "Failing-check pass"),
+    model_row!("channel", "Answering your session"),
+    model_row!("planning", "Planning a ticket"),
+    model_row!("building", "Building a ticket"),
     // Usage
     Setting {
         name: "Read my plan's usage",
@@ -323,7 +355,7 @@ pub static SETTINGS: &[Setting] = &[
     one!("Remind after", "tickets", true, "tickets.remind_hours", Kind::Number, "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
     one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "The row's ⋯ menu on My tickets then opens your own session with this skill on that ticket; you drive it. It has your settings and permissions, in your folder of the repo. PR Watch keeps off the ticket."),
     // Repos & rules
-    one!("Repos", "repos", false, "repos", Kind::Lines(Lines::Repos), "The repos whose PRs you watch, as owner/name, one per line."),
+    one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
     one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, in one go. Using one adds its repos and sets their switches; it never removes a repo."),
     one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
     one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover a cell to see the rule that decided it."),
@@ -359,7 +391,7 @@ pub static SETTINGS: &[Setting] = &[
     one!("Your instructions", "claude", true, "tools.instructions", Kind::Tool("instructions"), "Your own files, skills and texts on top of PR Watch's own skill. The repo's win over every repo's."),
     one!("Permission rules", "claude", true, "tools.permission_rules", Kind::Tool("permission_rules"), "Lets a coding agent in auto mode change PR Watch's switches for you. Added to permissions.allow after a backup."),
     // Phone
-    switch!("Open on your phone", "phone", false, "phone_access", "See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet."),
+    one!("Open on your phone", "phone", false, "tools.phone", Kind::Tool("phone"), "See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet."),
     // Advanced
     one!("Update from branch", "advanced", false, "update_branch", Kind::Text, "Change it only to install releases from another branch, e.g. main or origin/main. Empty: the branch this copy tracks."),
 ];

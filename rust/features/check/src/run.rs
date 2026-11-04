@@ -1,8 +1,8 @@
 //! `prw check --once`: the repos of config.json, read in parallel, their pictures sent to `prw state pictures`'
 //! engine in one call, one summary line in actions.log.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use prw_core::gh::Gh;
 use prw_core::settings::{self, Repo};
@@ -15,7 +15,9 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures;
 use serde_json::{json, Value};
 
-use crate::{oldrows, repo, settled};
+use crate::progress::{Progress, RepoRead};
+use crate::repo::{self, Call};
+use crate::{acts, oldrows, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -25,15 +27,18 @@ pub struct Report {
     pub calls: usize,
     pub secs: f64,
     pub names: usize,
+    /// Each repo's read: its time and gh calls.
+    pub read: Vec<RepoRead>,
+    /// The PRs prw keeps of a repo that failed, with why: they were not read.
+    pub unread: Vec<(String, u64, String)>,
+    /// The repos prw had read before this check.
+    pub seen: HashSet<String>,
     pub failed: Vec<(String, String)>,
     /// Each PR read: its answer and its ticket.
     pub prs: Vec<(Answer, String)>,
     /// Every picture this check read, and the picture of each of those PRs kept before it.
     pub found: Vec<Picture>,
     pub before: HashMap<String, Picture>,
-    /// Wall seconds of reading GitHub, and of keeping the pictures and settling each PR.
-    pub read_secs: f64,
-    pub write_secs: f64,
     /// The check's last step: the Jira read and the Jira moves.
     pub jira: prw_tickets::Step,
 }
@@ -98,6 +103,7 @@ pub fn once(
     registry: &Registry,
     conn: &mut Connection,
     now: i64,
+    progress: &mut dyn FnMut(Progress),
 ) -> Result<Report, Failure> {
     let repos = settings::watched(state_dir);
     let mut ctx = Ctx {
@@ -118,8 +124,7 @@ pub fn once(
         .map(|repo| known(&ctx, repo))
         .collect::<Result<_, _>>()?;
     let limit = limit();
-    let read_began = Instant::now();
-    let reads: Vec<Result<repo::Read, String>> = thread::scope(|scope| {
+    let reads: Vec<(repo::Timed, Result<repo::Read, String>)> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
             .zip(&numbers)
@@ -132,27 +137,47 @@ pub fn once(
             .into_iter()
             .map(|task| {
                 task.join()
-                    .unwrap_or_else(|_| Err("a read panicked".into()))
+                    .unwrap_or_else(|_| (repo::Timed::default(), Err("a read panicked".into())))
             })
             .collect()
     });
-    let (mut found, mut names, mut calls, mut failed) =
-        (Vec::<Picture>::new(), Vec::new(), Vec::new(), Vec::new());
-    for (repo, read) in repos.iter().zip(reads) {
+    let (mut found, mut names, mut failed) = (Vec::<Picture>::new(), Vec::new(), Vec::new());
+    let (mut timed, mut unread) = (Vec::<RepoRead>::new(), Vec::new());
+    for ((repo, known), (took, read)) in repos.iter().zip(&numbers).zip(reads) {
+        let mut one = RepoRead {
+            name: repo.name.clone(),
+            start: took.start,
+            end: took.end,
+            error: None,
+            prs: 0,
+            calls: took.calls,
+        };
         match read {
             Ok(read) => {
+                one.prs = read.pictures.len();
                 found.extend(read.pictures);
                 names.extend(read.names);
-                calls.extend(read.calls);
             }
             Err(why) => {
                 log::action(&why);
+                unread.extend(
+                    known
+                        .iter()
+                        .map(|number| (repo.name.clone(), *number, why.clone())),
+                );
+                one.error = Some(why.clone());
                 failed.push((repo.name.clone(), why));
             }
         }
+        timed.push(one);
     }
-    let read_secs = read_began.elapsed().as_secs_f64();
-    let write_began = Instant::now();
+    let seen: HashSet<String> = repos
+        .iter()
+        .zip(&numbers)
+        .filter(|(_, known)| !known.is_empty())
+        .map(|(repo, _)| repo.name.clone())
+        .collect();
+    progress(Progress::Read { repos: &timed });
     let before = found
         .iter()
         .filter_map(|picture| {
@@ -165,23 +190,37 @@ pub fn once(
     prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
-    prw_push::act::run(&mut ctx, state_dir);
-    prw_rebase::act::run(&mut ctx, state_dir);
-    prw_fix::act::run(&mut ctx, state_dir);
-    prw_reviews::act::run(&mut ctx, state_dir);
-    prw_merge::act::run(&mut ctx, state_dir);
+    progress(Progress::Cards { cards: found.len() });
+    let mut lines = act(&mut ctx, state_dir);
+    lines.extend(
+        answers
+            .iter()
+            .filter(|answer| answer.moved || answer.parked || answer.start.is_some())
+            .map(|answer| {
+                (
+                    format!("{}: {}", answer.key.replacen('#', " #", 1), answer.state),
+                    answer.parked,
+                )
+            }),
+    );
+    progress(Progress::Act { lines });
     let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
     prw_chat::session::sweep(state_dir, ctx.conn, now);
     prw_errors::oldstate::look(state_dir, ctx.conn, now);
     prw_sessions::usage::keep_series(ctx.conn, state_dir, now);
+    let calls: Vec<&Call> = timed.iter().flat_map(|one| &one.calls).collect();
     let report = Report {
         repos: repos.len(),
         calls: calls.len(),
-        secs: calls.iter().map(Duration::as_secs_f64).sum(),
+        secs: calls
+            .iter()
+            .map(|call| (call.end - call.start) as f64 / 1000.0)
+            .sum(),
         names: kept_names,
+        read: timed,
+        unread,
+        seen,
         failed,
-        read_secs,
-        write_secs: write_began.elapsed().as_secs_f64(),
         prs: answers
             .into_iter()
             .map(|answer| {
@@ -199,4 +238,15 @@ pub fn once(
     };
     log::action(report.summary().trim_end());
     Ok(report)
+}
+
+/// The switches act, each on its own so its log is its own: (rebase, reviews, merge, push), and what they did as lines.
+fn act(ctx: &mut Ctx, state_dir: &std::path::Path) -> Vec<acts::Said> {
+    let (_, push) = log::captured(|| prw_push::act::run(ctx, state_dir));
+    let (_, rebase) = log::captured(|| prw_rebase::act::run(ctx, state_dir));
+    prw_fix::act::run(ctx, state_dir);
+    let (_, reviews) = log::captured(|| prw_reviews::act::run(ctx, state_dir));
+    let (_, merge) = log::captured(|| prw_merge::act::run(ctx, state_dir));
+    let queued = prw_reviews::act::queued(ctx);
+    acts::lines(&[rebase, reviews, merge, push], queued)
 }

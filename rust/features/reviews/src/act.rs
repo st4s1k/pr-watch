@@ -30,6 +30,11 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     }
 }
 
+/// How many passes wait in line to start.
+pub fn queued(ctx: &Ctx) -> usize {
+    pass::keys_in(ctx, "queued").map_or(0, |keys| keys.len())
+}
+
 /// A pass whose session ended is over; it does not start again by itself for that head.
 fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);

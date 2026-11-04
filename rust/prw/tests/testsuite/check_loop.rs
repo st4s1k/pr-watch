@@ -148,8 +148,9 @@ fn interval_events_steps_and_the_daily_step() {
         );
     }
     assert_eq!(steps["steps"][0]["state"], "done");
-    assert_eq!(steps["steps"][0]["summary"], "1 repos, 1 PRs");
+    assert_eq!(steps["steps"][0]["summary"], "1 repo, 1 PRs");
     assert_eq!(steps["steps"][3]["state"], "skipped");
+    whole_steps(&steps);
     assert!(steps["last"].is_object(), "the check before is kept");
 
     // A new comment: one line in events.log and one notification, and no more at the checks after.
@@ -166,6 +167,75 @@ fn interval_events_steps_and_the_daily_step() {
     assert_eq!(told[0]["message"], "orders #167: comment from dana");
     assert_eq!(told[0]["card"], "orders/167");
     server.stop();
+}
+
+/// Milliseconds into the day of a stamp `2026-11-02T10:00:00.123Z`.
+fn ms(stamp: &Value) -> i64 {
+    let at = stamp.as_str().unwrap();
+    let number = |from: usize, to: usize| at[from..to].parse::<i64>().unwrap();
+    ((number(11, 13) * 60 + number(14, 16)) * 60 + number(17, 19)) * 1000 + number(20, 23)
+}
+
+/// The steps come back whole: a time bar per repo with its calls, each step its own start and seconds (adding up to
+/// no more than the check took), a line for every switch, and a line for every PR.
+fn whole_steps(steps: &Value) {
+    let list = steps["steps"].as_array().unwrap();
+    let last = list.last().unwrap();
+    let took = ms(&last["startedAt"]) + (last["seconds"].as_f64().unwrap() * 1000.0) as i64
+        - ms(&list[0]["startedAt"]);
+    let sum: f64 = list
+        .iter()
+        .map(|step| step["seconds"].as_f64().unwrap())
+        .sum();
+    assert!(
+        sum * 1000.0 <= took as f64 + 1.0,
+        "{sum} s of steps in {took} ms"
+    );
+    for pair in list.windows(2) {
+        assert!(
+            ms(&pair[0]["startedAt"]) <= ms(&pair[1]["startedAt"]),
+            "{pair:?}"
+        );
+    }
+    let read = &list[0];
+    assert_eq!(read["atOnce"], 1);
+    let repo = &read["repos"][0];
+    assert_eq!(repo["name"], "orders");
+    assert!(repo["error"].is_null() && repo["slow"] == false, "{repo}");
+    let calls: Vec<&str> = repo["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|call| call["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(calls, ["open PRs", "PRs 1–1"]);
+    assert!(
+        ms(&repo["start"]) <= ms(&repo["calls"][0]["start"])
+            && ms(&repo["calls"][1]["end"]) <= ms(&repo["end"])
+    );
+    let acts: Vec<&str> = list[2]["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|line| line["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        acts,
+        [
+            "Auto-rebase: nothing to move",
+            "Reviews: nothing new",
+            "Auto-merge: nothing new",
+            "Auto-push: nothing new"
+        ]
+    );
+    assert_eq!(list[2]["summary"], "nothing to do");
+    let pr = &steps["prs"][0];
+    assert_eq!(
+        (pr["repo"].as_str(), pr["number"].as_u64()),
+        (Some("orders"), Some(167))
+    );
+    let said = pr["said"][0]["text"].as_str().unwrap();
+    assert!(["first look", "no change"].contains(&said), "{said}");
 }
 
 fn manual_and_check_now() {

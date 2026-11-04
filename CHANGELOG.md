@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The check's steps show their time bars, seconds and lines again
+
+- **Fixed** The "Last check" panel shows a time bar per repo again, each opening to its calls and PRs. Each step has its own
+  start and seconds to one decimal, and they add up to no more than the check took.
+- **Fixed** "Act on each PR" lists what each switch did (`Auto-rebase`, `Reviews`, `Auto-merge`, `Auto-push`) and says
+  "nothing new" when one did nothing.
+- **Fixed** Each PR's line says what moved. It names a push, a check passed or failed, an approval, changes requested,
+  a conflict, a PR opened, closed or merged, or "not read" with why. A new repo says "first look".
+- **Fixed** The steps now move while a check runs, so "step 2 of 4" advances.
+
 ## v1.290.14 · 2026-11-04
 
 ### A checkout with unsaved changes offers keep or throw away

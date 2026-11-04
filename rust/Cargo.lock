@@ -1952,6 +1952,7 @@ dependencies = [
  "prw-core",
  "prw-errors",
  "prw-pr",
+ "prw-tickets",
  "serde_json",
  "tokio",
 ]

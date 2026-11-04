@@ -1,9 +1,11 @@
 //! The check loop inside `prw serve`: one check at a time, when the interval, the hours and the power say; what each
 //! check changed (the events log and the notifications); the check's steps; the daily step. The check itself is
 //! prw-check's.
+mod changes;
 mod chip;
 mod events;
 mod net;
+mod reads;
 mod round;
 mod schedule;
 mod steps;

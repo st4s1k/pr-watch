@@ -10,7 +10,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args) -> Reply {
         return Err(usage("usage: prw check --once [--json]"));
     }
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
-    let report = prw_check::once(state_dir, registry, &mut conn, clock::now())?;
+    let report = prw_check::once(state_dir, registry, &mut conn, clock::now(), &mut |_| {})?;
     Ok(if args.json() {
         wire::json(report.json())
     } else {

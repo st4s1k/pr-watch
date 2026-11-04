@@ -49,8 +49,16 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
     let report = store::open(&paths::db(state_dir))
         .map_err(|why| why.to_string())
         .and_then(|mut conn| {
-            prw_check::once(state_dir, registry, &mut conn, clock::now())
-                .map_err(|failure| failure.line)
+            prw_check::once(
+                state_dir,
+                registry,
+                &mut conn,
+                clock::now(),
+                &mut |progress| {
+                    steps::progressed(state_dir, progress);
+                },
+            )
+            .map_err(|failure| failure.line)
         });
     match report {
         Err(why) => {

@@ -156,7 +156,8 @@ fn a_private_review_goes_out_of_date_when_its_ticket_is_edited() {
         "the head is not reviewed any more"
     );
     check(&w, T4);
-    assert_eq!(state(&w), "in_review");
+    // Private review is off: nothing starts by itself, the PR waits for Review now
+    assert_eq!(state(&w), "waits_for_github");
     assert_eq!(
         card(&w, T4)["changedSince"],
         "ORD-5 edited",
@@ -320,7 +321,8 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
     );
     assert_eq!(card_now["current"], false);
     check(&w, T4);
-    assert_eq!(state(&w), "in_review");
+    // Private review is off: nothing starts by itself, the PR waits for Review now
+    assert_eq!(state(&w), "waits_for_github");
     assert_eq!(
         card(&w, T4)["changedSince"],
         "architecture changed",

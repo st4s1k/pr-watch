@@ -5,7 +5,7 @@
 // mockups' Chrome profiles. Once a day, under one lock. Pure: logrotateworld.mjs touches the files; the health loop
 // (commands.mjs) calls it each pass.
 import { ymd } from '../../devboard/hooks/reader/clock.ts'
-import { archiveName, expired, tooOld } from '../../devboard/hooks/reader/logtable.ts'
+import { archiveName, expired, SID_DAYS, tooOld } from '../../devboard/hooks/reader/logtable.ts'
 
 export type World = {
   now(): Date
@@ -49,7 +49,7 @@ export function rotate(w: World): void {
     }
     clean(() => expired(w.archive(), today, w.keep()).map((f) => w.drop(f)).length)
     clean(() => {
-      const old = w.sessions().filter((s) => tooOld(ymd(new Date(s.mtimeMs)), today, w.keep()))
+      const old = w.sessions().filter((s) => tooOld(ymd(new Date(s.mtimeMs)), today, s.path.endsWith('.txt.sid') ? SID_DAYS : w.keep()))
       old.forEach((s) => w.dropSession(s.path))
       w.tidy()
       return old.length

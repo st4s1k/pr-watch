@@ -1,13 +1,13 @@
 // run-queue.sh health [--json]: "am I healthy?" for the dev side, answered from the facts and no AI (the maintainer,
 // 2026-10-28: "the dev board checks its own numbers"). Green, or one line per problem: what, since when, who must
-// answer. Five rules, each a function of the facts, like flow.ts. Pure, no $: healthworld.mjs reads the facts.
+// answer. Six rules, each a function of the facts, like flow.ts. Pure, no $: healthworld.mjs reads the facts.
 import type { BoardData } from '../../devboard/hooks/model.ts'
-import { hm, iso, plusMinutes, stamp } from '../../devboard/hooks/reader/clock.ts'
+import { hm, iso, plusMinutes, stamp, ymd } from '../../devboard/hooks/reader/clock.ts'
 import { MAINTAINERS, said, STOP } from '../../devboard/hooks/reader/lanehang.ts'
 import { ALL, held, OFF_WHY, WATCHDOG_KEY, type Holds } from '../../devboard/hooks/reader/holds.ts'
 import { idOf, RUNNERS as LANE_RUNNERS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES, laneLines, leftToYou } from '../../devboard/hooks/reader/watchlanes.ts'
-import { keyOf, WATCHDOG } from './control.ts'
+import { HEALTH, keyOf, WATCHDOG } from './control.ts'
 
 export type Facts = {
   now: Date
@@ -19,6 +19,7 @@ export type Facts = {
   lines: string[]                                   // queue.log
   lastLook: Date | null                             // state/.progress-seen: when the maintainer last saw the board
   health: Record<string, unknown>                   // state/health.json
+  logsDay: string                                   // state/.logs-day: the day of the last log cleanup, '' when none
   folders: Record<string, number>                   // the items waiting in dev/queue/<app|bugs|tests|tools>/
   board: BoardData | string                         // the board's read (progress --peek --json), or why it failed
 }
@@ -121,7 +122,15 @@ export function healthGreen(f: Facts): Problem[] {
   return [problem('health', `runners' health check red since ${hm(since)}: ${failing}`, 'maintainer')]
 }
 
-export const problems = (f: Facts): Problem[] => [watchdogLooks, lanesRun, leftForYou, boardAgrees, healthGreen].flatMap((rule) => rule(f))
+// 6. The log cleanup ran today or yesterday (while the health loop runs; it does the cleanup)
+export function logsClean(f: Facts): Problem[] {
+  if (f.stopped || !f.up.has(HEALTH)) return []
+  const day = new Date(f.now.getFullYear(), f.now.getMonth(), f.now.getDate() - 1)
+  if (f.logsDay >= ymd(day)) return []
+  return [problem('logs', f.logsDay ? `log cleanup stopped: last ran ${f.logsDay}` : 'log cleanup never ran: state/.logs-day is missing', 'tools')]
+}
+
+export const problems = (f: Facts): Problem[] => [watchdogLooks, lanesRun, leftForYou, boardAgrees, healthGreen, logsClean].flatMap((rule) => rule(f))
 
 // The answer: its text (or JSON) and exit status, 0 green, 1 not
 export function answer(f: Facts, json: boolean): { text: string; code: 0 | 1 } {

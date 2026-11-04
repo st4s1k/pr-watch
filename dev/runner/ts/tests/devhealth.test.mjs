@@ -11,9 +11,9 @@ import { gzipSync } from 'node:zlib'
 import { hm, isoSeconds, plusMinutes, ymd, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { holdsRead } from '../../../devboard/hooks/reader/holds.ts'
 import { LANES } from '../../../devboard/hooks/reader/watchlanes.ts'
-import { WATCHDOG } from '../control.ts'
+import { HEALTH, WATCHDOG } from '../control.ts'
 import { pastLines } from '../logrotateworld.mjs'
-import { answer, boardAgrees, healthGreen, lanesRun, leftForYou, problems, watchdogLooks } from '../devhealth.ts'
+import { answer, boardAgrees, healthGreen, lanesRun, leftForYou, logsClean, problems, watchdogLooks } from '../devhealth.ts'
 import { boardOf } from '../healthworld.mjs'
 import { caseWorld, program, withEnv } from './boardkit.mjs'
 
@@ -30,7 +30,7 @@ const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, 
   tools: { queue: { count: 0 }, runner: { running: true, item: '' } } }
 
 // A world where everything is fine; <over> changes some of it
-const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, ...LANES.map((l) => l.tmux)]),
+const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, HEALTH, ...LANES.map((l) => l.tmux)]), logsDay: ymd(NOW),
   ...switches(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
   folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
 const without = (f, ...names) => ({ ...f, up: new Set([...f.up].filter((n) => !names.includes(n))) })
@@ -39,6 +39,14 @@ const lines = (rule, f) => rule(f).map((p) => p.line)
 test('a fine world is green', () => {
   assert.deepEqual(answer(world(), false), { text: 'dev: green', code: 0 })
   assert.deepEqual(answer(world(), true), { text: '{"green":true,"problems":[]}', code: 0 })
+})
+
+test('the log cleanup: a day old is fine, older or missing is red while the health loop runs', () => {
+  assert.deepEqual(lines(logsClean, world({ logsDay: ymd(ago(24 * 60)) })), [])
+  assert.deepEqual(lines(logsClean, world({ logsDay: ymd(ago(48 * 60)) })), ['log cleanup stopped: last ran 2026-10-26 · tools'])
+  assert.deepEqual(lines(logsClean, world({ logsDay: '' })), ['log cleanup never ran: state/.logs-day is missing · tools'])
+  assert.deepEqual(lines(logsClean, without(world({ logsDay: '' }), HEALTH)), [])   // no loop, no cleanup to wait for
+  assert.deepEqual(lines(logsClean, world({ logsDay: '', ...switches('STOPPED') })), [])
 })
 
 test('the watchdog: its session gone, or no look in 10 min', () => {

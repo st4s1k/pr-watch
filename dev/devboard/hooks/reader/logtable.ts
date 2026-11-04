@@ -18,6 +18,7 @@ export const LOGS = [
 
 export const KEEP_DAYS = 7                           // the least, and the default
 export const MAX_DAYS = 365
+export const SID_DAYS = 28                           // the sessions' .txt.sid files: the work day reads back this far
 
 // The days the archive keeps: state/sessions.json's keepLogsDays when it is a whole number from 7 to 365, else 7
 export function keepDays(json: unknown): number {

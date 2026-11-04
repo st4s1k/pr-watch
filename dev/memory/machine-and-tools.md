@@ -1,6 +1,6 @@
 ---
 name: machine-and-tools
-description: "The maintainer's Mac and tools: terminals, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder"
+description: "The maintainer's Mac and tools: terminals, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder, zsh's path is PATH, unpark by hand"
 metadata:
   type: reference
 ---
@@ -107,3 +107,18 @@ or put the subfolder's cd in a subshell: `( cd dev/runner/ts && … )`. **Why:**
 stayed, and the next call's `git -C dev/queue …` found no such folder. Same root as "never cd into dev/queue and stay
 there".
 - Gotchas: items by hand in dev/queue/<lane>/<id>.json + items/<id>.md then `./dev/run-queue.sh queuedir sync`; `vip <lane> <id>`; never `pkill -f` a pattern that is also in your own command line; a `tail -F | grep -m1` trigger never ends (tail keeps the pipe).
+
+## The path variable in zsh
+
+The Bash tool runs zsh, where `path` is the array form of `PATH`. A loop variable named `path` replaces `PATH` inside
+the loop, so the shell finds no `cut` or `basename`. Name it `p` or `file`.
+**Why:** on 2026-11-05 a `while read born path` loop failed 3,665 times with "command not found: cut".
+**How to apply:** never name a shell variable `path`, `fpath`, `cdpath` or `manpath`.
+
+## Unpark by hand
+
+Run `./dev/run-queue.sh queuedir unpark <lane> <id>` to unpark an item by hand, as the devboard does. For every lane
+but tools, `run-queue.sh unpark <lane> <title>` refuses to run without the item's JSON path.
+**Why:** on 2026-11-05 at 00:38 I ran `run-queue.sh unpark` with the id and then with the title. All 8 calls failed
+with "no item file to read", and the overnight topic's own note had given that form.
+**How to apply:** take a queue command's form from the devboard's code (dev/board-window/src/lane.rs), not from a note.

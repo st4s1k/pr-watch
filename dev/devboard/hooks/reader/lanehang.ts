@@ -150,7 +150,7 @@ function running(lane: Lane, k: Look): Stuck[] {
 // Its newest sign of life: its lane's newest line, its session's newest step, or a suite's or a ship's tests' newest report line;
 // a Claude session's also the end of the last hold (the maintainer, 2026-10-28: a network pause is no run time)
 export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step, s.stage === 'suite' || s.stage === 'Tests' || s.stage === 'Push' ? k.report : null,
-  s.stage === 'Push' ? k.born : null,               // a new process in the lane's tree (a test program) is life too
+  s.stage === 'Push' || s.stage === 'Check' ? k.born : null,             // a new process in the lane's tree (a test program) is life too
   s.stage === 'triage' || s.stage === 'Build' ? k.heldAt : null)
 
 // The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only

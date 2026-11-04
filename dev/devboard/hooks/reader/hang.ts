@@ -119,12 +119,27 @@ function testsMinutes(lines: string[]) {
   return middle(took, 5)
 }
 
-export type Usual = { Build: number; Check: number; Tests: number; Fix: number; Push: number; Release: number }
+// The usual minutes of a ship's cargo tests: their "runs cargo" line to their "passes cargo" or "fails cargo" line
+// (25 min when none ran)
+function cargoMinutes(lines: string[]) {
+  const began = new Map<string, Date>()
+  const took: number[] = []
+  for (const l of lines) {
+    const at = stamp(l)
+    const m = /  (\w{7}) (runs|passes|fails) cargo/.exec(l)
+    if (!at || !m) continue
+    if (m[2] === 'runs') began.set(m[1]!, at)
+    else if (began.has(m[1]!)) took.push(secondsBetween(began.get(m[1]!)!, at) / 60)
+  }
+  return middle(took, 25)
+}
+
+export type Usual = { Build: number; Check: number; Cargo: number; Tests: number; Fix: number; Push: number; Release: number }
 
 // What each stage of a lane usually takes, in minutes
 export function usuals(lines: string[]): Usual {
   const { push, release } = medians(lines)
-  return { Build: buildMinutes(lines) || 30, Check: checkMinutes(lines), Tests: testsMinutes(lines), Fix: sessionMinutes(lines, 'fix', 20), Push: push,
+  return { Build: buildMinutes(lines) || 30, Check: checkMinutes(lines), Cargo: cargoMinutes(lines), Tests: testsMinutes(lines), Fix: sessionMinutes(lines, 'fix', 20), Push: push,
     Release: release }
 }
 
@@ -152,7 +167,7 @@ export function shipStage(lines: string[], start: Date, u: Usual): Running | nul
     else if (/  \w{7} clashes with main/.test(l)) r = { stage: 'Push', since: at, usual: u.Fix, session: 'rebase' }
     else if (/  \w{7} runs its changed files' tests/.test(l)) r = { stage: 'Tests', since: at, usual: u.Tests }
     else if (/  \w{7} runs on the three systems/.test(l)) r = { stage: 'Check', since: at, usual: SYSTEMS_MINUTES }
-    else if (/  \w{7} runs cargo/.test(l)) r = { stage: 'Check', since: at, usual: u.Check }
+    else if (/  \w{7} runs cargo/.test(l)) r = { stage: 'Check', since: at, usual: u.Cargo }
     else if (/  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} replayed over main/.test(l)) r = { stage: 'Push', since: at, usual: u.Push }
     else if (PUSHED.test(l)) r = { stage: 'Release', since: at, usual: u.Release }
     else if (/  push failed \(GitHub|the usage limit stopped the fix session/.test(l)) r = null

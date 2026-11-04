@@ -179,6 +179,25 @@ fn check_minutes(lines: &[String]) -> f64 {
     middle(&took, 1.0)
 }
 
+/// The usual minutes of a ship's cargo tests: their "runs cargo" line to their "passes cargo" or "fails cargo" line (25 min
+/// when none ran)
+fn cargo_minutes(lines: &[String]) -> f64 {
+    let (runs, ends) = (re(r"  (\w{7}) runs cargo"), re(r"  (\w{7}) (?:passes|fails) cargo"));
+    let mut began: Vec<(String, Timestamp)> = vec![];
+    let mut took = vec![];
+    for l in lines {
+        let Some(at) = stamp_at(l) else { continue };
+        if let Some(m) = runs.captures(l) {
+            began.push((m[1].to_string(), at));
+        } else if let Some(m) = ends.captures(l) {
+            if let Some((_, was)) = began.iter().rev().find(|(sha, _)| *sha == m[1]) {
+                took.push(seconds(*was, at) / 60.0);
+            }
+        }
+    }
+    middle(&took, 25.0)
+}
+
 /// The usual minutes of a ship's changed-file tests: their "runs" line to their "passes" or "fails" line (5 min when none ran)
 fn tests_minutes(lines: &[String]) -> f64 {
     let mut began: Vec<(String, Timestamp)> = vec![];
@@ -199,6 +218,7 @@ fn tests_minutes(lines: &[String]) -> f64 {
 pub struct Usual {
     pub build: f64,
     pub check: f64,
+    pub cargo: f64,
     pub tests: f64,
     pub fix: f64,
     pub push: f64,
@@ -210,6 +230,7 @@ pub fn usuals(lines: &[String]) -> Usual {
     Usual {
         build: build_minutes(lines).filter(|m| *m != 0.0).unwrap_or(30.0),
         check: check_minutes(lines),
+        cargo: cargo_minutes(lines),
         tests: tests_minutes(lines),
         fix: session_minutes(lines, "fix", 20.0),
         push,
@@ -260,7 +281,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
         } else if SYSTEMS.is_match(l) {
             r = now(Step::Check, SYSTEMS_MINUTES, None);
         } else if CARGO_RUN.is_match(l) {
-            r = now(Step::Check, u.check, None);
+            r = now(Step::Check, u.cargo, None);
         } else if CARGO_WAIT.is_match(l) {
             r = r.map(|x| Running { queued: true, ..x });
         } else if CHECKED_ON.is_match(l) {

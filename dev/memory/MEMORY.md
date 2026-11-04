@@ -2,7 +2,7 @@
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); stop a finished agent; sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs; decide what my findings settle, never ask what the maintainer must look into
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; a yes over DECISIONS.md's bar goes there the same day; keep going when told to do the queue
-- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call; never name a shell variable path; unpark by hand with queuedir unpark
+- [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call; never name a shell variable path; unpark by hand with queuedir unpark; a glob with no match stops a zsh command
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word; job repos need GH_HOST set to the job host (see the note)
 - [Usage](usage.md) — week only, in %; gate points read from dev/state/gate.json; short sessions; API credit runners until 2026-11-25
 - [Auto mode refusals](auto-mode-refusals.md) — Jira writes for sessions refused: give the maintainer the line; an agent's push to main may be refused; a ref delete on origin refused

@@ -1,6 +1,6 @@
 ---
 name: machine-and-tools
-description: "The maintainer's Mac and tools: terminals, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder, zsh's path is PATH, unpark by hand"
+description: "The maintainer's Mac and tools: terminals, sleep, machine load, dev board edits go live, create-mod check line, clear-session reminder, zsh's path is PATH, unpark by hand, a glob with no match stops zsh"
 metadata:
   type: reference
 ---
@@ -122,3 +122,11 @@ but tools, `run-queue.sh unpark <lane> <title>` refuses to run without the item'
 **Why:** on 2026-11-05 at 00:38 I ran `run-queue.sh unpark` with the id and then with the title. All 8 calls failed
 with "no item file to read", and the overnight topic's own note had given that form.
 **How to apply:** take a queue command's form from the devboard's code (dev/board-window/src/lane.rs), not from a note.
+
+## A glob that matches nothing stops a zsh command
+
+In zsh a glob that matches nothing stops the whole command with "no matches found", before any part of it runs.
+Search several folders with `grep -r --include` or `find`, not with a list of globs.
+**Why:** on 2026-11-05 a grep over `dev/queue/{tools,later,bugs,parked,rust,tests,app}/*.json` stopped at "no matches
+found: dev/queue/later/*.json" and searched nothing.
+**How to apply:** one `grep -r` over the parent folder, or `find`, for any search across folders that may be empty.

@@ -4989,6 +4989,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Was: In flight's Session and the Tools row stayed on through Check, Push, Merge and Release, and each press only
   added a red note. Why: on 2026-11-03 a press of Session during a Check gave only red notes; the maintainer's quiz
   took dev/mockups/board-window/session-greyed.png as drawn. Item: devboard-session-greyed.
+  Then (2026-11-04): the content is at most 1,100 pt wide, centered (was 1,400). Why: the maintainer, 2026-11-04
+  02:11, in full screen: "can the content be less wide in full screen?", then "ok" to 1,100 pt.
 
   A runner's state word on the Runners card puts a pause by you first: "Paused by you · 17:48", amber, even when the
   runner is also set to stop after its item (the Pause stops its session now). One colour per meaning: green is

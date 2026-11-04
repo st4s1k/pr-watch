@@ -62,7 +62,7 @@ def verdict(opened, full):
 
 # PR Watch's own posts in a PR's conversation, each by its exact format: a hidden marker ("<!-- pr-watch:…": the
 # failing checks' comment and section, the conflicts' comment, the old Stale-main note), the triage note's head
-# ("**Triage — head 1a2b3c4.**", bin/reviews/triagenote.py), and the comment a rebase posts (bin/rebase/words.py:
+# ("**Triage: head 1a2b3c4.**", bin/reviews/triagenote.py), and the comment a rebase posts (bin/rebase/words.py:
 # "Rebased on main 1a2b3c4: new head …", "#12 merged; rebased on main `1a2b3c4`.", "Rebased on #12 `1a2b3c4`, which
 # is now on …", "Rebased on #12's new head `1a2b3c4`.").
 MARKED = re.compile(r"<!-- pr-watch:")

@@ -411,7 +411,7 @@ maintainer, 2026-10-13: "since when it's so important that a PR has a descriptio
 
 **An ask on the title holds nothing.** It goes in the triage note only, in words (the text has no line for a
 thread), and in the record's Findings marked "(title)". When it is all that is open (no thread of yours open, no
-other ask in the note), the note's first line says so: `**Triage — head \`abc1234\`.** One ask on the title.`
+other ask in the note), the note's first line says so: `**Triage: head \`abc1234\`.** One ask on the title.`
 ("Two asks on the title."), the ask under it, and the pass ends as with nothing outstanding: `--verdict approve` where
 start-pass's `verdict:` line allows it, else `--verdict comment` ("ready for approval"). `end-pass` refuses
 `--verdict request` then (nothing done). A PR not into `main` keeps its change request: it is never
@@ -732,7 +732,7 @@ a line inside a hunk of that file at the current head. Read the hunk headers of 
 `@@ -132,18 +147,14 @@` → new lines 147..160 are commentable. A file not in the diff goes in the body.
 Re-compute anchors if the head moved since you read it.
 
-## 6. Triage — say what CI cannot
+## 6. Triage: say what CI cannot
 
 **Every pass ends with one triage note**, the last thing in the timeline: what is still open, or "Nothing
 outstanding" and why the PR is fine as it stands. Why: the maintainer: "there are no triage notes anymore, saying
@@ -765,7 +765,7 @@ triage notes". So:
   new review, a dismissal — means a fresh note and the old one deleted, so the
   latest note always sits at the end (`end-pass` does both). "Remove old triage, only one triage at the end, the latest triage."
 
-**When nothing is open** (the approval): `**Triage — head \`abc1234\`.** Nothing outstanding.` Then, one short line
+**When nothing is open** (the approval): `**Triage: head \`abc1234\`.** Nothing outstanding.` Then, one short line
 each, only what a reader could take for open: each earlier comment of ours and how it ended (fixed in \`def5678\`,
 resolved by the author, withdrawn), a red check and why it is not the PR's (a flake: the failing test and "re-run
 the job"), a released hold. Nothing else: no recap of what the PR does or what was checked.
@@ -786,14 +786,14 @@ duplicate line the build tool already warns about is a follow-up; a value added 
 does not contain is not.
 
 ```
-**Triage — one of these is wrong, the rest are cleanup.**
+**Triage: one of these is wrong, the rest are cleanup.**
 <what to change, then what goes wrong if it is not changed — one sentence>
 Follow-up, not worth a round trip: <the rest>
 ```
 
 If nothing is open, the note is the short "Nothing outstanding" form above. Then stop.
 
-Head the note with the commit it judges — `**Triage — head \`abc1234\`. …**` — so a reader can tell
+Head the note with the commit it judges — `**Triage: head \`abc1234\`. …**` — so a reader can tell
 which push it describes. On any later round, post a fresh note and delete the previous one rather
 than editing; §7 says why.
 

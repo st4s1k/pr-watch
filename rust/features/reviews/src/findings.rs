@@ -75,7 +75,8 @@ fn check(at: usize, one: &Found) -> Result<(), Failure> {
 
 /// Keep what a pass found: a new finding is an item, one that is still there stays (its note says it again), one
 /// settled by your mark is never raised again, and one the pass does not name again is fixed (unless `stays` is true,
-/// as on a short pass that did not read the code).
+/// as on a short pass that did not read the code). The review is private and its pass is the session's: the items
+/// are kept even when a check gave the PR to another job meanwhile.
 pub fn keep_all(
     ctx: &mut Ctx,
     key: &str,
@@ -87,6 +88,7 @@ pub fn keep_all(
         check(at, one)?;
     }
     let by = format!("session:{job}");
+    let owner = ctx.row(key)?.0.job;
     let rows: Vec<ItemRow> = items::list(ctx, key)?
         .into_iter()
         .filter(|row| row.kind == "finding")
@@ -103,7 +105,7 @@ pub fn keep_all(
             None => {
                 count += 1;
                 let id = format!("{}-f{count}", key.replace('#', "-"));
-                items::mov(ctx, key, &id, "found", &by, job, Some("finding"))?;
+                items::mov(ctx, key, &id, "found", &by, &owner, Some("finding"))?;
                 id
             }
         };
@@ -120,7 +122,7 @@ pub fn keep_all(
             "pushed" => "read",
             _ => continue,
         };
-        items::mov(ctx, key, &row.item, event, &by, job, None)?;
+        items::mov(ctx, key, &row.item, event, &by, &owner, None)?;
     }
     Ok(())
 }

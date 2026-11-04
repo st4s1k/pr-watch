@@ -48,8 +48,8 @@ pub fn take_for_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// The job the PR's In review runs, if the PR is yours and the review holds it.
-fn review_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+/// The job of the review you run: the PR's own while In review, else the session's (a check moved the PR on while it ran).
+fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
     let (kept, _) = ctx.row(key)?;
     if !ctx.picture(key)?.mine {
         return Err(refused(format!(
@@ -58,6 +58,8 @@ fn review_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     }
     if kept.job.starts_with("review-") {
         Ok(kept.job)
+    } else if session.starts_with("review-") {
+        Ok(session.to_string())
     } else {
         Err(refused(format!(
             "no review runs on {key}: it is {}",
@@ -124,7 +126,7 @@ fn file_of(state_dir: &Path, session: &str) -> PathBuf {
 
 /// `prw review self-start`: what the review needs, one fact a line, and the staged work it reads.
 pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<String, Failure> {
-    review_job(ctx, key)?;
+    review_job(ctx, key, session)?;
     runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
     closes::pass_began(ctx, key)?;
     let picture = ctx.picture(key)?;
@@ -199,7 +201,7 @@ pub fn end(
     key: &str,
     (session, file): (&str, Option<&str>),
 ) -> Result<String, Failure> {
-    let job = review_job(ctx, key)?;
+    let job = review_job(ctx, key, session)?;
     let file = file.map_or_else(|| file_of(state_dir, session), PathBuf::from);
     let text = std::fs::read_to_string(&file)
         .map_err(|why| refused(format!("{} cannot be read: {why}", file.display())))?;

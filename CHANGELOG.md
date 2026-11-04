@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a new fix session getting comments that were already answered
+
+- **Fixed** A new fix session no longer gets a comment thread whose last word is your reply. Before, it drafted the same replies again, and they waited for a push that never came.
+
 ## v1.290.8 · 2026-11-04
 
 ### Fixed GitHub's reason hidden when a review post gets HTTP 422

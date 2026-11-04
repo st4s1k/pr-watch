@@ -26,7 +26,7 @@ impl Open {
             .collect();
         Ok(Open {
             items,
-            threads: picture.threads.clone(),
+            threads: unanswered(&picture.threads),
         })
     }
 
@@ -48,6 +48,15 @@ impl Open {
         self.threads.retain(|thread| ids.contains(&thread.id));
         self
     }
+}
+
+/// The comments whose last word is not ours: one our own reply ends is not work for a session.
+fn unanswered(threads: &[Thread]) -> Vec<Thread> {
+    threads
+        .iter()
+        .filter(|thread| !thread.answered)
+        .cloned()
+        .collect()
 }
 
 fn comment(thread: &Thread) -> String {
@@ -110,4 +119,24 @@ pub fn merged(key: &str, picture: &Picture) -> String {
         picture.title,
         comments.join("; ")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thread(id: &str, answered: bool) -> Thread {
+        Thread {
+            id: id.into(),
+            answered,
+            ..Thread::default()
+        }
+    }
+
+    #[test]
+    fn a_thread_our_reply_ends_is_not_work_for_a_new_session() {
+        let threads = [thread("a", true), thread("b", false)];
+        let ids: Vec<String> = unanswered(&threads).into_iter().map(|t| t.id).collect();
+        assert_eq!(ids, ["b"]);
+    }
 }

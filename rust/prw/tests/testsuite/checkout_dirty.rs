@@ -4,7 +4,8 @@
 use crate::common;
 
 use common::gitworld::{git, picture, remote, send, Remote};
-use common::{World, CONFIG};
+use common::server::Server;
+use common::{wait, World, CONFIG};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -117,4 +118,72 @@ fn throw_away_leaves_a_clean_checkout_at_the_head() {
         std::fs::read_to_string(folder.join("b.txt")).unwrap(),
         "the thing\n"
     );
+}
+
+/// The card's button as the page sends it.
+fn press(server: &Server, what: &str) -> serde_json::Value {
+    let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});
+    server.api("POST", "/api/action", &body).json()
+}
+
+#[test]
+fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_there() {
+    let w = World::new(CONFIG);
+    let (_, folder, theirs) = behind_and_dirty(&w);
+    let server = Server::start(&w.s, &[]);
+    let said = press(&server, "keep");
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), theirs);
+    assert_eq!(
+        git(&w.s, &folder, &["diff", "--cached", "--name-only"]),
+        "b.txt"
+    );
+    let here = folder.to_string_lossy().into_owned();
+    assert!(
+        wait(|| w
+            .sessions()
+            .iter()
+            .any(|one| one["kind"] == "fix" && one["folder"] == here.as_str())),
+        "a fix session runs in the folder: {:?}",
+        w.sessions()
+    );
+}
+
+#[test]
+fn the_keep_button_that_clashes_says_so_and_starts_no_session() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    send(&w.s, vec![picture(&remote.head, json!({}))]);
+    let run = w.s.prw(&["checkout", "orders", "167"]);
+    let folder = PathBuf::from(run.out.trim());
+    std::fs::write(folder.join("mate.txt"), "mine\n").unwrap();
+    let theirs = remote.teammate_pushes(&w.s);
+    send(&w.s, vec![picture(&theirs, json!({}))]);
+    let server = Server::start(&w.s, &[]);
+    let said = press(&server, "keep");
+    server.stop();
+    assert_eq!(said["ok"], false, "{said}");
+    assert!(
+        said["message"].as_str().unwrap().contains("clash"),
+        "{said}"
+    );
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    assert_eq!(
+        std::fs::read_to_string(folder.join("mate.txt")).unwrap(),
+        "mine\n"
+    );
+}
+
+#[test]
+fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
+    let w = World::new(CONFIG);
+    let (_, folder, theirs) = behind_and_dirty(&w);
+    let server = Server::start(&w.s, &[]);
+    let said = press(&server, "throw");
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(git(&w.s, &folder, &["rev-parse", "HEAD"]), theirs);
+    assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
 }

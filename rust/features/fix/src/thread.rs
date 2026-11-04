@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::clock::stamp;
-use prw_core::keep;
+use prw_core::git::Git;
 use prw_core::store::Connection;
+use prw_core::{checkouts, keep};
 use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
@@ -135,6 +136,17 @@ fn menu(live: &[Record], repo: &str, told: Option<&Record>) -> Vec<Value> {
         .collect()
 }
 
+/// True when the card's checkout holds unsaved changes behind its head and no live session works in it.
+fn unsaved(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> bool {
+    let (Ok((repo, number)), Ok(git)) = (prw_push::split(key), Git::find()) else {
+        return false;
+    };
+    let place = checkouts::worktree(state_dir, repo, number);
+    let head = card["head"].as_str().unwrap_or_default();
+    !live.iter().any(|one| Path::new(&one.folder) == place)
+        && checkouts::unsaved(&git, state_dir, repo, number, head)
+}
+
 /// `thread` of one card of yours.
 fn thread(
     conn: &Connection,
@@ -157,6 +169,7 @@ fn thread(
         (Some(_), true) => "telling",
     };
     let work = open_work(card);
+    let dirty = unsaved(state_dir, live, &key, card);
     let mut owners: BTreeMap<String, Value> = work
         .iter()
         .map(|one| (one.id.clone(), owner(conn, &key, now, told.as_ref(), one)))
@@ -171,7 +184,7 @@ fn thread(
         "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
         "branch": card["branch"], "ids": told.as_ref().map(|told| &told.heard),
         "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
-        "menu": menu(live, repo, session.as_ref()),
+        "menu": menu(live, repo, session.as_ref()), "dirty": dirty,
     });
     Ok(json!({"owners": owners, "tell": tell}))
 }

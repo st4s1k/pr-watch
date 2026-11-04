@@ -41,14 +41,17 @@ const tellingUi = (() => {
   }
   function facts(t, view, timed) {                      // how it got the PR, when it was told (unless said), why it did not get it
     return [["telling", "not mine", "no messaging"].includes(t.state) && t.name && how(t, view.when),
+      t.dirty && "Unsaved changes left from an earlier session",
       !timed && t.told && !untold(t) && t.told.status !== "held" && `told ${view.when(t.told.at)}`, why(t)].filter(Boolean);
   }
 
   const MOVES = {                                       // the moves a name's menu or the card's ⋯ menu holds: its words and hover
     start: {label: "Start a new fix session", title: "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work"},
     stop: {label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"},
+    keep: {label: "Keep in a fix session", title: "Unsaved changes left from an earlier session move onto the PR's head, are staged, and a fix session starts there"},
+    throw: {label: "Throw away", title: "Unsaved changes left from an earlier session are dropped and the checkout moves to the PR's head"},
     again: {label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}};
-  const moves = t => [t.state === "ended" && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
+  const moves = t => [t.dirty && "keep", t.dirty && "throw", t.state === "ended" && !t.dirty && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
 
   // a name as its menu (title: its hover); the phone, and a name with nobody to switch to: the words alone
   function picker(t, local, onTell) {
@@ -58,7 +61,7 @@ const tellingUi = (() => {
       const picked = e => {
         const value = e.target.value;
         e.target.value = "";
-        if (/^do:(stop|again|start)$/.test(value)) onTell(value.slice(3), t);
+        if (/^do:(stop|again|start|keep|throw)$/.test(value)) onTell(value.slice(3), t);
         else if (value) onTell("switch", list.find(one => one.session === value));
       };
       const rows = [{value: "", label: "Switch to:", off: true},

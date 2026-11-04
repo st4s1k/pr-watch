@@ -1,4 +1,4 @@
-//! Your instructions: your own files, skills and texts on top of pr-implement, set in Settings › Tickets. Read in place
+//! Your instructions: your own files, skills and texts on top of pr-implement, set in Settings › Claude Code. Read in place
 //! where the old app keeps them: `<state folder>/instructions/list.json` ({"items": [{"id", "where", "kind", "value"}]})
 //! and a text's words beside it as `<name>.md`. A `where` of "" is every repo, else a watched repo's name.
 use std::path::{Path, PathBuf};

@@ -2,6 +2,10 @@
 {% block title %}{{ section.label }} · Settings · PR Watch{% endblock %}
 {% block head %}<style>{% include "settings.css" %}</style>{% endblock %}
 {% block body %}
+<header class="pagehead">
+  <a id="back-to-dashboard" href="/?t={{ token }}">‹ Dashboard</a>
+  <span class="meta">Settings</span>
+</header>
 <div class="frame">
   <aside>
     <form class="search" method="get" action="/settings/{{ section.key }}">

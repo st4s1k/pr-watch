@@ -6417,6 +6417,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   something blocks and keeps showing, with Continue on, once the last blocker is fixed. Start watching on a run again
   keeps every other key of config.json and only sets the host, the login, the ticked repos and Automatic review; a first
   run writes config.json.bak as a copy of the first version. Why: the item rust-install, part 3.
+- **Settings wears the dashboard's look from one link, and General shows the page's name first (2026-11-04).** Every htmx
+  page links `/look.css` (the dashboard's fonts, shared rules, buttons and fold caret, read from its own files): no
+  button or fold marker is the browser's, and the page has a header with `‹ Dashboard`. View › Dashboard ⌘1 loads the
+  dashboard when the window shows another page of the same server. General's Title is shown first, so 39 settings show
+  first, not 38. Why: the item "Settings in Rust" part 1 (the maintainer, 2026-10-31: "settings is not the same"; General
+  said "Your name on this page" and showed no field; 2026-11-03: the only way back was the menu bar app).
 - **The Sessions card's groups have air above them, and its fold looks like the devboard's other folds (2026-10-31).**
   Runners, Your pr-watch sessions and the fold of the other Claude sessions each have 6 px more above them (the sheet's
   other try, 10 px, was not chosen); a heading stays 3 px above its first row, and rows stay 22 px. The fold has the

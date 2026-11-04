@@ -390,3 +390,122 @@ fn check_github_access_names_what_gh_cannot_read() {
         .contains("GitHub access is fine"));
     server.stop();
 }
+
+/// Part 1 of "Settings in Rust": the page wears the dashboard's look and leads back to it.
+#[test]
+fn settings_wears_the_dashboards_look_and_leads_back_to_it() {
+    let (_s, server) = started();
+    let general = page(&server, "/settings/general");
+    // the dashboard's stylesheet, as a link
+    let link = format!(
+        r#"<link rel="stylesheet" href="/look.css?t={}">"#,
+        server.token
+    );
+    assert!(general.body.contains(&link), "{}", general.body);
+    let look = page(&server, "/look.css");
+    assert_eq!(look.code, 200, "{}", look.body);
+    assert!(
+        look.head.to_lowercase().contains("text/css"),
+        "{}",
+        look.head
+    );
+    for part in [
+        "button.primary {",
+        "button.linkbtn {",
+        "summary::-webkit-details-marker",
+        "header {",
+    ] {
+        assert!(look.body.contains(part), "the look has {part}");
+    }
+    assert!(
+        look.body.contains("--space-m:"),
+        "the look has the dashboard's tokens"
+    );
+    assert!(
+        !general.body.contains("--space-m:"),
+        "and the page does not copy them"
+    );
+    // the way back sits in the page's header
+    let back = format!(r#"<a id="back-to-dashboard" href="/?t={}">"#, server.token);
+    assert!(general.body.contains(&back), "{}", general.body);
+    assert!(general.body.contains("<header"), "{}", general.body);
+    // a plain button is the look's own (button.css styles `button` itself), and no page draws a marker of its own
+    assert!(
+        look.body.contains("button { font: inherit;"),
+        "the base button"
+    );
+    let sent = [("title", "Reviews of mine")];
+    let saved = post(&server, "/settings/general/save", &sent);
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    for html in [
+        &general.body,
+        &saved.body,
+        &page(&server, "/settings/claude").body,
+    ] {
+        assert!(
+            !html.contains('▸') && !html.contains('▶'),
+            "a marker of its own"
+        );
+        assert!(html.contains("<button"), "the page has buttons to style");
+    }
+    server.stop();
+}
+
+#[test]
+fn generals_name_field_is_shown_first_and_instructions_are_in_claude_code() {
+    let (s, server) = started();
+    let general = page(&server, "/settings/general");
+    let shown = general
+        .body
+        .split("<details class=\"advanced\"")
+        .next()
+        .unwrap();
+    assert!(
+        shown.contains("name=\"title\""),
+        "the name is not under Advanced: {shown}"
+    );
+    let sent = [("title", "Reviews of mine")];
+    assert_eq!(post(&server, "/settings/general/save", &sent).code, 200);
+    assert_eq!(config(&s)["title"], "Reviews of mine");
+
+    // Claude Code holds the instructions (its Advanced fold) and says so; Tickets does not
+    let claude = page(&server, "/settings/claude");
+    assert_eq!(
+        fields(&claude.body).len(),
+        fields(&claude.body)
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    );
+    assert!(fields(&claude.body).contains(&"Your instructions".to_string()));
+    assert!(claude.body.contains(r#"id="your-instructions""#));
+    assert!(claude.body.contains(
+        "How Claude works for you: your instructions, and what a session you open yourself gets"
+    ));
+    let tickets = page(&server, "/settings/tickets");
+    assert!(!fields(&tickets.body).contains(&"Your instructions".to_string()));
+    assert!(
+        !tickets.body.contains("Your instructions"),
+        "{}",
+        tickets.body
+    );
+    // the search lands in Claude Code with the row shown and its fold open
+    let found = page(&server, "/settings/claude?find=instructions");
+    assert_eq!(fields(&found.body), ["Your instructions"], "{}", found.body);
+    assert!(is_open(&found.body));
+    let elsewhere = page(&server, "/settings/tickets?find=instructions");
+    assert!(
+        elsewhere.body.contains("No setting here matches"),
+        "{}",
+        elsewhere.body
+    );
+    assert!(
+        elsewhere.body.contains(&format!(
+            r#"href="/settings/claude?t={}&amp;find=instructions""#,
+            server.token
+        )),
+        "Claude Code is in the list with a hit: {}",
+        elsewhere.body
+    );
+    server.stop();
+}

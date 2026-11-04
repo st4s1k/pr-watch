@@ -8,8 +8,9 @@ metadata:
   modified: 2026-10-29T22:31:49.538Z
 ---
 
-Since 2026-10-30, PR Watch's backend and its dev tools are Rust. JavaScript/TypeScript only for UI (the page; the
-44-line Claude Code plugin behind /devboard, since Claude Code loads only JS plugins). No Python after the switch. No
+Since 2026-10-30, PR Watch's backend and its dev tools are Rust. JavaScript/TypeScript only for UI (the page; since
+2026-11-05 the settle mod of about 20 lines, which runs /clear and "resume" in the dev chat, since Claude Code loads
+only JS mods; the /devboard plugin is gone). No Python after the switch. No
 shell scripts, since they don't run on Windows: each becomes a `prw` command or a dev tools command. Order: the app's
 Rust items first (they take the shipped shell scripts), the dev tools (runner, run-queue.sh, setup, git hooks) right
 after the switch; the board's reader goes to Rust now. DECISIONS "Rust for everything but UI".

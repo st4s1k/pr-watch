@@ -130,24 +130,25 @@ test('a session on Antigravity runs agy in the folder, its pid beside live, no i
   assert.match(h.log(), /  build session: READY - build · Antigravity \d+(\.\dk)? tokens · opus · max · workflows off\n/)
 })
 
-test('Antigravity refused (its real words): the same task goes on as Claude at once, the wait written, said once', async (it) => {
+test('Antigravity refused (its real words): the same task goes on Argon, then Claude, at once, the wait written, said once', async (it) => {
   const h = agyHome(it)
   const [, result] = await h.session('build', 'Do the task.', { AGY_MODE: 'refuse' })
   assert.equal(result, 'READY - build')                            // the fake claude answered
-  const [first, second] = h.calls()
-  assert.deepEqual([first.bin, second.bin], ['agy', undefined])
-  assert.ok(second.argv[1].startsWith("A first session stopped partway: look at the folder's state, then go on.\n\n"))
-  assert.ok(second.argv[1].includes('Do the task.') && !second.argv.includes('--resume'))
+  const [first, second, third] = h.calls()
+  assert.deepEqual([first.bin, second.bin, third.bin], ['agy', 'agy', undefined])   // Claude models, Argon, then Claude Code (e1a6c43aa)
+  assert.deepEqual(second.argv.slice(-2), ['--model', 'gemini-4-argon-high'])
+  assert.ok(third.argv[1].startsWith("A first session stopped partway: look at the folder's state, then go on.\n\n"))
+  assert.ok(third.argv[1].includes('Do the task.') && !third.argv.includes('--resume'))
   const until = Number(read(h.state('antigravity-until')))
   assert.ok(until > Date.now() / 1000 + 2.5 * 3600 && until < Date.now() / 1000 + 3 * 3600, String(until))   // "Resets in 2h49m"
   assert.match(h.log(), /  Antigravity's Claude models refused: AGY_ERROR: .*Resets in 2h49m28s.* · back (at \d\d:\d\d|\w{3} \d{1,2} \w{3} \d\d:\d\d)\n/)
   assert.ok(!h.log().includes('cut off'))
 })
 
-test('Antigravity ending with nothing at all: Claude takes the task at once, no wait written, a miss counted', async (it) => {
+test('Antigravity ending with nothing at all: Argon, then Claude, take the task at once, no wait written, a miss counted', async (it) => {
   const h = agyHome(it)
   const [, result] = await h.session('build', 'Do the task.', { AGY_MODE: 'silence' })
   assert.equal(result, 'READY - build')
-  assert.deepEqual(h.calls().map((c) => c.bin), ['agy', undefined])
+  assert.deepEqual(h.calls().map((c) => c.bin), ['agy', 'agy', undefined])
   assert.deepEqual([h.there('antigravity-until'), read(h.state('antigravity-misses')).trim()], [false, '1'])
 })

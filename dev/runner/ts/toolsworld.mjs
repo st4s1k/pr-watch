@@ -9,8 +9,10 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { takeCargoLock } from './cargoworld.mjs'
+import { runWithRerun } from './checkparts.mjs'
 import { clashWorld } from './clashworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
@@ -27,7 +29,7 @@ import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
 import { agyOnAt } from './tools/settings.mjs'
 import { passWorld, vipWorld } from './waitsworld.mjs'
-import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
+import { bugWorld, firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
   from './world.mjs'
 
 const MAIN = 'origin/main'                          // main as GitHub has it: the one place every Mac lands on
@@ -196,10 +198,17 @@ export function toolsWorld(f) {
     // the check in two runs, one log: all but the window; then the window's cargo tests, under the cargo lock
     check: (log) => {
       const how = { cwd: inTree(), env: ownEnv() }
-      const first = runInto(log, './devboard/check.sh', ['--no-update', 'tests', 'types', 'plugin', 'readers', 'runner', 'strings'], how)
+      const run = (parts, to, flag) => runInto(to, './devboard/check.sh', ['--no-update', ...parts], how, flag).status
+      const flaky = (parts) => {                    // a part that failed, then passed alone: one line each in flaky.log
+        const at = ymdhm(new Date())
+        const sha = gitOut(wt, 'rev-parse', '--short=7', 'HEAD')
+        for (const p of parts) bugWorld(f).flaky(`${at} ${sha} check-part:${p}\n`)
+        pass.say(`  check part(s) ${parts.join(' ')} failed, then passed alone: named in flaky.log`)
+      }
+      const first = runWithRerun(run, ['tests', 'types', 'plugin', 'readers', 'runner', 'strings'], log, 'w', flaky)
       const free = takeCargoLock(f, 'devboard window tests', log)
       try {
-        return runInto(log, './devboard/check.sh', ['--no-update', 'window'], how, 'a').status === 0 && first.status === 0
+        return runWithRerun(run, ['window'], log, 'a', flaky) && first
       } finally {
         free()
       }

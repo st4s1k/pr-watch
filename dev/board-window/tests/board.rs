@@ -321,6 +321,7 @@ fn a_queue_sorts_by_a_column() {
         .expect("a row the sort brings into view");
     let mut h = board(WIDE);
     assert!(h.query_by_label_contains(&start(comes_up)).is_none());
+    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     for _ in 0..2 {
         h.get_all_by_label("Size").next().unwrap().click(); // the first table's: Features' queue
         settle(&mut h);
@@ -341,6 +342,7 @@ fn a_queue_sorts_by_a_column() {
 #[test]
 fn a_queue_goes_back_to_queue_order() {
     let mut h = board(WIDE);
+    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     let click = |h: &mut _, label: &str| {
         let h: &mut egui_kittest::Harness<'_, Board> = h;
         h.get_all_by_label(label).next().unwrap().click();
@@ -378,6 +380,7 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
         egui::CursorIcon::Text,
         "the row's words take the pointer as text to select"
     );
+    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains(&title).click();
     settle(&mut h);
     assert!(
@@ -446,6 +449,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     let (windows0, title0, below0) = (windows(&h), at(&h, &long), at(&h, &below));
     assert_eq!(shown(&h), 0, "a row shows its details before it opens");
 
+    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains(&long).click();
     settle(&mut h);
     assert_eq!(windows(&h), windows0, "a window opened over the board");
@@ -758,6 +762,7 @@ fn an_open_rows_markdown_draws_formatted() {
         .collect();
     let rec = board_window::Recorder::new();
     let mut h = common::drawn_with_boxes(Board::running(read, std::sync::Arc::new(rec)), WIDE);
+    h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains(&title).click();
     settle(&mut h);
     let heading = h.get_by_label("Heading").rect();
@@ -836,6 +841,7 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     ]});
     let mut h = common::running(read, &board_window::Recorder::new(), WIDE);
     tall(&mut h);
+    h.state_mut().selected = Some("FEATURES DONE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains("Bump the zip crate").click();
     settle(&mut h);
     assert_eq!(h.query_all_by_label_contains("Why: the old zip is slow.").count(), 1);

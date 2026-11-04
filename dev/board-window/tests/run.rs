@@ -894,6 +894,10 @@ fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
 fn open_link(h: &mut common::H, row: &str, link: &str) {
     h.get_by_label_contains(row).click();
     settle(h);
+    if h.query_all(By::new().label(link).role(Role::Link)).next().is_none() {
+        h.get_by_label_contains(row).click(); // the first click only selected its table
+        settle(h);
+    }
     h.query_all(By::new().label(link).role(Role::Link)).next().unwrap_or_else(|| panic!("no {link} link")).click();
     h.step();
 }

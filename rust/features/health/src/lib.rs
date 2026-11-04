@@ -6,6 +6,7 @@ mod github;
 mod local;
 
 use std::path::Path;
+use std::sync::Mutex;
 
 use prw_core::clock;
 use prw_core::table::Registry;
@@ -107,12 +108,34 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
             at,
         };
     }
-    let mut problems = github::problems(state_dir);
-    problems.extend(local::folder(state_dir));
-    problems.extend(local::last_check(state_dir));
-    problems.extend(local::sessions(state_dir));
-    problems.extend(local::waits(state_dir));
-    problems.extend(local::errors(state_dir));
-    problems.extend(flow::late(state_dir, registry));
+    // gh is the slow probe: it runs beside the local ones, not before them.
+    let (mut problems, local) = std::thread::scope(|scope| {
+        let remote = scope.spawn(|| github::problems(state_dir));
+        let mut local: Vec<Problem> = local::folder(state_dir).into_iter().collect();
+        local.extend(local::last_check(state_dir));
+        local.extend(local::sessions(state_dir));
+        local.extend(local::waits(state_dir));
+        local.extend(local::errors(state_dir));
+        local.extend(flow::late(state_dir, registry));
+        (remote.join().unwrap_or_default(), local)
+    });
+    problems.extend(local);
     Health { problems, at }
+}
+
+static LAST: Mutex<Option<Value>> = Mutex::new(None);
+
+/// The page's answer: the last result at once (it carries its time in `at`); a new run only when `fresh` or when
+/// there is none yet.
+pub fn answer(state_dir: &Path, registry: &Registry, fresh: bool) -> Value {
+    if !fresh {
+        if let Some(last) = LAST.lock().ok().and_then(|last| last.clone()) {
+            return last;
+        }
+    }
+    let found = check(state_dir, registry).json();
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some(found.clone());
+    }
+    found
 }

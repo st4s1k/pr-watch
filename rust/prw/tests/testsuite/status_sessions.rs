@@ -8,8 +8,7 @@ use common::shape::reads;
 use common::{wait, World};
 use serde_json::{json, Value};
 
-const CONFIG: &str =
-    r#"{"repos": [{"repo": "acme/orders", "name": "orders"}], "me": "me", "session_list": true}"#;
+const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me", "session_list": true}"#;
 const FIX: &str = "fix-API-1-orders-121";
 const REVIEW: &str = "review-orders-122";
 

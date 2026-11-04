@@ -9,8 +9,14 @@ use std::time::{Duration, SystemTime};
 
 const STALE: Duration = Duration::from_secs(120); // a lock with no pid that no one let go of in 2 min: its maker died
 
+/// Claude Code's folder: CLAUDE_CONFIG_DIR, else ~/.claude
+pub fn claude_dir() -> PathBuf {
+    std::env::var_os("CLAUDE_CONFIG_DIR").filter(|v| !v.is_empty()).map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"))
+}
+
 /// Whether a process runs by this pid (one we may not signal still runs)
-fn alive(pid: i32) -> bool {
+pub fn alive(pid: i32) -> bool {
     // SAFETY: signal 0 only asks whether the process is there
     unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }

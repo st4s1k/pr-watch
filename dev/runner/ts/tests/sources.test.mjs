@@ -108,10 +108,9 @@ test('run-queue.sh source: "runner" is the feature runner\'s lane; a wrong word 
   await run('source', ['runner', 'api'])
   assert.equal(picks(t)[''].source, 'api')
   await run('source', ['tools', 'antigravity'])
-  await run('antigravity', ['on'])
+  setAntigravity(join(t, 'state'), true)                // the switch is the devboard's now (Rust: cmds/switches.rs)
   assert.ok(existsSync(join(t, 'state', 'antigravity.on')))
   assert.equal(picks(t).tools.source, 'antigravity')
-  await assert.rejects(() => run('antigravity', ['maybe']), /usage/)
   await run('source', ['tools', 'api'])
   for (const bad of [['x', 'api'], ['bugs', 'x'], ['bugs'], []]) await assert.rejects(() => run('source', bad), /usage/)
   await assert.rejects(() => run('source', ['runner', 'cloud']), /usage/)       // the cloud left the sources

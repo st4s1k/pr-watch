@@ -95,7 +95,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 
 Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
 loop moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
-`run-queue.sh set-setting keep-logs-days`). The table of every log is `devboard/hooks/reader/logtable.ts`.
+`run-queue.sh set-setting keep-logs-days`, which runs in Rust as `prw-dev run set-setting`). The table of every log is `devboard/hooks/reader/logtable.ts`.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
@@ -213,7 +213,7 @@ It changes nothing itself: each drift becomes one docs item. Only four dev pages
 Each runner picks its source (the maintainer, 2026-10-25: "global and granular control over usage sources", "make sure
 it works like a radio button"): subscription, API credit or Antigravity, exactly one, on the board's SETTINGS card
 (`run-queue.sh source`). Two master switches gate the sources for every runner (the maintainer: "Global is a master
-gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh antigravity` (below). A switch off means no runner uses that
+gate", "Separate switches"): `run-queue.sh api-credit` and `run-queue.sh antigravity` (below; both run in Rust as `prw-dev run <command>`, which `run-queue.sh` forwards to). A switch off means no runner uses that
 source; each keeps its pick and runs on the subscription meanwhile.
 
 When the credit runs out (the maintainer, 2026-10-22: "yes, queue the fallback"), the first refused session takes the
@@ -230,7 +230,7 @@ antigravity usage doesn't block work, if exhausted, switch"): its sessions start
 approvals and no input, on the Google AI Pro plan's Claude Sonnet 5.5 or Opus 5.5. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
-- Two master switches: `run-queue.sh api-credit` and `antigravity on|off` (state/antigravity.on). On also
+- Two master switches (Rust, `prw-dev run <command>`): `run-queue.sh api-credit` and `antigravity on|off` (state/antigravity.on). On also
   takes state/antigravity-until away: pressing it means try now. `run-queue.sh source <runner> antigravity` picks it.
 - A refusal (an `AGY_ERROR:` line in stderr, or a sign-in line) rests Antigravity for every runner until the time it
   names ("Resets in 2h49m28s", "in 2h 30m", "after 3h58m", a clock time), else 5 hours; queue.log says "Antigravity
@@ -329,7 +329,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eight of its own commands (`gate-set`, `session-window`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

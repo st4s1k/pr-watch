@@ -3,7 +3,7 @@
 // expected.ts, which the runner's gate and /progress still use until parts 14 and 15. The builds are the answers in
 // sessions/ named <time>-build.txt: one is read once, when its result says READY (its log and its agents', its plan and failed
 // sessions' too), and kept in state/.board-build-costs.json with the newest 60; a few new ones are read in a pass. A file
-// of its own, so node's state/.build-costs.json has one writer: a missing one starts from node's.
+// of its own, apart from node's state/.build-costs.json.
 use super::items::{self, same_title, Kind, Size};
 use super::queue::QueueRow;
 use super::sessions::Cost;
@@ -188,11 +188,9 @@ fn fill(kept: &mut Kept, answer: &Path, entry: &mut Entry) -> bool {
     true
 }
 
-/// The kept builds: ours, else node's file, else none
+/// The kept builds, from our own file; none when it is not there
 fn stored(kept: &mut Kept, state: &Path) -> BTreeMap<String, Entry> {
-    [".board-build-costs.json", ".build-costs.json"]
-        .iter()
-        .find_map(|name| kept.json(&state.join(name)))
+    kept.json(&state.join(".board-build-costs.json"))
         .and_then(|j| serde_json::from_value(j).ok())
         .unwrap_or_default()
 }

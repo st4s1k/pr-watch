@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The runners' keys in the settings and the id each goes by in sessions.json
-const LANES: [(&str, &str); 5] = [
+pub(crate) const LANES: [(&str, &str); 5] = [
     ("", "app"),
     ("bugs", "bugs"),
     ("testfix", "tests"),
@@ -162,7 +162,7 @@ fn source(got: &Map<String, Value>, id: &str) -> Result<Source, String> {
     }
 }
 
-fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
+pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
     let workflows = field(got, "workflows") == Some(&Value::Bool(true));
     let (plan, build) = if !got.contains_key("plan") && !got.contains_key("build") && (got.contains_key("model") || got.contains_key("effort")) {
         // from before the split: a plan on Opus and a build on its model ("default" is Sonnet), both by size
@@ -189,7 +189,7 @@ fn row(got: &Map<String, Value>, stage: &str, defaults: &[(&str, &str)]) -> BTre
 
 /// What each item size takes, By size: sessions.json's top-level bySize, each cell checked. A bySize from before the
 /// rows (sizes only) is the Plan row; the Build row then has its defaults
-fn by_size(all: &Map<String, Value>) -> BySize {
+pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     let got = record(all.get("bySize"));
     if !got.contains_key("plan") && !got.contains_key("build") {
         return BySize { plan: row(&got, "plan", &BY_SIZE_PLAN), build: row(&Map::new(), "build", &BY_SIZE_BUILD) };

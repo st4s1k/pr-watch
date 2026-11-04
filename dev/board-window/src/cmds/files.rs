@@ -1,0 +1,102 @@
+// What the commands share for the files they write (twins of runner/ts/records.mjs): a lock folder that holds its
+// maker's pid, a JSON file put in place whole (a temp file, then a rename), and a line in state/queue.log.
+use serde::Serialize;
+use serde_json::{ser::PrettyFormatter, Map, Serializer, Value};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+const STALE: Duration = Duration::from_secs(120); // a lock with no pid that no one let go of in 2 min: its maker died
+
+/// Whether a process runs by this pid (one we may not signal still runs)
+fn alive(pid: i32) -> bool {
+    // SAFETY: signal 0 only asks whether the process is there
+    unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
+}
+
+/// The lock's maker has gone: its pid no longer runs, or with no pid written the folder is older than 2 min
+fn dead(lock: &Path) -> bool {
+    let pid = fs::read_to_string(lock.join("pid")).ok().and_then(|t| t.trim().parse::<i32>().ok());
+    match pid {
+        Some(pid) if pid > 0 => !alive(pid),
+        _ => fs::metadata(lock)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| SystemTime::now().duration_since(t).unwrap_or_default() > STALE),
+    }
+}
+
+/// `f` run while this process alone holds the lock folder `lock` (made with mkdir, its pid in it, as records.mjs's
+/// withLock does, so a node writer and this one keep out of each other); a lock whose maker has gone is taken over
+pub fn with_lock<T>(lock: &Path, f: impl FnOnce() -> T) -> Result<T, String> {
+    if let Some(parent) = lock.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    loop {
+        match fs::create_dir(lock) {
+            Ok(()) => {
+                let _ = fs::write(lock.join("pid"), std::process::id().to_string());
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if dead(lock) {
+                    let _ = fs::remove_dir_all(lock);
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    let out = f();
+    let _ = fs::remove_dir_all(lock);
+    Ok(out)
+}
+
+/// `value` as JSON text with an indent of one space, as node's JSON.stringify(value, null, 1)
+pub fn pretty(value: &Value) -> String {
+    let mut out = Vec::new();
+    let mut ser = Serializer::with_formatter(&mut out, PrettyFormatter::with_indent(b" "));
+    value.serialize(&mut ser).expect("a JSON value writes");
+    String::from_utf8(out).expect("JSON is text")
+}
+
+/// `text` in `tmp`, then moved over `path`: a reader never sees half of it
+pub fn put(path: &Path, tmp: &Path, text: &str) -> Result<(), String> {
+    fs::write(tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    fs::rename(tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The same `path` + ".tmp" beside it (gate.json.tmp)
+pub fn put_beside(path: &Path, text: &str) -> Result<(), String> {
+    put(path, &PathBuf::from(format!("{}.tmp", path.display())), text)
+}
+
+/// The JSON object in `path`; an empty one when the file is not there, not JSON or not an object
+pub fn object(path: &Path) -> Map<String, Value> {
+    match fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+        Some(Value::Object(o)) => o,
+        _ => Map::new(),
+    }
+}
+
+/// The record in `path` changed by `change` and saved, under the lock `<path>.lock.d` (records.mjs's update): two at
+/// once keep both. The temp file is `.<name>.<pid>.<ms>.tmp`, the file indent 1 with no newline at the end
+pub fn update_record(path: &Path, change: impl FnOnce(&mut Map<String, Value>)) -> Result<(), String> {
+    let lock = PathBuf::from(format!("{}.lock.d", path.display()));
+    with_lock(&lock, || {
+        let mut record = object(path);
+        change(&mut record);
+        let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let ms = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis();
+        let tmp = path.with_file_name(format!(".{name}.{}.{ms}.tmp", std::process::id()));
+        put(path, &tmp, &pretty(&Value::Object(record)))
+    })?
+}
+
+/// A line in state/queue.log as the runners write it: "YYYY-MM-DD HH:MM <line>", this Mac's time, no lane tag
+pub fn say(tools: &Path, line: &str) {
+    let at = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M");
+    if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(tools.join("state/queue.log")) {
+        let _ = writeln!(log, "{at} {line}");
+    }
+}

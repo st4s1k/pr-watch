@@ -359,7 +359,7 @@ fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new("Builds may use").color(TEXT2));
         pick(ui, b, "builds may use", shown, &labels, &notes, None, |picked| {
-            // the gate keeps every number it holds; the pick changes the mode (gate-set.mjs)
+            // the gate keeps every number it holds; the pick changes the mode (cmds/gateset.rs)
             let key = MODES.iter().find(|m| label(**m) == picked).map_or(Mode::Auto, |m| *m).key();
             cmd(&["gate-set", &format!("{{\"mode\":\"{key}\"}}")])
         });

@@ -8,6 +8,7 @@ mod app;
 mod area;
 mod budget;
 pub mod bundle;
+pub mod cmds;
 pub mod seen;
 pub mod cards;
 mod cells;

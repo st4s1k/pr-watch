@@ -70,18 +70,6 @@ fn a_finished_build_is_read_once_and_kept() {
     }
     assert_eq!(buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now()).len(), 3, "two new ones with the old one");
     assert_eq!(buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now()).len(), 4, "the last one the next pass");
-    // a missing file of ours starts from node's, whose builds have no lane nor result: filled once from their answers
-    fs::remove_file(t.path().join("state/.board-build-costs.json")).unwrap();
-    t.file("state/.build-costs.json", r#"{"20261030-100000-build.txt": {"units": 7.5, "size": "M", "kind": "feature", "minutes": 12}}"#);
-    let all = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now());
-    assert!(all.contains(&ready(built(7.5, "M", "feature", Some(12.0)))), "{all:?}");
-    let kept = fs::read_to_string(t.path().join("state/.board-build-costs.json")).unwrap();
-    assert!(kept.contains("\"ready\":\"abc1234 Title of a\""), "kept with it: {kept}");
-    // one whose answer is gone has no result to be found by: kept as it was
-    fs::remove_file(t.path().join("sessions/20261030-100000-build.txt")).unwrap();
-    fs::remove_file(t.path().join("state/.board-build-costs.json")).unwrap();
-    let all = buildcosts::read_at(&mut Kept::default(), t.path(), &claude, now());
-    assert!(all.contains(&built(7.5, "M", "feature", Some(12.0))), "{all:?}");
     // a session that said FAILED has no build to go by; one still running is not read yet
     t.file("sessions/20261030-120000-build.txt", "FAILED nothing\n");
     t.file("sessions/20261030-120000-build.txt.sid", "sid-f\n");

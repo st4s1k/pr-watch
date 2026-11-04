@@ -2,6 +2,7 @@
 // gate.json, gate-held.json, the calibration, the refill, the learned work day, auto (daily)'s pieces and the week hour by
 // hour. What it cannot read is a reason in red and counted in the header, never 0.
 mod common;
+use prw_dev::cmds::usage::figures::Figures;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::{self, PaceLine, Usage};
 use prw_dev::reader::{overlay, Kept};
@@ -10,8 +11,46 @@ use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 
 const NOW: &str = "2026-10-29 05:58:44";
-const LINE: &str = "  40 % of this 5 h window (resets 14:00), 62 % of the week (resets Mon 02 07:00), 62.4 % with this Mac's use since it reached 60 %; calendar 55.5 %, 7 points ahead; no pause from Tue 09:00; on pace again about Wed 10:30 ≈\n";
-const DAILY: &str = "  40 % of this 5 h window (resets 14:00), 62 % of the week (resets Mon 02 07:00); calendar 55.5 %, 7 points ahead; builds 3 % of their 4 % today (from 2 % at 08:00, 1.5 % a day), you about 7.5 % a work day\n";
+
+/// The figures as `prw-dev run usage --figures` prints them
+fn figures(f: Figures) -> String {
+    serde_json::to_string(&Ok::<Figures, String>(f)).unwrap()
+}
+
+/// The figures of a plan with a 5 h window, the week with its tenths and the gate's times
+fn line() -> String {
+    figures(Figures {
+        window: Some(40.0),
+        window_resets: "14:00".into(),
+        week: 62.0,
+        week_resets: "Mon 02 07:00".into(),
+        week_used: Some(62.4),
+        calendar: Some(55.5),
+        pace: "7 points ahead".into(),
+        back: "Wed 10:30".into(),
+        opens: "Tue 09:00".into(),
+        estimated: true,
+        ..Figures::default()
+    })
+}
+
+/// A day's line of auto (daily): the builds' use and the work day
+fn daily() -> String {
+    figures(Figures {
+        window: Some(40.0),
+        window_resets: "14:00".into(),
+        week: 62.0,
+        week_resets: "Mon 02 07:00".into(),
+        calendar: Some(55.5),
+        pace: "7 points ahead".into(),
+        builds: Some(3.0),
+        from: Some(2.0),
+        allowed: Some(4.0),
+        day: Some(7.5),
+        day_rate: Some(1.5),
+        ..Figures::default()
+    })
+}
 
 /// The usage read at `now` (a stamp, this Mac's time)
 fn read_at(t: &Tools, now: &str) -> Usage {
@@ -31,9 +70,9 @@ fn calibrated(t: &Tools) {
 }
 
 #[test]
-fn a_usage_line_gives_its_figures() {
+fn the_usage_figures_give_their_numbers() {
     let t = Tools::new("line");
-    t.file("state/.progress-usage", LINE);
+    t.file("state/.progress-usage", &line());
     let u = read(&t);
     let line = u.line().expect("the line");
     assert_eq!((line.window, line.window_resets.as_str(), line.week, line.week_resets.as_str()), (Some(40.0), "14:00", 62.0, "Mon 02 07:00"));
@@ -42,7 +81,7 @@ fn a_usage_line_gives_its_figures() {
     assert_eq!((line.back.as_str(), line.opens.as_str(), line.free, line.estimated), ("Wed 10:30", "Tue 09:00", false, true));
     assert_eq!(u.used(), Some(62.4), "the week with its tenths");
     // the builds' own use: a day's line says it from the day's start on, and the day's words
-    t.file("state/.progress-usage", DAILY);
+    t.file("state/.progress-usage", &daily());
     gate(&t, r#"{"mode": "auto-daily"}"#);
     let u = read(&t);
     assert_eq!((u.builds(), u.rate_from(), u.allowed(), u.day_rate(), u.auto_day), (Some(5.0), Some(2.0), Some(4.0), Some(1.5), Some(7.5)));
@@ -53,25 +92,28 @@ fn a_usage_line_gives_its_figures() {
     let u = read(&t);
     assert_eq!((u.builds(), u.rate_from(), u.allowed()), (Some(3.0), None, None), "only a day's line adds the day's start");
     // the last 12 h
-    t.file("state/.progress-usage", "5 % of this 5 h window · 98 % of the week · calendar 95 %, 3 % ahead, no pause now (the week's last 12 h)\n");
+    t.file("state/.progress-usage", &figures(Figures { window: Some(5.0), week: 98.0, calendar: Some(95.0), pace: "3 % ahead".into(), free: true, ..Figures::default() }));
     let line = read(&t).line().cloned().unwrap();
     assert_eq!((line.free, line.back.as_str(), line.opens.as_str(), line.week_used, line.estimated), (true, "", "", None, false));
 }
 
 #[test]
-fn a_usage_line_that_is_not_there_or_says_nothing_is_red_not_0() {
+fn usage_figures_that_are_not_there_or_say_nothing_are_red_not_0() {
     let t = Tools::new("noline");
     let u = read(&t);
-    assert_eq!(u.line.as_ref().unwrap_err(), "no usage line yet: run-queue.sh usage has not answered");
+    assert_eq!(u.line.as_ref().unwrap_err(), "no usage line yet: prw-dev run usage --figures has not answered");
     assert_eq!(u.used(), None);
-    t.file("state/.progress-usage", "(no calibration: run-queue.sh usage --calibrate <week %> <5h %> ...)\n");
+    t.file("state/.progress-usage", "  40 % of this 5 h window (resets 14:00), 62 % of the week, an old text line\n");
     let u = read(&t);
-    assert!(u.line().is_none() && u.line.as_ref().unwrap_err().contains("no line that says the week"), "{:?}", u.line);
+    assert!(u.line().is_none() && u.line.as_ref().unwrap_err().contains("not the usage figures"), "{:?}", u.line);
     assert!(u.unread().iter().any(|l| l.starts_with("Usage: state/.progress-usage")), "{:?}", u.unread());
     // the overlay counts it for the header
     let mut made = json!({});
     overlay(&mut Kept::default(), t.path(), &mut made);
     assert!(made["unread"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().starts_with("Usage: state/.progress-usage")), "{:?}", made["unread"]);
+    t.file("state/.progress-usage", r#"{"Err":"no calibration: run-queue.sh usage --calibrate <week %> ..."}"#);
+    let u = read(&t);
+    assert_eq!(u.line.as_ref().unwrap_err(), "no calibration: run-queue.sh usage --calibrate <week %> ...", "the reason comes through the file");
 }
 
 #[test]
@@ -192,7 +234,7 @@ fn pieces_of_another_week_are_not_used() {
 fn the_share_kept_comes_from_the_mode_the_work_days_left_and_the_learned_day() {
     let t = Tools::new("keep");
     calibrated(&t);
-    t.file("state/.progress-usage", DAILY);
+    t.file("state/.progress-usage", &daily());
     gate(&t, r#"{"mode": "share", "keep": 12.5, "keep_day": 8}"#);
     assert_eq!(read(&t).keep, Some(12.5));
     // Thu morning with a Monday reset: Thu and Fri are left, 8 % each

@@ -28,7 +28,7 @@ pub fn shape_of(g: &Gate) -> Shape {
 }
 
 /// The larger of a and b with a rounded corner of roundness r (the plain max for r of 0 or less)
-fn softmax(a: f64, b: f64, r: f64) -> f64 {
+pub(crate) fn softmax(a: f64, b: f64, r: f64) -> f64 {
     if r <= 0.0 {
         return a.max(b);
     }
@@ -37,7 +37,7 @@ fn softmax(a: f64, b: f64, r: f64) -> f64 {
 }
 
 /// The smaller of a and b with a rounded corner of roundness r
-fn softmin(a: f64, b: f64, r: f64) -> f64 {
+pub(crate) fn softmin(a: f64, b: f64, r: f64) -> f64 {
     -softmax(-a, -b, r)
 }
 
@@ -71,7 +71,7 @@ pub fn builds_y(sh: &Shape, from: f64, x: f64, free: Option<f64>) -> f64 {
 }
 
 /// The latest moment before `to` (ms) at the free hour of the free day, this Mac's time, in ms
-fn free_ms(sh: &Shape, to: i64, tz: &TimeZone) -> Option<i64> {
+pub(crate) fn free_ms(sh: &Shape, to: i64, tz: &TimeZone) -> Option<i64> {
     let dow = i64::from(clock::weekday(to, tz)?);
     let back = ((if dow == 0 { 7 } else { dow }) - sh.free_day as i64 + 7) % 7;
     let day = clock::date_of(to, tz)?;

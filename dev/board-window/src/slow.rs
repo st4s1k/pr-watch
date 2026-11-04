@@ -1,7 +1,7 @@
-// The three slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min), `run-queue.sh usage`
+// The three slow calls of the board's read, each on a thread of its own: `git fetch` (every 5 min), `prw-dev run usage --figures`
 // (every minute, or at once when state/gate.json changes; its series is `prw-dev run usage --series`) and `agy -p "/usage"`,
 // Antigravity's quota (every 5 min). None holds a read, a draw or a button (DECISIONS "The dev board reads the state in Rust, inside the window"). The usage
-// call's second line and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
+// call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
 // answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
 // each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
 use notify::{RecursiveMode, Watcher};
@@ -41,11 +41,10 @@ pub struct Calls {
 }
 
 impl Calls {
-    /// The real ones: fetch in the clone beside the tools folder, `run-queue.sh usage`, and its series by the built program
-    /// (`prw-dev run usage --series`: no bash, no node)
+    /// The real ones: fetch in the clone beside the tools folder, and the usage figures and the series by the built program
+    /// (`prw-dev run usage --figures` and `--series`: no bash, no node)
     pub fn of(tools: &Path) -> Calls {
         let words = |args: &[&str]| args.iter().map(|a| a.to_string()).collect();
-        let run_queue = tools.join("run-queue.sh").display().to_string();
         let prw_dev = tools.join("board-window/target/release/prw-dev").display().to_string();
         let repo = tools.parent().unwrap_or(tools).display().to_string();
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
@@ -53,7 +52,7 @@ impl Calls {
         let agy = if own.exists() { own.display().to_string() } else { "agy".to_string() };
         Calls {
             fetch: words(&["git", "-C", &repo, "fetch", "-q", "--tags"]),
-            usage: words(&["bash", &run_queue, "usage"]),
+            usage: words(&[&prw_dev, "run", "usage", "--figures"]),
             series: words(&[&prw_dev, "run", "usage", "--series"]),
             quota: words(&[&agy, "-p", "/usage"]),
             quota_dir: home,
@@ -177,8 +176,8 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
     std::thread::spawn(move || loop {
         let usage = run(&calls.usage, &tools, USAGE_LIMIT);
         let series = run(&calls.series, &tools, USAGE_LIMIT);
-        if let Some(line) = usage.trim().lines().nth(1) {
-            keep(&tools, ".progress-usage", line);
+        if !usage.trim().is_empty() {
+            keep(&tools, ".progress-usage", usage.trim());
         }
         if !series.trim().is_empty() {
             keep(&tools, ".progress-series", series.trim());

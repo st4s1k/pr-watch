@@ -64,10 +64,10 @@ fn a_long_title_is_cut() {
 
 #[test]
 fn no_usage_line_says_unknown_usage() {
-    let case = Case::new("day");
-    fs::write(case.path().join("run-queue.sh"), "#!/bin/bash\n").unwrap(); // the usage call prints nothing
+    let case = Case::new("day").with_no_plan(); // no login, and no calibration to estimate from
+    fs::remove_file(case.path().join("usage/usage-calibration.json")).unwrap();
     let lines = case.lines(&["--peek"]);
-    assert!(lines.contains("\nUsage\n  unknown usage"), "{lines}");
+    assert!(lines.contains("\nUsage\n  unknown usage: no calibration"), "{lines}");
     assert!(lines.starts_with("PR Watch dev · 16:08\n"), "the rest goes on");
 }
 

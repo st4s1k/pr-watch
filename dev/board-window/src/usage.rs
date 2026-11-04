@@ -77,7 +77,7 @@ pub fn tone(u: &Usage) -> Tone {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reader::usageline::Line;
+    use crate::cmds::usage::figures::Figures as Line;
 
     #[test]
     fn the_week_takes_its_tone_from_the_number_only() {

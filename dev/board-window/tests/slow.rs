@@ -1,5 +1,5 @@
 // The slow calls (slow.rs) never hold the read or a button: stand-in calls in a temp folder sleep or print, and the window's
-// read goes on and a press (run.rs) runs at once. The usage call's second line and the series are kept in state/ for the read, each run wakes the read, and a
+// read goes on and a press (run.rs) runs at once. The usage call's figures and the series are kept in state/ for the read, each run wakes the read, and a
 // change of gate.json runs the usage call again. No real git, no real run-queue.sh and no window.
 mod common;
 use prw_dev::live::{self, Reading};
@@ -71,11 +71,11 @@ fn ten_second_stand_ins_hold_nothing() {
 }
 
 #[test]
-fn usage_s_second_line_is_kept_and_wakes_the_read() {
+fn usage_figures_are_kept_whole_and_wake_the_read() {
     let w = World::new("slow-keep");
     let calls = Calls {
         fetch: sh("sleep 8; touch fetched"), // slow, so only the usage call can wake the read in 6 s
-        usage: sh("printf 'head\\nline two\\n'"),
+        usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
@@ -85,7 +85,7 @@ fn usage_s_second_line_is_kept_and_wakes_the_read() {
     let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
     let state = w.path().join("state");
     let kept = |name: &str| fs::read_to_string(state.join(name)).unwrap_or_default();
-    assert!(until(3, || kept(".progress-usage") == "line two" && kept(".progress-series") == "{\"s\":1}"));
+    assert!(until(3, || kept(".progress-usage") == "{\"Ok\":1}" && kept(".progress-series") == "{\"s\":1}"));
     let end = Instant::now() + Duration::from_secs(6);
     let mut most = 0;
     while most < 2 && Instant::now() < end {
@@ -139,8 +139,10 @@ fn the_quota_is_kept_with_its_output_or_why_it_failed() {
 #[test]
 fn the_series_call_is_prw_dev() {
     let tools = Path::new("/x/tools");
-    let series = Calls::of(tools).series;
-    assert_eq!(series[0], "/x/tools/board-window/target/release/prw-dev");
-    assert_eq!(series[1..], ["run", "usage", "--series"], "the built program, not bash and run-queue.sh");
-    assert!(series.iter().all(|word| word != "bash" && !word.ends_with("run-queue.sh")));
+    let calls = Calls::of(tools);
+    for (call, last) in [(calls.series, "--series"), (calls.usage, "--figures")] {
+        assert_eq!(call[0], "/x/tools/board-window/target/release/prw-dev");
+        assert_eq!(call[1..], ["run", "usage", last], "the built program, not bash and run-queue.sh: no node starts each minute");
+        assert!(call.iter().all(|word| word != "bash" && !word.ends_with("run-queue.sh")));
+    }
 }

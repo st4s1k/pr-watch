@@ -150,9 +150,17 @@ pub fn line_start(w: &World, week_reset: i64, now: i64) -> i64 {
     }
 }
 
+/// A reading of the last real numbers plus what was used since: the week and its reset, the 5 h window (its % now and
+/// its reset) only while that window is open
+struct Anchored {
+    week: f64,
+    week_reset: i64,
+    window: Option<(f64, i64)>,
+}
+
 /// When the live numbers cannot be read: the last real reading plus what was used since, in % (units since the reading /
-/// units per %): [week, its reset], or none when there is no reading in this week
-fn from_anchor(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<(f64, i64)> {
+/// units per %); none when there is no reading in this week
+fn from_anchor(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<Anchored> {
     let a = w.json(&w.usage("usage-anchor.json"))?;
     let a = a.as_object()?;
     let at = w.moment(a.get("at")?.as_str()?)?;
@@ -167,7 +175,11 @@ fn from_anchor(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<(f64, i
     let after = sum(rows, |r| r.at >= at);
     let week = with_tenths(w, a, rows, at, per_pct(cal)); // the reading's tenths, then what came after it
     let more = if week >= 100.0 { 0.0 } else { after / per_pct(cal)? }; // at the limit: the API credit, not the week
-    Some((week + more, week_reset))
+    let window = a.get("window_reset").and_then(Value::as_str).and_then(|t| w.moment(t)).filter(|reset| now < *reset).and_then(|reset| {
+        let per = cal["window_per_pct"].as_f64()?;
+        Some((a.get("window").and_then(Value::as_f64).unwrap_or(0.0) + after / per, reset))
+    });
+    Some(Anchored { week: week + more, week_reset, window })
 }
 
 /// The week reset now, from the one /usage gave: the week moves on in whole weeks
@@ -179,18 +191,65 @@ fn week_reset_now(w: &World, cal: &Value, now: i64) -> Option<i64> {
     Some(reset)
 }
 
-/// [the week's % used, its reset]: live with its tenths, else the last reading plus what was used since, else the
-/// calibration's estimate (after a refill, what was used since it); none with no calibration. `rows`: the last 7 days'
-/// replies (enough: the week and its last reading are within them)
-pub fn week_now(w: &World, now: i64, rows: &[Row]) -> Option<(f64, i64)> {
+/// The 5 h window now by the calibration (reading.ts windows()): the first reply after the last window ended starts the
+/// next one; none when no reply has come since, or the calibration has no window reset
+fn window_now(w: &World, rows: &[Row], cal: &Value, now: i64) -> Option<(i64, i64)> {
+    let reset = w.moment(cal["window_reset"].as_str()?)?;
+    let (mut start, mut end) = (reset - 5 * HOUR, reset);
+    let mut times: Vec<i64> = rows.iter().map(|r| r.at).collect();
+    times.sort_unstable();
+    while end <= now {
+        let later = *times.iter().find(|t| **t >= end)?;
+        (start, end) = (later, later + 5 * HOUR);
+    }
+    Some((start, end))
+}
+
+/// Where a reading came from
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Source {
+    Live,
+    Anchor,
+    Estimate,
+}
+
+/// The week as the gate reads it: `used` with its tenths, `week` as /usage shows it (whole when live), its reset, and the
+/// 5 h window: its % and its reset (a live window with no reset open is 0 %, none open; none: the plan has no 5 h window)
+pub struct Reading {
+    pub used: f64,
+    pub week: f64,
+    pub week_reset: i64,
+    pub window: Option<f64>,
+    pub window_reset: Option<i64>,
+    pub source: Source,
+}
+
+/// The week now: live with its tenths, else the last reading plus what was used since, else the calibration's estimate
+/// (after a refill, what was used since it); none with no calibration. `rows`: the last 7 days' replies (enough: the week
+/// and its last reading are within them)
+pub fn reading(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
     if let Some(real) = live(w, now) {
-        return Some((live_week(w, &real, now, rows), real.week_reset));
+        let window_reset = real.raw.get("window_reset").and_then(Value::as_str).and_then(|t| w.moment(t));
+        let window = real.raw.get("window").and_then(Value::as_f64).map(|v| if window_reset.is_some() { v } else { 0.0 });
+        return Some(Reading { used: live_week(w, &real, now, rows), week: real.week, week_reset: real.week_reset, window, window_reset, source: Source::Live });
     }
     let cal = w.json(&w.usage("usage-calibration.json"))?;
     if let Some(kept) = from_anchor(w, rows, &cal, now) {
-        return Some(kept);
+        let (window, window_reset) = kept.window.map_or((None, None), |(p, r)| (Some(p), Some(r)));
+        return Some(Reading { used: kept.week, week: kept.week, week_reset: kept.week_reset, window, window_reset, source: Source::Anchor });
     }
     let week_reset = week_reset_now(w, &cal, now)?;
     let since = line_start(w, week_reset, now);
-    Some((sum(rows, |r| r.at >= since) / per_pct(&cal)?, week_reset))
+    let used = sum(rows, |r| r.at >= since) / per_pct(&cal)?;
+    let window_pct = |start: i64| cal["window_per_pct"].as_f64().map(|per| sum(rows, |r| r.at >= start) / per);
+    let (window, window_reset) = match window_now(w, rows, &cal, now) {
+        Some((start, end)) if window_pct(start).is_some() => (window_pct(start), Some(end)),
+        _ => (None, None),
+    };
+    Some(Reading { used, week: used, week_reset, window, window_reset, source: Source::Estimate })
+}
+
+/// [the week's % used, its reset]; none with no calibration
+pub fn week_now(w: &World, now: i64, rows: &[Row]) -> Option<(f64, i64)> {
+    reading(w, now, rows).map(|r| (r.used, r.week_reset))
 }

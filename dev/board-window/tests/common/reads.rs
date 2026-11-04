@@ -146,7 +146,7 @@ pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
 }
 
 /// Changes the usage line of a read (it must have been read)
-pub fn line(r: &mut Value, change: impl FnOnce(&mut prw_dev::reader::usageline::Line)) {
+pub fn line(r: &mut Value, change: impl FnOnce(&mut prw_dev::cmds::usage::figures::Figures)) {
     usage(r, |u| change(u.line.as_mut().expect("a usage line that was read")));
 }
 

@@ -15,5 +15,5 @@ Running now
   Rust    waiting for a Rust item (it looks at main every 5 min)
 
 Usage
-  52.4 % of the week · calendar 40.0 % · 12 points ahead
-  builds pause past 5 points ahead, builds go on about Sun 02:10, no pause from Sun 20:00
+  52.0 % of the week · calendar 40.1 % · 11.9 points ahead
+  builds pause past 5 points ahead, builds go on about Sun 10:21, no pause from Wed 07:00

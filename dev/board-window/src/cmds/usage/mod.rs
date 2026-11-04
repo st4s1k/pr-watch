@@ -1,12 +1,19 @@
-// `prw-dev run usage --series`: the week every 15 minutes as JSON, for the devboard's chart (twin of usage/usage.ts
-// series(); the item "The devboard's usage figures and its own eight commands run in Rust", part 3). It reads and writes
-// the files the node run still writes each minute (usage/usage-*.json, state/usage-refill.json), by the same keys, so the
-// two take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs), week.rs (the week's figure),
-// series.rs (the points).
+// `prw-dev run usage --series` and `--figures` (the item "The devboard's usage figures and its own eight commands run in
+// Rust", parts 3 and 4): the week every 15 minutes as JSON, for the devboard's chart (twin of usage/usage.ts series()), and the
+// figures of the Usage card and /progress (twin of the plain run's second line). They read and write the files the node run
+// still writes (usage/usage-*.json, state/usage-refill.json, gate-held.json, gate-pieces.json), by the same keys and with a
+// temp file and a rename, so the two take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs),
+// week.rs (the week's figure), series.rs (the points), figures.rs (the figures) with look.rs (the gate's look), lines.rs (the
+// builds' own line), pieces.rs (auto (daily)'s pieces) and workday.rs (your learned work day).
+pub mod figures;
+mod lines;
 mod logs;
+mod look;
+mod pieces;
 pub mod plan;
 mod series;
 mod week;
+mod workday;
 
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -18,7 +25,7 @@ pub const HOUR: i64 = 60 * MINUTE;
 pub const DAY: i64 = 24 * HOUR;
 pub const WEEK: i64 = 7 * DAY;
 
-/// What the series reads: the tools folder (usage/, state/, sessions/), Claude Code's folder, this Mac's time zone and
+/// What the series and the figures read: the tools folder (usage/, state/, sessions/), Claude Code's folder, this Mac's time zone and
 /// Anthropic's numbers (null: no login; an error: the call failed)
 pub struct World {
     pub tools: PathBuf,
@@ -28,8 +35,14 @@ pub struct World {
 }
 
 impl World {
+    /// The real world. PRW_PLAN, a file with Anthropic's answer (a test of the binary), stands in for Anthropic as PRW_NOW
+    /// stands in for the clock: no file there means no login
     pub fn real(tools: &Path) -> World {
-        World { tools: tools.to_path_buf(), claude: crate::cmds::files::claude_dir(), tz: TimeZone::system(), fetch: Box::new(plan::fetch) }
+        let fetch: Box<dyn Fn() -> Result<Value, String>> = match std::env::var_os("PRW_PLAN") {
+            Some(file) => Box::new(move || Ok(std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))),
+            None => Box::new(plan::fetch),
+        };
+        World { tools: tools.to_path_buf(), claude: crate::cmds::files::claude_dir(), tz: TimeZone::system(), fetch }
     }
 
     /// A file of usage/
@@ -70,8 +83,19 @@ pub fn series_text(w: &World, now: i64) -> String {
     series::series(w, now).unwrap_or_else(|| json!({})).to_string()
 }
 
+/// `usage --figures` as the text it prints: the JSON of the figures, `{"Ok": ...}`, or why not, `{"Err": "..."}`
+pub fn figures_text(w: &World, now: i64) -> String {
+    serde_json::to_string(&figures::figures(w, now)).unwrap_or_else(|e| json!({"Err": e.to_string()}).to_string())
+}
+
 /// `prw-dev run usage --series`
 pub fn run(tools: &Path) -> Result<String, String> {
     let now = jiff::Timestamp::now().as_millisecond();
     Ok(series_text(&World::real(tools), now))
+}
+
+/// `prw-dev run usage --figures`
+pub fn run_figures(tools: &Path) -> Result<String, String> {
+    let now = jiff::Timestamp::now().as_millisecond();
+    Ok(figures_text(&World::real(tools), now))
 }

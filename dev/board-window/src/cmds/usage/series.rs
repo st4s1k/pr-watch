@@ -17,7 +17,7 @@ const PR_WATCH: &str = "pr-watch-checkouts"; // PR Watch's own checkouts: its re
 
 /// The week's course: [moment, % of the week used], 15 minutes apart from `begin`, the last one `now` at `used`: the
 /// replies' units since `begin` added up, scaled so they end at `used`
-fn course(rows: &[&Row], used: f64, begin: i64, now: i64) -> Vec<(i64, f64)> {
+pub(super) fn course(rows: &[&Row], used: f64, begin: i64, now: i64) -> Vec<(i64, f64)> {
     let mut rs: Vec<(i64, f64)> = rows.iter().filter(|r| begin <= r.at && r.at <= now).map(|r| (r.at, r.units)).collect();
     rs.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     let total: f64 = rs.iter().map(|r| r.1).sum();
@@ -36,7 +36,7 @@ fn course(rows: &[&Row], used: f64, begin: i64, now: i64) -> Vec<(i64, f64)> {
 }
 
 /// The ids of the runner sessions: the lines of `sessions/*.txt.sid` named from 12 h before `begin` on (this Mac's time)
-fn runner_ids(w: &World, begin: i64) -> HashSet<String> {
+pub(super) fn runner_ids(w: &World, begin: i64) -> HashSet<String> {
     let from = Timestamp::from_millisecond(begin - BEFORE).map(|t| t.to_zoned(w.tz.clone()).strftime("%Y%m%d-%H%M%S").to_string()).unwrap_or_default();
     let mut ids = HashSet::new();
     for entry in std::fs::read_dir(w.tools.join("sessions")).into_iter().flatten().flatten() {
@@ -58,19 +58,19 @@ fn parts_of<'a>(path: &'a str, root: &str) -> Vec<&'a str> {
 
 /// Whether the log is a runner session's: its own id, or a folder on its way there (a subagent's or a workflow's log
 /// beside the transcript), is one of `ids`
-fn is_runner(path: &str, root: &str, ids: &HashSet<String>) -> bool {
+pub(super) fn is_runner(path: &str, root: &str, ids: &HashSet<String>) -> bool {
     parts_of(path, root).iter().skip(1).any(|p| ids.contains(p.strip_suffix(".jsonl").unwrap_or(p)))
 }
 
 /// The runners' replies and PR Watch's among `rows`
-fn parts<'a>(rows: &'a [Row], root: &str, ids: &HashSet<String>) -> (Vec<&'a Row>, Vec<&'a Row>) {
+pub(super) fn parts<'a>(rows: &'a [Row], root: &str, ids: &HashSet<String>) -> (Vec<&'a Row>, Vec<&'a Row>) {
     let mine = rows.iter().filter(|r| is_runner(&r.path, root, ids)).collect();
     let theirs = rows.iter().filter(|r| !is_runner(&r.path, root, ids) && parts_of(&r.path, root)[0].contains(PR_WATCH)).collect();
     (mine, theirs)
 }
 
 /// What `part` used of the week from `begin` to `now`, in %: its units' share of all of `rows`' there, of `used`
-fn share(part: &[&Row], rows: &[Row], used: f64, begin: i64, now: i64) -> f64 {
+pub(super) fn share(part: &[&Row], rows: &[Row], used: f64, begin: i64, now: i64) -> f64 {
     let units = |rs: &mut dyn Iterator<Item = &Row>| rs.filter(|r| begin <= r.at && r.at <= now).map(|r| r.units).sum::<f64>();
     let total = units(&mut rows.iter());
     if total != 0.0 { used * units(&mut part.iter().copied()) / total } else { 0.0 }

@@ -1,6 +1,7 @@
 //! Health: "am I healthy?" as one answer, green or one line per problem. GitHub's login per host and each repo, the
 //! state folder's size, the config, the last check, the sessions and the errors that need you. A config that does not
 //! parse gives only its own line.
+mod claude;
 mod flow;
 mod github;
 mod local;
@@ -72,6 +73,53 @@ impl Problem {
     }
 }
 
+/// Each rule in the order the tab lists it: its id, its name and what to do when it is red.
+const RULES: [(&str, &str, &str); 11] = [
+    ("gh", "GitHub CLI", "Install gh from cli.github.com."),
+    (
+        "config",
+        "Config",
+        "Fix config.json, or restore config.json.bak.",
+    ),
+    (
+        "login",
+        "GitHub login",
+        "Run gh auth login for that host in a terminal.",
+    ),
+    (
+        "repo",
+        "Repos",
+        "Check the repo's name and that your gh login can read it.",
+    ),
+    (
+        "claude",
+        "Claude Code",
+        "Run claude auth login in a terminal.",
+    ),
+    (
+        "folder",
+        "State folder",
+        "Clear old logs and backups in the state folder.",
+    ),
+    ("check", "Last check", "Open Logs for the failed step."),
+    (
+        "session",
+        "Sessions",
+        "End the session that nothing of PR Watch owns.",
+    ),
+    (
+        "waits",
+        "Waiting sessions",
+        "Answer the session that waits for PR Watch.",
+    ),
+    ("error", "Errors", "Open Errors and read the oldest one."),
+    (
+        "late",
+        "Late moves",
+        "Open the card that stays in this state.",
+    ),
+];
+
 pub struct Health {
     pub problems: Vec<Problem>,
     pub at: i64,
@@ -85,8 +133,26 @@ impl Health {
     pub fn json(&self) -> Value {
         json!({
             "green": self.green(), "at": clock::stamp(self.at),
+            "checks": self.checks(),
             "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text, "rule": p.rule(), "owner": p.owner(), "since": p.since.map(clock::stamp), "detail": p.detail, "line": p.line()})).collect::<Vec<_>>(),
         })
+    }
+
+    /// What the Health tab lists: for each rule its red lines, or one green line when nothing is wrong.
+    fn checks(&self) -> Vec<Value> {
+        let mut shown: Vec<Value> = Vec::new();
+        for (rule, name, fix) in RULES {
+            let found: Vec<&Problem> = self.problems.iter().filter(|p| p.rule() == rule).collect();
+            if found.is_empty() {
+                shown.push(
+                    json!({"id": rule, "level": "green", "name": name, "text": "ok", "fix": ""}),
+                );
+            }
+            shown.extend(found.iter().map(
+                |p| json!({"id": p.id, "level": "red", "name": name, "text": p.line(), "fix": fix}),
+            ));
+        }
+        shown
     }
 
     pub fn text(&self) -> String {
@@ -116,6 +182,7 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
         local.extend(local::sessions(state_dir));
         local.extend(local::waits(state_dir));
         local.extend(local::errors(state_dir));
+        local.extend(claude::problem(state_dir));
         local.extend(flow::late(state_dir, registry));
         (remote.join().unwrap_or_default(), local)
     });

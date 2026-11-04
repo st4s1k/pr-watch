@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A test fails on a setting that nothing reads
+
+- **Added** Nothing changes for you, only a test. `every_setting_is_read_by_code_outside_settings_and_pages` fails for a
+  Settings field that no code outside `settings/` and `pages/` reads. Five fields are listed as unread and the list can
+  only shrink.
+
 ### Settings and the first run: grey explaining lines behind a "?"
 
 - **Changed** Every grey explaining line of Settings and the first run now sits behind a "?" after its name. The words

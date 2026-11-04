@@ -9,7 +9,7 @@ import { boardRead } from './boardread.mjs'
 import { heldNow } from './waitsworld.mjs'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES } from '../../devboard/hooks/reader/watchlanes.ts'
-import { WATCHDOG } from './control.ts'
+import { HEALTH, WATCHDOG } from './control.ts'
 import { pastLines } from './logrotateworld.mjs'
 import { folder } from './queuedir.mjs'
 import { tmuxWorld } from './tmux.mjs'
@@ -41,7 +41,7 @@ const waiting = (lane) => {                         // the pairs' JSON files in 
 
 export function facts(f) {
   const board = boardOf(f)
-  const tmux = [WATCHDOG, ...LANES.map((l) => l.tmux)]
+  const tmux = [WATCHDOG, HEALTH, ...LANES.map((l) => l.tmux)]
   const up = new Set(tmux.filter((name) => tmuxWorld.has(name)))
   const folders = Object.fromEntries(QUEUE_FOLDERS.map((lane) => [lane, waiting(lane)]))
   const names = (() => {
@@ -52,6 +52,6 @@ export function facts(f) {
     }
   })()
   return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, ...heldNow(f), restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))),
-    lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {},
+    lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {}, logsDay: readText(join(f.s, '.logs-day')).trim(),
     folders, board }
 }

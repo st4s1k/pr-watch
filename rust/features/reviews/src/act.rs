@@ -71,7 +71,7 @@ pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
 
 /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
 /// that wins for it (the repo's switch off counts as Only when you ask), which must be Full review or Comments only.
-fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
+pub(crate) fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
     let repo = key.split('#').next().unwrap_or_default();
     if start::queue_of(ctx, key) == start::MINE {
         return rules::auto_on(state_dir, rules, repo) && rules::mine_on(state_dir);

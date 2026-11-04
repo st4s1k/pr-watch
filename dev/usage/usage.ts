@@ -1,6 +1,6 @@
 // Claude usage on this Mac, from the session logs (~/.claude/projects/**/*.jsonl): every reply records its tokens.
 //
-//     run-queue.sh usage        last 5 h, today, last 7 days, per day, and the biggest users this week
+//     run-queue.sh usage        in Rust: prw-dev run usage (last 5 h, today, 7 days, the week in words, per day, the biggest)
 //     run-queue.sh usage --gate [POINTS] [--cost C] [--running R]
 //                               exit 2 (a build waits) by gate.json's "mode" (budget.ts modeOf; R is what the builds
 //                               running in the other runners still spend, C this build's expected cost, both in % of
@@ -26,36 +26,24 @@
 //
 // The percentages come live from Anthropic when they can be read (live() below, the numbers /usage shows);
 // otherwise they are estimated from units and one calibration. The live week's % is whole: the gate and --series add its
-// tenths from the replies since it last went up (tenths.ts); the plain run shows it whole, its pace with them, and says
-// them after it. Units weigh each token by what it costs (list prices, relative): output 5, input 1, cache write 1.25
-// (5 min) or 2 (1 h), cache read 0.1; Sonnet 0.6 of Opus, Haiku 0.2 (the board's reader/cost.ts units(), one rule). Plan
-// limits follow cost, so units track them; the percentages are only estimates from one calibration. Replies are counted
-// once (message id + request id). A cache of per-file totals (by size and mtime) keeps reruns fast.
+// tenths from the replies since it last went up (tenths.ts); the plain run (in Rust) shows it whole, its pace with them.
+// Units weigh each token by what it costs (list prices, relative): output 5, input 1, cache write 1.25 (5 min) or 2 (1 h),
+// cache read 0.1; Sonnet 0.6 of Opus, Haiku 0.2 (the board's reader/cost.ts units(), one rule). Plan limits follow cost,
+// so units track them; the percentages are only estimates from one calibration. Replies are counted once (message id +
+// request id). A cache of per-file totals (by size and mtime) keeps reruns fast.
 //
 // The port of usage.py (2026-10-23): the same words, numbers, files and exit codes; py.ts keeps Python's rounding and
 // times. Its parts: logs.ts (the session logs), reading.ts (the week's figure), watch.ts (the gate's look), words.ts (what
 // it says). Pure: usageworld.mjs reads and writes for it; runner/ts/tools/usage.mjs is the command.
 import * as budgets from './budget.ts'
-import { parts, type Row, share } from './builds.ts'
-import { DAY, fixed, HOUR, isOSError, isoformat, isValueError, key, KeyError, localMidnight, pyFloat, pyMax, seconds,
-  strftime } from './py.ts'
-import { jsonOf, loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld, WEEK } from './logs.ts'
-import { fromAnchor, lineStart, live, liveWeek, saidTenths, weekRead, windows } from './reading.ts'
-import { AUTOS, gate, gateArgs, gatePoints, hold, runnerIds, watch, workDay } from './watch.ts'
-import { sessionLines } from './sessions.ts'
-import { looked, needsWords, side, waitBudget, waitKept, when } from './words.ts'
+import { DAY, fixed, HOUR, isoformat, pyFloat, strftime } from './py.ts'
+import { loadAll, moment, need, parseOr, sessionRows, sum, type UsageWorld } from './logs.ts'
+import { lineStart, live, weekRead } from './reading.ts'
+import { AUTOS, gate, gateArgs, gatePoints, hold, watch, workDay } from './watch.ts'
+import { needsWords, side, waitBudget, waitKept, when } from './words.ts'
 
 export { live, when }
 export { replies, type UsageWorld } from './logs.ts'
-
-// The builds' own use so far, in words: "builds 36.1 % of the week since Mon 07:59 (the runners' own sessions) · PR Watch
-// 7.9 %"
-export function buildsSaid(w: UsageWorld, rows: Row[], used: number, weekReset: number, now: number): string {
-  const begin = lineStart(w, weekReset, now)
-  const [mine, theirs] = parts(rows, w.root, runnerIds(w, begin))
-  return `builds ${fixed(share(mine, rows, used, begin, now), 1)} % of the week since ${strftime(begin, '%a %H:%M')} ` +
-    `(the runners' own sessions) · PR Watch ${fixed(share(theirs, rows, used, begin, now), 1)} %`
-}
 
 // --gate: before a build, exit 2 and it waits (the wait's words on stderr)
 export async function gateRun(w: UsageWorld, args: string[], now: number): Promise<number> {
@@ -116,79 +104,6 @@ export function calibrate(w: UsageWorld, args: string[], now: number) {
     `1 % of a 5 h window = ${fixed(windowUnits / windowPct / 1e6, 2)} M units`)
 }
 
-// The plain run: last 5 h, today, last 7 days, the live (or estimated) week and its pace, per day, the biggest users
-export async function report(w: UsageWorld, now: number) {
-  const rows = loadAll(w, now - WEEK)
-  const total = (since: number) => sum(rows, (r) => r.at >= since)
-  const today = localMidnight(now)
-  const [window, week] = [total(now - 5 * HOUR), total(now - WEEK)]
-  let est: string | null = null
-  let seen: [number, number] | null = null           // the week's % and its reset, once read
-  const [points, rule] = gatePoints(w)
-  const real = await live(w, now)
-  if (real) {
-    const used = liveWeek(w, real, now, rows)       // the gate's figure: its pace and times, the shown % whole
-    seen = [used, real.weekReset.us]
-    const said = looked(w, rows, used, real.weekReset.us, now, points, rule)
-    const daysLeft = pyMax(seconds(real.weekReset.us - now) / 86400, 0.01)
-    const inWin = real.window === null ? ''          // a plan with no 5 h limit: only the week
-      : real.windowReset ? `${fixed(real.window, 0)} % of this 5 h window (resets ${strftime(real.windowReset.us, '%H:%M')}) · `
-        : '0 % of this 5 h window (none open) · '
-    est = `  ${inWin}${fixed(real.week, 0)} % of the week (resets ${strftime(real.weekReset.us, '%a %d %H:%M')}), ` +
-      `${fixed((100 - real.week) / daysLeft, 0)} % a day left to spend; ${said}${saidTenths(used, real.week)} (live, from Anthropic)`
-    try {                                            // keep the estimate honest for when live() fails
-      const weekUnits = total(lineStart(w, real.weekReset.us, now))   // after a refill, the % counts from it
-      const windowUnits = total(need(real.windowReset?.us ?? null) - 5 * HOUR)
-      if (real.week >= 1 && real.window !== null && real.window >= 1) {
-        w.write(w.files.calibration, JSON.stringify({ at: isoformat(now), week_reset: isoformat(real.weekReset.us, real.weekReset.zone ?? 'naive'),
-          window_reset: isoformat(real.windowReset!.us, real.windowReset!.zone ?? 'naive'), week_per_pct: weekUnits / real.week,
-          window_per_pct: windowUnits / real.window }))
-      }
-    } catch (e) {                                    // TypeError: no 5 h window open, nothing to calibrate
-      if (!isOSError(e) && !(e instanceof TypeError)) throw e
-    }
-  }
-  try {
-    if (real) throw new KeyError('live')
-    const cal = jsonOf(w.read(w.files.calibration))
-    const kept = fromAnchor(w, rows, cal, now)
-    if (kept) {
-      seen = [kept.week, kept.weekReset]
-      const said = looked(w, rows, kept.week, kept.weekReset, now, points, rule)
-      const daysLeft = pyMax(seconds(kept.weekReset - now) / 86400, 0.01)
-      const inWin = kept.window !== null ? `≈ ${fixed(kept.window, 0)} % of this 5 h window (resets ${strftime(kept.windowReset!.us, '%H:%M')})`
-        : 'the 5 h window of the last reading has ended'
-      est = `  ${inWin} · ≈ ${fixed(kept.week, 0)} % of the week (resets ${strftime(kept.weekReset, '%a %d %H:%M')}), ` +
-        `${fixed((100 - kept.week) / daysLeft, 0)} % a day left to spend; ${said} (from the reading of ${strftime(kept.since, '%a %H:%M')} on)`
-      throw new KeyError('anchored')
-    }
-    const [weekReset, start, end] = windows(rows, cal, now)
-    const weekPct = total(lineStart(w, weekReset, now)) / (key(cal, 'week_per_pct') as number)
-    seen = [weekPct, weekReset]
-    const daysLeft = pyMax(seconds(weekReset - now) / 86400, 0.01)
-    const said = looked(w, rows, weekPct, weekReset, now, points, rule)
-    const inWindow = start !== null ? `≈ ${fixed(total(start) / (key(cal, 'window_per_pct') as number), 0)} % of this 5 h window (resets ${strftime(end!, '%H:%M')})`
-      : 'no 5 h window open'
-    est = `  ${inWindow} · ≈ ${fixed(weekPct, 0)} % of the week (resets ${strftime(weekReset, '%a %d %H:%M')}), ` +
-      `${fixed((100 - weekPct) / daysLeft, 0)} % a day left to spend; ${said}`
-  } catch (e) {
-    if (!isOSError(e) && !isValueError(e) && !(e instanceof KeyError)) throw e
-    est ??= '  (no calibration: run-queue.sh usage --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage)'
-  }
-  w.out(`last 5 h ${fixed(window / 1e6, 1)} M · today ${fixed(total(today) / 1e6, 1)} M · 7 days ${fixed(week / 1e6, 1)} M units`)
-  w.out(est)
-  const days = new Map<string, number>()
-  for (const r of rows) {
-    const d = strftime(r.at, '%a %d')
-    days.set(d, (days.get(d) ?? 0) + r.units)
-  }
-  const byDate = [...days].sort((a, b) => (a[0].slice(-2) < b[0].slice(-2) ? -1 : a[0].slice(-2) > b[0].slice(-2) ? 1 : 0))
-  w.out('per day: ' + byDate.map(([d, u]) => `${d} ${fixed(u / 1e6, 1)} M`).join(' · '))
-  w.out('biggest this week:')
-  for (const line of sessionLines(w, rows, 8)) w.out(line)
-  if (seen) w.out(buildsSaid(w, rows, seen[0], seen[1], now))
-}
-
 // run-queue.sh usage <args>: what it prints, and its exit status (2: a build waits)
 export async function main(args: string[], w: UsageWorld): Promise<number> {
   const now = w.now()
@@ -210,6 +125,6 @@ export async function main(args: string[], w: UsageWorld): Promise<number> {
     w.out(`${fixed(sum(rows, () => true) / 1e6, 2)} M units since ${since} (${rows.length} replies)`)
     return 0
   }
-  await report(w, now)
-  return 0
+  w.err('usage: the plain run is in Rust: prw-dev run usage\n')
+  return 2
 }

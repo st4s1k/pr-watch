@@ -89,7 +89,6 @@ export function usageWorld({ tools, home = process.env.HOME ?? '', now = () => D
   const root = join(home, '.claude', 'projects')
   return {
     root,
-    home,
     files: { cache: join(usage, 'usage-cache.json'), calibration: join(usage, 'usage-calibration.json'),
       live: join(usage, 'usage-live.json'), anchor: join(usage, 'usage-anchor.json'), workday: join(usage, 'usage-workday.json'),
       refill: join(state, 'usage-refill.json'), gate: join(state, 'gate.json'), held: join(state, 'gate-held.json'),

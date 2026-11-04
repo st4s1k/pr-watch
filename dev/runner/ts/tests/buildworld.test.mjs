@@ -54,6 +54,20 @@ console.log(JSON.stringify([before, during]))`)
   assert.deepEqual(during, ['Other one.'])
 })
 
+test('the first item shipped (no title given) is hidden by its commit subject once its commit is on main', (it) => {
+  const k = appClone(it)
+  k.node(`q.add('app', 'one', ${JSON.stringify(item('Shipping one.', 'S', 'bug'))}); q.add('app', 'other', ${JSON.stringify(item('Other one.'))}); q.save('add')`)
+  git(k.clone, 'commit', '-q', '--allow-empty', '-m', 'Shipping one.')
+  const sha = git(k.clone, 'rev-parse', 'HEAD')
+  const main = git(k.clone, 'rev-parse', 'origin/main')
+  const out = inWorld(k, `
+const shipping = w.ship('${sha}', '')
+const during = w.workAt('${main}').map((q) => q.title)
+await shipping
+console.log(JSON.stringify(during))`)
+  assert.deepEqual(JSON.parse(out), ['Other one.'])
+})
+
 test("a pass in folder mode applies the lane's inbox: a hand-dropped item comes in, a remove file is left", (it) => {
   const k = appClone(it)
   k.node(`q.add('app', 'old-one', ${JSON.stringify(item('Old one.'))}); q.save('add')`)

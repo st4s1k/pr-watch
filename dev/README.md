@@ -78,7 +78,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use; its `--series` in Rust (`board-window/src/cmds/usage/`).
+- `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use; its `--series` and `--figures` (the Usage card's numbers, as JSON) in Rust (`board-window/src/cmds/usage/`).
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
   `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); a Stop
   hook, `prw-dev settle stop` (`board-window/src/settle.rs`), types /clear after /settle (`skills/settle/`).

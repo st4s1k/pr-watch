@@ -1,6 +1,6 @@
 // /progress as a Rust command (the item "/progress is a Rust command", parts 14 and 15): `prw-dev progress <tools> [flags]`
 // prints the lines the TypeScript reader printed, made from the window's own read (reader/), with its own git fetch and usage
-// call each time (the window keeps them on threads), the look kept in state/.progress-seen, and with --json the names the runner's
+// figures each time (the window keeps them on threads), the look kept in state/.progress-seen, and with --json the names the runner's
 // gate, health check and error watch read (json.rs). run-queue.sh progress builds the program and runs it (runner/ts/tools/progress.mjs).
 //   prw-dev progress <tools> [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--gate PATH]
 // --peek leaves the look as it was; --tests-job, --log and --gate read other files, for a check of a state. A typo says how and
@@ -13,6 +13,7 @@ mod json;
 pub(crate) mod lines;
 mod running;
 
+use crate::cmds::usage::{figures_text, World};
 use crate::reader::{overlay_at, Kept, Moment};
 use crate::slow::{self, Calls};
 use serde_json::{json, Value};
@@ -71,23 +72,16 @@ pub fn main(args: &[String]) -> i32 {
     };
     let tools = PathBuf::from(tools);
     let state = tools.join("state");
-    // its own fetch and usage call each time; the window's read keeps them on threads, and --json takes what they kept
-    let mut unknown_usage = None;
+    // its own fetch and usage figures each time; the window's read keeps them on threads, and --json takes what they kept
+    let mut at = Moment::now(&tools);
     if !opts.json {
-        let _ = std::fs::create_dir_all(&state); // the usage line is kept there
-        let calls = Calls::of(&tools);
-        if let Err(why) = slow::ran(&calls.fetch, &tools, slow::FETCH_LIMIT) {
+        let _ = std::fs::create_dir_all(&state); // the usage figures are kept there
+        if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
             eprintln!("git fetch failed: {why}");
         }
-        match slow::ran(&calls.usage, &tools, slow::USAGE_LIMIT) {
-            Ok(said) => match said.trim().lines().nth(1) {
-                Some(line) => slow::keep(&tools, ".progress-usage", line),
-                None => unknown_usage = Some("run-queue.sh usage printed no second line".to_string()),
-            },
-            Err(why) => unknown_usage = Some(why),
-        }
+        let figures = figures_text(&World::real(&tools), at.zoned.timestamp().as_millisecond());
+        slow::keep(&tools, ".progress-usage", &figures); // the Err of a failed figure comes through the file
     }
-    let mut at = Moment::now(&tools);
     at.log = opts.log.clone().unwrap_or(at.log);
     at.gate = opts.gate.clone().unwrap_or(at.gate);
     at.tests_job = opts.tests_job.clone().unwrap_or(at.tests_job);
@@ -95,9 +89,6 @@ pub fn main(args: &[String]) -> i32 {
     let mut kept = Kept::default();
     let mut read = json!({});
     overlay_at(&mut kept, &tools, &at, &mut read);
-    if let Some(why) = unknown_usage {
-        read["usage"]["line"] = json!({"Err": why}); // a usage call that failed is not read from what it left before
-    }
     let seen = std::fs::read_to_string(state.join(".progress-seen")).ok();
     let look = extra::look(seen.as_deref(), opts.all, opts.since.as_deref(), opts.json, &at.zoned);
     let log = crate::reader::log::past_lines(&mut kept, &at.log, &at.zoned.strftime("%Y-%m-%d").to_string());

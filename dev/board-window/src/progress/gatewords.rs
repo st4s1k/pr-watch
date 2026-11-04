@@ -7,7 +7,7 @@ use crate::budget::allowed_of;
 use crate::pause::{pause_mark, pause_point};
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use crate::reader::usageline::Line;
+use crate::cmds::usage::figures::Figures as Line;
 use jiff::tz::TimeZone;
 
 /// The first number of a text, 0 when it starts with none: JavaScript's parseFloat

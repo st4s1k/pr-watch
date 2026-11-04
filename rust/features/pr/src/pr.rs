@@ -107,7 +107,7 @@ const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
 /// A PR prw sees for the first time gets its first state from its facts, once.
 const FIRST: [First<Pr>; 3] = [
     ("seen_draft", Pr::Draft, CHECK),
-    ("seen_open", Pr::InReview, CHECK),
+    ("seen_open", Pr::WaitsForGitHub, CHECK),
     ("seen_reviewed", Pr::WaitsForGitHub, CHECK),
 ];
 

@@ -82,8 +82,7 @@ fn health(s: &Sandbox, now: &str) -> Value {
 fn a_key_past_its_states_limit_is_a_late_health_problem() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-    let picture =
-        json!({"key": "orders#182", "mine": false, "head": "h1", "base": "main", "reviews": []});
+    let picture = json!({"key": "orders#182", "mine": true, "behind_main": true, "head": "h1", "base": "main", "reviews": []});
     let body = json!({"pictures": [picture]}).to_string();
     let sent = s.prw_with(&[("PRW_NOW", T0)], &body, &["state", "pictures", "--json"]);
     assert_eq!(sent.code, 0, "{}", sent.err);
@@ -95,12 +94,12 @@ fn a_key_past_its_states_limit_is_a_late_health_problem() {
             .find(|one| one["rule"] == "late")
             .cloned()
     };
-    // In review may last 10 minutes.
-    assert!(late(&health(&s, "2026-11-02T09:05:00Z")).is_none());
-    let found = late(&health(&s, "2026-11-02T09:20:00Z")).expect("late");
+    // Behind main may last 25 minutes.
+    assert!(late(&health(&s, "2026-11-02T09:10:00Z")).is_none());
+    let found = late(&health(&s, "2026-11-02T09:30:00Z")).expect("late");
     assert_eq!(
         found["line"],
-        "pr orders#182 in In review since 09:00 UTC: 20 min, limit 10 min, owner review session · app · late"
+        "pr orders#182 in Behind main since 09:00 UTC: 30 min, limit 25 min, owner app · app · late"
     );
     // A day later it is no longer looked at.
     assert!(late(&health(&s, "2026-11-03T10:00:00Z")).is_none());
@@ -135,7 +134,7 @@ fn an_old_state_folder_is_named_in_errors_until_it_is_gone() {
     assert_eq!(record["fixHint"], format!("rm -rf '{}'", folder.display()));
     // Gone: the record works again at the next look (15 minutes on).
     std::fs::remove_dir_all(&old).unwrap();
-    let after = errors("2026-11-02T09:20:00Z");
+    let after = errors("2026-11-02T09:30:00Z");
     assert!(
         after["errors"]
             .as_array()

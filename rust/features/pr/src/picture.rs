@@ -159,6 +159,9 @@ pub struct Picture {
     /// The head the private review of your own PR read last (nothing of it is on GitHub).
     #[serde(skip)]
     pub private_head: String,
+    /// A review pass of the PR is queued, running or paused (a teammate's PR is In review only while it is).
+    #[serde(skip)]
+    pub pass_active: bool,
     /// The head a review pass of yours ended on, whether or not it posted to GitHub.
     #[serde(skip)]
     pub ended_head: String,

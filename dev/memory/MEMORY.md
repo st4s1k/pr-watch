@@ -1,6 +1,6 @@
 - [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate first, a quiz to settle; answer every question; items by title; pictures with paths; check agent claims and my reasons; no assumed balances; teach the options before a quiz; no quizzes while they drive or in mode remote
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); stop a finished agent; sessions keep their jobs; the chain review/fix > story > dev; model tree; AGENTS.md for other agents
-- [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs
+- [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage first; workaround now; existing controls only; clean up one-offs; decide what my findings settle, never ask what the maintainer must look into
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check the queue for overlap; a yes over DECISIONS.md's bar goes there the same day; keep going when told to do the queue
 - [Machine and tools](machine-and-tools.md) — Ghostty and terminals; Mac awake on charger; load limits; dev board edits run live; create-mod check line; /clear reminder; a cd stays for the next call
 - [Git and GitHub](git-and-github.md) — private st4s1k copy, Claude may push there, the release mirror syncs it; delete only on the maintainer's word; job repos need GH_HOST set to the job host (see the note)

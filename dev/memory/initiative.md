@@ -110,3 +110,15 @@ progress after many hours of sleep, so please don't disappoint". When I parked l
 **Why:** the night is the runners' best time; a hold "until they are around" wastes it unless something can really break.
 **How to apply:** before parking or pausing anything for the night, name the concrete harm; if it is only a lost night or
 usage, keep it queued. Set an hourly check (cron) that fixes stalls, and hand over before /clear.
+
+## Decide what my own findings settle
+
+When my own facts settle a question, I act and say what I did. I never ask the maintainer to pick between options
+they would have to look into first. I ask only for what is theirs to decide, such as taste, scope, or something outward-facing.
+
+**Why:** the maintainer, 2026-11-04 11:10, after I asked whether to throw away a leftover test change that the check
+session had shown fixes nothing: "yes if you think is not useful why do you ask me questions I have to investigate
+myself?"
+
+**How to apply:** before a question, check whether the facts I already have give the answer. If they do, do it and say
+it in one line. A change I can undo, with a copy kept, needs no question.

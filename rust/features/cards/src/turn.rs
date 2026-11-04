@@ -45,6 +45,9 @@ pub fn reason(card: &Card, turn: &str) -> String {
             "Reviewed at {}: nothing outstanding, ready for your approval",
             card.pic.head
         ),
+        "queued" if base(card) == "me" && card.review["queued"]["waitsForWorker"] == true => {
+            format!("Waits for a free worker · {who}")
+        }
         "queued" | "me" if base(card) == "me" => format!("Needs your review · {who}"),
         "done" => card.word.clone(),
         _ => card.say(),

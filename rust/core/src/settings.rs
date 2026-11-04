@@ -6,7 +6,6 @@ use std::path::Path;
 use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
-const SESSION_CAP: usize = 4;
 const STAY_OPEN: i64 = 30;
 
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
@@ -144,16 +143,6 @@ pub fn keep_logs_days(state_dir: &Path) -> u32 {
         .and_then(|days| u32::try_from(days).ok())
         .filter(|days| (1..=90).contains(days))
         .unwrap_or(KEEP_LOGS_DAYS)
-}
-
-/// How many sessions may run at once: `max_sessions` (1 to 32), 4 when the file or the key is not there or not in range.
-pub fn session_cap(state_dir: &Path) -> usize {
-    config(state_dir)
-        .get("max_sessions")
-        .and_then(serde_json::Value::as_u64)
-        .and_then(|cap| usize::try_from(cap).ok())
-        .filter(|cap| (1..=32).contains(cap))
-        .unwrap_or(SESSION_CAP)
 }
 
 /// "Open for questions": `auto_review.stay_open_minutes`, how long a review session stays open after its pass; 30 when

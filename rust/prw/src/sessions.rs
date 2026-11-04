@@ -110,21 +110,11 @@ pub fn start_job(state_dir: &Path, args: &Args, kind: &str) -> Reply {
             id.as_str(),
             format!("session {id} already holds it\n"),
         ),
-        Started::Waits { live, cap } => (
-            "waits",
-            "",
-            format!("waits its turn: {live} sessions run, the cap is {cap}\n"),
-        ),
     };
     if !args.json() {
         return Ok(text);
     }
-    let mut answer = json!({ "result": result, "id": id });
-    if let Started::Waits { live, cap } = started {
-        answer["live"] = json!(live);
-        answer["cap"] = json!(cap);
-    }
-    Ok(json(answer))
+    Ok(json(json!({ "result": result, "id": id })))
 }
 
 /// `prw sessions tell <repo#pr> <text>`: a message for a PR goes to the session whose record holds it.

@@ -13,7 +13,7 @@ use crate::act::NOT_STARTED;
 use crate::holds::Hold;
 use crate::queue::Entry;
 use crate::rules::{self, QUEUES};
-use crate::start::{queue_of, MINE};
+use crate::start::{self, queue_of, MINE};
 use crate::{holds, pass, queue};
 
 /// The note the cards read (key: the PR).
@@ -32,8 +32,8 @@ fn queued(
     entry: &Entry,
     held: &[Hold],
     mine: bool,
-    place: Option<usize>,
-    order: Option<usize>,
+    (place, order): (Option<usize>, Option<usize>),
+    waits: bool,
 ) -> Value {
     let (winner, all) = holds::card(held);
     let (repo, number) = key.split_once('#').unwrap_or((key, ""));
@@ -44,6 +44,9 @@ fn queued(
     let fields = card.as_object_mut().expect("an object");
     if let Some(place) = place {
         fields.insert("place".into(), json!(place));
+    }
+    if waits {
+        fields.insert("waitsForWorker".into(), json!(true));
     }
     if entry.asked.is_some() {
         fields.insert("asked".into(), json!(true));
@@ -78,6 +81,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         .collect();
     let order = queue::in_order(entries.clone(), ctx.now, rules::read(state_dir).max_wait);
     let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
+    let working = start::workers(ctx)?;
     let mut places = std::collections::HashMap::<&str, usize>::new();
     let mut cards: Vec<(String, Value)> = Vec::new();
     for (index, key) in order.iter().enumerate() {
@@ -86,6 +90,9 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         };
         let held = holds::kept(ctx.conn, key)?;
         let queue = queue_of(ctx, key);
+        // every worker of its queue is busy with other PRs, and nothing else holds it
+        let waits =
+            held.is_empty() && !working.contains(key) && start::free(ctx, state_dir, queue)? == 0;
         let place = held.is_empty().then(|| {
             let count = places.entry(queue).or_default();
             *count += 1;
@@ -96,8 +103,8 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             entry,
             &held,
             queue == MINE,
-            place,
-            ordered.then_some(index),
+            (place, ordered.then_some(index)),
+            waits,
         );
         cards.push((key.clone(), json!({"queued": note})));
     }
@@ -122,9 +129,10 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
     }
     running.sort();
+    // the PRs that hold a worker, by queue: the box's "N busy"
     let mut runs = serde_json::Map::new();
     for (name, _) in QUEUES {
-        let keys: Vec<&String> = running
+        let keys: Vec<&String> = working
             .iter()
             .filter(|key| queue_of(ctx, key) == name)
             .collect();

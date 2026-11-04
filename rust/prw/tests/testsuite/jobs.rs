@@ -156,11 +156,12 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
 }
 
 #[test]
-fn a_job_over_the_cap_waits_its_turn() {
-    let w = World::new(CONFIG);
+fn no_number_of_live_sessions_holds_a_job_back() {
+    // an old config that still says `max_sessions` limits nothing
+    let w = World::new(&CONFIG.replacen('{', r#"{"max_sessions": 2,"#, 1));
     let at = w.folder("any");
     let at = at.to_str().unwrap();
-    for pr in 1..=4 {
+    for pr in 1..=6 {
         let one = w.start(
             &format!("c{pr}"),
             "fix",
@@ -168,23 +169,5 @@ fn a_job_over_the_cap_waits_its_turn() {
         );
         assert_eq!(one["result"], "started", "job {pr}");
     }
-    let fifth = w.start(
-        "c5",
-        "fix",
-        &["--repo", "orders", "--pr", "5", "--folder", at],
-    );
-    assert_eq!(fifth["result"], "waits");
-    assert_eq!(fifth["live"], 4);
-    assert_eq!(fifth["cap"], 4);
-    assert_eq!(w.sessions().len(), 4);
-
-    // A session that ends gives its place back.
-    w.s.prw(&["send", "fix-orders-1", "quit"]);
-    assert!(wait(|| w.session("fix-orders-1").is_none()));
-    let sixth = w.start(
-        "c5b",
-        "fix",
-        &["--repo", "orders", "--pr", "5", "--folder", at],
-    );
-    assert_eq!(sixth["result"], "started");
+    assert_eq!(w.sessions().len(), 6);
 }

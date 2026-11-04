@@ -1,5 +1,5 @@
 // Settings' own script, a small island: the Rules rows (a drag within the rule's kind, Alt+Up and Alt+Down, add, remove,
-// what an answer hides) and the fold a link or the tour opens. The checks, the saves and the folds' memory are htmx's.
+// what an answer hides), the Repos rows (add a typed or found repo, stop watching one) and the fold a link or the tour opens. The checks, the saves and the folds' memory are htmx's.
 (() => {
   const box = () => document.getElementById("rules-box");
   const rows = () => [...document.querySelectorAll("#rules-box .ruleline")];
@@ -103,6 +103,62 @@
     grip.focus();
     number();
     edited();
+  });
+
+  // the Repos rows: a row's place in the form is its number, as the check names the error under it
+  const repoRows = () => [...document.querySelectorAll("#repo-list .repo-row")];
+  const renumber = () => repoRows().forEach((row, at) => { row.querySelector(".err").id = `e-repo-${at}`; });
+  const addRepo = (given) => {
+    const repo = given.trim();
+    const said = document.getElementById("repo-add-err");
+    const twin = repoRows().some((row) => row.dataset.repo.toLowerCase() === repo.toLowerCase());
+    said.textContent = !repo ? "Type owner/name, or search yours." : twin ? `${repo} is already in the list.` : "";
+    said.hidden = !said.textContent;
+    if (said.textContent) return;
+    const row = document.getElementById("repo-blank").content.cloneNode(true);
+    const own = row.querySelector(".repo-row");
+    own.dataset.repo = repo;
+    row.querySelector('[name="repos.repo"]').value = repo;
+    row.querySelector(".rname").textContent = repo.split("/").pop();
+    row.querySelector(".rfull").textContent = repo;
+    row.querySelector('[name="repos.name"]').value = repo.split("/").pop();
+    row.querySelector('[name="repos.auto_review"][type=checkbox]').setAttribute("aria-label", `Auto review ${repo}`);
+    row.querySelector("[data-stop-repo]").setAttribute("aria-label", `Stop watching ${repo}`);
+    document.getElementById("repo-list").append(row);
+    document.getElementById("repo-find").value = "";
+    document.getElementById("repo-found").replaceChildren();
+    renumber();
+    edited();
+  };
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("#repo-add")) addRepo(document.getElementById("repo-find").value);
+    const pick = event.target.closest(".rpick");
+    if (pick) addRepo(pick.dataset.repo);
+    const stop = event.target.closest("[data-stop-repo]");
+    if (stop) {
+      stop.closest(".repo-row").remove();
+      renumber();
+      edited();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.target.id !== "repo-find") return;
+    event.preventDefault();
+    addRepo(event.target.value);
+  });
+
+  // Copy on Phone: the address to the clipboard (a plain page on the network has no clipboard API: select and copy)
+  document.addEventListener("click", (event) => {
+    const copy = event.target.closest("#phone-copy");
+    if (!copy) return;
+    const text = copy.dataset.copy;
+    const done = () => { copy.textContent = "Copied"; };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, () => {}); return; }
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("phone-url"));
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    if (document.execCommand("copy")) done();
   });
 
   // a link that names a setting (/settings/<section>#<setting>), the tour and Search open the fold the setting sits in

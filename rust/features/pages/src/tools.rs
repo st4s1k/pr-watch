@@ -11,7 +11,9 @@ use serde_json::{json, Map, Value};
 use crate::look::Pages;
 use crate::sections::{self, Section};
 use crate::settings::{blocking, failed, one, own, patched, read, render, Page, Sent};
-use crate::{claude, jiralogin, jirastatuses, presetedit, refsbox, usagenumbers, yours};
+use crate::{
+    claude, jiralogin, jirastatuses, phone, presetedit, refsbox, reposearch, usagenumbers, yours,
+};
 
 const SCRIPT: &str = include_str!("../static/settings.js");
 
@@ -26,6 +28,8 @@ pub fn routes() -> Router<Pages> {
         .merge(yours::routes())
         .merge(presetedit::routes())
         .merge(refsbox::routes())
+        .merge(reposearch::routes())
+        .merge(phone::routes())
         .merge(jirastatuses::routes())
         .merge(usagenumbers::routes())
 }
@@ -40,6 +44,7 @@ pub fn data(pages: &Pages, section: &Section) -> Value {
         "tickets" => json!({"mine": mine(pages, ""), "statuses": {"loaded": false}}),
         "jira" => jiralogin::data(),
         "claude" => claude::data(pages),
+        "phone" => json!({"phone": phone::data(pages)}),
         _ => json!({}),
     }
 }

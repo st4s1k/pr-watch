@@ -1,0 +1,4 @@
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+{% for f in found %}<button type="button" class="rpick" data-repo="{{ f.repo }}">{{ f.repo }}{% if f.private %} <span class="tag">private</span>{% endif %}</button>
+{% endfor %}
+{% if more %}<div class="meta">{{ more }} more: type more of the name.</div>{% endif %}

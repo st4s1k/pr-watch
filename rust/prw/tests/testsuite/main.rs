@@ -84,6 +84,7 @@ mod settings;
 mod settings_claude;
 mod settings_keep;
 mod settings_page;
+mod settings_rows;
 mod settings_screens;
 mod settings_tools;
 mod skills;

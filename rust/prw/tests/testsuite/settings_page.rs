@@ -304,13 +304,26 @@ fn jira_waits_behind_one_line_until_it_is_connected() {
 }
 
 #[test]
-fn the_repos_and_groups_lists_keep_what_a_line_does_not_say() {
+fn the_repos_and_groups_lists_keep_what_a_row_or_a_line_does_not_say() {
     let (s, server) = started();
     let saved = post(
         &server,
         "/settings/repos/save",
         &[
-            ("repos", "acme/orders\nacme/billing"),
+            ("repos.rows", "1"),
+            ("repos.repo", "acme/orders"),
+            ("repos.auto_review", "0"),
+            ("repos.name", "orders"),
+            ("repos.host", ""),
+            ("repos.folder", ""),
+            ("repos.rebase_check", ""),
+            ("repos.repo", "acme/billing"),
+            ("repos.auto_review", "0"),
+            ("repos.auto_review", "1"),
+            ("repos.name", ""),
+            ("repos.host", ""),
+            ("repos.folder", ""),
+            ("repos.rebase_check", ""),
             ("groups", "team: @alice, bob"),
         ],
     );

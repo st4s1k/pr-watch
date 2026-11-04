@@ -4,6 +4,7 @@ use prw_settings::defaults::{empty, truthy};
 use prw_settings::set::put;
 use serde_json::{json, Map, Value};
 
+use crate::repos;
 use crate::rules;
 use crate::table::{Kind, Lines, Part};
 
@@ -81,20 +82,16 @@ pub fn shown(doc: &Doc, defaults: &Value, part: &Part) -> String {
             (_, value) => flag(truthy(value)),
         },
         Kind::Text | Kind::Number => text_of(value),
-        Kind::Pick(_) if empty(value) => text_of(at(defaults, part.key)),
+        Kind::Pick(choices) if empty(value) => Some(text_of(at(defaults, part.key)))
+            .filter(|default| !default.is_empty())
+            .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
         Kind::Pick(_) => text_of(value),
+        Kind::Repos => repos::canon(&repos::to_text(&repos::listed(&doc.raw))),
         Kind::Lines(Lines::Plain) => value
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join("\n"),
-        Kind::Lines(Lines::Repos) => value
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| entry["repo"].as_str())
             .collect::<Vec<_>>()
             .join("\n"),
         Kind::Lines(Lines::Groups) => value
@@ -123,6 +120,7 @@ pub fn canon(part: &Part, sent: &str) -> String {
             .map(|(name, logins)| format!("{name}: {}", logins.join(", ")))
             .collect::<Vec<_>>()
             .join("\n"),
+        Kind::Repos => repos::canon(sent),
         Kind::Lines(_) => lines_of(sent).join("\n"),
     }
 }
@@ -153,19 +151,7 @@ pub fn set(doc: &mut Doc, part: &Part, sent: &str) {
             _ => loose(sent),
         },
         Kind::Lines(Lines::Plain) => json!(lines_of(sent)),
-        Kind::Lines(Lines::Repos) => {
-            let kept = doc.raw["repos"].as_array().cloned().unwrap_or_default();
-            let entries: Vec<Value> = lines_of(sent)
-                .into_iter()
-                .map(|repo| {
-                    kept.iter()
-                        .find(|entry| entry["repo"] == json!(repo))
-                        .cloned()
-                        .unwrap_or_else(|| json!({"repo": repo}))
-                })
-                .collect();
-            json!(entries)
-        }
+        Kind::Repos => repos::config_repos(&repos::from_text(sent), &doc.raw["repos"]),
         Kind::Lines(Lines::Groups) => {
             let mut all = Map::new();
             for (name, logins) in groups_of(sent) {

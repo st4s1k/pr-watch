@@ -12,6 +12,7 @@
     <div class="control">
       {% if p.label and p.kind != "action" %}<label class="plabel" for="f-{{ p.fid }}">{{ p.label }}</label>{% endif %}
       {% if p.kind == "rules" %}{% set rl = p.rules %}{% include "settings_rules.html" %}
+      {% elif p.kind == "repos" %}{% set rp = p.repos %}{% include "settings_repos.html" %}
       {% elif p.kind == "tool" %}{% set data = p.data %}{% include "tool_" ~ p.template ~ ".html" %}
       {% elif p.kind == "switch" %}<input type="hidden" name="{{ p.key }}" value="0"><span class="switch"><input type="checkbox" id="f-{{ p.fid }}" name="{{ p.key }}" value="1" aria-label="{{ p.label or item.name }}"{% if p.on %} checked{% endif %}><span class="track"></span></span>
       {% elif p.kind == "action" %}<button type="button" id="f-{{ p.fid }}" hx-post="{{ p.url }}?t={{ token }}" hx-params="none" hx-target="#a-{{ p.fid }}" hx-swap="innerHTML">{{ p.label }}</button><span id="a-{{ p.fid }}" class="result" aria-live="polite"></span>

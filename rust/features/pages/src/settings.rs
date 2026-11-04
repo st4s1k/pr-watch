@@ -12,6 +12,7 @@ use prw_settings::{apply, defaults, file, undo, validate};
 use serde_json::{json, Map, Value};
 
 use crate::look::Pages;
+use crate::repos;
 use crate::rules;
 use crate::sections::{self, Section, SECTIONS};
 use crate::table::{self, Kind};
@@ -62,8 +63,12 @@ fn last(sent: Sent) -> Sent {
     kept
 }
 
-/// The texts sent for this section's parts. The rows of Rules come one field after another: they become one text.
+/// The texts sent for this section's parts. The rows of Rules and of Repos come one field after another: each list
+/// becomes one text.
 pub(crate) fn own(section: &Section, sent: Sent) -> Sent {
+    let (listed, sent): (Sent, Sent) = sent
+        .into_iter()
+        .partition(|(key, _)| key.starts_with("repos."));
     let (rows, rest): (Sent, Sent) = sent
         .into_iter()
         .partition(|(key, _)| key.starts_with("rules."));
@@ -73,8 +78,13 @@ pub(crate) fn own(section: &Section, sent: Sent) -> Sent {
             table::of_section(section.key).any(|s| s.parts.iter().any(|p| p.key == *key))
         })
         .collect();
-    if !rows.is_empty() && section.key == "repos" {
-        kept.push(("rules".into(), rules::to_text(&rules::posted(&rows))));
+    if section.key == "repos" {
+        if !rows.is_empty() {
+            kept.push(("rules".into(), rules::to_text(&rules::posted(&rows))));
+        }
+        if let Some(rows) = repos::posted(&listed) {
+            kept.push(("repos".into(), repos::to_text(&rows)));
+        }
     }
     kept
 }
@@ -290,7 +300,17 @@ async fn check(
         .iter()
         .flat_map(|list| context[*list].as_array().cloned().unwrap_or_default())
         .flat_map(|item| item["parts"].as_array().cloned().unwrap_or_default())
-        .map(|part| json!({"fid": part["fid"], "error": part["error"]}))
+        .flat_map(|part| {
+            // a Repos row's own error sits under the row: `e-repo-<n>`
+            let rows = part["repos"]["rows"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let under = rows
+                .into_iter()
+                .map(|row| json!({"fid": format!("repo-{}", row["n"]), "error": row["error"]}));
+            std::iter::once(json!({"fid": part["fid"], "error": part["error"]})).chain(under)
+        })
         .collect();
     let mut all = context;
     all["parts"] = json!(parts);

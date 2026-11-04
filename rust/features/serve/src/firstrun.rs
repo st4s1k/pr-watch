@@ -18,8 +18,20 @@ fn install_dir(app: &App) -> PathBuf {
 
 pub fn setup(app: &App) -> Setup {
     let (watcher, state_dir) = (app.shared.watcher.clone(), app.shared.state_dir.clone());
-    let shared = app.shared.clone();
+    let (shared, on_phone) = (app.shared.clone(), app.shared.clone());
+    let state = app.shared.clone();
     Setup {
+        phone_state: Arc::new(move || state.phone.answer(&state)),
+        phone_switch: Arc::new(move |on| {
+            let shared = on_phone.clone();
+            Box::pin(async move {
+                let request = json!({"on": on});
+                shared
+                    .phone
+                    .switch(&shared, crate::routes::router, &request)
+                    .await
+            })
+        }),
         first_check: Arc::new(move || {
             let (watcher, state_dir) = (watcher.clone(), state_dir.clone());
             Box::pin(async move {

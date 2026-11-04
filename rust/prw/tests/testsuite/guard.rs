@@ -456,3 +456,29 @@ fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
         assert_eq!(run.code, 0, "{kind}: {}", run.err);
     }
 }
+
+#[test]
+fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
+    let (s, folder) = world();
+    fs::create_dir_all(s.home().join("t/X")).expect("a ticket folder");
+    fs::create_dir_all(s.home().join("t-beside")).expect("a folder beside it");
+    let limits = json!({"kind": "review", "folders": [folder], "tickets_dir": "~/t"}).to_string();
+    // TMPDIR elsewhere: the sandbox's home is in the temp folder, which every session may use
+    let run = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    for command in [
+        "grep -rn x ~/t",
+        "rg x ~/t/X",
+        "find ~/t -name WORK.md",
+        "gh repo view owner/repo",
+    ] {
+        assert_eq!(run(command).code, 0, "{command}");
+    }
+    assert!(refused(&run("grep -rn x ~/t-beside")));
+}

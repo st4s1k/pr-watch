@@ -5,7 +5,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { liveVip, marks, unvip, vip, vipDone, vipFile as vipFileOf } from '../vip.ts'
+import { liveVip, marks, moreParts, unvip, vip, vipDone, vipFile as vipFileOf } from '../vip.ts'
 const vipFile = (lane) => vipFileOf(lane, false)   // these worlds have no state/.lane-ids: the old names
 
 const ITEMS = [
@@ -94,4 +94,19 @@ test('a pending old build-now file becomes the first mark and is removed', () =>
   const again = world({ 'build-now-queue.json': old, [vipFile('queue')]: JSON.stringify([{ item: 'second-item', title: 'Second item.', who: 'you', at: 'y' }]) })
   assert.equal(marks(again, 'queue').length, 1)           // already marked: not twice
   assert.ok(!('build-now-queue.json' in again.files))
+})
+
+test('a mark stays while the item has more parts, by its "Built in N parts" and "Part K built" lines', () => {
+  const part = (n) => `Part ${n} built 2026-11-03: words.\n`
+  const three = 'Built in 3 parts.\n'
+  assert.equal(moreParts(three + part(1)), true)
+  assert.equal(moreParts(three + part(1) + part(2)), true)
+  assert.equal(moreParts(three + part(1) + part(2) + part(3)), false)
+  assert.equal(moreParts('**Plain.** *(S · feature)* Words.\n'), false)   // no "Built in" line: as before
+  const w = world()
+  vip(w, 'queue', 'first-item')
+  vipDone(w, 'queue', 'first-item', three + part(1))
+  assert.deepEqual(titles(w), ['First item.'])
+  vipDone(w, 'queue', 'first-item', three + part(1) + part(2) + part(3))
+  assert.deepEqual(titles(w), [])
 })

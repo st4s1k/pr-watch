@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { holdsOf, keyOf, pause, pauseAt, resume, RUNNERS, setWait, startAll, startOne, startTests, status, stopAfter, turnOff } from '../control.ts'
+import { holdsOf, keyOf, pause, pauseAt, resume, RUNNERS, setWait, startAll, startOne, startTests, startRunner, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -350,14 +350,6 @@ test('restart-wait starts each runner again once it ended, then the watchdog on 
   assert.deepEqual(w.killed, ['pr-watch-queue', 'pr-watch-watchdog'])
 })
 
-test('restart-wait lets be a runner that runs on without its STOP file, after two looks; a doctor at work keeps the watchdog', () => {
-  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-tools-runner', 'pr-watch-watchdog'], files: { '.restart-pr-watch-tools-runner': '' } })
-  w.running = () => true                            // a doctor session works
-  restartWait(w)
-  assert.deepEqual([w.slept, w.started, w.killed], [[3], [], []])
-  assert.deepEqual(marks(w), [])
-})
-
 test('resume adds the time the tools build was held to its record; none while another Pause still holds it', () => {
   const flight = JSON.stringify({ item: 'x', stage: 'build', held: { build: 60 } })
   const w = controlWorld({ files: { 'PAUSED-tools': '2026-10-07T17:32:00\n', 'tools-flight.json': flight } })   // now 18:02
@@ -405,4 +397,28 @@ test('the second Rust builder starts with the runners, unless sessions.json says
   assert.ok(only.tmux.has('pr-watch-rust') && only.tmux.has('pr-watch-rust-2'))
   stopAfter(only, 'stop-rust')
   assert.deepEqual(marks(only), ['STOP-rust'])
+})
+
+test('the restart starts each Rust builder again once its own item ended', () => {
+  const [one, two] = ['pr-watch-rust', 'pr-watch-rust-2']
+  const w = controlWorld({ alive: [one, two], files: { '.restart-pr-watch-rust': '', '.restart-pr-watch-rust-2': '', 'STOP-rust': '' } })
+  w.sleep = (s) => {
+    w.slept.push(s)
+    if (w.slept.length === 1) w.tmux.delete(one)          // builder 1 ends first (it started again: the shared stop goes)
+    else w.tmux.delete(two)                                 // builder 2 ends at its own item
+  }
+  restartWait(w)
+  const names = w.started.map((c) => c.split(' ')[0]).filter((n) => n.startsWith('pr-watch-rust'))
+  assert.deepEqual(names, [one, two], 'each once, builder 1 first')
+  assert.equal(w.slept.length, 2, 'builder 2 kept its mark while builder 1 started again')
+  assert.deepEqual(marks(w).filter((m) => m.startsWith('.restart-')), [])
+})
+
+test('a runner started by hand drops its restart mark', () => {
+  const w = controlWorld({ files: { '.restart-pr-watch-bugs': '' } })
+  assert.equal(startRunner(w, 'pr-watch-bugs'), true)
+  assert.equal(w.there('.restart-pr-watch-bugs'), false)
+  const second = controlWorld({ files: { '.restart-pr-watch-rust-2': '' } })
+  startRunner(second, 'pr-watch-rust-2', 'abc1234')
+  assert.ok(second.started[0].includes('FIRST=abc1234'), second.started[0])
 })

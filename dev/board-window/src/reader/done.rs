@@ -43,6 +43,7 @@ pub(crate) fn name(key: &str) -> &'static str {
         "bugs" => "Bugs",
         "testfix" => "Tests",
         "tools" => "Tools",
+        "rust2" => "Rust 2",
         _ => "Rust",
     }
 }

@@ -105,6 +105,29 @@ impl Limits {
     }
 }
 
+impl Limits {
+    /// True when `path` is in the scratchpad Claude Code keeps for this session, `/tmp/claude-<uid>/<project>/<session>/scratchpad/`:
+    /// the only place outside its folders it may write. A sibling session's scratchpad is not.
+    pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
+        let Some(session) = session.filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        let root = resolve(Path::new("/tmp"), Path::new("/"));
+        let resolved = resolve(&expand(path), cwd);
+        let Ok(rest) = resolved.strip_prefix(&root) else {
+            return false;
+        };
+        let parts: Vec<_> = rest.components().collect();
+        parts.len() > 4
+            && parts[0]
+                .as_os_str()
+                .to_string_lossy()
+                .starts_with("claude-")
+            && parts[2].as_os_str() == session
+            && parts[3].as_os_str() == "scratchpad"
+    }
+}
+
 /// The folder, and where each link directly in it leads.
 fn with_links(folder: &Path) -> Vec<PathBuf> {
     let links = std::fs::read_dir(folder)

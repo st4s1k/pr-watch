@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a fix session that could not write to its scratchpad
+
+- **Fixed** A fix session can now write its description and push note in its own scratchpad folder, not only in the worktree.
+  The guard refused it before (error `3f7439063366`). Another session's scratchpad stays closed.
+
 ### The same Rust tests stop failing in other runs: the fakes are built and started once
 
 - **Fixed** Nothing changes for you, only the tests. No test process runs `cargo build` under nextest any more. It

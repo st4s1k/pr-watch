@@ -448,6 +448,30 @@ fn a_session_reads_its_own_saved_tool_output_and_nothing_else_there() {
 }
 
 #[test]
+fn a_session_writes_in_its_own_scratchpad_and_not_a_siblings() {
+    let (s, folder) = world();
+    let pad = |session: &str| format!("/tmp/claude-1000/-proj/{session}/scratchpad/body.md");
+    for kind in KINDS {
+        let limits = limits(kind, &folder, &[]);
+        let run = |path: &str| {
+            let call = json!({"tool_name": "Write", "tool_input": {"file_path": path},
+                "cwd": folder, "session_id": "s1"});
+            s.prw_with(
+                &[("TMPDIR", "/var/empty")],
+                &call.to_string(),
+                &["guard", &limits],
+            )
+        };
+        assert_eq!(run(&pad("s1")).code, 0, "{kind}");
+        assert!(refused(&run(&pad("s2"))), "{kind}");
+        assert!(
+            refused(&run("/tmp/claude-1000/-proj/s1/other/body.md")),
+            "{kind}"
+        );
+    }
+}
+
+#[test]
 fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
     let (s, folder) = world();
     let command = "prw ask API-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";

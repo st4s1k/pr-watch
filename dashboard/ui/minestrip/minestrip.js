@@ -108,7 +108,7 @@ const mineStrip = (() => {
     const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "", key = esc(`${pr.repo}#${pr.number}`);
     const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${st.push ? ` · fixed ${st.push}` : ""}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
     return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
-      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
+      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing" title="${esc(now)}">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
       st.push ? `>${slot("word", key)}` : ` aria-hidden="true">${SAID[st.state]}`}</span></div>`;   // a push's word is its button: it stays out of aria-hidden
   }
   const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open

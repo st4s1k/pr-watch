@@ -11,6 +11,7 @@
   .rfreview { color: var(--blue); font-weight: 700; }
   .rfok { color: var(--green); font-weight: 700; }
   .rfrest, .rfwho { color: var(--muted); font-weight: 400; }
+  .rfold .rfwho { max-width: 45cqw; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* at most half the row, cut with "…"; the title keeps the full text */
   .rfgreen { margin: 6px 0 0; color: var(--muted); font-size: var(--size-body); }
   .rfsoft { margin-top: 6px; }
   .rfold .mrheads { margin: 6px 0 0; color: var(--muted); font-size: var(--size-small); }   /* a decision the architecture has yet to say */

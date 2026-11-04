@@ -4516,6 +4516,24 @@ class Components(ReadOnly):
         self.assertEqual(page.js("d.querySelector('.mdoing').textContent"), "tests are red", "no call: the session's own line")
         self.assertEqual(page.errors(), [])
 
+    def test_a_long_session_line_is_cut_with_dots_and_keeps_its_text_as_the_title(self):
+        """Item: "A long session line on a PR card is cut with "…"". A step's line of 300 letters with no space is one
+        line inside the card, cut with "…", its title the full text; a Ready fold row's owner cell is at most half the
+        row, cut with "…", and the title column keeps its room."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({live: [{fix: true, busy: true, doing: 'x'.repeat(300), now: '', nowSince: ''}], " + self.ON_IT.split("live")[0] + "}); 0")
+        got = page.js("""(() => { const e = d.querySelector('.mdoing'), c = getComputedStyle(e), r = e.getBoundingClientRect(), p = d.getBoundingClientRect();
+          return [e.title === 'x'.repeat(300), c.whiteSpace, c.overflow, c.textOverflow, r.right <= p.right + 1]; })()""")
+        self.assertEqual(got, [True, "nowrap", "hidden", "ellipsis", True], "the step's line: one line, cut, titled")
+        got = page.js("""(() => { const card = document.createElement('div'); card.style.cssText = 'width:420px;container-type:inline-size';
+          card.innerHTML = '<div class="rfold"><div class="morow"><i class="momk"></i><span class="motext">A finding title</span><span class="mostate rfwho">' + 'y'.repeat(300) + '</span><i></i></div></div>';
+          document.body.append(card); const row = card.querySelector('.morow'), who = card.querySelector('.rfwho'), text = card.querySelector('.motext');
+          const w = who.getBoundingClientRect(), t = text.getBoundingClientRect(), r = row.getBoundingClientRect(), c = getComputedStyle(who);
+          return [w.width <= r.width / 2 + 1, t.right <= w.left + 1, w.right <= r.right + 1, c.textOverflow, c.overflow]; })()""")
+        self.assertEqual(got, [True, True, True, "ellipsis", "hidden"], "the fold row's owner: half the row at most, the title not under it")
+        self.assertEqual(page.errors(), [])
+
     def test_the_on_it_clock_ticks_without_a_redraw(self):
         """Item: "A My PRs card shows its fix session at work". "on it 6 s" on the step's fact, on the sub-line and on
         the Open part's rows goes up each second: one function of the page's 1 s loop writes the text of each

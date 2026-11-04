@@ -169,6 +169,10 @@ fn run(
             command.extend([flag.to_string(), value.clone()]);
         }
     }
+    let tickets = settings::setting(state_dir, "tickets_dir");
+    if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
+        command.extend(["--add-dir".into(), dir.display().to_string()]);
+    }
     command.extend([
         "--settings".into(),
         settings_json(&prw, state_dir, options, job, id).to_string(),
@@ -189,6 +193,21 @@ fn run(
         pr: &session.pr,
     };
     start::run(state_dir, id, &label, &setup, &command)
+}
+
+/// The `tickets_dir` a review may search (the guard's limits name it for a review only): Claude Code refuses a read
+/// outside the session's folders in don't-ask mode, so it goes with `--add-dir`. `~` is the home folder; none when
+/// the setting is empty or the folder is missing.
+fn tickets_folder(setting: &str, kind: Kind) -> Option<PathBuf> {
+    if setting.is_empty() || !matches!(kind, Kind::Review) {
+        return None;
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let dir = match (setting.strip_prefix("~/"), home) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => PathBuf::from(setting),
+    };
+    dir.is_dir().then_some(dir)
 }
 
 /// The same for every kind: whose session it is, where `prw` and the state folder are, the Docker config, and gh
@@ -269,6 +288,16 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_review_adds_the_tickets_folder_when_it_exists() {
+        let dir = std::env::temp_dir();
+        let set = dir.to_string_lossy().into_owned();
+        assert_eq!(tickets_folder(&set, Kind::Review), Some(dir));
+        assert_eq!(tickets_folder(&set, Kind::Build), None);
+        assert_eq!(tickets_folder("", Kind::Review), None);
+        assert_eq!(tickets_folder("/no/such/folder-prw", Kind::Review), None);
+    }
 
     #[test]
     fn a_resumed_ticket_session_knows_its_repo_from_its_folder() {

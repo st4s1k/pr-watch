@@ -4674,6 +4674,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the dev tools' TypeScript about 73,000 lines with its tests; 30 shell scripts, 3,300 lines. Why: the maintainer,
   2026-10-30: "no JS/typescript except UI, no python, just rust for backend, btw shell scripts are not cross-platform,
   gotta use rust there I think as well", then quiz "App first, then dev tools".
+  Then (2026-11-05): the /devboard plugin is gone. The one TypeScript allowed outside the page is the settle mod.
+  Its 20 or so lines run /clear and "resume" inside Claude Code, which loads only JavaScript mods. Rust decides
+  when, and the mod only calls Claude Code. Why: quiz "Now, in tools", on the cut message ("Chats settle by
+  topic, not by size").
 
 - **The Rust plan's last calls (2026-10-30).** (1) Four new crates: reqwest with rustls (Jira and the usage read over
   HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's
@@ -6342,6 +6346,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   waits only on agents or the maintainer. Why: the maintainer, "don't forget to settle periodically if chat size
   grows", then "or make it a separate command / hook, that settle uses, cause settle has a certain responsibility
   attached to it" (tools item handover-command).
+  Then (2026-11-05): the clear and the resume run through a small Claude Code mod, not Ghostty's scripting. At
+  00:44 the Stop hook typed /clear into a message the maintainer was still writing, and it went out cut at "and I".
+  Ghostty cannot read its screen, so typed keys cannot wait for an empty box. The mod runs Claude Code's own /clear
+  and submits "resume", and a probe showed a half typed message stays in the box. Rust still decides when, in
+  `settle stop`. The mod is the one TypeScript exception in "Rust for everything but UI". Why: the maintainer, "you
+  wrote clear when I was typing"; quiz "Now, in tools" (tools item settle-clears-by-mod).
 - **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-03).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard

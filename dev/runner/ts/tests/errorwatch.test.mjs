@@ -399,7 +399,7 @@ test('a board that cannot be read closes nothing; a stop lasting into the next d
   assert.deepEqual(k.take(66), ['runner-aaaaaaaaaaaa'])
 })
 
-// The runners' own red errors, from the board's read by the real program (board-window progress) on the saved state folder of
+// The runners' own red errors, from the board's read by the real program (prw-dev progress) on the saved state folder of
 // a paused lane with parked items (board-window/tests/progress/parked): the inbox files two runners could not apply (the tests
 // that failed since the last good suite are stuck rows too, but a failed test is a test result, not a runner's error)
 test("the runners' own errors from the board's read: what was not applied (the parked case)", () => {

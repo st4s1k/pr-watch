@@ -3,13 +3,13 @@
 // and on which model, yours and the others on this Mac, Clean up, and the log's last lines. Real files in a temp tools
 // folder and a temp Claude folder, a ps sample for the process table. No real state, no window, no tmux session.
 mod common;
-use board_window::reader::loglines;
-use board_window::reader::models::ModelRow;
-use board_window::reader::procs::ps_lines;
-use board_window::reader::sessions::{self, Cost, Dirs, On, Sessions};
-use board_window::reader::transcripts::{self, Place, Places};
-use board_window::reader::Kept;
-use board_window::{saved, Board};
+use prw_dev::reader::loglines;
+use prw_dev::reader::models::ModelRow;
+use prw_dev::reader::procs::ps_lines;
+use prw_dev::reader::sessions::{self, Cost, Dirs, On, Sessions};
+use prw_dev::reader::transcripts::{self, Place, Places};
+use prw_dev::reader::Kept;
+use prw_dev::{saved, Board};
 use common::{drawn_from, fold, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use jiff::tz::TimeZone;

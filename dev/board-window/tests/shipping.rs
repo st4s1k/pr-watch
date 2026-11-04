@@ -2,7 +2,7 @@
 // runs and wrote no line yet, and a commit git cannot find (an error with its reason, never a guess). The release side (a tag,
 // WORK.md only) is in runnerstate.rs.
 mod common;
-use board_window::reader::shipping::{self, Ship, StageState};
+use prw_dev::reader::shipping::{self, Ship, StageState};
 use common::{at, tagged_repo, Tools};
 
 /// The ship of these lines (the stamps are all minutes of 2026-10-30), `run` the ship that runs now; read at 10:30

@@ -1,9 +1,9 @@
 // The notifications marked seen (Mark all seen, Dismiss) are kept in state/.board-seen.json: a new window shows none of them
 // again, a later event with the same words shows again, and the file keeps the newest 1,000.
 mod common;
-use board_window::reader::releases::{Made, Release};
-use board_window::reader::testsjob::Outcome;
-use board_window::Board;
+use prw_dev::reader::releases::{Made, Release};
+use prw_dev::reader::testsjob::Outcome;
+use prw_dev::Board;
 use common::{click, drawn_from, fold, quiet, released, tests_job, World, H, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::Value;

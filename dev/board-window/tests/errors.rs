@@ -2,9 +2,9 @@
 // queue.log (given as lines), the item files, and a temp git repo for the fixes that landed on main (the read in Rust,
 // part 10). What it cannot read is red where the card would show it and counted in the header, never a calm card.
 mod common;
-use board_window::reader::errors::{self, Errors, Status};
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board};
+use prw_dev::reader::errors::{self, Errors, Status};
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board};
 use common::{ago, at, commit_files, drawn_from, fold, git, tag_head, texts_and_dots, Tools, WIDE};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -207,11 +207,11 @@ fn a_kind_banana_is_red_and_counted() {
     let mut h = drawn_from(Board::new(r), WIDE);
     let head = words_in(&h, "ERRORS");
     let n = head.iter().position(|x| x.words == "not read").expect("the head says not read");
-    assert!(head[n - 1].words == "1" && head[n - 1].colour == board_window::theme::RED, "its count is red");
+    assert!(head[n - 1].words == "1" && head[n - 1].colour == prw_dev::theme::RED, "its count is red");
     fold(&mut h, "Errors");
     let texts = words_in(&h, "ERRORS");
     let red = texts.iter().find(|x| x.words == why).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
 }
 
 #[test]
@@ -234,11 +234,11 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     let mut h = drawn_from(Board::new(r), WIDE);
     let texts = words_in(&h, "ERRORS");
     assert!(!texts.iter().any(|x| x.words.contains("handled today") || x.words.contains("in progress")), "a calm 0 is drawn");
-    assert!(texts.iter().any(|x| x.words == "not read" && x.colour == board_window::theme::RED), "the head says so");
+    assert!(texts.iter().any(|x| x.words == "not read" && x.colour == prw_dev::theme::RED), "the head says so");
     fold(&mut h, "Errors");
     let texts = words_in(&h, "ERRORS");
     let red = texts.iter().find(|x| x.words.starts_with("state/errors.json is not JSON")).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
 }
 
 #[test]

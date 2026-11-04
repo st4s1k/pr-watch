@@ -2,8 +2,8 @@
 // saved state folder of a normal day (tests/progress/day) is a board, with its runners, queues and usage. Its own file: it
 // changes the PATH of its process.
 mod common;
-use board_window::live;
-use board_window::reader::Kept;
+use prw_dev::live;
+use prw_dev::reader::Kept;
 use common::Case;
 use std::process::Command;
 

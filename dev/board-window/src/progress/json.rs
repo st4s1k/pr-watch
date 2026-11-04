@@ -1,4 +1,4 @@
-// What `board-window progress <tools> --json` prints: the names the runner reads (runner/ts/boardread.mjs, for the usage gate's
+// What `prw-dev progress <tools> --json` prints: the names the runner reads (runner/ts/boardread.mjs, for the usage gate's
 // ask before each build, the dev health check and the error watch), made from the same typed read the window draws. The
 // feature runner's block is at the top, as it was in the TypeScript reader's data: runner, building, queue; the bug, tests and
 // Rust runners' under bugs, testfix and rust; the tools runner's under tools. A value that could not be read is null here, and

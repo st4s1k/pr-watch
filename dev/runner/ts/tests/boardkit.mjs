@@ -1,4 +1,4 @@
-// The Rust program the runner reads the board with (board-window progress), run on the saved state folders of
+// The Rust program the runner reads the board with (prw-dev progress), run on the saved state folders of
 // board-window/tests/progress/ (a normal day, builds waiting for room, a paused lane with parked items): a temp tools folder
 // above a git repo made from the case's releases.txt, the built program linked in as the runner finds it, and the
 // environment that stands in for the Mac (the clock, ps, tmux's panes, Claude's home). The twin of the Rust tests'
@@ -19,7 +19,7 @@ export function program() {
   const cargo = join(process.env.HOME || homedir(), '.cargo', 'bin', 'cargo')
   const ran = spawnSync(cargo, ['build', '--release', '--quiet', '--manifest-path', join(CRATE, 'Cargo.toml')], { encoding: 'utf8' })
   if (ran.status !== 0) throw new Error(`cargo build --release: ${ran.stderr}`)
-  return (built = join(CRATE, 'target', 'release', 'board-window'))
+  return (built = join(CRATE, 'target', 'release', 'prw-dev'))
 }
 
 const git = (dir, when, ...args) => {

@@ -2,7 +2,7 @@
 // PageDown a window less a row, Home and End to the ends. Nothing scrolls while a box has the keyboard.
 mod common;
 use common::{card, drawn_from, running, settle, H, READ};
-use board_window::{Board, Recorder, saved};
+use prw_dev::{Board, Recorder, saved};
 use eframe::egui::{self, accesskit::Role, Key};
 use egui_kittest::kittest::{By, Queryable};
 
@@ -52,7 +52,7 @@ fn home_and_end_go_to_the_ends() {
 #[test]
 fn no_key_scrolls_while_a_box_has_the_keyboard() {
     let mut r: serde_json::Value = serde_json::from_str(READ).unwrap();
-    common::usage(&mut r, |u| u.gate.mode = board_window::reader::gaterule::Mode::Auto);
+    common::usage(&mut r, |u| u.gate.mode = prw_dev::reader::gaterule::Mode::Auto);
     let mut h = running(r, &Recorder::new(), 1100.0);
     h.set_size(egui::vec2(1100.0, HIGH));
     settle(&mut h);

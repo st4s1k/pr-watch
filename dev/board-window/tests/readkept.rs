@@ -1,8 +1,8 @@
 // The reader keeps files in memory and reads one again only when it changes; queue.log is read with its archive days, a
 // day gzipped included. Made-up state folders, no real state and no window.
 mod common;
-use board_window::reader::log::past_lines;
-use board_window::reader::{overlay_in, Kept};
+use prw_dev::reader::log::past_lines;
+use prw_dev::reader::{overlay_in, Kept};
 use common::World;
 use serde_json::json;
 use std::fs;

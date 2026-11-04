@@ -1,5 +1,5 @@
 // The dev session's guard (src/guard.rs): per rule the past mistake is refused and a clean input is allowed.
-use board_window::guard::refusal;
+use prw_dev::guard::refusal;
 use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -20,8 +20,8 @@ fn stash_pop_is_refused_and_a_named_push_or_list_is_allowed() {
 
 #[test]
 fn pkill_that_matches_itself_is_refused() {
-    assert!(refusal(&bash("pkill -f board-window/target/release/board-window")).is_some());
-    assert!(refusal(&bash("pkill -f '[b]oard-window/target/release/board-window'")).is_none());
+    assert!(refusal(&bash("pkill -f board-window/target/release/prw-dev")).is_some());
+    assert!(refusal(&bash("pkill -f '[b]oard-window/target/release/prw-dev'")).is_none());
 }
 
 #[test]

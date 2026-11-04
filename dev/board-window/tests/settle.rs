@@ -1,7 +1,7 @@
-// `board-window settle`: /settle's save (the checks, the hand-over, the lessons' table, the flag) and its Stop hook,
+// `prw-dev settle`: /settle's save (the checks, the hand-over, the lessons' table, the flag) and its Stop hook,
 // which types /clear once when the flag is set. A temp repo with its tools folder (`<dir>/dev`) in the target's tmp
 // folder; SETTLE_SENT stands for the typing into Ghostty, so no osascript ever runs here.
-use board_window::settle::{handover, refusals, Fix, Lesson, Settle};
+use prw_dev::settle::{handover, refusals, Fix, Lesson, Settle};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -35,9 +35,9 @@ impl Repo {
         self.tools().join("state/.settle-clear")
     }
 
-    /// `board-window settle <cmd> <tools>` with `input` on stdin, typing into `sent`
+    /// `prw-dev settle <cmd> <tools>` with `input` on stdin, typing into `sent`
     fn run(&self, cmd: &str, input: &str, sent: &Path) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_board-window"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["settle", cmd])
             .arg(self.tools())
             .env("SETTLE_DELAY", "0")

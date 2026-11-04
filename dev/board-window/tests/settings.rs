@@ -2,9 +2,9 @@
 // error (drawn red, counted in the header), never a default; a missing one is the runner's own default; the model rows
 // come from the newest session that ran on an alias, else Claude Code's own cache.
 mod common;
-use board_window::reader::settings::{self, Settings, Source};
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board};
+use prw_dev::reader::settings::{self, Settings, Source};
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board};
 use common::{drawn_from, fold, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;
@@ -50,7 +50,7 @@ fn an_unknown_source_is_red_not_api_credit() {
     fold(&mut h, "Settings");
     let (texts, _) = texts_and_dots(&h);
     let face = texts.iter().find(|t| t.words == "banana").expect("the face says banana");
-    assert_eq!(face.colour, board_window::theme::RED);
+    assert_eq!(face.colour, prw_dev::theme::RED);
     assert_eq!(h.get_by_label("source tools").accesskit_node().description().is_some_and(|d| d.contains("banana")), true);
 }
 
@@ -169,7 +169,7 @@ fn with_no_session_the_claude_json_cache_does() {
 
 #[test]
 fn a_model_id_in_words() {
-    use board_window::reader::models::name;
+    use prw_dev::reader::models::name;
     assert_eq!(name("claude-opus-5-5"), "Opus 5.5");
     assert_eq!(name("claude-haiku-4-5-20251001"), "Haiku 4.5");
     assert_eq!(name("claude-sonnet-4-20250514"), "Sonnet 4");

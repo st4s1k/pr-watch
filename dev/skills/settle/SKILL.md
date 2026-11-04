@@ -1,7 +1,7 @@
 ---
 name: settle
 description: Settle the topic: check its decision and item, sort its lessons, save the hand-over, clear and resume. Use on /settle, or when the maintainer's message opens a new topic while the current one is settled.
-allowed-tools: Bash(dev/board-window/target/release/board-window settle save *) Bash(prw writing check *)
+allowed-tools: Bash(dev/board-window/target/release/prw-dev settle save *) Bash(prw writing check *)
 metadata:
   skill-docs-version: "6"
 ---
@@ -30,7 +30,7 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
 4. Save:
 
    ```
-   dev/board-window/target/release/board-window settle save dev <<'JSON'
+   dev/board-window/target/release/prw-dev settle save dev <<'JSON'
    {"topic": "<name>", "done": false, "points": ["DECISIONS.md:<line>", "dev/topics/<name>.md"],
     "carried": "", "lessons": [{"rule": "...", "seen": 1, "fix": "memory", "by": "dev/memory/<note>.md",
     "mistake": "..."}]}

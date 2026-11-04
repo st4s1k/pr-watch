@@ -3,11 +3,11 @@
 // first read it is a plain "Status". Right to left the header reads Live, the load, Status; the load reads "Load 3.2 · 10 cores"
 // and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
 mod common;
-use board_window::header::fit;
-use board_window::loadmeter::Meter;
-use board_window::reader::stuck::{StuckRow, Tone as Row};
-use board_window::theme::{Tone, AMBER, RED, TEXT};
-use board_window::{saved, summary, Board};
+use prw_dev::header::fit;
+use prw_dev::loadmeter::Meter;
+use prw_dev::reader::stuck::{StuckRow, Tone as Row};
+use prw_dev::theme::{Tone, AMBER, RED, TEXT};
+use prw_dev::{saved, summary, Board};
 use common::{card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots, watchdog, Text, H};
 use common::{hold, runner, set_stop, WIDE};
 use eframe::egui::{Id, Rect};
@@ -73,7 +73,7 @@ fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
     open_status(&mut h);
     h.get_by_label_contains("Off: nothing finds stuck items");
     // the Stop ends the watchdog first: no alarm, plain and not counted
-    set_stop(&mut r, board_window::reader::holds::How::Now);
+    set_stop(&mut r, prw_dev::reader::holds::How::Now);
     let h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status");
     assert_eq!(summary(&Board::new(r)), (0, Tone::Good));

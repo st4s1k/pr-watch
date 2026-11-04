@@ -4,8 +4,8 @@
 mod common;
 use common::{card, choose, picture, running, settle, H, READ, WIDE};
 
-use board_window::reader::gaterule::Mode;
-use board_window::Recorder;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::Recorder;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::Value;
@@ -242,7 +242,7 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
     let words: Vec<_> = common::texts_and_dots(&h).0.into_iter().filter(|x| usage.contains(x.rect.center())).collect();
     for why in [points, mode] {
         let found = words.iter().find(|x| x.words == why).unwrap_or_else(|| panic!("{why} is not drawn"));
-        assert_eq!(found.colour, board_window::theme::RED);
+        assert_eq!(found.colour, prw_dev::theme::RED);
     }
     // the reason for the points sits at the points' row, the mode's under the dropdown, above the rows
     let (row, under) = (words.iter().find(|x| x.words == points).unwrap(), words.iter().find(|x| x.words == mode).unwrap());

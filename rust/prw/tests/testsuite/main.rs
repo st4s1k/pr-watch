@@ -19,6 +19,7 @@ mod act_rebase_lease;
 mod act_review_post;
 mod act_rules_write;
 mod act_switch;
+mod cards_pills;
 mod chats;
 mod check_loop;
 mod checkout_dirty;

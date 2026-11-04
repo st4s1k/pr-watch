@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My PRs cards in Rust: the Base moved pill, the changes link and the commit count
+- **Changed** Nothing changes for you yet, the Rust app is not live. Its My PRs cards now carry `staleMain` (the
+  "Base moved" pill), `changesUrl` (the link on "Changes requested") and `commits` (for "2 commits: fold them into one").
+- **Added** The check reads the commit count, the repo's own "Stale main" check and each review's page from the one
+  GraphQL query. A test runs `prw` with the fake gh and checks all three.
+
 ### A review session may run gh repo view on a watched repo
 
 - **Fixed** A review session no longer gets "refused" when the pr-review skill tells it to run `gh repo view <owner/repo>`. The guard now lists `repo view` among a review's `gh` reads.

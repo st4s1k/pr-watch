@@ -1,6 +1,6 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
 use prw_pr::conversation;
-use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Thread};
+use prw_pr::picture::{Checks, FailedCheck, Picture, Review, StaleMain, Thread};
 use serde_json::Value;
 
 use crate::ticket;
@@ -30,6 +30,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             state: text(review, &["state"]).into(),
             head: text(review, &["commit", "oid"]).into(),
             mine: is_me(text(review, &["author", "login"])),
+            url: text(review, &["url"]).into(),
         })
         .collect();
     let mut findings = 0;
@@ -80,11 +81,15 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
                     })
             })
             .collect(),
-        waits: if verdicts(&reviews).1 {
+        waits: if verdicts(&reviews).1.is_some() {
             vec!["changes requested".into()]
         } else {
             Vec::new()
         },
+        commits: u32::try_from(node["commits"]["totalCount"].as_u64().unwrap_or(0))
+            .unwrap_or(u32::MAX),
+        changes_url: verdicts(&reviews).1.unwrap_or_default().into(),
+        stale_main: stale_main(node),
         reviews,
         ticket: ticket::find(text(node, &["headRefName"]), text(node, &["title"]))
             .unwrap_or_default(),
@@ -169,22 +174,69 @@ fn checks(node: &Value) -> Checks {
     checks
 }
 
-/// (people whose last verdict approves, someone's last verdict asks for changes). A comment is no verdict.
-fn verdicts(reviews: &[Review]) -> (u32, bool) {
-    let mut last: Vec<(&str, &str)> = Vec::new();
+/// The repo's own "Stale main" check of the last commit (a status or a check run of that name), never CI.
+fn stale_main(node: &Value) -> Option<StaleMain> {
+    let contexts = list(
+        &node["commits"]["nodes"][0],
+        &["commit", "statusCheckRollup", "contexts", "nodes"],
+    );
+    let context = contexts.iter().find(|context| {
+        let name = ["context", "name"]
+            .iter()
+            .map(|key| text(context, &[key]))
+            .find(|found| !found.is_empty())
+            .unwrap_or_default();
+        name.trim().eq_ignore_ascii_case("stale main")
+    })?;
+    let (status, conclusion, state) = (
+        text(context, &["status"]),
+        text(context, &["conclusion"]),
+        text(context, &["state"]),
+    );
+    let word = if context.get("context").is_some() {
+        match state {
+            "SUCCESS" => "green",
+            "PENDING" | "EXPECTED" => "pending",
+            _ => "red",
+        }
+    } else if status != "COMPLETED" {
+        "pending"
+    } else if ["SUCCESS", "NEUTRAL", "SKIPPED"].contains(&conclusion) {
+        "green"
+    } else {
+        "red"
+    };
+    let at = ["startedAt", "completedAt", "createdAt"]
+        .iter()
+        .map(|key| text(context, &[key]))
+        .find(|found| !found.is_empty())
+        .unwrap_or_default();
+    Some(StaleMain {
+        state: word.into(),
+        text: text(context, &["description"]).chars().take(200).collect(),
+        at: at.into(),
+    })
+}
+
+/// (people whose last verdict approves, the page of the latest review that still asks for changes). A comment is no
+/// verdict.
+fn verdicts(reviews: &[Review]) -> (u32, Option<&str>) {
+    let mut last: Vec<(&str, &str, &str)> = Vec::new();
     for review in reviews
         .iter()
         .filter(|r| ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str()))
     {
-        last.retain(|(by, _)| *by != review.by);
-        last.push((&review.by, &review.state));
+        last.retain(|(by, _, _)| *by != review.by);
+        last.push((&review.by, &review.state, &review.url));
     }
     let approvals = last
         .iter()
-        .filter(|(_, state)| *state == "APPROVED")
+        .filter(|(_, state, _)| *state == "APPROVED")
         .count();
     (
         u32::try_from(approvals).unwrap_or(0),
-        last.iter().any(|(_, state)| *state == "CHANGES_REQUESTED"),
+        last.iter()
+            .rfind(|(_, state, _)| *state == "CHANGES_REQUESTED")
+            .map(|(_, _, url)| *url),
     )
 }

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 const LOOK: Duration = Duration::from_millis(20);
 
 /// One call's answer and how long it took.
+#[derive(Debug)]
 pub struct Reply {
     pub out: String,
     pub took: Duration,
@@ -51,15 +52,40 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, F
         });
     }
     let err = err.join().unwrap_or_default();
-    Err(Failed::Said(reason(&err, name)))
+    Err(Failed::Said(reason(&err, &out, name)))
 }
 
-/// Why a program failed: the first non-empty line of its stderr that is not usage (gh prints the error, then usage).
-fn reason(err: &str, name: &str) -> String {
-    err.lines()
+/// Why a program failed: the first non-empty line of its stderr that is not usage (gh prints the error, then usage),
+/// then what its answer body says (gh api prints GitHub's JSON `message` and `errors` to stdout on a 4xx).
+fn reason(err: &str, out: &str, name: &str) -> String {
+    let line = err
+        .lines()
         .map(str::trim)
         .find(|line| !line.is_empty() && !line.starts_with("Usage:"))
-        .map_or_else(|| format!("{name} failed"), str::to_string)
+        .map_or_else(|| format!("{name} failed"), str::to_string);
+    match answer_detail(out) {
+        Some(detail) => format!("{line}: {detail}"),
+        None => line,
+    }
+}
+
+/// GitHub's `message` and `errors` from an answer body, on one line; none when the body is not that.
+fn answer_detail(out: &str) -> Option<String> {
+    let body: serde_json::Value = serde_json::from_str(out.trim()).ok()?;
+    let message = body["message"].as_str().filter(|text| !text.is_empty());
+    let errors = body["errors"]
+        .as_array()
+        .filter(|list| !list.is_empty())
+        .map(|list| {
+            list.iter()
+                .map(|one| one.as_str().map_or_else(|| one.to_string(), str::to_string))
+                .collect::<Vec<_>>()
+                .join("; ")
+        });
+    match (message, errors) {
+        (Some(message), Some(errors)) => Some(format!("{message} ({errors})")),
+        (message, errors) => message.map(str::to_string).or(errors),
+    }
 }
 
 fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String> {
@@ -74,16 +100,35 @@ fn drain(pipe: Option<impl Read + Send + 'static>) -> thread::JoinHandle<String>
 
 #[cfg(test)]
 mod tests {
-    use super::reason;
+    use super::{reason, run};
+    use std::process::Command;
+    use std::time::Duration;
 
     #[test]
     fn the_reason_is_the_error_line_not_the_blank_line_or_usage_after_it() {
         let err = "unknown flag: --hostname\n\nUsage:  gh release download [<tag>] [flags]\n\nFlags:\n  -D, --dir string\n\n";
-        assert_eq!(reason(err, "gh"), "unknown flag: --hostname");
+        assert_eq!(reason(err, "", "gh"), "unknown flag: --hostname");
     }
 
     #[test]
     fn a_silent_failure_says_the_program_failed() {
-        assert_eq!(reason("\n  \n", "gh"), "gh failed");
+        assert_eq!(reason("\n  \n", "", "gh"), "gh failed");
+    }
+
+    #[test]
+    fn a_422_answer_body_gives_its_message_and_errors() {
+        let mut command = Command::new("sh");
+        command.args([
+            "-c",
+            r#"echo '{"message":"Unprocessable Entity","errors":["Line must be part of the diff","Path is invalid"]}'; echo 'gh: Unprocessable Entity (HTTP 422)' >&2; exit 1"#,
+        ]);
+        let said = match run(command, "gh", Duration::from_secs(10)) {
+            Err(super::Failed::Said(line)) => line,
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        assert_eq!(
+            said,
+            "gh: Unprocessable Entity (HTTP 422): Unprocessable Entity (Line must be part of the diff; Path is invalid)"
+        );
     }
 }

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed GitHub's reason hidden when a review post gets HTTP 422
+
+- **Fixed** `prw review post` now shows why GitHub refused a review. It used to print only "HTTP 422", so a session could not tell which comment was refused. Now GitHub's `message` and `errors` follow it.
+
 ## v1.290.7 · 2026-11-04
 
 ### A conflict row names the session that solves it and the base it conflicts with

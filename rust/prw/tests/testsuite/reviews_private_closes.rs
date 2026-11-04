@@ -281,3 +281,40 @@ fn a_private_review_ends_when_its_pr_moved_to_fixing_meanwhile() {
     assert_eq!(end.code, 0, "{}", end.err);
     assert!(end.out.contains("1 open finding"), "{}", end.out);
 }
+
+/// `self-end` ends the pass as `end-pass` does, whatever its session does after: the pass is Ended, the card leaves
+/// Reviewing, and the next check queues nothing for that head.
+#[test]
+fn a_private_review_pass_ends_with_self_end_while_its_session_is_open() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    pass(&w, &remote.head, 0, json!([finding("Rename it", "")]));
+    assert!(alive(&w), "the session is still open");
+
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let state: String = db
+        .query_row(
+            "SELECT state FROM states WHERE tbl = 'pass' AND key = 'orders#167'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(state, "ended");
+
+    let server = serve(&w, 1);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    server.stop();
+    assert!(status["myPrs"][0]["background"].is_null(), "{status}");
+
+    check(&w, 2);
+    let queued: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM states WHERE tbl = 'pass' AND key = 'orders#167' AND state = 'queued'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(queued, 0, "the pass does not start again for this head");
+    assert!(alive(&w), "the session stays as it is");
+}

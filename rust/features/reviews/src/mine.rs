@@ -15,7 +15,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::{closes, findings, refschange, runs, ticketprint};
+use crate::{closes, endpass, findings, refschange, runs, ticketprint};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -217,7 +217,8 @@ pub fn end(
     let refs_only = refschange::finish(ctx, key, session, &head)?;
     findings::keep_all(ctx, key, &job, &written.findings, refs_only)?;
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
-    closes::pass_ended(ctx, key)?;
+    endpass::settle(ctx, key, session, &head)?;
+    crate::view::write(ctx, state_dir)?;
     if !refs_only || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
         keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     }

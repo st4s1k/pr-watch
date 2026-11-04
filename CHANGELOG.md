@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A private review's card stops saying it is reviewing when the review ends
+
+- **Fixed** When a private review of your PR ends, its card shows the result (findings, or Nothing found) at once. Before, it kept "Reviewing" until its session closed.
+- **Fixed** `prw review self-end` now ends the pass as `end-pass` does. The worker is free and the pass does not start again for that head.
+
 ### Settings looks like the dashboard, with a way back
 - **Changed** Settings now has the dashboard's fonts, buttons and fold arrows, and a header with `‹ Dashboard`.
   Before, "Undo last save" and the Advanced arrow were the browser's own.

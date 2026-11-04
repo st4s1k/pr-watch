@@ -127,9 +127,11 @@ async fn page_error(State(app): State<App>, Json(request): Json<Value>) -> Respo
     Json(json!({"ok": true})).into_response()
 }
 
-async fn health(State(app): State<App>) -> Response {
+async fn health(State(app): State<App>, Query(ask): Query_) -> Response {
     let (state_dir, registry) = (app.shared.state_dir.clone(), app.shared.registry.clone());
-    match tokio::task::spawn_blocking(move || prw_health::check(&state_dir, &registry).json()).await
+    let fresh = ask.get("fresh").is_some_and(|v| v == "1");
+    match tokio::task::spawn_blocking(move || prw_health::answer(&state_dir, &registry, fresh))
+        .await
     {
         Ok(found) => Json(found).into_response(),
         Err(why) => failed(why),

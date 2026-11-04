@@ -45,22 +45,38 @@ pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
             )),
         }
     }
-    for repo in repos
+    let readable: Vec<_> = repos
         .iter()
         .filter(|repo| out.contains(&repo.host_or_default()))
-    {
-        let args: Vec<String> = vec![
-            "api".into(),
-            format!("repos/{}", repo.repo),
-            "--jq".into(),
-            ".full_name".into(),
-        ];
-        if let Err(why) = gh.call(repo.host_or_default(), &args, LIMIT) {
-            found.push(Problem::new(
-                &format!("repo:{}", repo.repo),
-                format!("{}: cannot read {} ({})", repo.name, repo.repo, said(why)),
-            ));
-        }
-    }
+        .collect();
+    let gh = &gh;
+    let misses: Vec<Option<Problem>> = std::thread::scope(|scope| {
+        let looks: Vec<_> = readable
+            .iter()
+            .map(|repo| {
+                scope.spawn(move || {
+                    let args: Vec<String> = vec![
+                        "api".into(),
+                        format!("repos/{}", repo.repo),
+                        "--jq".into(),
+                        ".full_name".into(),
+                    ];
+                    gh.call(repo.host_or_default(), &args, LIMIT)
+                        .err()
+                        .map(|why| {
+                            Problem::new(
+                                &format!("repo:{}", repo.repo),
+                                format!("{}: cannot read {} ({})", repo.name, repo.repo, said(why)),
+                            )
+                        })
+                })
+            })
+            .collect();
+        looks
+            .into_iter()
+            .map(|look| look.join().ok().flatten())
+            .collect()
+    });
+    found.extend(misses.into_iter().flatten());
     found
 }

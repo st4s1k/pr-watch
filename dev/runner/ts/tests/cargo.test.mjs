@@ -97,6 +97,15 @@ test('runCargo: a failing test and a timed out test are named after the step', (
   assert.deepEqual(runCargo(k.fix, k.log, k.cargo), ['test', 'prw::jobs a_job_fails', 'prw::serve a_test_hangs'])
 })
 
+test('runCargo: nextest never stops at the first failure, the rerun neither', (t) => {
+  const out = 'echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"\n'
+  const k = standIn(t, 'nextest', out)
+  runCargo(k.fix, k.log, k.cargo)
+  const runs = readFileSync(k.log, 'utf8').split('\n').filter((l) => l.startsWith('$ cargo nextest'))
+  assert.ok(runs.length && runs.every((l) => l.includes('--no-fail-fast')))
+  assert.ok(readFileSync(`${k.log}.rerun`, 'utf8').includes('--no-fail-fast'))
+})
+
 test('runCargo: the doctests are their own step, after nextest', (t) => {
   const k = standIn(t, 'test')
   assert.deepEqual(runCargo(k.fix, k.log, k.cargo), ['doctest'])

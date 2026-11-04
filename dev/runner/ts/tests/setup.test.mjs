@@ -121,4 +121,8 @@ test('macos: a slow first start says the Developer Tools line with the time, a f
   const fast = run('130')
   assert.equal(fast.status, 0)
   assert.doesNotMatch(fast.stdout, /Developer Tools/)
+  const tm = (t) => spawnSync('/bin/bash', [join(clone, 'dev', 'setup.sh'), 'macos'], { encoding: 'utf8',
+    env: { ...cleanEnv(), HOME: join(top, 'home'), PRW_FIRST_START_MS: '100', PRW_FIRST_START_TMUX_MS: t } })
+  assert.match(tm('3000').stdout, /runners' tmux waits 3 s for a new program: list .*Developer Tools/)
+  assert.match(tm('90').stdout, /start at once in the runners' tmux/)
 })

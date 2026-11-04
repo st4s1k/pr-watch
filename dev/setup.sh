@@ -334,6 +334,25 @@ macos() {
   if [ "$ms" -gt 1000 ]; then
     say "macOS checks each new program before it starts ($((ms / 1000)) s): add your terminal under System Settings › Privacy & Security › Developer Tools"
   else say "new programs start at once ($ms ms)"; fi
+  macos_tmux
+}
+
+# The runners run in a tmux server the LaunchAgent starts, not under the terminal, so the terminal's listing does not
+# cover them (2026-11-04: a 1-line program took over 90 s there). Times a new program run by that server (tmux
+# run-shell); PRW_FIRST_START_TMUX_MS stands in for it (the tests). No server running: not timed.
+macos_tmux() {
+  local ms=${PRW_FIRST_START_TMUX_MS:-} dir
+  if [ -z "$ms" ]; then
+    command -v cc >/dev/null && tmux has-session 2>/dev/null || return 0
+    dir=$(mktemp -d) || return 0
+    echo 'int main(void){return 0;}' > "$dir/t.c"
+    cc -o "$dir/t" "$dir/t.c" 2>/dev/null && ms=$(perl -MTime::HiRes=time -e '$SIG{ALRM}=sub{print 5000; exit}; alarm 5; $s=time; system("tmux", "run-shell", $ARGV[0]); printf "%d", (time-$s)*1000' "$dir/t" 2>/dev/null)
+    rm -rf "$dir"
+    [ -n "$ms" ] || return 0
+  fi
+  if [ "$ms" -gt 1000 ]; then
+    say "the runners' tmux waits $((ms / 1000)) s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools (your choice)"
+  else say "new programs start at once in the runners' tmux ($ms ms)"; fi
 }
 
 check() {

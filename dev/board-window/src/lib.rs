@@ -160,7 +160,7 @@ pub fn saved() -> Value {
 }
 
 /// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides
-const WIDEST: f32 = 1400.0;
+const WIDEST: f32 = 1100.0;
 
 /// Folded at first, as the terminal board's (devboard/hooks/folds.ts), and Settings (the item, 2026-10-29)
 const FOLDED: [&str; 5] = ["SETTINGS", "NOTIFICATIONS", "ERRORS", "SESSIONS", "TOOLS"];

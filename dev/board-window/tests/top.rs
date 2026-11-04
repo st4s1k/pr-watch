@@ -13,7 +13,7 @@ use egui_kittest::Harness;
 use std::collections::HashMap;
 
 /// Where the cards stop growing (lib.rs's WIDEST), in points
-const CAP: f32 = 1400.0;
+const CAP: f32 = 1100.0;
 
 fn at(h: &Harness<'static, Board>, key: &str) -> Rect {
     card(h, key).frame
@@ -63,14 +63,14 @@ fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
     let wider = board(1300.0);
     let chart = |h: &Harness<'static, Board>| at(h, "WEEK CHART").width();
     assert!(
-        chart(&wider) - chart(&h) > 190.0,
-        "a wider window does not grow the chart: {} at {WIDE}, {} at 1300",
+        (chart(&wider) - chart(&h)).abs() <= 20.0, // the cap leaves the window's own side margins out
+        "a window wider than the cap grows the chart: {} at {WIDE}, {} at 1300",
         chart(&h),
         chart(&wider)
     );
     assert!(
         (at(&wider, "RUNNERS").width() - runners.width()).abs() <= 0.5,
-        "the left column grows with the window"
+        "the left column grows past the cap"
     );
 
     // under 1,000 pt: one column, Runners, the callout, Usage, Notifications, Errors, each as wide as the rest
@@ -96,10 +96,10 @@ fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
 }
 
 #[test]
-fn a_wide_window_keeps_the_cards_within_1400_and_in_the_middle_with_notifications_under_usage() {
+fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notifications_under_usage() {
     // the maintainer, 2026-10-29, on the built window about 1,700 pt wide, its chart about 1,135 pt and the space under
     // Usage empty with Notifications and Errors open: "I thought chart would not be that wide also all that empty
-    // space", then quiz "Rest below, width cap": the board stops growing at about 1,400 pt, centred, and the week chart
+    // space", then quiz "Rest below, width cap": the board stopped growing at about 1,400 pt (1,100 since 2026-11-04), centred, and the week chart
     // tops out near 850 pt
     let window = 1700.0;
     let mut h = board(window);
@@ -136,8 +136,8 @@ fn a_wide_window_keeps_the_cards_within_1400_and_in_the_middle_with_notification
     // they gave back, about 850 now, and with its labels about 895
     let chart = at(&h, "WEEK CHART").width();
     assert!(
-        (820.0..=880.0).contains(&chart),
-        "the week chart is {chart} wide, not near 850"
+        (520.0..=600.0).contains(&chart),
+        "the week chart is {chart} wide, not near 560"
     );
     let every = h.get_by_label("follows changes").rect(); // the header bar's last words
     assert!(

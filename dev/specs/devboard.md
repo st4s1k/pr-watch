@@ -48,6 +48,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
 
 ## The window (2026-10-29)
 
+- **Width:** the cards stop growing at 1,100 pt and stand in the middle of a wider window (the maintainer, 2026-11-04: "can the content be less wide in full screen?", "ok" to 1,100; it was 1,400) (`WIDEST` in `lib.rs`).
 - **Open it:** the Devboard app or `run-queue.sh board-window` (`runner/ts/tools/board-window.mjs`): the window's pid is in
   `state/board-window.pid`. One window (the maintainer, 2026-10-31, quiz: "Bring it to the front"): the window holds
   `state/board-window.lock` while it runs (`once.rs`; the OS drops the lock when the process ends, so a stale one blocks

@@ -8,6 +8,19 @@ fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
 }
 
+/// Why GitHub blocks a merge the card holds for nothing: the checks it never ran that other PRs into its base ran,
+/// else a rule of the repo PR Watch cannot read.
+fn blocked(pic: &prw_pr::picture::Picture) -> String {
+    if pic.missing_checks.is_empty() {
+        "GitHub blocks the merge: a rule of the repo PR Watch cannot read".into()
+    } else {
+        format!(
+            "GitHub blocks the merge: {} never ran on this PR",
+            pic.missing_checks.join(", ")
+        )
+    }
+}
+
 /// What the PR waits for before it may merge, first thing first, or None when nothing holds it.
 fn waits(card: &Card) -> Option<String> {
     let pic = &card.pic;
@@ -34,6 +47,7 @@ fn waits(card: &Card) -> Option<String> {
         (pic.behind_main, "waits: behind main".to_string()),
         (pic.checks.failing > 0, "waits: a check failed".to_string()),
         (pic.checks.pending > 0, "waits for checks".to_string()),
+        (pic.merge_state == "BLOCKED", blocked(pic)),
     ];
     rows.into_iter()
         .find(|(holds, _)| *holds)

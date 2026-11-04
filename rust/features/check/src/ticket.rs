@@ -1,4 +1,4 @@
-//! The Jira key a PR names: in its branch, then its title (bin/cards/ticketkey.py is the reference). A key is
+//! The Jira key a PR names: in its branch, then its title, then its description (bin/cards/ticketkey.py is the reference). A key is
 //! `ABC-123` on its own; in a branch the lower-case `abc-123` at the start of a part counts too. Ids of other things
 //! (CVE-2026-1, SHA-256) are no tickets.
 const NOT_TICKETS: [&str; 26] = [
@@ -7,12 +7,13 @@ const NOT_TICKETS: [&str; 26] = [
     "JAVA", "NODE",
 ];
 
-/// The key of the first place that names one: the branch, then the title.
-pub fn find(branch: &str, title: &str) -> Option<String> {
+/// The key of the first place that names one: the branch, then the title, then the description.
+pub fn find(branch: &str, title: &str, body: &str) -> Option<String> {
     keys(branch, true)
         .into_iter()
         .next()
         .or_else(|| keys(title, false).into_iter().next())
+        .or_else(|| keys(body, false).into_iter().next())
 }
 
 fn keys(text: &str, branch: bool) -> Vec<String> {

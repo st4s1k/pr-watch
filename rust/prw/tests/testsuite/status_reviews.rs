@@ -8,6 +8,7 @@ use common::reviewsworld::{check, github, CONFIG, T1, T2};
 use common::server::Server;
 use common::shape::reads;
 use common::{tag_env, World};
+use prw_core::clock;
 use serde_json::{json, Value};
 
 fn status(server: &Server) -> Value {
@@ -165,6 +166,9 @@ fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
     let session = [("PR_WATCH_BACKGROUND", "review-orders-201")];
     let claimed = w.run(&session, "", &["review", "start-pass", "orders", "201"]);
     assert_eq!(claimed.code, 0, "{}", claimed.err);
+    let mid = serve(&w, T1);
+    assert_eq!(pr(&status(&mid), 201)["liveLock"], true);
+    mid.stop();
     let ended = w.run(
         &session,
         "",
@@ -186,6 +190,12 @@ fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
     let state = status(&server);
     let offered = pr(&state, 201);
     assert_eq!(offered["turn"], "ready", "{offered}");
+    assert_eq!(
+        offered["readyAt"],
+        clock::stamp(clock::parse(T1).unwrap()),
+        "{offered}"
+    );
+    assert_eq!(offered["liveLock"], false, "{offered}");
     assert!(
         offered["reason"]
             .as_str()

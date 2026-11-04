@@ -91,8 +91,13 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         changes_url: verdicts(&reviews).1.unwrap_or_default().into(),
         stale_main: stale_main(node),
         reviews,
-        ticket: ticket::find(text(node, &["headRefName"]), text(node, &["title"]))
-            .unwrap_or_default(),
+        ticket: ticket::find(
+            text(node, &["headRefName"]),
+            text(node, &["title"]),
+            text(node, &["body"]),
+        )
+        .unwrap_or_default(),
+        merge_state: text(node, &["mergeStateStatus"]).into(),
         ..Picture::default()
     };
     let name = text(node, &["author", "name"]);

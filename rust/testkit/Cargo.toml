@@ -48,3 +48,8 @@ test = false
 [lib]
 test = false
 doctest = false
+
+[[bin]]
+name = "warm-fakes"
+path = "src/bin/warm-fakes.rs"
+test = false

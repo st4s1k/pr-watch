@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The same Rust tests stop failing in other runs: the fakes are built and started once
+
+- **Fixed** Nothing changes for you, only the tests. No test process runs `cargo build` under nextest any more. It
+  linked every fake over again and made "a fake in bin: No such file", a host killed by SIGKILL and waits on cargo's lock.
+- **Added** `warm-fakes` starts each fake and `prw` once before the first test. macOS checks a new program at its first
+  start. On a loaded Mac that took up to 40 s. The wait no longer falls inside a test's time limit.
+- **Added** A test shows that nextest runs no cargo and a plain `cargo test` still does.
+
 ### My PRs cards in Rust, part 2: lock, ready time, level, lacks and missing checks
 
 - **Added** Nothing changes for you yet. The Rust app's cards of other people's PRs now carry `liveLock`, `readyAt`,

@@ -366,3 +366,45 @@ fn the_plan_words_refuse_what_does_not_fit() {
         "with no earlier line, no second line:\n{body}"
     );
 }
+
+const GREEN: &str = "#2da44e";
+
+/// A pass at step 3 whose lock body is the last one written after `end` ran.
+fn ended_early(end: &[&str]) -> String {
+    let s = sandbox();
+    ok(&prw(&s, &["start-pass", "orders", "301"]));
+    ok(&prw(&s, &["heartbeat", "orders", "301", "--step", "3"]));
+    ok(&prw(&s, end));
+    last_body(&s)
+}
+
+fn assert_stopped_at_three(body: &str) {
+    assert!(
+        body.starts_with("**Stopped at step 3 · not reviewed**"),
+        "{body}"
+    );
+    assert!(!body.contains("Reviewed"), "{body}");
+    assert!(!body.contains("nothing to fix"), "{body}");
+    assert_eq!(
+        body.matches(GREEN).count() / 2,
+        2,
+        "only Lock and Ticket are green:\n{body}"
+    );
+}
+
+#[test]
+fn a_pass_ended_with_no_mark_says_where_it_stopped_and_is_not_reviewed() {
+    assert_stopped_at_three(&ended_early(&[
+        "end-pass",
+        "orders",
+        "301",
+        "--head",
+        HEAD,
+        "--no-mark",
+    ]));
+}
+
+#[test]
+fn a_released_pass_says_where_it_stopped_and_is_not_reviewed() {
+    assert_stopped_at_three(&ended_early(&["release", "orders", "301"]));
+}

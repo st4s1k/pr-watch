@@ -227,7 +227,7 @@ fn post_all(
     let at = (repo, number, key.as_str());
     let held = claim::lock(ctx.conn, &key).map_err(|why| why.line)?;
     if let Some(held) = held.filter(|held| held.session == end.session) {
-        lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir))?;
+        lock::take_off(ctx.conn, at, &held, (ctx.now, state_dir), end.no_mark)?;
     }
     let facts = github::facts(repo, number)?;
     if facts.open {

@@ -184,7 +184,32 @@ pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
             )
         })
         .collect();
-    let top = format!("{}\n\n{}", words.join(" · "), stepper(&states));
+    with_fold(words, &states, plan, repos)
+}
+
+/// The lock of a pass that ended early at `step`: "**Stopped at step 3 · not reviewed** 4600d2e · stopped 09:06 UTC
+/// (12:06 GMT+3)". The steps before it are done; it and the ones after it stay grey.
+pub fn stopped(step: usize, ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
+    let mut words = vec![format!("**Stopped at step {step} · not reviewed**")];
+    if !ended.head.is_empty() {
+        words.push(ended.head[..ended.head.len().min(7)].to_string());
+    }
+    words.push(format!("stopped {}", utc_time(ended.at)));
+    let states: Vec<(&str, &str)> = STEPS
+        .iter()
+        .enumerate()
+        .map(|(at, name)| {
+            let reached = at + 1 >= step || ended.skipped.contains(&(at + 1));
+            (*name, if reached { "skipped" } else { "done" })
+        })
+        .collect();
+    with_fold(words, &states, plan, repos)
+}
+
+/// The headline words, the bar, then the closed fold of what the pass checked (none without a question, a search or a
+/// limit).
+fn with_fold(words: Vec<String>, states: &[(&str, &str)], plan: &Plan, repos: &[Source]) -> String {
+    let top = format!("{}\n\n{}", words.join(" · "), stepper(states));
     let checked = lockqa::checked_fold(plan, false, repos);
     if checked.is_empty() {
         top

@@ -52,7 +52,7 @@ fn finished(
     key: &str,
     lock: &Lock,
     now: i64,
-    state_dir: &Path,
+    (state_dir, early): (&Path, bool),
 ) -> Result<String, String> {
     let plan = lockqa::load(conn, key).map_err(line)?;
     let moves = runs::moves(conn, key).map_err(line)?;
@@ -82,11 +82,12 @@ fn finished(
         skipped: &skipped,
         at: now,
     };
-    Ok(lockbody::finished(
-        &ended,
-        &plan,
-        &lockqa::sources(state_dir),
-    ))
+    let repos = lockqa::sources(state_dir);
+    Ok(if early {
+        lockbody::stopped(lock.step.clamp(1, 6) as usize, &ended, &plan, &repos)
+    } else {
+        lockbody::finished(&ended, &plan, &repos)
+    })
 }
 
 /// Put the lock up for `session`. Err: why GitHub did not take it.
@@ -127,18 +128,20 @@ pub fn refresh(
     claim::put_lock(conn, key, lock).map_err(line)
 }
 
-/// The final body, then the dismissal; the lock's record goes only when both were taken.
+/// The final body, then the dismissal; the lock's record goes only when both were taken. `early`: the pass ended
+/// before its end, so the body says where it stopped, never "Reviewed".
 pub fn take_off(
     conn: &mut Connection,
     (repo, number, key): (&Repo, u64, &str),
     lock: &Lock,
     (now, state_dir): (i64, &Path),
+    early: bool,
 ) -> Result<(), String> {
     github::edit(
         repo,
         number,
         &lock.id,
-        &finished(conn, key, lock, now, state_dir)?,
+        &finished(conn, key, lock, now, (state_dir, early))?,
     )?;
     github::dismiss(repo, number, &lock.id, OFF)?;
     claim::drop_lock(conn, key).map_err(line)

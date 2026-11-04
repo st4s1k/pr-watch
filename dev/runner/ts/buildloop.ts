@@ -63,6 +63,8 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
+  claim?(item: string): boolean                     // the Rust lane's two builders: false when the other builds or ships
+                                                    // the item; true takes it (the next workAt leaves a refused one out)
   // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone
   vipItem?(): VipMark | null
   vipDone?(item: string): void
@@ -259,6 +261,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       if ((w.vipItem?.() ?? null)?.item !== vip?.item) {   // a mark came (or went) during the wait: pick again, VIPs first
+        start = from
+        continue
+      }
+      if (w.claim && !w.claim(item)) {              // the other builder has it: the next pass picks another
+        built.again()
         start = from
         continue
       }

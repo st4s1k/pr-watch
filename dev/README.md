@@ -296,6 +296,12 @@ The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-
 `rust/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
+Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-rust` (folders `rust`, `rust-fix`) and
+`pr-watch-rust-2` (`rust-2`, `rust-2-fix`; queue.log lines `[rust 2] `) build the next free item each. `state/builders-rust.json`
+holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Rust
+lane's Pause and Stop after. `"rust": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The devboard and the
+watchdog do not see builder 2 yet (part 2).
+
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner" (tmux `pr-watch-tools-runner`,

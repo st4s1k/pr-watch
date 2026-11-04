@@ -10,6 +10,7 @@ import { idOf, LANE_IDS, laneBy, LANE_ROWS, type LaneId } from '../../devboard/h
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
 import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, QUEUE, RUNNER_PAUSES, RUST, TESTFIX, TESTS, TOOLS } from
   '../../devboard/hooks/reader/watchlanes.ts'
+import { buildersOf, RUST2 } from './builders.ts'
 import { addHeld, heldStart } from './heldflight.ts'
 import { REACHED } from './pauseat.ts'
 
@@ -56,7 +57,7 @@ export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and its lane id
 export const RUNNERS = [{ name: QUEUE, id: 'app' }, { name: BUGS, id: 'bugs' }, { name: TESTFIX, id: 'tests' },
-  { name: TOOLS, id: 'tools' }, { name: RUST, id: 'rust' }] as const
+  { name: TOOLS, id: 'tools' }, { name: RUST, id: 'rust' }, { name: RUST2, id: 'rust' }] as const
 
 type Reading = Pick<ControlWorld, 'there' | 'read'>
 type Writing = Pick<ControlWorld, 'there' | 'read' | 'remove' | 'update'>
@@ -96,7 +97,7 @@ const clearHere = (w: Pick<ControlWorld, 'markHere' | 'remove'>, lane: string) =
 }
 
 // A loop's key in the waits: its lane id, else the watchdog's
-export const keyOf = (tmux: string) => laneBy('tmux', tmux)?.id ?? WATCHDOG_KEY
+export const keyOf = (tmux: string) => (RUNNERS.find((r) => r.name === tmux) ?? laneBy('tmux', tmux))?.id ?? WATCHDOG_KEY
 
 const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it works (the lid still sleeps); nice: the
 // Mac's own apps (the dashboard's reads) come first. No utility QoS clamp (2026-10-06): on this M1 Pro it held the
@@ -107,6 +108,7 @@ const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it wo
 // restart of a lane whose ship hung); LANE= is the lane's env name in the lanes table ('' for the feature runner)
 const runnerCommand = (t: string, name: string, first: string) => {
   if (name === TOOLS) return `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop`
+  if (name === RUST2) return `LANE=rust BUILDER=2 FIRST= ${NICE} ${t}/run-queue.sh loop`   // the Rust lane's second builder
   const lane = laneBy('tmux', name)?.env
   return `${lane ? `LANE=${lane} ` : ''}FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
 }
@@ -141,8 +143,13 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
   return true
 }
 
+// The Rust lane's second builder started, unless state/sessions.json says one builder (builders.ts)
+const startSecondRust = (w: ControlWorld) => {
+  if (buildersOf(w.read('sessions.json'), 'rust') === 2) startRunner(w, RUST2)
+}
+
 // run-queue.sh start [sha]: every loop that does not run starts (the watchdog, the health loop, the errors loop, the
-// tests job, the five runners); with a sha the feature runner tests and ships that built commit first
+// tests job, each runner); with a sha the feature runner tests and ships that built commit first
 export function startAll(w: ControlWorld, first: string) {
   startWatchdog(w)
   for (const name of [HEALTH, ERRORS, TESTS]) startLoop(w, name)
@@ -150,13 +157,14 @@ export function startAll(w: ControlWorld, first: string) {
   startRunner(w, TESTFIX)
   startRunner(w, TOOLS)
   startRunner(w, RUST)
+  startSecondRust(w)
   if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
   if (!w.has(RESTART)) w.remove('.restarting')      // a restart that waits keeps its mark
   w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
 }
 
-// run-queue.sh start-queue, start-bugs, start-testfix, start-tools, start-rust (the board's Start on a runner's row): that runner
-// alone runs, its stop gone; the others stay as they are
+// run-queue.sh start-<each runner's name> (the board's Start on a runner's row): that runner alone runs, its stop gone;
+// the others stay as they are (start-rust starts the Rust lane's second builder too)
 export const STARTS: Record<string, { name: string; said: string }> = {
   'start-queue': { name: QUEUE, said: 'the runner runs' },
   'start-bugs': { name: BUGS, said: 'the bug runner runs' },
@@ -167,6 +175,7 @@ export const STARTS: Record<string, { name: string; said: string }> = {
 export function startOne(w: ControlWorld, command: string) {
   const how = STARTS[command]!
   startRunner(w, how.name)
+  if (how.name === RUST) startSecondRust(w)
   w.say(`${laneBy('tmux', how.name)?.tag ?? ''}start: ${how.said}, ${whoIs(w)}`)
   w.print(`${how.said}: tmux attach -t ${how.name}`)
 }
@@ -178,7 +187,7 @@ export function startTests(w: ControlWorld) {
   w.print(`the tests job runs: tmux attach -t ${TESTS}`)
 }
 
-// run-queue.sh stop-bugs, stop-testfix, stop-tools, stop-rust: that runner stops after the item it runs now; one a
+// run-queue.sh stop-<each runner's name>: that runner stops after the item it runs now; one a
 // restart waits for loses its mark, so it stays stopped too. (run-queue.sh stop is the board's Stop after: stop.ts)
 export const STOPS: Record<string, { name: string; said: string }> = {
   'stop-bugs': { name: BUGS, said: 'the bug runner stops after the item it runs now' },
@@ -190,6 +199,7 @@ export function stopAfter(w: ControlWorld, command: string) {
   const how = STOPS[command]!
   setHold(w, 'stopped', keyOf(how.name), { at: isoSeconds(w.now()), why: '' })
   w.remove(MARK + how.name)
+  if (how.name === RUST) w.remove(MARK + RUST2)
   w.say(`stop: ${how.said}, ${whoIs(w)}`)
   w.print(how.said)
 }

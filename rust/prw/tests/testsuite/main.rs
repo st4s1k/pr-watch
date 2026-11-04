@@ -76,6 +76,7 @@ mod session_events;
 mod session_now;
 mod session_page;
 mod sessions;
+mod sessions_end_and_flow;
 mod settings;
 mod settings_claude;
 mod settings_keep;

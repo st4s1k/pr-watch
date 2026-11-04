@@ -1,0 +1,75 @@
+//! A fix session of PR Watch that no record knows (a start that lost its record, or one the app never saw) ends once
+//! its work is over: its ticket is Done in Jira's kept read, its PR is merged or closed, and it has run an hour with
+//! nobody's terminal open. Its host is closed and one line says so. A session that has a record is `end::reap`'s.
+use std::path::Path;
+
+use prw_core::session::client;
+use prw_core::store::Connection;
+use prw_core::{clock, door};
+use prw_sessions::record;
+
+use crate::read;
+
+/// Run this long with no terminal open: nobody is coming back to it.
+const IDLE: i64 = 3600;
+/// The job of the sessions this ends.
+const FIX: &str = "fix";
+
+/// The key of the PR a fix session `id` works on: `fix-<ticket>-<repo>-<number>` gives `<repo>#<number>`.
+fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
+    let repo = id
+        .strip_prefix(&format!("{FIX}-{ticket}-"))?
+        .strip_suffix(&format!("-{number}"))?;
+    Some(format!("{repo}#{number}"))
+}
+
+/// True when the kept read has `ticket` in Done.
+fn closed(data: &serde_json::Value, ticket: &str) -> bool {
+    read::all(data)
+        .iter()
+        .any(|row| row["key"] == ticket && read::done(row))
+}
+
+fn over(conn: &Connection, key: &str) -> bool {
+    door::read(conn, "pr", key)
+        .ok()
+        .flatten()
+        .is_some_and(|kept| matches!(kept.state.as_str(), "merged" | "closed"))
+}
+
+/// The check's turn: each such session is ended; the lines say which.
+pub fn end(state_dir: &Path, conn: &Connection, data: &serde_json::Value, now: i64) -> Vec<String> {
+    let owned: Vec<String> = record::live(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| one.host)
+        .collect();
+    let mut lines = Vec::new();
+    for host in client::list(state_dir) {
+        let (id, ticket, number) = (
+            host["id"].as_str().unwrap_or_default(),
+            host["ticket"].as_str().unwrap_or_default(),
+            host["pr"].as_str().unwrap_or_default(),
+        );
+        let since = host["since"].as_str().and_then(clock::parse).unwrap_or(now);
+        let Some(key) = pr_of(id, ticket, number) else {
+            continue;
+        };
+        if host["job"] != FIX
+            || owned.iter().any(|one| one == id)
+            || host["attached"] == true
+            || now - since < IDLE
+            || !closed(data, ticket)
+            || !over(conn, &key)
+        {
+            continue;
+        }
+        if client::end(state_dir, id).is_ok() {
+            lines.push(format!(
+                "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",
+                (now - since) / 3600
+            ));
+        }
+    }
+    lines
+}

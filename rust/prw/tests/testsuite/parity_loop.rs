@@ -131,7 +131,6 @@ fn a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-pause-rules: while paused Health lists a gh cannot sign in login problem, the old app lists none"]
 fn no_health_problem_while_paused_for_the_network() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

@@ -128,8 +128,9 @@ async fn page_error(State(app): State<App>, Json(request): Json<Value>) -> Respo
 }
 
 async fn health(State(app): State<App>) -> Response {
-    let state_dir = app.shared.state_dir.clone();
-    match tokio::task::spawn_blocking(move || prw_health::check(&state_dir).json()).await {
+    let (state_dir, registry) = (app.shared.state_dir.clone(), app.shared.registry.clone());
+    match tokio::task::spawn_blocking(move || prw_health::check(&state_dir, &registry).json()).await
+    {
         Ok(found) => Json(found).into_response(),
         Err(why) => failed(why),
     }

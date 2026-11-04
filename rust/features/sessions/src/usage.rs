@@ -43,9 +43,6 @@ pub fn held(
     kind: Kind,
     now: i64,
 ) -> Result<Option<String>, String> {
-    if kind == Kind::Chat {
-        return Ok(None);
-    }
     let passes = passes(conn).map_err(|why| why.line)?;
     let held = prw_usage::hold::check(conn, state_dir, kind.spec().name, now, &passes)
         .map_err(|why| why.line)?;

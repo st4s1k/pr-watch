@@ -30,7 +30,7 @@ const HELP: [(&str, &str, &str); 11] = [
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and ends a refusal wait; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
-    ("usage", "--series | --figures", "--series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; usage's other forms are run-queue.sh's."),
+    ("usage", "[--series | --figures]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; usage's other forms are run-queue.sh's."),
 ];
 
 /// Whether `name` is a moved command
@@ -52,6 +52,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
+        "usage" if rest.is_empty() => usage::run_report(tools),
         "usage" if rest.first().is_some_and(|a| a == "--series") => usage::run(tools),
         "usage" if rest.first().is_some_and(|a| a == "--figures") => usage::run_figures(tools),
         _ => return None,

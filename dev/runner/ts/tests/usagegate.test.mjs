@@ -99,7 +99,6 @@ test("the week's last 12 hours never wait", async (it) => {
   c.reading(99, c.now + 6 * HOUR)
   assert.deepEqual(await c.gate(), [0, ''])
   assert.deepEqual(await c.gate('--cost', '5', '--running', '5'), [0, ''])   // however big the builds
-  assert.ok((await c.run()).out.includes("no pause now (the week's last 12 h)"))
 })
 
 test('a high week mid-week still waits; switched off, never', async (it) => {
@@ -123,7 +122,6 @@ test('the line restarts from a refill', async (it) => {
   const [rc, said] = await c.gate()
   assert.equal(rc, 2)
   assert.ok(said.includes(`Room about ${room(refill + (reset - refill) * 0.2, c.now)}`), said)
-  assert.ok((await c.run()).out.includes(`since the refill of ${hm(refill)}`))
   write(c.at('state', 'usage-refill.json'), { at: iso(refill - 7 * DAY), week_reset: iso(reset - 7 * DAY) })   // last week's
   assert.equal((await c.gate())[0], 0)
 })
@@ -157,9 +155,6 @@ test('after a refill the estimates and the calibration count from it', async (it
   assert.equal((await c.gate())[0], 2)                                    // no live numbers: 110 % used, the line at 50 %
   write(c.at('state', 'usage-refill.json'), { at: iso(refill), week_reset: iso(reset) })
   assert.equal((await c.gate())[0], 0)                                    // 10 % since the refill, the line at 12.5 %
-  c.reading(10, reset)                                                    // live: the calibration counts from the refill
-  await c.run()
-  assert.equal(read(cal).week_per_pct, 1000)
 })
 
 test('on pace again only before the last 12 hours, else from when no pause', async (it) => {
@@ -193,9 +188,6 @@ test('crossed during a build with nobody looking: the next ask waits for the res
   assert.ok(said.includes('57.0 % of the week is used, the calendar is at 50.0 % (7.0 % ahead, 10 % allowed, 5 % to go on after a pause).'), said)
   assert.ok(said.includes(`Room about ${room(back, c.now)}, no pause from`), said)
   assert.ok(c.exists(held(c)))                                            // told to the board
-  rmSync(held(c))
-  assert.ok((await c.run()).out.includes(`on pace again about ${hm(back)}`))   // the board's minute read: the same
-  assert.ok(c.exists(held(c)))
   week(c, 53, ...build)                                                   // later: the resume line at 58 %
   assert.deepEqual(await c.gate(), [0, ''])
   assert.equal(c.exists(held(c)), false)
@@ -246,9 +238,6 @@ test("the gate off and the week's last 12 hours never wait, whatever the course"
   write(held(c), { since: iso(c.now), week_reset: iso(reset) })
   assert.deepEqual(await c.gate(), [0, ''])
   assert.equal(c.exists(held(c)), false)                                  // the board told
-  write(held(c), { since: iso(c.now), week_reset: iso(reset) })
-  await c.run()
-  assert.equal(c.exists(held(c)), false)                                  // by the minute's read too
   const late = [[60, 80], [90, 19]]                                       // 99 % by the calendar's 90 %
   c.rule({ points: 3 })                                                   // the resume line at the calendar
   week(c, 100 - 13 / 1.68, ...late)                                       // 13 h before the reset: waits
@@ -291,15 +280,6 @@ function weekWithBuilds(c, reset) {
   c.reading(40, reset)
 }
 
-test("the plain run says the builds' own use, by the runners' session ids", async (it) => {
-  const c = usageCase(it)
-  const reset = c.now + 3.5 * DAY                                         // the week started 84 h ago: now at 50 %
-  weekWithBuilds(c, reset)
-  const said = (await c.run()).out.trim().split('\n').at(-1)
-  assert.ok(said.startsWith('builds 16.0 % of the week since '), said)
-  assert.ok(said.endsWith("(the runners' own sessions) · PR Watch 8.0 %"), said)
-})
-
 // The gate's budget mode (gate.json "budget"; usage/budget.ts): the builds alone, against their own even line
 
 test('the builds wait by their own use against their line, never for the rest', async (it) => {
@@ -324,7 +304,6 @@ test('the builds wait by their own use against their line, never for the rest', 
   assert.equal(rc, 2)
   assert.ok(said.includes(`the builds used 24 % of the week, their budget line is at 20 % (40 % at the reset). Room about ${room(start + 7 * DAY * 0.6, c.now)}`), said)
   assert.ok(c.exists(held(c)))                                            // told to the board
-  assert.ok((await c.run()).out.includes(`builds 24.0 % of their 40 %, on pace again about ${hm(start + 7 * DAY * 0.6)}, no pause from`))
   c.rule({ points: 0, budget: 40, mode: 'whole' })                        // builds never wait: the budget kept, not read
   assert.deepEqual(await c.gate(), [0, ''])
   assert.equal(c.exists(held(c)), false)
@@ -533,7 +512,6 @@ test("the rate choice waits over the day's line, and not after a quiet day", asy
   ;[rc, said] = await c.gate('--cost', '1')                               // a cost: tomorrow's line starts at their use, so it climbs 1 %
   const end = budget.dayStart(c.now, reset) + 24 * HOUR                   // first: 1 % at 5 % a day is 4.8 h after the day ends
   assert.ok(said.includes(`Room about ${room(end + 4.8 * HOUR, c.now)}, no pause from`), said)
-  assert.ok((await c.run()).out.includes('builds 25.0 % of their 2.5 % today (from 12.5 % at '))
   c.rule({ mode: 'rate', rate: 60 })                                      // 30 % a day: they are under it
   assert.deepEqual(await c.gate(), [0, ''])
   assert.equal(c.exists(held(c)), false)
@@ -544,13 +522,3 @@ test("the rate choice waits over the day's line, and not after a quiet day", asy
   assert.equal((await c.gate())[0], 2)
 })
 
-test('the pace words of the choices without a line of their own say no builds', async (it) => {
-  const c = usageCase(it)
-  c.reading(55, c.now + 3.5 * DAY)
-  for (const rule of [{ mode: 'whole' }, { mode: 'workdays' }, { mode: 'share' }]) {
-    c.rule(rule)
-    const said = (await c.run()).out
-    assert.ok(said.includes('calendar 50.0 %, 5.0 % ahead'), said)
-    assert.ok(!said.split('\n')[1].includes('builds '), said)
-  }
-})

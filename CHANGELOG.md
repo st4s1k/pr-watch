@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A checkout with unsaved changes offers keep or throw away
+
+- **Added** A card's session menu offers "Keep in a fix session" and "Throw away". They show when the PR's checkout holds changes from an earlier session and no session works in it. Keep moves the changes onto the PR's head, stages them and starts a fix session there. Throw away drops them and moves the checkout to the head.
+- **Changed** A clash between the changes and the head shows in the toast. Keep then starts no session and leaves the checkout as it was.
+
 ### The Errors sheet's Health answers in time
 
 - **Fixed** The Errors sheet lists its Health checks as soon as it opens. `/api/health` took 12 s and the page said

@@ -4991,6 +4991,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   took dev/mockups/board-window/session-greyed.png as drawn. Item: devboard-session-greyed.
   Then (2026-11-04): the content is at most 1,100 pt wide, centered (was 1,400). Why: the maintainer, 2026-11-04
   02:11, in full screen: "can the content be less wide in full screen?", then "ok" to 1,100 pt.
+  Usage keeps its four figures two by two at that width (the maintainer, 02:32: "2 two by two").
 
   A runner's state word on the Runners card puts a pause by you first: "Paused by you · 17:48", amber, even when the
   runner is also set to stop after its item (the Pause stops its session now). One colour per meaning: green is

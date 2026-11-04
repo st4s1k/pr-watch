@@ -8,7 +8,8 @@ use serde_json::{json, Map, Value};
 
 use crate::file::{expand, read_raw};
 
-pub use crate::refsync::{commit_read, fetch_now, line, sync};
+pub use crate::refsread::{forget_reads, noted, reads_of, Reads};
+pub use crate::refsync::{changed, commit_read, fetch_now, line, sync};
 
 pub(crate) const STATE: &str = "refs.json";
 pub(crate) const FETCH: [&str; 6] = [

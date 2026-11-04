@@ -74,8 +74,15 @@ fn check(at: usize, one: &Found) -> Result<(), Failure> {
 }
 
 /// Keep what a pass found: a new finding is an item, one that is still there stays (its note says it again), one
-/// settled by your mark is never raised again, and one the pass does not name again is fixed.
-pub fn keep_all(ctx: &mut Ctx, key: &str, job: &str, found: &[Found]) -> Result<(), Failure> {
+/// settled by your mark is never raised again, and one the pass does not name again is fixed (unless `stays` is true,
+/// as on a short pass that did not read the code).
+pub fn keep_all(
+    ctx: &mut Ctx,
+    key: &str,
+    job: &str,
+    found: &[Found],
+    stays: bool,
+) -> Result<(), Failure> {
     for (at, one) in found.iter().enumerate() {
         check(at, one)?;
     }
@@ -103,6 +110,9 @@ pub fn keep_all(ctx: &mut Ctx, key: &str, job: &str, found: &[Found]) -> Result<
         let text = serde_json::to_string(one).unwrap_or_default();
         keep::note_put(ctx.conn, DETAIL, &format!("{key}/{id}"), &text)?;
         named.push(id);
+    }
+    if stays {
+        return Ok(());
     }
     for row in rows.iter().filter(|row| !named.contains(&row.item)) {
         let event = match row.state.as_str() {

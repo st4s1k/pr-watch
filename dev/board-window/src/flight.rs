@@ -95,7 +95,7 @@ fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
             // the title leaves room for how long, so the line ends inside the card
             let room = ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + ui.spacing().item_spacing.x);
             let line = egui::Layout::left_to_right(egui::Align::Center);
-            ui.allocate_ui_with_layout(egui::vec2(ui.available_width() - room, ui.available_height()), line, |ui| {
+            ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
                 cut(ui, &x.title, regular(BODY), TEXT)
             });
             if let Some(ran) = ran {

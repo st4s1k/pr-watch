@@ -208,7 +208,7 @@ fn whole_steps(steps: &Value) {
         .iter()
         .map(|call| call["name"].as_str().unwrap())
         .collect();
-    assert_eq!(calls, ["open PRs", "PRs 1–1"]);
+    assert_eq!(calls, ["open PRs", "PRs 1–1", "main base"]);
     assert!(
         ms(&repo["start"]) <= ms(&repo["calls"][0]["start"])
             && ms(&repo["calls"][1]["end"]) <= ms(&repo["end"])

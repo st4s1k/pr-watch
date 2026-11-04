@@ -387,7 +387,7 @@ branchhold | A hold lapses after 60 min; an earlier job that asked in 10 min goe
 branchhold | Card says "waits: the fixes job holds the branch" | different (part 2) | rebase/src/rebase.rs says "built on X, which is Y first" for stacked PRs only
 cards | Opener and display name of each PR kept for Recent | different (part 2) | cards show `authorName` = login (cards/status.rs:41); no authors store, no Recent list found
 cards | Commit count per own PR and the hint "2 commits: fold them into one" | in Rust (item rust-parity-card-pills, part 1) | `commits` on My PRs cards from totalCount; test cards_pills.rs
-cards | Jira key from branch, title or description | partial: branch then title only | check/src/ticket.rs (no description)
+cards | Jira key from branch, title or description | in Rust (not the team's own key first) | cards_pills.rs; was check/src/ticket.rs (no description)
 cards | Own PR's required checks and their state on the card (failing rows, pending count) | in Rust: cards/src/status.rs `failing`, `ci` | rows with url, time, run
 cards | Cards sorted by last activity, newest first | in Rust: cards/src/status.rs:171 | sort_by_key(-since)
 chat | One chat part with a spec per use (New ticket chat, Ticket chat), thread, own session | in Rust: features/chat/src/{spec,store,session}.rs | two SPECS
@@ -473,7 +473,7 @@ merged | × takes one off the page | in Rust: merge/src/branch.rs `remove_one`, 
 merged | Delete branch (after the page asks), only if not used by an open PR/fork | in Rust: merge/src/branch.rs | /api/merged/branch
 merged | Clear all and Delete merged branches... with one dialog of what is deleted and kept | partial: routes exist; card json gives branchState "" / "deleted" only, usedBy [] | cards/merged.rs:14 so the dialog cannot show "used" or "fork"
 merged | Merged PR never starts a pass | in Rust: reviews/act.rs `reviewable` |
-myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a blocked PR | partial: behind/conflict flag only, no commit count, no missing-checks line | cards/status.rs:40
+myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a blocked PR | in Rust: behindMain.behind, missingChecks, mergeState; the Merge line names them | cards_pills.rs; was cards/status.rs:40
 myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 only | cards/src/ready.rs (no criteria, no wait/base, no open-question point)
 myprs | Ticket criterion by criterion in the private review, severity per finding | missing (part 2) | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
 myprs | Short pass on an edit of only title or description | missing | reviews run per head only (reviews/act.rs `queue_if_needed`)
@@ -906,9 +906,9 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 ### Repos column and cards of others' PRs (index.html, ui/repos, ui/cidot, ui/stalemain)
 - missing: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt). Nothing builds it.
 - in Rust: pr.staleMain (the "Base moved / update the branch" pill) and pr.changesUrl (the link on the "Changes requested" pill), test cards_pills.rs.
-- missing: pr.liveLock and pr.readyAt: "Reviewing now" fallback and the Ready count in ui/stageline (pr.live exists).
+- in Rust: pr.liveLock and pr.readyAt (the lock a pass has up; when its approval was offered), tests status_reviews.rs.
 - missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.
-- missing (part 2): pr.levelWhy (the level pill's tooltip, e.g. which rule gave it): not built; pr.level is.
+- in Rust: pr.level and pr.levelWhy (the rule, the repo or "global" that gave it), test parity_reviews_d.rs.
 
 ### Review queue note (pr.queued; ui/queuerow, ui/minecard, ui/minesay, index.html)
 - missing: queued.folderBusy ("starts after X: one review at a time in its own folder").
@@ -928,7 +928,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
   previousHead, recheck ("recheck since abc1234: 2 fixed, 1 new"), noTicket (" · no ticket"), acs, acs_from, acs_key,
   acs_numbered, noCriteria (the criteria fold). All absent; review.text is always empty.
 - missing (part 2): review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
-- missing: behindMain.forked ("the branch's base is X", ui/rebase).
+- in Rust: behindMain.forked, behind ("lacks N commits"), pr and main (the base's short head), from one compare per PR of yours, test cards_pills.rs. Not kept per head: asked at each check.
 - missing: conflict record `suggestions` and `suggestedAt` (the "Suggested resolution" box under a conflict, ui/rebase).
 - missing (part 2): thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line)
   is not built (missing for that one word). myPrs[].calls/handed/unpushed/settle/solve/edited/changedSince/startsByItself

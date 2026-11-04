@@ -5,6 +5,7 @@ use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
 use prw_pr::picture::Picture;
+use prw_settings::level;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
@@ -26,6 +27,23 @@ fn failing(pic: &Picture) -> Vec<Value> {
         .collect()
 }
 
+/// The red line of a PR that lacks its base: the base, its short head (main's, not another PR's branch), where the
+/// branch left it, how many commits it lacks and the PR whose branch the base is.
+fn behind_main(pic: &Picture) -> Value {
+    let red = pic
+        .stale_main
+        .as_ref()
+        .is_some_and(|stale| stale.state == "red");
+    if !(pic.behind_main || pic.conflicts || red || pic.behind_by > 0) {
+        return Value::Null;
+    }
+    let some = |text: &str| (!text.is_empty()).then_some(text.to_string());
+    json!({
+        "branch": pic.base, "main": some(&pic.tip).filter(|_| pic.base_pr == 0), "forked": some(&pic.forked),
+        "behind": pic.behind_by, "pr": (pic.base_pr > 0).then_some(pic.base_pr), "conflicts": pic.conflicts,
+    })
+}
+
 /// A card's facts as the cards read them, and the owner's words.
 fn facts(card: &Card, host: &str, repo: &str) -> Value {
     let pic = &card.pic;
@@ -40,7 +58,8 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
         "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
-        "behindMain": (pic.behind_main || pic.conflicts).then(|| json!({"branch": pic.base, "main": pic.base, "conflicts": pic.conflicts})),
+        "behindMain": behind_main(pic),
+        "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
@@ -107,13 +126,23 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
 }
 
 /// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
-fn to_review(card: &Card, host: &str, repo: &str) -> Value {
+fn to_review(card: &Card, host: &str, (repo, state_dir): (&str, &Path)) -> Value {
     let mut card_json = facts(card, host, repo);
     let turn = turn::of(card);
     let dropped = card.dropped.as_ref().filter(|head| {
         **head == card.pic.head && !card.pic.approved_by_me() && !card.pic.asks_changes_by_me()
     });
-    let extra = json!({"turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null, "level": null, "approvalDropped": dropped});
+    let level = level::of(state_dir, &card.repo, &card.pic.author);
+    let ready_at = card
+        .offered
+        .as_deref()
+        .filter(|head| *head == card.pic.head && !card.offered_at.is_empty())
+        .map(|_| &card.offered_at);
+    let extra = json!({
+        "turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null,
+        "liveLock": card.lock_live, "readyAt": ready_at, "level": level.pass(), "levelWhy": level.why,
+        "approvalDropped": dropped,
+    });
     card_json
         .as_object_mut()
         .into_iter()
@@ -162,7 +191,7 @@ pub fn status(
         let prs: Vec<Value> = own
             .iter()
             .filter(|card| !card.pic.mine)
-            .map(|card| to_review(card, host, &repo.repo))
+            .map(|card| to_review(card, host, (&repo.repo, state_dir)))
             .collect();
         repos.push(json!({
             "name": repo.name, "host": host, "repo": repo.repo, "branch": "main", "prs": prs, "stale": false,
@@ -269,7 +298,7 @@ pub fn public(
                     ),
                 )
             } else {
-                to_review(card, host, name)
+                to_review(card, host, (name, state_dir))
             };
             one["key"] = json!(card.key);
             Ok(one)

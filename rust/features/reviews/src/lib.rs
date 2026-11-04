@@ -9,7 +9,7 @@ mod endpass;
 mod findings;
 mod github;
 mod holds;
-mod level;
+pub use prw_settings::level;
 mod limit;
 mod lock;
 mod lockbody;

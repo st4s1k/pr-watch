@@ -2,7 +2,7 @@
 //! Changes requested and the commit count, from the facts GitHub gives. `prw` runs as a program with the fake gh.
 use crate::common;
 
-use common::ghworld::{node, open_prs};
+use common::ghworld::{answer, node, open_prs, open_prs_with};
 use common::server::Server;
 use common::ticketworld::T0;
 use common::PRW;
@@ -92,4 +92,83 @@ fn a_card_has_the_stale_main_pill_the_changes_link_and_the_commit_count() {
         (red["commits"].clone(), quiet["commits"].clone()),
         (json!(2), json!(1))
     );
+}
+
+fn ran(names: &[&str]) -> Value {
+    let contexts: Vec<Value> = names
+        .iter()
+        .map(|name| json!({"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "SUCCESS",
+            "startedAt": "2026-11-02T08:30:00Z", "isRequired": false}))
+        .collect();
+    rollup(json!(contexts))
+}
+
+#[test]
+fn a_card_has_its_ticket_from_the_description_what_it_lacks_of_main_and_the_checks_it_never_ran() {
+    let compare = |head: &str, behind: u32| {
+        answer(
+            &[
+                "api",
+                &format!("repos/acme/orders/compare/mainsha1234...{head}?per_page=1"),
+            ],
+            &[],
+            json!({"behind": behind, "base": "abcdef1234"}).to_string(),
+        )
+    };
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    open_prs_with(
+        &s,
+        &[
+            (
+                301,
+                node(
+                    301,
+                    "me",
+                    "No key here",
+                    json!({"body": "Relates to ORD-77, see there", "mergeStateStatus": "BEHIND"}),
+                ),
+            ),
+            (
+                302,
+                node(
+                    302,
+                    "me",
+                    "Blocked",
+                    json!({"mergeStateStatus": "BLOCKED", "commits": ran(&["build"])}),
+                ),
+            ),
+            (
+                303,
+                node(
+                    303,
+                    "ann",
+                    "Other",
+                    json!({"commits": ran(&["build", "e2e", "Stale main"])}),
+                ),
+            ),
+        ],
+        vec![
+            answer(
+                &["api", "repos/acme/orders/branches/main"],
+                &[],
+                "mainsha1234\n".into(),
+            ),
+            compare("h301", 3),
+            compare("h302", 0),
+        ],
+    );
+    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let server = Server::start(&s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let (behind, blocked) = (card(&status, 301), card(&status, 302));
+    assert_eq!(behind["ticket"], "ORD-77");
+    assert_eq!(
+        behind["behindMain"],
+        json!({"branch": "main", "main": "mainsha", "forked": "abcdef1", "behind": 3, "pr": null, "conflicts": false})
+    );
+    assert_eq!(blocked["behindMain"], Value::Null);
+    assert_eq!(blocked["mergeState"], "BLOCKED");
+    assert_eq!(blocked["missingChecks"], json!(["e2e"]));
 }

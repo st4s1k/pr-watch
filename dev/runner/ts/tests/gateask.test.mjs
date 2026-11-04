@@ -1,5 +1,5 @@
 // A runner's ask at the usage gate (gateask.mjs): the figures from the dev board's own read (a stand-in program at
-// board-window/target/release/board-window in a temp tools folder; and the real program on the saved state folder of builds
+// board-window/target/release/prw-dev in a temp tools folder; and the real program on the saved state folder of builds
 // waiting for room, whose figures node gave once and kept as a file), the claim one the gate lets go leaves for the others,
 // one ask at a time, a read that fails said, no read with the gate off. Temp folders only, never the live state/.
 import assert from 'node:assert/strict'
@@ -21,7 +21,7 @@ const BOARD = {
   usage: { week_unit: 10 },
 }
 
-// A tools folder whose board-window/target/release/board-window runs <code>, a shell script (what it was asked kept beside
+// A tools folder whose board-window/target/release/prw-dev runs <code>, a shell script (what it was asked kept beside
 // it), its state/, and a runner of <lane> in it; what it said and how often it slept
 function runner(code, lane = 'bugs') {
   const t = mkdtempSync(join(tmpdir(), 'gateask.'))

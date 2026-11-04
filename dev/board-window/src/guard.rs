@@ -104,7 +104,7 @@ fn pkill_self(words: &[String], cmd: &str) -> Option<String> {
         Err(_) => cmd.contains(pattern.as_str()),
     };
     hit.then(|| {
-        "pkill-self: the pattern matches this command's own text, so it kills the calling shell. Write one letter in brackets, `pkill -f '[b]oard-window/...'`, or `kill $(cat dev/state/board-window.pid)`.".into()
+        "pkill-self: the pattern matches this command's own text, so it kills the calling shell. Write one letter in brackets, `pkill -f '[p]rw-dev'` or `kill $(cat dev/state/prw-dev.pid)`.".into()
     })
 }
 

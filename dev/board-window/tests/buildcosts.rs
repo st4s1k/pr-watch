@@ -2,8 +2,8 @@
 // cost (its own session and its plan and failed sessions), size, kind and time, read once and kept, and a log not read
 // whole as no build to go by.
 mod common;
-use board_window::reader::buildcosts::{self, Built};
-use board_window::reader::Kept;
+use prw_dev::reader::buildcosts::{self, Built};
+use prw_dev::reader::Kept;
 use common::{at, built, Tools};
 use jiff::Timestamp;
 use serde_json::{json, Value};

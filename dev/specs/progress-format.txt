@@ -19,5 +19,5 @@ Needs your answer
 Usage
   96 % of the week · calendar 33 % · 63 points ahead · gate off
 
-(made by `board-window progress`, run-queue.sh progress: board-window/src/progress/; its lines on three saved state
+(made by `prw-dev progress`, run-queue.sh progress: board-window/src/progress/; its lines on three saved state
 folders are kept as files, board-window/tests/progress/*/expected.txt)

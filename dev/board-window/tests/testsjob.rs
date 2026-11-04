@@ -2,11 +2,11 @@
 // job's lines in queue.log, a made-up ps, and sessions/suite-<sha7>.log of a tag's commit in a temp git repo. No node: Log reads
 // the lines itself and runs no command. A tests-job.json that is no JSON, or a log that is gone, is a reason in red.
 mod common;
-use board_window::reader::procs::{ps_lines, Proc};
-use board_window::reader::suitelog;
-use board_window::reader::testsjob::{self, FailedTest, JobState, Outcome, Queued, TestsJob};
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board, Recorder};
+use prw_dev::reader::procs::{ps_lines, Proc};
+use prw_dev::reader::suitelog;
+use prw_dev::reader::testsjob::{self, FailedTest, JobState, Outcome, Queued, TestsJob};
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board, Recorder};
 use common::{commit_files, drawn_from, settle, tag_head, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
@@ -101,7 +101,7 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
     let h = drawn_from(Board::new(r), WIDE);
     let (texts, _) = texts_and_dots(&h);
     let red = texts.iter().find(|x| x.words.starts_with("state/tests-job.json is not JSON")).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn suite(root: &str) -> String {
 }
 
 fn root(t: &Tools) -> String {
-    format!("{}/", board_window::reader::sessions::work_of(t.path()).join("test").display())
+    format!("{}/", prw_dev::reader::sessions::work_of(t.path()).join("test").display())
 }
 
 #[test]

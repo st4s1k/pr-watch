@@ -3,10 +3,10 @@
 // main's commits (the read in Rust, part 11). A git call that fails or a version it cannot read is red where the row would
 // be, and counted in the header.
 mod common;
-use board_window::reader::releases::{self, Made, Released};
-use board_window::reader::systems;
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board};
+use prw_dev::reader::releases::{self, Made, Released};
+use prw_dev::reader::systems;
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board};
 use common::{ago, at, commit_at, commit_files, drawn_from, git, tag_head, texts_and_dots, Tools, WIDE};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -157,7 +157,7 @@ fn a_git_that_fails_is_red() {
     let frame = common::card(&h, "RELEASED").frame;
     let texts: Vec<_> = texts_and_dots(&h).0.into_iter().filter(|x| frame.contains(x.rect.center())).collect();
     let red = texts.iter().find(|x| x.words.starts_with("Released: git log of main failed")).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
     assert!(texts.iter().any(|x| x.words == "not read"), "the head says what it could not read");
 }
 

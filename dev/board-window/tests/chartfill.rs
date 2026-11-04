@@ -3,7 +3,7 @@
 mod common;
 use common::{card, settle, WIDE};
 
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;

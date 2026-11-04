@@ -149,7 +149,7 @@ board() {
   . "$T/runner/ts.sh"
   if node=$(find_node); then say "node: $node ($("$node" --version))"; else say "node: none that runs .ts files (22.18 or newer)"; need "brew install node"; fi
   if command -v tsc >/dev/null; then say "tsc: $(tsc --version)"; else say "tsc: none (the board's type check needs it)"; need "npm install -g typescript"; fi
-  # /devboard is gone (the Devboard app opens the window): its old links go
+  # the old plugin's links go, because /devboard is now a skill
   local d old
   for old in "$HOME/.claude/skills/devboard" "$REPO/.claude/skills/devboard"; do
     if [ -L "$old" ] && [ "$(readlink "$old")" = "$T/devboard" ]; then rm -f "$old"; say "plugin: $old removed (/devboard is gone)"; fi
@@ -164,7 +164,7 @@ board() {
   # the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
   local cargo="$HOME/.cargo/bin/cargo"
   if [ ! -x "$cargo" ]; then say "window: no cargo yet"; need "dev/setup.sh rust, then dev/setup.sh board"
-  elif "$cargo" build --release --manifest-path "$T/board-window/Cargo.toml" >/dev/null 2>&1; then say "window: board-window built"
+  elif "$cargo" build --release --manifest-path "$T/board-window/Cargo.toml" >/dev/null 2>&1; then say "window: prw-dev built"
   else say "window: the build failed"; need "$cargo build --release --manifest-path $T/board-window/Cargo.toml"; fi
 }
 
@@ -204,10 +204,10 @@ put("PreToolUse", "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", ("de
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
 put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
-put("UserPromptSubmit", None, ("board-window topics prompt",), f"{tools}/board-window/target/release/board-window topics prompt {tools}", 5)
-put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start"),
-    f"{tools}/board-window/target/release/board-window topics start {tools}", 10)
-put("Stop", None, ("board-window settle stop",), f"{tools}/board-window/target/release/board-window settle stop {tools}", 10)
+put("UserPromptSubmit", None, ("board-window topics prompt", "prw-dev topics prompt"), f"{tools}/board-window/target/release/prw-dev topics prompt {tools}", 5)
+put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"),
+    f"{tools}/board-window/target/release/prw-dev topics start {tools}", 10)
+put("Stop", None, ("board-window settle stop", "prw-dev settle stop"), f"{tools}/board-window/target/release/prw-dev settle stop {tools}", 10)
 put("Stop", None, ("dev-open-question",), f"{tools}/board-window/target/release/dev-open-question", 10)
 allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):

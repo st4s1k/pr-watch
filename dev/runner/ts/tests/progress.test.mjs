@@ -1,4 +1,4 @@
-// /progress outside the board (run-queue.sh progress, for the progress skill): the Rust program board-window progress, built
+// /progress outside the board (run-queue.sh progress, for the progress skill): the Rust program prw-dev progress, built
 // first, runs with the tools folder and these arguments, and its exit status comes back; a typo says how and reads nothing; a
 // build that fails says its last error line and the program there is runs. The lines themselves: board-window/tests/progress.rs.
 // Run by node's own test runner (devboard/check.sh runner):
@@ -43,7 +43,7 @@ test("--json has the runner's names: the room case's queues, its bug build, the 
   }
 })
 
-// A tools folder whose board-window/target/release/board-window is <script> (what it was asked is kept beside it)
+// A tools folder whose board-window/target/release/prw-dev is <script> (what it was asked is kept beside it)
 function folder(script) {
   const t = mkdtempSync(join(tmpdir(), 'progress.'))
   if (script !== null) {

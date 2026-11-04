@@ -1,9 +1,9 @@
 // The watchdog row, read by the window: running when its command is in the process table, red (never "Off") when ps
 // could not run, the doctors it used and its last line.
 mod common;
-use board_window::reader::procs::{ps_by, ps_lines};
-use board_window::reader::watchdog;
-use board_window::reader::Kept;
+use prw_dev::reader::procs::{ps_by, ps_lines};
+use prw_dev::reader::watchdog;
+use prw_dev::reader::Kept;
 use common::Tools;
 
 #[test]
@@ -15,8 +15,8 @@ fn a_ps_that_exits_1_is_red_not_off() {
     let w = watchdog::read(&mut Kept::default(), &t.path().join("state"), &[], &table, 0);
     assert_eq!(w.running.as_ref().unwrap_err(), why);
     // the window words it red, with the reason, and never says Off
-    let (_, tone, words) = board_window::watchdog_words(&w);
-    assert_eq!(tone, board_window::theme::Tone::Bad);
+    let (_, tone, words) = prw_dev::watchdog_words(&w);
+    assert_eq!(tone, prw_dev::theme::Tone::Bad);
     assert!(words.starts_with("ps: exit 1") && !words.contains("Off"), "{words}");
     assert!(ps_by("/no/such/ps").unwrap_err().starts_with("ps: "));
 }

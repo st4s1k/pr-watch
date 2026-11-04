@@ -2,10 +2,10 @@
 // sessions/ and their .sid and .how) and Claude's logs in a temp config folder (the read in Rust, part 12): the replies of the
 // runners' own sessions since the week's start, summed by runner and "others", in M units, each reply once.
 mod common;
-use board_window::live::its_own;
-use board_window::reader::procs::Proc;
-use board_window::reader::shares::{self, ByRunner, Shares};
-use board_window::reader::{overlay_in, Kept};
+use prw_dev::live::its_own;
+use prw_dev::reader::procs::Proc;
+use prw_dev::reader::shares::{self, ByRunner, Shares};
+use prw_dev::reader::{overlay_in, Kept};
 use common::{ago, at, commit_at, commit_files, git, tag_head, Tools};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};

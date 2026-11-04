@@ -2,14 +2,14 @@
 // their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
 // recorder keeps, joined by a space.
 mod common;
-use board_window::reader::errors::Status;
-use board_window::reader::holds::How;
-use board_window::reader::releases::Made;
-use board_window::reader::systems::RedSystem;
-use board_window::reader::usage::Usage;
-use board_window::reader::gaterule::Mode;
-use board_window::reader::settings::Source;
-use board_window::Recorder;
+use prw_dev::reader::errors::Status;
+use prw_dev::reader::holds::How;
+use prw_dev::reader::releases::Made;
+use prw_dev::reader::systems::RedSystem;
+use prw_dev::reader::usage::Usage;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::settings::Source;
+use prw_dev::Recorder;
 use common::{
     choose, click, click_in, first, fold, hover, right_click, running, set, set_here, set_lane_pauses, set_stop, set_top_pause,
     settle, tall, texts_and_dots, title, wait_for, READ, WIDE,
@@ -376,7 +376,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     common::tag_head(&t, "v1.265.9");
     t.file(&format!("sessions/suite-{}.log", &sha[..7]), "one\ntwo\n");
     let rec = Recorder::new();
-    let mut board = board_window::Board::running(read(), std::sync::Arc::new(rec.clone()));
+    let mut board = prw_dev::Board::running(read(), std::sync::Arc::new(rec.clone()));
     board.tools = Some(t.path().to_path_buf());
     let mut h = common::drawn_from(board, WIDE);
     click_in(&mut h, "TESTS", "Log");
@@ -395,7 +395,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     set_lane_pauses(&mut r, &[("tests", "09:00")]);
     let mut h = running(r.clone(), &rec, WIDE);
     click_in(&mut h, "TESTS", "Resume job");
-    common::tests_job(&mut r, |j| j.state = board_window::reader::testsjob::JobState::Off);
+    common::tests_job(&mut r, |j| j.state = prw_dev::reader::testsjob::JobState::Off);
     let mut h = running(r, &rec, WIDE);
     click_in(&mut h, "TESTS", "Start job");
     wait_for(&mut h, &rec, 3);
@@ -448,7 +448,7 @@ fn a_red_system_is_one_amber_notification_per_system_and_sha() {
     }
 }
 
-fn opened_urls(h: &egui_kittest::Harness<'static, board_window::Board>) -> Vec<String> {
+fn opened_urls(h: &egui_kittest::Harness<'static, prw_dev::Board>) -> Vec<String> {
     h.output()
         .platform_output
         .commands
@@ -571,7 +571,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls().len(), 1);
-    assert!(rec.calls()[0].starts_with("board-window restart"), "{:?}", rec.calls());
+    assert!(rec.calls()[0].starts_with("prw-dev restart"), "{:?}", rec.calls());
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while !h.state().restart.closed && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50)); // the slow answer comes
@@ -912,7 +912,7 @@ fn each_link_opens_its_page() {
     common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
     common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
     let queued = first(&r["tools"]["queue"]["next"][1]);
-    let mut board = board_window::Board::new(r.clone());
+    let mut board = prw_dev::Board::new(r.clone());
     board.web = web.clone();
     let mut h = common::drawn_from(board, WIDE);
     fold(&mut h, "Tools");

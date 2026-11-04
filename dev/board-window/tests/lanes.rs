@@ -3,12 +3,12 @@
 mod common;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 
-use board_window::reader::flight::{Flight, InFlight};
-use board_window::reader::items::{Kind, Size};
-use board_window::reader::shipping::StageState;
-use board_window::reader::stages::{Stage, StageName};
-use board_window::reader::queue::QueueRow;
-use board_window::{heads, saved, Board};
+use prw_dev::reader::flight::{Flight, InFlight};
+use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::shipping::StageState;
+use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::queue::QueueRow;
+use prw_dev::{heads, saved, Board};
 use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
@@ -247,7 +247,7 @@ fn a_waiting_row_has_a_place_and_a_grey_note() {
     let note = words(&h, "after rust-switch").remove(0);
     assert!((note.rect.center().y - title.center().y).abs() < 3.0, "the note is on the title's line");
     assert!(note.rect.left() >= title.right(), "the note is right of the title");
-    let grey = board_window::theme::TEXT3;
+    let grey = prw_dev::theme::TEXT3;
     assert!(note.colour == grey || note.colour == grey.gamma_multiply(0.55), "grey, faded like the rest");
     let h = board(world(false), 2200.0);
     assert!(words(&h, "after rust-switch").is_empty(), "no need, no note");
@@ -315,7 +315,7 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
 /// neither, and no label or blank row stands between them (the maintainer, 2026-11-04: "1 Bar and tint").
 #[test]
 fn a_vip_row_has_a_bar_and_a_tint() {
-    use board_window::theme::VIOLET;
+    use prw_dev::theme::VIOLET;
     let mut r = world(false);
     common::queue(&mut r, "rust", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
     let mut h = board(r, 2200.0);

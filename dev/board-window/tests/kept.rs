@@ -1,7 +1,7 @@
 // What the window keeps for the next start (the item, 2026-10-30): the cards you folded or opened, each list's rows
 // pick, and the Week or Day pick with its day. A card never touched is as at first. Tests use a stand-in storage.
 mod common;
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 use common::{fold, settle, tall, WIDE};
 use eframe::Storage;
 use std::collections::HashMap;

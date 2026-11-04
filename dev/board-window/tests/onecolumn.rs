@@ -1,8 +1,8 @@
 // The Sessions card is one column (the maintainer, 2026-10-30, "One column"): Runners, your pr-watch sessions, then
 // the fold of the other Claude sessions, whose rows end from the right-click menu like every session row.
 mod common;
-use board_window::theme::TEXT2;
-use board_window::Recorder;
+use prw_dev::theme::TEXT2;
+use prw_dev::Recorder;
 use common::*;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};

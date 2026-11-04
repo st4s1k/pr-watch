@@ -2,10 +2,10 @@
 // read goes on and a press (run.rs) runs at once. The usage call's second line and the series are kept in state/ for the read, each run wakes the read, and a
 // change of gate.json runs the usage call again. No real git, no real run-queue.sh and no window.
 mod common;
-use board_window::live::{self, Reading};
-use board_window::reader::Kept;
-use board_window::{Runner, Shell};
-use board_window::slow::{self, Calls};
+use prw_dev::live::{self, Reading};
+use prw_dev::reader::Kept;
+use prw_dev::{Runner, Shell};
+use prw_dev::slow::{self, Calls};
 use common::World;
 use serde_json::json;
 use std::fs;

@@ -2,13 +2,13 @@
 // files, and a temp git repo with commits and tags. No tmux, no real state. One enum for all five runners; a ps that cannot
 // run is every runner's red reason, never five "Not running".
 mod common;
-use board_window::reader::holds::{self, Holds};
-use board_window::reader::lanes::{self, calm};
-use board_window::reader::procs::{ps_lines, Proc};
-use board_window::reader::runner::{self, Inputs, Runner, State};
-use board_window::reader::sessions::{Cost, RunnerSession, Sessions};
-use board_window::reader::shipping::StageState;
-use board_window::reader::Kept;
+use prw_dev::reader::holds::{self, Holds};
+use prw_dev::reader::lanes::{self, calm};
+use prw_dev::reader::procs::{ps_lines, Proc};
+use prw_dev::reader::runner::{self, Inputs, Runner, State};
+use prw_dev::reader::sessions::{Cost, RunnerSession, Sessions};
+use prw_dev::reader::shipping::StageState;
+use prw_dev::reader::Kept;
 use common::{at, tagged_repo, Tools};
 use jiff::Timestamp;
 use serde_json::json;
@@ -108,11 +108,11 @@ fn a_gate_note_says_room_and_next_look() {
     let queue = of(&all, "queue");
     let pause = queue.paused.clone().unwrap();
     assert_eq!((queue.state, pause.until.as_str(), pause.next_look.as_str()), (State::Paused, "02:10", "11:32"));
-    assert_eq!(board_window::band_words(&pause).as_deref(), Some("Room about 02:10, looks again 11:32"));
+    assert_eq!(prw_dev::band_words(&pause).as_deref(), Some("Room about 02:10, looks again 11:32"));
     // no "looking again": the stamp and 30 min
     let all = case.read(&t, &["2026-10-31 01:00 paused by the usage gate"]);
     assert_eq!(of(&all, "queue").paused.unwrap().next_look, "01:30");
-    assert_eq!(board_window::band_words(&lanes::GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
+    assert_eq!(prw_dev::band_words(&lanes::GatePause { until: String::new(), next_look: "01:30".into() }), None, "no room time, no band");
 }
 
 #[test]

@@ -1,7 +1,7 @@
 // The dev board's read for the runner: the usage gate's ask before each build (gateask.mjs), the dev health check
 // (healthworld.mjs) and the runners' own error watch (tools/errorwatch.mjs) read what the Rust program prints, the last one
-// built (board-window/target/release/board-window; run-queue.sh progress and the window's Restart to update build
-// it): `board-window progress <tools> --json --peek`, --peek so the maintainer's look stays as it was. It says what it has:
+// built (board-window/target/release/prw-dev; run-queue.sh progress and the window's Restart to update build
+// it): `prw-dev progress <tools> --json --peek`, --peek so the maintainer's look stays as it was. It says what it has:
 // { data } the board's data, or { why } in one line (the program is not built, it failed, it printed no JSON). No node reads the
 // board any more; a reader change counts at the next build.
 import { spawnSync } from 'node:child_process'
@@ -11,7 +11,7 @@ import { join } from 'node:path'
 const READ_MS = 60000                               // the read, at most
 
 // The program the runner reads with, in the tools folder <t>
-export const programOf = (t) => join(t, 'board-window', 'target', 'release', 'board-window')
+export const programOf = (t) => join(t, 'board-window', 'target', 'release', 'prw-dev')
 
 // What the program with the `progress` command has in it (its usage line). An older build takes `progress` for the tools folder
 // and opens the window: it is never run for a read

@@ -3,12 +3,12 @@
 // waiting, running, done, failed or held; a stage that is stuck; the title of a part; what a build cost; the last release. No
 // tmux, no real state.
 mod common;
-use board_window::reader::buildcosts::Built;
-use board_window::reader::flight::{self, InFlight, Flight};
-use board_window::reader::items::{Kind, Size};
-use board_window::reader::procs::ps_lines;
-use board_window::reader::shipping::StageState::{self, Done, Failed, Running, Waits};
-use board_window::reader::stages::{Stage, StageName};
+use prw_dev::reader::buildcosts::Built;
+use prw_dev::reader::flight::{self, InFlight, Flight};
+use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::procs::ps_lines;
+use prw_dev::reader::shipping::StageState::{self, Done, Failed, Running, Waits};
+use prw_dev::reader::stages::{Stage, StageName};
 use common::{at, commit_files, item_of, session, tag_head, Lanes, LOOPS};
 use serde_json::json;
 
@@ -119,7 +119,7 @@ fn a_build_three_times_past_its_usual_with_no_line_is_stuck_unless_its_session_s
     assert_eq!(words(&build), (Running, "330", "of ~30 min", "ready ~10:30"), "past its time and still building");
     // a pause is a wait on purpose
     w.sessions.runner = vec![session("", "build", "201", 330, "")];
-    w.held.pause = Some(board_window::reader::holds::Pause { by: board_window::reader::holds::By::You, since: Ok("09:00".into()), waiting_for: vec![] });
+    w.held.pause = Some(prw_dev::reader::holds::Pause { by: prw_dev::reader::holds::By::You, since: Ok("09:00".into()), waiting_for: vec![] });
     assert!(!stage(&item_of(&w.flights(&log), "queue"), StageName::Build).stuck);
 }
 
@@ -211,7 +211,7 @@ fn a_state_the_window_has_no_word_for_is_red_and_counted() {
     let mut runners = w.runners(&log);
     let ship = runners.iter_mut().find(|(k, _)| *k == "queue").and_then(|(_, r)| r.as_mut().ok()).and_then(|r| r.ship.as_mut()).unwrap();
     ship.push = StageState::Held;
-    let lines = board_window::reader::lanes::split(&log.iter().map(|l| format!("2026-10-30 {l}")).collect::<Vec<_>>());
+    let lines = prw_dev::reader::lanes::split(&log.iter().map(|l| format!("2026-10-30 {l}")).collect::<Vec<_>>());
     let with = flight::Inputs { tools: w.t.path(), test_dir: &w.test, runners: &runners, apart: &lines, log: &[], table: &w.table, panes: &w.panes, sessions: &w.sessions, held: &w.held, built: &[], usual: &[], watchdog: &w.watchdog };
     let flights = flight::read(&mut Default::default(), &with, w.now);
     let queue = &flights.iter().find(|(k, _)| *k == "queue").unwrap().1;

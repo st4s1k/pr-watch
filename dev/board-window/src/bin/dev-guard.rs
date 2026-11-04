@@ -4,7 +4,7 @@ use std::io::Read;
 
 fn main() {
     if std::env::args().nth(1).is_some_and(|a| a == "--list") {
-        for (name, why) in board_window::guard::RULES {
+        for (name, why) in prw_dev::guard::RULES {
             println!("{name}: {why}");
         }
         return;
@@ -13,7 +13,7 @@ fn main() {
     let _ = std::io::stdin().read_to_string(&mut input);
     let hook: Option<serde_json::Value> = serde_json::from_str(&input).ok();
     let reason = hook.as_ref().and_then(|h| {
-        board_window::guard::refusal(h).or_else(|| board_window::held::hold(h, &board_window::held::World::live()))
+        prw_dev::guard::refusal(h).or_else(|| prw_dev::held::hold(h, &prw_dev::held::World::live()))
     });
     if let Some(reason) = reason {
         eprintln!("{reason}");

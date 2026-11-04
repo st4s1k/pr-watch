@@ -2,9 +2,9 @@
 // gate.json, gate-held.json, the calibration, the refill, the learned work day, auto (daily)'s pieces and the week hour by
 // hour. What it cannot read is a reason in red and counted in the header, never 0.
 mod common;
-use board_window::reader::gaterule::Mode;
-use board_window::reader::usage::{self, PaceLine, Usage};
-use board_window::reader::{overlay, Kept};
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::usage::{self, PaceLine, Usage};
+use prw_dev::reader::{overlay, Kept};
 use common::{at, Tools};
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
@@ -95,7 +95,7 @@ fn budget_mode_from_mode_and_from_an_old_budget_40() {
     // no file: the defaults, and the calendar
     std::fs::remove_file(t.path().join("state/gate.json")).unwrap();
     let u = read(&t);
-    assert_eq!(u.gate, board_window::reader::gaterule::Gate::default());
+    assert_eq!(u.gate, prw_dev::reader::gaterule::Gate::default());
     assert_eq!((u.gate.mode, u.gate.points, u.gate.gap, u.gate.budget, u.gate.keep_day, u.gate.free_hour), (Mode::Calendar, 0.0, 5.0, 40.0, 8.0, 17.0));
     // numbers are kept in their range
     gate(&t, r#"{"mode": "auto", "corner": 4, "free_day": 9, "free_hour": 30, "start": 250}"#);

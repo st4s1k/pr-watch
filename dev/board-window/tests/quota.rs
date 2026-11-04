@@ -1,9 +1,9 @@
 // Antigravity's quota: `agy -p "/usage"`'s lines parsed, a line it cannot read or an agy that failed in red, the Quota
 // link's tone by the Claude models' share left, and the popup's local times.
 mod common;
-use board_window::quota::{self, popup_rows};
-use board_window::reader::quota::{parse, Limit, Quota, Span};
-use board_window::theme::Tone;
+use prw_dev::quota::{self, popup_rows};
+use prw_dev::reader::quota::{parse, Limit, Quota, Span};
+use prw_dev::theme::Tone;
 
 const OUT: &str = "Gemini Models\tWeekly Limit Remaining\t89%\t2026-11-01T19:26:27Z
 Gemini Models\tFive Hour Limit Remaining\t100%\t2026-10-31T03:00:26Z

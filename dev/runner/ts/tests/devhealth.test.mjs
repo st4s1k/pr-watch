@@ -153,7 +153,7 @@ test('a wait left by a runner that died is no stop of yours: only "switched off"
   assert.deepEqual(lines(lanesRun, waits('switched off: start turns it on')), [])
 })
 
-// The board's read by the real program (board-window progress, run-queue.sh health reads it so): on the saved state folder of
+// The board's read by the real program (prw-dev progress, run-queue.sh health reads it so): on the saved state folder of
 // a normal day (board-window/tests/progress/day) it gives each lane its count, whether it runs and the item it builds
 test("the board's read gives each lane its count, whether it runs and its item (the day case)", () => {
   program()

@@ -1,6 +1,6 @@
 # The dev board's window: its own crate, never shipped, not in rust/ (DECISIONS "The dev board is a window of its own").
 [package]
-name = "board-window"
+name = "prw-dev"
 version = "0.0.0"
 edition = "2021"
 publish = false

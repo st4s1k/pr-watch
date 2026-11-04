@@ -2,8 +2,8 @@
 // the build lock, from the typed lock the reader made (reader/originlock.rs). Another Mac building is normal: a plain row with a
 // dashed mark, not in Status's number. No network is not: amber and counted.
 mod common;
-use board_window::reader::originlock::BuildLock;
-use board_window::{saved, Board};
+use prw_dev::reader::originlock::BuildLock;
+use prw_dev::{saved, Board};
 use common::{drawn_from, open_status, set_build_lock, settle, status, H, WIDE};
 use eframe::egui::{Order, Rect};
 use egui_kittest::kittest::Queryable;

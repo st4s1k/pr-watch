@@ -2,10 +2,10 @@
 // by you says so, in amber, before anything else; one colour per meaning (green builds, amber is paused or stopping,
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
-use board_window::reader::holds::How;
-use board_window::reader::runner::{self, State};
-use board_window::theme::Tone;
-use board_window::{Board, Recorder};
+use prw_dev::reader::holds::How;
+use prw_dev::reader::runner::{self, State};
+use prw_dev::theme::Tone;
+use prw_dev::{Board, Recorder};
 use common::*;
 use eframe::egui::{accesskit::Role, Color32, Rect};
 use egui_kittest::kittest::{By, Queryable};
@@ -247,7 +247,7 @@ fn waits_in_lane_headings_are_grey() {
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.paused = None);
     common::runner(&mut r, "testfix", |x| (x.bugs_wait, x.state, x.paused) = (3, State::Waiting, None));
-    common::flight(&mut r, "testfix", |f| *f = board_window::reader::flight::InFlight::Nothing);
+    common::flight(&mut r, "testfix", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
     let h = rows(r, WIDE);
     assert_eq!(colour_of(&h, "Waits for Bugs"), TEXT2);
     // the saved read has a lane that goes on when the gate has room

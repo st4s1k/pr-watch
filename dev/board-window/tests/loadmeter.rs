@@ -1,7 +1,7 @@
 // The header's Mac load: the cells and colours for a load, the hover line, the limit from the setting, and that drawing
 // it asks for no frame of its own. The load and cores are fed in, so no real Mac load is needed.
-use board_window::loadmeter::{draw, limit_from, Meter};
-use board_window::theme::{AMBER, RED, TEXT3};
+use prw_dev::loadmeter::{draw, limit_from, Meter};
+use prw_dev::theme::{AMBER, RED, TEXT3};
 use eframe::egui::vec2;
 use egui_kittest::Harness;
 use serde_json::json;

@@ -6,7 +6,7 @@
 mod common;
 use common::{board, card, drawn_from, fold, picture, settle, tall, WIDE};
 
-use board_window::{drawn, saved, Board};
+use prw_dev::{drawn, saved, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;

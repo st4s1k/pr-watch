@@ -1,6 +1,6 @@
 // Restart to update (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
 // whatever"): the button beside Live once the clone's main has newer program code than this window was built from
-// (stamp.rs; slow.rs checks after each fetch). Pressing it runs `board-window restart <x,y,w,h>`, which builds and opens
+// (stamp.rs; slow.rs checks after each fetch). Pressing it runs `prw-dev restart <x,y,w,h>`, which builds and opens
 // the new window at this one's size and place; an OK answer closes this window, a failed build is a line in
 // Notifications and the button shows again. It also runs by itself, once per window, when no popup is open (due);
 // the button is the retry, so a broken build never loops (the item, 2026-11-01: the app restarts itself on new code).
@@ -52,10 +52,10 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
     }
 }
 
-/// Starts the restart: `board-window restart <x,y,w,h>`, the answer comes back as Then::Restart
+/// Starts the restart: `prw-dev restart <x,y,w,h>`, the answer comes back as Then::Restart
 fn begin(ui: &Ui, b: &mut Board) {
     b.restart.building = true;
-    let mut words = vec!["board-window", "restart"];
+    let mut words = vec!["prw-dev", "restart"];
     let at = place(ui.ctx());
     words.extend(at.as_deref());
     b.run("Restart to update", cmd(&words), Then::Restart);

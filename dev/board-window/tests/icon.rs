@@ -1,5 +1,5 @@
 // The devboard's window has its own icon: a square RGBA picture.
-use board_window::icon;
+use prw_dev::icon;
 
 #[test]
 fn the_window_has_an_icon() {

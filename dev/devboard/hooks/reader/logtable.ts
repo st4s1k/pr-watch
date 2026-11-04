@@ -10,7 +10,7 @@ export const LOGS = [
   { name: 'queue.log', writer: 'the runners (sayer, run_node, toolLogged)', where: 'state', keep: 'archive' },
   { name: 'live.log', writer: 'tools/live.mjs, one line per step of a session', where: 'state', keep: 'archive' },
   { name: 'flaky.log', writer: 'world.mjs bugWorld, a test that passed in the rerun', where: 'state', keep: 'archive' },
-  { name: 'board-window.log', writer: 'the board window (tools/board-window.mjs): what the program says', where: 'state', keep: 'archive' },
+  { name: 'prw-dev.log', writer: 'the devboard (tools/prw-dev.mjs): what the program says', where: 'state', keep: 'archive' },
   { name: 'boot.log', writer: 'setup.sh, the LaunchAgent', where: 'state', keep: 'archive' },
   { name: 'sessions/', writer: 'every session: plans, answers, suites, checks', where: 'sessions', keep: 'last-write' },
   { name: '.chrome', writer: 'a mockup shot (pictures/panel-states.py)', where: 'mockups/*', keep: 'none' },

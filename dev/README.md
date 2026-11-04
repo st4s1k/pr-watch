@@ -19,8 +19,8 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
-4. Optional: run `dev/board-window/target/release/board-window app`. It puts the Devboard app in `~/Applications`.
-   dev/setup.sh never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
+4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev app` and open `dev/state/Devboard.dmg`. It puts the PR Watch (Devboard) app in `/Applications`.
+   `dev/setup.sh` never does this. A new Mac's runner waits, stopped, until you press Start on the dev board (`run-queue.sh start`).
 
 Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
 each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
@@ -77,11 +77,11 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   them (`specs/devboard.md`); `devboard/check.sh` is the one check: the plugin's tests, the type check, the plugin check, the
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
-  also `/progress`, `run-queue.sh progress` (`board-window progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`.
+  also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use.
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
-  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `board-window topics start` at a new chat and after /clear: the open topics); a Stop
-  hook, `board-window settle stop` (`board-window/src/settle.rs`), types /clear after /settle (`skills/settle/`).
+  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); a Stop
+  hook, `prw-dev settle stop` (`board-window/src/settle.rs`), types /clear after /settle (`skills/settle/`).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
@@ -324,7 +324,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: the Devboard app, or `run-queue.sh board-window`. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

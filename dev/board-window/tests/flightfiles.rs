@@ -2,12 +2,12 @@
 // own full suite or a rerun of its failed tests, and a runner session's newest step in its <answer>.live, which keeps a quiet build
 // from looking stuck. The processes are real `sleep`s in the temp world, killed when the test ends; nothing outside it is touched.
 mod common;
-use board_window::reader::procs::{ps_lines, Proc};
-use board_window::reader::shipping::StageState::Running;
-use board_window::reader::stages::StageName;
-use board_window::reader::models::ModelRow;
-use board_window::reader::sessions::{self, Dirs};
-use board_window::reader::Kept;
+use prw_dev::reader::procs::{ps_lines, Proc};
+use prw_dev::reader::shipping::StageState::Running;
+use prw_dev::reader::stages::StageName;
+use prw_dev::reader::models::ModelRow;
+use prw_dev::reader::sessions::{self, Dirs};
+use prw_dev::reader::Kept;
 use common::{commit_files, item_of, tag_head, Lanes, LOOPS};
 use serde_json::json;
 
@@ -20,11 +20,11 @@ fn the_item(w: &Lanes, changelog: &str) -> String {
     sha
 }
 
-fn words(s: &board_window::reader::stages::Stage) -> (board_window::reader::shipping::StageState, &str, &str, &str) {
+fn words(s: &prw_dev::reader::stages::Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str) {
     (s.state, s.value.as_str(), s.unit.as_str(), s.detail.as_str())
 }
 
-fn stage(f: &board_window::reader::flight::Flight, name: StageName) -> board_window::reader::stages::Stage {
+fn stage(f: &prw_dev::reader::flight::Flight, name: StageName) -> prw_dev::reader::stages::Stage {
     f.stages.iter().find(|s| s.name == name).unwrap().clone()
 }
 
@@ -55,9 +55,9 @@ fn a_suite_is_found_by_the_folder_it_works_in() {
     let (mine, other) = (Suite::start(&w.test, "/bin/bash tests/run.sh", 90), Suite::start(&w.t.path().join("elsewhere"), "/bin/bash tests/run.sh", 90));
     let launchd = Proc { pid: "1".into(), ppid: "0".into(), secs: 5, command: "/sbin/launchd".into() };
     let table = vec![mine.1.clone(), other.1.clone(), launchd.clone()];
-    let found = board_window::reader::procs::suites_in(&table, &w.test).unwrap();
+    let found = prw_dev::reader::procs::suites_in(&table, &w.test).unwrap();
     assert_eq!(found, [mine.1.clone()], "the one that works in the test checkout, not the build session's own run elsewhere");
-    assert_eq!(board_window::reader::procs::suites_in(&[launchd], &w.test).unwrap(), [], "none run: no lsof call");
+    assert_eq!(prw_dev::reader::procs::suites_in(&[launchd], &w.test).unwrap(), [], "none run: no lsof call");
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn an_item_checked_by_its_own_full_suite_or_a_rerun_shows_that_in_its_check() {
 
 /// The feature runner's build session of 5 h 30 min as ps shows it (live beside claude, under one shell), its answer file in
 /// sessions/ with its pid and, when given, a .live file with these lines: the sessions as the reader makes them, and the table
-fn quiet_build(w: &Lanes, live: Option<&str>) -> (board_window::reader::sessions::Sessions, Vec<Proc>) {
+fn quiet_build(w: &Lanes, live: Option<&str>) -> (prw_dev::reader::sessions::Sessions, Vec<Proc>) {
     let name = "20261030-050000-build.txt";
     let answer = w.t.path().join("sessions").join(name);
     w.t.file(&format!("sessions/{name}.pid"), "103\n");
@@ -157,14 +157,14 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
     let lines = |l: &[&str]| l.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     let tools = w.t.path();
     // its full run goes on: the tests it has failed so far
-    let got = board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&full)], &lines(&started)).unwrap();
+    let got = prw_dev::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&full)], &lines(&started)).unwrap();
     assert_eq!(got, (2, None));
     // an item's own suite is none of the job's
-    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), full.1.clone()], &lines(&started)).unwrap(), (0, None));
+    assert_eq!(prw_dev::reader::testsjob::live(tools, &w.test, &[job.clone(), full.1.clone()], &lines(&started)).unwrap(), (0, None));
     // its suite line said failed - rerunning: the failed tests run again
     let rerun = Suite::start(&w.test, "/bin/bash tests/run.sh test_app.Built.test_x test_app.Built.test_y", 30);
     let mut said = lines(&started);
     said.push("2026-10-30 09:30   suite abc1234 (30 min): failed test_app.Built - rerunning 2 alone".into());
-    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&rerun)], &said).unwrap(), (0, Some(2)));
-    assert_eq!(board_window::reader::testsjob::live(tools, &w.test, &[job], &said).unwrap(), (0, None), "no suite runs: none");
+    assert_eq!(prw_dev::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&rerun)], &said).unwrap(), (0, Some(2)));
+    assert_eq!(prw_dev::reader::testsjob::live(tools, &w.test, &[job], &said).unwrap(), (0, None), "no suite runs: none");
 }

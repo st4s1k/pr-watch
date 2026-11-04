@@ -2,9 +2,9 @@
 // by its chevron, a card's place, and its picture when BOARD_PICTURES names a folder.
 #![allow(dead_code)] // each test file uses some of these
 
-use board_window::reader::buildcosts::Built;
-use board_window::reader::testsjob::Outcome;
-use board_window::{drawn, saved, Board, Drawn, Recorder};
+use prw_dev::reader::buildcosts::Built;
+use prw_dev::reader::testsjob::Outcome;
+use prw_dev::{drawn, saved, Board, Drawn, Recorder};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;

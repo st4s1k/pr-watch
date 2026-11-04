@@ -5,9 +5,9 @@
 mod common;
 use common::{card, settle, texts_and_dots, H};
 
-use board_window::reader::queue::QueueRow;
-use board_window::theme::ACCENT;
-use board_window::{saved, Board};
+use prw_dev::reader::queue::QueueRow;
+use prw_dev::theme::ACCENT;
+use prw_dev::{saved, Board};
 use eframe::egui::{self, vec2};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
@@ -179,7 +179,7 @@ fn within(h: &H, key: &str) {
 /// stays on one line
 #[test]
 fn a_table_stays_inside_its_card() {
-    use board_window::reader::items::Kind;
+    use prw_dev::reader::items::Kind;
     let mut r = saved();
     let long = "new work, waits until the port's 52 parity items are done and the maintainer says so\\nthen it is queued (the maintainer, 2026-11-04 01:26) and a lot more words, done 01:26)";
     let rows: Vec<_> = (1..=12)
@@ -196,7 +196,7 @@ fn a_table_stays_inside_its_card() {
         q.rows[0].building = true; // its "Building" line is under In flight, with how long it has built
         q.rows[0].ran = Some(16);
     });
-    common::flight(&mut r, "rust", |f| *f = board_window::reader::flight::InFlight::Nothing);
+    common::flight(&mut r, "rust", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
     r["later"]["rust"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
     let mut b = Board::new(r);
     for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {

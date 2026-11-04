@@ -1,4 +1,4 @@
-// `--help` and `-h` print the usage, exit 0, and make no folder (board-window and board-window progress).
+// `--help` and `-h` print the usage, exit 0, and make no folder (prw-dev and prw-dev progress).
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -8,7 +8,7 @@ fn run(name: &str, args: &[&str]) -> (Option<i32>, String, usize) {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("help-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_board-window")).args(args).current_dir(&dir).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(args).current_dir(&dir).output().unwrap();
     let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     (out.status.code(), said, fs::read_dir(&dir).unwrap().count())
 }

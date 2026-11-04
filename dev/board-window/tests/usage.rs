@@ -5,7 +5,7 @@
 mod common;
 use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
 
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 use eframe::egui::{self, accesskit::Role, PointerButton};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
@@ -116,7 +116,7 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     h.get_by_label("Back to the week").click();
     settle(&mut h);
     assert!(
-        board_window::drawn(&h.ctx)
+        prw_dev::drawn(&h.ctx)
             .iter()
             .any(|d| d.key == "WEEK CHART"),
         "Back to the week does not show the week"
@@ -275,7 +275,7 @@ fn the_week_row_keeps_its_reset_whole() {
             assert!(x("Runs out") - x("5-hour window") <= card.width() / 2.0 + 8.0, "a column wider than half the card at {window}");
         }
         let label = h.get_by_label(reset).rect();
-        let font = board_window::theme::regular(board_window::theme::BODY);
+        let font = prw_dev::theme::regular(prw_dev::theme::BODY);
         let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE).size().x);
         assert!(label.width() >= whole - 0.5, "{reset} is cut at {window}: {} of {whole}", label.width());
     }
@@ -296,7 +296,7 @@ fn a_failed_usage_call_shows_red_not_0() {
     let h = drawn_from(Board::new(r), WIDE);
     let words = words_in_usage(&h);
     let red = words.iter().find(|x| x.words == why).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
     // (the chart's own axis says "0 %": the figures are what must not be drawn)
     for made_up in ["0.0 %", "Resets", "5-hour window", "This week", "of the week gone", "at this week"] {
         assert!(!words.iter().any(|x| x.words.starts_with(made_up)), "{made_up} is drawn with no line");
@@ -313,13 +313,13 @@ fn a_series_that_does_not_read_is_red_where_the_chart_would_be() {
     let h = drawn_from(Board::new(r), WIDE);
     let words = words_in_usage(&h);
     let red = words.iter().find(|x| x.words == why).expect("the reason is drawn");
-    assert_eq!(red.colour, board_window::theme::RED);
+    assert_eq!(red.colour, prw_dev::theme::RED);
     assert!(!shows(&h, "Week used"), "no chart legend with no week");
 }
 
 #[test]
 fn the_share_column_says_reading_unknown_or_a_number() {
-    use board_window::reader::shares::ByRunner;
+    use prw_dev::reader::shares::ByRunner;
     let col = |r: serde_json::Value| {
         let h = drawn_from(Board::new(r), WIDE);
         let frame = card(&h, "RUNNERS").frame;
@@ -339,10 +339,10 @@ fn the_share_column_says_reading_unknown_or_a_number() {
     r["shares"] = serde_json::json!(Err::<Option<ByRunner>, _>("the week's start is not known: no usage calibration".to_string()));
     let words = col(r.clone());
     let unknown = words.iter().find(|x| x.words == "unknown").expect("unknown");
-    assert_eq!(unknown.colour, board_window::theme::RED);
+    assert_eq!(unknown.colour, prw_dev::theme::RED);
     let mut r = saved();
     common::usage(&mut r, |u| u.week_unit = None);
-    assert!(col(r).iter().any(|x| x.words == "unknown" && x.colour == board_window::theme::RED), "no unit: unknown");
+    assert!(col(r).iter().any(|x| x.words == "unknown" && x.colour == prw_dev::theme::RED), "no unit: unknown");
 }
 
 #[test]

@@ -10,7 +10,7 @@
 mod common;
 use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
 
-use board_window::{drawn, saved, Board};
+use prw_dev::{drawn, saved, Board};
 use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::Queryable;
 

@@ -2,11 +2,11 @@
 // text, a cut item, a wait it can or cannot check, newest first, a half-done Unpark left out, a file that fails its
 // checks as a red row counted in the header, and Unpark and Queue it taking the row off at once.
 mod common;
-use board_window::reader::later::{self, LaterRow};
-use board_window::reader::parked::{self, ParkedRow};
-use board_window::reader::items::Listed;
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board, Recorder};
+use prw_dev::reader::later::{self, LaterRow};
+use prw_dev::reader::parked::{self, ParkedRow};
+use prw_dev::reader::items::Listed;
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board, Recorder};
 use common::{click, click_in, drawn_from, fold, hover, running, tall, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::{json, Value};

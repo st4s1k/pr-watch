@@ -1,5 +1,5 @@
-// `board-window topics prompt <tools>`: the UserPromptSubmit hook, a prompt naming one open topic titles the chat.
-// `board-window topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
+// `prw-dev topics prompt <tools>`: the UserPromptSubmit hook, a prompt naming one open topic titles the chat.
+// `prw-dev topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
 // Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear it also has
 // "resume" typed into the chat (settle.rs send), so the maintainer types only /clear. Reading a topic file names the
 // chat after it (the devboard hook). The maintainer (2026-11-01): "notes could be split in separate files by
@@ -158,7 +158,7 @@ pub fn main(args: &[String]) -> i32 {
     } else if let (Some("prompt"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = prompt(Path::new(tools));
     } else {
-        eprintln!("usage: board-window topics start|prompt <tools>");
+        eprintln!("usage: prw-dev topics start|prompt <tools>");
         return 2;
     }
     0

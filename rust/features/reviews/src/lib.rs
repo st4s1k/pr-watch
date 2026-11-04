@@ -20,6 +20,7 @@ mod pass;
 mod passsteps;
 pub mod press;
 mod queue;
+mod refschange;
 mod rules;
 pub mod runs;
 pub mod session;

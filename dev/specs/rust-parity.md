@@ -152,7 +152,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 558 | autohandled, autotakes, ... | in Rust | existing `automatic_review_queues_only_what_the_winning_level_starts` (per-author rules none / ask / full, repo switch) | - |
 | 559 | reviewtools, selftools, fixtools | different | the list is the guard's word table per kind plus `--permission-mode dontAsk`: `a_review_may_read_and_search_but_not_browse_or_run_a_command_through_find`, `a_review_session_is_started_in_dont_ask_mode`, `a_review_is_started_with_the_skill_and_the_gh_and_git_reads` pass. Two old rules are lost: `gh pr view --web` is allowed, the spec pages (swagger.io, spec.openapis.org) are not readable | rust-parity-review-tools |
 | 560 | selfreview, selfstart, selfrecheck, selfmark | missing (rest in Rust) | existing `reviews_part_three_...` (nothing posted, marks, staged fixes read). `a_recheck_is_told_what_changed_since_the_last_review`: self-start of a recheck names no earlier head and no range | rust-parity-private-review |
-| 561 | selfnews, selfrefs, selfticket | missing | ticket edit: in Rust (existing `a_private_review_goes_out_of_date_when_its_ticket_is_edited`). `an_edited_title_marks_the_private_review_out_of_date`: a new title leaves the card current. Reference-repo file change: cannot run cheaply (needs a fetched reference repo and a recorded read) | rust-parity-private-review |
+| 561 | selfnews, selfrefs, selfticket | missing (rest in Rust) | ticket edit and reference-repo file change: in Rust (`reviews_out_of_date.rs`: `a_private_review_goes_out_of_date_when_its_ticket_is_edited`, `a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes`). `an_edited_title_marks_the_private_review_out_of_date`: a new title leaves the card current | rust-parity-private-review |
 | 563 | passfolder, passfound, passnotes, sessionjob, sessionend, sessionlive | in Rust | existing `a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once` (live line), `a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note`, `the_sessions_sheet_and_a_cards_session_lines_as_the_page_reads_them` (not re-run by me) | - |
 | 564 | planlimit, limitsaid | missing | `a_pass_that_meets_the_plan_limit_stops_and_waits_for_the_reset`: with Claude's "You've hit your session limit" on the screen the pass stays working; no stop, no hold until the reset. (The week-budget hold from Settings is in Rust: line 670) | rust-parity-plan-limit-pass |
 | 565 | netpasses, pausepass, pausedstart, netpause | missing (rest in Rust) | `a_pass_cut_off_by_the_network_drop_is_paused`: after "API Error: Unable to connect" and a drop, the pass is not paused (`background.paused` null); the loop pause is in Rust (loop group) | rust-parity-pause-rules |
@@ -478,7 +478,7 @@ myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 o
 myprs | Ticket criterion by criterion in the private review, severity per finding | missing (part 2) | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
 myprs | Short pass on an edit of only title or description | missing | reviews run per head only (reviews/act.rs `queue_if_needed`)
 myprs | Review out of date when the ticket or its story changed in Jira ("ABC-123 edited") and a recheck queues | in Rust: reviews/src/ticketprint.rs | print at self-start, compare each check, "ABC-123 edited" as changedSince; test reviews_out_of_date.rs
-myprs | Review out of date when a reference-repo file it read changed ("architecture changed") | missing | none
+myprs | Review out of date when a reference-repo file it read changed ("architecture changed") | in Rust: reviews/src/refschange.rs, settings/src/refsread.rs | reads kept per session and PR, compared each check, "architecture changed" as changedSince; test reviews_out_of_date.rs
 myprs | Review carried through PR Watch's own rebase to the new head | missing | a rebase sets reviewed_now=false, a new full pass follows
 myprs | New finding ids number on from the highest, finding title at most 8 words | in Rust (part 2) | ids `<key>-f<count>` (reviews/findings.rs:98); no 8-word cut found
 myprs | Auto-fix global switch and per-PR switch | in Rust: fix/src/autofix.rs |
@@ -544,7 +544,7 @@ refs | Command line sync/status/ls/show/grep/diff/permalink | in Rust: refsread.
 refs | Warning when repo never fetched, last sync failed, or over an hour old | in Rust: refsread.rs OLD=3600 | refsread.rs
 refs | refs.json record per folder | in Rust: refs.rs STATE | refs.rs
 refs | Failed fetch goes to the Errors panel and recovery is told | missing (part 2): refsync.rs records the error; no errors-crate call found | grep refs in errors/health: none
-refs | Files a review session read are kept per session and reused by the private review (changed since) | missing | no refs-reads / reads_of anywhere
+refs | Files a review session read are kept per session and reused by the private review (changed since) | in Rust: settings/src/refsread.rs, reviews/src/refschange.rs | `refs-session` and `refs-read` notes in pr-watch.db; test reviews_out_of_date.rs
 refs | One sync at a time (lock) | missing (part 2) | no lock seen in refsync.rs
 
 ## reviewask

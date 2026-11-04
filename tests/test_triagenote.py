@@ -8,7 +8,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from reviews import triagenote  # noqa: E402
 
-HEAD = "**Triage — head `2150000`.**"
+HEAD = "**Triage: head `2150000`.**"
 
 
 class OnTextOnly(unittest.TestCase):
@@ -21,7 +21,7 @@ class OnTextOnly(unittest.TestCase):
                       "One ask on the description and title.", "One ask on the PR's description.",
                       "One ask on the description: it does not name V20261005_0000."):
             for text in (f"{HEAD} {first}\nName the new migration in it.", f"{HEAD}\n{first}\nName it.",
-                         f"**Triage — head `2150000`. {first}**\nName it.", f"\n{first}\n"):
+                         f"**Triage: head `2150000`. {first}**\nName it.", f"\n{first}\n"):
                 with self.subTest(text=text):
                     self.assertTrue(triagenote.on_text_only(text))
 
@@ -30,8 +30,8 @@ class OnTextOnly(unittest.TestCase):
                      f"{HEAD} Fix the null check; one ask on the description.",
                      f"{HEAD} One ask on the description, and push again so CI runs.",
                      f"{HEAD} Rename the flag.\nOne ask on the description.",
-                     "**Triage — head `2150000`. One of these is wrong.**\nOne ask on the description.",
-                     "**Triage — one of these is wrong, the rest are cleanup.**\nOne ask on the description.",
+                     "**Triage: head `2150000`. One of these is wrong.**\nOne ask on the description.",
+                     "**Triage: one of these is wrong, the rest are cleanup.**\nOne ask on the description.",
                      "", None):
             with self.subTest(text=text):
                 self.assertFalse(triagenote.on_text_only(text))

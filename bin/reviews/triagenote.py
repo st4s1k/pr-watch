@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import reviewbody  # noqa: E402
 
 TRIAGE = reviewbody.NOTE                               # our notes start so: one note per PR, the latest
-HEAD = re.compile(r"Triage\W*head\s+`?[0-9a-fA-F]{7,40}`?\s*\.?")   # bold marks off: Triage — head `abc1234`.
+HEAD = re.compile(r"Triage\W*head\s+`?[0-9a-fA-F]{7,40}`?\s*\.?")   # bold marks off: Triage: head `abc1234`.
 TEXT = r"(?:the )?(?:PR(?:'s)? )?(?:description|title)"
 ON_TEXT = re.compile(rf"(?:one|two|three|four|five|\d+) asks? on {TEXT}(?: and (?:on )?{TEXT})?(?:\.|:\s.*)?",
                      re.IGNORECASE)
@@ -32,7 +32,7 @@ def held(text, head, why):
     or the line is added; no note of the pass's own: the line is the note."""
     line = f"Nothing outstanding in the code. {HELD} ({why})."
     if not text.strip():
-        return f"**Triage — head `{head[:7]}`.** {line}"
+        return f"**Triage: head `{head[:7]}`.** {line}"
     if "Nothing outstanding." in text:
         return text.replace("Nothing outstanding.", line, 1)
     return text.rstrip() + "\n\n" + line + "\n"

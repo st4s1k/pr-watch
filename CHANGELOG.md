@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the long dash in the review's triage heading
+- **Changed** Nothing changes for you except the heading of each new triage note. It now starts `**Triage: head`, with a colon.
+  The pr-review skill prescribed a long dash there, which `prw writing check` refuses.
+- **Fixed** The skill's headings and the heading PR Watch writes itself use a colon. A new test runs the writing check over them.
+
 ### A worker is one PR's whole review flow
 
 - **Changed** A queued review now waits only for a free worker. A worker is one PR's whole review, fix, conflict and

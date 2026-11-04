@@ -1,0 +1,286 @@
+// The devboard's own commands in Rust (src/cmds/): each writes the files the node twins wrote, the same names and keys.
+// A temp tools folder under the target's tmp folder, as settle.rs has; nothing reads the live state/, no tmux, no window,
+// no osascript, no cargo.
+use prw_dev::cmds;
+use prw_dev::{Runner, Shell};
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// A tools folder with its state/, removed at the start of the next run
+fn tools(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cmds-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("state")).unwrap();
+    dir
+}
+
+fn words(w: &[&str]) -> Vec<String> {
+    w.iter().map(|s| s.to_string()).collect()
+}
+
+/// A press from the board: the door's answer
+fn press(tools: &Path, w: &[&str]) -> Result<String, String> {
+    cmds::run(tools, &words(w), true).expect("a moved command")
+}
+
+fn json_of(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn log(tools: &Path) -> String {
+    fs::read_to_string(tools.join("state/queue.log")).unwrap_or_default()
+}
+
+#[test]
+fn gate_set_writes_the_change_over_the_file() {
+    let t = tools("gate");
+    fs::write(t.join("state/gate.json"), r#"{"mode":"whole","keep":3}"#).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"auto"}"#]).unwrap();
+    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto", "keep": 3}));
+    assert!(!t.join("state/gate.json.tmp").exists());
+}
+
+#[test]
+fn gate_set_refuses_an_unknown_mode() {
+    let t = tools("gate-bad");
+    fs::write(t.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let why = press(&t, &["gate-set", r#"{"mode":"sometimes"}"#]).unwrap_err();
+    assert!(why.starts_with("mode is one of auto, auto-daily"), "{why}");
+    assert_eq!(fs::read_to_string(t.join("state/gate.json")).unwrap(), r#"{"mode":"whole"}"#);
+    assert!(press(&t, &["gate-set", "[1]"]).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
+fn lane_mark_keeps_the_other_marks_under_the_lanes_id() {
+    let t = tools("mark");
+    fs::write(t.join("state/.lane-ids"), "x").unwrap();
+    fs::write(t.join("state/lane-app.json"), r#"{"seen":"S\n"}"#).unwrap();
+    press(&t, &["lane-mark", "queue", "doneSeen", "T"]).unwrap();
+    assert_eq!(json_of(&t.join("state/lane-app.json")), json!({"seen": "S\n", "doneSeen": "T\n"}));
+    assert!(!t.join("state/lane-app.json.lock.d").exists());
+    let why = press(&t, &["lane-mark", "queue", "nope", "T"]).unwrap_err();
+    assert!(why.starts_with("usage:"), "{why}");
+}
+
+#[test]
+fn set_setting_writes_the_lane_by_its_id_and_says_who() {
+    let t = tools("setting");
+    press(&t, &["set-setting", "bugs", "build.effort", "high"]).unwrap();
+    press(&t, &["set-setting", "bugs", "workflows", "true"]).unwrap();
+    press(&t, &["set-setting", "by-size", "build", "XL", "max"]).unwrap();
+    let said = log(&t);
+    assert!(said.contains("setting: bugs build.effort: by-size → high, by you, on the board"), "{said}");
+    assert!(said.contains("setting: bugs workflows: off → on, by you, on the board"), "{said}");
+    assert!(said.contains("setting: by size build XL: xhigh → max, by you, on the board"), "{said}");
+    assert!(press(&t, &["set-setting", "by-size", "S", "high"]).unwrap_err().starts_with("usage:"));
+    // a shell, not the board: the other words
+    cmds::run(&t, &words(&["set-setting", "keep-logs-days", "30"]), false).unwrap().unwrap();
+    assert!(log(&t).contains("setting: days the logs are kept: 7 → 30, by Claude, from the command line"));
+    // testfix lands under its id, its old key goes, the days stay
+    fs::write(
+        t.join("state/sessions.json"),
+        r#"{"testfix":{"plan":{"model":"sonnet"}},"keepLogsDays":30,"bugs":{"workflows":true}}"#,
+    )
+    .unwrap();
+    press(&t, &["set-setting", "testfix", "build.model", "haiku"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["tests"]["build"]["model"], "haiku");
+    assert_eq!(file["tests"]["plan"]["model"], "sonnet");
+    assert!(file.get("testfix").is_none(), "{file}");
+    assert_eq!(file["keepLogsDays"], 30);
+    assert_eq!(file["bugs"], json!({"workflows": true}), "a lane no press changed keeps its shape");
+    assert!(!t.join("state/sessions.json.lock").exists());
+    assert!(press(&t, &["set-setting", "keep-logs-days", "3"]).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
+fn set_setting_by_size_writes_both_rows() {
+    let t = tools("bysize");
+    press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["bySize"]["plan"], json!({"S": "high", "M": "high", "L": "xhigh", "XL": "max"}));
+    assert_eq!(file["bySize"]["build"], json!({"S": "medium", "M": "medium", "L": "high", "XL": "xhigh"}));
+}
+
+#[test]
+fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
+    let t = tools("credit");
+    fs::write(
+        t.join("state/api-credit.json"),
+        r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1}],"used_up_at":"b","other":1}"#,
+    )
+    .unwrap();
+    press(&t, &["api-credit", "on"]).unwrap();
+    let file = json_of(&t.join("state/api-credit.json"));
+    let mut keys: Vec<&String> = file.as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["sessions", "since", "spent"]);
+    assert_eq!(file["spent"], 2.5);
+    assert_ne!(file["since"], "2026-10-01T00:00:00.000Z");
+    assert!(file["since"].as_str().unwrap().ends_with('Z'));
+    assert!(t.join("state/api-key.on").exists());
+    press(&t, &["api-credit", "off"]).unwrap();
+    assert!(!t.join("state/api-key.on").exists());
+    assert_eq!(json_of(&t.join("state/api-credit.json"))["spent"], 2.5);
+    assert!(press(&t, &["api-credit", "maybe"]).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
+fn antigravity_on_ends_the_waits() {
+    let t = tools("agy");
+    let waits = ["antigravity-until", "antigravity-gemini-until", "antigravity-misses", "antigravity-gemini-misses"];
+    for w in waits {
+        fs::write(t.join("state").join(w), "9\n").unwrap();
+    }
+    press(&t, &["antigravity", "on"]).unwrap();
+    assert!(t.join("state/antigravity.on").exists());
+    assert!(waits.iter().all(|w| !t.join("state").join(w).exists()));
+    press(&t, &["antigravity", "off"]).unwrap();
+    assert!(!t.join("state/antigravity.on").exists());
+}
+
+#[test]
+fn endsession_says_gone_for_a_pid_that_is_no_claude() {
+    let t = tools("end");
+    let me = std::process::id().to_string();
+    assert_eq!(press(&t, &["endsession", &me, "runner"]).unwrap(), format!("gone {me}"));
+    assert!(press(&t, &["endsession", &me]).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
+fn the_session_script_keeps_only_safe_characters() {
+    assert_eq!(
+        cmds::sessionwindow::script(Path::new("/dev"), "84603", "build"),
+        "tell application \"Ghostty\" to new window with configuration {command:\"/dev/run-queue.sh follow 84603 'build'\"}"
+    );
+    let script = cmds::sessionwindow::script(Path::new("/dev"), "12; rm -rf", "a\" & do shell script \"x' $(y)");
+    let call = script.split("follow ").nth(1).unwrap();
+    assert!(script.contains("follow 12 "));
+    assert!(!call.contains(['$', '(', ')', ';', '&']), "{call}");
+    assert_eq!(script.split('"').count(), 5, "the tell line's own four quote marks, no more");
+}
+
+#[test]
+fn a_failed_restart_build_starts_nothing_and_says_its_error() {
+    let t = tools("restart-bad");
+    let started = std::cell::Cell::new(false);
+    let why = cmds::restart::restart_with(
+        &t,
+        None,
+        || Err("warning: x\nerror: could not compile `prw-dev`\n\nnote: more\n".into()),
+        |_, _| {
+            started.set(true);
+            Ok(())
+        },
+    )
+    .unwrap_err();
+    assert_eq!(why, "error: could not compile `prw-dev`");
+    assert!(!started.get());
+}
+
+#[test]
+fn a_good_restart_starts_the_program_at_the_place() {
+    let t = tools("restart-good");
+    let got = std::cell::RefCell::new(vec![]);
+    let start = |program: &Path, argv: &[String]| {
+        got.borrow_mut().push((program.to_path_buf(), argv.to_vec()));
+        Ok(())
+    };
+    assert_eq!(cmds::restart::restart_with(&t, Some("10,20,1100,900"), || Ok(()), start).unwrap(), "restarted");
+    assert_eq!(cmds::restart::restart_with(&t, None, || Ok(()), start).unwrap(), "restarted");
+    let got = got.borrow();
+    assert!(got[0].0.ends_with("board-window/target/release/prw-dev"), "{:?}", got[0].0);
+    assert_eq!(got[0].1, [t.display().to_string(), "10,20,1100,900".to_string()]);
+    assert_eq!(got[1].1[1], "restart", "no place: the word restart stands for it");
+}
+
+#[test]
+fn the_program_is_the_apps_when_its_link_points_at_the_own_build() {
+    let t = tools("program");
+    let krate = t.join("board-window");
+    let own = krate.join("target/release/prw-dev");
+    let apps = t.join("Applications");
+    let app = apps.join("PR Watch (Devboard).app/Contents/MacOS/prw-dev");
+    fs::create_dir_all(app.parent().unwrap()).unwrap();
+    assert_eq!(cmds::restart::program(&krate, &apps), own, "no link: the crate's");
+    std::os::unix::fs::symlink(&own, &app).unwrap();
+    assert_eq!(cmds::restart::program(&krate, &apps), app);
+}
+
+#[test]
+fn a_press_runs_a_moved_command_with_no_shell() {
+    let t = tools("shell");
+    let shell = Shell { tools: t.clone() }; // no run-queue.sh here: only Rust can answer
+    shell.run(&words(&["gate-set", r#"{"mode":"auto"}"#])).unwrap();
+    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
+}
+
+#[test]
+fn the_door_refuses_a_handed_back_command() {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "nope"])
+        .env("PRW_DEV_RUN", "1")
+        .env("PR_WATCH_TOOLS", tools("door"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("prw-dev run: no command nope"));
+}
+
+#[test]
+fn the_door_runs_a_moved_command_and_prints_help() {
+    let t = tools("door-gate");
+    let run = |w: &[&str]| Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).output().unwrap();
+    assert_eq!(run(&["gate-set", r#"{"mode":"auto"}"#]).status.code(), Some(0));
+    assert_eq!(json_of(&t.join("state/gate.json")), json!({"mode": "auto"}));
+    assert_eq!(run(&["gate-set", "x"]).status.code(), Some(2), "a usage line is exit 2");
+    let help = String::from_utf8_lossy(&run(&["help"]).stdout).to_string();
+    assert!(help.contains("gate-set <json>") && help.contains("endsession <pid>"), "{help}");
+}
+
+#[test]
+fn a_pid_is_ended_only_while_it_is_still_that_session() {
+    use cmds::endsession::rule;
+    let record = json!({"sessionId": "s1", "startedAt": 1_000_000.0}); // ms: 1000 s
+    assert!(rule(&record, "s1", Some(100), 1100.0), "started at 1000 s, the record says 1000 s");
+    assert!(!rule(&record, "s2", Some(100), 1100.0), "the record names another session");
+    assert!(!rule(&record, "", Some(100), 1100.0), "no session id");
+    assert!(!rule(&record, "s1", None, 1100.0), "no claude runs by the pid");
+    assert!(!rule(&record, "s1", Some(100), 1300.0), "the process started at 1200 s, after the record: the pid was reused");
+    assert!(!rule(&json!({"sessionId": "s1"}), "s1", Some(100), 1100.0), "a record with no start time");
+}
+
+#[test]
+fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
+    let t = tools("lock");
+    let lock = t.join("state/x.lock.d");
+    // a holder that is gone (no process runs by that pid): taken over at once
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), "2147483000").unwrap();
+    assert_eq!(cmds::files::with_lock(&lock, || 7).unwrap(), 7);
+    assert!(!lock.exists(), "let go after");
+    // a live holder (this process): the second waits until the folder is removed
+    fs::create_dir_all(&lock).unwrap();
+    fs::write(lock.join("pid"), std::process::id().to_string()).unwrap();
+    let held = lock.clone();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        fs::remove_dir_all(held).unwrap();
+    });
+    let start = std::time::Instant::now();
+    cmds::files::with_lock(&lock, || ()).unwrap();
+    assert!(start.elapsed() >= std::time::Duration::from_millis(250), "it did not wait");
+    release.join().unwrap();
+}
+
+#[test]
+fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
+    let t = tools("builders");
+    fs::write(t.join("state/sessions.json"), r#"{"rust":{"builders":1,"plan":{"model":"opus"}}}"#).unwrap();
+    press(&t, &["set-setting", "rust", "plan.model", "haiku"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["rust"]["builders"], 1);
+    assert_eq!(file["rust"]["plan"]["model"], "haiku");
+}

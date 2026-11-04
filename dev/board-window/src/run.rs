@@ -1,6 +1,6 @@
-// What a press runs: `bash <tools>/run-queue.sh <args>` (PRW_BY=board, so queue.log says a press from the board), on a
-// thread of its own so the window never waits. The window never writes a file itself (the item, 2026-10-29). A press
-// that fails comes back as a line in Notifications. Tests use the Recorder in place of the shell.
+// What a press runs, on a thread of its own so the window never waits: one of the commands moved into Rust (cmds/) runs
+// in this process; any other is `bash <tools>/run-queue.sh <args>` (PRW_BY=board, so queue.log says a press from the
+// board). A press that fails comes back as a line in Notifications. Tests use the Recorder in place of the shell.
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -53,13 +53,16 @@ pub trait Runner: Send + Sync {
     fn run(&self, args: &[String]) -> Result<String, String>;
 }
 
-/// The real one: run-queue.sh in the tools folder
+/// The real one: a moved command in Rust, else run-queue.sh in the tools folder
 pub struct Shell {
     pub tools: PathBuf,
 }
 
 impl Runner for Shell {
     fn run(&self, args: &[String]) -> Result<String, String> {
+        if let Some(answer) = crate::cmds::run(&self.tools, args, true) {
+            return answer;
+        }
         let out = Command::new("bash")
             .arg(self.tools.join("run-queue.sh"))
             .args(args)

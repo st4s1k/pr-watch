@@ -240,34 +240,14 @@ impl Sandbox {
         }
     }
 
-    /// A fake's file next to prw, built first when it is not there or is older than its source.
+    /// A fake's file next to prw, built first by a plain `cargo test` (nextest's setup script builds it once).
     pub fn fake(&self, name: &str) -> PathBuf {
         let target = self.prw.parent().expect("prw has a folder");
         BUILT.call_once(|| {
             let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
             let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
-            let mut build = Command::new(cargo);
-            build
-                .args([
-                    "build",
-                    "--quiet",
-                    "-p",
-                    "testkit",
-                    "-p",
-                    "prw-host",
-                    "--bins",
-                    "--manifest-path",
-                ])
-                .arg(manifest)
-                .arg("--target-dir")
-                .arg(target.parent().expect("a target folder"));
-            if target.ends_with("release") {
-                build.arg("--release");
-            }
-            assert!(
-                build.status().expect("cargo runs").success(),
-                "the fakes build"
-            );
+            let under_nextest = env::var_os("NEXTEST").is_some();
+            build_fakes(Path::new(&cargo), &manifest, target, under_nextest);
         });
         target.join(exe(name))
     }
@@ -316,6 +296,39 @@ fn kill_group(pid: u64) {
 
 fn exe(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
+}
+
+/// Builds the fakes with cargo, unless nextest runs the test: its setup script has built them once before any test
+/// starts. A `cargo build` in every test process links each fake over again (a new file for the system to check, and a
+/// moment with no file at all): tests then saw "a fake in bin: No such file", a host killed with SIGKILL, and queued on
+/// cargo's build lock for a minute (cargo-78a2fd9, cargo-7b94cfd, cargo-fce3aa9). Returns whether cargo ran.
+pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: bool) -> bool {
+    if under_nextest {
+        return false;
+    }
+    let mut build = Command::new(cargo);
+    build
+        .args([
+            "build",
+            "--quiet",
+            "-p",
+            "testkit",
+            "-p",
+            "prw-host",
+            "--bins",
+            "--manifest-path",
+        ])
+        .arg(manifest)
+        .arg("--target-dir")
+        .arg(target.parent().expect("a target folder"));
+    if target.ends_with("release") {
+        build.arg("--release");
+    }
+    assert!(
+        build.status().expect("cargo runs").success(),
+        "the fakes build"
+    );
+    true
 }
 
 /// A fake program in a sandbox: a hard link to the built one, a copy where it cannot link. The system checks a new

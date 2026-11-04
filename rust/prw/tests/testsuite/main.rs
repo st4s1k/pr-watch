@@ -28,6 +28,7 @@ mod controls;
 mod controls_own;
 mod errors_health;
 mod errors_release;
+mod fakes_build;
 mod first_run;
 mod ground_and_door;
 mod guard;

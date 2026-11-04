@@ -3000,6 +3000,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-03, 22:52), on start-on-delivered-ticket: the Start button shows for To Do and for In Progress
   tickets, with the same three checks as Plan by itself: no PR of any state, no branch, no session. Quiz pick:
   "In Progress too (Recommended)". (Part 3 of rust-parity-tickets-start.)
+  Then (2026-11-05, plan-on-open-pr): the same checks hold at every way into a start and at an unclaim. The ways are Start, Resume, Plan and the subtask before it is over (ticket-states.md state 4). A ticket that leaves its sibling wait with someone on it goes to Not yours. Why: API-4844 got a plan session though its hand-made PR #138 was open.
 - **Start on a ticket: one PR Watch session per story, in its own clone; its start makes the one Jira move.** Start
   shows on a To Do ticket nobody is on. It looks again at the ticket's branches first, then asks who is on it (the
   rule above). The repo is the watched one with most PRs and branches of the ticket's parent and its children; then
@@ -6160,6 +6161,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   merged reaches the ticket's session marked as merged, so it asks first.
   Why: the item "What prw does to a PR" part 2 (the maintainer, 2026-10-30, "No releases, bigger items"): Auto-fix and
   its words were spread over about 15 files.
+  Then (2026-11-05, plan-on-open-pr): "your own session" is the maintainer's own session. PR Watch's plan or build session never hears a PR's findings, which go to the PR's fix session. Quiz pick "Only the PR's fix session". Why: finding f1 of team-repo #138 reached API-4844's plan session, whose guard refuses every fix.
 - **Behind main is the app's rebase and Conflicts with main is the conflict session's (prw, 2026-10-30).** A PR in
   Behind main is rebased by `prw-rebase` on its base's head only when the global `auto_rebase.on` (off until set) and the
   card's own switch (`prw switch <repo#pr> auto_rebase on|off`) are on, in the PR's worktree with `git rerere` on, and

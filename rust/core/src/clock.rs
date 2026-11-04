@@ -72,6 +72,31 @@ pub fn stamp(secs: i64) -> String {
     )
 }
 
+/// Real milliseconds since 1970, never `PRW_NOW`: the check's steps are timed on the wall clock.
+pub fn wall_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_millis()).unwrap_or(0))
+}
+
+/// `2026-10-31T09:30:00.123Z` for `ms`.
+pub fn stamp_ms(ms: i64) -> String {
+    let whole = stamp(ms.div_euclid(1000));
+    format!("{}.{:03}Z", &whole[..19], ms.rem_euclid(1000))
+}
+
+/// The milliseconds of a stamp `stamp_ms` wrote (or `stamp`: whole seconds).
+pub fn parse_ms(text: &str) -> Option<i64> {
+    let (whole, fraction) = match text.len() {
+        24 => (
+            format!("{}Z", &text[..19]),
+            text.get(20..23)?.parse::<i64>().ok()?,
+        ),
+        _ => (text.to_string(), 0),
+    };
+    Some(parse(&whole)? * 1000 + fraction)
+}
+
 /// `2026-10-31` for `secs`.
 pub fn day(secs: i64) -> String {
     stamp(secs)[..10].to_string()

@@ -2,6 +2,7 @@
 //! open any more (they may be merged or closed). It stops at its limit and fails alone.
 use std::time::{Duration, Instant};
 
+use prw_core::clock;
 use prw_core::gh::{Failed, Gh};
 use prw_core::settings::Repo;
 use prw_pr::picture::Picture;
@@ -10,12 +11,27 @@ use serde_json::Value;
 use crate::query::{self, BATCH};
 use crate::read;
 
+/// One gh call: its name and when it ran (wall milliseconds).
+#[derive(Clone)]
+pub struct Call {
+    pub name: String,
+    pub start: i64,
+    pub end: i64,
+    pub tries: u32,
+}
+
+/// When one repo's read ran and its gh calls, whether it came out or not.
+#[derive(Default)]
+pub struct Timed {
+    pub start: i64,
+    pub end: i64,
+    pub calls: Vec<Call>,
+}
+
 /// What one repo's read gave.
 pub struct Read {
     pub pictures: Vec<Picture>,
     pub names: Vec<(String, String)>,
-    /// How long each gh call took.
-    pub calls: Vec<Duration>,
 }
 
 fn limit_text(limit: Duration) -> String {
@@ -27,17 +43,39 @@ fn limit_text(limit: Duration) -> String {
     }
 }
 
-/// Read `repo`; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report.
-pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> Result<Read, String> {
+/// Read `repo`; `known` are the numbers of its PRs prw keeps. Err: one line for the check's report. The timing comes
+/// either way.
+pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> (Timed, Result<Read, String>) {
     let began = Instant::now();
-    let mut calls = Vec::new();
-    let mut ask = |args: Vec<String>| -> Result<String, String> {
+    let mut timed = Timed {
+        start: clock::wall_ms(),
+        ..Timed::default()
+    };
+    let done = read_with(gh, repo, known, limit, began, &mut timed.calls);
+    timed.end = clock::wall_ms();
+    (timed, done)
+}
+
+fn read_with(
+    gh: &Gh,
+    repo: &Repo,
+    known: &[u64],
+    limit: Duration,
+    began: Instant,
+    calls: &mut Vec<Call>,
+) -> Result<Read, String> {
+    let mut ask = |name: String, args: Vec<String>| -> Result<String, String> {
         let left = limit.saturating_sub(began.elapsed());
-        match gh.call(&repo.host, &args, left) {
-            Ok(reply) => {
-                calls.push(reply.took);
-                Ok(reply.out)
-            }
+        let start = clock::wall_ms();
+        let answer = gh.call(&repo.host, &args, left);
+        calls.push(Call {
+            name,
+            start,
+            end: clock::wall_ms(),
+            tries: 1,
+        });
+        match answer {
+            Ok(reply) => Ok(reply.out),
             Err(Failed::TimedOut) => Err(format!(
                 "reading {} took over {}: stopped, tried again at the next check",
                 repo.name,
@@ -46,7 +84,7 @@ pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> Result<Read
             Err(Failed::Said(why)) => Err(format!("reading {} failed: {why}", repo.name)),
         }
     };
-    let listed = ask(query::open_numbers(&repo.repo))?;
+    let listed = ask("open PRs".into(), query::open_numbers(&repo.repo))?;
     let mut numbers: Vec<u64> = listed
         .lines()
         .filter_map(|line| line.trim().parse().ok())
@@ -57,8 +95,10 @@ pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> Result<Read
         }
     }
     let (mut pictures, mut names) = (Vec::new(), Vec::new());
-    for batch in numbers.chunks(BATCH) {
-        let answer = ask(query::graphql(&repo.repo, batch))?;
+    for (at, batch) in numbers.chunks(BATCH).enumerate() {
+        let first = at * BATCH + 1;
+        let name = format!("PRs {first}–{}", first + batch.len() - 1);
+        let answer = ask(name, query::graphql(&repo.repo, batch))?;
         let body: Value = serde_json::from_str(&answer)
             .map_err(|why| format!("reading {} gave no JSON: {why}", repo.name))?;
         for number in batch {
@@ -70,9 +110,5 @@ pub fn read(gh: &Gh, repo: &Repo, known: &[u64], limit: Duration) -> Result<Read
             }
         }
     }
-    Ok(Read {
-        pictures,
-        names,
-        calls,
-    })
+    Ok(Read { pictures, names })
 }

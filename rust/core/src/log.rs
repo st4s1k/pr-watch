@@ -3,6 +3,7 @@
 //! append mode: it follows the daily step's rename on all three systems, and one line is one write, so the lines of
 //! many processes never mix. Logs hold only today: `rotate` moves each log of an earlier day to
 //! `archive/<name>-YYYY-MM-DD.log.gz` and deletes the days past "Keep logs for N days".
+use std::cell::RefCell;
 use std::fmt::Debug;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
@@ -61,8 +62,28 @@ pub fn init(state_dir: &Path) {
     let _ = tracing::subscriber::set_global_default(subscriber);
 }
 
+thread_local! {
+    static CAPTURE: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+}
+
+/// Run `work` and also give back the actions-log lines it wrote on this thread (the check's steps tell what each
+/// switch did from them).
+pub fn captured<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
+    CAPTURE.with(|held| *held.borrow_mut() = Some(Vec::new()));
+    let done = work();
+    let lines = CAPTURE
+        .with(|held| held.borrow_mut().take())
+        .unwrap_or_default();
+    (done, lines)
+}
+
 /// One line in the actions log.
 pub fn action(line: &str) {
+    CAPTURE.with(|held| {
+        if let Some(lines) = held.borrow_mut().as_mut() {
+            lines.push(line.to_string());
+        }
+    });
     tracing::info!("{line}");
 }
 

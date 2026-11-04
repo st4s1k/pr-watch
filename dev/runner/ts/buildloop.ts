@@ -20,7 +20,7 @@ import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } fro
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
-import { cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
+import { alreadyBuilt, cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { batchNote, pickBatch, planBatchNote, recheck, retried, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
 import { TESTS_HEAD } from './testrules.ts'
@@ -312,6 +312,9 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       } else if (cannotCheck(end.result)) {         // no commit, no retry: parked with its words, the lane goes on
         if (!(await finish())) return 'stopping'
         if (!parkIt('-', cannotCheck(end.result), item, `stopping: could not park ${item}`)) return 'stopping'
+      } else if (alreadyBuilt(end.result)) {        // its item is in the base (being shipped): no stop, the next pass picks again
+        w.say(`  "${item}" is already in the base: not a failure`)
+        start = from
       } else if (end.stopped) {                     // its STOP came while paused: the loop's head ends it
         w.setAside(from)
         start = from

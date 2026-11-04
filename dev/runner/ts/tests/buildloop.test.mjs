@@ -616,6 +616,14 @@ test('a build that cannot check here parks the item with its words; no retry, th
   assert.ok(w.steps.includes('ship sha2'))
 })
 
+test('a build that finds its item already in the base: no retry, no stop, the lane goes on', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [{ result: 'FAILED First. · already fixed at base abc1234, nothing left', model: 'sonnet' },
+    ready('sha2', 'Second.')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, false])
+  assert.ok(w.steps.includes('ship sha2'))
+})
+
 const TESTED = (n, extra = '') => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(S · bug)* ${extra}Alone: \`tests/run.sh t.A.test_${n}\`.` })
 
 test('the tests runner: every item passes on main: no session, the item is dropped', async () => {

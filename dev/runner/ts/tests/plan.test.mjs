@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NO_RESET } from '../limitwait.ts'
-import { cannotCheck, planAndBuild, planNote, planned, sizeOf, wrongPlan } from '../plan.ts'
+import { alreadyBuilt, cannotCheck, planAndBuild, planNote, planned, sizeOf, wrongPlan } from '../plan.ts'
 
 // A made-up world: <ends>, each session's end in order ({ result, model, limited, offline }); <plan>: what the plan file
 // holds; <fresh>: each answer of the folder's cleaning (none left: true)
@@ -165,6 +165,14 @@ test('a build that cannot check here gets no second session; its end is the answ
   assert.equal(end.result, 'FAILED x · cannot check here: needs WebKit')
   assert.equal(cannotCheck(end.result), 'needs WebKit')
   assert.equal(cannotCheck('FAILED x · red'), '')
+})
+
+test('a build that finds its item already in the base gets no second session', async () => {
+  const w = kit({ size: 'S', ends: [{ result: 'FAILED x · already fixed at base 50337ed85, nothing left to build' }, ready] })
+  const end = await planAndBuild(w, w.run)
+  assert.deepEqual(labels(w), ['build'])
+  assert.equal(alreadyBuilt(end.result), true)
+  assert.equal(alreadyBuilt('FAILED x · red'), false)
 })
 
 test('a Rust item (noPlan) has no plan session whatever its size (the maintainer, 2026-10-30)', async () => {

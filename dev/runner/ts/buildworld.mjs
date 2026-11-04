@@ -199,7 +199,8 @@ export function buildWorld(f, shipHow = undefined) {
       if (ok) building = title
       return ok
     },
-    ship: (sha, title, past = false) => {
+    ship: (sha, given, past = false) => {
+      const title = given || gitOut(f.repo, 'log', '-1', '--format=%s', sha).trim()   // the first one has no title given: its subject
       shipTitles.add(title)
       note()
       return shipBeside(pass.say, sha, title, shipHow, past).finally(() => {

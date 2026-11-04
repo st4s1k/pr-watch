@@ -47,8 +47,11 @@ const CANNOT_CHECK = /cannot check here:\s*(.*)$/i
 export const cannotCheck = (result: string) => CANNOT_CHECK.exec(result)?.[1]?.trim() || ''
 
 const nameOf = (answer: string) => answer.slice(answer.lastIndexOf('/') + 1)
+// A build that ends "already fixed/built at base": the item is in the base it builds on (it is being shipped): no failure
+const ALREADY = /already (?:fixed|built|done) at base/i
+export const alreadyBuilt = (result: string) => ALREADY.test(result)
 const failed = (end: SessionEnd) => !end.stopped && !end.limited && !end.offline && !end.login && !end.credit && !/^(READY|WAITING) /.test(end.result) &&
-  !cannotCheck(end.result)    // no Opus retry: it would repeat the same checks (2026-10-23)
+  !cannotCheck(end.result) && !alreadyBuilt(end.result)    // no Opus retry: it would repeat the same checks (2026-10-23)
 
 // The item from its plan to its build, the end that its lane takes: the build's, or the plan's when that ended on the
 // usage limit, the network, the login or the API credit (the lane waits and builds again, as for a build); null when the folder cannot be made

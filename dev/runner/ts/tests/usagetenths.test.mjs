@@ -1,18 +1,19 @@
 // The live week's tenths (usage/tenths.ts; the maintainer, 2026-10-13: "can the extrapolated pause line time be more
 // accurate?"): Anthropic's week is a whole %; each live reading keeps when that whole % last went up, and the gate and
-// --series add what this Mac used since then over the calibration's units per %, at most x.9; the plain run's % stays
+// the series add what this Mac used since then over the calibration's units per %, at most x.9; the plain run's % stays
 // whole; with no rise seen or no calibration, the whole % as before. A temp folder (usagekit.mjs): never the live state/.
 //   node --test runner/ts/tests/usagetenths.test.mjs
 import assert from 'node:assert/strict'
 import { chmodSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { weekNow } from '../../../usage/reading.ts'
 import { finer, risen } from '../../../usage/tenths.ts'
 import { DAY, HOUR, iso, MINUTE, read, usageCase, write } from './usagekit.mjs'
 
 const calibrate = (c, perPct = 1000) => write(c.at('usage', 'usage-calibration.json'), { at: iso(c.now), week_reset: iso(c.now + DAY),
   window_reset: iso(c.now + HOUR), week_per_pct: perPct, window_per_pct: perPct })
-const last = async (c) => JSON.parse((await c.run('--series')).out).points.at(-1)[1]
+const last = async (c) => (await weekNow(c.world(), c.now))[0]
 
 test('a live 37 that was 36 an hour ago, with 0.4 used since, reads 37.4 for the gate and the series', async (it) => {
   const c = usageCase(it)

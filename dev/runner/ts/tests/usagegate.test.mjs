@@ -3,9 +3,9 @@
 // (0 by default): room for it; once the week went over that line, only once it is under the resume line, gate.json's
 // gap (5 by default) under it, worked out again at every ask from the week's course (replies over time, the calendar
 // moving on: nothing remembered); never waits in the last 12 h before the weekly reset, waits at a high % mid-week too,
-// and after a refill (the week's % drops, the same reset) the line starts again from it; --series gives the week every
-// 15 minutes for the dev board's chart. The budget, share and other modes (usage/budget.ts) too. A temp tools root and
-// home, the reading written beside usage.ts, no network (usagekit.mjs): never the live state/.
+// and after a refill (the week's % drops, the same reset) the line starts again from it. The budget, share and other
+// modes (usage/budget.ts) too. A temp tools root and home, the reading written beside usage.ts, no network (usagekit.mjs):
+// never the live state/.
 //   node --test runner/ts/tests/usagegate.test.mjs
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
@@ -273,28 +273,6 @@ test('after a refill the course and its line start from it', async (it) => {
   assert.ok(said.includes(`Room about ${room(back, c.now)}`), said)       // the pause line less 5 reaches 20 %
 })
 
-test('the series every 15 minutes ends at the week as the board shows it', async (it) => {
-  const c = usageCase(it)
-  const reset = c.now + 3.5 * DAY                                         // the week started 84 h ago
-  assert.deepEqual(JSON.parse((await c.run('--series')).out), {})         // no numbers: nothing to draw
-  c.reading(40, reset)
-  c.replies([c.now - 2 * DAY, 100000], [c.now - 1.5 * HOUR, 300000])
-  let got = JSON.parse((await c.run('--series')).out)
-  const x = (hours) => Math.round((hours / 168) * 100 * 100) / 100
-  const at = new Map(got.points.slice(0, -1).map(([px, y]) => [px, y]))   // by % of the week's time, 15 min apart
-  assert.equal(got.points[1][0], x(0.25))
-  assert.deepEqual([at.get(0), at.get(x(35)), at.get(x(36))], [0, 0, 10])
-  assert.deepEqual([at.get(x(82)), at.get(x(83))], [10, 40])
-  assert.deepEqual(got.points.at(-1), [50.0, 40.0])                       // now: the week's 40 %
-  assert.deepEqual([got.from, got.opens], [0.0, x(156)])
-  assert.deepEqual(got.days, [0, 1, 2, 3, 4, 5, 6].map((d) => new Date((reset - 7 * DAY + d * DAY) / 1000).toLocaleDateString('en-US', { weekday: 'short' })))
-  assert.equal(Date.parse(got.start) * 1000, Math.floor((reset - 7 * DAY) / 1000) * 1000)   // the Day view's hours count from it
-  write(c.at('state', 'usage-refill.json'), { at: iso(c.now - DAY), week_reset: iso(reset) })
-  got = JSON.parse((await c.run('--series')).out)
-  assert.equal(got.from, x(60))                                           // after a refill: from it, the replies since
-  assert.deepEqual([got.points[0], got.points.at(-1)], [[got.from, 0], [50.0, 40.0]])
-})
-
 // A week of 100000 units, 40 % used: the runners' sessions 40000 (a build and its subagent in the clone, a doctor, a
 // tools build in its own folder), PR Watch's 20000, the maintainer's own 40000
 function weekWithBuilds(c, reset) {
@@ -313,20 +291,10 @@ function weekWithBuilds(c, reset) {
   c.reading(40, reset)
 }
 
-test("the builds' own use is the runners' sessions by their ids, with their agents", async (it) => {
+test("the plain run says the builds' own use, by the runners' session ids", async (it) => {
   const c = usageCase(it)
   const reset = c.now + 3.5 * DAY                                         // the week started 84 h ago: now at 50 %
   weekWithBuilds(c, reset)
-  const got = JSON.parse((await c.run('--series')).out)
-  const x = (hours) => Math.round((hours / 168) * 100 * 100) / 100
-  assert.deepEqual([got.builds.length, got.builds[0][0]], [got.points.length, got.points[0][0]])   // at the same x
-  let at = new Map(got.builds.slice(0, -1))
-  assert.deepEqual([at.get(x(35)), at.get(x(36))], [0, 8])               // the build, 2 days ago
-  assert.equal(at.get(x(60)), 16)                                         // its subagent, the doctor, the tools build
-  assert.deepEqual([got.builds.at(-1), got.prwatch.at(-1), got.points.at(-1)], [[50.0, 16.0], [50.0, 8.0], [50.0, 40.0]])
-  assert.equal(got.prwatch.length, got.points.length)                     // at the same x
-  at = new Map(got.prwatch.slice(0, -1))
-  assert.deepEqual([at.get(x(35)), at.get(x(60))], [0, 8])                // flat after its one reply
   const said = (await c.run()).out.trim().split('\n').at(-1)
   assert.ok(said.startsWith('builds 16.0 % of the week since '), said)
   assert.ok(said.endsWith("(the runners' own sessions) · PR Watch 8.0 %"), said)

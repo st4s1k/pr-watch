@@ -14,7 +14,7 @@ import { lineStart } from './reading.ts'
 
 export const FREE_HOURS = 12                         // no pause in the week's last 12 h: what is left is used
 export const GAP = 5.0                               // the resume line under the pause line, by default
-export const SERIES_STEP = 15 * MINUTE               // --series: a point every 15 minutes, a spike within an hour shows
+export const SERIES_STEP = 15 * MINUTE               // the course: a point every 15 minutes, a spike within an hour shows
 export const AUTOS = ['auto', 'auto-daily']          // the modes that keep to the reset: no override, no free 12 h
 
 // gate.json's points, the slack above the pace line (0 when there is none); and the gate itself ({} when none)

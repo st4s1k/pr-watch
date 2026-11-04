@@ -247,6 +247,16 @@ test('restart starts the errors loop again on the new files, never one that is g
   assert.ok(!off.started.some((s) => s.startsWith('pr-watch-errors ')))
 })
 
+test('restart starts the health loop again on the new files, never one that is gone', () => {
+  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-health'] })
+  restart(w)
+  assert.deepEqual(w.killed, ['pr-watch-health'])
+  assert.ok(w.started.some((s) => s.startsWith('pr-watch-health ')))
+  const off = controlWorld({ alive: ['pr-watch-bugs'] })
+  restart(off)
+  assert.ok(!off.started.some((s) => s.startsWith('pr-watch-health ')))
+})
+
 test('start-tests starts the tests job, whatever turned it off', () => {
   const w = controlWorld({ files: { '.off-pr-watch-tests': '' } })
   startTests(w)

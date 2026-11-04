@@ -5,7 +5,7 @@
 // Pure: the runner's world comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { OFF_WHY, STOPPED, WATCHDOG_KEY } from '../../devboard/hooks/reader/holds.ts'
-import { ERRORS, heldOf, holdsOf, MARK, RESTART, RUNNERS, setHold, startLoop, startRunner, startWatchdog, TESTS, WATCHDOG,
+import { ERRORS, HEALTH, heldOf, holdsOf, MARK, RESTART, RUNNERS, setHold, startLoop, startRunner, startWatchdog, TESTS, WATCHDOG,
   type ControlWorld } from './control.ts'
 
 export const RESTART_WHY = 'a restart on new code'   // the stop a restart puts on a runner (held() says: by a rule)
@@ -34,6 +34,14 @@ function errorsAgain(w: ControlWorld) {
   startLoop(w, ERRORS)
 }
 
+// The health loop on the new files too (2026-11-03: it ran code from 26 Oct, so its log cleanup never ran): the pass that
+// runs ends with it; one that is gone stays gone
+function healthAgain(w: ControlWorld) {
+  if (!w.has(HEALTH)) return
+  w.kill(HEALTH)
+  startLoop(w, HEALTH)
+}
+
 // Each of <names> gets its mark and a stop by a rule, and the wait that starts them again runs (see restart below)
 export function askRestart(w: ControlWorld, names: string[]) {
   for (const name of names) {
@@ -58,6 +66,7 @@ export function restart(w: ControlWorld) {
   if (w.has(WATCHDOG)) watchdogAgain(w)
   testsAgain(w)
   errorsAgain(w)
+  healthAgain(w)
   const found = RUNNERS.filter((r) => w.has(r.name))
   if (!found.length) return w.print('no runner runs: run-queue.sh start starts them')
   const stays = found.filter((r) => heldOf(w, r.id).held === 'stopped' && !w.there(MARK + r.name))

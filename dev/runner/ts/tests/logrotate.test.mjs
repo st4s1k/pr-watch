@@ -87,6 +87,15 @@ test('once a day: a second call the same day changes nothing', (t) => {
   assert.deepEqual([archived(k.f), readFileSync(k.f.log, 'utf8')], [before[0], after])
 })
 
+test('a 10-day .txt.sid stays (the work day reads 28 days), a 10-day .log goes, a 30-day .txt.sid goes', (t) => {
+  const k = root(t)
+  written(join(k.dir, 'sessions', 'a.txt.sid'), 'x', daysAgo(10))
+  written(join(k.dir, 'sessions', 'b.log'), 'x', daysAgo(10))
+  written(join(k.dir, 'sessions', 'c.txt.sid'), 'x', daysAgo(30))
+  rotate(k.world())
+  assert.deepEqual(readdirSync(join(k.dir, 'sessions')), ['a.txt.sid'])
+})
+
 test('ended sessions go: last written 8 days ago goes, 6 days ago stays; empty folders go', (t) => {
   const k = root(t)
   written(join(k.dir, 'sessions', 'old', 'suite-1.log'), 'x', daysAgo(8))

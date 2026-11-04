@@ -72,11 +72,12 @@ pub(super) struct Row {
     pub(super) tree: usize,
 }
 
-const ROWS: [Row; 4] = [
+const ROWS: [Row; 5] = [
     Row { key: "queue", folder: "app", how: "runner", dog: "the runner", own: "", tree: 0 },
     Row { key: "bugs", folder: "bugs", how: "bugs", dog: "the bug runner", own: "bugs", tree: 1 },
     Row { key: "testfix", folder: "tests", how: "testfix", dog: "the tests runner", own: "testfix", tree: 2 },
     Row { key: "rust", folder: "rust", how: "rust", dog: "the Rust runner", own: "rust", tree: 4 },
+    Row { key: "rust2", folder: "rust", how: "rust", dog: "the second Rust runner", own: "rust2", tree: 5 },
 ];
 
 /// What the read of the lanes' In flight is made from: the runners as read, each runner's own lines and the whole log, the
@@ -127,8 +128,8 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     for row in &ROWS {
         let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-        let held = with.held.pause.is_some() || with.held.lanes.contains_key(row.key);
-        let theirs = !lock.is_empty() && [0, 1, 2, 4].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
+        let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "rust2" { "rust" } else { row.key });
+        let theirs = !lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
         let c = Ctx { row, with, runner, lines, now, held, theirs, asleep: asleep.clone() };
         out.push((row.key, lane(kept, &c)));
     }

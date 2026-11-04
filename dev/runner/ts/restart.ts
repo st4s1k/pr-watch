@@ -5,6 +5,7 @@
 // Pure: the runner's world comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { OFF_WHY, STOPPED, WATCHDOG_KEY } from '../../devboard/hooks/reader/holds.ts'
+import { buildersOf, RUST2 } from './builders.ts'
 import { ERRORS, HEALTH, heldOf, holdsOf, MARK, RESTART, RUNNERS, setHold, startLoop, startRunner, startWatchdog, TESTS, WATCHDOG,
   type ControlWorld } from './control.ts'
 
@@ -77,21 +78,9 @@ export function restart(w: ControlWorld) {
     stays.length ? `stays stopped: ${names(stays)}` : ''].filter(Boolean).join(' · '))
 }
 
-// One look at a marked runner: true while it is still on its item. One that runs on without its stop was started
-// meanwhile: let be once it was seen so twice (once may be the old one, ending this moment)
-function waits(w: ControlWorld, mark: string, name: string): boolean {
-  const id = RUNNERS.find((r) => r.name === name)?.id
-  if (!id || heldOf(w, id).held === 'stopped') {
-    if (w.read(mark)) w.write(mark, '')             // only then: a stop meanwhile may have taken the mark away
-    return true
-  }
-  if (w.read(mark)) {
-    w.remove(mark)
-    return false
-  }
-  w.write(mark, 'running')
-  return true
-}
+// One look at a marked runner: true while it is still on its item (its mark is there and it runs). A runner started by
+// hand meanwhile took its mark away itself (startRunner)
+const waits = (w: ControlWorld, mark: string) => w.there(mark)
 
 // run-queue.sh restart-wait: each marked runner starts again once its session ended; then the watchdog on the new
 // files, unless its doctor works now
@@ -102,10 +91,11 @@ export function restartWait(w: ControlWorld) {
       if (!w.there(mark)) continue                  // taken away meanwhile by a stop: it stays stopped
       const name = mark.slice(MARK.length)
       if (w.has(name)) {
-        if (waits(w, mark, name)) left = true
+        if (waits(w, mark)) left = true
         continue
       }
-      if (RUNNERS.some((r) => r.name === name)) startRunner(w, name)
+      const off = name === RUST2 && buildersOf(w.read('sessions.json'), 'rust') === 1   // one builder: builder 2 stays off
+      if (!off && RUNNERS.some((r) => r.name === name)) startRunner(w, name)
       w.remove(mark)
     }
     if (left) w.sleep(LOOK)

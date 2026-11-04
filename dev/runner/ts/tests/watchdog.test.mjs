@@ -556,3 +556,13 @@ test("a systems look that fails is one line, never the watchdog's end", async ()
   await pass(w)
   assert.deepEqual(w.said.filter((l) => /systems look/.test(l)), ['watchdog: systems look failed (tmux is gone)'])
 })
+
+test('with one Rust builder the watchdog leaves pr-watch-rust-2 alone', async () => {
+  const files = { '.watchdog-up': 'pr-watch-rust-2\n' }
+  const two = watchWorld({ files })
+  await lookOnce(two)
+  assert.deepEqual(two.started.map((c) => c.split(' ')[0]), ['pr-watch-rust-2'], 'two builders: a gone one starts again')
+  const one = watchWorld({ files: { ...files, 'sessions.json': '{"rust":{"builders":1}}' } })
+  await lookOnce(one)
+  assert.deepEqual([one.started, one.tasks, one.said], [[], [], []])
+})

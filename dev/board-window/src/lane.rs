@@ -12,7 +12,8 @@ use crate::flight::flight;
 use crate::icons::Icon;
 use crate::lanehead::lane_head;
 use crate::parts::{fact, Fact};
-use crate::read::{lanes, usage, Lane};
+use crate::reader::flight::InFlight;
+use crate::read::{lanes, second_rust, usage, Lane};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
@@ -42,6 +43,13 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
+            if l.key == "rust" {
+                let second = second_rust(&b.read);
+                // builder 2 shows while it runs or builds; off, nothing is drawn
+                if second.runner.as_ref().is_ok_and(|r| r.running) || matches!(second.flight, Ok(InFlight::Item(_))) {
+                    flight(ui, b, &second, unit);
+                }
+            }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);
                 suite_log(ui, b);

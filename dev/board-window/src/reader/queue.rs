@@ -223,7 +223,9 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), None), &vip, now);
+            // builder 2's item leaves the Rust list: its own part shows it
+            let second = if *name == "rust" { runners.iter().find(|(key, _)| *key == "rust2").and_then(|(_, r)| r.as_ref().ok()).and_then(|r| r.building.as_ref()) } else { None };
+            let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), second.map(|b| b.item.as_str())), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed
         };

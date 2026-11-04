@@ -90,7 +90,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
             items.push(l.clone());
         }
     }
-    vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("rust", tagged(log, RUST))]
+    vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("rust", tagged(log, RUST)), ("rust2", tagged(log, RUST2))]
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
@@ -230,5 +230,6 @@ mod tests {
         let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
         assert!(of("queue").is_empty(), "not in the feature runner's lines");
         assert_eq!(of("rust"), ["2026-11-04 10:01 start: another"], "nor in the Rust runner's");
+        assert_eq!(of("rust2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
     }
 }

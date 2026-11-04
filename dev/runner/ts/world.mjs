@@ -11,10 +11,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
+import { laneBy, RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
-import { RUST2_TAG } from './builders.ts'
+import { RUST2, RUST2_TAG } from './builders.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
 import { pastLines } from './logrotateworld.mjs'
@@ -252,7 +252,7 @@ export function folders(env = process.env) {
   const second = lane === 'rust' && env.BUILDER === '2'   // the Rust lane's second builder: its own folders and tag; its stop and pauses are the lane's
   const own = second ? { ...LANES.rust, dev: 'rust-2', fix: 'rust-2-fix', marks: 'rust2', tag: RUST2_TAG } : LANES[lane] ?? LANES['']
   return { builder: env.BUILDER || '1', t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
-    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane,
+    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane, tmux: second ? RUST2 : laneBy('env', lane)?.tmux ?? '',
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 

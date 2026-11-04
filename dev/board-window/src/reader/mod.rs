@@ -245,5 +245,5 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
 pub fn usual_builds(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
     let of = |key: &str| apart.iter().find(|(k, _)| *k == key).and_then(|(_, l)| ship::build_minutes(l)).filter(|m| *m != 0.0);
     let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
-    vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("rust")]
+    vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("rust"), own("rust2")]
 }

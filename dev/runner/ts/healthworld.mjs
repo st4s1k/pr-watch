@@ -9,6 +9,7 @@ import { boardRead } from './boardread.mjs'
 import { heldNow } from './waitsworld.mjs'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES } from '../../devboard/hooks/reader/watchlanes.ts'
+import { buildersOf } from './builders.ts'
 import { HEALTH, WATCHDOG } from './control.ts'
 import { pastLines } from './logrotateworld.mjs'
 import { folder } from './queuedir.mjs'
@@ -53,5 +54,5 @@ export function facts(f) {
   })()
   return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, ...heldNow(f), restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))),
     lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {}, logsDay: readText(join(f.s, '.logs-day')).trim(),
-    folders, board }
+    builders: buildersOf(readText(join(f.s, 'sessions.json')), 'rust'), folders, board }
 }

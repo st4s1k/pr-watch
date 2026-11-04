@@ -191,28 +191,35 @@ pub fn quota(r: &Value) -> Option<Result<Quota, String>> {
     }
 }
 
+/// A lane of the read: every part of it is read the same way, keyed by the lane
+fn lane_of(r: &Value, key: &'static str, title: &'static str, name: &'static str) -> Lane {
+    Lane {
+        key,
+        title,
+        name,
+        runner: runner(r, key),
+        flight: flight(r, key),
+        queue: queue(r, key),
+        parked: listed(r, "parked", key),
+        later: listed(r, "later", key),
+        done: done_of(r, key),
+    }
+}
+
 /// The five lanes in the board's order; every part of a lane is read the same way, keyed by the lane
 pub fn lanes(r: &Value) -> Vec<Lane> {
-    let lane = |key, title, name| {
-        Lane {
-            key,
-            title,
-            name,
-            runner: runner(r, key),
-            flight: flight(r, key),
-            queue: queue(r, key),
-            parked: listed(r, "parked", key),
-            later: listed(r, "later", key),
-            done: done_of(r, key),
-        }
-    };
     vec![
-        lane("queue", "FEATURES", "Features"),
-        lane("bugs", "BUGS", "Bugs"),
-        lane("testfix", "TESTS", "Tests"),
-        lane("tools", "TOOLS", "Tools"),
-        lane("rust", "RUST", "Rust"),
+        lane_of(r, "queue", "FEATURES", "Features"),
+        lane_of(r, "bugs", "BUGS", "Bugs"),
+        lane_of(r, "testfix", "TESTS", "Tests"),
+        lane_of(r, "tools", "TOOLS", "Tools"),
+        lane_of(r, "rust", "RUST", "Rust"),
     ]
+}
+
+/// The Rust lane's second builder: not a lane of its own, its In flight is a part of the Rust card
+pub fn second_rust(r: &Value) -> Lane {
+    lane_of(r, "rust2", "RUST 2", "Rust 2")
 }
 
 /// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so

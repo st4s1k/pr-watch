@@ -26,11 +26,13 @@ use jiff::{tz::TimeZone, Timestamp};
 pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     let key = format!("{} IN FLIGHT", l.title);
     let owner = l.name.to_lowercase();
+    let second = l.key == "rust2";
+    let lane = if second { "rust" } else { l.key }; // both Rust builders share the lane's Pause
     part(
         ui,
         b,
         true,
-        Head::new(&key, "In flight"),
+        Head::new(&key, if second { "In flight, builder 2" } else { "In flight" }),
         |ui, b| {
             // Session opens the runner's session in a window of its own; greyed with its reason while no session
             // runs (Check, Push, Merge, Live and Release run none)
@@ -39,13 +41,13 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 let why = flight_why(&b.read, l.key, &l.flight);
                 action_why(ui, b, Icon::Session, "Session", &owner, Kind::Plain, why.as_deref(), go);
             }
-            let held = holds(&b.read).lanes.contains_key(l.key);
+            let held = holds(&b.read).lanes.contains_key(lane);
             let (icon, words, verb) = if held {
                 (Icon::Play, "Resume runner", "resume")
             } else {
                 (Icon::Pause, "Pause runner", "pause")
             };
-            action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, l.key]));
+            action(ui, b, icon, words, &owner, Kind::Plain, cmd(&[verb, lane]));
         },
         |ui, b| {
             let r = &b.read;

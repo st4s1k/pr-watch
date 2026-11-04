@@ -219,10 +219,10 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let mut case = Case::new("");
     case.table = Err("ps: exit 1: operation not permitted".into());
     let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
-    assert_eq!(all.len(), 5);
+    assert_eq!(all.len(), 6);
     assert!(all.iter().all(|(_, r)| r.as_ref().unwrap_err() == "ps: exit 1: operation not permitted"));
     let lines = runner::unread(&all);
-    assert_eq!(lines.len(), 5);
+    assert_eq!(lines.len(), 6);
     assert_eq!(lines[0], "Runners: Features: ps: exit 1: operation not permitted");
     // and no queue.log: every runner says so
     let gone = Case::new(BOTH);
@@ -264,4 +264,18 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
     let tools = of(&all, "tools");
     assert_eq!(tools.state, State::Stopped);
     assert!(tools.stopped.unwrap().why.starts_with("it ended with no word of its own"));
+}
+
+#[test]
+fn the_second_rust_builder_builds_on_its_own() {
+    let t = Tools::new("rust2");
+    let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
+    case.panes.push(("pr-watch-rust-2".into(), "600".into()));
+    case.people.runner = vec![session("rust2", "build", "601", 9)];
+    let all = case.read(&t, &["2026-10-30 10:00 [rust 2] start: Second item"]);
+    let (second, queue) = (of(&all, "rust2"), of(&all, "queue"));
+    assert_eq!((second.state, second.running), (State::Building, true));
+    assert_eq!(second.building.unwrap().item, "Second item");
+    assert_eq!((queue.state, queue.running), (State::Waiting, true), "its loop is not the feature runner's");
+    assert_eq!(of(&all, "rust").state, State::Off, "nor the first Rust builder's");
 }

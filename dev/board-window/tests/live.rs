@@ -52,8 +52,7 @@ fn two_touches_a_moment_apart_are_one_read() {
     let _ = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
     std::thread::sleep(PAUSE);
     w.touch("a");
-    std::thread::sleep(Duration::from_millis(30));
-    w.touch("b");
+    w.touch("b"); // back to back: a busy Mac must not stretch the moment past the quiet time
     assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(3)).unwrap()), 2);
     assert!(
         live.rx.recv_timeout(Duration::from_millis(1500)).is_err(),

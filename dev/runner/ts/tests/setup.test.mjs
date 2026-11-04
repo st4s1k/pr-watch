@@ -114,7 +114,7 @@ test('macos: a slow first start says the Developer Tools line with the time, a f
   mkdirSync(join(clone, '.git'), { recursive: true })
   cpSync(join(TOOLS, 'setup.sh'), join(clone, 'dev', 'setup.sh'))
   const run = (ms) => spawnSync('/bin/bash', [join(clone, 'dev', 'setup.sh'), 'macos'], { encoding: 'utf8',
-    env: { ...cleanEnv(), HOME: join(top, 'home'), PRW_FIRST_START_MS: ms } })
+    env: { ...cleanEnv(), HOME: join(top, 'home'), PRW_FIRST_START_MS: ms, PRW_FIRST_START_TMUX_MS: '50' } })
   const slow = run('4200')
   assert.equal(slow.status, 0, slow.stdout + slow.stderr)
   assert.match(slow.stdout, /before it starts \(4 s\): add your terminal under System Settings › Privacy & Security › Developer Tools/)

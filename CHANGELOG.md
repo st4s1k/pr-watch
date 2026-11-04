@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a private review's end refused after its PR moved on
+
+- **Fixed** A private review of your own PR now keeps its findings when a check moved the PR to Fixing or Waits
+  for GitHub meanwhile. Before, `prw review self-end` was refused with "no review runs on" and the findings file
+  was lost. It now finds the run by its session.
+
 ### Sessions and the self-check in Rust, part 2: sessions that end by themselves, late moves, old folders
 
 - **Added** A fix session that no record knows now ends by itself. Its ticket must be Done in Jira, its PR merged

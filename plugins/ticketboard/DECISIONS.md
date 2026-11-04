@@ -469,3 +469,8 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.37.7 Refresh reads Jira too** (pr-watch-dev, 2026-11-03; the maintainer: "yes make it refresh jira"). Refresh
   asked GitHub and the local files only; the Jira card waited for its 2-minute timer and cache. Now Refresh also reads
   Jira at once, past the cache. The saved XML exports stay as they are: the jira-ticket skill fetches them.
+- **Next: a Jira change re-saves the story's exports** (pr-watch-dev, 2026-11-04; the maintainer, 02:17: "ticketboard
+  auto refresh should also sync jira", then 02:32: "only when jira changes, why force download that changes nothing").
+  The Jira card already reads each ticket's `updated` every 2 minutes. When one is newer than its saved XML, the board
+  runs `prw jira sync` for the picked story only. No timer sync, no sync on an unchanged Refresh. The board may write
+  the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.

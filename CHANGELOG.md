@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Stages popup's PR picker works when a ticket has two or more PRs
+
+- **Fixed** Opening Stages on a ticket with two or more PRs stopped the page because the picker split each PR object as text. It now reads `row.pr` and shows every PR of the ticket.
+
 ### Parity check, part 3: the later Python, the live bugs and a run of each folder
 
 - **Changed** Nothing changes for you, only tests and a spec. `dev/specs/rust-parity.md` lists the Python commits after the first check. It lists each bug found live since the switch, with its test or item. It also names one `prw` run for each `bin/` folder.

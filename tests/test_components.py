@@ -4198,6 +4198,8 @@ class Components(ReadOnly):
         self.assertEqual(one("In review, 3 rounds", ".sm-done .sm-row:nth-child(3) .sm-name"), "Staged, Pushing",
                          "two app states in a row are one row")
         self.assertEqual([count("waits for GitHub", ".sm-pick"), count("two PRs", ".sm-pick")], [0, 1], "a dropdown only for several PRs")
+        self.assertEqual(one("two PRs", ".sm-pick", "dataset.choices"),
+                         '[{"value":"api#195","label":"PR #195"},{"value":"web#7","label":"PR #7"}]')
         self.assertIn("No PR Watch session", one("no ticket", ".sm"))
         self.assertNotIn("No PR Watch session", one("waits for GitHub", ".sm"))
         self.assertEqual([count("history from Oct 22", ".sm-kept"), count("waits for GitHub", ".sm-kept")], [1, 0])

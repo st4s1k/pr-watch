@@ -23,7 +23,7 @@ const stateMap = (() => {
     return [map.ticket && (map.story && map.story !== map.ticket ? `${map.ticket} · subtask of ${map.story}` : map.ticket), repo].filter(Boolean).join(" · ");
   };
   const Pick = ({map, onPick}) => {                     // our own list (ui/dropdown/), never the system's
-    const rows = map.prs.map(key => ({value: key, label: `PR #${key.split("#")[1]}`}));
+    const rows = map.prs.map(row => ({value: row.pr, label: `PR #${row.pr.split("#")[1]}`}));
     return html`<button type="button" class="ddbox plain sm-pick" value=${map.pr} ...${dropdown.props(rows)} aria-label="Which PR"
       onChange=${e => onPick(e.target.value)}>PR #${map.pr.split("#")[1]}</button>`;
   };

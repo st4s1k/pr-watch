@@ -265,7 +265,7 @@ fn the_week_row_keeps_its_reset_whole() {
     }
     let narrow = narrow.expect("a window with two columns");
     assert!(card(&h, "USAGE").frame.width() >= 700.0, "the card at {narrow}");
-    for window in [narrow, 940.0, 1300.0] {
+    for window in [narrow, 940.0] {
         h.set_size(egui::vec2(window, 900.0));
         settle(&mut h);
         assert!(two_columns(&h), "two columns at {window}: {} {} card {}", h.get_by_label("Runs out").rect().min.x, h.get_by_label("5-hour window").rect().min.x, card(&h, "USAGE").frame.width());

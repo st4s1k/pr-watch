@@ -1,6 +1,5 @@
 <main id="section-{{ section.key }}">
-  <h1>{{ section.label }}</h1>
-  <p class="about">{{ section.about }}</p>
+  <h1>{{ section.label }}{{ tip(section.about, docs, section.doc) }}</h1>
   {% if broken %}
   <div class="problems" role="alert">{{ broken }}. Nothing is checked until it reads again. Undo last save puts back the version before the last save, or fix it by hand.</div>
   <div class="foot" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>

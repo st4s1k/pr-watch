@@ -38,3 +38,15 @@ pub fn running_version() -> String {
         .map(|here| here.version(here.git().ok().as_ref()))
         .unwrap_or_else(|_| "unknown".into())
 }
+
+/// Where this copy's docs are read: `https://<host>/<owner>/<repo>/blob/main/docs`, from the app's own `UPSTREAM` or the
+/// checkout's remote; empty when this copy is on no GitHub, so a page links to no docs rather than to a dead address.
+pub fn docs_base() -> String {
+    let git = prw_core::git::Git::find().ok();
+    here::Here::find()
+        .ok()
+        .and_then(|here| here.upstream(git.as_ref()))
+        .map_or_else(String::new, |(host, repo)| {
+            format!("https://{host}/{repo}/blob/main/docs")
+        })
+}

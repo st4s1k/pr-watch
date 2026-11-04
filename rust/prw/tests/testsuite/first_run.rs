@@ -335,6 +335,14 @@ fn a_missing_gh_blocks_with_its_fix_and_a_missing_claude_is_installed_by_the_ins
         first.contains("Install GitHub CLI") || first.contains("cli.github.com"),
         "{first}"
     );
+    // The optional row's grey line sits behind its "?" once: not beside it too.
+    let note = "Optional: without it PR Watch watches and notifies, and Claude does not review.";
+    assert_eq!(first.matches(note).count(), 1, "{first}");
+    assert!(
+        first.contains(&format!(r#"<span class="tip">{note}"#))
+            && !first.contains("class=\"meta\">Optional"),
+        "{first}"
+    );
     server.stop();
 
     #[cfg(any(target_os = "macos", windows))]
@@ -607,6 +615,13 @@ fn a_team_preset_ticks_its_repos_and_the_old_setup_addresses_are_gone() {
     let server = Server::start(&w.s, &env);
     let two = page(&server, "/setup").body;
     assert!(two.contains("Your team") && two.contains("Core"), "{two}");
+    // The grey lines of screen 2 sit behind a "?" with the words unchanged; no grey hint is left beside them.
+    assert!(
+        two.contains(r#"<span class="tip">Use it ticks the team's repos and fills in its hours and how often it checks."#)
+            && two.contains(r#"<span class="tip">Claude reviews new PRs and pushes in these repos by itself"#)
+            && !two.contains("class=\"hint\">Use it"),
+        "{two}"
+    );
     let used = part(&server, "POST", "/setup/team", "team=Core&repo=acme%2Fapi").body;
     assert!(
         ticked(&used).contains(&"acme/extra".to_string())

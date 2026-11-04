@@ -58,5 +58,6 @@ pub fn setup(app: &App) -> Setup {
             .join("presets")
             .join("default-presets.json"),
         support: install_dir(app).join("support.json"),
+        docs: prw_updates::docs_base(),
     }
 }

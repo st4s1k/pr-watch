@@ -2,11 +2,11 @@
   <datalist id="rule-authors">{% for name in rl.authors %}<option value="{{ name }}">{% endfor %}</datalist>
   {% for g in rl.groups %}
   <div class="rr-grp" data-grp="{{ g.key }}">
-    <div class="rr-gh"><span class="rr-gt">{{ g.title }}</span><span class="rr-gs">{{ g.line }}</span></div>
+    <div class="rr-gh"><span class="rr-gt">{{ g.title }}</span><span class="rr-gs">{{ tip(g.line, docs, "configuration/repos-and-rules") }}</span></div>
     {% for rk in g.ranks %}<div class="rr-zone" data-rank="{{ rk }}">{% for r in g.rows if r.rank == rk %}{% include "settings_rule_row.html" %}{% endfor %}</div>{% endfor %}
   </div>
   {% endfor %}
-  <div class="rr-grp"><div class="rr-gh"><span class="rr-gt">Everyone</span><span class="rr-gs">the fallback: the settings in Automation and Reviews</span></div></div>
+  <div class="rr-grp"><div class="rr-gh"><span class="rr-gt">Everyone</span><span class="rr-gs">{{ tip("the fallback: the settings in Automation and Reviews", docs, "configuration/repos-and-rules") }}</span></div></div>
   <div class="rr-zone rr-new" data-rank="0">{% for r in rl.fresh %}{% include "settings_rule_row.html" %}{% endfor %}</div>
   <button type="button" class="rr-add">+ Add rule</button>
   <template id="rule-blank">{% set r = {"n": rl.next, "repo": "", "who": "", "level": "", "new": true, "levels": [{"v": "", "l": "default", "on": true}, {"v": "full", "l": "Full review", "on": false}, {"v": "comments", "l": "Comments only", "on": false}, {"v": "ask", "l": "Only when you ask", "on": false}, {"v": "none", "l": "Not reviewed", "on": false}], "switches": [{"key": "auto_approve", "name": "rules.auto_approve", "label": "approval", "choices": [{"v": "", "l": "default", "on": true}, {"v": "on", "l": "auto", "on": false}, {"v": "off", "l": "manual", "on": false}]}, {"key": "suggest_conflicts", "name": "rules.suggest_conflicts", "label": "conflicts", "choices": [{"v": "", "l": "default", "on": true}, {"v": "on", "l": "on", "on": false}, {"v": "off", "l": "off", "on": false}]}, {"key": "investigate_checks", "name": "rules.investigate_checks", "label": "checks", "choices": [{"v": "", "l": "default", "on": true}, {"v": "on", "l": "on", "on": false}, {"v": "off", "l": "off", "on": false}]}], "found": [], "error": "", "hidden": false} %}{% include "settings_rule_row.html" %}</template>

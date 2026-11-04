@@ -8,6 +8,19 @@ pub struct Section {
     pub about: &'static str,
 }
 
+impl Section {
+    /// Its docs page's folder, the More link of its "?" tooltips: most are named by their key.
+    pub fn doc(&self) -> String {
+        let folder = match self.key {
+            "mine" => "my-prs",
+            "repos" => "repos-and-rules",
+            "claude" => "claude-code",
+            key => key,
+        };
+        format!("configuration/{folder}")
+    }
+}
+
 const fn section(key: &'static str, label: &'static str, about: &'static str) -> Section {
     Section { key, label, about }
 }

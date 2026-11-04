@@ -3,7 +3,6 @@
 .frame nav a.none { color: var(--faint); }
 .frame nav .hits { float: right; color: var(--muted); font-size: var(--size-small); }
 .side-foot { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-m); font-size: var(--size-small); }
-.about { color: var(--muted); margin: 0 0 var(--space-m); }
 .field { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-m); padding: var(--space-s) 0; border-bottom: 1px solid var(--hair); }
 .field .top { flex: 1; min-width: 0; display: flex; gap: var(--space-s); align-items: baseline; flex-wrap: wrap; }
 .field .name { font-weight: 550; }
@@ -16,10 +15,6 @@
 .field .err { flex-basis: 100%; text-align: right; }
 .field .err:empty { display: none; }
 .agroup { margin: var(--space-m) 0 0; color: var(--muted); font-size: var(--size-small); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
-details.why { display: inline-block; }
-details.why summary { cursor: default; color: var(--muted); border: 1px solid var(--line); border-radius: 50%; width: 16px; height: 16px; display: inline-grid; place-items: center; font-size: var(--size-small); list-style: none; }
-details.why[open] { flex-basis: 100%; }
-details.why p { color: var(--muted); margin: var(--space-xs) 0 0; max-width: 60ch; }
 .switch { position: relative; display: inline-block; }
 .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; z-index: 1; } /* above the track, or a click hits the track and nothing changes */
 .switch .track { display: block; width: 34px; height: 20px; border-radius: 10px; background: var(--track-off); position: relative; }

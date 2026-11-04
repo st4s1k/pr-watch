@@ -95,9 +95,9 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
         "{}",
         reply.body
     );
-    assert!(reply
-        .body
-        .contains(r#"<summary title="What this does">?</summary>"#));
+    assert!(reply.body.contains(
+        r#"<span class="swhelp" tabindex="0" role="button" aria-label="What it does">?<span class="tip">"#
+    ));
     assert!(reply.body.contains(r#"name="notifications.on""#));
     assert!(
         !reply.body.contains("id=\"save-checking\""),

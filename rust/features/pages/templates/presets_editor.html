@@ -5,11 +5,11 @@
   <input type="hidden" name="p_carry" value="{{ e.carry }}">
   {% for f in e.fields %}
   <div class="pfield"><label for="{{ f.name }}">{{ f.label }}</label><input type="text" name="{{ f.name }}" id="{{ f.name }}" value="{{ f.value }}" autocomplete="off">
-    {% if f.help %}<span class="meta">{{ f.help }}</span>{% endif %}
+    {% if f.help %}{{ tip(f.help, docs, "configuration/repos-and-rules") }}{% endif %}
     {% if f.error %}<div class="err">{{ f.error }}</div>{% endif %}</div>
   {% endfor %}
   <div class="pfield"><label for="p_repos">Repos</label><textarea name="p_repos" id="p_repos" rows="4" spellcheck="false" placeholder="acme/api | api | | off | why it is the team's">{{ e.repos }}</textarea>
-    <span class="meta">One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.</span>
+    {{ tip("One repo a line: owner/name | short name | host | off | why. The host empty is the preset's; off leaves automatic review off for it.", docs, "configuration/repos-and-rules") }}
     {% if e.repos_error %}<div class="err">{{ e.repos_error }}</div>{% endif %}
     {% for why in e.row_errors %}<div class="err">{{ why }}</div>{% endfor %}</div>
   <div class="pact">

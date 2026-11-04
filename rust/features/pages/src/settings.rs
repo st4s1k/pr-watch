@@ -197,7 +197,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         .as_array()
         .is_some_and(|c| !c.is_empty());
     json!({
-        "section": {"key": section.key, "label": section.label, "about": section.about},
+        "section": {"key": section.key, "label": section.label, "about": section.about, "doc": section.doc()},
         "sections": nav, "find": page.find, "find_q": encode(page.find),
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,

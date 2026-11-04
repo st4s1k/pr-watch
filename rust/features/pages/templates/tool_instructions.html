@@ -16,6 +16,6 @@
   <div class="iadd">
     {% for k in [["file", "Add a file"], ["skill", "Add a skill"], ["text", "Add text"]] %}<button type="button" hx-get="/settings/claude/instructions?add={{ k[0] }}&amp;t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">{{ k[1] }}</button>{% endfor %}
   </div>
-  <div class="meta">Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.</div>
+  <div class="meta">What these may never do{{ tip("Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.", docs, "configuration/claude-code") }}</div>
   <div class="err">{{ data.error }}</div>
 </div>

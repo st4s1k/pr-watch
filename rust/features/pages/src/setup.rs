@@ -67,6 +67,8 @@ pub struct Setup {
     pub presets: PathBuf,
     /// `support.json` of the install: the coffee line.
     pub support: PathBuf,
+    /// Where the docs are read, no trailing slash (a "?" tooltip's More link); empty: no More link.
+    pub docs: String,
 }
 
 #[derive(Clone)]

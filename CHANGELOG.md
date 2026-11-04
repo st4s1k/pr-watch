@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A checkout with unsaved changes and no session says so
+
+- **Changed** Nothing changes on screen yet; the two buttons come in the next part. A checkout with changes behind the
+  PR's head now says "Unsaved changes left from an earlier session" when no session works in it. A live session still
+  gets "its owner is working there".
+- **Added** `prw checkout-keep <repo> <pr>` moves the changes onto the head and stages them. A clash is named and
+  leaves the checkout as it was.
+- **Added** `prw checkout-throw <repo> <pr>` drops the changes and moves the checkout to the head.
+
 ## v1.290.11 · 2026-11-04
 
 ### Rust crates with no tests build no test program

@@ -94,26 +94,32 @@ pub fn has_clone(state_dir: &Path, repo: &Repo) -> bool {
     clone_dir(state_dir, repo).join(".git").exists()
 }
 
+/// The commit the PR's worktree is moved to: `head` when the clone has it, else the branch's tip.
+fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
+    let have = format!("{head}^{{commit}}");
+    if !head.is_empty() && git.run(clone, &["cat-file", "-e", &have]).is_ok() {
+        head.to_string()
+    } else {
+        format!("refs/remotes/origin/{branch}")
+    }
+}
+
 /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
-/// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: its owner
-/// has work in it.
+/// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a
+/// `live` session in it its owner is working there, else the changes are left from an earlier session and the
+/// press of Keep or Throw away (`keep`, `throw_away`) moves it.
 pub fn ensure(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
     number: u64,
-    branch: &str,
-    head: &str,
+    (branch, head): (&str, &str),
+    live: bool,
 ) -> Result<PathBuf, String> {
     let clone = clone_fetch(git, state_dir, repo, &[branch])?;
     let place = worktree(state_dir, &repo.name, number);
     let broken = |why| format!("{}: {}", repo.name, said(why));
-    let have = format!("{head}^{{commit}}");
-    let target = if !head.is_empty() && git.run(&clone, &["cat-file", "-e", &have]).is_ok() {
-        head.to_string()
-    } else {
-        format!("refs/remotes/origin/{branch}")
-    };
+    let target = target_of(git, &clone, branch, head);
     if place.join(".git").exists() {
         let at = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
         let wanted = git.run(&clone, &["rev-parse", &target]).map_err(broken)?;
@@ -122,10 +128,17 @@ pub fn ensure(
                 .run(&place, &["status", "--porcelain"])
                 .map_err(broken)?;
             if !dirty.is_empty() {
-                return Err(format!(
-                    "{} has changes: its owner is working there",
-                    place.display()
-                ));
+                return Err(if live {
+                    format!(
+                        "{} has changes: its owner is working there",
+                        place.display()
+                    )
+                } else {
+                    format!(
+                        "Unsaved changes left from an earlier session: {}",
+                        place.display()
+                    )
+                });
             }
             git.run(&place, &["checkout", "--quiet", "--detach", &target])
                 .map_err(broken)?;
@@ -139,6 +152,76 @@ pub fn ensure(
         &["worktree", "add", "--quiet", "--detach", &at, &target],
     )
     .map_err(broken)?;
+    Ok(place)
+}
+
+/// The PR's worktree and the commit it is moved to, for a press on its unsaved changes.
+fn held(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    (branch, head): (&str, &str),
+) -> Result<(PathBuf, String), String> {
+    let clone = clone_fetch(git, state_dir, repo, &[branch])?;
+    let place = worktree(state_dir, &repo.name, number);
+    if !place.join(".git").exists() {
+        return Err(format!("{}: there is no checkout to move", repo.name));
+    }
+    Ok((place, target_of(git, &clone, branch, head)))
+}
+
+/// Keep: the unsaved changes move onto `head` and are staged. Changes that clash with the head say so and leave the
+/// worktree as it was.
+pub fn keep(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    picture: (&str, &str),
+) -> Result<PathBuf, String> {
+    let (place, target) = held(git, state_dir, repo, number, picture)?;
+    let broken = |why| format!("{}: {}", repo.name, said(why));
+    let old = git.run(&place, &["rev-parse", "HEAD"]).map_err(broken)?;
+    git.run(&place, &["stash", "push", "--quiet", "--include-untracked"])
+        .map_err(broken)?;
+    let moved = git
+        .run(&place, &["checkout", "--quiet", "--detach", &target])
+        .and_then(|_| git.run(&place, &["stash", "pop", "--quiet"]));
+    if moved.is_err() {
+        // The pop stopped half way (the stash stays): back to the old head with its changes as they were.
+        let _ = git.run(&place, &["reset", "--hard", "--quiet"]);
+        let _ = git.run(&place, &["clean", "--force", "-d", "--quiet"]);
+        git.run(&place, &["checkout", "--quiet", "--detach", &old])
+            .map_err(broken)?;
+        git.run(&place, &["stash", "pop", "--quiet", "--index"])
+            .map_err(broken)?;
+        return Err(format!(
+            "{}: your changes clash with the PR's new head; they are left as they were",
+            repo.name
+        ));
+    }
+    git.run(&place, &["add", "--all"]).map_err(broken)?;
+    Ok(place)
+}
+
+/// Throw away: the unsaved changes are dropped and the worktree moves to `head`.
+pub fn throw_away(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    number: u64,
+    picture: (&str, &str),
+) -> Result<PathBuf, String> {
+    let (place, target) = held(git, state_dir, repo, number, picture)?;
+    let broken = |why| format!("{}: {}", repo.name, said(why));
+    git.run(
+        &place,
+        &["checkout", "--quiet", "--force", "--detach", &target],
+    )
+    .map_err(broken)?;
+    git.run(&place, &["clean", "--force", "-d", "--quiet"])
+        .map_err(broken)?;
     Ok(place)
 }
 

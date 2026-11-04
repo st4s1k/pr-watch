@@ -1,5 +1,5 @@
 // The dev chat's Stop hook (src/openquestion.rs): a choice with no quiz is sent back once; the rest passes.
-use board_window::openquestion::block;
+use prw_dev::openquestion::block;
 use serde_json::json;
 
 fn said(text: &str) -> String {

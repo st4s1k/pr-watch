@@ -1,9 +1,9 @@
 // The lane pill names the step the lane is on (the maintainer, 2026-10-31): "Building · since 05:51", "Checking · cargo",
 // "Pushing", "Releasing v1.270.0", and on the Tools lane "Merging" and "Going live", both held. Typed flights; no window opens.
-use board_window::lanehead::step;
-use board_window::reader::flight::Flight;
-use board_window::reader::shipping::StageState::{self, Done, Held, Running, Waits};
-use board_window::reader::stages::{Stage, StageName::{self, Build, Check, Live, Merge, Push, Release}};
+use prw_dev::lanehead::step;
+use prw_dev::reader::flight::Flight;
+use prw_dev::reader::shipping::StageState::{self, Done, Held, Running, Waits};
+use prw_dev::reader::stages::{Stage, StageName::{self, Build, Check, Live, Merge, Push, Release}};
 
 /// A flight with these stages, named and in these states; the Build began at `since`
 fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {

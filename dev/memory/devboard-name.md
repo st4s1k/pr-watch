@@ -15,4 +15,4 @@ window" or "the window".
 (the old plugin board is gone).
 
 **How to apply:** in every reply and in briefs for agents that write item titles, DECISIONS or screen text. The crate
-and folder name `board-window` stay as code names. See [[dev-board-instrument-look]].
+and program are `prw-dev`, and the folder name `board-window` stays as a code path. See [[dev-board-instrument-look]].

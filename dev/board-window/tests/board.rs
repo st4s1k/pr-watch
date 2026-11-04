@@ -3,10 +3,10 @@
 // on a cut line or on a chart point shows it whole; a click folds a card and sorts a table; the hovered queue row shows
 // Park and VIP. Every control is egui's own, one look per kind: no text glyph stands in for one.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
-use board_window::reader::errors::Status;
-use board_window::reader::gaterule::Mode;
-use board_window::reader::testsjob::JobState;
-use board_window::{drawn, Board, Drawn};
+use prw_dev::reader::errors::Status;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::testsjob::JobState;
+use prw_dev::{drawn, Board, Drawn};
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -14,7 +14,7 @@ use egui_kittest::Harness;
 
 mod common;
 use common::{board, card, click, click_in, fold, hover, picture, running, settle, tall, wait_for, READ, WIDE};
-use board_window::Recorder;
+use prw_dev::Recorder;
 use std::time::Duration;
 
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
@@ -122,7 +122,7 @@ const MODES: [&str; 8] = ["auto", "auto-daily", "whole", "workdays", "share", "c
 
 /// The board with every folded card open, the gate on `mode`
 fn all_open(mode: &str) -> Harness<'static, Board> {
-    let mut read = board_window::saved();
+    let mut read = prw_dev::saved();
     common::usage(&mut read, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
     let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
@@ -411,7 +411,7 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
     settle(&mut h);
     settle(&mut h);
     assert_eq!(
-        board_window::hovered_row(&h.ctx, "FEATURES QUEUE"),
+        prw_dev::hovered_row(&h.ctx, "FEATURES QUEUE"),
         Some(0),
         "the strip under the row does not light it"
     );
@@ -496,7 +496,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
 #[test]
 fn a_vip_row_offers_un_vip() {
     // the maintainer, 2026-10-29: "VIP item has a VIP button?"; the terminal board's VIP row says un-VIP (2026-10-27)
-    let read = board_window::saved();
+    let read = prw_dev::saved();
     let queue = common::queue_of(&read, "tools");
     let vip = queue.rows.iter().find(|x| x.vip).expect("a VIP item in the read's Tools queue");
     let title: String = vip.title.chars().take(30).collect();
@@ -720,7 +720,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
         common::set_top_pause(r, "09:00");
         common::set_lane_pauses(r, &[("queue", "09:00"), ("bugs", "09:00"), ("testfix", "09:00"), ("tools", "09:00"), ("rust", "09:00"), ("tests", "09:00")]);
     })));
-    states.push(("stopped", with(&|r| common::set_stop(r, board_window::reader::holds::How::After))));
+    states.push(("stopped", with(&|r| common::set_stop(r, prw_dev::reader::holds::How::After))));
     states.push(("no runner runs", with(&|r| {
         for k in ["queue", "bugs", "testfix", "tools", "rust"] {
             common::runner(r, k, |x| x.running = false);
@@ -736,7 +736,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
         common::usage(r, |u| u.chart = json!(null));
     })));
     for (name, read) in states {
-        let mut h = common::running(read, &board_window::Recorder::new(), WIDE);
+        let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
         for title in ["Settings", "Notifications", "Errors", "Sessions", "Tools"] {
             if h.query_by_label(&format!("fold {title}")).is_some() {
                 fold(&mut h, title);
@@ -750,7 +750,7 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
 #[test]
 fn an_open_rows_markdown_draws_formatted() {
     // the maintainer, 2026-10-29, "yes to all five and the split": an item's text shows as formatted Markdown
-    let mut read = board_window::saved();
+    let mut read = prw_dev::saved();
     common::queue(&mut read, "queue", |q| {
         q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into()
     });
@@ -760,7 +760,7 @@ fn an_open_rows_markdown_draws_formatted() {
         .chars()
         .take(30)
         .collect();
-    let rec = board_window::Recorder::new();
+    let rec = prw_dev::Recorder::new();
     let mut h = common::drawn_with_boxes(Board::running(read, std::sync::Arc::new(rec)), WIDE);
     h.state_mut().selected = Some("FEATURES QUEUE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains(&title).click();
@@ -812,7 +812,7 @@ fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
 fn a_column_is_as_wide_as_its_widest_cell() {
     let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
     common::released(&mut read, |x| x.rows[0].when = "00:14".into());
-    let mut h = common::running(read.clone(), &board_window::Recorder::new(), WIDE);
+    let mut h = common::running(read.clone(), &prw_dev::Recorder::new(), WIDE);
     common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into()); // a later read, with a wider cell
     h.state_mut().read = std::sync::Arc::new(read);
     settle(&mut h);
@@ -839,7 +839,7 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
         {"day": "10-29 12:00", "title": "Bump the zip crate", "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
         {"day": "10-29 11:00", "title": "Gone item", "sonar": "clean", "sha": "def5678"},
     ]});
-    let mut h = common::running(read, &board_window::Recorder::new(), WIDE);
+    let mut h = common::running(read, &prw_dev::Recorder::new(), WIDE);
     tall(&mut h);
     h.state_mut().selected = Some("FEATURES DONE".into()); // a click in an unselected table only selects it
     h.get_by_label_contains("Bump the zip crate").click();

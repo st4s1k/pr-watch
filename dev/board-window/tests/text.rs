@@ -1,7 +1,7 @@
 // Long text stays inside its card (the maintainer, 2026-10-30): a session row keeps `>_` first and End last with its
 // state in view, and an opened row shows its whole title, wrapped. Read from the saved read, at 560 and 1400 pt.
 mod common;
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 use common::*;
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -244,7 +244,7 @@ fn a_cut_text_ending_in_a_time_is_one_line_high() {
         let mut r = saved();
         common::item(&mut r, "tools", |f| {
             let stage = f.stages.first_mut().expect("a stage");
-            stage.state = board_window::reader::shipping::StageState::Running;
+            stage.state = prw_dev::reader::shipping::StageState::Running;
             stage.detail = detail.to_string();
         });
         let mut b = Board::new(r);

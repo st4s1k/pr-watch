@@ -1,4 +1,4 @@
-// /progress as a Rust command (the item "/progress is a Rust command", part 14): `board-window progress <tools> [flags]` on
+// /progress as a Rust command (the item "/progress is a Rust command", part 14): `prw-dev progress <tools> [flags]` on
 // three saved state folders (tests/progress/: a normal day, builds waiting for room, a paused lane with parked items) prints
 // the lines node printed on them, kept as files; and the look it keeps, its flags and what it says when it cannot read.
 // The binary runs on a copy of each folder with ps, tmux, the clock and Claude's home stood in (common/progress.rs).

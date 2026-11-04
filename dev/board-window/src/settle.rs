@@ -1,4 +1,4 @@
-// `board-window settle save|stop|send <tools>`: /settle's own part (skills/settle/SKILL.md). The maintainer
+// `prw-dev settle save|stop|send <tools>`: /settle's own part (skills/settle/SKILL.md). The maintainer
 // (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
@@ -233,7 +233,7 @@ pub fn main(args: &[String]) -> i32 {
             0
         }
         _ => {
-            eprintln!("usage: board-window settle save|stop <tools> | settle send <text> <name>");
+            eprintln!("usage: prw-dev settle save|stop <tools> | settle send <text> <name>");
             2
         }
     }

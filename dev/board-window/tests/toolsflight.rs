@@ -3,15 +3,15 @@
 // with their minutes, Merge and Live are held), the queue with the item in flight first, a pause that takes minutes off, a
 // failed check with its fix session, and a record that is no JSON shown red.
 mod common;
-use board_window::reader::buildcosts::Built;
-use board_window::reader::flight::{By, Flight, InFlight};
-use board_window::reader::items::{Kind, Size};
-use board_window::reader::queue::{self, Prices};
-use board_window::reader::runner::Runner;
-use board_window::reader::sessions::Sessions;
-use board_window::reader::shipping::StageState::{Done, Failed, Held, Running, Waits};
-use board_window::reader::stages::{Stage, StageName};
-use board_window::reader::{tools, Kept};
+use prw_dev::reader::buildcosts::Built;
+use prw_dev::reader::flight::{By, Flight, InFlight};
+use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::queue::{self, Prices};
+use prw_dev::reader::runner::Runner;
+use prw_dev::reader::sessions::Sessions;
+use prw_dev::reader::shipping::StageState::{Done, Failed, Held, Running, Waits};
+use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::{tools, Kept};
 use common::{at, commit_files, session, Tools};
 use serde_json::{json, Value};
 
@@ -37,7 +37,7 @@ fn item_of(t: &Tools) -> Flight {
     }
 }
 
-fn words(s: &Stage) -> (board_window::reader::shipping::StageState, &str, &str, &str) {
+fn words(s: &Stage) -> (prw_dev::reader::shipping::StageState, &str, &str, &str) {
     (s.state, s.value.as_str(), s.unit.as_str(), s.detail.as_str())
 }
 

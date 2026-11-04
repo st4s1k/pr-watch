@@ -2,19 +2,19 @@
 // while nothing is idle. A greyed press adds no note and runs nothing.
 mod common;
 
-use board_window::reader::building::{Building, Session};
-use board_window::reader::flight::{Flight, InFlight};
-use board_window::reader::items::{Kind, Size};
-use board_window::reader::runner::State;
-use board_window::reader::sessions::{Cost, On, RunnerSession, RunsOn, Sessions};
-use board_window::reader::shipping::{Ship, StageState};
-use board_window::reader::stages::{self, Stage, StageName};
-use board_window::{saved, Recorder};
+use prw_dev::reader::building::{Building, Session};
+use prw_dev::reader::flight::{Flight, InFlight};
+use prw_dev::reader::items::{Kind, Size};
+use prw_dev::reader::runner::State;
+use prw_dev::reader::sessions::{Cost, On, RunnerSession, RunsOn, Sessions};
+use prw_dev::reader::shipping::{Ship, StageState};
+use prw_dev::reader::stages::{self, Stage, StageName};
+use prw_dev::{saved, Recorder};
 use common::*;
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
-use board_window::Board;
+use prw_dev::Board;
 use serde_json::{json, Value, from_value};
 use std::result::Result;
 
@@ -251,7 +251,7 @@ fn a_failed_ps_says_its_error() {
     let mut r = saved();
     r["sessions"] = json!(Sessions { ps: Some("ps: exit 1".into()), bad: vec!["Sessions: ps: exit 1".into()], ..Sessions::default() });
     for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
-        r["runners"][lane] = json!(Err::<board_window::reader::runner::Runner, String>("ps: exit 1".into()));
+        r["runners"][lane] = json!(Err::<prw_dev::reader::runner::Runner, String>("ps: exit 1".into()));
     }
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Tools");

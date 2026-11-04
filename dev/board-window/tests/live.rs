@@ -3,9 +3,9 @@
 // are never closer than MIN_GAP, and a read that fails leaves the board as it was. And the real read of a temp folder shows
 // a changed file within half a second. No real state and no window.
 mod common;
-use board_window::live::{self, Reading};
-use board_window::reader::Kept;
-use board_window::Board;
+use prw_dev::live::{self, Reading};
+use prw_dev::reader::Kept;
+use prw_dev::Board;
 use common::{settle, Tools, World};
 use eframe::egui;
 use egui_kittest::Harness;

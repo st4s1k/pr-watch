@@ -3,7 +3,7 @@
 // red notes and before the green. A note wraps, so a long item never cuts its cost off. A dismissal is by the lane and the
 // item's part, so a cost that moves on, or a part whose words change while it builds, does not bring the note back.
 mod common;
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 use common::{card, click, drawn_from, fold, item, quiet, settle, texts_and_dots, H, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::Value;

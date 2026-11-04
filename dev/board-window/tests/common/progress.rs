@@ -103,9 +103,9 @@ impl Case {
         ]
     }
 
-    /// `board-window progress <tools> <args>` on the case, with its stand-ins
+    /// `prw-dev progress <tools> <args>` on the case, with its stand-ins
     pub fn run(&self, args: &[&str]) -> Output {
-        let mut run = Command::new(env!("CARGO_BIN_EXE_board-window"));
+        let mut run = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
         run.arg("progress").arg(self.path()).args(args).env_remove("CLAUDE_CONFIG_DIR");
         for (name, value) in self.env() {
             run.env(name, value);

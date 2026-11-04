@@ -1,8 +1,8 @@
 // A queue row's Park, VIP and Pause here live in its right-click menu (the maintainer, 2026-10-30: "what if we keep
 // only right click menu?"); the paused item's row is amber with a pause mark, and a runner's End is its row's menu.
 mod common;
-use board_window::reader::errors::Status;
-use board_window::Recorder;
+use prw_dev::reader::errors::Status;
+use prw_dev::Recorder;
 use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
 use eframe::egui::{self, pos2};
 use eframe::egui::accesskit::Role;

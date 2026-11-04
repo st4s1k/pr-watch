@@ -1,6 +1,6 @@
 // The board in a window of its own, from the saved read: `cargo run --example show` in dev/board-window. Its buttons
 // only record their press.
-use board_window::{saved, Board};
+use prw_dev::{saved, Board};
 
 fn main() -> eframe::Result {
     let read = saved();

@@ -1,9 +1,9 @@
 // When builds go on (the maintainer, 2026-10-30: "still unclear from devboard when builds resume"): a lane the usage
 // gate pauses says when in its pill, its next item and the Usage card.
 mod common;
-use board_window::reader::lanes::GatePause;
-use board_window::reader::runner::State;
-use board_window::Board;
+use prw_dev::reader::lanes::GatePause;
+use prw_dev::reader::runner::State;
+use prw_dev::Board;
 use common::*;
 use egui_kittest::kittest::Queryable;
 use serde_json::Value;

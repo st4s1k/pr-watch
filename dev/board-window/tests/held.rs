@@ -1,6 +1,6 @@
 // The dev guard's hold (src/held.rs): a quiz or a session message is held once, with the DECISIONS lines and the
 // session guard's refusals. Made-up world: a temp DECISIONS.md, held folder and sessions list.
-use board_window::held::{hold, World};
+use prw_dev::held::{hold, World};
 use serde_json::{json, Value};
 
 // the temp folder goes when the test ends, a failed one included

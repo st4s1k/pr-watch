@@ -2,9 +2,9 @@
 // budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
 // terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
 // case is the typed usage of fixtures/read.json with the case's gate settings set.
-use board_window::chart::fill_in;
-use board_window::reader::gaterule::Mode;
-use board_window::reader::usage::Usage;
+use prw_dev::chart::fill_in;
+use prw_dev::reader::gaterule::Mode;
+use prw_dev::reader::usage::Usage;
 use jiff::tz::TimeZone;
 use serde_json::{json, Value};
 

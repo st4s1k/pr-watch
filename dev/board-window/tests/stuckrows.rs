@@ -3,16 +3,16 @@
 // tests and Rust runners off with items waiting, a lane out of doctors (red only while it is down), your Stop and Pause, and
 // the watchdog off, which is not a row (Status's Watchdog row says it, so it is counted once).
 mod common;
-use board_window::reader::doctors::{self, Down, Full};
-use board_window::reader::flight::{Flight, InFlight};
-use board_window::reader::holds::{By, Pause, Stop};
-use board_window::reader::lanes;
-use board_window::reader::procs::ps_lines;
-use board_window::reader::shipping::StageState;
-use board_window::reader::stages::{Stage, StageName};
-use board_window::reader::stuck::{self, Seen, StuckRow, Tone};
-use board_window::reader::watchdog::Watchdog;
-use board_window::reader::{overlay, Kept};
+use prw_dev::reader::doctors::{self, Down, Full};
+use prw_dev::reader::flight::{Flight, InFlight};
+use prw_dev::reader::holds::{By, Pause, Stop};
+use prw_dev::reader::lanes;
+use prw_dev::reader::procs::ps_lines;
+use prw_dev::reader::shipping::StageState;
+use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::stuck::{self, Seen, StuckRow, Tone};
+use prw_dev::reader::watchdog::Watchdog;
+use prw_dev::reader::{overlay, Kept};
 use common::{Lanes, Tools, LOOPS};
 use jiff::Timestamp;
 use serde_json::json;

@@ -21,6 +21,7 @@ mod dayscale;
 mod days;
 mod dayview;
 mod daywho;
+pub mod dockpath;
 mod flight;
 mod nosession;
 mod fonts;

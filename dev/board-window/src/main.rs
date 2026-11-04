@@ -1,18 +1,21 @@
-// board-window <tools folder>: the dev board's window (`run-queue.sh board-window` starts it). It reads the board itself, from
+// prw-dev <tools folder>: the dev board's window (`run-queue.sh prw-dev` starts it). It reads the board itself, from
 // the files (live.rs and reader/; git fetch and the usage call run beside it, slow.rs), runs every button as a run-queue.sh
-// command (run.rs), and keeps its pid in state/board-window.pid while it runs, for board-window.mjs. `board-window progress
-// <tools> [flags]` is /progress, no window (progress/); `board-window app` makes the Devboard app (bundle.rs); `board-window settle ...` is /settle's save and Stop hook (settle.rs). The lock in state/board-window.lock (once.rs), not the pid file, keeps it to one window: a second
+// command (run.rs), and keeps its pid in state/prw-dev.pid while it runs, for prw-dev.mjs. `prw-dev progress
+// <tools> [flags]` is /progress, no window (progress/); `prw-dev app` and `prw-dev open` install or open the app (bundle.rs); `prw-dev settle ...` is /settle's save and Stop hook (settle.rs). The lock in state/prw-dev.lock (once.rs), not the pid file, keeps it to one window: a second
 // start opens nothing and brings this one to the front. The optional second argument is the place "x,y,w,h" (or the word "restart") an old window
 // hands over when it restarts (restart.rs); the pid file is removed at the end only while it holds this window's pid.
-use board_window::{live, once, restart, slow, Board, Shell};
 use eframe::egui::ViewportCommand;
+use prw_dev::{dockpath, live, once, restart, slow, Board, Shell};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const USAGE: &str = "usage: board-window <tools folder>"; // what a wrong call and --help print
+const USAGE: &str = "usage: prw-dev <tools folder>"; // what a wrong call and --help print
 
 fn main() -> eframe::Result {
-    // `board-window progress <tools> [flags]`: /progress's lines (progress/), no window
+    let path = std::env::var("PATH").unwrap_or_default();
+    let home = std::env::var("HOME").unwrap_or_default();
+    std::env::set_var("PATH", dockpath::fixed(&path, &home));
+    // `prw-dev progress <tools> [flags]`: /progress's lines (progress/), no window
     let args: Vec<String> = std::env::args().skip(1).collect();
     // `--help` and `-h` print the usage before any folder is made
     if args.first().is_some_and(|a| a == "--help" || a == "-h") {
@@ -20,23 +23,23 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     if args.first().is_some_and(|a| a == "progress") {
-        std::process::exit(board_window::progress::main(&args[1..]));
+        std::process::exit(prw_dev::progress::main(&args[1..]));
     }
-    // `board-window settle save|stop|send`: /settle's hand-over and the /clear after it (settle.rs), no window
+    // `prw-dev settle save|stop|send`: /settle's hand-over and the /clear after it (settle.rs), no window
     if args.first().is_some_and(|a| a == "settle") {
-        std::process::exit(board_window::settle::main(&args[1..]));
+        std::process::exit(prw_dev::settle::main(&args[1..]));
     }
-    // `board-window topics start <tools>`: the SessionStart hook with the open topics (topics.rs), no window
+    // `prw-dev topics start <tools>`: the SessionStart hook with the open topics (topics.rs), no window
     if args.first().is_some_and(|a| a == "topics") {
-        std::process::exit(board_window::topics::main(&args[1..]));
+        std::process::exit(prw_dev::topics::main(&args[1..]));
     }
-    // `board-window app`: puts the Devboard app in ~/Applications (bundle.rs), no window
-    if args.first().is_some_and(|a| a == "app") {
-        std::process::exit(board_window::bundle::main(&args[1..]));
+    // `prw-dev app|open`: installs or opens the PR Watch (Devboard) app (bundle.rs), no window here
+    if args.first().is_some_and(|a| a == "app" || a == "open") {
+        std::process::exit(prw_dev::bundle::main(&args));
     }
     // started from the Dock the app has no tools argument (or a -psn one): its clone is where its link points
     let from_app = args.first().is_none_or(|a| a.starts_with("-psn"));
-    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| board_window::bundle::tools_of(&e))).flatten();
+    let own = from_app.then(|| std::env::current_exe().ok().and_then(|e| prw_dev::bundle::tools_of(&e))).flatten();
     let Some(tools) = own.or_else(|| args.first().filter(|_| !from_app).map(PathBuf::from)) else {
         eprintln!("{USAGE}");
         std::process::exit(2);
@@ -51,11 +54,11 @@ fn main() -> eframe::Result {
             return Ok(());
         }
     };
-    let pid_file = tools.join("state").join("board-window.pid");
+    let pid_file = tools.join("state").join("prw-dev.pid");
     let _ = std::fs::create_dir_all(tools.join("state"));
     let _ = std::fs::write(&pid_file, std::process::id().to_string());
     let options = eframe::NativeOptions {
-        viewport: board_window::icon::viewport(), // title, size and icon (icon.rs)
+        viewport: prw_dev::icon::viewport(), // title, size and icon (icon.rs)
         ..Default::default()
     };
     let shell = Arc::new(Shell {
@@ -76,7 +79,7 @@ fn main() -> eframe::Result {
             board.tools = Some(tools.clone());
             board.keep_seen(&tools);
             board.restart.tried = second.is_some(); // a window a restart opened never restarts by itself: no loop when main stays "newer"
-            board.web = board_window::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
+            board.web = prw_dev::web(tools.parent().unwrap_or(&tools)); // the links' address, from the clone's origin
             let mut live = live::start(&tools, Some(cc.egui_ctx.clone()));
             let newer = board.restart.newer.clone();
             live.slow = Some(slow::start(&tools, slow::Calls::of(&tools), live.wake.clone(), newer));

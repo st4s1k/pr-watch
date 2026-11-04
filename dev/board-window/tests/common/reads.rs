@@ -1,15 +1,15 @@
 // The typed parts of the saved read, changed one at a time: the holds, the settings, each runner and each lane's Queue
 // rows, as the reader makes them (the way the window changes its own copy of the read as a press is made).
-use board_window::reader::errors::Errors;
-use board_window::reader::flight::{Flight, InFlight};
-use board_window::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
-use board_window::reader::items::Listed;
-use board_window::reader::queue::QueueRow;
-use board_window::reader::releases::Released;
-use board_window::reader::runner::Runner;
-use board_window::reader::settings::Settings;
-use board_window::reader::testsjob::TestsJob;
-use board_window::reader::usage::Usage;
+use prw_dev::reader::errors::Errors;
+use prw_dev::reader::flight::{Flight, InFlight};
+use prw_dev::reader::holds::{By as PausedBy, Holds, How, Pause, Stop};
+use prw_dev::reader::items::Listed;
+use prw_dev::reader::queue::QueueRow;
+use prw_dev::reader::releases::Released;
+use prw_dev::reader::runner::Runner;
+use prw_dev::reader::settings::Settings;
+use prw_dev::reader::testsjob::TestsJob;
+use prw_dev::reader::usage::Usage;
 use serde_json::Value;
 
 /// The read's holds as the reader made them: the pauses, each runner's "pause here" and the Stop
@@ -146,29 +146,29 @@ pub fn usage(r: &mut Value, change: impl FnOnce(&mut Usage)) {
 }
 
 /// Changes the usage line of a read (it must have been read)
-pub fn line(r: &mut Value, change: impl FnOnce(&mut board_window::reader::usageline::Line)) {
+pub fn line(r: &mut Value, change: impl FnOnce(&mut prw_dev::reader::usageline::Line)) {
     usage(r, |u| change(u.line.as_mut().expect("a usage line that was read")));
 }
 
 /// The watchdog of a read as the reader made it (not read before it is made)
-pub fn watchdog_of(r: &Value) -> board_window::reader::watchdog::Watchdog {
+pub fn watchdog_of(r: &Value) -> prw_dev::reader::watchdog::Watchdog {
     serde_json::from_value(r["watchdog"].clone()).unwrap_or_default()
 }
 
 /// Changes the typed watchdog of a read
-pub fn watchdog(r: &mut Value, change: impl FnOnce(&mut board_window::reader::watchdog::Watchdog)) {
+pub fn watchdog(r: &mut Value, change: impl FnOnce(&mut prw_dev::reader::watchdog::Watchdog)) {
     let mut now = watchdog_of(r);
     change(&mut now);
     r["watchdog"] = serde_json::json!(now);
 }
 
 /// The build lock of a read, as the reader made it
-pub fn set_build_lock(r: &mut Value, lock: board_window::reader::originlock::BuildLock) {
+pub fn set_build_lock(r: &mut Value, lock: prw_dev::reader::originlock::BuildLock) {
     r["build_lock"] = serde_json::json!(Ok::<_, String>(lock));
 }
 
 /// The stuck rows of a read, as the reader made them
-pub fn set_stuck(r: &mut Value, rows: &[board_window::reader::stuck::StuckRow]) {
+pub fn set_stuck(r: &mut Value, rows: &[prw_dev::reader::stuck::StuckRow]) {
     r["stuck"] = serde_json::json!(rows);
 }
 

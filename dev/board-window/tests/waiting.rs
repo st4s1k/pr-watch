@@ -2,11 +2,11 @@
 // groom's asks whose item is still there, the docs sweep (and "No sweep yet"), a groom.json that is no JSON in red, and
 // a time said as pr-watch says it.
 mod common;
-use board_window::reader::parked;
-use board_window::reader::waiting::{self, Docs, Need, Waiting};
-use board_window::reader::when::said;
-use board_window::reader::{overlay, Kept};
-use board_window::{saved, Board};
+use prw_dev::reader::parked;
+use prw_dev::reader::waiting::{self, Docs, Need, Waiting};
+use prw_dev::reader::when::said;
+use prw_dev::reader::{overlay, Kept};
+use prw_dev::{saved, Board};
 use common::{drawn_from, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::json;
@@ -95,7 +95,7 @@ fn when_says_a_time_as_pr_watch_does() {
 
 /// The painted texts that hold `words`: each with its words, how wide it is drawn and how wide it would be whole
 fn painted(h: &common::H, words: &str) -> Vec<(String, f32, f32)> {
-    let font = board_window::theme::regular(board_window::theme::BODY);
+    let font = prw_dev::theme::regular(prw_dev::theme::BODY);
     let (texts, _) = texts_and_dots(h);
     let mut seen = vec![];
     for t in texts.iter().filter(|t| t.words.contains(words)) {
@@ -128,7 +128,7 @@ fn the_queued_time_is_never_cut() {
     h.run_steps(4);
     let (texts, _) = texts_and_dots(&h);
     let note = texts.iter().find(|t| t.words.starts_with("state/groom.json")).expect("the groom note");
-    let font = board_window::theme::regular(board_window::theme::BODY);
+    let font = prw_dev::theme::regular(prw_dev::theme::BODY);
     let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(note.words.clone(), font, note.colour).size().x);
     assert!(note.rect.width() < whole, "a note with no time is cut as today");
 }

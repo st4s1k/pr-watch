@@ -39,7 +39,7 @@ pub struct Live {
 pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let own = name.starts_with(".progress") || name.starts_with(".board-") || name.ends_with(".tmp");
-    own || matches!(name, "board-window.front" | "board-window.lock" | "live.log") || name.ends_with(".live") || name.starts_with("suite-")
+    own || matches!(name, "prw-dev.front" | "prw-dev.lock" | "live.log") || name.ends_with(".live") || name.starts_with("suite-")
 }
 
 /// One read now: the board's data made from the files, here

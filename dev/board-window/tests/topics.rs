@@ -1,6 +1,6 @@
-// `board-window topics start`: the SessionStart hook's open-topics list, /settle's hand-over once, and the "resume"
+// `prw-dev topics start`: the SessionStart hook's open-topics list, /settle's hand-over once, and the "resume"
 // typed after /clear. A temp tools folder and a temp CLAUDE_CONFIG_DIR; SETTLE_SENT stands for the typing.
-use board_window::topics::{list, open, own_name};
+use prw_dev::topics::{list, open, own_name};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -33,7 +33,7 @@ impl World {
     }
     /// The hook run on `stdin`: what it printed
     fn start(&self, stdin: &str) -> String {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_board-window"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["topics", "start"])
             .arg(self.tools())
             .env("CLAUDE_CONFIG_DIR", self.0.join("cfg"))
@@ -119,7 +119,7 @@ fn own_name_by_parent_pid() {
 
 /// The UserPromptSubmit hook run on `prompt`: what it printed
 fn prompted(w: &World, prompt: &str) -> String {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_board-window"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "prompt"])
         .arg(w.tools())
         .stdin(Stdio::piped())

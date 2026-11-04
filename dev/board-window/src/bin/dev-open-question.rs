@@ -7,7 +7,7 @@ fn main() {
     let _ = std::io::stdin().read_to_string(&mut input);
     let Ok(hook) = serde_json::from_str::<serde_json::Value>(&input) else { return };
     let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    if let Some(reason) = board_window::openquestion::block(&hook, &transcript, board_window::openquestion::remote_mode()) {
+    if let Some(reason) = prw_dev::openquestion::block(&hook, &transcript, prw_dev::openquestion::remote_mode()) {
         eprintln!("{reason}");
         std::process::exit(2);
     }

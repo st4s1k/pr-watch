@@ -1,8 +1,8 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use board_window::restart::{due, handed, let_go, Restart};
-use board_window::stamp::older;
+use prw_dev::restart::{due, handed, let_go, Restart};
+use prw_dev::stamp::older;
 use eframe::egui::{pos2, vec2};
 use std::path::Path;
 use std::process::Command;
@@ -56,7 +56,7 @@ fn the_built_commit_is_older_only_when_main_has_newer_program_code() {
 fn let_go_keeps_another_windows_pid() {
     let dir = std::env::temp_dir().join(format!("restart-pid-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("board-window.pid");
+    let file = dir.join("prw-dev.pid");
     std::fs::write(&file, "222").unwrap();
     let_go(&file, 111);
     assert!(file.exists(), "another window's pid was removed");

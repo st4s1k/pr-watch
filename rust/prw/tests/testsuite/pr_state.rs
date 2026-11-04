@@ -357,7 +357,7 @@ fn the_door() {
     );
     assert_eq!(state_of("f2"), "not_relevant");
 
-    // First sight: your review at the head, or your own open PR never reviewed, names no review; others' PRs do.
+    // First sight: your review at the head, or your own open PR never reviewed, names no review; others' PRs wait until a pass is queued.
     let seen = send(
         &s,
         T0,
@@ -371,18 +371,21 @@ fn the_door() {
     for (key, state, kind) in [
         ("orders#180", "waits_for_github", ""),
         ("orders#181", "waits_for_github", ""),
-        ("orders#182", "in_review", "review"),
+        ("orders#182", "waits_for_github", ""),
         ("orders#183", "draft", ""),
     ] {
         assert_eq!(of(&seen, key)["state"], state, "{key}");
         assert_eq!(started(of(&seen, key)).0, kind, "{key}");
     }
 
-    // A state past its time limit parks with one line (In review: 10 minutes).
+    // A teammate's PR no pass is queued for waits quietly: no park, however long (In review would park at 10 minutes).
     send(&s, "2026-11-02T10:11:00Z", vec![]);
     let row = kept(&s, "orders#182");
-    assert_eq!(row["parked"], true);
-    assert!(row["why"].as_str().unwrap().contains("10 minutes"), "{row}");
+    assert_eq!(
+        (row["state"].as_str(), row["parked"].as_bool()),
+        (Some("waits_for_github"), Some(false)),
+        "{row}"
+    );
 }
 
 fn read_only(s: &Sandbox) {
@@ -473,7 +476,7 @@ fn one_check_reads_github() {
     assert_eq!(find("orders#167")["state"], "fixing");
     assert_eq!(find("orders#167")["ticket"], "ORD-5");
     assert_eq!(find("orders#170")["state"], "behind_main");
-    assert_eq!(find("auth#9")["state"], "in_review");
+    assert_eq!(find("auth#9")["state"], "waits_for_github");
     assert_eq!(find("auth#9")["ticket"], "AUTH-12");
     assert_eq!(graphql_calls(&s), 2);
     assert_eq!(checked["calls"], 6);

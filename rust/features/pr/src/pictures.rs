@@ -99,7 +99,8 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
 }
 
 /// A PR prw sees for the first time gets its first state from its facts, once: draft; reviewed (your review at the
-/// head, or your own PR's head at prw's first check: an empty db starts no burst of reviews); or open.
+/// head, or your own PR's head at prw's first check: an empty db starts no burst of reviews); or open (it waits
+/// until a pass of it is queued).
 fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failure> {
     if picture.merged || picture.closed {
         return Ok(None);
@@ -109,7 +110,7 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
     } else if picture.reviewed() || picture.mine {
         ("seen_reviewed", Pr::WaitsForGitHub)
     } else {
-        ("seen_open", Pr::InReview)
+        ("seen_open", Pr::WaitsForGitHub)
     };
     let call = prw_core::door::Call {
         tbl: PR,

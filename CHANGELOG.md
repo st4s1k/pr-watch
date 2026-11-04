@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A teammate's PR that no rule reviews waits quietly in Waits for GitHub
+
+- **Fixed** A teammate's PR that no rule reviews no longer shows In review and no longer parks there. It waits in
+  Waits for GitHub. It is In review only while a pass of it is queued, running or paused.
+- **Fixed** A new teammate's PR starts in Waits for GitHub. A rule that reviews it queues the pass, and the PR
+  moves to In review with it.
+
 ### A test fails on a setting that nothing reads
 
 - **Added** Nothing changes for you, only a test. `every_setting_is_read_by_code_outside_settings_and_pages` fails for a

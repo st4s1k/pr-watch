@@ -85,9 +85,9 @@ fn the_ground_and_the_door() {
     let listed = sandbox.prw(&["state", "list", "pr", "--json"]).json();
     let key = &listed["states"][0];
     assert_eq!(key["key"], "orders#167");
-    assert_eq!(key["state"], "in_review", "nothing moved");
+    assert_eq!(key["state"], "waits_for_github", "nothing moved");
     assert_eq!(key["parked"], true);
-    assert_eq!(key["word"], "In review");
+    assert_eq!(key["word"], "Waits for GitHub");
     let machine =
         fs::read_to_string(state.join("logs/state-machine.log")).expect("state-machine.log");
     assert!(

@@ -16,6 +16,8 @@ pub const PR: &str = "pr";
 /// The note of the head the private review of your own PR read last (key: the PR).
 pub const PRIVATE: &str = "privreviewed";
 /// The head each review pass ended on (kept by the reviews).
+/// The table of the review passes (the reviews crate owns it).
+pub const PASS: &str = "pass";
 pub const PASS_ENDED: &str = "pass-ended";
 /// The note of the head a red required check was run again at (key: the PR).
 pub const RERUN: &str = "rerun";
@@ -147,6 +149,8 @@ impl Ctx<'_> {
             .findings
             .max(crate::items::open_findings(self, key)?);
         picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
+        picture.pass_active = door::read(self.conn, PASS, key)?
+            .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused"));
         picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
         picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
             || keep::staged(self.conn, key)?.is_some();

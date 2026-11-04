@@ -5,8 +5,9 @@ use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
+use prw_pr::pr::Pr;
 
-pub const PASS: &str = "pass";
+pub use prw_pr::engine::PASS;
 const SESSION: &str = "pass-session";
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
@@ -37,7 +38,17 @@ pub fn queue(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     for kind in [SESSION, BY_HAND, RESUME] {
         keep::note_del(ctx.conn, kind, key)?;
     }
-    go(ctx, key, "queue", Who::App.word()).map(|_| ())
+    go(ctx, key, "queue", Who::App.word())?;
+    enter_review(ctx, key)
+}
+
+/// A teammate's PR that waits is In review once a pass of it is queued (your own PR is moved by Review now).
+fn enter_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    let (kept, state) = ctx.row(key)?;
+    if state == Pr::WaitsForGitHub && !ctx.picture(key)?.mine {
+        ctx.advance(key, &kept, Pr::InReview, Who::App, "a pass is queued")?;
+    }
+    Ok(())
 }
 
 pub fn session(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {

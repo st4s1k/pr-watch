@@ -67,7 +67,8 @@ pub const PICKS: [Pr; 10] = [
 
 /// The highest thing to do: merged or closed; a conflict with main; staged fixes, pushed; behind main, rebased; a
 /// change you asked for, reworked; a failing check; findings and teammates' comments, fixed; a head not reviewed,
-/// reviewed; approved and green, merged. Another's PR only ever waits for a review of its head.
+/// reviewed; approved and green, merged. Another's PR is In review only while a pass of it is queued, running or
+/// paused; with none it waits.
 pub fn pick(picture: &Picture) -> Pr {
     if picture.merged {
         return Pr::Merged;
@@ -76,10 +77,10 @@ pub fn pick(picture: &Picture) -> Pr {
         return Pr::Closed;
     }
     if !picture.mine {
-        return if picture.reviewed() {
-            Pr::WaitsForGitHub
-        } else {
+        return if picture.pass_active && !picture.reviewed() {
             Pr::InReview
+        } else {
+            Pr::WaitsForGitHub
         };
     }
     if picture.conflicts {
@@ -112,8 +113,9 @@ pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
         Pr::WaitsForGitHub => Some(pick(picture)).filter(|to| *to != state),
         Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
+        Pr::InReview => (!picture.mine && !picture.pass_active && !picture.reviewed())
+            .then_some(Pr::WaitsForGitHub),
         Pr::Draft
-        | Pr::InReview
         | Pr::Fixing
         | Pr::Pushing
         | Pr::YourCall

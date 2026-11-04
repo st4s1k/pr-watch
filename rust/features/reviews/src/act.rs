@@ -114,7 +114,11 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         }
         let (kept, state) = ctx.row(&key)?;
-        if state != Pr::InReview || !kept.job.starts_with("review-") {
+        let in_review = state == Pr::InReview && kept.job.starts_with("review-");
+        let waiting = state == Pr::WaitsForGitHub
+            && !ctx.picture(&key)?.mine
+            && !ctx.picture(&key)?.reviewed();
+        if !in_review && !waiting {
             continue;
         }
         queue_if_needed(ctx, state_dir, &rules, &key)?;

@@ -23,8 +23,12 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     let today = prw_reviews::started_today(conn, now).unwrap_or(0);
     answer["autoReview"] = headerview::auto_review(state_dir, today, minutes, timing.after_hours());
     answer["background"] = prw_reviews::background(conn, state_dir);
+    let mut running: Vec<String> = prw_sessions::page::solving(conn)
+        .map(|solving| solving.into_keys().collect())
+        .unwrap_or_default();
+    running.sort();
     answer["autoRebase"] =
-        json!({"on": settings::auto_rebase(state_dir), "running": [], "summary": null});
+        json!({"on": settings::auto_rebase(state_dir), "running": running, "summary": null});
     if let Ok(records) = prw_errors::list(conn, false) {
         let (open, worst) = prw_errors::summary(&records);
         answer["errors"] = json!({"open": open, "worst": worst});

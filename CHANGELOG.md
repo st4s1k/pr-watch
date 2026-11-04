@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A conflict row names the session that solves it and the base it conflicts with
+
+- **Changed** A PR with a conflict now says "Conflicts with" its own base, not always `main`. Its row names the conflict
+  session while it lives, with what it does now. The red line says the session is on it, and Solve is gone.
+- **Fixed** The Rebase now button says "Rebasing…" while a conflict session lives, and the false line "Auto-rebase is
+  on: rebased at the next check." is gone. `behindMain.branch`, `solve` and `autoRebase.running` held the wrong values.
+
 ## v1.290.6 · 2026-11-04
 
 ### Fixed the long dash in the review's triage heading

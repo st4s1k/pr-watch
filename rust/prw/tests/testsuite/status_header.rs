@@ -165,3 +165,46 @@ fn outside_the_working_hours_the_picker_says_so() {
     assert_eq!(night["from"], "08:00");
     assert!(night["next"].is_string());
 }
+
+#[test]
+fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
+    let w = World::new(CONFIG);
+    let one = json!({"key": "orders#172", "mine": true, "head": "h1", "base": "main", "branch": "feature/API-4791",
+        "title": "Fix the name", "author": "me", "conflicts": true});
+    let run = w.run(
+        &[],
+        &json!({"pictures": [one]}).to_string(),
+        &["state", "pictures", "--json"],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    let folder = w.folder("conflict");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "172",
+        "--ticket",
+        "API-4791",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    let id = w.start("conflict", "conflict", &flags)["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let server = Server::start(&w.s, &WORKING);
+    assert_eq!(
+        status(&server)["autoRebase"]["running"],
+        json!(["orders#172"])
+    );
+
+    for round in 0..2 {
+        w.s.prw(&["send", &id, "quit"]);
+        assert!(
+            common::wait(|| w.sessions().iter().all(|one| one["id"] != id)),
+            "{round}"
+        );
+        assert_eq!(w.event("conflict", &id, "end", "").code, 0);
+    }
+    assert_eq!(status(&server)["autoRebase"]["running"], json!([]));
+}

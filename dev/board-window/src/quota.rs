@@ -19,7 +19,7 @@ const CLAUDE: &str = "Claude";
 /// The link's tone: the lowest % left of the Claude models in either span: 0 is red, under 25 amber, else (or unknown) plain
 pub fn tone(quota: &Option<Result<Quota, String>>) -> Tone {
     let Some(Ok(q)) = quota else { return Tone::Plain };
-    let lowest = q.limits.iter().flatten().filter(|l| l.family.starts_with(CLAUDE)).map(|l| l.left).min();
+    let lowest = q.limits.iter().flatten().filter(|l| l.family.starts_with(CLAUDE)).filter_map(|l| l.left).min();
     match lowest {
         Some(0) => Tone::Bad,
         Some(n) if n < LOW => Tone::Warn,
@@ -49,9 +49,10 @@ fn family(name: &str) -> String {
 
 /// "49 % left · 04:41": the share left and when it refills, seen at `now` in `zone`
 fn cell(limit: &Limit, now: i64, zone: &TimeZone) -> String {
-    let left = format!("{} % left", limit.left);
-    let Ok(now) = Timestamp::from_second(now) else { return left };
-    match when::back(limit.refill, now, zone, "") {
+    let Some(left) = limit.left else { return "off".into() };
+    let left = format!("{left} % left");
+    let (Some(refill), Ok(now)) = (limit.refill, Timestamp::from_second(now)) else { return left };
+    match when::back(refill, now, zone, "") {
         Some(at) => format!("{left} · {at}"),
         None => left,
     }
@@ -108,25 +109,27 @@ pub fn link(ui: &mut Ui, quota: &Option<Result<Quota, String>>) {
             ui.label(RichText::new(format!("read {}", hm(q.at))).color(TEXT3));
         }
         let now = Timestamp::now().as_second();
+        let mut reds: Vec<String> = vec![];
         egui::Grid::new("antigravity quota").num_columns(3).spacing(egui::vec2(16.0, 4.0)).show(ui, |ui| {
             for name in ["", "5 hours", "Week"] {
                 ui.label(RichText::new(name).color(TEXT3));
             }
             ui.end_row();
-            for row in popup_rows(quota, now) {
-                match row.red {
-                    true => {
-                        ui.add(egui::Label::new(RichText::new(&row.cells[0]).color(RED)).wrap());
-                    }
-                    false => {
-                        ui.label(RichText::new(&row.cells[0]).color(TEXT2));
-                        for c in &row.cells[1..] {
-                            ui.label(RichText::new(c).color(TEXT));
-                        }
-                    }
+            let rows = popup_rows(quota, now);
+            for row in rows.iter().filter(|r| !r.red) {
+                ui.label(RichText::new(&row.cells[0]).color(TEXT2));
+                for c in &row.cells[1..] {
+                    ui.label(RichText::new(c).color(TEXT));
                 }
                 ui.end_row();
             }
+            // a red line is drawn under the table across the popup's full width, not wrapped in its first column
+            for row in rows.iter().filter(|r| r.red) {
+                reds.push(row.cells[0].clone());
+            }
         });
+        for words in reds {
+            ui.add(egui::Label::new(RichText::new(words).color(RED)).wrap());
+        }
     });
 }

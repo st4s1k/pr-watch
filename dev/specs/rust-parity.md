@@ -386,7 +386,7 @@ branchhold | One job holds a PR's branch, order conflict > rebase > fixes > chec
 branchhold | A hold lapses after 60 min; an earlier job that asked in 10 min goes first | in Rust (changed design): state table, a running job is never interrupted | pr/flow.rs doc
 branchhold | Card says "waits: the fixes job holds the branch" | different (part 2) | rebase/src/rebase.rs says "built on X, which is Y first" for stacked PRs only
 cards | Opener and display name of each PR kept for Recent | different (part 2) | cards show `authorName` = login (cards/status.rs:41); no authors store, no Recent list found
-cards | Commit count per own PR and the hint "2 commits: fold them into one" | missing | no `commits` field in the card json (check/query.rs reads no totalCount)
+cards | Commit count per own PR and the hint "2 commits: fold them into one" | in Rust (item rust-parity-card-pills, part 1) | `commits` on My PRs cards from totalCount; test cards_pills.rs
 cards | Jira key from branch, title or description | partial: branch then title only | check/src/ticket.rs (no description)
 cards | Own PR's required checks and their state on the card (failing rows, pending count) | in Rust: cards/src/status.rs `failing`, `ci` | rows with url, time, run
 cards | Cards sorted by last activity, newest first | in Rust: cards/src/status.rs:171 | sort_by_key(-since)
@@ -906,8 +906,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 
 ### Repos column and cards of others' PRs (index.html, ui/repos, ui/cidot, ui/stalemain)
 - missing: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt). Nothing builds it.
-- missing: pr.staleMain: the "Base moved / update the branch" pill (ui/stalemain).
-- missing: pr.changesUrl: the link on the "Changes requested" pill (opens nothing).
+- in Rust: pr.staleMain (the "Base moved / update the branch" pill) and pr.changesUrl (the link on the "Changes requested" pill), test cards_pills.rs.
 - missing: pr.liveLock and pr.readyAt: "Reviewing now" fallback and the Ready count in ui/stageline (pr.live exists).
 - missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.
 - missing (part 2): pr.levelWhy (the level pill's tooltip, e.g. which rule gave it): not built; pr.level is.

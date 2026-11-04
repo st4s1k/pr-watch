@@ -76,7 +76,7 @@ export function vipWorld(f, queued, shipping) {
     }
     return null
   }
-  return { vipItem, vipDone: (item) => vipDone(files, f.pauses, item) }
+  return { vipItem, vipDone: (item) => vipDone(files, f.pauses, item, queued().find((i) => i.name === item)?.text) }
 }
 
 // The WaitsWorld of runner/ts/waits.ts. Your Pause holds a VIP item as any other: the VIP skips the automatic waits only

@@ -4,6 +4,7 @@
 //! once); a pass over the week budget waits, its card says so, one notification a day says PR Watch waits, and a session
 //! of any kind is refused; a failed read is estimated for an hour, then says why and gives one Errors record.
 use crate::common;
+use crate::common::server::Server;
 
 use std::fs;
 
@@ -307,6 +308,44 @@ fn the_plans_usage_is_read_only_when_turned_on_and_its_limits_hold_a_pass() {
     assert!(
         tab["lines"][1].as_str().unwrap().ends_with("read 13:20"),
         "{tab}"
+    );
+    server.stop();
+}
+
+#[test]
+fn a_plan_read_that_never_answers_ends_at_its_limit_and_the_checks_go_on() {
+    let w = World::new(CONFIG);
+    world(&w);
+    // an address that takes the call and never answers
+    let hang = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}{PATH}", hang.local_addr().unwrap());
+    let form = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0,
+        "auto_review": {"on": true, "max_lines": 1000}, "usage": {"read": true, "week": 20}});
+    let notify = w.log("notified");
+    let (args, log) = (w.log("hang-args"), w.log("hang"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.extend([
+        ("PRW_PLAN_ADDRESS", address.as_str()),
+        ("PRW_PLAN_TOKEN", "token"),
+        ("PRW_PLAN_LIMIT_MS", "700"),
+        ("PRW_ZONE_OFFSET_MINUTES", "0"),
+        ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
+    ]);
+    *w.now.borrow_mut() = T0.into();
+    fs::write(w.s.state().join("config.json"), form.to_string()).unwrap();
+    let at = std::time::Instant::now();
+    let run = w.run(&env, "", &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(
+        at.elapsed() < std::time::Duration::from_secs(12),
+        "the round ended in its normal time"
+    );
+    let server = Server::start(&w.s, &env);
+    let tab = api(&server, "/api/usage");
+    assert_eq!(tab["read"], true);
+    assert!(
+        format!("{tab}").contains("Can't read"),
+        "the usage says it could not read: {tab}"
     );
     server.stop();
 }

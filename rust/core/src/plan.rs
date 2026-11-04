@@ -4,7 +4,7 @@
 //! calls is asked over HTTPS. The address is not published: a changed answer is a failed read, never a crash. The token
 //! stays in a local of `read`: never written, never refreshed. `PRW_PLAN_ADDRESS` (with `PRW_PLAN_TOKEN`) is the
 //! stand-in for tests (`PRW_PLAN_TYPE` for the plan type); with it the secret store is never touched.
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use reqwest::blocking::Client;
 use serde_json::Value;
@@ -13,7 +13,10 @@ use crate::home;
 
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
-const TIMEOUT: Duration = Duration::from_secs(15);
+/// The whole read (the secret store, then the address) may take this long; past it the read has failed.
+const LIMIT: Duration = Duration::from_secs(10);
+/// The test stand-in for the limit, in milliseconds.
+const LIMIT_STAND_IN: &str = "PRW_PLAN_LIMIT_MS";
 /// The test stand-in for the login's `subscriptionType`.
 const TYPE_STAND_IN: &str = "PRW_PLAN_TYPE";
 
@@ -31,6 +34,8 @@ pub struct Plan {
 /// The plan now; the error says why not in a few words ("not logged in to Claude Code", "HTTP 401", "the answer
 /// changed", "no network").
 pub fn read() -> Result<Plan, String> {
+    let started = Instant::now();
+    let limit = limit();
     let (address, token, kind) = match std::env::var("PRW_PLAN_ADDRESS") {
         Ok(address) => (
             address,
@@ -40,12 +45,16 @@ pub fn read() -> Result<Plan, String> {
                 .filter(|kind| !kind.is_empty()),
         ),
         Err(_) => {
-            let (token, kind) = login()?;
+            let (token, kind) = login(limit)?;
             (ADDRESS.to_string(), token, kind)
         }
     };
     let client = Client::builder()
-        .timeout(TIMEOUT)
+        .timeout(
+            limit
+                .saturating_sub(started.elapsed())
+                .max(Duration::from_millis(1)),
+        )
         .build()
         .map_err(|_| "no network".to_string())?;
     let answer = client
@@ -59,6 +68,13 @@ pub fn read() -> Result<Plan, String> {
     }
     let body: Value = answer.json().map_err(|_| "no network".to_string())?;
     parse(&body, kind).ok_or_else(|| "the answer changed".into())
+}
+
+fn limit() -> Duration {
+    std::env::var(LIMIT_STAND_IN)
+        .ok()
+        .and_then(|ms| ms.parse().ok())
+        .map_or(LIMIT, Duration::from_millis)
 }
 
 /// The plan in the usage address's answer; None when it is not the shape it was (a week has a reset). A period the
@@ -90,8 +106,8 @@ pub fn parse(body: &Value, kind: Option<String>) -> Option<Plan> {
 
 /// Claude Code's access token and plan type: the secret store's item (a JSON text with `claudeAiOauth.accessToken` and
 /// `.subscriptionType`, or the token itself), else Claude Code's file.
-fn login() -> Result<(String, Option<String>), String> {
-    let stored = secret_store_item().or_else(credentials_file);
+fn login(limit: Duration) -> Result<(String, Option<String>), String> {
+    let stored = secret_store_item(limit).or_else(credentials_file);
     let stored = stored.as_deref();
     stored
         .and_then(token_in)
@@ -103,27 +119,43 @@ fn login() -> Result<(String, Option<String>), String> {
 /// (prw is ad-hoc signed: read by prw itself, every update would be a new app to ask). The secret stays in the
 /// returned text. `PRW_SECURITY_COMMAND` is the stand-in for the command's path in tests.
 #[cfg(target_os = "macos")]
-fn secret_store_item() -> Option<String> {
+fn secret_store_item(limit: Duration) -> Option<String> {
     let command =
         std::env::var("PRW_SECURITY_COMMAND").unwrap_or_else(|_| "/usr/bin/security".into());
-    security_item(&command)
+    security_item(&command, limit)
 }
 
 #[cfg(target_os = "macos")]
-fn security_item(command: &str) -> Option<String> {
-    let out = std::process::Command::new(command)
+fn security_item(command: &str, limit: Duration) -> Option<String> {
+    use std::io::Read;
+    let mut child = std::process::Command::new(command)
         .args(["find-generic-password", "-s", ENTRY, "-w"])
         .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
-        .output()
-        .ok()
-        .filter(|out| out.status.success())?;
-    String::from_utf8(out.stdout).ok()
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if started.elapsed() < limit => std::thread::sleep(Duration::from_millis(20)),
+            // past the limit (a keychain waiting for an answer): the command is ended
+            _ => {
+                child.kill().ok();
+                child.wait().ok();
+                return None;
+            }
+        }
+    };
+    let mut text = String::new();
+    child.stdout.take()?.read_to_string(&mut text).ok()?;
+    status.success().then_some(text)
 }
 
 /// Windows and Linux: the secret store through the keyring crate.
 #[cfg(not(target_os = "macos"))]
-fn secret_store_item() -> Option<String> {
+fn secret_store_item(_limit: Duration) -> Option<String> {
     let user = std::env::var("USER")
         .or_else(|_| std::env::var("USERNAME"))
         .unwrap_or_default();
@@ -201,12 +233,19 @@ mod tests {
             &dir,
             r#"[ "$*" = "find-generic-password -s Claude Code-credentials -w" ] && echo '{"claudeAiOauth": {"accessToken": "t1", "subscriptionType": "max"}}'"#,
         );
-        let raw = security_item(&ok).unwrap();
+        let raw = security_item(&ok, Duration::from_secs(5)).unwrap();
         assert_eq!(token_in(&raw).as_deref(), Some("t1"));
         assert_eq!(kind_in(&raw).as_deref(), Some("max"));
         let failing = stand_in(&dir, "exit 44");
-        assert_eq!(security_item(&failing), None);
-        assert_eq!(security_item("/nonexistent/security"), None);
+        assert_eq!(security_item(&failing, Duration::from_secs(5)), None);
+        assert_eq!(
+            security_item("/nonexistent/security", Duration::from_secs(5)),
+            None
+        );
+        let waiting = stand_in(&dir, "sleep 30");
+        let at = Instant::now();
+        assert_eq!(security_item(&waiting, Duration::from_millis(300)), None);
+        assert!(at.elapsed() < Duration::from_secs(5), "ended at its limit");
         std::fs::remove_dir_all(&dir).ok();
     }
 

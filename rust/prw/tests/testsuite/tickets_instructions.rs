@@ -1,4 +1,4 @@
-//! Your instructions and a session's drafts, end to end: `prw serve` in the sandbox. Settings › Tickets adds, edits and
+//! Your instructions and a session's drafts, end to end: `prw serve` in the sandbox. Settings › Claude Code adds, edits and
 //! removes your files, skills and texts and picks the skill of Start in my session, each change a line in the settings
 //! log and the list after it in the answer; a session's draft is read from its ticket's folder alone.
 use crate::common;

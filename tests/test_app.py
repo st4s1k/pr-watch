@@ -273,6 +273,8 @@ class Source(unittest.TestCase):
         self.assertIn("else if elsewhere || hash != nil { web.load(URLRequest(url: target)) }", show)
         self.assertNotIn("fragment ==", show)
         self.assertIn("show(hash: nil, activate: true)", self.method("showDashboard"))
+        # another page of the same server (/settings) is another address too: ⌘1 opens the dashboard from it
+        self.assertIn("|| page(here) != page(base)", show)
 
     def test_a_click_on_the_icon_opens_the_panel_and_a_right_click_the_menu(self):
         """The icon's click: /panel in a panel under the icon (the dashboard's storage, so its theme); a right click or

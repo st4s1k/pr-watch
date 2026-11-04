@@ -1,7 +1,9 @@
-//! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`) and the one vendored script.
+//! The addresses of the htmx pages: Settings (`settings.rs`), the first run (`setup.rs`), the one vendored script and
+//! the dashboard's style they wear.
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use axum::extract::State;
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -34,6 +36,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
     };
     let router = Router::new()
         .route("/vendor/htmx.js", get(htmx))
+        .route("/look.css", get(look).with_state(pages.clone()))
         .merge(settings::routes().with_state(pages.clone()))
         .merge(setup::routes(pages, first_run));
     match live {
@@ -52,6 +55,15 @@ async fn htmx() -> Response {
     (
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
         HTMX,
+    )
+        .into_response()
+}
+
+/// The dashboard's style, for every page that wears it.
+async fn look(State(pages): State<Pages>) -> Response {
+    (
+        [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+        pages.stylesheet(),
     )
         .into_response()
 }

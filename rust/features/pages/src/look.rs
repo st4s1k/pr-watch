@@ -11,6 +11,16 @@ use serde_json::{json, Value};
 use crate::setup::Setup;
 use crate::templates::Templates;
 
+/// The dashboard's own style files the pages share, in order: its tokens, fonts, shared rules (header, links, switch),
+/// buttons and fold caret. One link, `/look.css`, so no page copies them.
+const STYLE: &[&str] = &[
+    "ui/tokens.css",
+    "fonts.css",
+    "common.css",
+    "ui/button/button.css",
+    "ui/caret/caret.css",
+];
+
 #[derive(Clone)]
 pub struct Pages {
     pub templates: Arc<Templates>,
@@ -50,13 +60,21 @@ impl Pages {
             .unwrap_or_default()
     }
 
+    /// The dashboard's style files as one sheet; a file that is not there adds nothing.
+    pub fn stylesheet(&self) -> String {
+        STYLE
+            .iter()
+            .map(|name| fs::read_to_string(self.look_dir.join(name)).unwrap_or_default())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// `template` rendered with the shared names and `context`'s (an object); a name the template uses that neither
     /// gives is an error.
     pub fn render(&self, template: &str, context: &Value) -> Result<String, String> {
         let mut all = json!({
             "token": self.token,
             "theme": self.theme(),
-            "tokens_css": fs::read_to_string(self.look_dir.join("ui/tokens.css")).unwrap_or_default(),
         });
         if let (Some(all), Some(own)) = (all.as_object_mut(), context.as_object()) {
             all.extend(own.clone());

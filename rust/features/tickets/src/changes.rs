@@ -1,4 +1,4 @@
-//! Settings › Tickets changes your instructions: add, edit and remove one file, skill or text. Each change runs under
+//! Settings › Claude Code changes your instructions: add, edit and remove one file, skill or text. Each change runs under
 //! one lock on the kept list (`instructions/list.json`, written whole), a text's words are its own `<name>.md` beside
 //! it, and each change is one line in the settings log, so Activity shows it.
 use std::path::Path;

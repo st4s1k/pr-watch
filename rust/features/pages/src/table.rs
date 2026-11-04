@@ -164,6 +164,7 @@ macro_rules! jira_moves {
 
 pub static SETTINGS: &[Setting] = &[
     // General
+    one!("Title", "general", false, "title", Kind::Text, "The name on this page, in notifications and in the Desktop app."),
     Setting {
         name: "Theme",
         section: "general",
@@ -182,7 +183,6 @@ pub static SETTINGS: &[Setting] = &[
         help: "Off by default. Turns the moving parts of the page still.",
         parts: &[part("", "ui.motion", Kind::Switch)],
     },
-    one!("Title", "general", true, "title", Kind::Text, "The name on this page, in notifications and in the Desktop app."),
     one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Pick(MERGED), "A PR that merged stays on the page this long. Off: it goes at once."),
     one!("Keep logs for", "general", true, "keep_logs_days", Kind::Number, "Days. Each log holds today; older days are kept packed this long. 1 to 90."),
     // GitHub

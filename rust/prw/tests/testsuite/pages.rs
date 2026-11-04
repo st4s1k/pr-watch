@@ -20,7 +20,7 @@ const FORM: (&str, &str) = ("Content-Type", "application/x-www-form-urlencoded")
 
 /// Each section's key with how many names show first and how many sit under its Advanced fold.
 const SECTIONS: [(&str, usize, usize); 14] = [
-    ("general", 2, 3),
+    ("general", 3, 2),
     ("github", 3, 0),
     ("checking", 3, 2),
     ("automation", 7, 6),
@@ -84,8 +84,8 @@ fn settings_has_14_sections_with_their_advanced_folds_and_the_fold_is_remembered
         assert!(!reply.body.contains("localStorage"), "{key}");
     }
     assert_eq!(
-        shown, 38,
-        "39 names, less Jira moves, which is one line until Jira is connected"
+        shown, 39,
+        "40 names, less Jira moves, which is one line until Jira is connected"
     );
     let tour = page(&server, "/settings/reviews").body;
     assert!(tour.contains(r#"id="advanced-reviews""#));

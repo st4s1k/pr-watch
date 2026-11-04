@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review session may run gh repo view on a watched repo
+
+- **Fixed** A review session no longer gets "refused" when the pr-review skill tells it to run `gh repo view <owner/repo>`. The guard now lists `repo view` among a review's `gh` reads.
+- **Fixed** A test now covers a review searching the tickets folder with `grep`, `rg` and `find`, and being refused one beside it.
+
 ## v1.290.15 · 2026-11-04
 
 ### A private review's card stops saying it is reviewing when the review ends

@@ -23,6 +23,15 @@ fn under(author: &str, state: &str, head: &str) -> String {
 /// What the app wrote to GitHub for your PR 168, built on the branch of PR 167 (listed by the fake gh as `listed`,
 /// its branch deleted from origin when `deleted`): the base changes, the comments, and the commits the PR has over main.
 fn writes(listed: impl Fn(&str) -> String, deleted: bool) -> (Vec<String>, Vec<String>, String) {
+    writes_in(listed, deleted, "behind")
+}
+
+/// The same for a PR GitHub calls `merge`: `behind` or `conflict` (a deleted base makes GitHub say DIRTY).
+fn writes_in(
+    listed: impl Fn(&str) -> String,
+    deleted: bool,
+    merge: &str,
+) -> (Vec<String>, Vec<String>, String) {
     let s = Sandbox::new(PRW);
     s.config(ON);
     let remote = remote(&s);
@@ -33,7 +42,7 @@ fn writes(listed: impl Fn(&str) -> String, deleted: bool) -> (Vec<String>, Vec<S
     }
     open_prs_with(
         &s,
-        &[mine(168, (&stack, STACK, BRANCH), "behind")],
+        &[mine(168, (&stack, STACK, BRANCH), merge)],
         vec![
             answer(&["pr", "list"], &["--head", BRANCH], listed(&remote.head)),
             answer(&["pr", "edit"], &[], String::new()),
@@ -70,6 +79,20 @@ fn a_pr_on_the_deleted_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
         edits[0].contains("168") && edits[0].contains("--base main"),
         "{edits:?}"
     );
+    // only its own commit moved onto main, and one comment says so
+    assert_eq!(over, "1");
+    assert_eq!(comments.len(), 1, "{comments:?}");
+    assert!(
+        comments[0].contains("#167 merged; rebased on main"),
+        "{comments:?}"
+    );
+}
+
+#[test]
+fn a_pr_in_conflicts_on_the_deleted_branch_of_a_merged_pr_of_yours_is_moved_onto_main() {
+    let (edits, comments, over) = writes_in(|head| under("me", "MERGED", head), true, "conflict");
+    assert_eq!(edits.len(), 1, "{edits:?}");
+    assert!(edits[0].contains("--base main"), "{edits:?}");
     // only its own commit moved onto main, and one comment says so
     assert_eq!(over, "1");
     assert_eq!(comments.len(), 1, "{comments:?}");

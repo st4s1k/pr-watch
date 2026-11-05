@@ -15,6 +15,7 @@ use prw_push::lease::{self, Leased};
 
 use crate::attempt::{self, Attempt};
 use crate::note::{self, Why};
+use crate::retarget::Under;
 use crate::{github, retarget};
 
 /// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
@@ -40,6 +41,16 @@ pub fn tools(state_dir: &Path, key: &str) -> Result<(Repo, Git, u64), Failure> {
 
 /// Run the rebase of `key`, which must be in Behind main with its job.
 pub fn run(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Ran, Failure> {
+    run_under(ctx, state_dir, key, None)
+}
+
+/// The same, for a PR whose base was set to main already: `under` is the merged PR it was on.
+pub fn run_under(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    under: Option<Under>,
+) -> Result<Ran, Failure> {
     let (kept, _) = ctx.row(key)?;
     if kept.state != "behind_main" || !kept.job.starts_with("rebase-") {
         return Err(refused(format!(
@@ -61,9 +72,10 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Ran, Failure> {
     let (repo, git, number) = tools(state_dir, key)?;
     let folder =
         prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
-    let under = match &built_on {
-        None => retarget::stranded(&git, &folder, &repo, &picture)?,
-        Some(_) => None,
+    let under = match (under, &built_on) {
+        (Some(one), _) => Some(one),
+        (None, None) => retarget::stranded(&git, &folder, &repo, &picture)?,
+        (None, Some(_)) => None,
     };
     let base = under.as_ref().map_or(&picture.base, |one| &one.default);
     checkouts::clone_fetch(&git, state_dir, &repo, &[base]).map_err(usage)?;

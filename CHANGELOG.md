@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A new review pass hides our older locks and requests
+- **Added** When a review pass starts on a PR, our earlier locks and change requests that carry the AI line are hidden
+  as outdated, once the new lock is up. Approvals, finding reviews and a person's review stay shown.
+
 ### PR Watch hides its own older notes on your PRs
 - **Added** A rebase note starts with a hidden line, so PR Watch knows it. At each check, on each of your open PRs,
   every rebase, progress and lock note of yours is hidden as outdated except the newest of its kind. A merge hides

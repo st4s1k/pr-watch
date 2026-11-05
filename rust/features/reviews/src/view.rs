@@ -14,7 +14,7 @@ use crate::holds::Hold;
 use crate::queue::Entry;
 use crate::rules::{self, QUEUES};
 use crate::start::{self, queue_of, MINE};
-use crate::{holds, pass, queue};
+use crate::{closes, holds, pass, queue};
 
 /// The note the cards read (key: the PR).
 pub const CARD: &str = "reviewcard";
@@ -26,7 +26,8 @@ const PRIVATE_PROMPT: &str =
     "Use the pr-review skill in private mode on my own PR {repo} PR {number}";
 
 /// A queued entry as the page reads it: `place` only while nothing holds it (it counts in its own queue), `why` hours
-/// while the working hours do, `usageWait` while a limit of Settings › Usage does.
+/// while the working hours do, `usageWait` while a limit of Settings › Usage does, `blockedBy` while a live session of
+/// the PR that the review cannot close holds it (`closes::blocker`).
 fn queued(
     key: &str,
     entry: &Entry,
@@ -34,6 +35,7 @@ fn queued(
     mine: bool,
     (place, order): (Option<usize>, Option<usize>),
     waits: bool,
+    blocker: Option<Value>,
 ) -> Value {
     let (winner, all) = holds::card(held);
     let (repo, number) = key.split_once('#').unwrap_or((key, ""));
@@ -47,6 +49,9 @@ fn queued(
     }
     if waits {
         fields.insert("waitsForWorker".into(), json!(true));
+    }
+    if let Some(blocker) = blocker {
+        fields.insert("blockedBy".into(), blocker);
     }
     if entry.asked.is_some() {
         fields.insert("asked".into(), json!(true));
@@ -98,6 +103,12 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             *count += 1;
             *count
         });
+        // a session of the PR that the review cannot close for itself: the card says whose and since when
+        let blocker = if held.is_empty() && !waits {
+            closes::blocker(ctx, state_dir, key)?
+        } else {
+            None
+        };
         let note = queued(
             key,
             entry,
@@ -105,6 +116,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             queue == MINE,
             (place, ordered.then_some(index)),
             waits,
+            blocker,
         );
         cards.push((key.clone(), json!({"queued": note})));
     }

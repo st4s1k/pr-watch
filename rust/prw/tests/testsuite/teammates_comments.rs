@@ -95,7 +95,7 @@ fn the_conversation_and_a_reviews_text_show_and_a_reply_answers_only_the_comment
         ],
         "a bot, PR Watch's own post, a short LGTM and your own are left out: {from}"
     );
-    assert_eq!(threads[0]["comments"][0]["body"], "Rename the flag.");
+    assert_eq!(threads[0]["comments"][0]["text"], "Rename the flag.");
     assert_eq!(threads[0]["answered"], true, "your quote names the first");
     assert_eq!(threads[2]["answered"], false, "the second stays open");
     assert_eq!(from["count"], 2, "an answered one is not counted: {from}");

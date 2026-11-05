@@ -23,31 +23,90 @@ pub fn pass_began(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     keep::note_del(ctx.conn, ENDED, key)
 }
 
-/// A session that stays open: its terminal is open, or it works on a message since its pass ended at `ended`.
-fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
-    let busy = matches!(session.state.as_str(), "working" | "waits_for_approval")
-        && session.event_at > ended;
-    busy || client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true)
+/// A review session that works on a message since its pass ended at `ended`.
+fn busy(session: &record::Record, ended: i64) -> bool {
+    matches!(session.state.as_str(), "working" | "waits_for_approval") && session.event_at > ended
 }
 
-/// Closes `session`, the older review session of `key`, for the newer pass that is about to start. Not when it is a
-/// fix, conflict or check session, or when it is held (see `held`). True when it is closed.
+/// Someone has the session's terminal open.
+fn attached(state_dir: &Path, session: &record::Record) -> bool {
+    client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true)
+}
+
+/// A session that stays open: its terminal is open, or it works on a message since its pass ended at `ended`.
+fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
+    busy(session, ended) || attached(state_dir, session)
+}
+
+/// What keeps `session`, the other session of `key`, from closing for a review that is about to start, or `None` when
+/// it may close. A review session is held by a message since its pass ended or by an open terminal (see `held`). A
+/// session of another kind is held while it works, waits for an approval or for an answer, or has a terminal open;
+/// idle with nothing to wait for, its job has ended.
+pub fn blocked(state_dir: &Path, session: &record::Record, ended: i64) -> Option<&'static str> {
+    if session.kind == "review" {
+        return if busy(session, ended) {
+            Some("working")
+        } else {
+            attached(state_dir, session).then_some("open_in_terminal")
+        };
+    }
+    match session.state.as_str() {
+        "idle" if !session.line.waits.is_empty() => Some("waits_for_answer"),
+        "idle" => attached(state_dir, session).then_some("open_in_terminal"),
+        "waits_for_approval" => Some("waits_for_approval"),
+        _ => Some("working"),
+    }
+}
+
+/// Closes `session`, the older review session of `key` or the session of another kind whose job has ended, for the
+/// review that is about to start. Not when it is held (see `blocked`). True when it is closed.
 pub fn replace(ctx: &mut Ctx, state_dir: &Path, key: &str, id: &str) -> Result<bool, Failure> {
     let Some(session) = record::get(ctx.conn, id)
         .map_err(refused)?
-        .filter(|session| session.kind == "review" && session.pr == key)
+        .filter(|session| session.pr == key)
     else {
         return Ok(false);
     };
     let ended = keep::note_get(ctx.conn, ENDED, key)?
         .and_then(|at| at.parse::<i64>().ok())
         .unwrap_or_default();
-    if held(state_dir, &session, ended) {
+    if blocked(state_dir, &session, ended).is_some() {
         return Ok(false);
     }
     end::close(ctx.conn, state_dir, &session).map_err(refused)?;
-    log::action(&format!("{key}: {id} closed: replaced by a newer review"));
+    log::action(&format!(
+        "{key}: {id} closed: {}",
+        if session.kind == "review" {
+            "replaced by a newer review"
+        } else {
+            "its job ended, the review starts"
+        }
+    ));
     Ok(true)
+}
+
+/// The live session that keeps the review of `key` from starting and why, as the card says it: {session, state, at},
+/// `at` the latest word heard from it. None when nothing holds it or the holder closes for the review.
+pub fn blocker(
+    ctx: &Ctx,
+    state_dir: &Path,
+    key: &str,
+) -> Result<Option<serde_json::Value>, Failure> {
+    let ended = keep::note_get(ctx.conn, ENDED, key)?
+        .and_then(|at| at.parse::<i64>().ok())
+        .unwrap_or_default();
+    Ok(record::live(ctx.conn)
+        .map_err(refused)?
+        .into_iter()
+        .filter(|session| session.pr == key)
+        .find_map(|session| {
+            blocked(state_dir, &session, ended).map(|state| {
+                serde_json::json!({
+                    "session": session.id, "state": state,
+                    "at": prw_core::clock::stamp(if session.event_at > 0 { session.event_at } else { session.began }),
+                })
+            })
+        }))
 }
 
 /// Closes the session of `key` if its private pass ended with nothing left to answer.

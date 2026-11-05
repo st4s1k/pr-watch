@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finished fix session no longer holds a PR from its review
+- **Fixed** A fix or conflict session that was idle with its job done held its PR for 30 minutes, and the review
+  waited with "Queued · starts next". The review now closes such a session and starts. A session that works, waits for
+  an approval or waits for your answer, or has a terminal open, still holds the PR.
+- **Fixed** While a session holds the review, the card says whose and since when: "Review waits for fix-x-1 to close
+  (working, last heard 15:03)".
+- **Fixed** The card's heading said "Ready to merge · all clear" above a review that had not run. It now says "Not
+  ready" or "Ready for review" while anything is left.
+- **Fixed** A teammate's comment on your PR showed as "name:" with no words. The row now shows its first line; a
+  suggestion shows "Suggested change: ..." and code its first line.
+
 ## v1.293.0 · 2026-11-05
 
 ### A rebase no longer overwrites your later push

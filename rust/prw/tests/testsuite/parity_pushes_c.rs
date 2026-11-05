@@ -75,7 +75,7 @@ fn a_thread_on_the_card_shows_its_last_three_comments() {
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|c| c["body"].as_str())
+        .filter_map(|c| c["text"].as_str())
         .collect();
     assert_eq!(bodies, ["c2", "c3", "c4"], "the card's comments");
 }

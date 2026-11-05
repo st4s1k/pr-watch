@@ -1,6 +1,8 @@
 //! The teammates' open comments on a PR of yours: each thread, and the threads in groups per author.
 use serde_json::{json, Value};
 
+use prw_pr::picture::Thread;
+
 use crate::read::Card;
 
 /// The people whose last verdict asks for changes.
@@ -36,6 +38,40 @@ fn groups(card: &Card) -> Vec<Value> {
         .collect()
 }
 
+/// The comment's first line for its row: the first line of words; a suggestion with none says so and shows its first
+/// changed line, code shows its first line of code. "" for a comment with no text.
+fn first_line(body: &str) -> String {
+    let lines: Vec<&str> = body
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let fence = |line: &&str| line.starts_with("```") || line.starts_with("~~~");
+    let Some(first) = lines.first() else {
+        return String::new();
+    };
+    if !fence(first) {
+        return first.to_string();
+    }
+    let code = lines.iter().skip(1).find(|line| !fence(line)).copied();
+    match (first.contains("suggestion"), code) {
+        (true, Some(code)) => format!("Suggested change: {code}"),
+        (true, None) => "Suggested change".into(),
+        (false, code) => code.unwrap_or_default().to_string(),
+    }
+}
+
+/// One open thread as the page reads it: its first comment's whole `text` and its first line, `words`.
+fn comment(t: &Thread) -> Value {
+    json!({
+        "id": t.id, "path": t.path, "line": t.line, "by": t.by, "name": t.name,
+        "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": false,
+        "outdated": t.outdated, "answered": t.answered,
+        "comments": [{"by": t.by, "mine": false, "text": t.body, "at": t.at, "url": t.url}],
+        "words": first_line(&t.body),
+    })
+}
+
 /// {count, items, changesRequested, threads, groups}: `items` are the card's open comment rows.
 pub fn from_reviewers(card: &Card) -> Value {
     let threads: Vec<Value> = card
@@ -44,13 +80,10 @@ pub fn from_reviewers(card: &Card) -> Value {
         .iter()
         .enumerate()
         .map(|(n, t)| {
-            json!({
-                "id": t.id, "label": format!("c{}", n + 1), "path": t.path, "line": t.line, "by": t.by, "name": t.name,
-                "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": false,
-                "outdated": t.outdated, "answered": t.answered,
-                "comments": [{"by": t.by, "mine": false, "body": t.body, "at": t.at, "url": t.url}],
-                "said": card.said[&t.id],
-            })
+            let mut found = comment(t);
+            found["label"] = json!(format!("c{}", n + 1));
+            found["said"] = card.said[&t.id].clone();
+            found
         })
         .collect();
     let items = card

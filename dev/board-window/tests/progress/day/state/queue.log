@@ -7,7 +7,13 @@
 2026-10-31 02:14   suite 0a1b2c3: ALL CHECKS PASSED (Ran 412 tests in 800.0s) · 14 min
 2026-10-31 02:14 tests v1.105.8: passed
 2026-10-31 03:50 [bugs] start: test_changed … fails on v1.92.0
-2026-10-31 04:05 [bugs] stopping: a rebase failed on "test_changed … fails on v1.92.0"
+2026-10-31 04:05 [bugs]   build session: READY {sha:v1.105.8} test_changed … fails on v1.92.0 · 0.3 M
+2026-10-31 04:06 [bugs]   {sha:v1.105.8} parses
+2026-10-31 04:07 [bugs]   pushed {sha:v1.105.8} to main
+2026-10-31 04:30 [testfix] start: test_send_to_my_session … fails on v1.97.0
+2026-10-31 04:41 [testfix]   build session: READY {sha:next} test_send_to_my_session … fails on v1.97.0 · 0.3 M
+2026-10-31 04:42 [testfix]   {sha:next} parses
+2026-10-31 04:43 [testfix]   pushed {sha:next} to main
 2026-10-31 08:40 start: Settings keeps its Uninstall at the foot
 2026-10-31 08:51   build session: READY {sha:v1.105.9} Settings keeps its Uninstall at the foot · 0.9 M
 2026-10-31 08:52   {sha:v1.105.9} parses
@@ -31,4 +37,19 @@
 2026-10-31 15:49   pushed {sha:v1.106.2} to main
 2026-10-31 15:53   released v1.106.2
 2026-10-31 15:54 start: Logs: every tab newest on top
-2026-10-31 16:05 tests v1.106.2: the full suite, the night's run, beside the builds
+Build waits for room: the week is 12 points ahead. Room about 17:30
+2026-10-31 16:00 [bugs] paused by the usage gate; looking again about 16:30
+2026-10-31 15:50 watchdog: its code changed: it starts again on the new files
+2026-10-31 15:55 tests v1.106.2: the changed files' tests (3 files since v1.106.1), beside the builds
+2026-10-31 16:00   changed tests ab12cd3 (5 min): failed test_logs.Logs.test_tab - rerunning 2, 4 at a time · Ran 40 tests
+2026-10-31 16:00     FAIL test_logs.Logs.test_newest_first: AssertionError: the newest is not on top
+2026-10-31 16:00     FAIL test_logs.Logs.test_every_tab: KeyError: 'Events'
+2026-10-31 16:01   rerun failed too
+2026-10-31 16:02   tests v1.106.2: test_logs.Logs.test_newest_first: place 1 of 3: queued as an S · bug item
+2026-10-31 16:02   tests v1.106.2: test_logs.Logs.test_every_tab already queued
+2026-10-31 16:03   build session: READY {sha:v1.106.3} Logs: every tab newest on top · 0.8 M
+2026-10-31 16:04   {sha:v1.106.3} parses
+2026-10-31 16:05   pushed {sha:v1.106.3} to main
+2026-10-31 16:06   released v1.106.3
+Build waits for room: the week is 3 points ahead. Room about 17:35
+2026-10-31 16:07 paused by the usage gate; looking again about 16:37

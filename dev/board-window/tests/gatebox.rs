@@ -2,7 +2,8 @@
 // not configurable I think, there are no inputs which were previously in the claude mod version"). Each choice shows
 // the numbers the read holds; a pick shows the new choice's boxes at once.
 mod common;
-use common::{card, choose, picture, running, settle, H, READ, WIDE};
+use common::saved;
+use common::{card, choose, picture, running, settle, H, WIDE};
 
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::Recorder;
@@ -11,7 +12,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::Value;
 
 fn read_in(mode: &str) -> Value {
-    let mut r: Value = serde_json::from_str(READ).unwrap();
+    let mut r = saved();
     common::usage(&mut r, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
     r
 }
@@ -132,11 +133,11 @@ const NAMES: [(&str, &str); 8] = [
 
 const NOTES: [&str; 8] = [
     "5 % a day at first, then 20 % under the calendar; no limit from Fri 17:00",
-    "keeps your 13.2 % a work day, the rest evenly",
+    "keeps your 8 % a work day, the rest evenly",
     "they never wait",
-    "8 % a work day: stop at 84 % now",
+    "8 % a work day: stop at 100 % now",
     "1.5 % kept: stop at 98.5 % now",
-    "5 % ahead at most: pause at 47.2 %",
+    "5 % ahead at most: pause at 81.9 %",
     "40 % of the week, spread evenly",
     "10 % a day, no catching up",
 ];
@@ -192,14 +193,14 @@ fn a_press_on_a_rows_note_picks_it() {
 #[test]
 fn the_line_under_the_dropdown_follows_each_pick() {
     let lines: [(&str, &[&str]); 8] = [
-        ("auto", &["Builds' line 22.2 % now; no limit from Fri 17:00."]),
-        ("auto-daily", &["You use about 13.2 % a work day, and 26 % stays yours. Builds get 31 % until Mon 07:00, evenly."]),
+        ("auto", &["No limit until Mon 07:00."]),
+        ("auto-daily", &["You use about 8.0 % a work day, and 0 % stays yours. Builds get 20 % until Mon 07:00, evenly."]),
         ("whole", &["Builds never wait."]),
-        ("workdays", &["Thu, Fri left: 16 % stays yours. Builds stop at 84 %."]),
+        ("workdays", &["No work day left: builds may use it all."]),
         ("share", &["Builds stop at 98.5 % of the week."]),
-        ("calendar", &["Pause at 47.2 %."]),
-        ("budget", &["Builds used 19 %; their share by now is 17 %,", "2 % over it."]),
-        ("rate", &["Builds used 3 % today; their line now is 10 %,", "7 % under it."]),
+        ("calendar", &["Pause at 81.9 %."]),
+        ("budget", &["Builds used 36 %; their share by now is 31 %,", "5 % over it."]),
+        ("rate", &["Builds used 36 % today; their line now is 4 %,", "32 % over it."]),
     ];
     for (mode, want) in lines {
         let mut r = read_in(mode);
@@ -215,10 +216,10 @@ fn the_line_under_the_dropdown_follows_each_pick() {
 
 #[test]
 fn they_wait_now_only_past_the_line() {
-    for (mode, over) in [("workdays", 99.0), ("share", 99.0)] {
+    for (mode, over) in [("workdays", 101.0), ("share", 99.0)] {
         let mut r = read_in(mode);
         let h = running(r.clone(), &Recorder::new(), WIDE);
-        assert!(!says(&h, "They wait now."), "{mode} waits at 42.9 %");
+        assert!(!says(&h, "They wait now."), "{mode} waits at 80 %");
         common::line(&mut r, |l| l.week_used = Some(over));
         let h = running(r, &Recorder::new(), WIDE);
         assert!(says(&h, "They wait now."), "{mode} does not wait at {over} %");

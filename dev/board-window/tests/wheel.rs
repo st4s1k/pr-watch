@@ -3,11 +3,12 @@
 // still move a whole window of rows, the footer follows, and at the first or last row the wheel stays in the table
 // (the maintainer, 2026-11-03: "whould be nice to scroll through tables when rows is not "all"").
 mod common;
+use common::saved;
 use common::{card, settle, texts_and_dots, H};
 
 use prw_dev::reader::queue::QueueRow;
 use prw_dev::theme::ACCENT;
-use prw_dev::{saved, Board};
+use prw_dev::Board;
 use eframe::egui::{self, vec2};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;

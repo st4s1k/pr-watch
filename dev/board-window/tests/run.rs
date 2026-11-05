@@ -2,6 +2,7 @@
 // their command to a recorder in place of the shell. One test per card. The words after run-queue.sh are what the
 // recorder keeps, joined by a space.
 mod common;
+use common::{next, saved};
 use prw_dev::reader::errors::Status;
 use prw_dev::reader::holds::How;
 use prw_dev::reader::releases::Made;
@@ -12,7 +13,7 @@ use prw_dev::reader::settings::Source;
 use prw_dev::Recorder;
 use common::{
     choose, click, click_in, first, fold, hover, right_click, running, set, set_here, set_lane_pauses, set_stop, set_top_pause,
-    settle, tall, texts_and_dots, title, wait_for, READ, WIDE,
+    settle, tall, texts_and_dots, title, wait_for, WIDE,
 };
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -20,7 +21,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 fn read() -> Value {
-    serde_json::from_str(READ).unwrap()
+    saved()
 }
 
 #[test]
@@ -67,7 +68,7 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     wait_for(&mut h, &rec, 3);
     assert_eq!(
         rec.calls(),
-        ["pause testfix", "start-bugs", "session-window 84603 build"]
+        ["pause testfix", "start-bugs", "session-window 403 build"]
     );
 }
 
@@ -79,7 +80,7 @@ fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
     click_in(&mut h, "TOOLS IN FLIGHT", "Session");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["session-window 84603 build", "pause tools"]);
+    assert_eq!(rec.calls(), ["session-window 403 build", "pause tools"]);
 }
 
 #[test]
@@ -96,8 +97,8 @@ fn the_tests_lane_pauses_runner_and_job_apart() {
 fn a_queue_row_parks_and_marks_vip_and_a_parked_row_comes_back() {
     let rec = Recorder::new();
     let r = read();
-    let queued = first(&r["queue"]["next"][0]);
-    let full = title(&r["queue"]["next"][0]["title"]);
+    let queued = first(&next(&r, "queue", 0));
+    let full = title(&next(&r, "queue", 0)["title"]);
     let mut h = running(r.clone(), &rec, WIDE);
     right_click(&mut h, &queued);
     click(&mut h, "VIP", 0);
@@ -124,9 +125,9 @@ fn a_queue_row_that_is_no_inbox_item_is_parked_from_the_queue() {
     let rec = Recorder::new();
     rec.refuses("parkinbox"); // `queuedir parkinbox` finds no inbox item of that title
     let r = read();
-    let full = title(&r["queue"]["next"][0]["title"]);
+    let full = title(&next(&r, "queue", 0)["title"]);
     let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
     click(&mut h, "Park", 0);
     wait_for(&mut h, &rec, 2);
     assert_eq!(
@@ -140,7 +141,7 @@ fn a_queue_row_that_is_no_inbox_item_is_parked_from_the_queue() {
 fn the_tools_lane_parks_and_unparks_by_queuedir_and_title() {
     let rec = Recorder::new();
     let r = read();
-    let queued = &r["tools"]["queue"]["next"][1]; // the first is the one in flight too
+    let queued = &next(&r, "tools", 1); // the first is the one in flight too
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
@@ -168,7 +169,7 @@ fn a_lanes_done_card_keeps_the_time_it_was_marked_seen() {
 fn clear_done_clears_the_errors_that_are_done() {
     let rec = Recorder::new();
     let mut r = read();
-    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
+    common::errors(&mut r, |e| e.rows.iter_mut().enumerate().for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued }));
     let id = common::errors_of(&r).unwrap().rows[0].id.clone();
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Errors");
@@ -209,7 +210,7 @@ fn the_sessions_card_ends_a_runners_session_and_cleans_up_idle_ones() {
     h.get_by_label_contains("End 2:").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["endsession 84603 runner", "endsession 14245 dd289773 2 x"]);
+    assert_eq!(rec.calls(), ["endsession 403 runner", "endsession 14245 dd289773 2 x"]);
 }
 
 #[test]
@@ -225,7 +226,7 @@ fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
     in_sessions(&h, "Session")[0].click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["session-window 84603 build"]);
+    assert_eq!(rec.calls(), ["session-window 403 build"]);
 }
 
 #[test]
@@ -373,7 +374,7 @@ fn the_tests_job_logs_pauses_resumes_and_starts() {
     // Log: the window reads the suite log of the tag's commit itself, on a thread of its own: no call to run-queue.sh
     let t = common::Tools::new("joblog");
     let sha = common::commit_files(&t, "First", &[("a.txt", "x")]);
-    common::tag_head(&t, "v1.265.9");
+    common::tag_head(&t, "v1.106.2");
     t.file(&format!("sessions/suite-{}.log", &sha[..7]), "one\ntwo\n");
     let rec = Recorder::new();
     let mut board = prw_dev::Board::running(read(), std::sync::Arc::new(rec.clone()));
@@ -852,12 +853,12 @@ fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
 fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
     let rec = Recorder::new();
     let r = read();
-    let queued = &r["tools"]["queue"]["next"][1]; // the first is the one in flight too
+    let queued = &next(&r, "tools", 1); // the first is the one in flight too
     let mut h = running(r.clone(), &rec, WIDE);
     fold(&mut h, "Tools");
     tall(&mut h);
     // the title is in the In flight card too: the queue's row is the last
-    h.query_all(By::new().label_contains(&first(&r["tools"]["queue"]["next"][0]))).last().unwrap().click_secondary();
+    h.query_all(By::new().label_contains(&first(&next(&r, "tools", 0)))).last().unwrap().click_secondary();
     settle(&mut h);
     settle(&mut h);
     assert!(h.query_all(By::new().label("Pause here").role(Role::Button)).next().is_none(), "the building row opens no menu");
@@ -882,7 +883,7 @@ fn pause_here_on_a_tools_row_marks_it_and_remove_pause_takes_it_away() {
 fn clear_on_a_finished_error_and_none_on_an_unfinished_one() {
     let rec = Recorder::new();
     let mut r = read();
-    common::errors(&mut r, |e| e.rows[0].status = Status::Done);
+    common::errors(&mut r, |e| e.rows.iter_mut().enumerate().for_each(|(i, x)| x.status = if i == 0 { Status::Done } else { Status::Queued }));
     let rows = common::errors_of(&r).unwrap().rows;
     let (id, shown, open) = (rows[0].id.clone(), rows[0].message.clone(), rows[1].message.clone());
     let mut h = running(r.clone(), &rec, WIDE);
@@ -917,7 +918,7 @@ fn each_link_opens_its_page() {
     common::released(&mut r, |x| x.rows[2].made = Made::PrWatch); // a release of PR Watch: its tag's page
     common::item(&mut r, "tools", |f| (f.pushed, f.commit) = (Some("abc1234".into()), "abc1234".into()));
     common::queue(&mut r, "tools", |q| q.rows[1].spec = "/x/specs/a b.md".into());
-    let queued = first(&r["tools"]["queue"]["next"][1]);
+    let queued = first(&next(&r, "tools", 1));
     let mut board = prw_dev::Board::new(r.clone());
     board.web = web.clone();
     let mut h = common::drawn_from(board, WIDE);
@@ -1006,7 +1007,7 @@ fn vague_buttons_say_what_they_do() {
     fold(&mut h, "Errors");
     tall(&mut h);
     says(&mut h, Some("ERRORS"), "Clear done", "Takes the errors marked done off this list.");
-    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
     says(&mut h, None, "VIP", "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it.");
     says(&mut h, None, "Pause here", "The runner stops before this item; the items above it still build.");
     set_stop(&mut r, How::Now);

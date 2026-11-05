@@ -2,11 +2,12 @@
 // groom's asks whose item is still there, the docs sweep (and "No sweep yet"), a groom.json that is no JSON in red, and
 // a time said as pr-watch says it.
 mod common;
+use common::saved;
 use prw_dev::reader::parked;
 use prw_dev::reader::waiting::{self, Docs, Need, Waiting};
 use prw_dev::reader::when::said;
 use prw_dev::reader::{overlay, Kept};
-use prw_dev::{saved, Board};
+use prw_dev::Board;
 use common::{drawn_from, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::json;

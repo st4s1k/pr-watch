@@ -1,6 +1,6 @@
 // The board's window: the dev board's cards, top to bottom, drawn with egui's own widgets from the read of
 // the window's own reader (reader/; live.rs keeps it up to date; slow.rs runs git fetch and the usage call
-// beside it; fixtures/read.json is the read of 2026-10-29 05:58 the tests draw), with the
+// beside it; the tests draw the day case, tests/progress/day, read in their own process), with the
 // chart's numbers: the window makes all of usage.chart itself (chart.rs). Every button runs a run-queue.sh command
 // (run.rs) and never edits a file.
 mod after;
@@ -152,15 +152,6 @@ struct Job {
     what: String,
     steps: Cmd,
     then: Then,
-}
-
-/// The saved read, with the chart's numbers made here in the zone the read's times are in (so the pictures are the same on
-/// every Mac)
-pub fn saved() -> Value {
-    let mut read: Value =
-        serde_json::from_str(include_str!("../fixtures/read.json")).expect("the saved read");
-    chart::fill_in(&mut read, &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"));
-    read
 }
 
 /// The board stops growing at this width: a wider window keeps it in the middle, the rest equal margins on both sides

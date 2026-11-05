@@ -8,9 +8,10 @@
 // a 22 pt button has air above and below, and flat sections, not windows: the cards "look like windows inside some
 // environment", so the board is one surface, each card a title row and its body, a thin line between sections.
 mod common;
+use common::saved;
 use common::{board, card, click_in, drawn_from, first, fold, painted, quiet, settle, WIDE};
 
-use prw_dev::{drawn, saved, Board};
+use prw_dev::{drawn, Board};
 use eframe::egui::{vec2, Rect};
 use egui_kittest::kittest::Queryable;
 
@@ -69,7 +70,7 @@ fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
     );
     // a queue's rows
     let read = saved();
-    let next = read["queue"]["next"].as_array().unwrap();
+    let next = read["queues"]["queue"]["rows"].as_array().unwrap();
     let (x, y) = (
         h.get_by_label_contains(&first(&next[0])).rect(),
         h.get_by_label_contains(&first(&next[1])).rect(),

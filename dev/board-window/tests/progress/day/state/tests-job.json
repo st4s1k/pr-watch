@@ -1,1 +1,1 @@
-{"state":"running","at":"2026-10-31T16:05:00","tag":"v1.106.2","since":"2026-10-31T16:05:00","kind":"nightly","lastDone":{"tag":"v1.105.8","state":"passed","at":"2026-10-31T02:14:00","kind":"nightly"}}
+{"state":"failed","at":"2026-10-31T16:02:00","tag":"v1.106.2","kind":"changed","minutes":5,"failed":["test_logs.Logs.test_newest_first","test_logs.Logs.test_every_tab"],"queued":["test_logs.Logs.test_newest_first"],"sonar":"","lastDone":{"tag":"v1.105.8","state":"passed","at":"2026-10-31T02:14:00","kind":"nightly"}}

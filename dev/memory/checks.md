@@ -126,3 +126,5 @@
 | A build agent's DECISIONS or spec line names the maintainer only on a quoted yes. | dev/agents/build.md | The Throw away build credited the maintainer with a choice the dev chat made. |
 | Read what a press does before saying it is the maintainer's only step. | rust/prw/tests/testsuite/fix_start_fails.rs | I said one Throw away frees orders#182, but it left the PR in Your call until a second press. The press now sends the PR on, and its test failed first on that case. |
 | A rare case gets the cheapest path. Count how often it comes before a lasting change. | dev/memory/talking-to-the-maintainer.md | I recommended a new push path over SSH for good, for the one PR that edits a workflow file. |
+| A Confirmed line stays on one line, since queue-add keeps only its first line. | dev/memory/queuing.md | On 2026-11-06 at 01:18 my wrapped Confirmed line lost its date in the item's JSON, and the item was queued a second time. |
+| A button I ask the maintainer to press is drawn on that row, not only allowed by its state | dev/memory/talking-to-the-maintainer.md | I asked for Stop on a subtask's card; its state allowed it, but the page drew no Stop |

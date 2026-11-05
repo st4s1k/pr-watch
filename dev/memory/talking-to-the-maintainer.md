@@ -197,3 +197,7 @@ refused it ("auth #279 is not an open PR"), costing them a second round.
 
 A review's state too. On 2026-11-03 at 21:12 I told a teammate a review was running, from its pass row. Its session had
 failed at 21:06. Read the session's state and its last report in the sessions table first.
+
+The button itself too. On 2026-11-05 I asked the maintainer to press Stop on a subtask's card. Its state row and its
+plan session said Stop would work, but the page drew no Stop at all, and they sent three screenshots. Before naming a
+button, check that the page draws it on that row, from the code that draws it.

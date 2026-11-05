@@ -1,5 +1,8 @@
 //! When a PR of yours is ready, and what is missing when it is not: the open points in their order, each with its
-//! words and who must act, then the teammates' approval. All from the kept state and picture.
+//! words and who must act, then the teammates' approval. All from the kept state and picture. The seven points: 1 the
+//! private review of this head leaves nothing, 2 every teammate comment is answered, 3 every criterion is met (the
+//! review keeps no criteria table in Rust yet), 4 nothing to wait for, 5 no question open to others, 6 checks green and
+//! the head level with its base, 7 nothing waits for your call.
 use serde_json::{json, Value};
 
 use crate::read::Card;
@@ -18,10 +21,103 @@ fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> 
     item
 }
 
+/// A point whose words already name who must act.
+fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
+    json!({"point": number, "kind": kind, "say": say, "owner": owner})
+}
+
+/// Point 4: it is a draft, a wait mark holds it, it merges after another PR, or it is built on a PR not merged.
+fn waits(card: &Card) -> Vec<Value> {
+    let mut found = Vec::new();
+    if card.pic.draft {
+        found.push(point(
+            4,
+            "draft",
+            "It is a draft",
+            "you",
+            Some("Mark it ready on GitHub"),
+        ));
+    }
+    if let Some(held) = &card.held {
+        match (&held.mark, &held.after) {
+            (Some(mark), _) if mark.who == "you" => {
+                let mut go = plain(4, "go", "Your go", "you");
+                go["act"] = json!(if mark.what.is_empty() {
+                    "Clear"
+                } else {
+                    &mark.what
+                });
+                found.push(go);
+            }
+            (Some(mark), _) => found.push(plain(
+                4,
+                "wait",
+                &format!("Waits for {}", mark.who),
+                &mark.who,
+            )),
+            (None, Some(other)) if held.text.contains("closed unmerged") => {
+                found.push(point(
+                    4,
+                    "afterClosed",
+                    &format!("{other} closed unmerged"),
+                    "you",
+                    Some("Clear"),
+                ));
+            }
+            (None, Some(other)) => {
+                found.push(plain(
+                    4,
+                    "after",
+                    &format!("Waits for {other} to merge"),
+                    other,
+                ));
+            }
+            (None, None) => {}
+        }
+    }
+    if card.pic.base_pr > 0 {
+        let under = format!("#{}", card.pic.base_pr);
+        found.push(plain(
+            4,
+            "base",
+            &format!("Waits for {under} to merge"),
+            &under,
+        ));
+    }
+    found
+}
+
+/// Point 5: the questions for others that block the PR's ticket, owned by whoever decides.
+fn questions(card: &Card) -> Option<Value> {
+    let mut roles: Vec<String> = Vec::new();
+    for role in &card.questions {
+        let role = format!("the {role}");
+        if !roles.contains(&role) {
+            roles.push(role);
+        }
+    }
+    let count = card.questions.len();
+    let say = if count == 1 {
+        "Waits for a decision".to_string()
+    } else {
+        format!("{count} wait for a decision")
+    };
+    (count > 0).then(|| {
+        plain(
+            5,
+            "questions",
+            &format!("{say} · {}", roles.join(", ")),
+            &roles.join(", "),
+        )
+    })
+}
+
 fn missing(card: &Card) -> Vec<Value> {
     let (pic, owner) = (&card.pic, card.owner_name());
     let mut found = Vec::new();
-    if !pic.reviewed() {
+    if card.lock_live {
+        found.push(plain(1, "reviewing", "Private review runs", "the review"));
+    } else if !pic.reviewed() {
         found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
     } else if pic.findings > 0 {
         found.push(point(
@@ -32,6 +128,14 @@ fn missing(card: &Card) -> Vec<Value> {
             Some("Send to my session"),
         ));
     }
+    if !card.lock_live && pic.reviewed() && card.state == "staged" {
+        let (owner, act) = if card.auto_push {
+            ("PR Watch", None)
+        } else {
+            ("you", Some("Push"))
+        };
+        found.push(point(1, "local", "Fixes not pushed", owner, act));
+    }
     if pic.teammate_comments > 0 {
         found.push(point(
             2,
@@ -41,15 +145,8 @@ fn missing(card: &Card) -> Vec<Value> {
             Some("Send to my session"),
         ));
     }
-    if pic.draft {
-        found.push(point(
-            6,
-            "draft",
-            "It is a draft",
-            "you",
-            Some("Mark it ready on GitHub"),
-        ));
-    }
+    found.extend(waits(card));
+    found.extend(questions(card));
     if pic.checks.failing > 0 {
         found.push(point(
             6,

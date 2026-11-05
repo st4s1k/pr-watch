@@ -329,6 +329,21 @@ pub fn draft_reply(conn: &Connection, key: &str, thread: &str) -> Result<Option<
     .map_err(broken)
 }
 
+/// The last reply written for a thread: its words and whether it is posted.
+pub fn last_reply(
+    conn: &Connection,
+    key: &str,
+    thread: &str,
+) -> Result<Option<(String, bool)>, Failure> {
+    conn.query_row(
+        "SELECT body, status FROM replies WHERE key = ?1 AND thread = ?2 ORDER BY id DESC",
+        params![key, thread],
+        |row| Ok((row.get(0)?, row.get::<_, i64>(1)? == POSTED)),
+    )
+    .optional()
+    .map_err(broken)
+}
+
 /// The replies of a PR written and not yet due: they wait for the push of the fixes they tell about.
 const WRITTEN: i64 = 0;
 const DUE: i64 = 1;

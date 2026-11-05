@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs cards in Rust, part 3: the ready check's waits and questions, the review's head and a comment's word
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then a My PRs card names what it waits
+  for. That is a draft, a wait mark, the PR it is built on, or a question that blocks its ticket.
+- **Added** The card's review says the head it read, when it ended and which findings are fixed. Each teammate
+  comment shows your session's word, its reply and when the reply went up.
+- **Changed** `It is a draft` is now point 4 of the ready check, as in the old app. It was point 6.
+- **Fixed** A reply whose post timed out is marked `unsure` on the card. The next try still reads the thread first.
+
 ## v1.291.5 · 2026-11-05
 
 ### A PR left on a merged PR's deleted branch is moved onto main

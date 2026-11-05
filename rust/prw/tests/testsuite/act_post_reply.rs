@@ -124,6 +124,13 @@ fn a_draft_posted_by_the_card_goes_up_once_as_a_comment_and_the_push_does_not_po
     let body = json!({"repo": "orders", "pr": 167, "id": "t-1"});
     let first = server.api("POST", "/api/teamcomments/post", &body);
     assert_eq!(first.json()["ok"], true, "{}", first.body);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let said = status["myPrs"][0]["fromReviewers"]["threads"][0]["said"].clone();
+    assert!(
+        said["posted"].is_string(),
+        "the card says when it went up: {said}"
+    );
+    assert_eq!(said["unsure"], false, "{said}");
     let again = server.api("POST", "/api/teamcomments/post", &body);
     assert_eq!(again.json()["ok"], false, "{}", again.body);
     let nothing = server.api(

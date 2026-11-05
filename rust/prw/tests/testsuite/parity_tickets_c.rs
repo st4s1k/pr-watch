@@ -193,7 +193,6 @@ fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: the card has no point for a blocking question"]
 fn a_prs_card_says_it_waits_for_a_decision_while_a_question_blocks_its_ticket() {
     let (w, server, _jira) = asked();
     github(&w, &[(167, "API-5121", "open")]);

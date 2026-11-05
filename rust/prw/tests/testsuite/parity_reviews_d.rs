@@ -47,7 +47,6 @@ fn a_card_of_anothers_pr_has_its_level_and_why_the_rule_gave_it() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: the private review object holds findings and text only, no head, fixed, carried or ticket"]
 fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
     let (w, remote) = private::world();
     let (_, file) = private::begin(&w, T1);
@@ -66,6 +65,7 @@ fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
     assert_eq!(review["head"], remote.head.as_str(), "{review}");
     assert_eq!(review["ticket"], "ORD-5", "{review}");
     assert!(review["fixed"].is_array(), "{review}");
+    assert!(review["reviewedAt"].is_string(), "{review}");
 }
 
 #[test]
@@ -121,7 +121,6 @@ fn a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: a teammate's thread has no `said` record (state, posted, unsure, pushed): the page cannot say replied or unsure"]
 fn a_teammates_thread_keeps_what_your_session_said_of_it() {
     let w = told();
     let said = [

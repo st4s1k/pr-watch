@@ -16,6 +16,7 @@ const T0: &str = "2026-11-02T10:00:00Z";
 const T1: &str = "2026-11-02T10:01:00Z";
 const T10: &str = "2026-11-02T10:10:00Z";
 const FIX: &str = "fix-ORD-5-orders-167";
+const REVIEW: &str = "review-ORD-5-orders-167";
 
 fn log_of(w: &World, tag: &str) -> String {
     std::fs::read_to_string(w.log(tag)).unwrap_or_default()
@@ -86,9 +87,9 @@ fn after_a_push_the_fix_session_is_told_to_settle_the_threads_and_prw_resolves_n
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-push-notes: Rust pushes at once when the fix session says fixes staged; the old app waited until the private review read the fix"]
 fn staged_fixes_wait_for_the_private_review_to_read_them() {
     let (w, remote) = staged_world();
+    github(&w, &remote, false);
     let job = kept(&w.s, "orders#167")["job"]
         .as_str()
         .unwrap()
@@ -127,6 +128,40 @@ fn staged_fixes_wait_for_the_private_review_to_read_them() {
         "pushed with no private review read of the fix: {}",
         remote.over_main(&w.s).0
     );
+    assert_eq!(
+        remote.branch_head(&w.s),
+        remote.head,
+        "nothing is pushed yet"
+    );
+    assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+
+    // the check starts the private review; the fixes wait while it reads them
+    at(&w, T0, &["check", "--once"]);
+    assert_eq!(
+        w.state_of(REVIEW),
+        "working",
+        "the review reads the staged fix"
+    );
+    assert_eq!(remote.branch_head(&w.s), remote.head, "still waiting");
+    let as_review = |words: &[&str]| w.run(&[("PR_WATCH_BACKGROUND", REVIEW)], "", words);
+    let start = as_review(&["review", "self-start", "orders", "167"]);
+    assert_eq!(start.code, 0, "{}", start.err);
+    assert!(start.out.contains("+the fix"), "{}", start.out);
+    let file = start
+        .out
+        .lines()
+        .find_map(|line| line.strip_prefix("findings file: "))
+        .expect("the findings file")
+        .to_string();
+    let written = json!({"head": remote.head, "summary": "fine", "findings": [], "fixed": []});
+    std::fs::write(&file, written.to_string()).unwrap();
+    let end = as_review(&["review", "self-end", "orders", "167", "--file", &file]);
+    assert_eq!(end.code, 0, "{}", end.err);
+
+    // it read them: the next check pushes, with the lease
+    at(&w, T1, &["check", "--once"]);
+    assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
+    assert_ne!(remote.branch_head(&w.s), remote.head);
 }
 
 #[test]

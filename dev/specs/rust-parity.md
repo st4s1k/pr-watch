@@ -58,7 +58,7 @@ Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `
 | Rebase push | your own checkout has no unpushed work; the repo's check passes | missing | rust-parity-rebase-guards (no test yet) |
 | Fix push | lease on the head read | in Rust | act_push_lease.rs |
 | Fix push | card says "not pushed: pushed meanwhile" | different | rust-parity-write-guards |
-| Fix push | only after the private review read the change | missing | rust-parity-push-notes |
+| Fix push | only after the private review read the change | in Rust (push words): the review's own findings staged wait for a pass to read them; a pass that ends in any way lifts the wait | parity_pushes_b.rs |
 | Reply post | once, in its thread, a comment never a review | in Rust | act_post_reply.rs |
 | Reply post | thread read again, nothing posted when yours is there or a newer word is | in Rust | teammates_post.rs |
 | Reply post | Post every reply switch | in Rust: push/src/reply.rs `not_changed_due` | post_not_changed.rs |
@@ -189,7 +189,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 568 | checkpass | missing (others' pass); your PR in Rust | existing `a_red_check_runs_again_once_and_then_the_check_session_starts` and `a_failing_check_can_be_your_call` (pr_merge.rs) show the rerun once, the check session, check-staged and check-call. `a_failing_required_check_of_anothers_pr_gets_an_investigation_pass`: only the review session starts on someone else's red PR (no investigation pass, no "Failing checks" section) | rust-parity-short-passes |
 | 569 | conflict | in Rust | `a_conflict_solved_once_is_replayed_when_the_same_conflict_comes_again`: the second PR with the same conflict was rebased and pushed with the first one's resolution, no session. Own session, solve and call: existing `a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase`, `a_conflict_can_be_your_call`; stacked PRs follow: `a_stacked_pr_is_rebased_after_its_base` | - |
 | 570 | rebase | missing (tell only) | Rebase now and all behind: line 269. The PR's worktree sits at the pushed head after the press (asserted in the same test). The tell after a rebase is missing: line 283 | rust-parity-rebase-tell |
-| 571 | fixpush | missing | `staged_fixes_wait_for_the_private_review_to_read_them`: a finding fixed locally with `reply --folder` and `fixes-staged` is pushed at once ("pushed"), with no private review read of the fix. One commit, lease and post of staged replies are in Rust (act_push_lease.rs, pr_fix.rs) | rust-parity-push-notes |
+| 571 | fixpush | in Rust (push words) | `staged_fixes_wait_for_the_private_review_to_read_them`: a finding fixed locally with `reply --folder` and `fixes-staged` is `staged` and the PR In review until the private review read it, then the next check pushes. One commit, lease and post of staged replies are in Rust (act_push_lease.rs, pr_fix.rs) | - |
 | 578 | fixsession | in Rust (push words) | `a_fix_session_that_ended_twice_is_not_started_a_third_time`: the first restart (once, as the 2026-10-27 rule) happens, a third session starts by itself too, so the "ask which is next" stop is missing. `a_ticket_session_that_answers_keeps_the_fix_session_away`: the fix session starts 10 minutes after Fixing although the ticket's session had read (ack) the finding; the old takeover waited only while it answered. One session per ticket and repo is not a Rust thing: sessions are per PR by DECISIONS (2026-10-27, `fix-<ticket>-<repo>-<PR>`) | rust-parity-fix-sessions, rust-parity-fix-sessions |
 | 579 | thread | in Rust | hint at session start: existing `the_hook_of_a_session_you_open_tells_what_waits_and_the_findings_once_per_head` (session_page.rs); Tell again: `tell_again_sends_the_open_work_to_the_session_once_more` (stop, again, the next check sends the open work a second time, not a third) | - |
 | 587 | skillsync | cannot run cheaply (settle with the editing session, skilltaken); copies and clash in Rust | copies and the clash kept next to yours as `.new`, said once in Errors: existing `an_update_is_found_held_checked_swapped_and_its_skills_merged` (updates.rs). Settling with the session that edited needs a fake release plus a session whose tool event edited the skill (more than 60 lines). Reading only: Rust keeps no author of an edit and no `.taken.json`. A real item would test: a clash, then the editing session told, and a release listing the edited file's hash taking the release's copy quietly | - |
@@ -320,6 +320,13 @@ Part 3 found no new question: the one gap (cards) has an old behaviour that is c
 - The 20 Oct support bundle: its files (`review-count.json`, `refs.json`, `health.json`, `update.json`) are old-app
   state; nothing carries them over (history starts empty by rule 2). Right?
 
+From the push words (part 2 of that item):
+
+- (push) The review reads staged fixes first only when a finding of the private review is among them; a teammate's comment, a failing check or a handed change pushes at once. The old app waited for the review for all of them. Enough?
+- (push) The review reads the staged fix and finds a new problem: the fixes are pushed anyway and the next review reads the new head. The old app held the push until every finding was settled. Enough?
+- (push) A review that is stopped or hangs lifts the wait: the staged fixes go on unread. Right, or must they wait for a pass that ends well?
+- (push) A fix that is no commit is done at once, with no private review read first (the old app had the review read it). Enough?
+
 From part 2 (each is also in the text of the item it holds, as `Decision first`, where the build cannot guess):
 
 - (loop) Pause shown after a minute: still wanted? Without it a short Wi-Fi drop shows "Can't reach GitHub" at once (line 236).
@@ -348,7 +355,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (cards) A card's `unpushed` ("Conflict solved, not pushed yet") stays empty: Rust's conflict session pushes at once, with no step between (line 686).
 - (cards) A card's `solve` (who a Solve gave the conflict) stays empty: Rust has no Solve press that names a session (line 686).
 - (cards) A debate line says "debating", not "debating · round N", and has no "your mark" line or two positions for a call: Rust keeps no round, no author of a mark and no position (line 686).
-- (cards) A handed change has no `by`, `finding` or `closed` ("replaced by h3", "done in <sha>"): Rust keeps what was asked and the fix session's word (line 686).
+- (cards) A handed change has `by`, `finding` and `closed` ("replaced by h3", "done in <sha>") now (line 686, push words).
 - (tickets) Ticket chat with a session of its own: in Rust: own session, no borrow (DECISIONS 2026-10-27) (line 451). Settled.
 - (tickets) A build session ends when its PR opens, and comes back at the merge. Fine, or keep it until the merge plus the stay-open time (line 528)?
 - (tickets) The ticket-states docs page and picture are drawn by a Python script from the old tables. Redraw them from Rust, or drop the page (line 540)?
@@ -373,7 +380,7 @@ apppush | Fold staged fixes into the PR's one commit, push with a lease on the h
 apppush | Lost lease pushes nothing, PR goes back to In review, replies dropped | in Rust: push/src/push.rs `end`, pr/src/flow.rs | Outcome::LeaseLost -> InReview
 apppush | Post the replies the session drafted, each in its thread, after the push | in Rust: features/push/src/post.rs | addPullRequestReviewThreadReply
 apppush | Post the session's note as one PR comment (`--note <file>`) | in Rust: features/push/src/note.rs | kept with the staged fixes, posted once after the push lands (marker `<!-- pr-watch:push-note -->`); a lost lease or Auto-push off keeps it
-apppush | Push only after the private review read the staged change and every finding is settled | missing, kept queued in item "Push words" part 2 | pr/flow.rs: staged_fixes goes straight to Pushing unless Auto-push is off; the test staged_fixes_wait_for_the_private_review_to_read_them stays ignored; it needs the review's read of a staged change (rust-parity-settle-verdicts)
+apppush | Push only after the private review read the staged change and every finding is settled | in Rust (push words): the note `staged-unread` is put by `fixes-staged` when Private review is on and a finding of the review is staged; the picture says `staged_unread`, `pick` sends the PR In review, a pass asks for itself, and the end of any pass (`pass::ended_on`) takes the note away | pr/flow.rs, push/src/fixes.rs, reviews/src/act.rs; questions below
 apppush | Your own branch moved forward after the push when it sits clean (`localbranch.follow`) | in Rust: features/push/src/local.rs `follow` | a clean local branch at the head the push read moves to the pushed head (reset --keep, or update-ref when no checkout holds it); else left alone (push_local.rs)
 apppush | Your own checkout with commits not on GitHub, uncommitted changes or a rebase under way holds the push; the card says why | in Rust: features/push/src/local.rs `problem`, push.rs `held` | fixes-staged says "held", the check tries again; the card's Push line gives the reason (push_local.rs)
 apppush | After a rebase, staged work checked against the new head: same change keeps the read, other change is read again | different: a push over a head that moved loses its lease, nothing is pushed and the PR goes back to In review | question for the maintainer: is that enough, or must a rebase that changes no patch keep the staged work? (act_push_lease.rs)
@@ -448,7 +455,7 @@ failingchecks | Per-PR record of failing checks, queued, reruns | in Rust (diffe
 fixpush | Auto-push global switch (auto_push.on) and per-PR switch; off keeps fixes staged for you | in Rust: settings/src/prswitches.rs, pr/engine.rs `hold_push` | state Staged
 fixpush | Card Push step "pushed 4a1b2c3 · fixed 3" with the list of fixes | in Rust: push/src/push.rs `record`, cards/src/status.rs `fix_push` | note "pushed"
 fixpush | Session told to resolve fixed threads, never resolves one itself | missing (part 2) | no "resolve" text in fix/message.rs; PR Watch resolves none
-fixpush | Fix that is no commit (files outside the repo): findings done, session told to apply it itself | missing | fixes-staged refuses "nothing is staged"
+fixpush | Fix that is no commit (files outside the repo): findings done, session told to apply it itself | in Rust (push words): features/push/src/nopush.rs | with nothing staged, `fixes-staged` settles the findings fixed with a `--diff` of files outside the repo (item event `applied`), makes the written replies due and posts them, and ends the job with nothing to push; a fix of the repo's own files still needs its `git add` (act_no_push.rs); questions below
 fixpush | Network failure of a session's GitHub step: `net-failed`, told again after the pause | in Rust: fix/src/report.rs `net_failed` | prw fixwords
 guard | Refuse merge (gh pr merge/review, merge via MCP) | in Rust: guard/src/ghcall.rs, tools.rs `server` |
 guard | Never push (whitelist: no git push at all); push goes through `prw fixes-staged` | in Rust: guard/src/gitcall.rs `push_line` | stricter than old
@@ -461,7 +468,7 @@ guard | Build/test commands allowed, deploy/publish never; heavy builds wait for
 guard | Search/git read lists with option bans | in Rust: guard/src/reads.rs, gitcall.rs DENIED |
 handed | `change <what>` handed to the fix session, ids h1, h2, told as message | in Rust: features/fix/src/hand.rs | prw/src/fixwords.rs:72
 handed | `--finding <id>` (the change is that finding's fix) and `--why <link>` | in Rust: features/fix/src/hand.rs `change` (cards_calls.rs) | both flags are read
-handed | Card shows a change under its finding; "replaced by h3" / "done in <sha>" when a newer move or the head settles it | missing | no such words in fix/ or pr/
+handed | Card shows a change under its finding; "replaced by h3" / "done in <sha>" when a newer move or the head settles it | in Rust (push words): features/pr/src/moves.rs | a new change closes the older open moves ("onto <sha>") with "replaced by hN"; a picture whose head starts with a move's sha closes it "done in <sha>"; the card's `closed` says it; a closed change no longer holds the PR in Fixing (handed_closed.rs)
 handed | `change-done <id> <what>` checks the staged place, goes to review as "fixed locally" | in Rust: hand.rs `done` | review read of it not enforced
 handed | An open change holds the push and the merge | in Rust: pr/src/picture.rs `handed`, flow.rs Fixing | handed>0
 handed | Review never answers a handed change | in Rust (part 2) | not checked in Rust

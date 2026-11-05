@@ -4,6 +4,7 @@ use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
 use prw_pr::engine::{PASS_ENDED_AT, PRIVATE, QUESTIONS};
 use prw_pr::items::DETAIL;
+use prw_pr::moves::{CLOSED, WHAT};
 use prw_pr::picture::Picture;
 
 pub const PR: &str = "pr";
@@ -33,6 +34,8 @@ pub struct Item {
     pub said: String,
     /// A handed change: what it asks (the note `change`); empty for the rest.
     pub what: String,
+    /// A handed change that needs no answer: why ("replaced by h3", "done in <sha>"); empty while it is open.
+    pub closed: String,
     /// When the item was found (a stamp).
     pub found: String,
 }
@@ -142,7 +145,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                     .and_then(|text| serde_json::from_str(&text).ok())
                     .unwrap_or_default(),
                 said: note("said").unwrap_or_default(),
-                what: note("change").unwrap_or_default(),
+                what: note(WHAT).unwrap_or_default(),
+                closed: note(CLOSED).unwrap_or_default(),
                 found: item.since.clone(),
             })
         });

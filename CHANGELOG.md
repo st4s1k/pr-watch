@@ -17,6 +17,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** A decision added after a private review makes it out of date, as an edit of the ticket does. The card
   says "<KEY>'s decisions changed".
 
+### Review now on a busy queue asks its question again, and only when every worker is busy
+
+- **Fixed** Review now, Go first and a drag to the top asked a question with no words and no answers, only "Do this every time" and Cancel. The question reads "All 4 PR-review workers are busy. Start orders #78 now?" with Pause, Add another worker and Wait at the front again. A kept "Add another worker" past 4 workers asks its cost, and a kept "Pause" with no review to pause asks.
+- **Fixed** Review now on your own PR no longer moves it In review at the press. A PR in Fixing stays Fixing while its fix session works, so the session's replies are not refused. The PR goes In review when the review session really starts.
+- **Fixed** A PR whose own session holds a worker (a fix session, say) no longer asks while a worker is free. It says "queued, waits for <session> to close".
+
 ### Push words: the push note is posted, a draft can be dropped, a fix session settles its threads
 
 - **Fixed** A fix session's push now carries its note. `prw fixes-staged <repo> <pr> --note <file>` keeps the text with the staged fixes. The push posts it once as a PR comment, marked as PR Watch's own. A lost lease or Auto-push off keeps it for the push that lands.

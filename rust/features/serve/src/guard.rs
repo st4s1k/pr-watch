@@ -41,7 +41,7 @@ pub const FONTS: [&str; 4] = [
     "noto-sans-cyrillic-variable.woff2",
 ];
 const POLICY: &str =
-    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; \
+    "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; \
                       connect-src 'self'; img-src data:; frame-ancestors 'none'";
 
 /// The host of a Host header or an Origin's netloc: no port, no brackets, lower case.

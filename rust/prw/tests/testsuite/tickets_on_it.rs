@@ -20,6 +20,12 @@ fn starts(w: &World, tag: &str) -> usize {
         .map_or(0, |text| text.matches('\n').count())
 }
 
+/// How many plan sessions `tag` started (the review of the open PR is no plan).
+fn plans(w: &World, tag: &str) -> usize {
+    std::fs::read_to_string(w.log(&format!("{tag}-args")))
+        .map_or(0, |text| text.matches("\"--name\",\"plan-").count())
+}
+
 fn moves_of(w: &World, key: &str, event: &str) -> Vec<Value> {
     w.run(&[], "", &["state", "moves", "--json"]).json()["moves"]
         .as_array()
@@ -89,10 +95,10 @@ fn a_sibling_done_with_an_open_pr_of_the_subtask_goes_to_not_yours_and_starts_no
             .contains("on it by hand: orders #138"),
         "{found:?}"
     );
-    assert_eq!(starts(&w, "sib"), 0, "no plan session");
+    assert_eq!(plans(&w, "sib"), 0, "no plan session");
     check_with(&w, LATER, "sib");
     assert_eq!(kept(&w, "API-3")["state"], "not_yours", "it stays");
-    assert_eq!(starts(&w, "sib"), 0);
+    assert_eq!(plans(&w, "sib"), 0);
 }
 
 #[test]

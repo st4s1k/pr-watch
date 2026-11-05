@@ -77,6 +77,8 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   each). The runner runs the changed files' tests before the push; the tests job tests each release's changed files and
   runs the full suite (about 13 min at `TEST_JOBS=4`) once a night in `../pr-watch-work/test`, never in the build
   folder; what fails goes to the tests queue.
+- Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
+  The runner's check does the same (`dev/runner/ts/cargo.ts`, `rust/.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
 - A move-out ("Move-out:" in its title) is the exception: after the move, run every test module that covers the code
   it moves, big ones too, and say how long they took. No run before the move: run each test that fails after it
   alone on your base commit; one that fails there the same way was broken before the move (the maintainer,

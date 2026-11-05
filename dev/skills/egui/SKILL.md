@@ -49,7 +49,7 @@ skill with your change. A stale reference is worse than none.
 7. **Nothing macOS-only.** No Mac paths, fonts or commands: the dev tools run on this Mac today, and the tests should
    run on Windows the day the maintainer works there (tools/board-window-windows, in Later).
 8. **Cargo is `$HOME/.cargo/bin/cargo`**, not whatever is on PATH. Run `cargo fmt`, `cargo clippy --all-targets
-   -- -D warnings` and `cargo test` before saying done.
+   -- -D warnings`, `cargo nextest run` and `cargo test --doc` (nextest runs no doctests) before saying done.
 
 ## Where to look
 

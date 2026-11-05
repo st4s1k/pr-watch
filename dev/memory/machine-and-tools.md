@@ -88,7 +88,7 @@ When a pr-watch session grows big, suggest /clear, but always save progress firs
 
 **How to apply:** the UserPromptSubmit hook `dev/run-queue.sh session-size-reminder` (in this repo's `.claude/settings.local.json`) adds the reminder at 15 MB, then every 5 MB more. Act on it in that reply. See [[usage]].
 
-After /clear the SessionStart hook `prw-dev topics start` (matcher "startup|clear") sends "resume" and lists the open topics: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
+After /clear the SessionStart hook `prw-dev topics start` (matcher "startup|clear") lists the open topics and the settle mod (`dev/settle-mod`) sends "resume" (2026-11-05): the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
 
 ## zsh loops need arrays
 

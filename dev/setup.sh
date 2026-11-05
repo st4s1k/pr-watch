@@ -16,7 +16,7 @@
 #         stopped them; this shell's PATH, so it finds node, tmux, gh and claude
 # board   the dev board: node 22.18 or newer, TypeScript's tsc, one link for each skill folder of dev/skills/, and the board's window built (board-window/, cargo)
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
-#         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, /settle's Stop hook, the open-choice check (dev-open-question), and the runner's commands allowed
+#         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, the settle mod (/clear and resume after /settle), the open-choice check (dev-open-question), and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
 #         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
@@ -199,6 +199,12 @@ def put(event, matcher, scripts, command, timeout):
         entry = {"matcher": matcher, **entry}
     entries.append(entry)
 
+def drop(event, scripts):
+    """A hook of ours naming one of the scripts is removed, and its entry once empty."""
+    for entry in hooks.get(event, []):
+        entry["hooks"] = [h for h in entry.get("hooks", []) if not any(s in h.get("command", "") for s in scripts)]
+    hooks[event] = [e for e in hooks.get(event, []) if e["hooks"]]
+
 put("PreToolUse", "Workflow", ("usage/usage.py --gate", "run-queue.sh usage --gate"), f"{tools}/run-queue.sh usage --gate", 120)
 put("PreToolUse", "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", ("dev-guard",), f"{tools}/board-window/target/release/dev-guard", 10)
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
@@ -207,8 +213,10 @@ put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
 put("UserPromptSubmit", None, ("board-window topics prompt", "prw-dev topics prompt"), f"{tools}/board-window/target/release/prw-dev topics prompt {tools}", 5)
 put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"),
     f"{tools}/board-window/target/release/prw-dev topics start {tools}", 10)
-put("Stop", None, ("board-window settle stop", "prw-dev settle stop"), f"{tools}/board-window/target/release/prw-dev settle stop {tools}", 10)
+drop("Stop", ("board-window settle stop", "prw-dev settle stop"))   # the settle mod runs it now
 put("Stop", None, ("dev-open-question",), f"{tools}/board-window/target/release/dev-open-question", 10)
+settings.setdefault("extraKnownMarketplaces", {})["pr-watch-tools"] = {"source": {"source": "directory", "path": tools}}
+settings.setdefault("enabledPlugins", {})["settle-mod@pr-watch-tools"] = True   # the settle mod, in this clone only
 allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):
     if rule not in allow:
@@ -220,7 +228,7 @@ else:
         json.dump(settings, out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
-    print("  written: the usage gate, the dev guard, the session size reminder, the topic check, the open topics at a new chat and after /clear, /clear after /settle, the open-choice check, the runner's commands allowed")
+    print("  written: the usage gate, the dev guard, the session size reminder, the topic check, the open topics at a new chat and after /clear, the settle mod, the open-choice check, the runner's commands allowed")
 EOF
 }
 

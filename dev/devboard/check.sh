@@ -1,7 +1,7 @@
 #!/bin/bash
 # check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [window] [strings]: the dev board's checks in one, all seven unless
-# some are named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
-# compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check (claude plugin validate),
+# some are named: its tests and the settle mod's (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
+# compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check of both (claude plugin validate),
 # the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
 # runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo test
@@ -86,9 +86,9 @@ tmp_for() { mkdir "$RUN/$1" && echo "$RUN/$1"; }
 failed=""
 for c in "${picked[@]}"; do
   case "$c" in
-    tests) TMPDIR=$(tmp_for tests) run_check tests claude plugin test "$D" ;;
+    tests) TMPDIR=$(tmp_for tests) run_check tests sh -c 'claude plugin test "$1" && claude plugin test "$2"' _ "$D" "$T/settle-mod" ;;
     types) own_types; run_check types tsc -p "$D" --noEmit ;;
-    plugin) run_check plugin claude plugin validate "$D" ;;
+    plugin) run_check plugin sh -c 'claude plugin validate "$1" && claude plugin validate "$2"' _ "$D" "$T/settle-mod" ;;
     readers) TMPDIR=$(tmp_for readers) run_check readers python_left ;;
     strings) run_check strings "$T/../tests/strings.sh" ;;
     window) TMPDIR=$(tmp_for window) run_check window "${CARGO:-$HOME/.cargo/bin/cargo}" test --manifest-path "$T/board-window/Cargo.toml" ;;

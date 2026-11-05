@@ -506,3 +506,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   minutes; a Jira change showed within about 4 minutes (2 minutes of timer, 2 of cache).
   The "Next: a Jira change re-saves the story's exports" entry above keeps its plan; its one count each refresh can
   now reuse this probe's answer. "Replaces the full Jira read every 2 minutes" is done here, by the probe.
+- **0.38.2 The timed full read is every 4 minutes** (pr-watch-dev, 2026-11-05; the session that settled the topic asked
+  for it, so a linked ticket's PR news comes as fast as before 0.38.1). Was: every 20 minutes (0.38.1), to keep Jira
+  calls under 315 an hour. Now the 8th tick, every 4 minutes, reads in full instead of probing. Jira calls an hour, one
+  story and one session: 105 probes + 15 timed reads x 21 + 6 changes x 21 = 546 (0.38.1: 309; before 0.38.1: 315).
+  Accepted: Jira's points quota does not apply to API-token traffic ("API token-based traffic is not affected"), only the
+  burst limits do (GET 100 a second per tenant); the board makes under 1 call a second.

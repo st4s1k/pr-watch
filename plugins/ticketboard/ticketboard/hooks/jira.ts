@@ -8,9 +8,11 @@
 // cache. So a change shows within 30 s + the read's 15 s, not up to 4 minutes (the 2-minute timer met a 2-minute cache
 // written a second after its tick: every other tick got the old answer).
 // Jira calls per hour, for one story and one session: 120 probes + a full read of 21 calls for each change (about 6 an
-// hour) = 246; the 2-minute timer made 15 full reads = 315. So the timer reads in full only as that count leaves room:
-// every 20th minute (3 an hour, 63 calls: 309), for what the probe cannot see, a linked ticket's PRs on GitHub; and a
-// card that failed asks again every 2 minutes, as its words say. A read on every 4th tick would put the count over today's.
+// hour) = 246; the 2-minute timer made 15 full reads = 315. The timer also reads in full every 4 minutes (a tick that
+// reads does not probe), for what the probe cannot see: a linked ticket's PRs on GitHub, whose news must come as fast as
+// before. That is 105 probes + 15 reads x 21 + 6 changes x 21 = 546 an hour, more than 315; Jira's points quota does not
+// apply to API-token traffic, only its burst limits (0.7 calls a second at most), so the maintainer accepted it
+// (2026-11-05). A card that failed asks again every 2 minutes, as its words say.
 import type { EngineInterface, On } from 'claude-code'
 import { statusLine } from './lines.ts'
 import type { Jira } from './model.ts'
@@ -21,7 +23,7 @@ import { board, jira, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 
 const PROBE_EVERY_MS = 30 * 1000
-const BACKSTOP_TICKS = 40                     // 20 minutes
+const BACKSTOP_TICKS = 8                      // 4 minutes
 const RETRY_TICKS = 4                         // a card that failed asks again every 4th tick: 2 minutes, as its words say
 const SEEN_KEY = 'jiraSeen'
 

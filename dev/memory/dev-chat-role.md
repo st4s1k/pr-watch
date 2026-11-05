@@ -268,3 +268,5 @@ each a copy of dev/agents/<job>.md with only `name:` changed. They load minutes 
 edit needs them. Until then an agent starts as its plain job type. /settle deletes the four files.
 The agents panel cuts a name at about 28 characters, so a topic's name is 18 characters at most (2026-11-05 03:50,
 quiz pick "Both").
+A new topic's dig waits until "<topic> (dig)" is listed, as the quiz pick said. On 2026-11-05 at 04:00 I started the
+draft-stays-draft dig at once as plain `dig`, and the maintainer asked "just dig?".

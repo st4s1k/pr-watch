@@ -85,7 +85,7 @@ const OPEN: [Pr; 6] = [
 ];
 
 /// The states the app leaves by what the picture says: those that run a job, and the one that waits for GitHub.
-const WAITS_OR_RUNS: [Pr; 9] = [
+const WAITS_OR_RUNS: [Pr; 10] = [
     Pr::InReview,
     Pr::Fixing,
     Pr::WaitsForGitHub,
@@ -95,6 +95,7 @@ const WAITS_OR_RUNS: [Pr; 9] = [
     Pr::ConflictsWithMain,
     Pr::CheckFailing,
     Pr::Reworking,
+    Pr::Merging,
 ];
 
 const CHECK: &[Who] = &[Who::Check];

@@ -2,9 +2,10 @@
 #![allow(dead_code)]
 use serde_json::{json, Value};
 
-/// `{"data": {"repository": {"pr<N>": node}}}` for the PRs given.
+/// `{"data": {"repository": {"defaultBranchRef": {"name": "main"}, "pr<N>": node}}}` for the PRs given.
 pub fn world_for(prs: &[(u32, Value)]) -> Value {
     let mut nodes = serde_json::Map::new();
+    nodes.insert("defaultBranchRef".into(), json!({"name": "main"}));
     for (number, node) in prs {
         nodes.insert(format!("pr{number}"), node.clone());
     }
@@ -45,6 +46,7 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         .collect();
     let mut answers = more;
     answers.extend([
+        answer(&["api", "user"], &[], "me\n".into()),
         thread_quiet(),
         answer(
             &["api", "graphql"],

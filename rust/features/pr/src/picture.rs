@@ -93,6 +93,8 @@ pub struct Picture {
     pub draft: bool,
     pub head: String,
     pub base: String,
+    /// The repo's default branch as the last check read it ("": not read yet).
+    pub main: String,
     pub title: String,
     /// The head branch's name.
     pub branch: String,
@@ -199,9 +201,16 @@ impl Picture {
             .is_some_and(|review| review.state == "CHANGES_REQUESTED")
     }
 
+    /// Its base is the repo's default branch. A PR into any other branch is never merged; with the default branch not
+    /// read yet, nothing is known and nothing merges.
+    pub fn into_main(&self) -> bool {
+        !self.main.is_empty() && self.base == self.main
+    }
+
     /// Approved, every required check green, nothing else it waits for, and no change asked is open.
     pub fn ready_to_merge(&self) -> bool {
-        self.approvals > 0
+        self.into_main()
+            && self.approvals > 0
             && self.checks.failing == 0
             && self.checks.pending == 0
             && self.waits.is_empty()

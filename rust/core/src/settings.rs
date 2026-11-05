@@ -204,6 +204,11 @@ pub fn hours_of(setting: &serde_json::Value) -> Option<(u32, u32)> {
     on.then(|| Some((minutes("from")?, minutes("to")?)))?
 }
 
+/// True when `now` (seconds since 1970) is inside the working hours of the settings; always, with none set.
+pub fn working_at(state_dir: &Path, now: i64) -> bool {
+    within(working_hours(state_dir), crate::clock::local_minutes(now))
+}
+
 /// True inside `hours` at `minutes` since local midnight; hours that wrap past midnight hold at night.
 pub fn within(hours: Option<(u32, u32)>, minutes: u32) -> bool {
     match hours {

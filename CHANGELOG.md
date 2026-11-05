@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Merge in Rust keeps the old app's four guards
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then Merge keeps the old guards. It merges
+  only inside the working hours, only in a repo this check could read, and one PR per repo at a check.
+- **Added** A PR into another branch than the repo's default one shows `not merged: its base is release/1.0` and is
+  never merged. Rust reads the default branch with each check. Until it is read, the card says `waits for the next check`.
+- **Added** The second ready PR of a repo stays in Merging. The next check compares it with the new main first, so a PR
+  then behind main is rebased and not merged.
+- **Added** Before a merge, `prw` asks `gh api user`. When gh is logged in as another account, nothing merges and Errors
+  names that login. The check is shared (`prw_core::login`), so the other acts that write can use it.
+
 ## v1.292.0 · 2026-11-05
 
 ### A new review pass hides our older locks and requests

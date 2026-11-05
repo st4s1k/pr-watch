@@ -22,6 +22,7 @@ mod act_review_post;
 mod act_rules_write;
 mod act_sprint_move;
 mod act_switch;
+mod act_triage_assign;
 mod cards_calls;
 mod cards_comment_words;
 mod cards_pills;

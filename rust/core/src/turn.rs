@@ -1,0 +1,45 @@
+//! One-off Claude turns: `claude -p` once, with a prompt and a short list of tools, and its answer back. No window, no
+//! tmux session, nothing kept of the conversation. For a question PR Watch asks Claude itself, such as sorting a
+//! story's subtasks, never for work a person follows (that is a session).
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+use crate::process::{self, Failed};
+use crate::programs;
+
+/// What a one-off turn may use: read, never write; the Skill tool so your instructions' skills load.
+pub const TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Skill"];
+
+/// The turn's words: what it is for (its name in Claude Code's list), the prompt, the folder it runs in, the model
+/// and effort ("" is Claude Code's own) and how long it may take.
+pub struct Turn<'a> {
+    pub name: &'a str,
+    pub prompt: &'a str,
+    pub folder: &'a Path,
+    pub model: (&'a str, &'a str),
+    pub limit: Duration,
+}
+
+/// The turn's answer. An error says why there is none: no `claude`, a failure, a stop at the limit.
+pub fn ask(turn: &Turn) -> Result<String, String> {
+    let claude = programs::find("claude").ok_or("Claude Code was not found")?;
+    let tools = TOOLS.join(",");
+    let mut command = Command::new(claude);
+    command
+        .args(["-p", turn.prompt, "--name", turn.name, "--tools", &tools])
+        .arg("--allowedTools")
+        .args(TOOLS)
+        .args(["--permission-mode", "dontAsk", "--strict-mcp-config"]);
+    for (flag, value) in [("--model", turn.model.0), ("--effort", turn.model.1)] {
+        if !value.is_empty() {
+            command.args([flag, value]);
+        }
+    }
+    command.current_dir(turn.folder);
+    match process::run(command, "claude", turn.limit) {
+        Ok(reply) => Ok(reply.out),
+        Err(Failed::TimedOut) => Err(format!("{} went past its time limit", turn.name)),
+        Err(Failed::Said(why)) => Err(why),
+    }
+}

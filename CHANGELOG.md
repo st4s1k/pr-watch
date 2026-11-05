@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust, part 6: a story's unassigned subtasks sorted and yours assigned to you
+
+- **Added** Nothing changes for you yet, the Rust app is not released. After each read of Jira, one Claude turn sorts
+  the unassigned subtasks of a story nobody has worked on. Each is yours, someone else's or unsure.
+- **Added** A subtask the turn calls yours is assigned to you with one Jira write, after a look that Jira still has
+  nobody on it. Another's row says "For devops". An unsure row says so.
+- **Added** The turn reads your instructions for every repo and runs on the planning model. It is asked once per
+  subtask and one story per check. It waits while a limit of the Usage tab holds.
+
 ### The Rust app's stream toasts new errors and moves a review's lock in place
 - **Added** A new error shows as a toast on the page again, as it did before the switch to Rust. The stream sends
   it, and `/api/status` has the last 15 minutes' `notices`.

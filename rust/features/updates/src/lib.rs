@@ -16,7 +16,7 @@ mod time;
 mod version;
 mod whatsnew;
 
-pub use apply::apply;
+pub use apply::{apply, merge_installed};
 pub use auto::{auto, tick};
 pub use look::{check, look_now, status};
 pub use version::newer;

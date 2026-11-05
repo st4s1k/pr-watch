@@ -229,6 +229,18 @@ fn fast_forward(state_dir: &Path, here: &Here, info: &Value, how: &str) -> Value
     finished(how, "checkout", (from, release), steps)
 }
 
+/// `prw update skills`: the update's skills step on its own, against the release this copy came with. For a merge an
+/// update skipped or did not know to do; the same step, so it counts and says the same.
+pub fn merge_installed(state_dir: &Path) -> Value {
+    let release = match prw_install::release::folder() {
+        Ok(dir) => dir,
+        Err(why) => return failed(format!("skills: not merged ({why})")),
+    };
+    let step = merge_skills(state_dir, &release, &crate::running_version());
+    log::action(&format!("update skills: {step}"));
+    json!({"ok": !step.starts_with("skills: not"), "message": step, "steps": [step]})
+}
+
 /// The installed skills merged with the release's, one step line; a clash goes to Errors, once per file and release.
 fn merge_skills(state_dir: &Path, release_dir: &Path, release: &str) -> String {
     let removed = match prw_install::skills::retire_installed(state_dir) {

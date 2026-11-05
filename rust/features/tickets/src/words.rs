@@ -5,6 +5,7 @@ use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, keep, settings};
+use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
 use std::path::Path;
 
@@ -22,7 +23,6 @@ const STEPS: [(&str, &str, &str); 7] = [
     ("done", "delivered", "done"),
 ];
 const ASKED: &str = "ticket-ask";
-const QUESTIONS: &str = "ticket-questions";
 
 fn by(session: &str) -> String {
     format!(

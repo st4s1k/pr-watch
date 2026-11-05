@@ -19,6 +19,14 @@ pub const PRIVATE: &str = "privreviewed";
 /// The table of the review passes (the reviews crate owns it).
 pub const PASS: &str = "pass";
 pub const PASS_ENDED: &str = "pass-ended";
+/// When it ended (the stamp), for the card's "reviewed at".
+pub const PASS_ENDED_AT: &str = "pass-ended-at";
+/// When a reply went up, and that its post got no answer (it may be there: the next try reads the thread first);
+/// both kept at `<PR>/<thread>` for the card.
+pub const REPLY_POSTED_AT: &str = "reply-posted-at";
+pub const REPLY_UNSURE: &str = "reply-unsure";
+/// A ticket's questions for others (the tickets crate writes them; the cards read the ones that block).
+pub const QUESTIONS: &str = "ticket-questions";
 /// The note of the head a red required check was run again at (key: the PR).
 pub const RERUN: &str = "rerun";
 /// The note that the base branch's own checks are red (key: `<repo>:<base>`).

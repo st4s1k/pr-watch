@@ -161,3 +161,8 @@ The kind in the size tag is one of bug, parity, behaviour, feature, docs, polish
 On 2026-11-04 00:33 I wrote a tools item by hand with "kind": "port". The queue sync refused it and committed nothing written by hand for 35 minutes (error-runner-3476e121e160). Queue through queue-add, never a hand-made JSON; a port is "parity".
 Before a quiz asks about another topic, read its queued item first. On 2026-11-04 18:09 I asked whether the Week chart's "The week allows" line goes day by day. week-chart-allows-today was already queued as "today only", and the answer clashed with it.
 Before I call a queued item comfort, I read its Confirmed line and the DECISIONS line it names. On 2026-11-04 at 20:00 I called queue-overlap-command polish. DECISIONS (2026-11-03 22:30) names it a speed item for the port, and the maintainer caught it.
+
+A check that keeps a ticket or PR out of a state goes on every move into that state. On 2026-11-03 the skip for a
+ticket with a PR covered Start and Plan by itself only. On 2026-11-05 the move out of a sibling wait gave API-4844 a
+plan session anyway. Before queuing such a check, list every move into the state, from the step table and the spec's
+"comes in when".

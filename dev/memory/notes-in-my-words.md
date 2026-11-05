@@ -33,3 +33,6 @@ a time goes into a note or a summary.
 
 Since 2026-11-03 15:19, the topic-check hook's line says when each message came. A note's time for a message is that
 one. **Why:** the same day I wrote four guessed times into topic files again (14:35, 14:40, 14:42 and 14:55).
+
+A message quoted word for word goes in a `>` blockquote. `prw writing check` skips it, while a quote over several lines
+fails on its colons (2026-11-05, twice).

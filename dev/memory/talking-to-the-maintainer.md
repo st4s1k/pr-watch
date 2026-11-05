@@ -84,6 +84,11 @@ Quiz options too. On 2026-11-03 I marked "a draft PR" Recommended for API-4843's
 PR opens ready, by the maintainer's own rule, so a second quiz was needed. An option that says how the app acts is
 checked in DECISIONS before the quiz goes out.
 
+How a ticket or PR moves comes from the specs too. On 2026-11-05 I asked where a ticket with a PR goes and marked a
+PR step Recommended. dev/specs/ticket-states.md rule 3 already sends it to Not yours, and the maintainer asked whether
+the design answers it. The specs, ticket-states.md and state-machine.md, are the source of truth. Read them before
+such a quiz. A better idea changes the spec first.
+
 For a Rust bug, a quiz option also says what the old app did. On 2026-11-03 I offered a plain comment for the
 review's end. The old app posted nothing there (bin/watch-prs.py:919), and the maintainer had to ask for the old way.
 Read the Python twin before the quiz goes out.

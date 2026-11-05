@@ -44,6 +44,12 @@ fn latest_turn(transcript: &str) -> Option<(Option<i64>, bool)> {
     Some((began, background))
 }
 
+/// Whether the latest turn of the transcript started a run in the background: the session waits for it, and its result
+/// comes back as a message. False when the file does not read.
+pub fn runs_in_background(transcript: &str) -> bool {
+    latest_turn(transcript).is_some_and(|(_, background)| background)
+}
+
 /// SAY when the session ends a turn with a run going and no line set since the turn began, and was not sent back
 /// already; empty otherwise, and always for a kind whose table has no `now` (its guard would refuse the word).
 pub fn owed(session: &Record, hook: &Value) -> &'static str {

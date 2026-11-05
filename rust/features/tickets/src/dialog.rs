@@ -65,7 +65,7 @@ pub fn open_in(text: &str) -> Option<Dialog> {
     (!id.is_empty() && !questions.is_empty()).then_some(Dialog { id, questions })
 }
 
-fn read(claude: &str) -> Option<Dialog> {
+pub(crate) fn read(claude: &str) -> Option<Dialog> {
     let mut file = std::fs::File::open(prw_usage::units::log_of(claude)?).ok()?;
     let end = file.metadata().ok()?.len();
     file.seek(SeekFrom::Start(end.saturating_sub(TAIL))).ok()?;

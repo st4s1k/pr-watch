@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Small leftovers in Rust, part 2: the pull note and the go-on message
+
+- **Added** A Claude you opened on a PR's branch now hears once, at its next prompt, "PR Watch pushed <sha> on <branch>:
+  pull before you work", when its checkout lacks the push. The session that held the PR for the push hears nothing.
+- **Added** PR Watch's plan or build session on a ticket, on Opus, may sit idle for 2 minutes with steps open. It is
+  then told what is open and to go on. It gets two such messages at most a start. It gets none while its question
+  waits, its plan is written, or a prompt holds its window.
+- **Changed** The push note now keeps the session that held the PR (`own`), so the pull note can skip it.
+
 ## v1.302.0 · 2026-11-06
 
 ### Session lines on the card in Rust: short live words, the right count, thread words and flow rules

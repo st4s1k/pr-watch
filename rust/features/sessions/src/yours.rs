@@ -145,4 +145,5 @@ pub fn hook(state_dir: &Path, registry: &Registry, input: &str) -> String {
         String::new()
     };
     list + &findings(&mut conn, state_dir, &cards, &repo, &folder, session)
+        + &crate::pulled::note(&mut conn, &cards, (&folder, session))
 }

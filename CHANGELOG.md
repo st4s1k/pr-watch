@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.293.0 · 2026-11-05
 
 ### A rebase no longer overwrites your later push
 - **Fixed** A conflict that took minutes to solve could push over a commit you pushed meanwhile. The push is now

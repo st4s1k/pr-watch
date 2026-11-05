@@ -355,6 +355,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (tickets) The next subtask waits for the merge of the one before. Keep, or start it when the PR is open (line 529)?
 - (tickets) A story built as one session (old) or one session per subtask (Rust): is that settled, so the story row only shows the subtasks (lines 508, 539)?
 - (tickets) Folder labels from WORK.md titles (UPL-018): needed only for your own sessions; drop with them, or keep (line 542)?
+- (activity) "Models this week" shows no new findings a pass and no missed findings: Rust keeps findings per PR, not per pass. Count a private pass's findings from its PR, or leave both out?
 
 ## The reader tables
 
@@ -902,16 +903,18 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 
 ### Health (ui/health)
 - in Rust (part 1): GET /api/health has `checks[]` (id, level, name, text, fix); `claude auth status` is a check (health/src/claude.rs).
-- missing: Claude reachability probe and the pause when Claude does not answer.
+- in Rust (part 2): the Claude reachability probe and the pause "paused: can't reach Claude", test check_loop. Not done:
+  Health's tab does not show the pause; a restart of `prw serve` forgets the sleep spans.
 
 ### Activity (ui/activity, ui/modelweek)
-- missing: /api/activity has no `models` (lines: kind, label, model, passes, found, missed, units, share). "Models
-  this week" never draws. items/kinds/repos/page/pages/path are there. (rust/features/activity/src/sheet.rs)
+- in Rust (part 3): /api/activity has `models` (kind, label, model, passes, found, missed, units, share), one line per
+  kind and model of the last 7 days (usage/src/week.rs), test health_stream.rs. The model is read from the session's
+  Claude Code log, with no effort. `found` and `missed` are always null: a question below.
 
 ### Live stream and toasts (ui/api.js, index.html HEARD)
-- missing: the stream sends only {"kind":"pr"} and {"kind":"ui"}. The page's `session` event (patch a reviewing card's
-  lock in place) and `errors` event (state.errors, state.notices: the toast for a new error) never come. The page falls
-  back to a full re-read, so cards still update; the error toast does not appear. (serve/src/stream.rs)
+- in Rust (part 3): the stream sends `session` (the running passes, each card's lock and reason) and `errors` (the
+  badge and the last 15 minutes' notices) when they change; /api/status has `notices` too (serve/src/slices.rs), test
+  health_stream.rs. The cards event still follows each change.
 
 ### Repos column and cards of others' PRs (index.html, ui/repos, ui/cidot, ui/stalemain)
 - in Rust: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt), test parity_mainred.rs.

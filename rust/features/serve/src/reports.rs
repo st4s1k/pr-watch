@@ -140,12 +140,30 @@ async fn health(State(app): State<App>, Query(ask): Query_) -> Response {
 
 async fn activity(State(app): State<App>, Query(ask): Query_) -> Json<Value> {
     let get = |name: &str| ask.get(name).map_or("", String::as_str);
-    Json(prw_activity::sheet::answer(
+    let now = clock::now();
+    let mut sheet = prw_activity::sheet::answer(
         &app.shared.state_dir,
         get("kind"),
         get("repo"),
         get("page"),
-        clock::now(),
+        now,
+    );
+    sheet["models"] = models_of_week(&app, now);
+    Json(sheet)
+}
+
+/// "Models this week" over the sheet: a line per kind of session and model; none when the sessions cannot be read.
+fn models_of_week(app: &App, now: i64) -> Value {
+    let passes = app
+        .shared
+        .reader()
+        .ok()
+        .and_then(|conn| prw_sessions::usage::passes(&conn).ok())
+        .unwrap_or_default();
+    json!(prw_usage::week::lines(
+        &passes,
+        &prw_usage::units::all_logs(),
+        now
     ))
 }
 

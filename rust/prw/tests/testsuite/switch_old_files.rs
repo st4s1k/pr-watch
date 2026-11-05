@@ -153,7 +153,7 @@ const STAYS: [(&str, &str); 16] = [
     ("skills-base/pr-fix/SKILL.md", "pr-fix as it was\n"),
     ("skill-edits/20261001/note.md", "a kept edit\n"),
     ("hosts/v1.9.0/host", "host\n"),
-    ("sessions/live.sock", "socket\n"),
+    ("sessions/notes.txt", "notes\n"),
     ("macwait/777.json", "{}\n"),
     ("refs.json", "{\"orders\": \"abc\"}\n"),
 ];
@@ -399,7 +399,7 @@ fn the_first_update_after_the_switch_deletes_the_old_apps_files_once() {
         "prw's own file in a folder of the old app's"
     );
     assert!(
-        exists(&old.state("sessions/live.sock")),
+        exists(&old.state("sessions/notes.txt")),
         "the folder stays: prw may use the name"
     );
     assert!(

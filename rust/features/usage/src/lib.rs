@@ -11,6 +11,7 @@ pub mod series;
 pub mod share;
 mod store;
 pub mod units;
+pub mod week;
 mod words;
 mod zigzag;
 

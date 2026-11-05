@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Rust app's stream toasts new errors and moves a review's lock in place
+- **Added** A new error shows as a toast on the page again, as it did before the switch to Rust. The stream sends
+  it, and `/api/status` has the last 15 minutes' `notices`.
+- **Added** A running review's card follows its steps from the stream, with no full read of the page.
+- **Added** Activity's "Models this week" draws again. It has one line per kind of session and model, with its
+  passes and its use. New and missed findings are not counted yet.
+
 ### Merged list in Rust: who merged it, what its branch allows
 - **Added** The Merged list in the Rust app now does what the old app did. Each line shows who merged the PR ("you" for
   your own merges), and "Merged PRs stay for" in Settings is read (Off shows none).

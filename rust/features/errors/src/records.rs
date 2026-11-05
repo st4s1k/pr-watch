@@ -80,6 +80,17 @@ impl Record {
         self.acknowledged() || self.recovered_at.is_some()
     }
 
+    /// The words of its announcement (the notification and the page's toast): the text and the subtitle.
+    pub fn notice_words(&self) -> (String, String) {
+        rules::notice_text(
+            self.notice.as_deref().unwrap_or("failing"),
+            &self.severity,
+            &self.source,
+            &self.message,
+            self.failing_since.unwrap_or(self.first_seen),
+        )
+    }
+
     fn facts(&self) -> Facts<'_> {
         Facts {
             severity: &self.severity,
@@ -302,13 +313,7 @@ fn announce(state_dir: &Path, record: &Record) {
     if !working && record.severity != "critical" {
         return;
     }
-    let (message, _) = rules::notice_text(
-        record.notice.as_deref().unwrap_or("failing"),
-        &record.severity,
-        &record.source,
-        &record.message,
-        record.failing_since.unwrap_or(record.first_seen),
-    );
+    let (message, _) = record.notice_words();
     let title = settings::setting(state_dir, "title");
     let title = title
         .as_str()

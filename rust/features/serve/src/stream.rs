@@ -1,13 +1,17 @@
 //! GET /api/stream: Server-Sent Events, one small event per change, from a broadcast channel. A one-shot prw word's
-//! write is seen by SQLite's `data_version`, read twice a second; no file is watched.
+//! write is seen by SQLite's `data_version`, read twice a second; no file is watched. A change sends the slices that
+//! changed (slices.rs: the error toasts, the reviewing cards' locks), then the cards event.
 use std::convert::Infallible;
-use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
-use prw_core::store;
+use prw_core::{paths, store};
 use tokio::sync::{broadcast, watch};
+
+use crate::app::Shared;
+use crate::slices::{self, Sent};
 
 /// What a page reads on any change of the cards.
 pub const CARDS: &str = r#"{"kind":"pr"}"#;
@@ -20,16 +24,23 @@ fn version(conn: &store::Connection) -> i64 {
         .unwrap_or(0)
 }
 
-/// Looks at the db twice a second and sends a cards event when another connection wrote.
-pub async fn watch_db(
-    db: PathBuf,
-    hub: broadcast::Sender<String>,
-    mut stop: watch::Receiver<bool>,
-) {
-    let Ok(conn) = store::open(&db) else {
+/// Each slice now, read off the async thread.
+async fn slices_now(shared: &Arc<Shared>) -> Vec<(&'static str, serde_json::Value)> {
+    let shared = shared.clone();
+    tokio::task::spawn_blocking(move || slices::read(&shared))
+        .await
+        .unwrap_or_default()
+}
+
+/// Looks at the db twice a second and, when another connection wrote, sends the slices that changed and a cards event.
+pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    let Ok(conn) = store::open(&paths::db(&shared.state_dir)) else {
         return;
     };
     let mut seen = version(&conn);
+    let mut sent = Sent::default();
+    // what a page reads when it opens: no event for it
+    sent.changed(slices_now(&shared).await);
     loop {
         tokio::select! {
             _ = stop.changed() => return,
@@ -38,7 +49,10 @@ pub async fn watch_db(
         let now = version(&conn);
         if now != seen {
             seen = now;
-            let _ = hub.send(CARDS.into());
+            for event in sent.changed(slices_now(&shared).await) {
+                let _ = shared.hub.send(event);
+            }
+            let _ = shared.hub.send(CARDS.into());
         }
     }
 }

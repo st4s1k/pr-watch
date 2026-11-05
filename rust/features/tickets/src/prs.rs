@@ -1,4 +1,5 @@
-//! The PRs of each ticket, from the pictures the check kept: yours that name the ticket, in repo and number order.
+//! The PRs of each ticket, from the pictures the check kept: yours that name the ticket, in repo and number order; and
+//! a teammate's open one that names it.
 use std::collections::HashMap;
 
 use prw_core::keep;
@@ -57,6 +58,31 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
 /// The one a row shows: the first that is open, else the first.
 pub fn shown(prs: &[Pr]) -> Option<&Pr> {
     prs.iter().find(|pr| pr.open()).or(prs.first())
+}
+
+/// An open PR of a teammate that names `key`: (the PR, its author). The first by repo and number.
+pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
+    let mut found: Vec<(Pr, String)> = keep::picture_keys(conn, PR)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|id| {
+            let facts = keep::picture(conn, PR, &id).ok().flatten()?;
+            let picture = serde_json::from_str::<Picture>(&facts).ok()?;
+            if picture.mine || picture.ticket != key || picture.merged || picture.closed {
+                return None;
+            }
+            let (repo, number) = id.split_once('#').unwrap_or((&id, ""));
+            let pr = Pr {
+                repo: repo.into(),
+                number: number.into(),
+                merged: false,
+                closed: false,
+            };
+            Some((pr, picture.author))
+        })
+        .collect();
+    found.sort_by_key(|(pr, _)| (pr.repo.clone(), pr.number.parse::<u64>().unwrap_or(0)));
+    found.into_iter().next()
 }
 
 /// True when a PR of yours that names `key` exists in any state (open, merged or closed): the old app's `who.first`.

@@ -1,6 +1,6 @@
-//! A session of yours on a PR: your own Claude in your folder of the repo, with a first prompt PR Watch hands it. It is
+//! A session of yours on a PR or a ticket: your own Claude in your folder of the repo, with a first prompt PR Watch hands it. It is
 //! no job of PR Watch's: no guard, no hooks, none of PR Watch's marks, and no limit of Settings › Usage holds it. It
-//! has a record (kind `mine`) so the PR knows it, the Sessions sheet lists it and the page's terminal opens it.
+//! has a record (kind `mine`) so the PR or ticket knows it, the Sessions sheet lists it and the page's terminal opens it.
 use std::path::Path;
 
 use prw_core::session::{env, start};
@@ -19,22 +19,51 @@ pub fn open(
     folder: &Path,
     prompt: &str,
 ) -> Result<String, String> {
+    let wanted = Record {
+        id: format!("{KIND}-{}-{number}", repo.to_lowercase()),
+        pr: format!("{repo}#{number}"),
+        ..Record::default()
+    };
+    launch_yours(state_dir, wanted, "", (folder, prompt))
+}
+
+/// Opens your session on the ticket `key` (no PR yet) in `folder` with `prompt`, or takes the one it had up again;
+/// returns its id. A session of PR Watch's on the ticket, or yours, is a refusal.
+pub fn open_ticket(
+    state_dir: &Path,
+    key: &str,
+    folder: &Path,
+    prompt: &str,
+) -> Result<String, String> {
+    let wanted = Record {
+        id: format!("{KIND}-{}", key.to_lowercase()),
+        key: key.into(),
+        ..Record::default()
+    };
+    launch_yours(state_dir, wanted, key, (folder, prompt))
+}
+
+/// Your session as `wanted` names it (its id, PR or key), started in `folder` with `prompt`; `ticket` labels the job.
+fn launch_yours(
+    state_dir: &Path,
+    wanted: Record,
+    ticket: &str,
+    (folder, prompt): (&Path, &str),
+) -> Result<String, String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     crate::end::reap(&mut conn, state_dir)?;
     let claude = env::claude()?;
-    let pr = format!("{repo}#{number}");
     let now = clock::now();
+    let pr = wanted.pr.clone();
     let wanted = Record {
-        id: format!("{KIND}-{}-{number}", repo.to_lowercase()),
         kind: KIND.into(),
-        pr: pr.clone(),
         job: KIND.into(),
         claude: env::new_claude_id()?,
         since: now,
         began: now,
         state: "starting".into(),
         folder: folder.display().to_string(),
-        ..Record::default()
+        ..wanted
     };
     let (id, resume) = match record::claim(&mut conn, &wanted, true)? {
         Claim::Has(_) => return Err("your session on it runs already".into()),
@@ -57,7 +86,7 @@ pub fn open(
     };
     let label = start::Job {
         job: KIND,
-        ticket: "",
+        ticket,
         pr: &pr,
     };
     match start::run(state_dir, &id, &label, &setup, &command) {

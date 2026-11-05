@@ -51,3 +51,21 @@ pub fn choose(state_dir: &Path, asked: &Value) -> Result<(), String> {
     );
     Ok(())
 }
+
+const PICK_FIRST: &str = "Pick your skill first: Settings › Tickets › Start in my session";
+
+/// The skill Start in my session opens, or why it cannot: none picked, or the one picked is no longer installed.
+pub fn usable(state_dir: &Path) -> Result<String, String> {
+    let skill = picked(state_dir);
+    if skill.is_empty() {
+        return Err(PICK_FIRST.into());
+    }
+    let missing = gone(state_dir, &json!({"kind": "skill", "value": skill}));
+    if missing.is_empty() {
+        return Ok(skill);
+    }
+    let mut first = missing.chars();
+    Err(first.next().map_or(String::new(), |letter| {
+        letter.to_uppercase().collect::<String>() + first.as_str()
+    }))
+}

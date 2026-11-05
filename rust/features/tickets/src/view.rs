@@ -10,7 +10,7 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{button, card, flow, moves, others, read, stage};
+use crate::{button, card, flow, moves, mysession, others, read, stage, who};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -76,6 +76,8 @@ fn side(row: &Value) -> Value {
 /// What a row knows beyond the Jira read: its PRs and the kept step.
 struct Kept<'a> {
     head: bool,
+    /// A subtask whose story is in the read: the story's row has its ⋯ menu.
+    nested: bool,
     state_dir: &'a std::path::Path,
     conn: &'a Connection,
     prs: &'a [Pr],
@@ -115,13 +117,19 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             json!({"kind": "pr", "text": format!("PR #{} · on My PRs", shown.number),
                 "href": format!("#my-prs/{}/{}", shown.repo, shown.number)})
         })
+    } else if !read::done(row)
+        && stage_state.is_none()
+        && kept.prs.is_empty()
+        && button::no_session(kept.conn, key)
+    {
+        who::line(kept.conn, key).unwrap_or(Value::Null)
     } else {
         Value::Null
     };
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key), "menu": [], "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
         "stage": stage_line.unwrap_or(Value::Null),
     });
     if theirs {
@@ -393,6 +401,9 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
             let key = row["key"].as_str().unwrap_or("").to_string();
             let kept = Kept {
                 head: heads.contains(key.as_str()),
+                nested: row["parent"]["key"]
+                    .as_str()
+                    .is_some_and(|parent| keys.contains(&parent)),
                 state_dir,
                 conn,
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),

@@ -41,6 +41,7 @@ pub fn routes() -> Router<App> {
         .route("/api/tickets/jiramove", post(jiramove))
         .route("/api/tickets/build", post(build))
         .route("/api/tickets/start", post(start))
+        .route("/api/tickets/mine", post(mine))
         .route("/api/tickets/stop", post(stop))
         .route("/api/tickets/resume", post(resume))
         .route("/api/tickets/answer", post(answer))
@@ -192,6 +193,20 @@ async fn start(app: State<App>, Json(request): Json<Value>) -> Response {
         )?;
         prw_tickets::start_choice(conn, &shared.state_dir, &key, request["full"].as_bool())?;
         Ok(said)
+    })
+    .await
+}
+
+/// Start in my session: {"key"}: your own session opens on the ticket, in your folder of its repo.
+async fn mine(app: State<App>, Json(request): Json<Value>) -> Response {
+    click(app, request, |shared, registry, conn, request| {
+        prw_tickets::start_mine(
+            &shared.state_dir,
+            registry,
+            conn,
+            &key_of(request),
+            clock::now(),
+        )
     })
     .await
 }

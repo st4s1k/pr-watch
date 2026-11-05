@@ -70,6 +70,24 @@ impl Repo {
         folder.is_dir().then_some(folder)
     }
 
+    /// Your folder of it, or the line saying why there is none (not found, or gone since you set it).
+    pub fn your_folder_or_why(&self) -> Result<std::path::PathBuf, String> {
+        self.your_folder().ok_or_else(|| {
+            if self.folder.is_empty() {
+                format!(
+                    "no folder of yours for {}: none at ~/Workspace/{}, and none set with the repo's ⋯ in Settings › Repos & rules",
+                    self.name,
+                    self.repo.rsplit('/').next().unwrap_or(&self.name)
+                )
+            } else {
+                format!(
+                    "your folder of {}, {}, is gone: set another with the repo's ⋯ in Settings › Repos & rules",
+                    self.name, self.folder
+                )
+            }
+        })
+    }
+
     /// The GitHub host: the repo's own, else github.com.
     pub fn host_or_default(&self) -> &str {
         if self.host.is_empty() {

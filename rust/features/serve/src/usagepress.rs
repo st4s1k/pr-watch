@@ -10,9 +10,6 @@ use serde_json::{json, Value};
 use crate::app::{App, Shared};
 use crate::tickets::work;
 
-const NO_FOLDER: &str = "no folder of yours for {repo}: none at ~/Workspace/{name}, and none set with the repo's ⋯ in Settings › Repos & rules";
-const FOLDER_GONE: &str = "your folder of {repo}, {folder}, is gone: set another with the repo's ⋯ in Settings › Repos & rules";
-
 async fn usage(State(app): State<App>) -> Json<Value> {
     let dir = app.shared.state_dir.clone();
     let answer = tokio::task::spawn_blocking(move || {
@@ -50,17 +47,9 @@ fn open_mine(shared: &Shared, request: &Value) -> (u16, Value) {
     else {
         return refuse(409, format!("{name} is no repo PR Watch watches"));
     };
-    let Some(folder) = repo.your_folder() else {
-        let said = if repo.folder.is_empty() {
-            NO_FOLDER
-        } else {
-            FOLDER_GONE
-        };
-        let said = said
-            .replace("{repo}", name)
-            .replace("{name}", repo.repo.rsplit('/').next().unwrap_or(name))
-            .replace("{folder}", &repo.folder);
-        return refuse(409, said);
+    let folder = match repo.your_folder_or_why() {
+        Ok(folder) => folder,
+        Err(why) => return refuse(409, why),
     };
     match mine::open(&shared.state_dir, name, number, &folder, &prompt) {
         Ok(_) => (

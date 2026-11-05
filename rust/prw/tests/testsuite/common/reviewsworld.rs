@@ -46,20 +46,56 @@ pub fn github(w: &World) {
             ),
         ),
     ];
-    w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "201\n202\n203\n204\n205\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-            // what ending a pass on 201 reads and posts
-            answer(&["api", "repos/acme/orders/pulls/201"], &[], "open\th201\tann\tmain\n".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=REQUEST_CHANGES"], "9001\n".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews"], &["event=COMMENT"], "9002\n".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001"], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"], &[], "{}".into()),
-            answer(&["api", "repos/acme/orders/issues/201/comments"], &[], "7001\n".into()),
-        ]})
-        .to_string(),
-    );
+    let mut answers = vec![
+        answer(
+            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+            &[],
+            "201\n202\n203\n204\n205\n".into(),
+        ),
+        answer(
+            &["api", "graphql"],
+            &["name=orders"],
+            world_for(&prs).to_string(),
+        ),
+    ];
+    answers.extend(pass_201());
+    w.s.world(&json!({ "answers": answers }).to_string());
+}
+
+/// What ending a pass on PR 201 reads and posts.
+pub fn pass_201() -> Vec<serde_json::Value> {
+    vec![
+        answer(
+            &["api", "repos/acme/orders/pulls/201"],
+            &[],
+            "open\th201\tann\tmain\n".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls/201/reviews"],
+            &["event=REQUEST_CHANGES"],
+            "9001\n".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls/201/reviews"],
+            &["event=COMMENT"],
+            "9002\n".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls/201/reviews/9001"],
+            &[],
+            "{}".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"],
+            &[],
+            "{}".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/issues/201/comments"],
+            &[],
+            "7001\n".into(),
+        ),
+    ]
 }
 
 /// `prw <words>` at `now`, in the zone of UTC, with the files of the fake claude.

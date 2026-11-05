@@ -10,7 +10,7 @@ use prw_core::wire::Failure;
 use crate::claim::{self, Lock};
 use crate::lockbody::{self, Ended, Running};
 use crate::passsteps::{self, Ending, Pass};
-use crate::{github, lockqa, runs};
+use crate::{github, lockqa, plan, runs};
 
 /// The six steps of a review.
 pub const STEPS: [&str; 6] = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
@@ -81,6 +81,7 @@ fn finished(
         comments,
         skipped: &skipped,
         at: now,
+        goes_on: plan::stopped_until(conn, key).filter(|_| early),
     };
     let repos = lockqa::sources(state_dir);
     Ok(if early {

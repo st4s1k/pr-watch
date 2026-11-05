@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use prw_core::wire::Failure;
-use prw_core::{clock, door, keep};
+use prw_core::{clock, door, keep, settings, uncounted};
 use prw_pr::engine::Ctx;
 use serde_json::{json, Value};
 
@@ -34,7 +34,7 @@ fn queued(
     held: &[Hold],
     mine: bool,
     (place, order): (Option<usize>, Option<usize>),
-    waits: bool,
+    (waits, late): (bool, bool),
     blocker: Option<Value>,
 ) -> Value {
     let (winner, all) = holds::card(held);
@@ -59,11 +59,33 @@ fn queued(
     if entry.placed.is_some() {
         fields.insert("placed".into(), json!(true));
     }
+    if entry.retry {
+        fields.insert("retried".into(), json!(true));
+    }
+    // it waited long enough to go ahead of the smaller ones
+    if late && entry.asked.is_none() && entry.placed.is_none() && !entry.retry {
+        fields.insert("waitingSince".into(), json!(clock::stamp(entry.at)));
+    }
+    if let Some(until) = held
+        .iter()
+        .find(|hold| hold.reason == "quiet")
+        .and_then(|hold| hold.until)
+    {
+        fields.insert("quietUntil".into(), json!(clock::stamp(until)));
+        fields.insert("pushes".into(), json!(entry.pushes));
+    }
     if let Some(order) = order {
         fields.insert("order".into(), json!(order));
     }
     if mine {
         fields.insert("private".into(), json!(true));
+    }
+    if let Some(reset) = held
+        .iter()
+        .find(|hold| hold.reason == "plan")
+        .and_then(|hold| hold.until)
+    {
+        fields.insert("planUntil".into(), json!(clock::stamp(reset)));
     }
     if let Some(hold) = held.iter().find(|hold| hold.reason == "usage") {
         let prompt = if mine { PRIVATE_PROMPT } else { PROMPT };
@@ -84,7 +106,8 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         .into_iter()
         .filter(|(key, _)| waiting.contains(key))
         .collect();
-    let order = queue::in_order(entries.clone(), ctx.now, rules::read(state_dir).max_wait);
+    let rules = rules::read(state_dir);
+    let order = queue::in_order(entries.clone(), ctx.now, rules.max_wait);
     let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
     let working = start::workers(ctx)?;
     let mut places = std::collections::HashMap::<&str, usize>::new();
@@ -115,7 +138,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             &held,
             queue == MINE,
             (place, ordered.then_some(index)),
-            waits,
+            (waits, entry.late(ctx.now, rules.max_wait)),
             blocker,
         );
         cards.push((key.clone(), json!({"queued": note})));
@@ -123,8 +146,8 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let mut running: Vec<String> = Vec::new();
     for (state, paused) in [("running", false), ("paused", true)] {
         for key in pass::keys_in(ctx, state)? {
-            let since =
-                clock::stamp(door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since));
+            let since_secs = door::read(ctx.conn, pass::PASS, &key)?.map_or(0, |kept| kept.since);
+            let since = clock::stamp(since_secs);
             let (held, all) = holds::card(&holds::kept(ctx.conn, &key)?);
             let mut phase = json!({
                 "phase": "reviewing", "name": pass::session(ctx, &key)?, "session": pass::session(ctx, &key)?,
@@ -135,6 +158,10 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 phase["paused"] = json!(since);
                 phase["resume"] = phase["goesOnNext"].clone();
             } else {
+                // the time limit stops it by itself, the time the Mac slept not counted
+                let left = settings::session_minutes(state_dir) * 60
+                    + uncounted::since(since_secs, ctx.now);
+                phase["endsAt"] = json!(clock::stamp(since_secs + left));
                 running.push(key.clone());
             }
             cards.push((key, json!({"background": phase})));

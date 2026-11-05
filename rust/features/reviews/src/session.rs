@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::claim::{self, Claim};
 use crate::github::{self, Inline};
-use crate::{endpass, level, lock, lockqa, runs};
+use crate::{endpass, level, lock, lockqa, pass, runs};
 
 type Said = Result<String, Failure>;
 
@@ -80,11 +80,13 @@ pub fn start_pass(
 ) -> Said {
     let key = key_of(&repo.name, number);
     let facts = reviewable(state_dir, repo, number, full)?;
+    // a pass for news takes the head its earlier pass reviewed
+    let news = !pass::news(ctx, &key)?.is_empty();
     claim::take(
         ctx.conn,
         &key,
         Claim::new(session, &facts.head, &facts.author, ctx.now),
-        full,
+        full || news,
     )?;
     let level = level::of(state_dir, &repo.name, &facts.author);
     // the lock is a change request: it takes the place of your approval at this head, and the card offers it back

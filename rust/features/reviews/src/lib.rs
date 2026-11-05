@@ -22,6 +22,7 @@ pub mod mark;
 pub mod mine;
 mod pass;
 mod passsteps;
+mod plan;
 pub mod press;
 mod queue;
 mod refschange;

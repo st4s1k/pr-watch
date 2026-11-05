@@ -43,6 +43,11 @@ pub fn permissions(kind: Kind) -> Vec<String> {
             .map(|sub| format!("Bash(git {sub}:*)")),
     );
     rules.extend(spec.skills.iter().map(|skill| format!("Skill({skill})")));
+    rules.extend(
+        spec.web
+            .iter()
+            .map(|site| format!("WebFetch(domain:{site})")),
+    );
     rules
 }
 

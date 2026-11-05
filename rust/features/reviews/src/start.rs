@@ -14,7 +14,7 @@ use crate::closes;
 use crate::holds::{self, Hold};
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{limit, pass, time};
+use crate::{limit, pass, plan, time};
 
 /// The queue the passes of other people's PRs are in.
 pub const PRS: &str = "prs";
@@ -31,15 +31,26 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
 }
 
 /// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
-/// `start-pass` does not refuse a Not reviewed PR or a head reviewed before.
-fn first_words(repo: &str, number: &str, head: &str, by_hand: bool) -> String {
+/// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not
+/// taken for a duplicate.
+fn first_words(repo: &str, number: &str, head: &str, (by_hand, news): (bool, &[String])) -> String {
+    let since = if news.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " It is for what came since your review of {}: {} (a reply, a review or a resolved thread), not a duplicate. Read that, then end as usual, also when it asks for nothing.",
+            &head[..head.len().min(7)],
+            news.join(", ")
+        )
+    };
     format!(
-        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.",
+        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since}",
         if by_hand { " --full" } else { "" }
     )
 }
 
-/// Why `entry` cannot start now: outside the working hours (a Review now ignores them) and the day's limit.
+/// Why `entry` cannot start now: Claude's plan limit, outside the working hours (a Review now ignores them), the day's
+/// limit, the author's quiet time and the limits of Settings › Usage.
 pub fn holds_for(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -54,10 +65,17 @@ pub fn holds_for(
         until: Some(until),
         limit: None,
     };
+    // Claude's plan has no room until its reset, for a pass you asked for too
+    if let Some(reset) = plan::until(ctx.conn, now)? {
+        holds.push(hold("plan", reset));
+    }
     if entry.asked.is_none() {
         if let Some(begins) = time::hours_begin(rules.hours, ctx.now) {
             holds.push(hold("hours", begins));
         }
+    }
+    if let Some(until) = entry.quiet_until(rules.quiet).filter(|until| *until > now) {
+        holds.push(hold("quiet", until));
     }
     if let Some(max) = rules.max_per_day {
         if limit::today(ctx.conn, ctx.now)? >= max {
@@ -171,7 +189,8 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
     } else if picture.mine {
         crate::mine::first_words(repo, &number)
     } else {
-        first_words(repo, &number, &picture.head, by_hand)
+        let news = pass::news(ctx, key).map_err(|why| why.line)?;
+        first_words(repo, &number, &picture.head, (by_hand, &news))
     };
     let job = Job {
         kind: Kind::Review,

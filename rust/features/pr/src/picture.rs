@@ -45,6 +45,35 @@ pub struct Review {
     pub mine: bool,
     /// GitHub's page for the review.
     pub url: String,
+    /// When it was sent (GitHub's stamp).
+    pub at: String,
+}
+
+/// A person's latest word on the PR after which your review may be out of date: a comment, a reply, a review with
+/// words.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Said {
+    pub by: String,
+    pub at: String,
+}
+
+/// A thread of yours that someone other than you resolved ("someone": GitHub names nobody).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Resolved {
+    pub id: String,
+    pub by: String,
+}
+
+/// What the last pass of the PR had read when it began: the head, the time, and which of your threads others had
+/// resolved. What comes after it is news.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Mark {
+    pub head: String,
+    pub at: String,
+    pub resolved: Vec<String>,
 }
 
 /// The repo's own "Stale main" check on a PR's head: `state` is red, pending or green, `text` its description.
@@ -112,6 +141,8 @@ pub struct Picture {
     pub reviews: Vec<Review>,
     /// Open findings: threads you started that are not resolved.
     pub findings: u32,
+    /// Those of them nobody has answered: your comment is the last in the thread.
+    pub unanswered: u32,
     /// Open comments of teammates.
     pub teammate_comments: u32,
     /// Those open comments, one thread each.
@@ -124,6 +155,9 @@ pub struct Picture {
     pub ticket: String,
     /// How many commits the PR has (0: not read).
     pub commits: u32,
+    /// Others' latest words, and the threads of yours they resolved: the raw facts of `news`.
+    pub said: Vec<Said>,
+    pub resolved: Vec<Resolved>,
     /// The page of the review that asks for changes (the latest of those still open); "" when none does.
     pub changes_url: String,
     pub stale_main: Option<StaleMain>,
@@ -178,19 +212,61 @@ pub struct Picture {
     /// The head a review pass of yours ended on, whether or not it posted to GitHub.
     #[serde(skip)]
     pub ended_head: String,
+    /// What the last pass of this head had read when it began (empty: none, or of another head).
+    #[serde(skip)]
+    pub marked: Mark,
 }
 
 impl Picture {
-    /// The head has your review (on GitHub, the private one of your own PR, or a pass that ended on it), or the job
-    /// that just ended says it does.
+    /// The head has your review (on GitHub, the private one of your own PR, or a pass that ended on it) and nothing
+    /// came after it (`news`), or the job that just ended says it does.
     pub fn reviewed(&self) -> bool {
         self.reviewed_now.unwrap_or_else(|| {
-            self.reviews
+            (self
+                .reviews
                 .iter()
                 .any(|review| review.mine && review.head == self.head)
                 || (!self.head.is_empty()
-                    && (self.private_head == self.head || self.ended_head == self.head))
+                    && (self.private_head == self.head || self.ended_head == self.head)))
+                && self.news().is_empty()
         })
+    }
+
+    /// Who did something on another's PR after your review of its head, which the review could not have read: a word
+    /// after the last pass began (else after your last review there), or a thread of yours resolved that the pass did
+    /// not find resolved. Sorted, each once. Your own PR has none: its teammates' words are its comments.
+    pub fn news(&self) -> Vec<String> {
+        if self.mine {
+            return Vec::new();
+        }
+        let since = if self.marked.at.is_empty() {
+            self.reviews
+                .iter()
+                .filter(|review| review.mine && review.head == self.head)
+                .map(|review| review.at.as_str())
+                .max()
+                .unwrap_or("")
+        } else {
+            self.marked.at.as_str()
+        };
+        if since.is_empty() {
+            return Vec::new();
+        }
+        let mut who: Vec<String> = self
+            .said
+            .iter()
+            .filter(|said| said.at.as_str() > since)
+            .map(|said| said.by.clone())
+            .chain(
+                self.resolved
+                    .iter()
+                    .filter(|one| !self.marked.resolved.contains(&one.id))
+                    .map(|one| one.by.clone()),
+            )
+            .collect();
+        who.sort();
+        who.dedup();
+        who
     }
 
     /// Your last verdict on the PR (an approval, a change request or a dismissal) and the head it was given at.
@@ -227,5 +303,81 @@ impl Picture {
             && self.waits.is_empty()
             && self.held.is_none()
             && !self.change_asked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reviewed_at_nine() -> Picture {
+        Picture {
+            head: "h1".into(),
+            reviews: vec![Review {
+                mine: true,
+                head: "h1".into(),
+                at: "2026-11-02T09:00:00Z".into(),
+                ..Review::default()
+            }],
+            ..Picture::default()
+        }
+    }
+
+    fn said(by: &str, at: &str) -> Said {
+        Said {
+            by: by.into(),
+            at: at.into(),
+        }
+    }
+
+    #[test]
+    fn a_word_after_your_review_is_news_and_one_before_it_is_not() {
+        let mut picture = reviewed_at_nine();
+        picture.said = vec![
+            said("eve", "2026-11-02T08:59:00Z"),
+            said("bob", "2026-11-02T09:30:00Z"),
+        ];
+        assert_eq!(picture.news(), ["bob"]);
+        assert!(!picture.reviewed());
+        picture.said = vec![said("eve", "2026-11-02T08:59:00Z")];
+        assert!(picture.news().is_empty());
+        assert!(picture.reviewed());
+    }
+
+    #[test]
+    fn the_pass_that_began_moves_the_line_and_lists_the_threads_it_found_resolved() {
+        let mut picture = reviewed_at_nine();
+        picture.said = vec![said("eve", "2026-11-02T09:30:00Z")];
+        picture.resolved = vec![
+            Resolved {
+                id: "a".into(),
+                by: "eve".into(),
+            },
+            Resolved {
+                id: "b".into(),
+                by: "bob".into(),
+            },
+        ];
+        picture.marked = Mark {
+            head: "h1".into(),
+            at: "2026-11-02T10:00:00Z".into(),
+            resolved: vec!["a".into()],
+        };
+        assert_eq!(
+            picture.news(),
+            ["bob"],
+            "a is listed by the mark, eve's word is older than it"
+        );
+    }
+
+    #[test]
+    fn your_own_pr_and_a_head_never_reviewed_have_no_news() {
+        let mut picture = reviewed_at_nine();
+        picture.said = vec![said("eve", "2026-11-02T09:30:00Z")];
+        picture.mine = true;
+        assert!(picture.news().is_empty());
+        picture.mine = false;
+        picture.reviews.clear();
+        assert!(picture.news().is_empty());
     }
 }

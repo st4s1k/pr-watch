@@ -8,7 +8,7 @@ use prw_core::wire::{refused, usage, Failure};
 use serde_json::{json, Value};
 
 use crate::flow::{self, entering, job_kind};
-use crate::picture::Picture;
+use crate::picture::{Mark, Picture};
 use crate::pr::{self, Pr};
 use crate::waits;
 
@@ -26,6 +26,8 @@ pub const PASS: &str = "pass";
 pub const PASS_ENDED: &str = "pass-ended";
 /// When it ended (the stamp), for the card's "reviewed at".
 pub const PASS_ENDED_AT: &str = "pass-ended-at";
+/// What the last pass began with (a `Mark`, key: the PR): news is what came after it.
+pub const PASS_MARK: &str = "pass-mark";
 /// When a reply went up, and that its post got no answer (it may be there: the next try reads the thread first);
 /// both kept at `<PR>/<thread>` for the card.
 pub const REPLY_POSTED_AT: &str = "reply-posted-at";
@@ -165,6 +167,10 @@ impl Ctx<'_> {
         picture.pass_active = door::read(self.conn, PASS, key)?
             .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused"));
         picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
+        picture.marked = keep::note_get(self.conn, PASS_MARK, key)?
+            .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
+            .filter(|mark| mark.head == picture.head)
+            .unwrap_or_default();
         picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
             || keep::staged(self.conn, key)?.is_some();
         picture.staged_unread =

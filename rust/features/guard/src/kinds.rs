@@ -35,10 +35,15 @@ pub struct Spec {
     pub gh: &'static [&'static str],
     /// May run the repo's own build and test commands (a review only reads).
     pub builds: bool,
+    /// The public sites it may fetch pages from (`WebFetch`), by domain; any other page is refused.
+    pub web: &'static [&'static str],
     /// A later job reopens the PR's ended session of this kind. A review pass does not: each pass is new work on a
     /// new head, so it needs the whole first prompt, which a resumed chat never hears again.
     pub resumes: bool,
 }
+
+/// The OpenAPI spec pages: a review quotes the rule it cites from them.
+const SPEC_SITES: [&str; 2] = ["swagger.io", "spec.openapis.org"];
 
 const REPORT: Word = word(
     "report",
@@ -171,6 +176,7 @@ const REVIEW: Spec = Spec {
         "api",
     ],
     builds: false,
+    web: &SPEC_SITES,
     resumes: false,
 };
 
@@ -231,6 +237,7 @@ const FIX: Spec = Spec {
         "api",
     ],
     builds: true,
+    web: &[],
     resumes: true,
 };
 
@@ -256,6 +263,7 @@ const CONFLICT: Spec = Spec {
     git_writes: &["add", "rm", "mv"],
     gh: &["pr view", "pr diff"],
     builds: true,
+    web: &[],
     resumes: true,
 };
 
@@ -281,6 +289,7 @@ const CHECK: Spec = Spec {
     git_writes: &["add", "rm", "mv"],
     gh: &["pr view", "pr checks", "run view", "run list", "api"],
     builds: true,
+    web: &[],
     resumes: true,
 };
 
@@ -316,6 +325,7 @@ const PLAN: Spec = Spec {
     git_writes: &[],
     gh: &["pr view", "pr list", "issue view", "api"],
     builds: false,
+    web: &[],
     resumes: true,
 };
 
@@ -377,6 +387,7 @@ const BUILD: Spec = Spec {
         "api",
     ],
     builds: true,
+    web: &[],
     resumes: true,
 };
 
@@ -423,6 +434,7 @@ const CHAT: Spec = Spec {
         "api",
     ],
     builds: false,
+    web: &[],
     resumes: true,
 };
 

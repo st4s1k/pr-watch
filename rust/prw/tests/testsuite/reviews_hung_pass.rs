@@ -7,7 +7,7 @@ use common::reviewsworld::{check, github, prw, CONFIG, T1};
 use common::World;
 use serde_json::Value;
 
-use crate::parity_reviews::running;
+use crate::parity_reviews::{card, running, serve, status};
 
 const ID: &str = "review-orders-201";
 const MIN_31: &str = "2026-11-02T10:31:00Z";
@@ -52,6 +52,10 @@ fn a_pass_past_its_time_limit_ends_even_with_no_events_and_is_tried_once_more() 
     check(&w, MIN_31);
     // the first stop at the limit: tried once more, but last in line; 202 has the worker
     assert_eq!(pass_state(&w), "queued", "tried once more");
+    let server = serve(&w, MIN_31);
+    let queued = card(&status(&server), 201)["queued"].clone();
+    server.stop();
+    assert_eq!(queued["retried"], true, "{queued}");
     assert_eq!(running(&w), ["review-orders-202"]);
     // 202 and 204 are done with: the retry gets its turn
     for number in ["202", "204"] {

@@ -4,7 +4,8 @@ use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{clock, keep};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, PASS_MARK};
+use prw_pr::picture::Mark;
 use prw_pr::pr::Pr;
 
 pub use prw_pr::engine::PASS;
@@ -12,6 +13,8 @@ const SESSION: &str = "pass-session";
 const BY_HAND: &str = "pass-asked";
 const READ: &str = "pass-head";
 const RESUME: &str = "pass-resume";
+/// Who did something since the PR's last review, for the pass that is for it (key: the PR).
+const NEWS: &str = "pass-news";
 
 /// The pass's state id, if the PR has one.
 pub fn state(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
@@ -46,7 +49,7 @@ pub fn queue_short(ctx: &mut Ctx, key: &str, short: &str) -> Result<(), Failure>
 
 fn queue_pass(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     door::forget(ctx.conn, PASS, key)?;
-    for kind in [SESSION, BY_HAND, RESUME, crate::short::NOTE] {
+    for kind in [SESSION, BY_HAND, RESUME, NEWS, crate::short::NOTE] {
         keep::note_del(ctx.conn, kind, key)?;
     }
     go(ctx, key, "queue", Who::App.word()).map(|_| ())
@@ -73,9 +76,23 @@ pub fn session_in(conn: &Connection, key: &str) -> Result<Option<String>, Failur
 /// The pass runs in session `id`; `by_hand` when you asked for it.
 pub fn started(ctx: &mut Ctx, key: &str, id: &str, by_hand: bool) -> Result<(), Failure> {
     keep::note_put(ctx.conn, SESSION, key, id)?;
-    let head = ctx.picture(key)?.head;
+    let picture = ctx.picture(key)?;
+    let head = picture.head;
     keep::note_put(ctx.conn, READ, key, &head)?;
+    // what comes after this moment is news for the next pass, also what lands while this one runs
+    let mark = Mark {
+        head: head.clone(),
+        at: clock::stamp(ctx.now),
+        resolved: picture.resolved.into_iter().map(|one| one.id).collect(),
+    };
+    keep::note_put(
+        ctx.conn,
+        PASS_MARK,
+        key,
+        &serde_json::to_string(&mark).unwrap_or_default(),
+    )?;
     keep::note_del(ctx.conn, RESUME, key)?;
+    crate::plan::forget(ctx.conn, key)?;
     if by_hand {
         keep::note_put(ctx.conn, BY_HAND, key, "1")?;
     } else {
@@ -108,7 +125,21 @@ pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
         key,
         &clock::stamp(ctx.now),
     )?;
+    keep::note_del(ctx.conn, NEWS, key)?;
     keep::note_del(ctx.conn, RESUME, key)
+}
+
+/// The pass is for what came since the PR's last review: these people did it (`start-pass` then takes the reviewed head
+/// again, and the first words say so).
+pub fn news_put(ctx: &mut Ctx, key: &str, who: &[String]) -> Result<(), Failure> {
+    keep::note_put(ctx.conn, NEWS, key, &who.join(", "))
+}
+
+/// Who did something since the PR's last review, when the pass is for that; empty for any other pass.
+pub fn news(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {
+    Ok(keep::note_get(ctx.conn, NEWS, key)?
+        .map(|who| who.split(", ").map(String::from).collect())
+        .unwrap_or_default())
 }
 
 pub fn ended_head(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {

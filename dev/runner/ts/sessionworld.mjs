@@ -7,7 +7,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync }
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { backAt, ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { poolName } from './agy.ts'
+import { poolName, quotaOf } from './agy.ts'
 import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
 import { tellSession } from './flowworld.mjs'
@@ -93,10 +93,16 @@ export function sessionWorld(given, dir, got) {
     claude: (answer, label, args, bin) => runClaude(f, dir, answer, label, args, bin),
     source: (pool) => settingsAt(f.t, [f.lane, '--source'], pool),
     agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
-    agyRefused: (words, until, pool) => {           // its pool rests until then, every runner; said once, by the one that began it
+    agyQuota: (pool) => quotaOf(readText(join(f.s, '.progress-quota.json')), pool, new Date()),
+    agySkipped: (pool, q) => {                      // rests until the limit's refill, like a refusal; the line says the percent
+      const first = rest(f.s, q.until, new Date(), pool)
+      const line = `${poolName(pool)} skipped: ${q.percent} % of ${q.of} left \u00b7 back ${backAt(new Date(q.until * 1000))}`
+      if (first) sayer(f)(`  ${line}`)
+    },
+    agyRefused: (words, until, pool, left) => {           // its pool rests until then, every runner; said once, by the one that began it
       const first = rest(f.s, until, new Date(), pool)
       const name = poolName(pool)
-      sayer(f)(`  ${name} refused: ${words} \u00b7 back ${backAt(new Date(until * 1000))}`)
+      sayer(f)(`  ${name} refused${left === undefined ? '' : ` at ${left} % left`}: ${words} \u00b7 back ${backAt(new Date(until * 1000))}`)
       if (first) tellSession('pr-watch-dev', `${name} refused: back to it ${backAt(new Date(until * 1000))}`, f.s)
     },
     agyMissed: (pool) => missed(f.s, pool),

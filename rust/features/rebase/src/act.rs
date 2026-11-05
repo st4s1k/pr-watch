@@ -4,13 +4,13 @@ use std::path::Path;
 
 use prw_core::door::Kept;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
-use prw_core::{door, keep, log, settings};
+use prw_core::wire::{refused, Failure};
+use prw_core::{checkouts, door, keep, log, settings};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
 
-use crate::rebase;
+use crate::{rebase, retarget};
 use crate::{REBASE_SWITCH, SOLVE_SWITCH};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
@@ -52,6 +52,38 @@ fn free_from_fixing(ctx: &mut Ctx, kept: &Kept, key: &str) -> Result<Option<Kept
     door::read(ctx.conn, PR, key)
 }
 
+/// A PR in Conflicts with main whose base is the branch of a merged PR of yours (GitHub says DIRTY once that branch is
+/// gone, and no trial merge or conflict session can fetch it): its base is set to main, it moves to Behind main and
+/// the rebase takes only its own commits. True when it did.
+fn move_off_merged(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    kept: &Kept,
+    key: &str,
+) -> Result<bool, Failure> {
+    let picture = ctx.picture(key)?;
+    let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
+    let (repo, git, number) = rebase::tools(state_dir, key)?;
+    if !picture.mine
+        || held.is_some()
+        || git.rebasing(&checkouts::worktree(state_dir, &repo.name, number))
+    {
+        return Ok(false);
+    }
+    let folder =
+        prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
+    let Some(under) = retarget::stranded(&git, &folder, &repo, &picture)? else {
+        return Ok(false);
+    };
+    let why = format!(
+        "base set to {} after #{} merged",
+        under.default, under.number
+    );
+    ctx.advance(key, kept, Pr::BehindMain, Who::App, &why)?;
+    rebase::run_under(ctx, state_dir, key, Some(under))?;
+    Ok(true)
+}
+
 fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let mut keys = open_keys(ctx)?;
     keys.sort();
@@ -64,6 +96,15 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
         let behind = kept.state == "behind_main" && kept.job.starts_with("rebase-");
         let conflict = kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-");
+        if conflict
+            && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)?
+            && move_off_merged(ctx, state_dir, &kept, &key).unwrap_or_else(|why| {
+                log::action(&why.line);
+                false
+            })
+        {
+            continue;
+        }
         if behind && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)? {
             if let Err(why) = rebase::run(ctx, state_dir, &key) {
                 log::action(&why.line);

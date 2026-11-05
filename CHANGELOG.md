@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR left on a merged PR's deleted branch is moved onto main
+
+- **Fixed** A PR of yours in Conflicts with main whose base was a merged PR of yours (its branch deleted with the merge)
+  now gets main as its base and is rebased with only its own commits. Before, it stayed in Conflicts for good: the trial
+  merge and the conflict session failed every check with "couldn't find remote ref".
+
 ## v1.291.4 · 2026-11-05
 
 ### Settings loads its look again

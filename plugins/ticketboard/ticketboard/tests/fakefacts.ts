@@ -14,7 +14,7 @@ export type FactsFile = {
   sessions_dir?: string; own_pid?: number; alive?: number[]; now_ms?: number; git?: Record<string, [string, string]>
   exiting?: number[]                                  // processes stuck exiting: there for kill -0, not running
   starts?: Record<string, string>                     // a pid's start as ps says it; else STARTED
-  jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]> } | null
+  jira?: { issues?: Record<string, JiraIssue>; events?: Record<string, JiraEvent[]>; children?: Record<string, string[]> } | null   // children: a story's subtasks, as Jira's parent = KEY finds them
   key_prs?: Record<string, KeyPr[]> | null             // a ticket key's PRs in any repo; null: GitHub does not answer
   push_runs?: Record<string, Run[]>                    // by host/owner/name: its runs of pushes to main, newest first
   http_codes?: Record<string, string>                  // a URL's status code to a plain GET; none: no answer
@@ -101,6 +101,11 @@ export class FakeFacts implements Facts {
   async jiraIssues(keys: string[]) {
     if (!this.f.jira) throw new JiraError('No Jira credentials.')
     return Object.entries(this.f.jira.issues || {}).filter(([k]) => keys.includes(k)).map(([, i]) => i)
+  }
+  async jiraProbe(keys: string[], parent: string) {
+    if (!this.f.jira) throw new JiraError('No Jira credentials.')
+    const wanted = [...keys, ...(this.f.jira.children?.[parent] || [])]
+    return Object.fromEntries(Object.entries(this.f.jira.issues || {}).filter(([k]) => wanted.includes(k)).map(([k, i]) => [k, i.updated]))
   }
   async jiraEvents(key: string) { return this.f.jira?.events?.[key] || [] }
 }

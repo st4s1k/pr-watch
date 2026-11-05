@@ -67,4 +67,6 @@ export interface Facts {
   jiraSite(): Promise<string>
   jiraIssues(keys: string[]): Promise<JiraIssue[]>
   jiraEvents(key: string): Promise<JiraEvent[]>
+  // The probe, never cached: each of `keys` and each subtask of `parent` with its `updated`, in one search
+  jiraProbe(keys: string[], parent: string): Promise<Record<string, string>>
 }

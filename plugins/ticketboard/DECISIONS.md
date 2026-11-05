@@ -69,7 +69,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   for the story, its subtasks and the tickets they link to: status, assignee, and every change and comment since the
   board's own "seen" (else since the story's last Jira sync), each linked. Read only, with the jira-ticket skill's
   credentials; never the shared `.jira-seen.json`. read.py `--jira` runs on the board's own 2-minute timer, apart from
-  the main read (a cold Jira is ~15 s); answers cached 2 minutes. "seen" is kept in `$.store` for every session. The
+  the main read (a cold Jira is ~15 s); answers cached 2 minutes (changed in 0.38.1: a 30-second probe asks for the read). "seen" is kept in `$.store` for every session. The
   status line adds "N new on Jira". A Slack card lists the thread links in WORK.md, SLACK-*.md and JIRA-*.md with their
   file; reading replies needs a Slack token, the maintainer's call.
 - **The branch decides the story, a pick overrides it** (2026-10-06): by default the board follows the branch checked
@@ -409,7 +409,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   Claude as the plugin's message, as a merged PR does: the key, title, old and new status, who moved it when the card's
   news says, and the link's words. The story and its subtasks are not told. The first read of a story only learns, so
   a reload or a pick tells no old move; a move while no session ran is not told. Jira is read every 2 minutes with
-  answers cached 2 minutes, so a move reaches the session within about 4. Not yet seen live on a real move. WORK.md
+  answers cached 2 minutes, so a move reaches the session within about 4 (changed in 0.38.1: within about 45 s; a linked ticket's PR news within 20 minutes). Not yet seen live on a real move. WORK.md
   needs no other shape; the skill is unchanged.
 - **0.36.0 A linked ticket's PRs and their deploy** (ABC-4766-pricing: ABC-4766 is blocked by ABC-4788, another team's
   ticket whose code goes in a repo we do not watch; AC 5 waits for its PR to merge and its deploy run on main to put it
@@ -471,13 +471,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   tickets folder fell back to `~/tickets` and every session counted as away. The reader runs `~/.local/bin/prw config
   <key>`. The messages for a missing story or tickets folder name the folder searched. The `~/tickets` fallback stays.
 - **0.37.7 Refresh reads Jira too** (pr-watch-dev, 2026-11-03; the maintainer: "yes make it refresh jira"). Refresh
-  asked GitHub and the local files only; the Jira card waited for its 2-minute timer and cache. Now Refresh also reads
+  asked GitHub and the local files only; the Jira card waited for its 2-minute timer and cache (changed in 0.38.1: the timer is a 30-second probe). Now Refresh also reads
   Jira at once, past the cache. The saved XML exports stay as they are: the jira-ticket skill fetches them.
 - **Next: a Jira change re-saves the story's exports** (pr-watch-dev, 2026-11-04; the maintainer, 02:17: "ticketboard
   auto refresh should also sync jira", then 02:32: "only when jira changes, why force download that changes nothing").
   Each refresh asks Jira one count: the story's tickets with `updated` after the last seen time, no rows back
   (`maxResults=0`). At 0 nothing more runs. Above 0 the board reads those tickets and runs one `prw jira sync` for
-  the picked story. This replaces the full Jira read every 2 minutes. Jira webhooks are out: they need a Jira admin and
+  the picked story. This replaces the full Jira read every 2 minutes (0.38.1 did that with a probe, by `updated`). Jira webhooks are out: they need a Jira admin and
   a public address (the maintainer, 02:34: "I need a solution that can work on every refresh and is not expensive",
   then "yes"). The board may write the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.
 - **0.38.0 a closed subtask is a row** (pr-watch-dev, 2026-11-05; the maintainer, 12:35, on API-4668: "oh, I missed
@@ -487,3 +487,22 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   under it. Only closed links fold into the last line, and with none the line is gone. The card's counts ("4 open · 1
   blocked") are as before. This changes item 3 of 0.28.0 above. SPEC.md and the ticket-workflow skill's table of what
   the board reads say it too.
+- **0.38.1 A Jira change shows within 45 s** (pr-watch-dev, 2026-11-05; the maintainer, ~12:22, carried by the
+  session that settled the topic: "I don't want that 2 min sync is not fast enough, if you can optimize, please do"). The Jira
+  timer is a probe now, every 30 s. One search asks `updated` of the card's tickets and of the story's subtasks
+  (`key in (…) OR parent = STORY`, `fields=updated`), asked every time, never from the cache and never written to it.
+  The same keys and times as at the last read: nothing more runs. A time moved, a key more or fewer: one full read, past
+  the cache. Why it was slow: the 2-minute timer met the 2-minute cache, which was written a second after the tick, so
+  every other tick got the old answer and a change waited up to 4 minutes (dig of 2026-11-05, dev/topics/jira-read-speed.md).
+  Worst delay: 30 s for the probe + about 15 s for the full read = 45 s, for a change made in Jira's page or by a
+  teammate too. Kept: Refresh (`r`) is a full read past the cache; a pick and the first read, 3 s after start, use the
+  cache. Two timed full reads stay, because the probe sees only Jira. Every 20th minute one, for a linked ticket's PRs on
+  GitHub (the "PR merged" and "deploy ended" messages to Claude); and a card that failed asks again every 2 minutes, as its
+  words say. A subtask new in Jira is not on the card after the read (the card's subtasks come from the story's saved
+  export), so the probe then compares with its own last answer, not with the card, or it would read at every tick.
+  Jira calls an hour, one story and one session: 120 probes + 6 changes x 21 + 3 timed reads x 21 = 309; before, 15 reads
+  x 21 = 315. Over 6 changes an hour it passes 315; a busy hour of changes costs the reads, not the probes.
+  Was (0.10.0, 0.35.0 and 0.37.7 above): Jira read in full every 2 minutes on a timer of its own, answers cached 2
+  minutes; a Jira change showed within about 4 minutes (2 minutes of timer, 2 of cache).
+  The "Next: a Jira change re-saves the story's exports" entry above keeps its plan; its one count each refresh can
+  now reuse this probe's answer. "Replaces the full Jira read every 2 minutes" is done here, by the probe.

@@ -120,3 +120,9 @@
 | A time in a note comes from date, run just before | .claude/settings.local.json | Wrote 19:20 and 19:24 for two events in a sessions-plan-row note without reading them; the hook's reminder made me take them out a minute later |
 | Commits here carry no AI attribution lines | dev/git-hooks/commit-msg | ed18977b8 and c3a08803a reached main with a Claude-Session line, which the commit-msg hook did not drop |
 | A build brief that adds a test says it is in Rust | dev/memory/git-and-github.md | 853f02c0f added a Python test of the commit-msg hook, since my brief named no language |
+| Before calling a leftover harmless, list every job that runs in that place. | dev/memory/talking-to-the-maintainer.md | At 23:07 I called orders#180's leftover files a tidy-up. At 23:15 its rebase failed on them until the 25-minute park. |
+| Stop an agent that runs a release only once the release is published. | dev/memory/dev-chat-role.md | I stopped two build agents while their release runs went on, so v1.301.2 and v1.301.3 were never published. |
+| A note's time comes from date, run in its own call first. | dev/board-window/src/notetime.rs | Six notes got guessed times, one to three minutes late, because I wrote them in the same command as date. |
+| A build agent's DECISIONS or spec line names the maintainer only on a quoted yes. | dev/agents/build.md | The Throw away build credited the maintainer with a choice the dev chat made. |
+| Read what a press does before saying it is the maintainer's only step. | rust/prw/tests/testsuite/fix_start_fails.rs | I said one Throw away frees orders#182, but it left the PR in Your call until a second press. The press now sends the PR on, and its test failed first on that case. |
+| A rare case gets the cheapest path. Count how often it comes before a lasting change. | dev/memory/talking-to-the-maintainer.md | I recommended a new push path over SSH for good, for the one PR that edits a workflow file. |

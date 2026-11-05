@@ -58,7 +58,7 @@ pub fn run(
             if outcome == Outcome::Pushed {
                 let folder = Path::new(&staged.folder);
                 if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
-                    lease::moved(ctx, key, &head)?;
+                    lease::moved(ctx, key, &head, false)?;
                     record(ctx, key, &head, &ids)?;
                 }
             }

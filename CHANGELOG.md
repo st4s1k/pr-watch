@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A rebase says so once
+- **Fixed** A rebased PR got its note twice, the second saying "(was <the same head>)". A review that ended right
+  after the rebase sent the PR back to Behind main, and the second rebase replayed nothing but pushed and posted again.
+- **Fixed** A rebase that replays nothing pushes nothing and posts no note.
+
 ### My PRs cards in Rust, part 3: the ready check's waits and questions, the review's head and a comment's word
 - **Added** Nothing changes for you until the Rust app replaces the old one. Then a My PRs card names what it waits
   for. That is a draft, a wait mark, the PR it is built on, or a question that blocks its ticket.

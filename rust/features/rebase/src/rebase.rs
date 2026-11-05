@@ -135,6 +135,16 @@ pub fn ended(
     job: &str,
 ) -> Result<Ran, Failure> {
     let key = picture.key.as_str();
+    // Nothing to replay: the branch is level with its base already, so there is nothing to push and nothing to say.
+    if kind == "rebase"
+        && git
+            .run(folder, &["rev-parse", "HEAD"])
+            .is_ok_and(|head| head == picture.head)
+    {
+        log::action(&format!("{key}: already on its base"));
+        let answer = done::apply(ctx, key, "rebased", job)?;
+        return Ok(Ran::Done(answer, "already on its base"));
+    }
     let pushed = lease::push(git, folder, &picture.branch, &picture.head).map_err(|why| {
         log::action(&format!("{key}: push failed: {why}"));
         usage(format!(
@@ -149,7 +159,7 @@ pub fn ended(
     };
     if pushed == Leased::Pushed {
         if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
-            lease::moved(ctx, key, &head)?;
+            lease::moved(ctx, key, &head, true)?;
         }
         keep::note_put(ctx.conn, FROM, key, &picture.head)?;
     }

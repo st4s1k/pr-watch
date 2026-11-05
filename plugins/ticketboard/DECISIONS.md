@@ -289,8 +289,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
      then. A click in the shut Sessions card selects it, which opens it while it is selected. Mark read leaves Jira
      open when the person opened it, else it shuts with nothing new.
   3. The Jira card: a title after each key; the story's open links grouped under Jira's word, said once, blockers
-     first; every closed ticket, subtask or link, folded into the last line ("8 closed  ABC-101 …"); "Tickets" is
-     a sub-heading only when news sits above it. On ABC-3334's shape: 14 rows to 9 open, 3 shut.
+     first; every closed link folded into the last line ("8 closed  ABC-101 …"); "Tickets" is a sub-heading only when
+     news sits above it. On ABC-3334's shape: 14 rows to 9 open, 3 shut.
+     Then (2026-11-05, 0.38.0): every subtask is its own row, closed ones too, in subtask order, with the status word
+     dim (the maintainer, on API-4668: "oh, I missed the closed, I thought all were pending", then "I thought they
+     would be displayed just the same but the status different"). Only closed links fold.
+     Was: every closed ticket, subtask or link, folded into the last line ("8 closed  ABC-101 …").
   4. One colour per meaning on every card: Jira's statuses now take the board's colours (red blocked, blue in
      progress, review, testing or QA, amber pending or on hold, dim closed, to do plain; `statusTone`).
   The view-only presses (view, closed stories, a subtask's steps, fold) moved out of register.tsx into `viewPress`
@@ -476,3 +480,10 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   the picked story. This replaces the full Jira read every 2 minutes. Jira webhooks are out: they need a Jira admin and
   a public address (the maintainer, 02:34: "I need a solution that can work on every refresh and is not expensive",
   then "yes"). The board may write the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.
+- **0.38.0 a closed subtask is a row** (pr-watch-dev, 2026-11-05; the maintainer, 12:35, on API-4668: "oh, I missed
+  the closed, I thought all were pending", then "I thought they would be displayed just the same but the status
+  different"). On the Jira card each subtask, open or closed, is a row in subtask order: key (a link), title, status,
+  assignee. The status word of a closed one keeps the dim tone (`statusTone`). A link under a closed subtask sits
+  under it. Only closed links fold into the last line, and with none the line is gone. The card's counts ("4 open · 1
+  blocked") are as before. This changes item 3 of 0.28.0 above. SPEC.md and the ticket-workflow skill's table of what
+  the board reads say it too.

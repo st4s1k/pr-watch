@@ -24,11 +24,12 @@ story's). Earlier tries and why they were dropped: `ticketboard.html` (boxes eve
 - NEXT and WAITS, one line each, on the card right under the story: what to do is read first (0.28.0). Buttons:
   WORK.md, PR (open the file or URL).
 - The Jira card: what others changed since Mark read, then the tickets as a tree, each with its key, title, status
-  and assignee. The story's links are grouped under Jira's word for them, blockers first, the word said once. Every
-  closed ticket folds into the last line. Under an open linked ticket, its PRs in any repo, found by its key in the
-  PR's title or branch: number, repo, title and one word, open, closed, merged, deploying, deployed or deploy failed (a
-  deploy run, a push run on the PR's base whose workflow's name says deploy, started after the merge; followed for 3
-  days). With nothing new the card is one line ("nothing new · 4 open · 1 blocked") until its heading opens it.
+  and assignee. Every subtask is a row, in order, closed ones too (status dim, 0.38.0). The story's links are grouped
+  under Jira's word for them, blockers first, the word said once. Closed links fold into the last line. Under an open
+  linked ticket, its PRs in any repo, found by its key in the PR's title or branch: number, repo, title and one word,
+  open, closed, merged, deploying, deployed or deploy failed (a deploy run, a push run on the PR's base whose
+  workflow's name says deploy, started after the merge; followed for 3 days). With nothing new the card is one line
+  ("nothing new · 4 open · 1 blocked") until its heading opens it.
 - Every card folds (0.30.0). A click anywhere on its heading line folds it to that line, another opens it; a dim ▾
   (open) or ▸ (folded) before the title says so. No Show or Hide buttons. A button on the heading (Mark read, ▲ ▼)
   keeps its own click. A folded heading still says what the card holds ("61% · 11 of 18 steps", "2 merged · 1

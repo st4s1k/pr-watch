@@ -1,6 +1,6 @@
 // The Jira card in two parts, each under its heading: what others changed since "mark read" (else since the story's
 // last Jira sync), one line each with who and when, the newest last; then the tickets with their title, status and
-// assignee, the closed ones folded into one line. Every key opens it on Jira. With nothing new it is one line, until
+// assignee, the closed links folded into one line. Every key opens it on Jira. With nothing new it is one line, until
 // opened (the maintainer, 2026-10-08: "I want this prettier, more modern, better UI/UX"). And the Slack card: the
 // thread links in the story's notes. Pure.
 import type { Jira, JiraTicket, LinkedPr, SlackLink, Tone } from '../model.ts'
@@ -49,9 +49,10 @@ export function jiraRows(jira: Jira | null | undefined, w: number, storyKey = ''
 }
 
 // The tickets as a tree (the maintainer, 2026-10-07: "would like to see tickets and subtasks displayed in a tree"): the
-// story; its open subtasks, each with the tickets it links; then the open tickets the story links, grouped under Jira's
-// own word for the link, blockers first ("blocked by ABC-3326"), each over its PRs in any repo; every closed one folded
-// into the last line. Each line: the key (a link to Jira), its title, then status and assignee, each in one column for
+// story; its subtasks in order, closed ones too (the maintainer, 2026-11-05: "I thought they would be displayed just the
+// same but the status different"), each with the open tickets it links; then the open tickets the story links, grouped
+// under Jira's own word for the link, blockers first ("blocked by ABC-3326"), each over its PRs in any repo; the closed
+// links folded into the last line. Each line: the key (a link to Jira), its title, then status and assignee, each in one column for
 // the whole tree; a PR's line: its number (a link), repo and title, and one word for where it stands.
 type Branch = { lead: string; how: string; t?: JiraTicket; closed?: JiraTicket[]; pr?: LinkedPr }
 const PR_TONE: Record<string, Tone> = { open: 'blue', deploying: 'blue', merged: 'amber', deployed: 'green', 'deploy failed': 'red', closed: 'dim' }
@@ -64,11 +65,11 @@ const byHow = (a: JiraTicket, b: JiraTicket) => rank(a) - rank(b) || howOf(a).lo
 const prKey = (pr: LinkedPr) => 'jira-pr-' + pr.repo + '-' + pr.number
 function ticketTree(tickets: JiraTicket[], w: number): Row[] {
   const story = tickets.find((t) => t.rel === 'story')
-  const open = tickets.filter((t) => t.rel === 'subtask' && !t.closed)
+  const subtasks = tickets.filter((t) => t.rel === 'subtask')
   const links = tickets.filter((t) => t.rel === 'linked' && !t.closed)
-  const closed = tickets.filter((t) => t.rel !== 'story' && t.closed)
-  const parent = (t: JiraTicket) => (open.some((s) => s.key === t.via) ? t.via : '')    // under an open subtask, else the story
-  const kids = [...open.map((t) => ({ t, closed: undefined, how: '', under: links.filter((l) => parent(l) === t.key).sort(byHow) })),
+  const closed = tickets.filter((t) => t.rel === 'linked' && t.closed)
+  const parent = (t: JiraTicket) => (subtasks.some((s) => s.key === t.via) ? t.via : '')    // under a subtask, else the story
+  const kids = [...subtasks.map((t) => ({ t, closed: undefined, how: '', under: links.filter((l) => parent(l) === t.key).sort(byHow) })),
     ...links.filter((l) => !parent(l)).sort(byHow).map((t) => ({ t, closed: undefined, how: howOf(t), under: [] as JiraTicket[] })),
     ...(closed.length ? [{ t: undefined, closed, how: '', under: [] as JiraTicket[] }] : [])]
   const lines: Branch[] = story ? [{ lead: '', how: '', t: story }] : []
@@ -88,7 +89,7 @@ function ticketTree(tickets: JiraTicket[], w: number): Row[] {
   const head = (b: Branch): Seg[] => [T('  ' + b.lead, { d: true }), ...(b.how ? [T(pad(b.how, howW), { d: true })] : []),
     b.t ? link('jira-' + b.t.key, b.t.key, b.t.url) : b.pr ? link(prKey(b.pr), '#' + b.pr.number, b.pr.url)
       : T(b.closed!.length + ' closed', { d: true })]
-  const live = tickets.filter((t) => !t.closed || t.rel === 'story')
+  const live = tickets.filter((t) => !t.closed || t.rel !== 'linked')       // the rows with a status: all but the folded
   const statusW = Math.min(14, Math.max(0, ...live.map((t) => t.status.length), ...lines.map((b) => b.pr?.state.length || 0))) + 2
   const whoW = Math.min(16, Math.max(6, ...live.map((t) => (t.assignee || 'nobody').length)))
   const col = Math.min(Math.floor(w / 2), Math.max(...lines.map((b) => widthOf(head(b)))) + 2)   // where the titles start

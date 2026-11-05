@@ -150,7 +150,8 @@ easily view them and copy them for people who make the architectural or design d
 
 ## The plan
 
-1. **Read.** `prw step $KEY read`. The ticket, its parent, its links and comments, and the names of its attachments.
+1. **Read.** `prw step $KEY read` (skip it when your first brief says the ticket is already at Planning: it is
+   refused). The ticket, its parent, its links and comments, and the names of its attachments.
    Use only the jira-ticket skill's read commands: `prw jira fetch <key> $WORK/<key>.xml`,
    then `prw jira render $WORK/<key>.xml --comments` beside it. Never its sync or a WORK.md: they write in your user's
    own ticket folders, where PR Watch looks for who is on a ticket.
@@ -175,6 +176,8 @@ easily view them and copy them for people who make the architectural or design d
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
+   Search the checkout with `grep` or `rg`; `git grep` is refused. Read origin/main with `git show origin/main:<path>`
+   and `git ls-tree`.
 5. **Plan.** `prw step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
    with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
    says; one that still has no test is a question, never a guess. Its first line is `Goal:` and one sentence in your

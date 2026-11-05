@@ -122,10 +122,17 @@ pub fn unclaim(
     if kept(conn, key).is_none() {
         return Ok(format!("{key}: nobody claimed it."));
     }
-    keep::note_del(conn, NOTE, key).map_err(|failure| failure.line)?;
     let data = read::kept(conn);
     let rows = read::all(&data);
     let steps = steps_of(conn, &rows);
+    for one in reach(conn, key) {
+        if steps.get(&one).is_some_and(|(step, _)| step == "not_yours") {
+            if let Some(line) = work::found(state_dir, conn, &one)? {
+                return Err(line);
+            }
+        }
+    }
+    keep::note_del(conn, NOTE, key).map_err(|failure| failure.line)?;
     for one in reach(conn, key) {
         let at_not_yours = steps.get(&one).is_some_and(|(step, _)| step == "not_yours");
         let row = rows

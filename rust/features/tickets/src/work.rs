@@ -16,7 +16,7 @@ use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
-use crate::{branches, claims, click, instructions, pick, pickcode, prs, read};
+use crate::{branches, button, claims, click, instructions, pick, pickcode, prs, read};
 
 const NOTE: &str = "ticket-work";
 
@@ -123,7 +123,7 @@ fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
 }
 
 /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
-fn brief(row: &Value, work: &Work, state_dir: &Path) -> String {
+fn brief(row: &Value, work: &Work, state_dir: &Path, at_plan: bool) -> String {
     let (key, title) = (
         row["key"].as_str().unwrap_or(""),
         row["title"].as_str().unwrap_or(""),
@@ -144,6 +144,11 @@ fn brief(row: &Value, work: &Work, state_dir: &Path) -> String {
         "The ticket's folder ($WORK): {}\n",
         paths::ticket_work(state_dir, key).display()
     ));
+    if at_plan {
+        text.push_str(&format!(
+            "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
+        ));
+    }
     let rules = instructions::for_start(state_dir, &work.repo);
     if !rules.is_empty() {
         text.push_str(&rules);
@@ -220,9 +225,14 @@ fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, Str
 }
 
 /// The plan session of `row`, launched in `work`'s folder with the ticket and your instructions for that repo.
-fn launch_plan(state_dir: &Path, row: &Value, work: &Work) -> Result<String, String> {
+fn launch_plan(
+    state_dir: &Path,
+    row: &Value,
+    work: &Work,
+    at_plan: bool,
+) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
-    let input = brief(row, work, state_dir);
+    let input = brief(row, work, state_dir, at_plan);
     let folder = paths::ticket_work(state_dir, key);
     std::fs::create_dir_all(&folder)
         .map_err(|why| format!("{} cannot be made: {why}", folder.display()))?;
@@ -239,18 +249,44 @@ fn launch_plan(state_dir: &Path, row: &Value, work: &Work) -> Result<String, Str
     launch::start(state_dir, &job).and_then(|got| started(got, key))
 }
 
-/// Refuses Start on an In Progress ticket while a branch on origin names its key: someone, you by hand, is on it. A
-/// branch that cannot be looked up is no answer, so no start.
-fn on_origin(state_dir: &Path, key: &str) -> Result<(), String> {
+/// The line saying a branch on origin names `key` (someone is on it by hand); none when no branch does. A branch that
+/// cannot be looked up is no answer: an error.
+fn on_origin(state_dir: &Path, key: &str) -> Result<Option<String>, String> {
     let found = branches::naming(state_dir, key)
         .map_err(|why| format!("{key}: its branches on origin cannot be read: {why}"))?;
-    if found.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
+    Ok((!found.is_empty()).then(|| {
+        format!(
             "{key}: someone is on it, a branch on origin names it ({})",
             found.join(", ")
-        ))
+        )
+    }))
+}
+
+/// The one check of "someone is already on it" (dev/specs/ticket-states.md, decision 3), minus the claims: a PR of
+/// any state that names `key`, else a branch on origin that names it. A ticket PR Watch's own session worked on has
+/// its own branch, so with a session of PR Watch's on it only a PR counts. A line names what was found; none when
+/// nobody is on it; an error when a branch cannot be looked up.
+pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
+    if let Some(pr) = prs::by_ticket(conn)
+        .get(key)
+        .and_then(|list| prs::shown(list))
+    {
+        return Ok(Some(format!(
+            "{key}: on it by hand: {} #{}",
+            pr.repo, pr.number
+        )));
+    }
+    if !button::no_session(conn, key) {
+        return Ok(None);
+    }
+    on_origin(state_dir, key)
+}
+
+/// `found`, and a claim on it (or on its story) too: what every way into Starting asks first.
+pub fn on_it(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<String>, String> {
+    match claims::held(conn, key) {
+        Some(line) => Ok(Some(line)),
+        None => found(state_dir, conn, key),
     }
 }
 
@@ -298,12 +334,14 @@ pub fn start_by(
         return Err(format!("{key} is not yours in Jira"));
     }
     if by == "you" && row["category"] == read::PROGRESS {
-        on_origin(state_dir, key)?;
+        if let Some(line) = on_origin(state_dir, key)? {
+            return Err(line);
+        }
     }
     let work = prepare(state_dir, conn, row)?;
     move_as(conn, reg, (key, "read", by), pinned, now)?;
     keep_work(conn, key, &work)?;
-    match launch_plan(state_dir, row, &work) {
+    match launch_plan(state_dir, row, &work, false) {
         Ok(said) => {
             log::action(&format!("tickets: {key} started in {}", work.repo));
             Ok(said)
@@ -322,6 +360,9 @@ pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Resul
     if !live_sessions_of(conn, key).is_empty() {
         return Ok(format!("{key}: a session works on it"));
     }
+    if let Some(line) = on_it(state_dir, conn, key)? {
+        return Err(line);
+    }
     if let Some(session) = last_session(conn, key) {
         launch::resume_with(
             state_dir,
@@ -338,7 +379,7 @@ pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Resul
             work
         }
     };
-    launch_plan(state_dir, row, &work)
+    launch_plan(state_dir, row, &work, true)
 }
 
 /// Stop on `key`: the step stops, its plan and build sessions end. Its branch, folder and plan stay.
@@ -384,6 +425,9 @@ pub fn resume(
     let pinned = click::pinned(conn, key, version)?;
     let session =
         last_session(conn, key).ok_or_else(|| format!("{key} has no session to resume"))?;
+    if let Some(line) = on_it(state_dir, conn, key)? {
+        return Err(line);
+    }
     move_by_you(conn, reg, (key, "resume"), pinned, now)?;
     let said = format!("{key}: resumed, session {} goes on", session.id);
     match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {

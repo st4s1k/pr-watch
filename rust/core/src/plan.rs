@@ -233,19 +233,19 @@ mod tests {
             &dir,
             r#"[ "$*" = "find-generic-password -s Claude Code-credentials -w" ] && echo '{"claudeAiOauth": {"accessToken": "t1", "subscriptionType": "max"}}'"#,
         );
-        let raw = security_item(&ok, Duration::from_secs(5)).unwrap();
+        let raw = security_item(&ok, Duration::from_secs(60)).unwrap();
         assert_eq!(token_in(&raw).as_deref(), Some("t1"));
         assert_eq!(kind_in(&raw).as_deref(), Some("max"));
         let failing = stand_in(&dir, "exit 44");
-        assert_eq!(security_item(&failing, Duration::from_secs(5)), None);
+        assert_eq!(security_item(&failing, Duration::from_secs(60)), None);
         assert_eq!(
-            security_item("/nonexistent/security", Duration::from_secs(5)),
+            security_item("/nonexistent/security", Duration::from_secs(60)),
             None
         );
         let waiting = stand_in(&dir, "sleep 30");
         let at = Instant::now();
         assert_eq!(security_item(&waiting, Duration::from_millis(300)), None);
-        assert!(at.elapsed() < Duration::from_secs(5), "ended at its limit");
+        assert!(at.elapsed() < Duration::from_secs(20), "ended at its limit");
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 19] = [
+pub const ENTRIES: [Entry; 20] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -18,6 +18,11 @@ pub const ENTRIES: [Entry; 19] = [
         path: "serve.lock",
         owner: "prw-serve's single start",
         lifetime: "locked while prw serve runs; the system drops the lock with the process",
+    },
+    Entry {
+        path: "rebase.lock",
+        owner: "prw-rebase's turn",
+        lifetime: "locked while a rebase runs, so one runs at a time; the system drops the lock with the process",
     },
     Entry {
         path: "logs/<name>.log",
@@ -112,6 +117,10 @@ pub fn config(state_dir: &Path) -> PathBuf {
 
 pub fn serve_lock(state_dir: &Path) -> PathBuf {
     state_dir.join("serve.lock")
+}
+
+pub fn rebase_lock(state_dir: &Path) -> PathBuf {
+    state_dir.join("rebase.lock")
 }
 
 pub fn db(state_dir: &Path) -> PathBuf {

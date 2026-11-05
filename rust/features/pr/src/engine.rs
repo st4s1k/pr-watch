@@ -18,6 +18,8 @@ pub const PRIVATE: &str = "privreviewed";
 /// The note that the staged fixes wait for the private review to read them (key: the PR). Put when a fix session says
 /// its fixes are staged and Private review is on; the review's end takes it away.
 pub const STAGED_UNREAD: &str = "staged-unread";
+/// The note (key: `<pr>/<head>`) that a head is the earlier head `value` with its patches unchanged, after a rebase.
+pub const REBASED_SAME: &str = "rebased-same";
 /// The head each review pass ended on (kept by the reviews).
 /// The table of the review passes (the reviews crate owns it).
 pub const PASS: &str = "pass";

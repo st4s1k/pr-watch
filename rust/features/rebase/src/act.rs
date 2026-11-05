@@ -11,7 +11,8 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
 
-use crate::{rebase, retarget};
+use crate::rebase::By;
+use crate::{rebase, result, retarget};
 use crate::{REBASE_SWITCH, SOLVE_SWITCH};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
@@ -67,13 +68,15 @@ fn move_off_merged(
     let (repo, git, number) = rebase::tools(state_dir, key)?;
     if !picture.mine
         || held.is_some()
+        || !result::due(ctx, &picture)
         || git.rebasing(&checkouts::worktree(state_dir, &repo.name, number))
     {
         return Ok(false);
     }
     let folder =
         prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
-    let Some(under) = retarget::stranded(&git, &folder, &repo, &picture)? else {
+    let Some(under) = retarget::stranded(ctx, state_dir, (&git, &folder), (&repo, &picture))?
+    else {
         return Ok(false);
     };
     let why = format!(
@@ -81,13 +84,15 @@ fn move_off_merged(
         under.default, under.number
     );
     ctx.advance(key, kept, Pr::BehindMain, Who::App, &why)?;
-    rebase::run_under(ctx, state_dir, key, Some(under))?;
+    rebase::run_under(ctx, state_dir, key, (Some(under), By::Check))?;
     Ok(true)
 }
 
 fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let mut keys = open_keys(ctx)?;
     keys.sort();
+    // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
+    let working = settings::working_at(state_dir, ctx.now);
     for key in keys {
         let Some(mut kept) = door::read(ctx.conn, PR, &key)? else {
             continue;
@@ -105,6 +110,7 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             }
         }
         if conflict
+            && working
             && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)?
             && move_off_merged(ctx, state_dir, &kept, &key).unwrap_or_else(|why| {
                 log::action(&why.line);
@@ -113,8 +119,8 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         {
             continue;
         }
-        if behind && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)? {
-            if let Err(why) = rebase::run(ctx, state_dir, &key) {
+        if behind && working && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)? {
+            if let Err(why) = rebase::run(ctx, state_dir, &key, By::Check) {
                 log::action(&why.line);
             }
         } else if conflict

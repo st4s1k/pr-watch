@@ -5,7 +5,7 @@
 //! presses reach your session, and a comment after the merge reaches it marked as merged.
 use crate::common;
 
-use common::ghworld::{answer, node, thread_quiet, world_for};
+use common::ghworld::{answer, before_a_push, node, thread_quiet, world_for};
 use common::gitworld::{git, kept, remote, Remote, BRANCH, TITLE};
 use common::server::Server;
 use common::{tag_env, wait, World};
@@ -41,15 +41,26 @@ pub(crate) fn github(w: &World, remote: &Remote, extra: Value) {
     } else {
         "167\n"
     };
-    w.s.world(
-        &json!({"answers": [
-            thread_quiet(),
-            answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}".into()),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], open.into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
-        ]})
-        .to_string(),
-    );
+    let mut answers = before_a_push(&[167]);
+    answers.extend([
+        thread_quiet(),
+        answer(
+            &["api", "graphql"],
+            &["addPullRequestReviewThreadReply"],
+            "{}".into(),
+        ),
+        answer(
+            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
+            &[],
+            open.into(),
+        ),
+        answer(
+            &["api", "graphql"],
+            &["name=orders"],
+            world_for(&[(167, node(167, "me", TITLE, fields))]).to_string(),
+        ),
+    ]);
+    w.s.world(&json!({ "answers": answers }).to_string());
 }
 
 /// `prw <words>` at `now`, with the session files of the tag `fix` on.

@@ -63,4 +63,27 @@ fn a_teammates_push_first_refuses_the_lease_and_nothing_else_is_pushed() {
     assert_eq!(kept(&s, "orders#167")["state"], "in_review");
     let none = git(&s, &remote.dir, &["ls-tree", "--name-only", &theirs]);
     assert!(!none.contains("fix.txt"), "{none}");
+    // the card says so, until the next check reads the teammate's head
+    let card = s.prw(&["cards", "--json"]).json()["cards"][0].clone();
+    assert_eq!(
+        card["fixPush"]["line"]["text"], "not pushed: pushed meanwhile",
+        "{}",
+        card["fixPush"]
+    );
+}
+
+#[test]
+fn a_push_that_went_through_does_not_say_pushed_meanwhile() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let remote = remote(&s);
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    stage(&s, "fix.txt", "the fix\n");
+    let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(run.json()["outcome"], "pushed");
+    let card = s.prw(&["cards", "--json"]).json()["cards"][0].clone();
+    assert_ne!(
+        card["fixPush"]["line"]["text"],
+        "not pushed: pushed meanwhile"
+    );
 }

@@ -9,7 +9,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
 use serde_json::{json, Value};
 
-use crate::rebase::{self, tools, Ran};
+use crate::rebase::{self, tools, By, Ran};
 
 /// PRs in one press.
 const MOST: usize = 20;
@@ -36,11 +36,12 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
                 Ok(fact) => found.push(fact),
                 Err(why) => refused.push(format!("{nice}: {why}")),
             },
-            None => said.push(match rebase::run(ctx, state_dir, key) {
+            None => said.push(match rebase::run(ctx, state_dir, key, By::Press) {
                 Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
                 Ok(Ran::Done(_, "conflict")) => format!("{nice} conflicts with main"),
                 Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
                 Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
+                Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
                 Err(why) => format!("{nice}: {}", why.line),
             }),
         }

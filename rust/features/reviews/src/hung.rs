@@ -5,6 +5,7 @@ use std::path::Path;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::settings;
+use prw_core::uncounted;
 use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_sessions::{end, record};
@@ -25,7 +26,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let idle = pass::session(ctx, &key)?
             .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
             .is_some_and(|session| session.state == "idle");
-        let late = ctx.now - kept.since >= seconds;
+        let late = ctx.now - kept.since - uncounted::since(kept.since, ctx.now) >= seconds;
         if idle || late {
             end_running(ctx, state_dir, &key, ("hung", "app"))?;
             let head = ended_head(ctx, &key)?;

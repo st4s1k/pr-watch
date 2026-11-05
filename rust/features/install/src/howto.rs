@@ -193,9 +193,9 @@ pub fn file_for(state_dir: &Path, name: &str, file: &str) -> Result<PathBuf, Str
         return Err("Which skill?".into());
     }
     let release = release::folder()?;
-    let (text, installed) = place(state_dir, &release, name);
+    let (path, _) = place(state_dir, &release, name);
     match file {
-        "SKILL.md" if text.is_file() => Ok(text),
+        "SKILL.md" if path.is_file() => Ok(path),
         _ => Err("Which file?".into()),
     }
 }

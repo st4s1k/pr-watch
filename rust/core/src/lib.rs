@@ -3,6 +3,7 @@
 pub mod bodyedit;
 pub mod checkouts;
 pub mod claude;
+pub mod claudenet;
 pub mod clock;
 pub mod daily;
 pub mod door;
@@ -30,4 +31,5 @@ pub mod session;
 pub mod settings;
 pub mod store;
 pub mod table;
+pub mod uncounted;
 pub mod wire;

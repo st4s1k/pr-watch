@@ -5,7 +5,7 @@ use std::path::Path;
 use prw_core::clock;
 use serde_json::{json, Value};
 
-use crate::round::PAUSED;
+use crate::net::Place;
 use crate::schedule::Timing;
 use crate::steps;
 
@@ -14,8 +14,8 @@ pub struct Facts {
     pub off: bool,
     pub asked: bool,
     pub checking: bool,
-    /// Since when GitHub cannot be reached.
-    pub paused: Option<i64>,
+    /// Since when, and for what, a place cannot be reached.
+    pub paused: Option<(i64, Place)>,
     /// When the last check ended, what it said and whether it went well.
     pub last: Option<(i64, String, bool)>,
     pub checks: u64,
@@ -42,7 +42,7 @@ pub fn watcher(state_dir: &Path, timing: &Timing, minutes: u32, now: i64, facts:
     let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
     json!({
         "power": if facts.off { "shut down" } else { "on" }, "mode": timing.words(minutes),
-        "paused": facts.paused.map(|since| json!({"since": clock::stamp(since), "text": PAUSED})),
+        "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()]})),
         "last": facts.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
         "checks": facts.checks,
         "running": !facts.off, "installed": true, "elsewhere": false,
@@ -62,7 +62,8 @@ pub fn health(watcher: &Value) -> Value {
         return json!({"level": "grey", "kind": "off", "text": "Off", "since": off["since"], "detail": ""});
     }
     if let Some(paused) = watcher["paused"].as_object() {
-        return json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?", "since": paused["since"], "detail": PAUSED});
+        let place = paused["waitingFor"][0].as_str().unwrap_or("GitHub");
+        return json!({"level": "amber", "kind": "down", "text": format!("Can't reach {place} · VPN?"), "since": paused["since"], "detail": paused["text"]});
     }
     match watcher["last"].as_object() {
         Some(last) if last["ok"] == false => {

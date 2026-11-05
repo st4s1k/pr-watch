@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Health in Rust, part 2: pause when Claude is down, review time limit
+
+- **Added** Nothing changes for you yet, the Rust app is not released. `prw serve` pauses the checks while Claude Code
+  is logged out and its servers do not answer, and shows "Can't reach Claude · VPN?". It goes on by itself when they answer.
+  The servers come from `PRW_CLAUDE_URL`, else `ANTHROPIC_BASE_URL`.
+- **Changed** A review's time limit (`session_minutes`) no longer counts the time the Mac slept or PR Watch was paused.
+
+### Health in Rust, part 2: pause when Claude is down, review time limit
+
+- **Added** Nothing changes for you yet, the Rust app is not released. `prw serve` pauses the checks while Claude Code
+  is logged out and its servers do not answer, and shows "Can't reach Claude · VPN?". It goes on by itself when they answer.
+  The servers come from `PRW_CLAUDE_URL`, else `ANTHROPIC_BASE_URL`.
+- **Changed** A review's time limit (`session_minutes`) no longer counts the time the Mac slept or PR Watch was paused.
+
 ## v1.294.0 · 2026-11-05
 
 ### The rest of the old Settings page is back

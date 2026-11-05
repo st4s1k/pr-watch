@@ -5,7 +5,7 @@
 use crate::common;
 
 use common::ghworld::{mine, open_prs};
-use common::gitworld::{git, kept, remote, BRANCH};
+use common::gitworld::{git, kept, remote, BRANCH, STACK};
 use common::{World, PRW};
 use testkit::Sandbox;
 
@@ -122,4 +122,119 @@ fn a_teammates_push_after_prw_read_the_head_refuses_the_solved_conflict() {
     let log = actions(&w.s);
     assert!(log.contains("orders#167: conflict lease lost"), "{log}");
     assert!(!log.contains("orders#167: solved"), "{log}");
+}
+
+/// The conflict session works for minutes. The check refreshes the PR's picture meanwhile, so the head it reads is
+/// not the head the rebase started from.
+fn refreshed(w: &World, (head, base): (&str, &str)) {
+    open_prs(&w.s, &[mine(167, (head, BRANCH, base), "conflict")]);
+    check(&w.s);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
+}
+
+#[test]
+fn a_push_to_the_branch_while_the_conflict_was_solved_is_not_overwritten() {
+    let w = World::new(CONFIG);
+    let (remote, _) = solved(&w);
+    let theirs = remote.teammate_pushes(&w.s);
+    refreshed(&w, (&theirs, "main"));
+    let before = refs(&w.s, &remote.dir);
+
+    let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+
+    assert_eq!(
+        remote.branch_head(&w.s),
+        theirs,
+        "their commit is still the head"
+    );
+    assert_eq!(refs(&w.s, &remote.dir), before, "nothing was pushed");
+    assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+    assert!(actions(&w.s).contains("orders#167: conflict lease lost"));
+}
+
+#[test]
+fn a_conflict_solved_after_main_moved_pushes_nothing() {
+    let w = World::new(CONFIG);
+    let (remote, _) = solved(&w);
+    remote.main_moves(&w.s, "c.txt", "from main again\n");
+    refreshed(&w, (&remote.head, "main"));
+    let before = refs(&w.s, &remote.dir);
+
+    let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+
+    assert_eq!(refs(&w.s, &remote.dir), before, "nothing was pushed");
+    assert!(run.out.contains("the base moved"), "{}", run.out);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+    let log = actions(&w.s);
+    assert!(
+        log.contains("the base moved while the conflict was solved"),
+        "{log}"
+    );
+    assert!(!log.contains("orders#167: solved"), "{log}");
+}
+
+#[test]
+fn a_conflict_job_kept_before_the_start_head_was_kept_pushes_nothing() {
+    let w = World::new(CONFIG);
+    let (remote, _) = solved(&w);
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let gone = db
+        .execute(
+            "DELETE FROM serve WHERE name = 'note:rebase-start:orders#167'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(gone, 1, "the start head was kept with the job");
+    let before = refs(&w.s, &remote.dir);
+
+    let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+
+    assert_eq!(refs(&w.s, &remote.dir), before, "nothing was pushed");
+    assert!(run.out.contains("start head"), "{}", run.out);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+}
+
+#[test]
+fn a_conflict_solved_after_the_pr_below_moved_pushes_nothing() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    let stack = remote.stacked(&w.s);
+    remote.main_moves(&w.s, "d.txt", "main's version\n");
+    let prs = |below: &str, merge: &str| {
+        open_prs(
+            &w.s,
+            &[
+                mine(167, (below, BRANCH, "main"), "behind"),
+                mine(168, (&stack, STACK, BRANCH), merge),
+            ],
+        )
+    };
+    prs(&remote.head, "conflict");
+    check(&w.s);
+    assert_eq!(kept(&w.s, "orders#168")["state"], "conflicts_with_main");
+    let folder = w.s.state().join("checkouts").join("orders-168");
+    std::fs::write(folder.join("d.txt"), "both\n").unwrap();
+    git(&w.s, &folder, &["add", "d.txt"]);
+
+    // the maintainer pushes the PR below while the conflict is being solved
+    let mate = &remote.teammate;
+    git(&w.s, mate, &["fetch", "-q", "origin"]);
+    git(
+        &w.s,
+        mate,
+        &["reset", "-q", "--hard", &format!("origin/{BRANCH}")],
+    );
+    let below = remote.teammate_pushes(&w.s);
+    prs(&below, "conflict");
+    let before = refs(&w.s, &remote.dir);
+
+    let run = w.s.prw(&["conflicts-solved", "orders", "168"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+
+    assert_eq!(refs(&w.s, &remote.dir), before, "nothing was pushed");
+    assert_eq!(remote.head_of(&w.s, STACK), stack);
+    assert!(run.out.contains("the base moved"), "{}", run.out);
 }

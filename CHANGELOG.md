@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A rebase no longer overwrites your later push
+- **Fixed** A conflict that took minutes to solve could push over a commit you pushed meanwhile. The push is now
+  allowed only on the head the rebase started from.
+- **Fixed** If the PR below it, or main, moved while the conflict was solved, nothing is pushed. The PR waits for the
+  next check, which rebases it again. A conflict started before this fix also pushes nothing.
+
 ### Merge in Rust keeps the old app's four guards
 - **Added** Nothing changes for you until the Rust app replaces the old one. Then Merge keeps the old guards. It merges
   only inside the working hours, only in a repo this check could read, and one PR per repo at a check.

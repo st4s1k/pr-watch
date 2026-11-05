@@ -11,6 +11,7 @@ mod note;
 pub mod now;
 pub mod rebase;
 mod retarget;
+mod start;
 pub mod trial;
 
 use prw_core::wire::Failure;

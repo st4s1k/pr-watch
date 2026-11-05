@@ -378,6 +378,34 @@ fn the_door() {
         assert_eq!(started(of(&seen, key)).0, kind, "{key}");
     }
 
+    // A draft is left when GitHub says ready: yours never reviewed is reviewed; the rest waits for GitHub.
+    send(
+        &s,
+        T0,
+        vec![
+            pic("orders#184", json!({"draft": true, "reviews": []})),
+            pic("orders#185", json!({"draft": true, "mine": false})),
+        ],
+    );
+    let ready = send(
+        &s,
+        T0,
+        vec![
+            pic("orders#183", json!({"draft": false})),
+            pic("orders#184", json!({"draft": false, "reviews": []})),
+            pic("orders#185", json!({"draft": false, "mine": false})),
+        ],
+    );
+    for (key, state) in [
+        ("orders#183", "waits_for_github"),
+        ("orders#184", "in_review"),
+        ("orders#185", "waits_for_github"),
+    ] {
+        assert_eq!(of(&ready, key)["state"], state, "{key}");
+        assert_eq!(kept(&s, key)["state"], state, "{key}");
+    }
+    assert_eq!(started(of(&ready, "orders#184")).0, "review");
+
     // A teammate's PR no pass is queued for waits quietly: no park, however long (In review would park at 10 minutes).
     send(&s, "2026-11-02T10:11:00Z", vec![]);
     let row = kept(&s, "orders#182");

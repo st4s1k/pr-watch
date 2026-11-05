@@ -8,8 +8,10 @@ use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_guard::Kind;
 use prw_pr::engine::{Ctx, PR};
+use prw_pr::flow::pick;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
+use prw_pr::pr::Pr;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::{end, record::Record};
@@ -53,6 +55,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let picture = ctx.picture(&key)?;
         let open = Open::read(ctx, &key, &picture)?;
         if open.is_empty() {
+            nothing_to_fix(ctx, &key, &kept, &picture)?;
             continue;
         }
         for session in hearers(ctx, &key, &picture) {
@@ -79,6 +82,24 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             }
         }
     }
+    Ok(())
+}
+
+/// A PR in Fixing with no item open, nothing staged and no fix session working on it has nothing to fix: its job ends
+/// and the PR goes where the picture says. A session that works, or a claim, keeps it where it is.
+fn nothing_to_fix(ctx: &mut Ctx, key: &str, kept: &Kept, picture: &Picture) -> Result<(), Failure> {
+    let working = prw_sessions::record::of_pr(ctx.conn, key)
+        .map_err(usage)?
+        .is_some_and(|session| session.state != "idle");
+    if working
+        || picture.staged_fixes
+        || pick(picture) == Pr::Fixing
+        || claim::held(ctx.conn, key)?.is_some()
+    {
+        return Ok(());
+    }
+    prw_pr::done::apply(ctx, key, "nothing_to_fix", &kept.job)?;
+    log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
     Ok(())
 }
 

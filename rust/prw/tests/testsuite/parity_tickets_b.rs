@@ -85,7 +85,6 @@ fn an_instruction_whose_file_is_gone_stops_the_start_and_the_row_says_which() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-tickets-start: the row menu is [] and there is no /api/tickets/mine"]
 fn a_picked_skill_gives_the_story_row_the_menu_start_in_my_session() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     skill(&w, "my-style");

@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust, part 4: Start in my session, and who is on a ticket
+
+- **Added** In the Rust app, a ticket's ⋯ menu offers Start in my session once you pick a skill in Settings. The press
+  opens your own session on the ticket, in your folder of its repo, and claims the ticket. Open terminal then reaches that
+  session.
+- **Added** The check lists the branches on origin that name your tickets. A row with a teammate's open PR or such a branch
+  shows who is on it, such as "PR #40 by ana", and hides Start.
+- **Changed** Start and Plan by itself refuse a ticket that a teammate's open PR names. Reviews of a teammate's PR no longer
+  count as work on the ticket.
+
 ### Card pills and order, part 4: calls, debates and handed changes
 
 - **Added** Nothing changes for you yet, since the Rust app is not the one you run. Its My PRs cards now fill `calls`,

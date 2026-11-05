@@ -10,7 +10,7 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{button, card, flow, moves, mysession, others, read, stage, who};
+use crate::{auto, button, card, flow, moves, mysession, others, read, stage, waiting, who};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -82,6 +82,10 @@ struct Kept<'a> {
     conn: &'a Connection,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
+    /// Build by itself is on.
+    by_itself: bool,
+    /// Its place (from 1) in the line Plan by itself starts from, and Sessions at once.
+    queued: Option<(usize, usize)>,
 }
 
 /// One row as the tab draws it.
@@ -102,7 +106,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let (shown, ptone) = priority(row["priority"].as_str().unwrap_or(""));
     let theirs = row["mine"] != true;
     let key = row["key"].as_str().unwrap_or("");
-    let stage_line = stage::of(kept.conn, key, kept.blocker);
+    let stage_line = stage::of(kept.conn, key, kept.blocker, kept.by_itself);
     let stage_state = stage_line
         .as_ref()
         .and_then(|one| one["state"].as_str().map(String::from));
@@ -122,7 +126,12 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         && kept.prs.is_empty()
         && button::no_session(kept.conn, key)
     {
-        who::line(kept.conn, key).unwrap_or(Value::Null)
+        who::line(kept.conn, key)
+            .or_else(|| {
+                kept.queued
+                    .map(|(place, most)| waiting::queued(place, most))
+            })
+            .unwrap_or(Value::Null)
     } else {
         Value::Null
     };
@@ -398,6 +407,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         .iter()
         .filter_map(|row| row["parent"]["key"].as_str())
         .collect();
+    let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
     let lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
@@ -411,6 +421,11 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                 conn,
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
                 blocker: flow::blocker(&all, &steps, &key),
+                by_itself: flow["build"] == true,
+                queued: queue
+                    .iter()
+                    .position(|one| *one == key)
+                    .map(|at| (at + 1, most)),
             };
             (key.clone(), line(row, said.get(&key), &kept))
         })

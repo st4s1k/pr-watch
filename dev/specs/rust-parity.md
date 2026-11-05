@@ -753,13 +753,13 @@ tickets/read | Failed Jira read goes to the Errors panel and clears when a later
 tickets/view | Tab text: no-login line "Connect Jira to see your tickets.", "Jira refused your login", "Jira did not answer HH:MM" | in Rust: T/view.rs | strings found
 tickets/view | Groups: active sprints, Started outside sprint, future/past sprints, Backlog, Done folds, story with subtasks under it, grey rows of others | in Rust: T/view.rs | header comment, place()
 tickets/own,card,situation,delivery | Row/card lines of the session's state, owner line "You:" / "Nothing for you now:" | in Rust: T/stage.rs, T/card.rs, T/step.rs | different wording and state set, same idea
-tickets/start,starts,storystart | Start on a To Do ticket: pick repo, own checkout, plan session, Resume on stopped | in Rust: T/work.rs start/resume | POST /api/tickets/start, /resume
+tickets/start,starts,storystart | Start on a To Do ticket: pick repo, own checkout, plan session, Resume on stopped | in Rust: T/work.rs start/resume, T/button.rs (the row's Start and Resume), T/sprintmove.rs | POST /api/tickets/start, /resume; tickets_start_button.rs
 tickets/pick,repoclues,clonefiles | Repo pick by clues: title tag, components, Deployable line, parent's merged PRs | in Rust: T/pick.rs | own text + parent PRs
-tickets/pick,repoclues,clonefiles | Repo pick by more clues: most PRs/branches of parent and siblings, a file name in the title found in the clone, repo search for names the ticket uses, Jira-linked tickets | missing | pick.rs header: "Nothing else is guessed"; plan session names the repo
-tickets/start,who,branches | Start refuses when someone is on the ticket (teammate PR, branch on origin, your PR/session/WORK.md) and the row says who | missing | no branch read, no who-check; only "assignee is not you" greys the row (view.rs)
-tickets/branches | Branches on origin that name your tickets read after each Jira read | missing | no such read in T
-tickets/triage | Unassigned subtasks of an untouched story you own are assigned to you after each read (a Jira write) | missing | no assignee write in T or jira crate (only create.rs for new tickets)
-tickets/sprintmove | Start on a future-sprint ticket moves it into the board's active sprint (Agile API) | missing | grep: no sprint write anywhere
+tickets/pick,repoclues,clonefiles | Repo pick by more clues: most PRs/branches of parent and siblings, a file name in the title found in the clone, repo search for names the ticket uses, Jira-linked tickets | partial: the story's words and a search of each watched repo's code for the names the ticket uses are in Rust; most PRs/branches of parent and siblings and Jira-linked tickets are missing | T/pickcode.rs, T/pick.rs
+tickets/start,who,branches | Start refuses when someone is on the ticket (teammate PR, branch on origin, your PR/session/WORK.md) and the row says who | in Rust: T/who.rs, T/button.rs, work.rs `found` and `on_it` | tickets_my_session.rs, tickets_start_button.rs
+tickets/branches | Branches on origin that name your tickets read after each Jira read | in Rust: T/branches.rs `look` (paged, one list per repo; a repo that fails keeps its last and is in the Errors panel) | tickets_branch_errors.rs
+tickets/triage | Unassigned subtasks of an untouched story you own are assigned to you after each read (a Jira write) | missing (queued, part 6): the sorting turn needs a one-off Claude turn the Rust app does not have yet | no assignee write in T
+tickets/sprintmove | Start on a future-sprint ticket moves it into the board's active sprint (Agile API) | in Rust: T/sprintmove.rs (Start, and each check for a started ticket still in a future sprint) | act_sprint_move.rs
 tickets/stop | Stop on the card ends session, keeps branch/worktree/plan; row says you stopped it | in Rust: T/work.rs stop | POST /api/tickets/stop
 tickets/start | Build it (button) tells the plan session to go on as the build | in Rust: T/lib.rs build_it, T/work.rs | POST /api/tickets/build
 tickets/door,click | Click carries the page's version, stale click refused with one line | in Rust: T/click.rs | STALE
@@ -768,10 +768,10 @@ tickets/dialog,dialogpick | Claude's own question dialog shown on the card, a cl
 tickets/storywork | Story card shows questions of the session under its subtasks' keys | missing (part 2) | no story-level merge of step/question seen in T; subtask keys have own steps
 tickets/flow,autoplan | Plan by itself (To Do, active sprint, nobody on it, no open "is blocked by", Jira rank, working hours) | in Rust: T/auto.rs | header; adds "Sessions at once" cap (new)
 tickets/autobuild | Build by itself builds every ready plan inside working hours | in Rust: T/auto.rs | move_step "Build by itself"
-tickets/autoplan,view | Row says "Queued · 1st" while Plan is on | missing | no such text
-tickets/buildwait | "Builds by itself · waiting since HH:MM", amber after a while, one Errors record | missing | no such text; late.rs is only for finishing
-tickets/newkeys | Tickets the New ticket chat created are never planned by itself | missing | auto.rs does not read the created keys
-tickets/testing | A ticket in testing stays yours; "Testing statuses" setting names extra ones | missing | setting exists (settings/defaults.rs) but no use in T/read.rs
+tickets/autoplan,view | Row says "Queued · 1st" while Plan is on | in Rust: T/waiting.rs, auto.rs `queue` | tickets_waiting.rs
+tickets/buildwait | "Builds by itself · waiting since HH:MM", amber after a while, one Errors record | partial: "Builds by itself · waiting since HH:MM" is in Rust (stage.rs, waiting.rs); amber after 10 minutes and the one Errors record are missing | tickets_waiting.rs
+tickets/newkeys | Tickets the New ticket chat created are never planned by itself | in Rust: Plan by itself starts nothing the New ticket chat made | parity_loop_b.rs `a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself`
+tickets/testing | A ticket in testing stays yours; "Testing statuses" setting names extra ones | in Rust: T/testing.rs (the search, the row, left.rs) | tickets_testing.rs
 tickets/reviewers | Ask for reviewers on a PR of a ticket session when GitHub asked nobody (one recent reviewer, once) | in Rust: features/merge/src/ask.rs | general for every PR of yours, not tied to a ticket
 tickets/automode,ticketauto,autoswitch | Fully automatic switch (Start dialog and card): its PRs get Auto-fix and Auto-push at first sight, flip reaches open PRs | in Rust: T/autofix.rs | flip(), "never set again"
 tickets/instructions,instructionroutes,changes | Settings list of your files/skills/texts: add, edit, remove, per repo | in Rust: T/instructions.rs, T/changes.rs, serve/src/instructroutes.rs | list.json kept in same place
@@ -788,7 +788,7 @@ tickets/finish,delivered | After the merge the session finishes the delivery (QA
 tickets/mergedend | Session ends once its PR merged, after the stay-open time | different (part 2) | T/flow.rs ends the session when the PR opens instead; different timing
 tickets/subtasks,order,prs,stalled | A story's subtasks go one at a time, next starts when the PR is open/merged/closed; order by needs, blockers, rank; stalled subtask restarts | different (part 2) | T/auto.rs: a subtask waits for a sibling not done; no order by "needs"/blockers, no stalled restart seen
 tickets/parts | Session in each other watched repo the plan names, PR order kept | missing | no such code; only repomove.rs (move, not add)
-tickets/plan | plan.md read for row/card: Repo, Why this repo, Also needs, Tests not run here, Not run by CI | missing | grep plan.md: none in Rust
+tickets/plan | plan.md read for row/card: Repo, Why this repo, Also needs, Tests not run here, Not run by CI | partial: Repo, Why this repo, Also needs, Tests not run here and each criterion with its status are on the card (plan.rs, card.rs); Also in and Merges first are read but start nothing (parts: missing) | tickets_plan_card.rs
 tickets/repomove | Move the ticket to another repo (by your yes or the session) | in Rust: T/repomove.rs, T/answer.rs | "Move to <repo>?"
 tickets/reminders | One reminder per waiting state (plan ready, stopped, asks you, not yours, waits for GitHub, held, merge refused), after N hours | in Rust: T/remind.rs | tickets.remind_hours
 tickets/questions,decisions,questioncopy | Questions for others in parts with copy-for-Jira text; answers become decisions of the story | in Rust: T/others.rs, T/question.rs | copy text forms: missing (part 2)

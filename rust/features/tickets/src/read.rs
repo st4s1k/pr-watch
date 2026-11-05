@@ -150,14 +150,20 @@ fn row(site: &str, issue: &Value, ids: &Ids, me: &str) -> Value {
 }
 
 /// Jira's answer as the kept read: your rows, and the family: the subtasks of your open tickets, whoever's.
-pub fn fetch(jira: &Jira, now: i64) -> Result<Value, Fail> {
+/// `testing`: the statuses of testing (`testing::names`): a ticket of yours in one stays yours whoever has it now.
+pub fn fetch(jira: &Jira, now: i64, testing: &[String]) -> Result<Value, Fail> {
     let me = jira.get("/rest/api/3/myself")?;
     let me_id = me["accountId"].as_str().unwrap_or("");
     let ids = ids(jira);
     let site = jira.site();
-    let mine: Vec<Value> = issues(jira, "assignee = currentUser() ORDER BY Rank ASC", &ids)?
+    let mine: Vec<Value> = issues(jira, &crate::testing::jql(testing), &ids)?
         .iter()
-        .map(|issue| row(site, issue, &ids, me_id))
+        .map(|issue| {
+            let mut one = row(site, issue, &ids, me_id);
+            let tested = testing.iter().any(|name| one["status"] == name.as_str());
+            one["mine"] = json!(one["mine"] == true || tested); // the search found it: you had it
+            one
+        })
         .collect();
     let parents: Vec<&str> = mine
         .iter()

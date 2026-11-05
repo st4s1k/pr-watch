@@ -4,7 +4,7 @@
 //! for it. An In Progress ticket of yours is started too when nothing is on it: no PR, no session, and no branch on
 //! origin that names its key (you may work on it by hand). A ticket with a PR in any state is left alone, quietly. A story with subtasks is never started, its subtasks are. Build builds each plan that is ready, as if you
 //! pressed Build it. A start that cannot launch holds Plan to the next check.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use prw_core::door::{self, Call};
@@ -72,6 +72,41 @@ fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
         && branches::naming(state_dir, key).is_ok_and(|found| found.is_empty())
 }
 
+/// True when nothing has started on `key` yet: no step, no claim, no PR in any state.
+fn fresh(conn: &Connection, steps: &HashMap<String, (String, i64)>, key: &str) -> bool {
+    !steps.contains_key(key) && claims::held(conn, key).is_none() && !prs::has_any(conn, key)
+}
+
+/// The keys of the tickets Plan by itself starts next, in the order it takes them, while its switch is on and the last
+/// read of Jira worked. The row of each says "Queued · 1st" and on. An In Progress ticket counts when no kept branch,
+/// PR or session of PR Watch's is on it (the look at origin itself waits for the start).
+pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
+    if !switch(state_dir, "auto_plan") || !data["failedAt"].is_null() {
+        return Vec::new();
+    }
+    let rows = read::all(data);
+    let steps = steps_of(conn, &rows);
+    let heads: HashSet<&str> = rows
+        .iter()
+        .filter_map(|row| row["parent"]["key"].as_str())
+        .collect();
+    rows.iter()
+        .filter(|row| plannable(row, &heads))
+        .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
+        .filter(|(row, key)| {
+            fresh(conn, &steps, key)
+                && blocker(&rows, &steps, key).is_none()
+                && (row["category"] != read::PROGRESS || button::nobody(conn, key, false))
+        })
+        .map(|(_, key)| key.to_string())
+        .collect()
+}
+
+/// Sessions at once, as Plan counts them.
+pub fn most(state_dir: &Path) -> usize {
+    at_once(state_dir)
+}
+
 fn plan(
     state_dir: &Path,
     reg: &Registry,
@@ -93,7 +128,7 @@ fn plan(
     let mut lines = Vec::new();
     for row in rows.iter().filter(|row| plannable(row, &heads)) {
         let key = row["key"].as_str().unwrap_or("");
-        if steps.contains_key(key) || claims::held(conn, key).is_some() || prs::has_any(conn, key) {
+        if !fresh(conn, &steps, key) {
             continue;
         }
         let started_by_hand = row["category"] == read::PROGRESS;

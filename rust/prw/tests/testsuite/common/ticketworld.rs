@@ -17,7 +17,13 @@ pub const MOVES: &str = r#"{"start": {"status": "—", "how": "auto"}, "pr": {"s
 
 /// A Jira that answers `checks` checks with the same two pages: your tickets, and the family's.
 pub fn jira_of(mine: &[Value]) -> FakeJira {
+    jira_with(mine, &[])
+}
+
+/// `jira_of`, and these routes too.
+pub fn jira_with(mine: &[Value], more: &[(&str, &str)]) -> FakeJira {
     let mut routes = base(mine);
+    routes.extend(more.iter().map(|(a, b)| (a.to_string(), b.to_string())));
     for _ in 0..CHECKS {
         routes.extend([(SEARCH.into(), page(mine)), (SEARCH.into(), page(&[]))]);
     }

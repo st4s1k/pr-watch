@@ -166,3 +166,11 @@ A check that keeps a ticket or PR out of a state goes on every move into that st
 ticket with a PR covered Start and Plan by itself only. On 2026-11-05 the move out of a sibling wait gave API-4844 a
 plan session anyway. Before queuing such a check, list every move into the state, from the step table and the spec's
 "comes in when".
+
+## A small job with no needs is done now, not queued
+
+A job of a few lines, with nothing it waits on and no building item on the same files, is done at once by a `build`
+agent and pushed. The queue is for work that needs a build session, an order or a wait. **Why:** on 2026-11-05 at 03:04
+I offered to queue the removal of one stale test and two spec lines. The maintainer asked whether it was big or had
+needs. It had neither. **How to apply:** before an offer to queue, ask whether it is small and free. If so, start the
+agent and say so in one line.

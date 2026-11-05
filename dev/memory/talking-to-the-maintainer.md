@@ -127,6 +127,10 @@ A dig's questions too. On 2026-11-05 the tests-job dig asked whether to resume t
 meant. DECISIONS "No work goes into the old Python app after the switch" had paused it on the maintainer's yes. Before
 a dig's question reaches the maintainer, grep DECISIONS for its words. A question DECISIONS answers is a fact.
 
+A leftover's harm too. On 2026-11-05 at 23:07 I said orders#180 needed Throw away only to tidy up, since the PR
+was free. At 23:15 main moved, and its rebase failed on those leftover files in the same copy until the 25-minute
+park. Before calling a leftover harmless, list every job that runs in that place, such as rebase, review, fix and check.
+
 A missing test too. On 2026-11-05 I told the maintainer the Settings grid hover had no test. I had grepped test names
 for "hover" and "tip", and the test was named "a cell of the effective settings lights up". Read the whole list of
 test names before saying none covers a thing.

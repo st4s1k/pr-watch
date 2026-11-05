@@ -38,7 +38,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/heldpass/heldpass.js")
 UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattext.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
-          "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
+          "ui/cidot/cidot.css", "ui/repos/repos.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",
           "ui/whatsnew/whatsnew.css", "ui/duration/duration.css", "ui/pickmenu/pickmenu.css", "ui/checksteps/checksteps.css", "ui/shutdown/shutdown.css", "ui/fold/fold.css",

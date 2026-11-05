@@ -9,14 +9,13 @@ Open it with ⚙, or the link `#settings/updates`.
 
 ### Install updates automatically
 
-Keeps PR Watch up to date without you: a new release installs by itself when it is safe (no running review uses what
-it changes, no other update running), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
+Keeps PR Watch up to date without you: a new release installs by itself, also while sessions work (they go on calling
+the new `prw`), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
 5 min and install by themselves. A release whose download is not attached yet is no update until it is. One that
-cannot install now is not announced: **Update** says why in its tooltip and dialog ("Changes the review machinery;
-installs by itself when the review of api #212 ends"), naming the jobs that run at that moment, and tries again the
-moment one of them ends (a pass, a Stop), else at the next check, within 5 min. With it on,
-**Check for updates** installs what it finds at once, unless a running review uses what it changes
-([Updates → While a review runs](../../using/updates/README.md#while-a-review-runs)).
+cannot install now (a running check, local changes, a download that failed) is not announced: **Update** says why in
+its tooltip and dialog, and it tries again at the next check, within 5 min. With it on,
+**Check for updates** installs what it finds at once
+([Updates → While a session works](../../using/updates/README.md#while-a-session-works)).
 Off: the header offers **Update**.
 
 Key `auto_update`, default `false`.

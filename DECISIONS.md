@@ -2460,6 +2460,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   text opens the Update available dialog (its notes, Cancel / Update now). Why: the maintainer, "shouldn't be a
   button, cause auto-update is on", "still should be clickable to see what's in it"; picked look F of
   `dev/mockups/update-available-label/`.
+  Then (2026-11-05): the grey reason "· after the review" is gone: a running session no longer holds an update (see
+  "prw updates itself from a zip of the app"). "· local changes block it" and "· own commits block it" stay.
 - **An update waits only when it changes what a running job uses.** Job files are `bin/`, `skills/`, `launchd/`
   (`bin/updates/releasefiles.py`, one list, a test holds every tracked file to one group); the rest is the app's. App files only:
   it installs at once, also while reviews run. Job files while a job runs (a pass, a private review, a conflict pass,
@@ -4838,7 +4840,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "PR Watch's backend is rebuilt in Rust beside the old app and switched in one go", whose evening Then says the old
   JSON state, logs and records stay behind).
 
-- **prw updates itself from a zip of the app, waits for a session at work, and merges the skills with git (2026-10-31).**
+- **prw updates itself from a zip of the app, installs at once also while sessions work, and merges the skills with git (2026-10-31).**
   The release check reads `gh api repos/<owner>/<name>/releases` with gh's login (the repos are private). A release is
   an update once a `*.zip` of the app and its `<name>.zip.sha256` are attached; the old app's DMG is not read (it needs
   `hdiutil`, which only the Mac has; a zip unpacks the same everywhere and a test can build one). Update downloads both
@@ -4847,9 +4849,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and swaps the two folders between two checks (it waits up to 5 minutes for a running check, else changes nothing);
   then the skills merge, the old app goes and one line is written in actions.log. A git checkout fast-forwards to the
   newest wanted tag; local changes or local commits that are not in the tag refuse it. A failed step changes nothing and
-  goes to Errors with what to do. Every release changes the `prw` that sessions call, so a session that starts or works is
-  a job an update waits for: Update asks first (`ask`), the automatic update waits (`wait`, said in `autoWait`), or
-  Update installs while the sessions go on with the new prw (`finish`) or ends them first (`stop`). This replaces "An
+  goes to Errors with what to do. Was: every release changes the `prw` that sessions call, so a session that starts or
+  works is a job an update waits for: Update asks first (`ask`), the automatic update waits (`wait`, said in
+  `autoWait`), or Update installs while the sessions go on with the new prw (`finish`) or ends them first (`stop`)
+  (replaced on 2026-11-05, see Then). This replaces "An
   update waits only when it changes what a running job uses" at the switch (no job files, no kept copy of the old one).
   The automatic update tries a release once; a try that may pass by itself (a download, a check of the archive) comes
   again after 30 minutes; `prw serve` takes a turn every minute (the look when `update_check_interval` is due and at its
@@ -4861,6 +4864,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Open: the release tooling must attach the zip and its `.sha256` (a tools item at the switch).
   Why: item rust-first-run-settings-and-install, part 7 ("the app must bring its own next release"; spec "What differs
   per system": the updater), with the maintainer's "No releases, bigger items" and "One end-to-end test each".
+  Then (2026-11-05): the automatic update and Update now both install at once, as `finish` did, also while sessions
+  start or work; they go on and call the new `prw`. The ask, the wait for sessions, `autoWait`'s job list, `stop` and
+  the `--jobs` flag go. Kept: the wait of up to 5 minutes for a running check, and the refusals for local changes and
+  own commits. A session keeps its commands because the new version still understands them: a test
+  (`rust/prw/tests/testsuite/session_surface.rs`, its fixture `shapes/session_surface.txt`) holds every word and flag
+  `prw guard words <kind>` lists, and every `prw` form the shipped prompts and skills name, and fails a release that
+  removes or renames one. Taking one away is a conscious edit of the fixture. Why: the maintainer, 2026-11-05: "why do
+  running sessions prevent app update? can't the app pick up sessions after update? don't sessions run in another
+  process?", then the quiz pick "A: update anyway (Recommended)".
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

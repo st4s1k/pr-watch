@@ -45,7 +45,11 @@ pub fn handed(card: &Card) -> Vec<Value> {
             let pushed = ["pushed", "done"].contains(&item.state.as_str());
             let done = (item.state != "open" && !item.said.is_empty())
                 .then(|| json!({"did": item.said, "pushed": pushed}));
-            json!({"id": item.id, "closed": null, "what": item.what, "why": "", "by": "", "finding": "", "at": item.found, "done": done})
+            let said = |name: &str| item.detail[name].as_str().unwrap_or_default().to_string();
+            json!({
+                "id": item.id, "closed": null, "what": item.what, "why": said("why"), "by": said("by"),
+                "finding": said("finding"), "at": item.found, "done": done,
+            })
         })
         .collect()
 }

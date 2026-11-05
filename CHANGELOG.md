@@ -38,6 +38,11 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Added** `handed` lists the changes handed to the fix session with `prw change`, done once the fix session said so.
 - **Fixed** A `cmp_owned` warning of clippy in `prw-push` (`hide.rs`). Nothing changes for you.
 
+### A handed change keeps its why and shows on the card
+- **Fixed** `prw change ... --why <link or a few words>` was ignored. The why now goes into the message to the fix
+  session and shows on the change's row on the PR's card, as a link when it is one.
+- **Fixed** The card's row of a handed change now also shows who handed it and the finding it is the fix of.
+
 ## v1.293.1 · 2026-11-05
 
 ### A finished fix session no longer holds a PR from its review

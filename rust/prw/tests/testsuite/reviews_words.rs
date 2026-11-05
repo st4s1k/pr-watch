@@ -5,8 +5,6 @@
 //! before its posting is done.
 use crate::common;
 
-use std::time::{Duration, Instant};
-
 use common::ghworld::answer;
 use common::PRW;
 use serde_json::{json, Value};
@@ -431,7 +429,7 @@ fn end_pass_answers_before_a_slow_posting_is_done_and_the_posting_goes_on() {
     s.config(CONFIG);
     world(&s, vec![]);
     prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
-    let slow = |path: &str| json!({"args": ["api", path], "stdout": "7001\n", "sleep_ms": 1200});
+    let slow = |path: &str| json!({"args": ["api", path], "stdout": "7001\n", "sleep_ms": 2500});
     world(
         &s,
         vec![
@@ -441,7 +439,6 @@ fn end_pass_answers_before_a_slow_posting_is_done_and_the_posting_goes_on() {
         ],
     );
     let file = note(&s, "Nothing outstanding.");
-    let began = Instant::now();
     let end = s.prw_with(
         &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_ANSWER_MS", "1500")],
         "",
@@ -459,10 +456,12 @@ fn end_pass_answers_before_a_slow_posting_is_done_and_the_posting_goes_on() {
         ],
     );
     assert_eq!(end.code, 0, "{}", end.err);
+    // the answer is in while the three slow posting calls (7.5 s together) are not done
     assert!(
-        began.elapsed() < Duration::from_millis(3300),
-        "{:?}",
-        began.elapsed()
+        !prw(&s, "s3", &["review", "status", "orders", "301"])
+            .out
+            .contains("reviewed h301"),
+        "the answer waited for the posting"
     );
     assert!(end.out.contains("goes on"), "{}", end.out);
     let done = common::wait(|| {

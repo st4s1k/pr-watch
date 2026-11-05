@@ -325,13 +325,8 @@ fn health_answers_at_once_from_the_last_result() {
         serde_json::from_str(&health_world((0, "me\n"), (0, "acme/orders\n"))).unwrap();
     slow["answers"][0]["sleep_ms"] = json!(4000);
     s.world(&slow.to_string());
-    let began = std::time::Instant::now();
     let plain = get(&server, "/api/health");
-    assert!(
-        began.elapsed() < Duration::from_secs(2),
-        "{:?}",
-        began.elapsed()
-    );
+    // the last result, not a new run (that would wait for the 4 s probe): the same time stamp
     assert_eq!(plain["at"], first["at"], "{plain}");
     server.stop();
 }

@@ -24,6 +24,10 @@ Mockups follow the mockup rules in [[queuing]].
 A question about what this chat's own tools just did is a dig too. On 2026-11-05 the maintainer asked why "resume"
 came twice. I read transcripts in the chat for about ten minutes, and the second resume waited until I stopped. Answer
 in one line with what I know, then send an agent.
+Again on 2026-11-05 at about 19:20. The hand-over said "The maintainer's message" above an old picture from the
+waiting topic sessions-plan-row. I spent about twenty calls in old transcripts and image folders to find its source. Settle step 4
+already said that with no new message, the oldest waiting topic's message is carried. Since c3a08803a the hand-over
+names that topic itself (settle.rs `from`).
 
 ## Its agents run Sonnet
 
@@ -277,3 +281,6 @@ draft-stays-draft dig at once as plain `dig`, and the maintainer asked "just dig
 A job ask's dig and a build start at once as their plain type. On 2026-11-05 the types I wrote at 16:57 were still
 missing at 17:08, and the list still showed pause-needs-reason types whose files were gone. At 17:00 the maintainer
 asked how the comment notification was going, and nothing ran yet.
+The list changes all at once, not per file. On 2026-11-05 it changed at about 20:24. Types written at 19:22 had
+waited an hour, and those of 20:15 waited nine minutes. Until then the Agent tool refuses the new name, and its error
+lists the types it knows.

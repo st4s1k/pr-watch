@@ -254,10 +254,10 @@ that I know an agent's purpose when I create it, so the name comes from that pur
 **How to apply:** set `description` to the kebab name on every Agent call. Pass the type that fits (dig,
 queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find. The agents panel
 shows an agent's type and what it is doing, never its description, so there the type is its name. A new type file loads
-with the maintainer's next message, not in the turn that writes it.
+some minutes later, never in the turn that writes it.
 
 Then on 2026-11-05 at 03:00 the quiz pick "Type per topic". The panel's left column must show the agent's own name. So
 I write a type file once I know an agent is needed. It is `.claude/agents/<name>.md`, a copy of the job's file in
-dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads with the maintainer's next
-message, and the agent starts then, as that type. A job that cannot wait starts at once as its job type. /settle
+dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads some minutes later, not on a set
+message (seen 2026-11-05: 8 minutes once, over 10 another time). Until it is listed, the agent starts as its job type. A job that cannot wait starts at once as its job type. /settle
 deletes the topic's files in .claude/agents/ (git ignores that folder).

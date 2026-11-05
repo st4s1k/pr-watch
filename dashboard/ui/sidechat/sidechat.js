@@ -30,13 +30,24 @@ const sideChat = (() => {
     return el;
   }
 
-  function fitTo(el) {                                  // a side column (this pane, ui/ticketside/'s) ends one column gap above the window's bottom when the page is at its top; its height never follows the scroll
+  function fitTo(el) {                                  // a side column (this pane, ui/ticketside/'s) ends one page-end padding above the window's bottom, from where it stands now
     const cell = document.querySelector(".grid > .prsbox");   // the cell's top, not the column's: sticky moves it
     if (!el || el.hidden || !cell || sheet()) return el && el.style.removeProperty("--chat-h");
-    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 16;
-    const top = cell.getBoundingClientRect().top + window.scrollY;   // the cell's top at scroll 0: a height from the scroll would grow the page as it scrolls
-    const below = Math.max(gap, Number.parseFloat(getComputedStyle(cell.closest(".wrap") || document.body).paddingBottom) || 0);   // the page's own end padding
-    el.style.setProperty("--chat-h", Math.max(200, window.innerHeight - below - Math.max(top, gap)) + "px");
+    const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--cols-gap")) || 16;   // the stick gap: the least top
+    const top = Math.max(cell.getBoundingClientRect().top, gap);
+    const below = Math.max(gap, Number.parseFloat(getComputedStyle(cell.closest(".wrap") || document.body).paddingBottom) || 0);   // the page's own end padding: the column never reaches past the page's end
+    el.style.setProperty("--chat-h", Math.max(200, window.innerHeight - below - top) + "px");
+  }
+
+  function follow(find) {                               // a column is fitted again on resize and scroll, one frame at a time
+    let waiting = false;
+    const again = () => {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(() => { waiting = false; fitTo(find()); });
+    };
+    window.addEventListener("resize", again, {passive: true});
+    window.addEventListener("scroll", again, {passive: true});
   }
 
   function lift(from) {                                 // a phone: the card's button, or the asked row, just above the sheet
@@ -89,9 +100,9 @@ const sideChat = (() => {
     if (e.key === "Escape" && shown && !e.defaultPrevented) { e.preventDefault(); close(); }
   });
   const fit = () => fitTo(pane());
-  window.addEventListener("resize", fit);
+  follow(pane);
   window.addEventListener("hashchange", () => { if (shown && !MINE.test(location.hash)) close(); });
   window.matchMedia(SHEET).addEventListener("change", e => { if (shown) { document.body.classList.toggle("chatsheet", e.matches); fit(); } });
 
-  return {open, close, toggle, ask, fitTo, quoted: () => [...quotes.values()].map(q => q.id), openKey: () => shown};
+  return {open, close, toggle, ask, fitTo, follow, quoted: () => [...quotes.values()].map(q => q.id), openKey: () => shown};
 })();

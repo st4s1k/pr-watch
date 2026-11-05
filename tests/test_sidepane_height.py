@@ -51,6 +51,16 @@ class SidePaneHeight(unittest.TestCase):
         self.assertEqual(page.js(HEIGHT), window, "the page is the window's height, pane open")
         self.assertEqual(page.js(SCROLLED), window, "and a scroll attempt does not lengthen it")
 
+    def test_the_ticket_side_column_ends_28px_above_the_window_at_every_scroll(self):
+        page = self.page
+        page.wait("document.getElementById('ticketSide') && !document.getElementById('ticketSide').hidden")
+        page.js("var s = document.createElement('div'); s.style.height = '2500px'; document.querySelector('.grid > .prsbox').appendChild(s); window.dispatchEvent(new Event('resize')); 1")
+        height = page.js(HEIGHT)
+        for where in ("0", "(document.documentElement.scrollHeight - innerHeight) / 2", "document.documentElement.scrollHeight"):
+            gap = page.js(f"window.scrollTo(0, {where}); new Promise(r => setTimeout(() => r(innerHeight - document.getElementById('ticketSide').getBoundingClientRect().bottom), 300))")
+            self.assertAlmostEqual(gap, 28, delta=1, msg=f"the column ends 28 px above the window's bottom at scroll {where}")
+            self.assertEqual(page.js(HEIGHT), height, "the page does not grow while scrolling")
+
     def test_my_prs_chat_pane_on_a_short_list(self):
         page = self.page
         page.click('[data-tab="all"]')

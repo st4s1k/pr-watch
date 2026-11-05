@@ -75,7 +75,7 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     if open.is_empty() {
         return (false, format!("{toast}: no open findings to send"));
     }
-    let Some(session) = tell::yours(ctx.conn, &key, &picture.ticket) else {
+    let Some(session) = tell::holder(ctx.conn, &key) else {
         let on = if picture.ticket.is_empty() {
             &picture.branch
         } else {

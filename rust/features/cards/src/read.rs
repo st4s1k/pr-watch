@@ -80,6 +80,8 @@ pub struct Card {
     pub dropped: Option<String>,
     /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
     pub pushed: serde_json::Value,
+    /// Why the staged push waits for your own checkout (the push crate's note `pushhold`); empty when it does not.
+    pub push_hold: String,
     /// When the last review pass of the PR ended (a stamp); empty before one did.
     pub reviewed_at: String,
     /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
@@ -171,6 +173,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             auto_push: keep::switch(conn, &kept_key, "auto_push")?.unwrap_or(true),
             auto_merge: keep::switch(conn, &kept_key, "auto_merge")?.unwrap_or(true),
             held,
+            push_hold: keep::note_get(conn, "pushhold", &kept_key)?.unwrap_or_default(),
             refused: keep::note_get(conn, "refused", &kept_key)?.unwrap_or_default(),
             gone: keep::note_get(conn, "merged-gone", &kept_key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", &kept_key)?.is_some(),

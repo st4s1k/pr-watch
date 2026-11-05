@@ -24,6 +24,17 @@ fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure
             continue;
         };
         if kept.state == "pushing" && kept.job.starts_with("push-") {
+            match push::held(ctx, state_dir, &key) {
+                Ok(Some(why)) => {
+                    log::action(&format!("{key}: the push waits: {why}"));
+                    continue;
+                }
+                Ok(None) => {}
+                Err(why) => {
+                    log::action(&why.line);
+                    continue;
+                }
+            }
             match push::run(ctx, state_dir, &key, &kept.job) {
                 Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
                 Err(why) => log::action(&why.line),

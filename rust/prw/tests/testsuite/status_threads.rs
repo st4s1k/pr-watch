@@ -393,7 +393,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     assert_eq!(card(&server)["thread"]["tell"]["state"], "off");
     at(&w, T6, &["switch", "orders#167", "auto_fix", "on"]);
 
-    // the ticket's own session is the one told: it hears the work, the fix session no longer leads
+    // the ticket's own session hears none of the PR's work: the fix session still holds it
     w.start(
         "plan",
         "plan",
@@ -407,7 +407,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
         ],
     );
     let plan = card(&server);
-    assert_eq!(plan["thread"]["tell"]["state"], "telling", "{plan}");
-    assert_eq!(plan["thread"]["tell"]["session"], "plan-ORD-5-orders");
+    assert_eq!(plan["thread"]["tell"]["state"], "started", "{plan}");
+    assert_eq!(plan["thread"]["tell"]["session"], FIX);
     server.stop();
 }

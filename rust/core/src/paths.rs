@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 18] = [
+pub const ENTRIES: [Entry; 19] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -33,6 +33,11 @@ pub const ENTRIES: [Entry; 18] = [
         path: "sessions/<id>.sock",
         owner: "prw-core's session host",
         lifetime: "while the session's host runs; a left-behind one is forgotten at the next `prw sessions`",
+    },
+    Entry {
+        path: "sessions/<id>.keys",
+        owner: "prw-tickets' keys: the Jira keys a plan or build session may write on, one a line",
+        lifetime: "renewed at each check while the session lives; removed at the first check after it ended",
     },
     Entry {
         path: "macwait/<pid>.json",
@@ -115,6 +120,11 @@ pub fn db(state_dir: &Path) -> PathBuf {
 
 pub fn checkouts(state_dir: &Path) -> PathBuf {
     state_dir.join("checkouts")
+}
+
+/// The Jira keys a ticket's session may write on, one a line: its guard reads them at every call.
+pub fn session_keys(state_dir: &Path, id: &str) -> PathBuf {
+    state_dir.join("sessions").join(format!("{id}.keys"))
 }
 
 /// A ticket's own folder (`$WORK`): its plan, notes and drafts, in PR Watch's state folder. A part of the ticket in

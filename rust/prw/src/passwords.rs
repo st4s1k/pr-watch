@@ -5,7 +5,7 @@ use std::path::Path;
 
 use prw_core::settings::{self, Repo};
 use prw_core::table::Registry;
-use prw_core::wire::{refused, usage, Args, Reply};
+use prw_core::wire::{usage, Args, Reply};
 use prw_core::{clock, paths, store};
 use prw_pr::engine::Ctx;
 use prw_push::{key_of, number};
@@ -13,6 +13,8 @@ use prw_reviews::{
     session::{self, Beat},
     Ask,
 };
+
+use crate::fixwords::watched;
 
 const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end> <repo> <pr> ..., prw review tidy";
 
@@ -33,10 +35,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) ->
                 usage("this word runs inside a review session (PR_WATCH_BACKGROUND names it)")
             })
     };
-    let repo_of = |name: &str| {
-        settings::repo_called(state_dir, name)
-            .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
-    };
+    let repo_of = |name: &str| watched(state_dir, name);
     match rest {
         ["tidy"] => Ok(session::tidy(&mut ctx, state_dir)),
         ["status", repo, pr] => session::status(&ctx, &key_of(&repo_of(repo)?.name, number(pr)?)),

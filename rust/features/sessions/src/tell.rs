@@ -1,30 +1,18 @@
 //! Which session hears about a PR, and telling it. A session hears each piece of work once.
 use std::path::Path;
 
+use crate::record::{self, Record};
 use prw_core::keep;
 use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
-use prw_sessions::record::{self, Record};
 
-/// The live session that holds the PR: the fix session PR Watch started, or any other that took it. A review session
-/// only reads: it never hears fix work and never holds the PR for it.
+/// The live session that holds the PR: the fix session PR Watch started, or any other that took it. It is the only one
+/// that hears the PR's findings, comments and failing checks. A review session only reads: it never hears fix work
+/// and never holds the PR for it; a ticket's plan or build session has no PR of its own and hears none of it (its
+/// guard refuses every fix).
 pub fn holder(conn: &Connection, key: &str) -> Option<Record> {
     record::worker_of_pr(conn, key).ok().flatten()
-}
-
-/// Your session: the one of the PR's ticket (its plan or build session), else the one that holds the PR.
-pub fn yours(conn: &Connection, key: &str, ticket: &str) -> Option<Record> {
-    let ticket_session = (!ticket.is_empty())
-        .then(|| {
-            record::live(conn).ok().and_then(|live| {
-                live.into_iter().find(|session| {
-                    ["plan", "build"].contains(&session.kind.as_str()) && session.key == ticket
-                })
-            })
-        })
-        .flatten();
-    ticket_session.or_else(|| holder(conn, key))
 }
 
 /// The note of the session you stopped telling a PR's work (key: the PR).

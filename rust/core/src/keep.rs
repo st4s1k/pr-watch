@@ -311,6 +311,16 @@ pub fn put_reply(
     tx.commit().map_err(broken)
 }
 
+/// The draft of a thread taken back: true when there was one. A reply that is posted stays.
+pub fn drop_draft(conn: &mut Connection, key: &str, thread: &str) -> Result<bool, Failure> {
+    conn.execute(
+        "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
+        params![key, thread, POSTED],
+    )
+    .map(|gone| gone > 0)
+    .map_err(broken)
+}
+
 /// The draft of a thread that is not posted yet, written or due.
 pub fn draft_reply(conn: &Connection, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
     conn.query_row(

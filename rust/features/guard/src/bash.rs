@@ -24,8 +24,13 @@ fn not_yours(program: &str, limits: &Limits) -> String {
     )
 }
 
-/// Why the command may not run, or `Ok(heavy)`: true when it is a build that waits for the computer.
-pub fn check(text: &str, cwd: &Path, limits: &Limits) -> Result<bool, String> {
+/// Why the command may not run, or `Ok(heavy)`: true when it is a build that waits for the computer. `session` is the
+/// one that runs it, whose own saved output its reads may name.
+pub fn check(
+    text: &str,
+    (cwd, session): (&Path, Option<&str>),
+    limits: &Limits,
+) -> Result<bool, String> {
     let words = shell::words(text)?;
     let (program, args) = words.split_first().expect("a command has a program");
     let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
@@ -38,7 +43,9 @@ pub fn check(text: &str, cwd: &Path, limits: &Limits) -> Result<bool, String> {
     match name {
         "git" => gitcall::check(args, cwd, limits).map(|()| false),
         "gh" => ghcall::check(args, limits).map(|()| false),
-        _ if reads::is_read(name) => reads::check(name, args, cwd, limits).map(|()| false),
+        _ if reads::is_read(name) => {
+            reads::check(name, args, (cwd, session), limits).map(|()| false)
+        }
         _ if limits.spec.builds => builds::check(&words, cwd, limits)
             .map_err(|why| why.unwrap_or_else(|| not_yours(name, limits)))
             .map(|()| true),

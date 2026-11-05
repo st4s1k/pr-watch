@@ -612,8 +612,14 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the card names the ids in one line and the change is read as it is. A push's change over the head reviewed that is the
   change the review read counts as reviewed. The Push step says *"pushed 4a1b2c3 · fixed 3 ⌄"*
   and the ⌄ lists each fix (a handed change and another PR's comments too); under the card's sentence, why PR Watch did not push: your checkout is off the PR's branch, or has changes the
-  review did not read (put them away and it pushes). After the push, your session settles the threads by its own rules.
-  Off: the fixes stay staged for your push, into the PR's one commit.
+  review did not read (put them away and it pushes). The push also waits while your own branch of the repo (its
+  folder in Settings) has commits that are not on GitHub, its checkout has uncommitted changes, or you are rebasing it:
+  the Push line says *"the push waits: your local branch … has commits not on GitHub"*, and the next check pushes once
+  that is gone. After the push, your branch moves to the pushed head when it sat at the old head in a clean checkout;
+  otherwise it is left alone. Your session settles the threads by its own rules (`prw threads`, `prw resolve`): PR
+  Watch resolves none, and the note and the replies are posted for it. A note from the session's file is kept with the
+  staged fixes and posted once, after a push that lands. Off: the fixes stay staged for your push, into the PR's one
+  commit.
 - **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and PR Watch pushes nothing. On again, each card's Auto-push is as you

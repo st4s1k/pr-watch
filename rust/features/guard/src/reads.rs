@@ -28,7 +28,14 @@ pub fn is_read(program: &str) -> bool {
     READS.contains(&program)
 }
 
-pub fn check(program: &str, args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String> {
+/// Why `program` may not read what its arguments name: a path outside the folders it may read, its own saved output
+/// (of the `session`) apart.
+pub fn check(
+    program: &str,
+    args: &[String],
+    (cwd, session): (&Path, Option<&str>),
+    limits: &Limits,
+) -> Result<(), String> {
     if let Some(option) = args
         .iter()
         .find(|arg| DENIED.iter().any(|denied| arg.starts_with(denied)))
@@ -42,7 +49,7 @@ pub fn check(program: &str, args: &[String], cwd: &Path, limits: &Limits) -> Res
     }
     let outside = args.iter().find(|arg| {
         let far = arg.starts_with(['/', '~']) || arg.split(['/', '\\']).any(|part| part == "..");
-        far && !limits.may_read(arg, cwd)
+        far && !limits.may_read(arg, cwd) && !limits.is_own_tool_output(arg, cwd, session)
     });
     match outside {
         Some(path) => Err(format!(

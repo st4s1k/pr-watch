@@ -139,6 +139,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The page grows about 2.2 KB (the component, the tour's stops): `dashboard_bytes` raised.
   Then (2026-10-27): your instructions live in Claude Code, not Tickets; Claude Code is how Claude works for you, the
   sessions PR Watch starts and the ones you open. The maintainer: the instructions in Tickets "seem unfitting".
+  Then (2026-11-05): the Rust Settings and setup pages take the look of the last page before htmx (c8f28b730^), with
+  every later change kept on top. They link the main page's own live styles through `/look.css`, so both pages share one
+  look and one set of tokens. Only the styles of Settings alone came back from git (5ccd4cce9). Why:
+  the switch deleted those styles and the new pages were written plain. The maintainer: "port the layout, don't
+  reinvent", "the latest version before HTMX", "plus improvements on top of it".
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".
@@ -1445,6 +1450,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: #153 (2026-10-06): GitHub Enterprise deleted #152's merged branch but left #153 on it, so it kept the deleted
   base, showed its old head and DIRTY after the push, got no CI, and its note said "#152 was rebased on main". The
   maintainer (2026-10-08): "maybe PR watch should learn a thing or two from ticket workflow", then "queue 123".
+  Then (2026-11-05) it also runs for a PR in Conflicts with main, before any conflict session. Why: #139 sat
+  in Conflicts after #138 merged and its branch was deleted, since only Behind main set the base (6a0237a66).
 - **A rebase's PR comment (Auto-rebase or Rebase now) says only what the PR's readers need.** What it was rebased on
   and why ("Rebased on main 1a2b3c4 after #72 merged"), the new head and the old one, in plain words whether the
   changes moved ("The changes are the same; only the base moved." or the files whose patches changed: "worth a second

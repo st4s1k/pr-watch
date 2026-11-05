@@ -13,6 +13,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** A fix session now reads `../pr-implement/references/rules.md`, the file its `pr-fix` skill sends it to.
   The guard refused it as outside the session's folders. Only that `references` folder opens to read, nothing else of the skill.
 
+### A PR of yours with its head reviewed no longer stays In review with no pass coming
+
+- **Fixed** A PR of yours could stay In review after a review ended, when a stale read sent it to Behind main and a
+  rebase that changed nothing sent it back. It now leaves at the next check, where the picture sends it.
+  A teammate's PR leaves the same way. No pass starts.
+
 ### My tickets in Rust, part 6: a story's unassigned subtasks sorted and yours assigned to you
 
 - **Added** Nothing changes for you yet, the Rust app is not released. After each read of Jira, one Claude turn sorts

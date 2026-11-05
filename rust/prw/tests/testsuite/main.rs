@@ -87,6 +87,7 @@ mod reviews_private_closes;
 mod reviews_queue;
 mod reviews_quiet_teammate_pr;
 mod reviews_second_pass_words;
+mod reviews_stale_picture_after_pass;
 mod reviews_words;
 mod reviews_workers;
 mod serve;

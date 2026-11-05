@@ -1,0 +1,72 @@
+//! Your claims on tickets, read by every job that would start on a ticket's PRs: a claim (`ticket-claim`, {by, at}) says
+//! you are on the ticket, so PR Watch keeps off it. Writing the claim is the ticket flow's (`prw claim-ticket`).
+use serde_json::Value;
+
+use crate::keep;
+use crate::store::Connection;
+
+/// The note a claim is kept as (key: the ticket).
+pub const NOTE: &str = "ticket-claim";
+/// The kept read of your tickets, where a subtask names its story.
+pub const READ: &str = "tickets-read";
+
+/// The claim kept on `key` itself: {by, at}.
+pub fn kept(conn: &Connection, key: &str) -> Option<Value> {
+    serde_json::from_str(&keep::note_get(conn, NOTE, key).ok().flatten()?).ok()
+}
+
+/// The story of a subtask in the kept read of your tickets.
+fn story_of(conn: &Connection, key: &str) -> Option<String> {
+    let read: Value = serde_json::from_str(&keep::serve_get(conn, READ).ok().flatten()?).ok()?;
+    ["rows", "family"]
+        .iter()
+        .flat_map(|name| read[name].as_array().into_iter().flatten())
+        .find(|row| row["key"] == key)
+        .and_then(|row| row["parent"]["key"].as_str().map(String::from))
+}
+
+/// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
+/// `key` is empty. No time limit.
+pub fn held(conn: &Connection, key: &str) -> Option<String> {
+    if key.is_empty() {
+        return None;
+    }
+    [Some(key.to_string()), story_of(conn, key)]
+        .into_iter()
+        .flatten()
+        .find_map(|claimed| {
+            let claim = kept(conn, &claimed)?;
+            Some(format!(
+                "{claimed} is claimed by {} since {}: PR Watch's session stops here",
+                claim["by"].as_str().unwrap_or("a terminal"),
+                claim["at"].as_str().unwrap_or("")
+            ))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store;
+    use std::path::Path;
+
+    fn conn() -> Connection {
+        store::open(Path::new(":memory:")).expect("an in-memory db")
+    }
+
+    #[test]
+    fn a_subtask_is_held_by_its_storys_claim_and_nobody_else_is() {
+        let mut conn = conn();
+        let read = r#"{"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1"}}], "family": []}"#;
+        keep::serve_put(&mut conn, READ, read).expect("the read");
+        assert!(held(&conn, "ORD-5").is_none(), "no claim, no hold");
+        keep::note_put(&mut conn, NOTE, "ORD-1", r#"{"by": "you", "at": "t"}"#).expect("claim");
+        let line = held(&conn, "ORD-5").expect("the story's claim holds its subtask");
+        assert!(line.starts_with("ORD-1 is claimed by you"), "{line}");
+        assert!(held(&conn, "ORD-9").is_none(), "another ticket is free");
+        assert!(
+            held(&conn, "").is_none(),
+            "a PR that names no ticket is free"
+        );
+    }
+}

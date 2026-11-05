@@ -52,6 +52,9 @@ fn brief(key: &str, base: &str, files: &[String]) -> String {
 pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, String> {
     let job = job_of(ctx, key).map_err(|why| why.line)?;
     let picture = ctx.picture(key).map_err(|why| why.line)?;
+    if let Some(claim) = prw_core::claimed::held(ctx.conn, &picture.ticket) {
+        return Err(claim);
+    }
     let (repo, git, number) = tools(state_dir, key).map_err(|why| why.line)?;
     let mut folder = checkouts::worktree(state_dir, &repo.name, number);
     if !git.rebasing(&folder) {

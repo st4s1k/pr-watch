@@ -7,13 +7,12 @@ use std::path::Path;
 use prw_core::door::Moved;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{clock, keep};
+use prw_core::{claimed, clock, keep};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, move_step, steps_of};
 use crate::{read, work};
 
-const NOTE: &str = "ticket-claim";
 const BY: &str = "you";
 
 /// A Jira key: letters, a dash, digits.
@@ -29,27 +28,12 @@ pub fn is_key(key: &str) -> bool {
 }
 
 fn kept(conn: &Connection, key: &str) -> Option<Value> {
-    serde_json::from_str(&keep::note_get(conn, NOTE, key).ok().flatten()?).ok()
+    claimed::kept(conn, key)
 }
 
 /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it.
 pub fn held(conn: &Connection, key: &str) -> Option<String> {
-    let data = read::kept(conn);
-    let story = read::all(&data)
-        .into_iter()
-        .find(|row| row["key"] == key)
-        .and_then(|row| row["parent"]["key"].as_str().map(String::from));
-    [Some(key.to_string()), story]
-        .into_iter()
-        .flatten()
-        .find_map(|claimed| {
-            let claim = kept(conn, &claimed)?;
-            Some(format!(
-                "{claimed} is claimed by {} since {}: PR Watch's session stops here",
-                claim["by"].as_str().unwrap_or("a terminal"),
-                claim["at"].as_str().unwrap_or("")
-            ))
-        })
+    claimed::held(conn, key)
 }
 
 /// `key` and the subtasks of it that are yours: what a claim on it reaches.
@@ -85,7 +69,7 @@ pub fn claim(
     }
     keep::note_put(
         conn,
-        NOTE,
+        claimed::NOTE,
         key,
         &json!({"by": by, "at": clock::stamp(now)}).to_string(),
     )
@@ -132,7 +116,7 @@ pub fn unclaim(
             }
         }
     }
-    keep::note_del(conn, NOTE, key).map_err(|failure| failure.line)?;
+    keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
     for one in reach(conn, key) {
         let at_not_yours = steps.get(&one).is_some_and(|(step, _)| step == "not_yours");
         let row = rows

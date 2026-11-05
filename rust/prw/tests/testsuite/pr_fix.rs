@@ -12,13 +12,13 @@ use common::{tag_env, wait, World};
 use serde_json::{json, Value};
 use testkit::Run;
 
-const T0: &str = "2026-11-02T10:00:00Z";
+pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
 const T9: &str = "2026-11-02T10:09:00Z";
-const T10: &str = "2026-11-02T10:10:00Z";
+pub(crate) const T10: &str = "2026-11-02T10:10:00Z";
 const T20: &str = "2026-11-02T10:20:00Z";
-const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub(crate) const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
-const FIX: &str = "fix-ORD-5-orders-167";
+pub(crate) const FIX: &str = "fix-ORD-5-orders-167";
 
 fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": line,
@@ -27,7 +27,7 @@ fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
 }
 
 /// GitHub's world: PR 167 with a finding of yours and two comments of teammates, as `extra` changes it.
-fn github(w: &World, remote: &Remote, extra: Value) {
+pub(crate) fn github(w: &World, remote: &Remote, extra: Value) {
     let mut fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [
         thread("PRRT_me", "me", 1, "rename it"), thread("t-1", "ann", 1, "why?"), thread("t-2", "bob", 2, "and this?")]}});
     for (name, value) in extra.as_object().expect("extra") {
@@ -50,7 +50,7 @@ fn github(w: &World, remote: &Remote, extra: Value) {
 }
 
 /// `prw <words>` at `now`, with the session files of the tag `fix` on.
-fn prw(w: &World, now: &str, words: &[&str]) -> Run {
+pub(crate) fn prw(w: &World, now: &str, words: &[&str]) -> Run {
     *w.now.borrow_mut() = now.into();
     let (args, log) = (w.log("fix-args"), w.log("fix"));
     w.run(&tag_env(&args, &log), "", words)

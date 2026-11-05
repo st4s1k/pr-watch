@@ -2,6 +2,7 @@
 //! their own) and the top (`prw`) reach the clock, the state folder, the logs and the db only through it.
 pub mod bodyedit;
 pub mod checkouts;
+pub mod claimed;
 pub mod claude;
 pub mod claudenet;
 pub mod clock;

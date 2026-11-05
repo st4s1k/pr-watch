@@ -16,7 +16,7 @@
 - [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs or side-by-side runs; a one-pass parity run of what people see is fine
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
-- [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": run that part right after it; a commit runs here only once this checkout's main has it
+- [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": run that part right after it; a commit runs here only once this checkout's main has it; a mod is live only after the chat restarts
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once

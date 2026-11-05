@@ -28,3 +28,13 @@ dev/agents/build.md ends every push with `git -C "$(git rev-parse --path-format=
 reloaded and still saw the old board.
 **How to apply:** after a hand build reports a push, check that this checkout has it (`git status -sb` shows no
 "behind").
+
+## A mod needs the chat restarted
+
+A push can add or change a mod, a plugin in dev/ such as dev/settle-mod. It is live in a chat only after that chat's
+Claude Code starts again. A mod loads when Claude Code starts, and /clear does not load it.
+**Why:** the settle mod landed on 2026-11-05 at 02:48. This chat's Claude Code had run since 2026-11-04 18:14, so it
+never loaded the mod. All day the maintainer typed /clear and resume by hand, and at 16:25 asked for a way that clears
+and resumes without typing. That way was already built.
+**How to apply:** after such a push, tell the maintainer in one line: `/exit`, then `claude --resume <this chat's id>`.
+Check with `ps -o lstart= -p <claude pid>` that the chat started after the mod's commit.

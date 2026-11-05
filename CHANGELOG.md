@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A reply PR Watch posted counts as the answer to a review's text
+
+- **Fixed** A teammate's review text now counts as answered once PR Watch's reply that links it is on the PR. Before,
+  only a comment you wrote by hand counted, so the PR stayed in Fixing after its reply was posted.
+
 ### A refused push or a fix start that keeps failing goes to Your call with the reason
 
 - **Changed** A PR whose fix session did not start 3 times in a row is now in Your call, with the reason on its card.

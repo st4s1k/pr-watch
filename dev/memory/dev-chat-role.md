@@ -246,6 +246,11 @@ against the files, stop it (TaskStop) and say so in one line.
 
 **How to apply:** after the check of an agent's report, TaskStop it unless a follow-up is planned.
 
+An agent that waits on its own background work may be running a release. On 2026-11-06 at 00:05 and 00:16 I
+stopped two build agents while `./dev/run-queue.sh release` ran for them. Both tags were cut and neither release
+was published, so the app stayed on 1.301.1 for 40 minutes. Before TaskStop, check that the agent's release is
+published (`gh release list`) or that it runs no release.
+
 ## Each agent has a short kebab name
 
 An agent's description is its name. It is short and in kebab case, never a sentence. A dig takes its topic's short

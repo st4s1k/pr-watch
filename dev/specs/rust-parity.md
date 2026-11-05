@@ -61,7 +61,7 @@ Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `
 | Fix push | only after the private review read the change | missing | rust-parity-push-notes |
 | Reply post | once, in its thread, a comment never a review | in Rust | act_post_reply.rs |
 | Reply post | thread read again, nothing posted when yours is there or a newer word is | in Rust | teammates_post.rs |
-| Reply post | Post every reply switch | different (key read by no code) | rust-every-setting-is-read |
+| Reply post | Post every reply switch | in Rust: push/src/reply.rs `not_changed_due` | post_not_changed.rs |
 | Review post | verdict rules, dismiss at the end | in Rust | act_review_post.rs |
 | Reviewer request | only PRs of PR Watch's ticket sessions | different | rust-parity-write-guards |
 | Reviewer request | Ask for reviewers and Ask again switches | different (keys read by no code) | rust-every-setting-is-read |
@@ -690,7 +690,7 @@ teamcomments | Under comment: "fixed, staged", "fixed, pushed <sha>", "your call
 teamcomments | Draft reply with Post (once, in your name) | in Rust: fix/src/comments.rs `post`, push/src/post.rs | post.rs
 teamcomments | Reply posted after the push; Auto-push posts it itself | in Rust: push/src/act.rs, post.rs `due` | post.rs
 teamcomments | Re-read the thread right before posting; nothing goes if a newer reply/comment exists | in Rust: push/src/reread.rs | teammates_post.rs
-teamcomments | Post every reply switch ("not changed" replies go up too) | different: the key is read by no code (grep 2026-11-03: only settings/defaults.rs and pages/table.rs) | item rust-every-setting-is-read lists it
+teamcomments | Post every reply switch ("not changed" replies go up too) | in Rust: push/src/reply.rs `not_changed_due` (a written "not changed" reply is due at the check when nothing is staged and no open comment said fixed) | post_not_changed.rs
 teamcomments | Comment holds Merge until the teammate reads your reply (unread) | missing | no readback
 teamcomments | A post that may have landed (timeout) not posted again until the next read | in Rust, by another way: push/src/reread.rs reads the thread again just before each post and posts nothing when a reply of yours is there | teammates_post.rs
 teamcomments | Approving review's note settled by "not changed": muted, merge not held | in Rust: check/src/settled.rs | teammates_comments.rs

@@ -18,6 +18,7 @@ use crate::rules;
 use crate::sections::{self, Section, SECTIONS};
 use crate::table::{self, Kind};
 use crate::tools;
+use crate::undoview;
 use crate::values::{canon, set, shown, Doc};
 use crate::view::{self, Ask};
 
@@ -38,7 +39,7 @@ pub fn routes() -> Router<Pages> {
         .route("/settings/{section}/fold", post(fold))
         .route("/settings/{section}/check", post(check))
         .route("/settings/{section}/save", post(save))
-        .route("/settings/{section}/undo", post(back))
+        .route("/settings/{section}/undo", get(undo_list).post(back))
         .route("/settings/github/access", post(access))
         .merge(tools::routes())
 }
@@ -420,12 +421,36 @@ async fn save(
     render(&pages, "settings_main.html", &page)
 }
 
-/// Undo last save: the version before it is put back.
-async fn back(State(pages): State<Pages>, Path(key): Path<String>) -> Response {
+/// Undo last save's list: only what the undo changes back, then a red yes (`undoview.rs`). With nothing to undo it
+/// says why and has no button.
+async fn undo_list(State(pages): State<Pages>, Path(key): Path<String>) -> Response {
     let Some(section) = sections::find(&key) else {
         return no_such();
     };
-    let (dir, request) = (pages.state_dir.clone(), json!({}));
+    let dir = pages.state_dir.clone();
+    let listed = blocking(move || undo::preview(&dir))
+        .await
+        .unwrap_or_else(|| json!({"changes": [], "why": "The list did not finish."}));
+    let mut shown = undoview::view(&listed);
+    shown["section"] = json!({"key": section.key});
+    pages.html("undo_dialog.html", shown)
+}
+
+/// Undo last save: the version before it is put back, only while the files are as the list showed them (`mark`).
+async fn back(
+    State(pages): State<Pages>,
+    Path(key): Path<String>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Response {
+    let Some(section) = sections::find(&key) else {
+        return no_such();
+    };
+    let (dir, request) = (
+        pages.state_dir.clone(),
+        query
+            .get("mark")
+            .map_or_else(|| json!({}), |mark| json!({"mark": mark})),
+    );
     let done = blocking(move || undo::rollback(&dir, &request))
         .await
         .unwrap_or_else(|| json!({"ok": false}));

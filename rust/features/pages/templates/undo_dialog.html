@@ -1,0 +1,10 @@
+{% if rows or broken %}
+<h3 class="dtitle" id="undo-title">Undo the last save?</h3>
+<p class="dsub">{% if at %}It undoes the save of {{ at }}{% if by %}, from {{ by }}{% endif %}. {% endif %}Only these change:</p>
+<ul class="undolist">{% if broken %}<li><b>config.json</b>: does not read now → the version before the last save</li>{% endif %}{% for r in rows %}<li><b>{{ r.section }} · {{ r.label }}</b>: {{ r.what }} <code class="ukey">{{ r.key }}</code></li>{% endfor %}</ul>
+<div class="dbtns"><button type="button" data-close autofocus>Cancel</button><button type="button" class="danger" hx-post="/settings/{{ section.key }}/undo?t={{ token }}&amp;mark={{ mark }}" hx-target="#section-{{ section.key }}" hx-swap="outerHTML">Undo these changes</button><input type="hidden" name="mark" value="{{ mark }}"></div>
+{% else %}
+<h3 class="dtitle" id="undo-title">Nothing to undo</h3>
+<p class="dsub">{{ why or "There is no earlier save to go back to." }}</p>
+<div class="dbtns"><button type="button" data-close autofocus>Close</button></div>
+{% endif %}

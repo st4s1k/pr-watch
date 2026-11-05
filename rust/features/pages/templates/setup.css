@@ -33,7 +33,7 @@ input[type=text], input[type=search], select { width: 100%; box-sizing: border-b
 .addrow input { flex: 1; }
 .teambox { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-l); }
 .teambox > b { display: block; }
-.teampick { display: flex; gap: 8px; }
+.teampick { display: flex; align-items: center; gap: 12px; }
 .opt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--line); }
 .opt.dim { opacity: .6; }
 .opt .text { flex: 1; } .opt .text b { display: block; }

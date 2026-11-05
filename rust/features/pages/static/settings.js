@@ -21,14 +21,29 @@
     });
   };
 
+  // a new rule stands in its tier as soon as its words say which: repo and login 5, repo and group 4, a login 3, a group 2,
+  // a repo 1; with neither it waits below (as the server draws it). Saving does not move it: it is already there.
+  const rank = (row) => {
+    const repo = row.querySelector('[name="rules.repo"]').value, who = row.querySelector('[name="rules.who"]').value.trim();
+    const group = JSON.parse(box().dataset.groups || "[]").includes(who);
+    return !who ? (repo ? 1 : 0) : repo ? (group ? 4 : 5) : (group ? 2 : 3);
+  };
+  const settle = (row) => {
+    if (row.querySelector('[name="rules.new"]').value !== "1") return;
+    const zone = box().querySelector(`.rr-zone[data-rank="${rank(row)}"]`);
+    if (zone && row.parentElement !== zone) { zone.append(row); number(); }
+  };
+
   document.addEventListener("change", (event) => {
     const row = event.target.closest?.("#rules-box .ruleline");
-    if (row) shape(row);
+    if (!row) return;
+    shape(row);
+    if (event.target.matches('[name="rules.repo"], [name="rules.who"]')) settle(row);
   });
   document.addEventListener("click", (event) => {
     const root = box();
     if (!root) return;
-    if (event.target.closest(".rr-add")) {
+    if (event.target.closest("#rules-box .rr-add")) {
       const row = root.querySelector("#rule-blank").content.cloneNode(true);
       root.querySelector(".rr-new").append(row);
       number();
@@ -107,11 +122,25 @@
 
   // the Repos rows: a row's place in the form is its number, as the check names the error under it
   const repoRows = () => [...document.querySelectorAll("#repo-list .repo-row")];
-  const renumber = () => repoRows().forEach((row, at) => { row.querySelector(".err").id = `e-repo-${at}`; });
+  // Stop watching greys the row, with Undo, until Save: its fields are off, so the form does not send it
+  const holdRepo = (row, stopped) => {
+    row.classList.toggle("stopped", stopped);
+    row.querySelectorAll("input").forEach((input) => { input.disabled = stopped; });
+    row.querySelector(".rundo")?.remove();
+    if (stopped) {
+      row.insertAdjacentHTML("beforeend", '<div class="rundo"><span>Stops watching when you Save.</span> <button type="button" class="linkbtn" data-undo-stop>Undo</button></div>');
+      row.querySelector("details")?.removeAttribute("open");
+    }
+    renumber();
+    edited();
+  };
+  const renumber = () => repoRows().filter((row) => !row.classList.contains("stopped")).forEach((row, at) => { row.querySelector(".err").id = `e-repo-${at}`; });
   const addRepo = (given) => {
     const repo = given.trim();
     const said = document.getElementById("repo-add-err");
-    const twin = repoRows().some((row) => row.dataset.repo.toLowerCase() === repo.toLowerCase());
+    const same = repoRows().filter((row) => row.dataset.repo.toLowerCase() === repo.toLowerCase());
+    if (same.length && same.every((row) => row.classList.contains("stopped"))) { holdRepo(same[0], false); return; }   // watched again: Undo
+    const twin = same.length > 0;
     said.textContent = !repo ? "Type owner/name, or search yours." : twin ? `${repo} is already in the list.` : "";
     said.hidden = !said.textContent;
     if (said.textContent) return;
@@ -135,11 +164,9 @@
     const pick = event.target.closest(".rpick");
     if (pick) addRepo(pick.dataset.repo);
     const stop = event.target.closest("[data-stop-repo]");
-    if (stop) {
-      stop.closest(".repo-row").remove();
-      renumber();
-      edited();
-    }
+    if (stop) holdRepo(stop.closest(".repo-row"), true);
+    const undo = event.target.closest("[data-undo-stop]");
+    if (undo) holdRepo(undo.closest(".repo-row"), false);
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.target.id !== "repo-find") return;
@@ -167,10 +194,19 @@
     const fold = target?.closest("details.advanced");
     if (fold && !fold.open) fold.open = true;
     target?.scrollIntoView?.({ block: "center" });
+    target?.querySelector("button[data-dd]:not(:disabled), input:not([type=hidden]):not(:disabled), textarea")?.focus({ preventScroll: true });
     return !!target;
   };
   window.prwatchReveal = reveal;
   addEventListener("hashchange", () => reveal(decodeURIComponent(location.hash.slice(1))));
   rows().forEach(shape);
+
+  // Search filters as you type: a pause in the typing sends it, and the cursor comes back to the end of the field
+  const search = document.querySelector(".cfghead input[type=search]");
+  if (search) {
+    let waiting = 0;
+    search.addEventListener("input", () => { clearTimeout(waiting); waiting = setTimeout(() => search.form.requestSubmit(), 300); });
+    if (search.value) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+  }
   reveal(decodeURIComponent(location.hash.slice(1)));
 })();

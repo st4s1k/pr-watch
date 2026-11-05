@@ -1,5 +1,6 @@
-<div class="rulesf" id="rules-box" data-refused='{{ rl.refused }}'>
+<div class="rulesf" id="rules-box" data-refused='{{ rl.refused }}' data-groups="{{ rl.group_names }}">
   <datalist id="rule-authors">{% for name in rl.authors %}<option value="{{ name }}">{% endfor %}</datalist>
+  <datalist id="member-logins">{% for name in rl.logins %}<option value="{{ name }}">{% endfor %}</datalist>
   <div class="rr-list">
     {% for g in rl.groups %}
     <div class="rr-grp" data-grp="{{ g.key }}">

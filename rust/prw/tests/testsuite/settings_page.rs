@@ -360,25 +360,27 @@ fn a_config_that_does_not_read_shows_only_the_problem_and_undo() {
 fn the_look_is_kept_in_the_pages_memory_and_not_in_config_json() {
     let (s, server) = started();
     let before = fs::read_to_string(s.state().join("config.json")).unwrap();
-    let saved = post(
-        &server,
-        "/settings/general/save",
-        &[
-            ("ui.theme", "cosmic"),
-            ("ui.motion", "0"),
-            ("ui.motion", "1"),
-        ],
+    // a pick of the tiles or the switch is kept at once with the app, as the page posts it; Save has no part in it
+    let kept = server.api(
+        "POST",
+        "/api/ui",
+        &json!({"theme": "cosmic", "motion": "reduce"}),
     );
-    assert!(saved.body.contains("Saved."), "{}", saved.body);
+    assert_eq!(kept.json()["ok"], true, "{}", kept.body);
     assert_eq!(
         fs::read_to_string(s.state().join("config.json")).unwrap(),
         before
     );
     let body = page(&server, "/settings/general").body;
     assert!(body.contains(r#"data-theme="cosmic""#), "{body}");
-    assert!(body.contains(r#"<option value="cosmic" selected>"#));
+    assert!(body.contains(r#"data-current="cosmic""#), "{body}");
     assert!(
-        body.contains(r#"name="ui.motion" value="1" aria-label="Reduce animations" checked"#),
+        body.contains(r#"data-look="motion" aria-label="Reduce animations" checked"#),
+        "{body}"
+    );
+    // neither is a field of the form: a save sends neither
+    assert!(
+        !body.contains(r#"name="ui.theme""#) && !body.contains(r#"name="ui.motion""#),
         "{body}"
     );
     server.stop();

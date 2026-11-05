@@ -9,7 +9,8 @@ use crate::repos;
 use crate::rules;
 use crate::rulesview;
 use crate::table::{self, Kind, Lines, Part, Setting};
-use crate::values::{canon, shown, Doc};
+use crate::themes;
+use crate::values::{canon, groups_of, shown, Doc};
 
 pub struct Ask<'a> {
     pub doc: &'a Doc,
@@ -148,6 +149,8 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Kind::Number => ("number", vec![]),
         Kind::Time(_) => ("time", vec![]),
         Kind::Clock => ("clock", vec![]),
+        Kind::Look if part.key == "ui.theme" => ("theme", vec![]),
+        Kind::Look => ("motion", vec![]),
         Kind::Lines(_) => ("lines", vec![]),
         Kind::Repos => ("repos", vec![]),
         Kind::Action(_) => ("action", vec![]),
@@ -197,6 +200,16 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     });
     if let Kind::Time(of) = part.kind {
         shown_part["time"] = interval::view(of, &value);
+    }
+    if part.key == "ui.theme" {
+        shown_part["theme"] = themes::view(&value);
+    }
+    if matches!(part.kind, Kind::Lines(Lines::Groups)) {
+        let each: Vec<Value> = groups_of(&value)
+            .into_iter()
+            .map(|(name, logins)| json!({"name": name, "logins": logins}))
+            .collect();
+        shown_part["groups"] = json!(each);
     }
     if matches!(part.kind, Kind::Status) {
         shown_part["statuses"] = json!(true);
@@ -249,7 +262,9 @@ fn repo_rows(ask: &Ask, value: &str) -> Value {
         })
         .collect();
     let failed = rows.iter().any(|row| row["error"] != json!(""));
-    json!({"rows": rows, "host": host, "failed": failed})
+    // Automatic review off for all: each repo's Auto review switch says so, and does nothing
+    let review_off = current(ask, "auto_review.on") != "1";
+    json!({"rows": rows, "host": host, "failed": failed, "review_off": review_off})
 }
 
 fn item(
@@ -271,7 +286,7 @@ fn item(
         json!({
             "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
             "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
-            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
+            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Lines(Lines::Groups) | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
         }),
         changed,

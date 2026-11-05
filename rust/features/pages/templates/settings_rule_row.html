@@ -3,7 +3,7 @@
   <button type="button" class="rr-grip" aria-label="Move this rule: drag it, or Alt+Up and Alt+Down" title="Drag within its group: the higher wins">⠿</button>
   <span class="rr-s">
     <span class="rr-in">In <select name="rules.repo" aria-label="Repo"><option value="">any repo</option>{% for name in rl.repos %}<option value="{{ name }}"{% if name == r.repo %} selected{% endif %}>{{ name }}</option>{% endfor %}{% if r.repo and r.repo not in rl.repos %}<option value="{{ r.repo }}" selected>{{ r.repo }}</option>{% endif %}</select>, </span>
-    PRs by <input type="text" name="rules.who" value="{{ r.who }}" placeholder="anyone" list="rule-authors" autocomplete="off" aria-label="Author: a login or a group; empty for anyone">
+    PRs by <span class="wp wp-in"><input type="text" name="rules.who" value="{{ r.who }}" placeholder="anyone" data-list="rule-authors" autocomplete="off" spellcheck="false" aria-label="Author: a login or a group; empty for anyone"></span>
     <span class="rr-verb">{{ "are" if r.level == "none" else "are reviewed" if r.level == "ask" else "get" }}</span>
     <select name="rules.review_level" aria-label="How these PRs are reviewed">{% for c in r.levels %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select>
     {% for s in r.switches %}<span class="rr-opt" data-opt="{{ s.key }}"{% if r.level == "none" or (s.key == "auto_approve" and r.level == "comments") %} hidden{% endif %}>· {{ s.label }} <select name="{{ s.name }}" aria-label="{{ s.label }}">{% for c in s.choices %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select></span>{% endfor %}

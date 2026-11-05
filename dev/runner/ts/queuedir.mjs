@@ -595,6 +595,9 @@ function namedBy(rel) {
   }
 }
 
+// How many part files the item <name> of <lane> has (a fold: 2 or more); 0 for no such item
+export const partsOf = (lane, name) => (name ? namedBy(relOf('queued', lane, name)).length : 0)
+
 export const titleIn = (lane, name, state = 'queued') => titleOf(inState(state, lane).find((i) => i.name === name)?.text ?? '') || name
 
 export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<lane>/<id>.json and dev/queue/items/<id>.md)

@@ -44,7 +44,7 @@ const AGAIN = 120                                    // seconds before a ship wh
 
 // What the feature runner, the bug, tests and Rust runners each have of their own: the list's name, the queue
 // folder and the idle mark
-const laneOf = (f) => ({
+export const laneOf = (f) => ({
   bugs: { list: 'Bugs', idle: '.bugs-idle', folder: 'bugs' },
   testfix: { list: 'Queue', idle: '.testfix-idle', folder: 'tests' },
   rust: { list: 'Rust', idle: '.rust-idle', folder: 'rust' },
@@ -177,6 +177,7 @@ export function buildWorld(f, shipHow = undefined) {
     pull: () => {
       quietGit(f.repo, 'pull', '-q', '--ff-only')
     },
+    parts: (item) => queuedir.partsOf(fl, queuedir.find(fl, item)),
     itemSpec: (item) => {
       const texts = item.split(' · ').map((t) => {
         const name = queuedir.find(fl, t)

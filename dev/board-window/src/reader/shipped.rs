@@ -1,10 +1,11 @@
 // An item handed to its check, as the In flight card shows it (the read in Rust, part 7): its four stages, Build done with its
 // times, the Check (the scripts parse, cargo, the changed files' tests; a rerun of failed tests alone; or the item's own full
 // suite, as the runner checked before 2026-10-06), the Push and the Release, and what the item is: its title with its part, its
-// size and kind, its commit and what its build cost. Twin of shipped() in devboard/hooks/reader/flight.ts.
+// size and kind, its commit and what its build cost.
 use super::buildcosts;
 use super::buildspan;
 use super::donegit::git;
+use super::fold;
 use super::flight::{hm, item_file, units, Ctx, Flight};
 use super::hang;
 use super::items::{dots_off, Kind, Size};
@@ -125,10 +126,11 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
     mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
-    let (size, kind, md, vip) = item_file(kept, c, &item);
+    let (size, kind, parts, vip) = item_file(kept, c, &item);
+    let first = parts.first().map_or("", String::as_str);
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     Ok(Flight {
-        item: parts::in_flight(&dots_off(&item), &md, Some(&title)),
+        item: fold::checked(&dots_off(&item), &parts, &own, &c.lines[at..]).unwrap_or_else(|| parts::in_flight(&dots_off(&item), first, Some(&title))),
         commit: commit.clone(),
         pushed: own.pushed.clone(),
         size,

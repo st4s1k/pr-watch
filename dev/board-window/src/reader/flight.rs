@@ -2,10 +2,10 @@
 // each waiting, running, done, failed or held, with its number, its words and its weight on the journey bar; else the item being
 // built; else the last release, or nothing. For the Features, Bugs, Tests and Rust lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
-// and counted in the header: never a guess. Twin of devboard/hooks/reader/flight.ts, which /progress still uses until parts 14
-// and 15: the rules live twice, and a change goes in both.
+// and counted in the header: never a guess. Rust only.
 use super::building::{Building, Session};
 use super::buildcosts::{self, Built};
+use super::fold;
 use super::hang::{self, Note};
 use super::holds::Holds;
 use super::items::{self, dots_off, Kind, Size};
@@ -178,17 +178,18 @@ fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> 
     Some(when::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
 }
 
-/// The item's file in its lane's queue folder, else its done folder: its size, kind, text and whether its id is lifted by a VIP mark
-pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, String, bool) {
+/// The item's file in its lane's queue folder, else its done folder: its size, kind, the text of each part file (in the order its
+/// JSON lists them) and whether its id is lifted by a VIP mark
+pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, Vec<String>, bool) {
     let queue = c.with.tools.join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
         let found = items::fields_in(kept, &queue, &sub).rows.into_iter().find(|(i, _, _)| items::same_title(&i.title, title));
         if let Some((i, _, _)) = found {
-            let md = i.content.first().and_then(|p| kept.read(&queue.join(p))).unwrap_or_default();
+            let md = i.content.iter().map(|p| kept.read(&queue.join(p)).unwrap_or_default()).collect();
             return (Some(i.size), Some(i.kind), md, c.vip.contains(&i.id));
         }
     }
-    (None, None, String::new(), false)
+    (None, None, vec![], false)
 }
 
 /// What a build of this item cost on its own: its session's cost so far while it builds; once it answered READY, the build of
@@ -209,7 +210,8 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
 /// The item being built, nothing in flight before it
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, String> {
     let item = dots_off(&b.item);
-    let (size, kind, md, vip) = item_file(kept, c, &item);
+    let (size, kind, parts, vip) = item_file(kept, c, &item);
+    let first = parts.first().map_or("", String::as_str);
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
     let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1).or(usual_build).filter(|m| *m != 0.0).unwrap_or(30.0);
@@ -225,7 +227,7 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
     all.extend(stages::to_come(u.push, u.release));
     mark(c, &mut all, stuck_build(c, expected));
     Ok(Flight {
-        item: parts::in_flight(&item, &md, None),
+        item: fold::building(&item, &parts, c.lines).unwrap_or_else(|| parts::in_flight(&item, first, None)),
         commit: String::new(),
         pushed: None,
         size,

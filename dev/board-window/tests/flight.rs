@@ -285,3 +285,40 @@ fn a_pushed_item_waiting_for_its_release_gives_the_flight_to_the_next_item_the_l
     let f = item_of(&w.flights(&next), "testfix");
     assert_eq!((f.item.as_str(), f.commit.as_str()), ("Next test", ""), "the next item is in flight");
 }
+
+/// The fold of three parts: its JSON names three part files, each with its "What you'll see:" line (part 2's names a test)
+fn the_fold(w: &Lanes) {
+    let parts = ["items/fold-1.md", "items/fold-2.md", "items/fold-3.md"];
+    w.t.item("app", "the-item", json!({"title": "The item.", "size": "M", "kind": "bug", "content": parts}));
+    w.t.file("queue/items/fold-1.md", "Why: one.\nWhat you'll see: the first words.\n");
+    w.t.file("queue/items/fold-2.md", "Why: two.\nWhat you'll see: the second words.\nTest: the_red_one.\n");
+    w.t.file("queue/items/fold-3.md", "Why: three.\nWhat you'll see: the third words, which go on and on and on past the sixty character cut.\n");
+}
+
+#[test]
+fn a_fold_in_flight_says_the_part_that_builds() {
+    let mut w = Lanes::new("fold-building", &format!("{LOOPS}  201   200     9:00 claude -p go\n"));
+    let _ = the_item(&w, CHANGELOG);
+    the_fold(&w);
+    w.sessions.runner = vec![session("", "build", "201", 9, "")];
+    let log = ["10:20 start: The item.", "10:21   part 1 of 3 built: a", "10:22   part 2 of 3 built: b"];
+    let f = item_of(&w.flights(&log), "queue");
+    assert_eq!(f.item, "The item, part 3 of 3: the third words, which go on and on and on past the sixty…");
+    // no part line yet, or one of an older start: the fold's own title, as before
+    assert_eq!(item_of(&w.flights(&log[..1]), "queue").item, "The item");
+    let again = ["10:21   part 1 of 3 built: a", "10:30 start: The item."];
+    assert_eq!(item_of(&w.flights(&again), "queue").item, "The item");
+}
+
+#[test]
+fn a_folds_check_names_the_part_that_failed() {
+    let w = Lanes::new("fold-check", LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    the_fold(&w);
+    let s7 = &sha[..7];
+    let item = |line: &str| item_of(&w.flights(&[format!("10:27   {s7} parses").as_str(), format!("10:28   {s7} {line}").as_str()]), "queue").item;
+    assert_eq!(item("fails cargo: test prw::testsuite a::the_red_one"), "The item, 2 of 3 pass · part 2 fails: a::the_red_one");
+    assert_eq!(item("fails cargo: test prw::testsuite b::other"), "The item, 3 of 3 pass · fails outside the parts: b::other");
+    assert_eq!(item("passes its changed files' tests"), "The item, 3 of 3 pass");
+    assert_eq!(item("fails cargo: fmt"), "The item");
+}

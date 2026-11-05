@@ -10,7 +10,8 @@ import { LANE_IDS, LANE_ROWS } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { takeCargoLock } from './cargoworld.mjs'
-import { buildWorld } from './buildworld.mjs'
+import { buildWorld, laneOf } from './buildworld.mjs'
+import { partBuilt } from './partbuilt.ts'
 import { pause, pauseAt, resume, RUNNERS, startAll, startOne, startTests, status, stopAfter, turnOff, WATCHDOG } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
@@ -218,6 +219,14 @@ export const COMMANDS = {
     help: 'each failed test in the suite log is queued for the tests runner (an S · bug item), unless one is queued already.',
     run: ([tag, log]) => {
       queueBugs(bugWorld(f), tag, log, failedLines(logLines(log)))
+    } },
+  'part-built': { args: '<N> <words>',
+    help: "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range.",
+    run: ([n, ...words]) => {
+      const folder = laneOf(f).folder
+      const own = (l) => (f.tag ? l.slice(17).startsWith(f.tag) : !l.slice(17).startsWith('['))   // this lane's own lines
+      return partBuilt({ lines: () => logLines(f.log).filter(own),
+        parts: (title) => queuedir.partsOf(folder, queuedir.find(folder, title)), say: sayer(f), warn: (l) => console.error(l) }, n, words.join(' '))
     } },
   'sonar-check': { args: '<worktree>',
     help: 'the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0.',

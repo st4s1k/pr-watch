@@ -1,7 +1,6 @@
 // An item built in parts: how many parts, which one is built and which is next, from the item's own text, and the title the
 // In flight card shows for it (the read in Rust, part 7). A part's build writes "Part N built <date>: <what>" and "Next, part
-// N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". Twin of
-// devboard/hooks/reader/parts.ts, which /progress still uses until parts 14 and 15.
+// N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". Rust only.
 use super::items::dots_off;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -35,7 +34,7 @@ pub fn head_of(title: &str) -> String {
 }
 
 /// A part's words on one line, up to its first bracket, semicolon or full stop
-fn words_of(s: &str) -> String {
+pub(super) fn words_of(s: &str) -> String {
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     let stop = s.char_indices().find(|(i, c)| match c {
         ';' => true,

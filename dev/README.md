@@ -301,6 +301,10 @@ Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-ru
 holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Rust
 lane's Pause and Stop after. `"rust": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Rust card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-rust-2`.
 
+A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `run-queue.sh part-built <N> <words>`
+after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while
+it builds and, after its check, "6 of 7 pass · part 4 fails: <test>" (a test no part file names: "fails outside the parts").
+
 ## The tools runner (2026-10-07)
 
 The maintainer: "I hoped it would be automated", then a third runner, "tool runner" (tmux `pr-watch-tools-runner`,

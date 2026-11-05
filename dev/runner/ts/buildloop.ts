@@ -63,6 +63,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   setAside(base: string): void                      // what the build left stashed, the build folder back at <base>
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
+  parts?(item: string): number                      // the item's part files (a fold: 2 or more; partbuilt.ts)
   claim?(item: string): boolean                     // the Rust lane's two builders: false when the other builds or ships
                                                     // the item; true takes it (the next workAt leaves a refused one out)
   // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone
@@ -91,6 +92,12 @@ const PART_NOTE = (part: string) => ' Its file in dev/queue/<lane>/ is read only
   'item\'s whole new text (title, tag, body, its "Built in <N> parts" and each "Part N built <date>: <what>" line, ' +
   `Pinned and Queued lines) to ${part}; the runner puts it in the item's file when your commit ships, and the item ` +
   'stays queued. The last part writes no file: the item goes to dev/queue/done/ when it ships.'
+
+// A fold's note: its parts are built in order as one commit, each one said by part-built (partbuilt.ts)
+export const foldNote = (parts: number) => parts < 2 ? '' :
+  `\n\nYour item is a fold of ${parts} parts, its part files in the order its JSON lists them. Build them in that order, ` +
+  'still as ONE commit. As you finish each part, run `{TOOLS}/run-queue.sh part-built <N> ' +
+  '<what it did, a few words>`.'
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, tests: string,
@@ -285,6 +292,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
         buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testRules(from), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +
+          foldNote(w.parts?.(item) ?? 0) +
           batchNote(batch, w.mainHead()) +
           (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
         fresh: (first) => {                           // what an earlier session left uncommitted goes on a branch

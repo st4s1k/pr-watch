@@ -252,4 +252,6 @@ general-purpose rows with sentence names such as "Draft folds for Rust lane" tol
 that I know an agent's purpose when I create it, so the name comes from that purpose, dig or not.
 
 **How to apply:** set `description` to the kebab name on every Agent call. Pass the type that fits (dig,
-queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find.
+queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find. The agents panel
+shows an agent's type and what it is doing, never its description, so there the type is its name. A new type file loads
+with the maintainer's next message, not in the turn that writes it.

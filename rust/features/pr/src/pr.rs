@@ -142,7 +142,7 @@ fn moves() -> Vec<Move<Pr>> {
         (Pr::Staged, "review_again", Pr::InReview, YOU),
         (Pr::Pushing, "newer_fix", Pr::Staged, APP),
         (Pr::Pushing, "pushed", Pr::InReview, APP),
-        (Pr::Pushing, "push_refused", Pr::InReview, APP),
+        (Pr::Pushing, "push_refused", Pr::YourCall, APP),
         (Pr::YourCall, "fix_again", Pr::Fixing, YOU),
         (Pr::YourCall, "review_again", Pr::InReview, YOU),
         (Pr::Held, "release", Pr::InReview, YOU),

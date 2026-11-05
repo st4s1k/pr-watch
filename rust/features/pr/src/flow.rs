@@ -173,7 +173,8 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
             p.behind_main = false;
             p.reviewed_now = Some(false);
         }
-        Outcome::FixNothing
+        Outcome::PushRefused
+        | Outcome::FixNothing
         | Outcome::FixYourCall
         | Outcome::RebaseConflict
         | Outcome::ConflictYourCall
@@ -196,6 +197,7 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
     }
     Some(match done {
         Outcome::FixYourCall
+        | Outcome::PushRefused
         | Outcome::ConflictYourCall
         | Outcome::CheckTold
         | Outcome::BuildYourCall => Pr::YourCall,

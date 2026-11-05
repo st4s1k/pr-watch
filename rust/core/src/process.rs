@@ -58,6 +58,9 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, F
 /// Why a program failed: the first non-empty line of its stderr that is not usage (gh prints the error, then usage),
 /// then what its answer body says (gh api prints GitHub's JSON `message` and `errors` to stdout on a 4xx).
 fn reason(err: &str, out: &str, name: &str) -> String {
+    if let Some(refusal) = refusal(err) {
+        return refusal;
+    }
     let line = err
         .lines()
         .map(str::trim)
@@ -67,6 +70,24 @@ fn reason(err: &str, out: &str, name: &str) -> String {
         Some(detail) => format!("{line}: {detail}"),
         None => line,
     }
+}
+
+/// The longest a refused push's reason is.
+const REFUSAL_LIMIT: usize = 300;
+
+/// What git says when a remote refuses a push: its `To` line and every `!` and `remote:` line, on one line, cut at
+/// `REFUSAL_LIMIT` characters; none when the answer holds no such line.
+fn refusal(err: &str) -> Option<String> {
+    let lines: Vec<&str> = err.lines().map(str::trim).collect();
+    let said = |line: &&str| line.starts_with('!') || line.starts_with("remote:");
+    if !lines.iter().any(said) {
+        return None;
+    }
+    let kept: Vec<&str> = lines
+        .into_iter()
+        .filter(|line| line.starts_with("To ") || said(line))
+        .collect();
+    Some(kept.join(" ").chars().take(REFUSAL_LIMIT).collect())
 }
 
 /// GitHub's `message` and `errors` from an answer body, on one line; none when the body is not that.
@@ -108,6 +129,28 @@ mod tests {
     fn the_reason_is_the_error_line_not_the_blank_line_or_usage_after_it() {
         let err = "unknown flag: --hostname\n\nUsage:  gh release download [<tag>] [flags]\n\nFlags:\n  -D, --dir string\n\n";
         assert_eq!(reason(err, "", "gh"), "unknown flag: --hostname");
+    }
+
+    #[test]
+    fn a_refused_push_keeps_its_to_line_the_bang_line_and_the_remote_lines_on_one_line() {
+        let err = "To https://github.com/acme/orders.git\n ! [remote rejected] HEAD -> feature/ABC-5370 (refusing to allow an OAuth App to update workflow `ci.yml` without `workflow` scope)\nerror: failed to push some refs\nremote: error: GH013\nhint: nothing\n";
+        let line = reason(err, "", "git");
+        assert!(!line.contains('\n'), "{line}");
+        assert!(
+            line.starts_with("To https://github.com/acme/orders.git ! [remote rejected] HEAD"),
+            "{line}"
+        );
+        assert!(line.ends_with("remote: error: GH013"), "{line}");
+        assert!(
+            !line.contains("hint:") && !line.contains("failed to push"),
+            "{line}"
+        );
+    }
+
+    #[test]
+    fn a_refused_push_is_cut_at_300_characters() {
+        let err = format!("To https://x\n ! [remote rejected] {}\n", "a".repeat(400));
+        assert_eq!(reason(&err, "", "git").chars().count(), 300);
     }
 
     #[test]

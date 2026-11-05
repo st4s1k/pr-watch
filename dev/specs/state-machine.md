@@ -116,6 +116,10 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   example "Unsaved changes left from an earlier session. Keep or Throw away". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
   push that fails on the network (offline, down, rate limit, login) is tried again at the next check.
+- Throw away on a PR in Your call for those unsaved changes sends it on (the maintainer, 2026-11-06). After a failed
+  fix start the copy is cleaned and the fix session starts at the PR's head, as Keep does on the kept changes. After a
+  blocked rebase the PR goes back to Behind main (Your call, `rebase_again`, you), and the next check rebases it. In
+  any other state Throw away only cleans the copy.
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.

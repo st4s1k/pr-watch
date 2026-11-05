@@ -3,7 +3,7 @@
 //! moves the changes), and a PR in Your call is not rebased until its owner sends it on.
 use std::path::{Path, PathBuf};
 
-use prw_core::checkouts::UNSAVED;
+use prw_core::checkouts::{REBASE_STOPPED, UNSAVED};
 use prw_core::settings::Repo;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
@@ -23,7 +23,7 @@ pub fn ensure(
     };
     let key = picture.key.as_str();
     if let Ok((kept, _)) = ctx.row(key) {
-        let because = format!("Auto-rebase stopped: {refusal}. Keep or Throw away");
+        let because = format!("{REBASE_STOPPED}: {refusal}. Keep or Throw away");
         let _ = done::apply_because(ctx, key, "your_call", &kept.job, Some(&because));
     }
     Err(refusal)

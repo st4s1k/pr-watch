@@ -6782,6 +6782,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `remote:` line, as one line of 300 characters. A push that fails on the network (offline, down, rate limit, login) still
   retries at each check. The old app did the same for a push (bin/apppush/push.py). The two moves are in
   dev/specs/state-machine.md. PR Watch still pushes over https with the gh login. This only shows the refusal.
+  Throw away on a PR in Your call for unsaved changes sends it on (2026-11-06): the fix session starts at the head, or
+  the PR goes back to Behind main.
   Why: the maintainer's quiz pick, "Starts and pushes (Recommended)", 2026-11-05 22:20. Two PRs retried a fix start
   every 2 minutes for hours ("Unsaved changes left from an earlier session"). A third sat in Pushing because the log
   kept only "To https://..." and git's second line named the missing `workflow` scope. Asked "what's with all the

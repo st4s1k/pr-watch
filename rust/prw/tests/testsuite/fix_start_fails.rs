@@ -4,7 +4,8 @@ use crate::common;
 
 use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
 use common::gitworld::{git, kept, remote, Remote};
-use common::World;
+use common::server::Server;
+use common::{wait, World};
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -73,4 +74,34 @@ fn a_start_that_works_in_between_clears_the_count() {
     assert!(w.session(FIX).is_some(), "the start worked");
     assert_eq!(count(&w), None, "the count is cleared");
     assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
+}
+
+#[test]
+fn throw_away_on_that_your_call_starts_the_fix_session_at_the_head_on_a_clean_copy() {
+    let (w, _, folder) = dirty();
+    for _ in 0..3 {
+        check(&w);
+    }
+    assert_eq!(kept(&w.s, FIXING)["state"], "your_call");
+    let stale = git(&w.s, &folder, &["rev-parse", "HEAD"]);
+    let server = Server::start(&w.s, &[]);
+    let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
+    let said = server.api("POST", "/api/action", &body).json();
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert_ne!(git(&w.s, &folder, &["rev-parse", "HEAD"]), stale);
+    assert_eq!(
+        std::fs::read_to_string(folder.join("b.txt")).unwrap(),
+        "the thing\n"
+    );
+    assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
+    let here = folder.to_string_lossy().into_owned();
+    assert!(
+        wait(|| w
+            .sessions()
+            .iter()
+            .any(|one| one["kind"] == "fix" && one["folder"] == here.as_str())),
+        "a fix session runs in the folder: {:?}",
+        w.sessions()
+    );
 }

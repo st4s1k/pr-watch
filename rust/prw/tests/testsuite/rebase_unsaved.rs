@@ -4,8 +4,10 @@
 use crate::common;
 
 use common::ghworld::{answer, mine, open_prs_with};
-use common::gitworld::{kept, remote, BRANCH};
+use common::gitworld::{git, kept, remote, BRANCH};
+use common::server::Server;
 use common::PRW;
+use serde_json::json;
 use std::path::PathBuf;
 use testkit::Sandbox;
 
@@ -97,4 +99,37 @@ fn a_throw_away_and_a_move_on_let_the_next_try_run() {
     let pr = kept(&s, "orders#167");
     assert_ne!(pr["state"], "your_call", "{pr} {}", actions(&s));
     assert_eq!(warnings(&s), 1, "{}", actions(&s));
+}
+
+#[test]
+fn throw_away_on_that_your_call_sends_the_pr_back_to_behind_main_and_the_next_check_rebases_it() {
+    let (s, folder) = dirty_and_behind();
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    assert_eq!(kept(&s, "orders#167")["state"], "your_call");
+    let stale = git(&s, &folder, &["rev-parse", "HEAD"]);
+    let server = Server::start(&s, &[]);
+    let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
+    let said = server.api("POST", "/api/action", &body).json();
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert_ne!(git(&s, &folder, &["rev-parse", "HEAD"]), stale);
+    assert_eq!(git(&s, &folder, &["status", "--porcelain"]), "");
+    assert_eq!(kept(&s, "orders#167")["state"], "behind_main");
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    let pr = kept(&s, "orders#167");
+    assert_ne!(pr["state"], "your_call", "{pr} {}", actions(&s));
+    assert_eq!(warnings(&s), 1, "{}", actions(&s));
+}
+
+#[test]
+fn throw_away_on_a_pr_in_another_state_only_cleans_the_copy() {
+    let (s, _) = dirty_and_behind();
+    let before = kept(&s, "orders#167")["state"].clone();
+    assert_ne!(before, "your_call");
+    let server = Server::start(&s, &[]);
+    let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": "throw"});
+    let said = server.api("POST", "/api/action", &body).json();
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(kept(&s, "orders#167")["state"], before);
 }

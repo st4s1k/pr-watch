@@ -3,6 +3,7 @@
 //! and tells it that GitHub answers again after a step failed on the network.
 use std::path::Path;
 
+use prw_core::checkouts::FIX_STOPPED;
 use prw_core::door::{self, Kept};
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
@@ -144,7 +145,7 @@ fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Fa
         return keep::note_put(ctx.conn, FAILED, job, &failed.to_string());
     }
     keep::note_del(ctx.conn, FAILED, job)?;
-    let because = format!("The fix session did not start {FAILS} times: {why}");
+    let because = format!("{FIX_STOPPED} {FAILS} times: {why}");
     prw_pr::done::apply_because(ctx, key, "your_call", job, Some(&because))?;
     log::action(&format!("{key}: {because}: your call"));
     Ok(())

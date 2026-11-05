@@ -3,6 +3,8 @@
 //! Each answers `(ok, message)` in the toast's words.
 use std::path::Path;
 
+use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
+use prw_core::table::Who;
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -191,10 +193,7 @@ fn unsaved_press(
         return (false, format!("{toast}: {}", why.line));
     }
     let Press::Keep = how else {
-        return (
-            true,
-            format!("{toast}: unsaved changes thrown away, the checkout is at the PR's head"),
-        );
+        return thrown(ctx, state_dir, (key, toast, picture));
     };
     let Ok(open) = Open::read(ctx, key, picture) else {
         return (false, format!("{toast}: its items are not readable"));
@@ -202,6 +201,38 @@ fn unsaved_press(
     match act::start(ctx, state_dir, key, picture, &open) {
         Ok(said) => (true, format!("{toast}: changes kept, {said}")),
         Err(why) => (false, format!("{toast}: changes kept, {why}")),
+    }
+}
+
+/// Throw away done: a PR in Your call because of these unsaved changes goes on as Keep would send it, on the clean
+/// copy: after a failed fix start the fix session starts at the head, after a blocked rebase the PR is Behind main so
+/// the next check rebases it. A PR in any other state or for another reason only has its copy cleaned.
+fn thrown(ctx: &mut Ctx, state_dir: &Path, (key, toast, picture): (&str, &str, &Picture)) -> Said {
+    let clean = format!("{toast}: unsaved changes thrown away, the checkout is at the PR's head");
+    let Ok((kept, Pr::YourCall)) = ctx.row(key) else {
+        return (true, clean);
+    };
+    let to = match kept.why.as_str() {
+        why if !why.contains(UNSAVED) => return (true, clean),
+        why if why.starts_with(FIX_STOPPED) => Pr::Fixing,
+        why if why.starts_with(REBASE_STOPPED) => Pr::BehindMain,
+        _ => return (true, clean),
+    };
+    if let Err(why) = ctx.advance(key, &kept, to, Who::You, "Unsaved changes thrown away") {
+        return (false, format!("{clean}, but not sent on: {}", why.line));
+    }
+    if to == Pr::BehindMain {
+        return (
+            true,
+            format!("{clean}; back in Behind main: the next check rebases it"),
+        );
+    }
+    let Ok(open) = Open::read(ctx, key, picture) else {
+        return (false, format!("{clean}; its items are not readable"));
+    };
+    match act::start(ctx, state_dir, key, picture, &open) {
+        Ok(said) => (true, format!("{clean}; {said}")),
+        Err(why) => (false, format!("{clean}; {why}")),
     }
 }
 

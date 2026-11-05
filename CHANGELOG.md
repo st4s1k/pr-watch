@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Throw away on a PR in Your call sends it on
+
+- **Fixed** A PR in Your call because its copy held unsaved changes needed two presses after Throw away: nothing
+  seemed to happen, and the PR stayed where it was until Fix again or Review again. Throw away now sends it on. After a
+  failed fix start the fix session starts at the PR's head. After a blocked rebase the PR goes back to Behind main and
+  the next check rebases it.
+
 ### A rebase blocked by unsaved changes goes to Your call at once
 
 - **Fixed** A PR behind main whose PR Watch copy still held unsaved changes from an earlier session was tried again

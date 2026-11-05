@@ -5,7 +5,7 @@ use std::path::Path;
 use prw_core::door::{self, Call};
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{clock, keep};
+use prw_core::{checkouts, clock, keep, lent};
 use prw_pr::engine::Ctx;
 use prw_pr::flow::takes;
 use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
@@ -84,6 +84,7 @@ pub fn change(
         keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
     }
     moves::replace_older(ctx, &key, &id)?;
+    lend(ctx, state_dir, (repo, number))?;
     let picture = ctx.picture(&key)?;
     if let Some(to) = takes(state, &picture) {
         ctx.advance(&key, &kept, to, Who::App, "a change was handed")?;
@@ -99,9 +100,40 @@ pub fn change(
     Ok(format!("{key}: {id} handed to the fix session{with}\n"))
 }
 
+/// What the open changes of the PR lend its sessions (`prw_core::lent`): a rebase or a cherry-pick they name, in the PR's
+/// worktree. A done or replaced change lends nothing.
+fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), Failure> {
+    let key = key_of(repo, number);
+    let mut commands: Vec<Vec<String>> = Vec::new();
+    for row in items::list(ctx, &key)?
+        .iter()
+        .filter(|row| row.kind == "change" && row.state == "open")
+    {
+        let what =
+            keep::note_get(ctx.conn, WHAT, &format!("{key}/{}", row.item))?.unwrap_or_default();
+        for words in lent::wanted(&what) {
+            if !commands.contains(&words) {
+                commands.push(words);
+            }
+        }
+    }
+    lent::set(
+        state_dir,
+        &key,
+        &checkouts::worktree(state_dir, repo, number),
+        &commands,
+    )
+    .map_err(|why| {
+        refused(format!(
+            "{key}: the lending of the commands could not be saved ({why})"
+        ))
+    })
+}
+
 /// `prw change-done <id> <what you did> [--folder <path>]`: the change is made and staged in the worktree.
 pub fn done(
     ctx: &mut Ctx,
+    state_dir: &Path,
     (repo, number): (&str, u64),
     id: &str,
     did: &str,
@@ -126,5 +158,6 @@ pub fn done(
         }
     }
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
+    lend(ctx, state_dir, (repo, number))?;
     Ok(format!("{key}: {id} done, fixed locally\n"))
 }

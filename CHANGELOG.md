@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Small leftovers in Rust, part 3: the story line, the footer and locks left
+
+- **Added** A ticket's own session now shows its PRs' state at the bottom of its window, one line each: "#107 check
+  red", "#108 2 findings", "#110 waits on #109", "#112 nothing open", "#113 merged". Each check writes it, so no Claude
+  turn is spent.
+- **Added** The same lines go under every message PR Watch sends that session. They also go under every prompt typed
+  there (`prw event <id> status` and `prw event <id> prompt`, named in the session's launch settings).
+- **Added** A reviewing lock that GitHub still refuses to dismiss at the next check is one error in Errors, "reviewing
+  lock still on after one more try", with the PR's link. The error works again once the lock is off.
+- **Changed** Nothing for the owner clash. Rust keeps one owner per PR in one table, so the parts the old file compared
+  cannot disagree. It is left as a question for the maintainer.
+
 ### Ticket sessions in Rust: they stay open to the merge, load your instructions, and a foreign story stays untouched
 
 - **Changed** A ticket's plan or build session now keeps running while its PR is open. It ends once the PR merged and

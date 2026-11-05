@@ -7,7 +7,7 @@ use prw_core::{clock, paths, store};
 use serde_json::Value;
 
 use crate::record::{self, Change, Record};
-use crate::{did, end, launch};
+use crate::{did, end, launch, story};
 
 /// The longest a live line is: what the session says it does, or its tool call's description.
 const LINE: usize = 160;
@@ -43,14 +43,31 @@ fn tool_line(hook: &Value) -> String {
 
 /// Applies one event of the session `id`; `input` is the hook's JSON (empty or not JSON: no more than the word).
 pub fn apply(state_dir: &Path, id: &str, word: &str, input: &str) -> Result<String, String> {
-    if !["stop", "approval", "idle", "end", "tool"].contains(&word) {
+    if ![
+        "stop", "approval", "idle", "end", "tool", "status", "prompt",
+    ]
+    .contains(&word)
+    {
         return Err(format!(
-            "{word} is not an event: stop, approval, idle, end, tool"
+            "{word} is not an event: stop, approval, idle, end, tool, status, prompt"
         ));
     }
     let hook: Value = serde_json::from_str(input).unwrap_or_default();
     let mut conn = store::open(&paths::db(state_dir))?;
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
+    // the status line and the prompt hook only print the ticket's PRs' state: the session's record stays as it is
+    match word {
+        "status" => {
+            let shown = story::lines(state_dir, &session.key);
+            return Ok(if shown.is_empty() {
+                shown
+            } else {
+                shown + "\n"
+            });
+        }
+        "prompt" => return Ok(story::block(state_dir, &session)),
+        _ => {}
+    }
     // a late word of a session that is closed changes nothing
     if session.state == "ended" {
         return Ok(format!("{id} has ended\n"));

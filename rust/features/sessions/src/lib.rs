@@ -12,6 +12,7 @@ pub mod options;
 pub mod page;
 pub mod pulled;
 pub mod record;
+pub mod story;
 pub mod tell;
 pub mod usage;
 pub mod view;

@@ -484,6 +484,7 @@ pub fn tell(
     text: &str,
 ) -> Result<String, String> {
     let session = last_session(conn, key).ok_or_else(|| format!("{key} has no session"))?;
+    let text = &prw_sessions::story::added(state_dir, &session, text);
     if live_sessions_of(conn, key)
         .iter()
         .any(|one| one.id == session.id)

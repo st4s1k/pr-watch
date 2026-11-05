@@ -1,0 +1,105 @@
+//! The state of a ticket's PRs, one line each, in the ticket's folder (`prs-status.txt`) for its session's status
+//! line and the lines under its messages (sessions' `story`). Written at each check for each ticket whose session
+//! runs, from the pictures the check kept, no Claude turn: "#107 check red", "#108 2 findings", "#110 waits on #109",
+//! "#111 checks running", "#112 nothing open", "#113 merged" (a PR the last file listed that is open no more).
+use std::collections::HashMap;
+use std::path::Path;
+
+use prw_core::keep;
+use prw_core::paths;
+use prw_core::store::Connection;
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+
+use crate::prs::{self, Pr};
+
+/// One PR's line: its open things joined by " · ", else "nothing open". `open` maps the open PRs' branches to their
+/// numbers (a PR on another's branch waits on it).
+fn line(number: &str, picture: &Picture, open: &HashMap<String, String>) -> String {
+    let found = picture.findings;
+    let waiting = open
+        .get(&picture.base)
+        .filter(|_| picture.base != picture.branch);
+    let parts = [
+        match (picture.checks.failing, picture.checks.pending) {
+            (0, 0) => String::new(),
+            (0, _) => "checks running".into(),
+            _ => "check red".into(),
+        },
+        match found {
+            0 => String::new(),
+            1 => "1 finding".into(),
+            many => format!("{many} findings"),
+        },
+        waiting.map_or_else(String::new, |number| format!("waits on #{number}")),
+    ];
+    let said: Vec<&str> = parts
+        .iter()
+        .filter(|part| !part.is_empty())
+        .map(String::as_str)
+        .collect();
+    format!(
+        "#{number} {}",
+        if said.is_empty() {
+            "nothing open".into()
+        } else {
+            said.join(" · ")
+        }
+    )
+}
+
+/// The numbers the last file listed, in its order.
+fn before(path: &Path) -> Vec<String> {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|text| text.strip_prefix('#')?.split(' ').next().map(String::from))
+        .collect()
+}
+
+fn picture_of(conn: &Connection, pr: &Pr) -> Option<Picture> {
+    let facts = keep::picture(conn, PR, &pr.key()).ok().flatten()?;
+    serde_json::from_str(&facts).ok()
+}
+
+/// The file of each ticket whose session runs and that has an open PR of yours; a PR the last file listed that is not
+/// open now reads "merged".
+pub fn write(state_dir: &Path, conn: &Connection) {
+    let all = prs::by_ticket(conn);
+    let mut running: Vec<String> = prw_sessions::record::live(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| paths::ticket_of(&one.key).to_string())
+        .filter(|key| !key.is_empty())
+        .collect();
+    running.sort();
+    running.dedup();
+    for ticket in running {
+        let path = prw_sessions::story::file(state_dir, &ticket);
+        let found: Vec<(&Pr, Picture)> = all
+            .get(&ticket)
+            .into_iter()
+            .flatten()
+            .filter(|pr| pr.open())
+            .filter_map(|pr| Some((pr, picture_of(conn, pr)?)))
+            .collect();
+        let open: HashMap<String, String> = found
+            .iter()
+            .map(|(pr, picture)| (picture.branch.clone(), pr.number.clone()))
+            .collect();
+        let mut lines: Vec<String> = found
+            .iter()
+            .map(|(pr, picture)| line(&pr.number, picture, &open))
+            .collect();
+        let shown: Vec<&str> = found.iter().map(|(pr, _)| pr.number.as_str()).collect();
+        lines.extend(
+            before(&path)
+                .into_iter()
+                .filter(|number| !shown.contains(&number.as_str()))
+                .map(|number| format!("#{number} merged")),
+        );
+        if !lines.is_empty() {
+            let _ = std::fs::write(&path, lines.join("\n") + "\n");
+        }
+    }
+}

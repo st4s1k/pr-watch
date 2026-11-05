@@ -8,17 +8,21 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::flow::takes;
-use prw_pr::items::{self, ITEM};
+use prw_pr::items::{self, ITEM, OPEN_FINDING};
 use prw_push::key_of;
 
 use crate::{fix_job, items as fixes, place, tell};
 
-/// `prw change <what>`: the next `h<n>` of the PR, open, told to the session that holds the PR.
+/// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
+const RIDES: &str = "rides";
+
+/// `prw change <what> [--finding <id>]`: the next `h<n>` of the PR, open, told to the session that holds the PR.
+/// `--finding` names an open finding the change is the fix of; it is done when the change is.
 pub fn change(
     ctx: &mut Ctx,
     state_dir: &Path,
     (repo, number): (&str, u64),
-    what: &str,
+    (what, finding): (&str, Option<&str>),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
     let (kept, state) = ctx.row(&key)?;
@@ -27,6 +31,23 @@ pub fn change(
             "{key} is {}: nothing to change",
             ctx.word(&kept.state)
         )));
+    }
+    if let Some(finding) = finding {
+        let open: Vec<String> = items::list(ctx, &key)?
+            .into_iter()
+            .filter(|row| row.kind == "finding" && OPEN_FINDING.contains(&row.state.as_str()))
+            .map(|row| row.item)
+            .collect();
+        if !open.contains(&finding.to_string()) {
+            return Err(refused(format!(
+                "{repo} #{number}: no open finding {finding}; its open findings: {}",
+                if open.is_empty() {
+                    "none".into()
+                } else {
+                    open.join(", ")
+                }
+            )));
+        }
     }
     let id = format!(
         "h{}",
@@ -48,15 +69,20 @@ pub fn change(
     };
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
     keep::note_put(ctx.conn, "change", &format!("{key}/{id}"), what)?;
+    if let Some(finding) = finding {
+        keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
+    }
     let picture = ctx.picture(&key)?;
     if let Some(to) = takes(state, &picture) {
         ctx.advance(&key, &kept, to, Who::App, "a change was handed")?;
     }
     if let Some(session) = tell::holder(ctx.conn, &key) {
-        let text = format!("PR Watch: {key}: a change is handed to you, {id}: {what}. Make it, stage it, then run prw change-done.");
+        let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
+        let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}: {what}. Make it, stage it, then run prw change-done.");
         let _ = tell::send(state_dir, &session, &text);
     }
-    Ok(format!("{key}: {id} handed to the fix session\n"))
+    let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));
+    Ok(format!("{key}: {id} handed to the fix session{with}\n"))
 }
 
 /// `prw change-done <id> <what you did> [--folder <path>]`: the change is made and staged in the worktree.
@@ -77,6 +103,14 @@ pub fn done(
     }
     crate::staged(&place(folder)?)?;
     fixes::fixed(ctx, &key, id, &job)?;
+    if let Some(finding) = keep::note_get(ctx.conn, RIDES, &format!("{key}/{id}"))? {
+        let waits = items::list(ctx, &key)?
+            .iter()
+            .any(|row| row.item == finding && fixes::ANSWERABLE.contains(&row.state.as_str()));
+        if waits {
+            fixes::fixed(ctx, &key, &finding, &job)?;
+        }
+    }
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
     Ok(format!("{key}: {id} done, fixed locally\n"))
 }

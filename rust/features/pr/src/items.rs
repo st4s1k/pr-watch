@@ -78,7 +78,7 @@ pub fn mov(
 }
 
 /// The states of a finding that still wait for a fix: the review's, the fix session's and yours.
-const OPEN_FINDING: [&str; 6] = [
+pub const OPEN_FINDING: [&str; 6] = [
     "open",
     "asked",
     "debating",

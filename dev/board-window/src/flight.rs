@@ -18,6 +18,7 @@ use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stages::Stage;
 use crate::run::cmd;
+use crate::sessionview::Target;
 use crate::widths::width;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
@@ -35,12 +36,15 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         true,
         Head::new(&key, if second { "In flight, builder 2" } else { "In flight" }),
         |ui, b| {
-            // Session opens the runner's session in a window of its own; greyed with its reason while no session
+            // Session opens the runner's session steps under this card; greyed with its reason while no session
             // runs (Check, Push, Merge, Live and Release run none)
             if matches!(l.flight, Ok(InFlight::Item(_))) {
-                let go = runner_session(&b.read, l.key).map(|s| cmd(&["session-window", &s.pid, &s.label])).unwrap_or_default();
                 let why = flight_why(&b.read, l.key, &l.flight);
-                action_why(ui, b, Icon::Session, "Session", &owner, Kind::Plain, why.as_deref(), go);
+                if action_why(ui, b, Icon::Session, "Session", &owner, Kind::Plain, why.as_deref(), vec![]) {
+                    if let Some(s) = runner_session(&b.read, l.key) {
+                        b.open_session(l.key, Target::of_runner(&s));
+                    }
+                }
             }
             let held = holds(&b.read).lanes.contains_key(lane);
             let (icon, words, verb) = if held {

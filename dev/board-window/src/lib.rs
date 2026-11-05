@@ -70,9 +70,11 @@ pub mod settings;
 pub mod settle;
 mod sources;
 mod sessionrow;
+pub mod sessionview;
 pub mod setup;
 mod side;
 mod spin;
+mod steps;
 pub mod slow;
 pub mod stamp;
 mod status;
@@ -134,6 +136,7 @@ pub struct Board {
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
     pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
+    pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
     pub left: f32,                   // the top's left column, as wide as dragged and kept
@@ -203,6 +206,7 @@ impl Board {
             tools: None,
             web: String::new(),
             suite: None,
+            session: None,
             later_seen: HashSet::new(),
             read_failed: false,
             left: columns::LEFT,

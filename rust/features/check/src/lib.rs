@@ -2,6 +2,7 @@
 //! owner in one call. A repo that hangs stops at its limit and fails alone.
 mod acts;
 mod behind;
+mod merged;
 mod oldrows;
 mod progress;
 mod query;

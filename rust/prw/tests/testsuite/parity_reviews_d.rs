@@ -137,7 +137,6 @@ fn a_teammates_thread_keeps_what_your_session_said_of_it() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: a merged PR's list has newCommits and usedBy always empty; nothing reads the branch"]
 fn a_merged_pr_lists_the_pr_built_on_its_branch() {
     let w = World::new(RULED);
     let open = |extra: Value| picture("h167", extra);

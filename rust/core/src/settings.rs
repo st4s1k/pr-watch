@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
+const MERGED_KEEP: i64 = 86_400;
 const STAY_OPEN: i64 = 30;
 const SESSION_LIMIT: i64 = 30;
 
@@ -151,6 +152,15 @@ pub fn repo_called(state_dir: &Path, name: &str) -> Option<Repo> {
     found
         .or_else(|| all.iter().find(|repo| full(repo)))
         .cloned()
+}
+
+/// "Merged PRs stay for": `merged_keep` in seconds, a day when the key is not there; 0 (Off, or not a number) shows none.
+pub fn merged_keep(state_dir: &Path) -> i64 {
+    let config = config(state_dir);
+    match config.get("merged_keep") {
+        None => MERGED_KEEP,
+        Some(value) => value.as_i64().unwrap_or(0).max(0),
+    }
 }
 
 /// "Keep logs for N days": `keep_logs_days` (1 to 90), 7 when the file or the key is not there or not in range.

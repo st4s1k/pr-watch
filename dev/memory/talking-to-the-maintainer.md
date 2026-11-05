@@ -36,6 +36,9 @@ mind, not an executor.
   today, with one real case. On 2026-11-05 the maintainer answered "dont understand" to options about "command forms"
   and "the prw sessions call". Asked again as "a session types `prw conflicts-solved`; an update replaces PR Watch",
   they picked at once.
+  The Recommended option's own text says why I pick it, and each other option says what it costs. The quiz window can
+  hide the reply above it. On 2026-11-05 at 16:50 my reasons for the paused-row look sat only in the text. The quiz
+  said "(Recommended)" with no reason, and the maintainer answered that I must always explain why I recommend.
 
 ## Answer every question
 

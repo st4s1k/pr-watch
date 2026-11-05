@@ -27,3 +27,7 @@ after it.
 **And the way back:** while on max, once the hard topic is settled (decided and recorded) and what follows is routine
 (recording, queueing, status, small edits), end the reply with one line: "Back to `/effort medium`: <why>". The
 maintainer, 2026-10-29: "also add to memory when to stop using max effort, I might forget".
+
+**Words for the way back:** I cannot change my own effort. Only the maintainer can, by typing `/effort medium`. So the
+line asks them to: "Back to `/effort medium`, if you type it: <why>". On 2026-11-05 I wrote a bare "Back to /effort
+medium." The maintainer asked why I spoke as if I changed the effort myself, while the chat still ran at max.

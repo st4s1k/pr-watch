@@ -123,6 +123,10 @@ A dig's questions too. On 2026-11-05 the tests-job dig asked whether to resume t
 meant. DECISIONS "No work goes into the old Python app after the switch" had paused it on the maintainer's yes. Before
 a dig's question reaches the maintainer, grep DECISIONS for its words. A question DECISIONS answers is a fact.
 
+A missing test too. On 2026-11-05 I told the maintainer the Settings grid hover had no test. I had grepped test names
+for "hover" and "tip", and the test was named "a cell of the effective settings lights up". Read the whole list of
+test names before saying none covers a thing.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from

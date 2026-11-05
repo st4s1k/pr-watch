@@ -76,11 +76,11 @@ test('the probe never reads the cache, nor writes one', async ($, on) => {
   expect(sent.every((u) => u.includes('/search/jql') && !u.includes('/myself'))).toBe(true)
 })
 
-test('with nothing changed, one full read every 20 minutes, for what the probe cannot see: a linked ticket\'s PRs', async ($, on) => {
+test('with nothing changed, one full read every 4 minutes, for what the probe cannot see: a linked ticket\'s PRs', async ($, on) => {
   const { clock, world } = await warm($, on)
-  await ticks(clock, world, 39)
+  await ticks(clock, world, 7)
   expect(fullReads(world)).toBe(0)
   await ticks(clock, world, 1)
-  expect(probes(world).length).toBe(39)                                      // the 40th tick reads in full instead of asking
+  expect(probes(world).length).toBe(7)                                       // the 8th tick reads in full instead of asking
   expect(fullReads(world)).toBe(1)
 })

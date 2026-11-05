@@ -126,7 +126,13 @@ with "no item file to read", and the overnight topic's own note had given that f
 ## A glob that matches nothing stops a zsh command
 
 In zsh a glob that matches nothing stops the whole command with "no matches found", before any part of it runs.
-Search several folders with `grep -r --include` or `find`, not with a list of globs.
+Search several folders with `grep -r --include='*.md'` (quoted, or zsh expands it too) or `find`, not with a list of globs.
 **Why:** on 2026-11-05 a grep over `dev/queue/{tools,later,bugs,parked,rust,tests,app}/*.json` stopped at "no matches
 found: dev/queue/later/*.json" and searched nothing.
 **How to apply:** one `grep -r` over the parent folder, or `find`, for any search across folders that may be empty.
+
+## The page's key rides in its links
+
+The dashboard's key is in its address and also in its page links (`/look.css?t=<key>`).
+**Why:** on 2026-11-05 a `grep -o '<link…>'` over the live Settings page printed the key into the chat.
+**How to apply:** a check that reads the live page prints counts, or masks the key in every line it prints.

@@ -54,12 +54,14 @@ chat prw writing check
 check prw check-call
 check prw check-staged
 check prw libfile
+check prw now
 check prw read refs
 check prw report
 check prw writing check
 conflict prw conflicts-call
 conflict prw conflicts-solved
 conflict prw libfile
+conflict prw now
 conflict prw read refs
 conflict prw report
 conflict prw writing check

@@ -72,7 +72,7 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let open = if ids.is_empty() {
         open
     } else {
-        open.only(&ids)
+        open.only(&ids, &picture)
     };
     if open.is_empty() {
         return (false, format!("{toast}: no open findings to send"));
@@ -275,7 +275,7 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
             let open = if ids.is_empty() {
                 open
             } else {
-                open.only(&ids)
+                open.only(&ids, &picture)
             };
             let text = message::work(
                 ctx,

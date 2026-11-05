@@ -12,25 +12,33 @@ use crate::{did, end, launch};
 /// The longest a live line is: what the session says it does, or its tool call's description.
 const LINE: usize = 160;
 
-/// One line of `text`: its whitespace folded, cut at `LINE` characters.
-pub fn one_line(text: &str) -> String {
+/// `text` on one line: its whitespace folded, cut at `limit` characters.
+pub fn cut(text: &str, limit: usize) -> String {
     let folded = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    match folded.char_indices().nth(LINE) {
+    match folded.char_indices().nth(limit) {
         Some((cut, _)) => format!("{}…", folded[..cut].trim_end()),
         None => folded,
     }
 }
 
-/// The description of a tool call, the way the card shows it: the one Claude wrote, else the command, the file or the
-/// tool's name.
+/// One line of `text`, cut at `LINE` characters.
+pub fn one_line(text: &str) -> String {
+    cut(text, LINE)
+}
+
+/// What a tool call says, the way the card shows it: the description Claude wrote, else the table's few words
+/// (doing.rs), else nothing: never the command or the path.
 fn tool_line(hook: &Value) -> String {
-    let input = &hook["tool_input"];
-    ["description", "command", "file_path", "pattern"]
-        .iter()
-        .find_map(|name| input[*name].as_str().filter(|text| !text.is_empty()))
-        .or_else(|| hook["tool_name"].as_str())
-        .map(one_line)
-        .unwrap_or_default()
+    let (tool, input) = (
+        hook["tool_name"].as_str().unwrap_or_default(),
+        &hook["tool_input"],
+    );
+    let described = input["description"].as_str().unwrap_or_default();
+    if described.is_empty() {
+        one_line(&crate::doing::words_of(tool, input))
+    } else {
+        one_line(described)
+    }
 }
 
 /// Applies one event of the session `id`; `input` is the hook's JSON (empty or not JSON: no more than the word).

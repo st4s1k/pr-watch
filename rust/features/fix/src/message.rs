@@ -43,10 +43,11 @@ impl Open {
         ids.join(",")
     }
 
-    /// The same work, narrowed to the ids asked.
-    pub fn only(mut self, ids: &[String]) -> Open {
+    /// The same work, narrowed to the ids asked: a comment goes by its thread's id or by the card's label (`c1`).
+    pub fn only(mut self, ids: &[String], picture: &Picture) -> Open {
         self.items.retain(|(id, _)| ids.contains(id));
-        self.threads.retain(|thread| ids.contains(&thread.id));
+        self.threads
+            .retain(|thread| ids.contains(&thread.id) || ids.contains(&picture.label(&thread.id)));
         self
     }
 }

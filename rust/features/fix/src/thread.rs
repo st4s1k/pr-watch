@@ -12,6 +12,7 @@ use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
 use crate::autofix;
+use crate::items::SAID_AT;
 use crate::message::OPEN;
 use crate::nudge;
 use crate::tell::{self, TOLD, TOLD_AT};
@@ -21,9 +22,11 @@ const ANSWER: i64 = 20 * 60;
 /// The kinds of session that are yours to give a PR to.
 const YOURS: [&str; 3] = ["plan", "build", "mine"];
 
-/// One open thing of the card: its id and whether it is a teammate's comment.
+/// One open thing of the card: its id, the key the page reads it by (a finding's id; a comment's label, `c1`) and
+/// whether it is a teammate's comment.
 struct Open {
     id: String,
+    key: String,
     comment: bool,
 }
 
@@ -36,9 +39,10 @@ fn open_work(card: &Value) -> Vec<Open> {
         .flatten();
     let work = |list: Vec<&Value>, comment: bool| {
         list.into_iter()
-            .filter_map(|one| one["id"].as_str())
-            .map(|id| Open {
+            .filter_map(|one| Some((one["id"].as_str()?, one["label"].as_str())))
+            .map(|(id, label)| Open {
                 id: id.into(),
+                key: label.unwrap_or(id).into(),
                 comment,
             })
             .collect::<Vec<_>>()
@@ -115,8 +119,8 @@ fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
     for kind in ["approval", "stuck"] {
         let ids: Vec<&str> = order
             .iter()
-            .map(|one| one.id.as_str())
-            .filter(|id| owners[*id]["kind"] == kind)
+            .map(|one| one.key.as_str())
+            .filter(|key| owners[*key]["kind"] == kind)
             .collect();
         if let Some(first) = ids.first() {
             if let Some(owner) = owners.get_mut(*first) {
@@ -149,6 +153,23 @@ fn unsaved(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> bool {
         && checkouts::unsaved(&git, state_dir, repo, number, head)
 }
 
+/// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).
+fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
+    let words: BTreeMap<String, Value> = keep::items_of(conn, key)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(_, kind)| kind == "check")
+        .filter_map(|(id, _)| {
+            let note = format!("{key}/{id}");
+            let text = keep::note_get(conn, "said", &note).ok().flatten()?;
+            let at = keep::note_get(conn, SAID_AT, &note).ok().flatten();
+            let said = json!({"who": who, "at": at, "parts": [{"kind": "text", "text": text}]});
+            Some((id, json!([said])))
+        })
+        .collect();
+    json!(words)
+}
+
 /// `thread` of one card of yours.
 fn thread(
     conn: &Connection,
@@ -173,21 +194,40 @@ fn thread(
     let dirty = unsaved(state_dir, live, &key, card);
     let mut owners: BTreeMap<String, Value> = work
         .iter()
-        .map(|one| (one.id.clone(), owner(conn, &key, now, told.as_ref(), one)))
+        .map(|one| (one.key.clone(), owner(conn, &key, now, told.as_ref(), one)))
         .collect();
     moves(&mut owners, &work);
     let said = told.as_ref().map(|told| {
         let held = told.session.event == "approval";
         json!({"at": told.at.map(stamp), "status": if held { "held" } else { "told" }, "name": told.session.id})
     });
+    // what the page reads a heard id by: a comment's label
+    let heard: Option<Vec<&str>> = told.as_ref().map(|told| {
+        told.heard
+            .iter()
+            .map(|id| {
+                work.iter()
+                    .find(|one| one.id == *id)
+                    .map_or(id.as_str(), |one| one.key.as_str())
+            })
+            .collect()
+    });
+    // a card nobody is told about and nothing waits on has no line
+    let who = session
+        .as_ref()
+        .map_or("your session", |one| one.id.as_str());
+    let threads = check_words(conn, &key, who);
+    if told.is_none() && work.is_empty() {
+        return Ok(json!({"owners": owners, "tell": null, "threads": threads}));
+    }
     let tell = json!({
         "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
         "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
-        "branch": card["branch"], "ids": told.as_ref().map(|told| &told.heard),
+        "branch": card["branch"], "ids": heard,
         "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
         "menu": menu(live, repo, session.as_ref()), "dirty": dirty,
     });
-    Ok(json!({"owners": owners, "tell": tell}))
+    Ok(json!({"owners": owners, "tell": tell, "threads": threads}))
 }
 
 /// Puts `thread` on every card of yours in the status.

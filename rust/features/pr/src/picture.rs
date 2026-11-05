@@ -85,7 +85,20 @@ pub struct StaleMain {
     pub at: String,
 }
 
-/// A teammate's open thread on your PR: its first comment.
+/// One comment of a thread, as the card lists it.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Say {
+    pub by: String,
+    pub name: String,
+    /// The comment is yours.
+    pub mine: bool,
+    pub text: String,
+    pub at: String,
+    pub url: String,
+}
+
+/// A teammate's thread on your PR: its first comment, and its last three.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Thread {
@@ -104,6 +117,8 @@ pub struct Thread {
     pub kind: String,
     /// A review's own text that approves the PR.
     pub approved: bool,
+    /// The last three comments of the thread, oldest first; none in a picture kept before they were read.
+    pub comments: Vec<Say>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -147,6 +162,8 @@ pub struct Picture {
     pub teammate_comments: u32,
     /// Those open comments, one thread each.
     pub threads: Vec<Thread>,
+    /// The teammates' threads GitHub has resolved: the card shows them muted and nothing waits on them.
+    pub resolved_threads: Vec<Thread>,
     pub approvals: u32,
     /// The people and teams GitHub asked to review (a bot is nobody).
     pub requested: Vec<String>,
@@ -218,6 +235,15 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// The card's own label of a teammate's thread: c1, c2, … in the order they are listed (what the page calls it).
+    pub fn label(&self, thread_id: &str) -> String {
+        let at = self
+            .threads
+            .iter()
+            .position(|thread| thread.id == thread_id);
+        format!("c{}", at.map_or(0, |n| n + 1))
+    }
+
     /// The head has your review (on GitHub, the private one of your own PR, or a pass that ended on it) and nothing
     /// came after it (`news`), or the job that just ended says it does.
     pub fn reviewed(&self) -> bool {

@@ -262,7 +262,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     let waiting = card(&server);
     assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
     assert_eq!(waiting["thread"]["owners"]["f1"]["kind"], "waits");
-    assert_eq!(waiting["thread"]["owners"]["t-1"]["kind"], "waits");
+    assert_eq!(waiting["thread"]["owners"]["c1"]["kind"], "waits");
     server.stop();
 
     // a fix session holds the PR and is told its work at the next check: sent, with the time
@@ -303,7 +303,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
         (Some(true), Some("ORD-5"), Some(167))
     );
     assert_eq!(line["told"]["at"], T1, "{line}");
-    assert_eq!(line["ids"], json!(["f1", "t-1"]));
+    assert_eq!(line["ids"], json!(["f1", "c1"]));
     let sent = &told["thread"]["owners"]["f1"];
     assert_eq!(
         (
@@ -324,9 +324,9 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
         (Some("on it"), Some(T3)),
         "{on}"
     );
-    assert_eq!(reading["thread"]["owners"]["t-1"]["kind"], "sent");
+    assert_eq!(reading["thread"]["owners"]["c1"]["kind"], "sent");
     assert_eq!(
-        reading["thread"]["owners"]["t-1"]["comment"], true,
+        reading["thread"]["owners"]["c1"]["comment"], true,
         "a teammate's comment goes by its own words"
     );
 
@@ -334,7 +334,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     server.stop();
     let server = serve(&w, T30);
     let stuck = card(&server);
-    let owner = &stuck["thread"]["owners"]["t-1"];
+    let owner = &stuck["thread"]["owners"]["c1"];
     assert_eq!(
         (owner["kind"].as_str(), owner["since"].as_str()),
         (Some("stuck"), Some(T1)),
@@ -342,12 +342,25 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     );
     assert_eq!(
         (owner["acts"].as_str(), &owner["ids"]),
-        (Some("stuck"), &json!(["t-1"]))
+        (Some("stuck"), &json!(["c1"]))
     );
     assert_eq!(
         stuck["thread"]["owners"]["f1"]["kind"], "on it",
         "it answered f1"
     );
+
+    // the page names a comment by its label: sending c1 finds the comment, and an id of no work finds none
+    let send = |ids: Value| {
+        server
+            .api(
+                "POST",
+                "/api/action",
+                &json!({"action": "thread-send", "repo": "orders", "pr": 167, "ids": ids}),
+            )
+            .json()
+    };
+    assert_eq!(send(json!(["c1"]))["ok"], true);
+    assert_eq!(send(json!(["c9"]))["ok"], false);
 
     // a session of yours on another ticket is one to give the PR to; giving tells it the work once
     let other = w.folder("build");
@@ -409,5 +422,36 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     let plan = card(&server);
     assert_eq!(plan["thread"]["tell"]["state"], "started", "{plan}");
     assert_eq!(plan["thread"]["tell"]["session"], FIX);
+    server.stop();
+}
+
+/// GitHub's world: PR 167 of yours with no finding and no comment of a teammate.
+fn quiet_github(w: &World) {
+    let prs = [(167, node(167, "me", "ORD-5 Add the thing", json!({})))];
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+#[test]
+fn a_card_has_no_tell_while_no_session_is_told_and_no_work_waits() {
+    let w = World::new(FIXING);
+    quiet_github(&w);
+    at(&w, T0, &["check", "--once"]);
+    let server = serve(&w, T0);
+    let quiet = card(&server);
+    assert!(quiet["thread"]["tell"].is_null(), "{quiet}");
+    server.stop();
+
+    // one open comment: the work waits for a session, Auto-fix is on and none is told
+    mine_github(&w);
+    at(&w, T1, &["check", "--once"]);
+    let server = serve(&w, T1);
+    let waiting = card(&server);
+    assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
     server.stop();
 }

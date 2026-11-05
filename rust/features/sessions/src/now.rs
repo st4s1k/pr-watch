@@ -3,6 +3,7 @@
 use std::fs;
 
 use prw_core::clock;
+use prw_guard::Kind;
 use serde_json::Value;
 
 use crate::record::Record;
@@ -44,8 +45,11 @@ fn latest_turn(transcript: &str) -> Option<(Option<i64>, bool)> {
 }
 
 /// SAY when the session ends a turn with a run going and no line set since the turn began, and was not sent back
-/// already; empty otherwise.
+/// already; empty otherwise, and always for a kind whose table has no `now` (its guard would refuse the word).
 pub fn owed(session: &Record, hook: &Value) -> &'static str {
+    if !Kind::parse(&session.kind).is_some_and(|kind| kind.has_word("now")) {
+        return "";
+    }
     let Some(transcript) = hook["transcript_path"].as_str() else {
         return "";
     };

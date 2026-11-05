@@ -116,6 +116,17 @@ fn moves() -> Vec<Move<Step>> {
     rows
 }
 
+/// Jira's category for a ticket while its step is working: not done yet.
+const WORKING_FACTS: &[&str] = &["new", "indeterminate"];
+/// Jira's category for a ticket whose work is delivered or being delivered.
+const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
+
 pub fn table() -> TableDef {
+    let ids: Vec<&str> = WORKING.iter().map(|state| def(*state).id).collect();
     build("step", Step::ALL, def, &FIRST, &moves())
+        .true_while(&ids, WORKING_FACTS)
+        .true_while(
+            &[def(Step::Finishing).id, def(Step::Done).id],
+            DELIVERED_FACTS,
+        )
 }

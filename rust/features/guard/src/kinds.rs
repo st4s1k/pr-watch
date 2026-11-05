@@ -254,6 +254,7 @@ const CONFLICT: Spec = Spec {
             &[""],
             "ask the maintainer to decide a conflict",
         ),
+        NOW,
         WRITING,
         REPORT,
         LIBFILE,
@@ -280,6 +281,7 @@ const CHECK: Spec = Spec {
             &[""],
             "ask the maintainer to decide a failing check",
         ),
+        NOW,
         WRITING,
         REPORT,
         LIBFILE,
@@ -458,6 +460,11 @@ impl Kind {
         ALL.iter()
             .find(|(_, spec)| spec.name == name)
             .map(|(kind, _)| *kind)
+    }
+
+    /// Whether the kind's table has the `prw` word `name`.
+    pub fn has_word(self, name: &str) -> bool {
+        self.spec().words.iter().any(|word| word.name == name)
     }
 
     pub fn spec(self) -> &'static Spec {

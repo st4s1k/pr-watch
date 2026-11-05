@@ -1,7 +1,7 @@
 //! The teammates' open comments on a PR of yours: each thread, and the threads in groups per author.
 use serde_json::{json, Value};
 
-use prw_pr::picture::Thread;
+use prw_pr::picture::{Say, Thread};
 
 use crate::read::Card;
 
@@ -61,13 +61,20 @@ fn first_line(body: &str) -> String {
     }
 }
 
-/// One open thread as the page reads it: its first comment's whole `text` and its first line, `words`.
-fn comment(t: &Thread) -> Value {
+/// One thread as the page reads it: its first comment's whole `text` and its first line, `words`, and its last three
+/// comments (a thread kept before they were read lists the first alone).
+fn comment(t: &Thread, resolved: bool) -> Value {
+    let said = |one: &Say| json!({"by": one.by, "mine": one.mine, "text": one.text, "at": one.at, "url": one.url});
+    let comments: Vec<Value> = if t.comments.is_empty() {
+        vec![json!({"by": t.by, "mine": false, "text": t.body, "at": t.at, "url": t.url})]
+    } else {
+        t.comments.iter().map(said).collect()
+    };
     json!({
         "id": t.id, "path": t.path, "line": t.line, "by": t.by, "name": t.name,
-        "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": false,
+        "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": resolved,
         "outdated": t.outdated, "answered": t.answered,
-        "comments": [{"by": t.by, "mine": false, "text": t.body, "at": t.at, "url": t.url}],
+        "comments": comments,
         "words": first_line(&t.body),
     })
 }
@@ -78,13 +85,14 @@ pub fn from_reviewers(card: &Card) -> Value {
         .pic
         .threads
         .iter()
-        .enumerate()
-        .map(|(n, t)| {
-            let mut found = comment(t);
-            found["label"] = json!(format!("c{}", n + 1));
+        .map(|t| {
+            let mut found = comment(t, false);
+            found["label"] = json!(card.pic.label(&t.id));
             found["said"] = card.said[&t.id].clone();
             found
         })
+        // a thread GitHub has resolved stays, muted: nothing waits on it and it is not counted
+        .chain(card.pic.resolved_threads.iter().map(|t| comment(t, true)))
         .collect();
     let items = card
         .items

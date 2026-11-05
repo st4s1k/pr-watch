@@ -2,8 +2,8 @@
 //! an item only while the fix job owns the PR; each word prints one line (`open`, one per open thing).
 use std::path::Path;
 
-use prw_core::keep;
 use prw_core::wire::{refused, Failure};
+use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, ItemRow, FIXED_AT};
 use prw_push::key_of;
@@ -13,6 +13,8 @@ use crate::{finding, fix_job, place, staged};
 /// The states of an item the session can still answer.
 pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
 /// The states a finding can be closed from as not this PR's.
+/// The note of when a word on a failing check was kept (key: `<pr>/<item>`).
+pub(crate) const SAID_AT: &str = "saidat";
 const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
 
 /// How many characters of a drafted reply `prw open` shows.
@@ -193,7 +195,8 @@ impl Fix<'_> {
 
 /// `prw reply <id> <text> [--folder | --diff]` on an item: with the place of the fix it is fixed locally, and the
 /// review reads the change there before the push; without, the answer is a dispute and the review weighs it. On a
-/// teammate's comment it is the draft posted after the push.
+/// teammate's comment it is the draft posted after the push. On a failing check the word is kept for the card only:
+/// the review has nothing to weigh there.
 pub fn reply(
     ctx: &mut Ctx,
     (repo, number): (&str, u64),
@@ -204,6 +207,16 @@ pub fn reply(
     let Some(row) = item(ctx, &key, id)? else {
         return prw_push::reply::write(ctx, repo, number, id, text);
     };
+    if row.kind == "check" && fix.is_none() {
+        keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), text)?;
+        keep::note_put(
+            ctx.conn,
+            SAID_AT,
+            &format!("{key}/{id}"),
+            &clock::stamp(ctx.now),
+        )?;
+        return Ok(format!("{key}: {id} word kept on the card\n"));
+    }
     let job = fix_job(ctx, &key)?;
     let said = if let Some(Fix::Description) = fix {
         if !finding::about_description(ctx, &key, id) {

@@ -9,10 +9,14 @@ use prw_core::store::Connection;
 use prw_core::{clock, paths};
 use serde_json::{json, Value};
 
+use crate::event::cut;
 use crate::record::{self, Record};
 
 /// Rows on a page of the sheet.
 pub const PER_PAGE: usize = 50;
+/// The longest a live word is on a card. It lasts until the card moves to htmx: then the card's CSS cuts the cell at the
+/// row's width, and this cut goes.
+const SHOWN: usize = 60;
 
 /// Per kind of session: its word in the sheet, and the name its line on a card begins with.
 const WORDS: [(&str, &str, &str); 8] = [
@@ -186,15 +190,16 @@ fn line(record: &Record) -> Value {
     let role = words(&record.kind).1;
     let busy = ["starting", "working"].contains(&record.state.as_str());
     let state = if busy { "working" } else { "idle" };
-    let text = [role, state, said(record)]
+    let said_short = cut(said(record), SHOWN);
+    let text = [role, state, &said_short]
         .iter()
         .filter(|part| !part.is_empty())
         .copied()
         .collect::<Vec<_>>()
         .join(" · ");
     json!({
-        "fix": record.kind != "review", "who": record.id, "name": role, "doing": said(record), "waits": record.line.waits, "on": record.line.on,
-        "busy": busy, "now": record.tool, "nowSince": stamp(record.tool_at), "text": text, "title": doing(record),
+        "fix": record.kind != "review", "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
+        "busy": busy, "now": cut(&record.tool, SHOWN), "nowSince": stamp(record.tool_at), "text": text, "title": doing(record),
     })
 }
 

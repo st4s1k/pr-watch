@@ -21,6 +21,12 @@ fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> 
     item
 }
 
+/// A point of several rows (findings, comments, checks): `left` counts each.
+fn counted(mut item: Value, rows: u32) -> Value {
+    item["n"] = json!(rows);
+    item
+}
+
 /// A point whose words already name who must act.
 fn plain(number: u32, kind: &str, say: &str, owner: &str) -> Value {
     json!({"point": number, "kind": kind, "say": say, "owner": owner})
@@ -120,15 +126,16 @@ fn missing(card: &Card) -> Vec<Value> {
     } else if !pic.reviewed() {
         found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
     } else if pic.findings > 0 {
-        let mut findings = point(
-            1,
-            "findings",
-            &plural(pic.findings, "finding"),
-            &owner,
-            Some("Send to my session"),
-        );
-        findings["n"] = json!(pic.findings);
-        found.push(findings);
+        found.push(counted(
+            point(
+                1,
+                "findings",
+                &plural(pic.findings, "finding"),
+                &owner,
+                Some("Send to my session"),
+            ),
+            pic.findings,
+        ));
     }
     if !card.lock_live && pic.reviewed() && card.state == "staged" {
         let (owner, act) = if card.auto_push {
@@ -139,26 +146,35 @@ fn missing(card: &Card) -> Vec<Value> {
         found.push(point(1, "local", "Fixes not pushed", owner, act));
     }
     if pic.teammate_comments > 0 {
-        found.push(point(
-            2,
-            "comments",
-            &plural(pic.teammate_comments, "comment"),
-            &owner,
-            Some("Send to my session"),
+        found.push(counted(
+            point(
+                2,
+                "comments",
+                &plural(pic.teammate_comments, "comment"),
+                &owner,
+                Some("Send to my session"),
+            ),
+            pic.teammate_comments,
         ));
     }
     found.extend(waits(card));
     found.extend(questions(card));
     if pic.checks.failing > 0 {
-        found.push(point(
-            6,
-            "failing",
-            &plural(pic.checks.failing, "required check failing"),
-            &owner,
-            Some("Re-run"),
+        found.push(counted(
+            point(
+                6,
+                "failing",
+                &plural(pic.checks.failing, "required check failing"),
+                &owner,
+                Some("Re-run"),
+            ),
+            pic.checks.failing,
         ));
     } else if pic.checks.pending > 0 {
-        found.push(point(6, "running", "Required checks run", "GitHub", None));
+        found.push(counted(
+            point(6, "running", "Required checks run", "GitHub", None),
+            pic.checks.pending,
+        ));
     }
     if pic.conflicts {
         found.push(point(

@@ -165,7 +165,6 @@ fn staged_fixes_wait_for_the_private_review_to_read_them() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-team-comments-2: a reply on a failing check moves it to Debating (given to the private review) and the card does not show the word; the old app kept it for the card only"]
 fn a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review() {
     let (w, _) = staged_world();
     let job = kept(&w.s, "orders#167")["job"]

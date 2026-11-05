@@ -2,6 +2,7 @@
 // by you says so, in amber, before anything else; one colour per meaning (green builds, amber is paused or stopping,
 // grey waits); the header's buttons say "all". Read from the painted words and dots, on the saved read with edits.
 mod common;
+use common::saved;
 use prw_dev::reader::holds::How;
 use prw_dev::reader::runner::{self, State};
 use prw_dev::theme::Tone;
@@ -19,7 +20,7 @@ const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "rust"];
 const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Rust runner"];
 
 fn read() -> Value {
-    serde_json::from_str(READ).unwrap()
+    saved()
 }
 
 /// What a row paints: its state's words and colour, and its dot's fill

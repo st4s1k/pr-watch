@@ -2,9 +2,10 @@
 // error (drawn red, counted in the header), never a default; a missing one is the runner's own default; the model rows
 // come from the newest session that ran on an alias, else Claude Code's own cache.
 mod common;
+use common::saved;
 use prw_dev::reader::settings::{self, Settings, Source};
 use prw_dev::reader::{overlay, Kept};
-use prw_dev::{saved, Board};
+use prw_dev::Board;
 use common::{drawn_from, fold, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::{NodeT, Queryable};
 use serde_json::json;

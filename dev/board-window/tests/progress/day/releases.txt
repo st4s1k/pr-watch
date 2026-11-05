@@ -1,5 +1,8 @@
+v1.105.7	20:00	Before the first release
 v1.105.8	21:58	The Log lists every day
 v1.105.9	09:10	Settings keeps its Uninstall at the foot. More words here
 v1.106.0	12:35	The logs are one sheet: Events, Activity and Errors
 v1.106.1	15:33	Settings: Uninstall at the foot, clear Check and Undo
 v1.106.2	15:53	A card's running review shows its steps in the stage line's ring
+v1.106.3	16:06	Logs: every tab newest on top
+next	16:00	The tests runner fixes a test

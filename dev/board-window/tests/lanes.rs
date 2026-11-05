@@ -1,6 +1,7 @@
 // The lanes read as a tree with an icon each, their titles stay pinned while you scroll, and a row that waits says
 // "after <item>" in grey after its title (the maintainer, 2026-10-30: "Queue C2"; "hard to distinguish which queue is which quickly visually").
 mod common;
+use common::saved;
 use common::{card, painted, settle, texts_and_dots, Text, H};
 
 use prw_dev::reader::flight::{Flight, InFlight};
@@ -8,7 +9,7 @@ use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
 use prw_dev::reader::queue::QueueRow;
-use prw_dev::{heads, saved, Board};
+use prw_dev::{heads, Board};
 use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
@@ -436,8 +437,10 @@ fn every_kind_shows() {
     bug.kind = Some(Kind::Bug);
     common::queue(&mut r, "rust", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
     let h = board(r, 1500.0);
-    assert_eq!(words(&h, "bug").len(), 1);
-    assert_eq!(words(&h, "feature").len(), 1);
+    let frame = card(&h, "RUST QUEUE").frame; // the other lanes' queues have kinds of their own
+    let kind = |word: &str| words(&h, word).into_iter().filter(|t| frame.contains_rect(t.rect)).count();
+    assert_eq!(kind("bug"), 1);
+    assert_eq!(kind("feature"), 1);
 }
 
 #[test]

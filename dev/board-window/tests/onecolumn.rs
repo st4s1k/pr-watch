@@ -1,6 +1,7 @@
 // The Sessions card is one column (the maintainer, 2026-10-30, "One column"): Runners, your pr-watch sessions, then
 // the fold of the other Claude sessions, whose rows end from the right-click menu like every session row.
 mod common;
+use common::saved;
 use prw_dev::theme::TEXT2;
 use prw_dev::Recorder;
 use common::*;
@@ -9,7 +10,7 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use serde_json::{json, Value};
 
 fn read() -> Value {
-    serde_json::from_str(READ).unwrap()
+    saved()
 }
 
 /// The saved read with `n` other Claude sessions

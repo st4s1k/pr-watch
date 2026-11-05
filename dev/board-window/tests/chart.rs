@@ -1,7 +1,7 @@
 // The chart's numbers the window makes (src/chart.rs) agree with the terminal board's model (dayroom.ts, keepsteps.ts,
 // budget.ts, dayview.ts): nine saved reads, within a billionth. A golden test on fixtures/agree.json, which stays as the
 // terminal board's model made it (the TypeScript and fixtures/agree.mjs that made it are gone, the read in Rust, part 12): each
-// case is the typed usage of fixtures/read.json with the case's gate settings set.
+// case is the typed usage of fixtures/usage.json with the case's gate settings set.
 use prw_dev::chart::fill_in;
 use prw_dev::reader::gaterule::Mode;
 use prw_dev::reader::usage::Usage;
@@ -44,7 +44,7 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
     let tz = TimeZone::get("Europe/Chisinau").expect("the zone");
     for case in cases {
         let name = case["name"].as_str().unwrap();
-        let mut read: Value = serde_json::from_str(include_str!("../fixtures/read.json")).unwrap();
+        let mut read: Value = serde_json::from_str(include_str!("../fixtures/usage.json")).unwrap();
         let mut usage: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
         for (k, v) in case["usage"].as_object().unwrap() {
             let (text, number, switch) = (v.as_str(), v.as_f64(), v.as_bool());

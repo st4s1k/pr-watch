@@ -1,9 +1,10 @@
 // A chart's coloured area stays whole when the top of the chart is scrolled out of view (the maintainer, 2026-10-30:
 // "when it goes out of view, the colored area under it shrinks"): the strip just above 0 % looks the same scrolled or not.
 mod common;
+use common::saved;
 use common::{card, settle, WIDE};
 
-use prw_dev::{saved, Board};
+use prw_dev::Board;
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;

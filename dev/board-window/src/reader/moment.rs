@@ -41,6 +41,22 @@ fn panes_of(text: &str) -> Vec<(String, String)> {
     text.lines().filter_map(|l| l.split_once(' ')).map(|(session, pid)| (session.to_string(), pid.trim().to_string())).collect()
 }
 
+/// A saved file's text with its tokens filled, for the files of a made-up world that name a folder or a time: `{clone}` is
+/// the clone's folder, `{ago:316}` the time 316 minutes before `now` (seconds since 1970) in milliseconds and `{agos:240}` the
+/// same in seconds
+pub fn fill(text: &str, clone: &Path, now: i64) -> String {
+    let mut out = text.replace("{clone}", &clone.to_string_lossy());
+    for (token, unit) in [("{ago:", 1000), ("{agos:", 1)] {
+        while let Some(at) = out.find(token) {
+            let Some(len) = out[at..].find('}') else { break };
+            let end = at + len;
+            let minutes: i64 = out[at + token.len()..end].parse().unwrap_or(0);
+            out.replace_range(at..=end, &((now - minutes * 60) * unit).to_string());
+        }
+    }
+    out
+}
+
 impl Moment {
     /// This moment, for the tools folder `tools`: the real clock, ps and tmux, or the files PRW_NOW, PRW_PS and PRW_PANES name
     pub fn now(tools: &Path) -> Moment {
@@ -62,6 +78,25 @@ impl Moment {
             panes,
             home: config.clone().unwrap_or_else(|| user.clone()),
             claude: config.unwrap_or_else(|| user.join(".claude")),
+            log: state.join("queue.log"),
+            gate: state.join("gate.json"),
+            tests_job: state.join("tests-job.json"),
+            latest: None,
+        }
+    }
+
+    /// A made-up moment for a test of the window, without a variable (tests run side by side): the clock, the processes and the
+    /// panes from `case`'s now.txt, ps.txt and panes.txt, Claude's records under `tools`/home
+    pub fn made_up(tools: &Path, case: &Path) -> Moment {
+        let state = tools.join("state");
+        let said = |name: &str| std::fs::read_to_string(case.join(name)).unwrap_or_default();
+        let home = tools.join("home");
+        Moment {
+            zoned: local(&said("now.txt")).unwrap_or_else(Zoned::now),
+            table: Ok(procs::ps_lines(&said("ps.txt"))),
+            panes: panes_of(&said("panes.txt")),
+            claude: home.join(".claude"),
+            home,
             log: state.join("queue.log"),
             gate: state.join("gate.json"),
             tests_job: state.join("tests-job.json"),

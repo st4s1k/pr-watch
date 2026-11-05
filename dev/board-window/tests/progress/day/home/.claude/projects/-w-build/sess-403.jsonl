@@ -1,3 +1,4 @@
 {"type":"user","message":{"role":"user","content":"Build the item."}}
 {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Reading the log card."}]}}
 {"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The tests\n  for the log card pass; writing the   second one."}]}}
+{"type":"assistant","timestamp":"2026-10-31T13:55:00.000Z","requestId":"req-1","message":{"id":"msg-1","role":"assistant","content":[{"type":"text","text":"Reading the log card."}],"usage":{"input_tokens":150000,"output_tokens":0}}}

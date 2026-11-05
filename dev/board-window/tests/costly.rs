@@ -3,7 +3,8 @@
 // red notes and before the green. A note wraps, so a long item never cuts its cost off. A dismissal is by the lane and the
 // item's part, so a cost that moves on, or a part whose words change while it builds, does not bring the note back.
 mod common;
-use prw_dev::{saved, Board};
+use common::saved;
+use prw_dev::Board;
 use common::{card, click, drawn_from, fold, item, quiet, settle, texts_and_dots, H, WIDE};
 use egui_kittest::kittest::Queryable;
 use serde_json::Value;
@@ -16,6 +17,18 @@ fn costly(units: f64, title: &str) -> Value {
         f.item = title.into();
         f.units = Some(units);
         f.usual = Some(3.0);
+    });
+    r
+}
+
+/// The saved read whose Tests lane build cost 0.32 M against a usual 0.07 M, a long test name its item (the day case's build costs
+/// what its session did, no more than twice its usual)
+fn tests_costly() -> Value {
+    let mut r = saved();
+    item(&mut r, "testfix", |f| {
+        f.item = "test_mytickets.MyTickets.test_the_flow_at_the_top_turns_its_switches_into_config_json_and_settings_log fails on v1.241.0".into();
+        f.units = Some(0.32);
+        f.usual = Some(0.07);
     });
     r
 }
@@ -52,14 +65,14 @@ fn a_costly_build_is_told_once_per_build() {
 
 #[test]
 fn under_one_m_it_writes_two_decimals_so_twice_reads_as_twice() {
-    let mut h = drawn_from(Board::new(saved()), WIDE);
+    let mut h = drawn_from(Board::new(tests_costly()), WIDE);
     fold(&mut h, "Notifications");
-    h.get_by_label_contains("0.32 M, twice a usual build (0.07 M)"); // the Tests lane's build in the saved read
+    h.get_by_label_contains("0.32 M, twice a usual build (0.07 M)"); // the Tests lane's build of `tests_costly`
 }
 
 #[test]
 fn the_costly_note_sits_after_the_red_notes_and_before_the_green() {
-    let mut h = drawn_from(Board::new(saved()), WIDE);
+    let mut h = drawn_from(Board::new(tests_costly()), WIDE);
     fold(&mut h, "Notifications");
     let top = |h: &H, words: &str| h.query_all_by_label_contains(words).map(|n| n.rect().min.y).fold(f32::INFINITY, f32::min);
     let (red, costly, green) = (top(&h, "The tests job failed"), top(&h, "twice a usual build"), top(&h, "Released "));
@@ -70,7 +83,7 @@ fn the_costly_note_sits_after_the_red_notes_and_before_the_green() {
 /// cost at its end stays in view
 #[test]
 fn a_long_item_wraps_and_its_cost_stays_in_view() {
-    let mut h = drawn_from(Board::new(saved()), 560.0);
+    let mut h = drawn_from(Board::new(tests_costly()), 560.0);
     fold(&mut h, "Notifications");
     let notes = card(&h, "NOTIFICATIONS").frame;
     let painted = texts_and_dots(&h).0;

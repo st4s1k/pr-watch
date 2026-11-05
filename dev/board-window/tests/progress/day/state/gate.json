@@ -1,1 +1,1 @@
-{"mode":"calendar","points":5}
+{"mode":"auto-daily","points":5,"gap":3,"resume":true,"budget":40,"keep":1.5,"keep_day":8,"rate":10,"start":5,"under":20}

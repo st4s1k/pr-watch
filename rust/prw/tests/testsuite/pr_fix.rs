@@ -505,3 +505,41 @@ fn a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended() {
     assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
     assert_eq!(remote.file(&w.s, "c.txt"), "from main");
 }
+
+/// A PR in Fixing with no item open and nothing staged ends its fix job as "nothing to fix" once its fix session is
+/// idle or gone, never under one that works.
+#[test]
+fn a_pr_in_fixing_with_nothing_open_is_freed_once_its_fix_session_is_idle_or_gone() {
+    for ends in ["idle", "quit"] {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, json!({}));
+        let check = |now| {
+            let run = prw(&w, now, &["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        check(T0);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        check(T10);
+        let session = w.session(FIX).expect("one fix session");
+        let id = session["id"].as_str().unwrap();
+
+        // the comments are answered on GitHub, nothing is open: the session still works, the PR stays in Fixing
+        github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
+        check(T20);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
+
+        // the session goes idle or quits: the job ends and the PR leaves Fixing
+        let run = if ends == "idle" {
+            w.s.prw(&["event", id, "idle"])
+        } else {
+            w.s.prw(&["send", id, "quit"])
+        };
+        assert_eq!(run.code, 0, "{}", run.err);
+        if ends == "quit" {
+            assert!(wait(|| w.session(FIX).is_none()), "the session ended");
+        }
+        check(T20);
+        assert_ne!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
+    }
+}

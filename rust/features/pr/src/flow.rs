@@ -108,7 +108,7 @@ pub fn pick(picture: &Picture) -> Pr {
     }
 }
 
-/// What the state acts on now. Draft, Held and Your call are yours; a state that runs a job waits for its done.
+/// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a job waits for its done.
 pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
         Pr::WaitsForGitHub => Some(pick(picture)).filter(|to| *to != state),

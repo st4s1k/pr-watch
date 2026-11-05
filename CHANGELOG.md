@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A PR that was a draft is picked up once it is ready, and a fix with nothing left ends
+
+- **Fixed** A teammate's PR first seen as a draft stayed Draft for good, so it was never reviewed. The check now
+  moves it out when GitHub says ready, and the review pass takes it from there.
+- **Fixed** A PR in Fixing whose comments were all answered, with nothing staged, stayed in Fixing until it parked.
+  When its fix session has gone or is idle, PR Watch now ends the fix and the PR goes where its picture says.
+
 ### A review that hangs now ends by itself
 
 - **Fixed** A review whose session went idle, or that ran past `auto_review.session_minutes`, now ends. It frees

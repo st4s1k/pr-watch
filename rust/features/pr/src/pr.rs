@@ -1,5 +1,5 @@
 //! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
-//! Closed as moves; every other fact it reads is for the owner.
+//! Closed as moves, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::flow::{entering, PICKS};
 use prw_core::states;
 use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};

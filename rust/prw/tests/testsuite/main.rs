@@ -89,6 +89,7 @@ mod settings;
 mod settings_claude;
 mod settings_help;
 mod settings_keep;
+mod settings_look;
 mod settings_page;
 mod settings_rows;
 mod settings_screens;

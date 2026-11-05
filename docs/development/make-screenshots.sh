@@ -45,6 +45,11 @@
 #     update-jobs.png         the dialog alone: Update asks first while a review runs on what the release changes
 #     ticketboard-preview.png 700 wide   the ticket board's pane on its fixture (node, plugins/ticketboard/ticketboard/
 #                                        tools/preview.mjs; kept as it is without node); also the Extras row's picture
+#   Settings (docs/configuration/*/settings-*.png, 1240 wide, as tall as the page): from the live app, `prw serve`
+#   (PRW=<path> for another build; else rust/target/debug/prw, built here when missing). Each section with its Advanced fold
+#   open, Repos & rules twice (the second with a new rule typed in, one change on the bar), and the first run at its first
+#   screen. `--only settings` takes just these, without the dashboard's pictures:
+#     settings-general.png ... settings-advanced.png (14 sections), settings-new-rule.png, setup-first-run.png
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
@@ -66,11 +71,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 PY=/usr/bin/python3
-VERSION=""; THEMES=""; OUT=""
+VERSION=""; THEMES=""; OUT=""; ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION=${2:?--version needs vX.Y.Z}; shift ;;
     --themes) THEMES=${2:?--themes needs light,dark,...}; shift ;;
+    --only) ONLY=${2:?--only needs settings}; shift ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     -*) echo "unknown option $1 (see docs/development/make-screenshots.sh --help)"; exit 2 ;;
     *) OUT=$1 ;;
@@ -87,7 +93,7 @@ if [ -z "$OUT" ]; then                                 # into the docs: taken in
   best=""
   work=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
   trap 'rm -rf "$work"' EXIT
-  CHROME=$chrome docs/development/make-screenshots.sh --version "$VERSION" "$work"
+  CHROME=$chrome docs/development/make-screenshots.sh --version "$VERSION" ${ONLY:+--only "$ONLY"} "$work"
   for png in "$work"/*.png; do
     name=${png##*/}
     home=$(ls docs/*/"$name" docs/*/*/"$name" 2>/dev/null | head -1 || true)   # bin/release.sh puts them by the same rule
@@ -105,11 +111,12 @@ if [ -z "$OUT" ]; then                                 # into the docs: taken in
   exit 0
 fi
 mkdir -p "$OUT"
-CHROME=$chrome exec "$PY" - "$VERSION" "$(cd "$OUT" && pwd)" "$THEMES" << 'PY'
+CHROME=$chrome exec "$PY" - "$VERSION" "$(cd "$OUT" && pwd)" "$THEMES" "$ONLY" << 'PY'
 import base64, json, os, re, shutil, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 
 version, out, themes = sys.argv[1], sys.argv[2], [theme for theme in sys.argv[3].split(",") if theme]
+only = sys.argv[4] if len(sys.argv) > 4 else ""
 REPO = os.getcwd()
 sys.path.insert(0, os.path.join(REPO, "tests"))
 import browser  # noqa: E402
@@ -258,7 +265,7 @@ try:
         run(os.path.join(inside, "bin", "pr-watch-ctl.sh"), *command)
         settle()
 
-    if not themes:                                       # before anything is installed
+    if not themes and not only:                          # before anything is installed
         page.dark(True)
         node = shutil.which("node") or shutil.which("node", path=os.path.expanduser("~/.nvm/versions/node/current/bin"))
         if node:                                         # the ticket board's pane on its fixture (made-up data): the Extras
@@ -282,6 +289,47 @@ try:
     shutil.copytree(box.state, support, dirs_exist_ok=True)   # the state folder is the config's (core/home.py)
     with open(os.path.join(support, "config.json"), "w") as file:
         json.dump(config, file, indent=2)
+    if only == "settings":                               # the Settings pages and the first run, from the live app (prw serve)
+        import urllib.parse, urllib.request
+        prw = os.environ.get("PRW") or os.path.join(REPO, "rust", "target", "debug", "prw")
+        if not os.path.exists(prw):
+            subprocess.run(["cargo", "build", "-p", "prw", "--bin", "prw"], cwd=os.path.join(REPO, "rust"), check=True)
+        config.update(me="octo-reviewer", review_level="full", groups={"design": ["pixel-dana", "pixel-lee"]},
+                      rules=[{"group": "design", "review_level": "comments"}])
+        config.pop("auto_review", None)
+        with open(os.path.join(support, "config.json"), "w") as file:
+            json.dump(config, file, indent=2)
+        served = subprocess.Popen([prw, "serve"], cwd=inside, env=dict(box.env, **env, PRW_STATE_DIR=support, PRW_UPDATE_TICK="off"),
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        box.processes.append(served)
+        base, token = served.stdout.readline().strip().split("/?t=")
+        sent = urllib.request.Request(f"{base}/settings/general/save?t={token}", data=b"ui.theme=" + THEME.encode(), method="POST",
+                                      headers={"Origin": base, "HX-Request": "true"})
+        urllib.request.urlopen(sent, timeout=30).read()      # the pictures' theme, kept as Settings keeps it
+        folds = ("(() => { const fold = document.querySelector('details.advanced:not([open]) > summary'); if (fold) fold.click();"
+                 " return !document.querySelector('details.advanced:not([open])'); })()")
+        def settled(path, ready="true"):                     # a page opened, its Advanced fold open, its fonts loaded
+            fresh(f"{base}{path}{'&' if '?' in path else '?'}t={token}")
+            page.wait("!!document.querySelector('.cfgsheet')")
+            page.wait(folds)
+            page.wait(ready)
+        mine = {"general": "general", "github": "github", "checking": "checking", "automation": "automation",
+                "reviews": "reviews", "usage": "usage", "mine": "my-prs", "tickets": "tickets", "repos": "repos-and-rules",
+                "jira": "jira", "updates": "updates", "claude": "claude-code", "phone": "phone", "advanced": "advanced"}
+        for key, name in mine.items():
+            settled(f"/settings/{key}")
+            shot("settings-" + name, 1240, None, "true", header=False)
+        settled("/settings/repos")                           # a rule typed in: one change on the bar
+        page.js("document.querySelector('.rr-add').click(); const row = document.querySelector('.rr-new .ruleline:last-child');"
+                " row.querySelector('[name=\"rules.repo\"]').value = 'web'; row.querySelector('[name=\"rules.who\"]').value = 'pixel-lee';"
+                " row.querySelector('[name=\"rules.review_level\"]').value = 'none';"
+                " row.querySelector('[name=\"rules.review_level\"]').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.wait("document.querySelector('.actions .count') && document.querySelector('.actions .count').textContent.startsWith('1 change')")
+        shot("settings-new-rule", 1240, None, "true", header=False)
+        fresh(f"{base}/setup?t={token}")                     # the first run, at its first screen
+        page.wait("!!document.getElementById('page')")
+        shot("setup-wizard", 1240, None, "true", header=False)
+        sys.exit(0)
     run(os.path.join(inside, "install.sh"), "--no-wait")
     for full, conclusion, back in (("acme/api", "success", 60), ("acme/web", "failure", 28)):   # main's own CI, for the
         done = (AT - timedelta(minutes=back)).strftime("%Y-%m-%dT%H:%M:%SZ")       # dots: web red since 14:02

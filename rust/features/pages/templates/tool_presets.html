@@ -1,17 +1,17 @@
-<div id="presets-box" class="presets">
+<div id="presets-box" class="teams">
   {% for why in data.broken %}<div class="problems" role="alert">{{ why }}</div>{% endfor %}
   {% if data.editor %}{% set e = data.editor %}{% include "presets_editor.html" %}{% endif %}
   <div class="pbar">
-    <button type="button" hx-get="/settings/repos/presets?new=blank&amp;t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">New preset</button>
-    <button type="button" hx-get="/settings/repos/presets?new=config&amp;t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML" title="The repos you watch with their switches, your working hours, check interval and Jira team, as saved">New from your config</button>
-    {% if data.hidden %}<button type="button" hx-post="/settings/repos/presets/restore?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Restore built-ins ({{ data.hidden }})</button>{% endif %}
+    <button type="button" class="small" hx-get="/settings/repos/presets?new=blank&amp;t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">New preset</button>
+    <button type="button" class="small" hx-get="/settings/repos/presets?new=config&amp;t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML" title="The repos you watch with their switches, your working hours, check interval and Jira team, as saved">New from your config</button>
+    {% if data.hidden %}<button type="button" class="small" hx-post="/settings/repos/presets/restore?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Restore built-ins ({{ data.hidden }})</button>{% endif %}
   </div>
   {% for t in data.items %}
-  <div class="preset"><span class="name">{{ t.title }}</span>{% if t.built_in %}<span class="tag">built-in</span>{% endif %}<span class="meta">{{ t.facts }}</span>
-    <button type="button" name="preset" value="{{ t.title }}" hx-post="/settings/repos/preset?t={{ token }}" hx-include="closest form" hx-target="#section-repos" hx-swap="outerHTML">Use</button>
-    {% if not t.built_in %}<button type="button" name="edit" value="{{ t.title }}" hx-get="/settings/repos/presets?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Edit</button>{% endif %}
-    <button type="button" name="copy" value="{{ t.title }}" hx-get="/settings/repos/presets?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Duplicate</button>
-    <button type="button" class="danger" name="title" value="{{ t.title }}" hx-post="/settings/repos/presets/delete?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML" hx-confirm="{{ 'Hide' if t.built_in else 'Delete' }} {{ t.title }}?">{{ "Hide" if t.built_in else "Delete" }}</button>
+  <div class="team"><div class="tx"><b>{{ t.title }}</b><span class="hint">{% if t.built_in %}built-in · {% endif %}{{ t.facts }}</span></div>
+    <button type="button" class="small" name="preset" value="{{ t.title }}" hx-post="/settings/repos/preset?t={{ token }}" hx-include="closest form" hx-target="#section-repos" hx-swap="outerHTML">Use</button>
+    {% if not t.built_in %}<button type="button" class="small" name="edit" value="{{ t.title }}" hx-get="/settings/repos/presets?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Edit</button>{% endif %}
+    <button type="button" class="small" name="copy" value="{{ t.title }}" hx-get="/settings/repos/presets?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML">Duplicate</button>
+    <button type="button" class="small danger" name="title" value="{{ t.title }}" hx-post="/settings/repos/presets/delete?t={{ token }}" hx-target="#presets-box" hx-swap="outerHTML" hx-confirm="{{ 'Hide' if t.built_in else 'Delete' }} {{ t.title }}?">{{ "Hide" if t.built_in else "Delete" }}</button>
   </div>
   {% endfor %}
   {% if not data.items %}<span class="meta">No team presets here.</span>{% endif %}

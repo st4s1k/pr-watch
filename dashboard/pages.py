@@ -76,6 +76,7 @@ LATER = {"mytickets": ("ui/foldpiece/foldpiece.css", "ui/mytickets/mytickets.css
          "mapzoom": ("ui/statemap/mapzoom.css", "ui/statemap/mapzoom.js"),   # the diagram's zoom, loaded when Stages opens (ui/statemap/)
          "mapstates": ("ui/statemap/mapstates.js",),   # the gallery states of the map and of the row looks: only the gallery loads them
          "rowstates": ("ui/rowstate/rowstates.js",),
+         "settings": ("ui/settingsframe/settingsframe.css", "ui/settingsfoot/settingsfoot.css", "ui/settingstools/settingstools.css", "ui/automation/automation.css", "ui/reviewmodels/reviewmodels.css", "ui/rules/rules.css", "ui/rulegrid/rulegrid.css", "ui/instructions/instructions.css"),   # the Settings and setup pages' own (rust/features/pages): /look.css links them, the dashboard never loads them
          "buttonstates": ("ui/button/buttonstates.js",)}   # every button variant and size: only the gallery loads it
 ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
 BUTTON_CSS = "ui/button/button.css"   # every page, right after the tokens: the pages' own button rules sit after it and win

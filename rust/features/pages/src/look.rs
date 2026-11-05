@@ -12,13 +12,22 @@ use crate::setup::Setup;
 use crate::templates::Templates;
 
 /// The dashboard's own style files the pages share, in order: its tokens, fonts, shared rules (header, links, switch),
-/// buttons and fold caret. One link, `/look.css`, so no page copies them.
+/// buttons, fold caret and the "?"; then the parts only Settings uses. One link, `/look.css`, so no page copies them.
 const STYLE: &[&str] = &[
     "ui/tokens.css",
     "fonts.css",
     "common.css",
     "ui/button/button.css",
     "ui/caret/caret.css",
+    "ui/switchhelp/switchhelp.css",
+    "ui/settingsframe/settingsframe.css",
+    "ui/settingsfoot/settingsfoot.css",
+    "ui/settingstools/settingstools.css",
+    "ui/automation/automation.css",
+    "ui/reviewmodels/reviewmodels.css",
+    "ui/rules/rules.css",
+    "ui/rulegrid/rulegrid.css",
+    "ui/instructions/instructions.css",
 ];
 
 #[derive(Clone)]

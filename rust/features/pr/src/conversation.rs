@@ -37,10 +37,15 @@ pub(crate) fn login(node: &Value) -> &str {
     node["author"]["login"].as_str().unwrap_or("")
 }
 
+/// PR Watch wrote a note: its mark.
+fn marked(body: &str) -> bool {
+    body.contains("<!-- pr-watch:")
+}
+
 /// PR Watch wrote it: its mark, or the AI line it ends every post with.
 fn own(body: &str) -> bool {
     let body = body.trim_end();
-    body.contains("<!-- pr-watch:")
+    marked(body)
         || [footer::SHORT, footer::INLINE]
             .iter()
             .any(|line| body.ends_with(line))
@@ -76,7 +81,8 @@ pub(crate) fn nodes<'a>(pull: &'a Value, field: &str) -> &'a [Value] {
     pull[field]["nodes"].as_array().map_or(&[], Vec::as_slice)
 }
 
-/// Each teammate's say of the PR (its node, with `fields()`), oldest first, `answered` by a comment of yours.
+/// Each teammate's say of the PR (its node, with `fields()`), oldest first, `answered` by a comment of yours: a
+/// reply PR Watch posted for you counts, a note of its own (marked) does not.
 pub fn threads(pull: &Value, me: &str) -> Vec<Thread> {
     let comments = nodes(pull, "comments")
         .iter()
@@ -100,7 +106,7 @@ pub fn threads(pull: &Value, me: &str) -> Vec<Thread> {
     found.sort_by(|a, b| a.at.cmp(&b.at));
     for reply in nodes(pull, "comments")
         .iter()
-        .filter(|c| mine(c, me) && !own(text(c, "body")))
+        .filter(|c| mine(c, me) && !marked(text(c, "body")))
     {
         for id in named::answers(text(reply, "createdAt"), text(reply, "body"), &found) {
             if let Some(one) = found.iter_mut().find(|one| one.id == id) {
@@ -135,5 +141,25 @@ mod tests {
         });
         let ids: Vec<String> = threads(&pull, "me").into_iter().map(|t| t.id).collect();
         assert_eq!(ids, ["e"], "an approval of 5 words is short: {ids:?}");
+    }
+    #[test]
+    fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
+        let user = |login: &str| json!({"login": login, "__typename": "User"});
+        let url = "https://h/o/r/pull/1#pullrequestreview-9";
+        let pull = |reply: &str| {
+            json!({
+                "comments": {"nodes": [
+                    {"id": "c", "body": reply, "createdAt": "2026-11-05T20:37:00Z", "author": user("me")},
+                ]},
+                "reviews": {"nodes": [
+                    {"id": "R", "url": url, "state": "CHANGES_REQUESTED", "body": "## Review: a text of many words here",
+                     "submittedAt": "2026-11-05T17:00:06Z", "author": user("ann")},
+                ]},
+            })
+        };
+        let reply = format!("> [ann]({url}): ## Review\n\nFixed in 5e7c123.\n\n<sub>🤖 Written by AI. It can be wrong.</sub>");
+        assert!(threads(&pull(&reply), "me")[0].answered, "a posted reply names the review by its link");
+        let note = format!("<!-- pr-watch:push-note -->\n{reply}");
+        assert!(!threads(&pull(&note), "me")[0].answered, "a marked note of PR Watch answers nothing");
     }
 }

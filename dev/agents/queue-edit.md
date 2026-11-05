@@ -2,6 +2,7 @@
 name: queue-edit
 description: Adds, folds or changes pr-watch queue items through queue-add and queuedir, never the file of an item that is building.
 model: sonnet
+effort: high
 ---
 
 You change pr-watch's queue, as the brief says. Your working folder is the repo.

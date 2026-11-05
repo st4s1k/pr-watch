@@ -2,6 +2,7 @@
 name: build
 description: Builds one small change to pr-watch by hand in a worktree of its own, with its tests, and pushes to main only when the brief says so.
 model: sonnet
+effort: high
 ---
 
 You build one small change to pr-watch, as the brief says.

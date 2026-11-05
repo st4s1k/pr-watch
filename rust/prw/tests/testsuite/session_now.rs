@@ -4,6 +4,7 @@
 //! still seen. The clock is `PRW_NOW`.
 use crate::common;
 
+use common::guardworld::{bash, limits};
 use common::World;
 use serde_json::json;
 
@@ -12,7 +13,8 @@ const T1: &str = "2026-11-02T10:05:00Z";
 const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me"}"#;
 const ID: &str = "fix-API-1-orders-121";
 
-fn fix(w: &World) {
+/// A session of `kind` on orders #121 (ticket API-1), in its folder; its id.
+fn start(w: &World, kind: &str) -> String {
     let folder = w.folder("orders-121");
     let flags = [
         "--repo",
@@ -24,7 +26,11 @@ fn fix(w: &World) {
         "--folder",
         folder.to_str().unwrap(),
     ];
-    assert_eq!(w.start("a", "fix", &flags)["id"], ID);
+    w.start("a", kind, &flags)["id"].as_str().unwrap().into()
+}
+
+fn fix(w: &World) {
+    assert_eq!(start(w, "fix"), ID);
 }
 
 fn at(w: &World, now: &str) {
@@ -39,6 +45,10 @@ fn transcript(w: &World) -> String {
         {"type": "tool_use", "input": {"command": "cargo test", "run_in_background": true}}]}});
     std::fs::write(&path, format!("{user}\n{run}\n")).unwrap();
     path.to_str().unwrap().into()
+}
+
+fn stop_hook(w: &World) -> String {
+    json!({"transcript_path": transcript(w), "session_id": "c1"}).to_string()
 }
 
 fn now(w: &World, words: &[&str]) -> testkit::Run {
@@ -117,6 +127,40 @@ fn a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once(
     );
     assert_eq!(now(&w, &["API-1", "--clear"]).code, 0);
     assert_eq!(w.session(ID).unwrap()["doing"], "");
+}
+
+#[test]
+fn a_check_or_conflict_session_with_a_run_and_no_line_is_asked_and_prw_now_passes_its_guard() {
+    for kind in ["check", "conflict"] {
+        let w = World::new(CONFIG);
+        at(&w, T0);
+        let id = start(&w, kind);
+        let asked = w.event("a", &id, "stop", &stop_hook(&w));
+        assert_eq!(asked.code, 2, "{kind}: {}", asked.err);
+        assert!(asked.err.contains("Say what you wait for"), "{}", asked.err);
+
+        // The word it is asked to run is one of its table.
+        let folder = w.folder("orders-121");
+        let (folder, limits) = (
+            folder.to_str().unwrap(),
+            limits(kind, folder.to_str().unwrap(), &["api"]),
+        );
+        let call = r#"prw now API-1 "Running the tests" --waits "the build" --on "PR Watch""#;
+        let run = bash(&w.s, &limits, folder, call);
+        assert_eq!(run.code, 0, "{kind}: {}", run.err);
+    }
+}
+
+#[test]
+fn a_review_or_chat_session_with_a_run_and_no_line_is_not_asked() {
+    for kind in ["review", "chat"] {
+        let w = World::new(CONFIG);
+        at(&w, T0);
+        let id = start(&w, kind);
+        let stop = w.event("a", &id, "stop", &stop_hook(&w));
+        assert_eq!(stop.code, 0, "{kind}: {}", stop.err);
+        assert_eq!(w.session(&id).unwrap()["state"], "idle", "{kind}");
+    }
 }
 
 fn health(w: &World, when: &str) -> (i32, String) {

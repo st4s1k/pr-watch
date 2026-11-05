@@ -2,7 +2,7 @@
 //! Closed as moves, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
 use crate::flow::{entering, PICKS};
 use prw_core::states;
-use prw_core::table::{build, First, Move, Owner, StateDef, TableDef, Who};
+use prw_core::table::{build, Expect, First, Move, Owner, StateDef, TableDef, Who};
 
 states!(Pr {
     Draft,
@@ -198,6 +198,27 @@ pub fn parse(id: &str) -> Option<Pr> {
     Pr::ALL.iter().copied().find(|state| def(*state).id == id)
 }
 
+/// What GitHub may say of a PR: it is open (and maybe in conflict or red), merged, or gone (closed).
+const OPEN_FACTS: &[&str] = &["open", "conflicts", "failing"];
+
+/// A merged PR is followed within 10 minutes by its ticket's step, finishing.
+const THEN_FINISHING: Expect = Expect {
+    table: "step",
+    states: &["finishing"],
+    minutes: 10,
+};
+
 pub fn table() -> TableDef {
-    build("pr", Pr::ALL, def, &FIRST, &moves())
+    let table = build("pr", Pr::ALL, def, &FIRST, &moves())
+        .expecting(id(Pr::Merged), THEN_FINISHING)
+        .true_while(&[id(Pr::WaitsForGitHub)], &["open"])
+        .true_while(&[id(Pr::Merging)], &["open", "merged", "gone"])
+        .true_while(&[id(Pr::Merged)], &["merged", "gone"])
+        .true_while(&[id(Pr::Closed)], &["gone"]);
+    let rest: Vec<&str> = Pr::ALL
+        .iter()
+        .map(|state| id(*state))
+        .filter(|state| table.truth_of(state).is_none())
+        .collect();
+    table.true_while(&rest, OPEN_FACTS)
 }

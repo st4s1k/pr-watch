@@ -31,16 +31,20 @@ pub fn own_script(program: &str) -> bool {
         .any(|(name, _)| *name == program && name.starts_with("./"))
 }
 
+/// True when `program` run with `args` is a build or a test run of the table, wherever it runs.
+pub fn starts_build<S: AsRef<str>>(program: &str, args: &[S]) -> bool {
+    let Some((_, starts)) = BUILDS.iter().find(|(name, _)| *name == program) else {
+        return false;
+    };
+    let word = |at: usize| args.get(at).map_or("", AsRef::as_ref);
+    let python = program.starts_with("python");
+    (starts.is_empty() || starts.contains(&word(0))) && (!python || word(1) == "pytest")
+}
+
 /// `Ok` when `words` is a build in a folder of the session; `Err(None)` when it is no build at all.
 pub fn check(words: &[String], cwd: &Path, limits: &Limits) -> Result<(), Option<String>> {
     let (program, args) = words.split_first().ok_or(None)?;
-    let (_, starts) = BUILDS
-        .iter()
-        .find(|(name, _)| name == program)
-        .ok_or(None)?;
-    let first = args.first().map(String::as_str).unwrap_or("");
-    let pytest = program.starts_with("python") && args.get(1).map(String::as_str) == Some("pytest");
-    if !starts.is_empty() && !starts.contains(&first) || program.starts_with("python") && !pytest {
+    if !starts_build(program, args) {
         return Err(None);
     }
     if let Some(step) = args.iter().find(|arg| NEVER.contains(&arg.as_str())) {

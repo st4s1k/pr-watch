@@ -9,7 +9,7 @@ use prw_core::{clock, door, paths, store};
 use crate::Problem;
 
 /// Moves are looked at for a day.
-const DAY: i64 = 24 * 3600;
+pub(crate) const DAY: i64 = 24 * 3600;
 
 /// `45 min`, `2 h`, `2 h 5 min`.
 fn spent(minutes: i64) -> String {

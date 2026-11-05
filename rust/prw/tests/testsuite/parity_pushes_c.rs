@@ -19,8 +19,15 @@ fn comment(id: u32, by: &str, body: &str) -> Value {
         "url": format!("https://github.com/acme/orders/pull/167#r{id}"), "createdAt": "2026-11-02T09:00:00Z"})
 }
 
+/// The thread as GitHub answers the query: all its comments, and its `last` three.
 fn thread(id: &str, resolved: bool, comments: Vec<Value>) -> Value {
-    let last = comments.last().cloned().into_iter().collect::<Vec<_>>();
+    let last = comments
+        .iter()
+        .rev()
+        .take(3)
+        .rev()
+        .cloned()
+        .collect::<Vec<_>>();
     json!({"id": id, "isResolved": resolved, "isOutdated": false, "path": "b.txt", "line": 1,
         "comments": {"nodes": comments}, "last": {"nodes": last}})
 }
@@ -58,7 +65,6 @@ fn thread_of(card: &Value, id: &str) -> Value {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-team-comments-2: the card holds only the first comment of a thread, not its last three"]
 fn a_thread_on_the_card_shows_its_last_three_comments() {
     let w = World::new(CONFIG);
     let says = vec![
@@ -81,7 +87,6 @@ fn a_thread_on_the_card_shows_its_last_three_comments() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-team-comments-2: a thread resolved on GitHub is dropped from the card, not shown muted as resolved"]
 fn a_thread_resolved_on_github_shows_muted_and_is_not_counted() {
     let w = World::new(CONFIG);
     let open = thread("t-1", false, vec![comment(1, "ann", "why?")]);

@@ -8,6 +8,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use common::server::{request, Server};
+use common::shape::reads;
 use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -277,36 +278,6 @@ fn phone(s: &Sandbox) {
 // ---------- part 2: the cards from the kept states ----------
 
 const T0: &str = "2026-11-02T10:00:00Z";
-
-/// The fields a page reads of one address, from `shapes/<name>.json`: dotted paths, `[]` for every element of a list.
-fn shape(name: &str) -> Vec<String> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/testsuite/shapes")
-        .join(format!("{name}.json"));
-    serde_json::from_str(&std::fs::read_to_string(file).expect("a shape file"))
-        .expect("a list of paths")
-}
-
-fn has(value: &Value, path: &str) -> bool {
-    match path.split_once('.') {
-        _ if path.is_empty() => true,
-        Some((head, rest)) if head.ends_with("[]") => value[&head[..head.len() - 2]]
-            .as_array()
-            .is_some_and(|list| list.iter().all(|one| has(one, rest))),
-        Some((head, rest)) => value.get(head).is_some_and(|inner| has(inner, rest)),
-        None if path.ends_with("[]") => value[&path[..path.len() - 2]].is_array(),
-        None => value.get(path).is_some(),
-    }
-}
-
-fn reads(value: &Value, name: &str) {
-    for path in shape(name) {
-        assert!(
-            has(value, &path),
-            "{name}: the page reads {path}, which is not there:\n{value:#}"
-        );
-    }
-}
 
 fn node(number: u32, author: &str, title: &str, extra: Value) -> Value {
     let mut node = json!({

@@ -1,5 +1,5 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
-use prw_pr::picture::{Checks, FailedCheck, Picture, Review, StaleMain, Thread};
+use prw_pr::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
 use prw_pr::{conversation, news};
 use serde_json::Value;
 
@@ -35,18 +35,23 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         })
         .collect();
     let (mut findings, mut unanswered) = (0, 0);
-    let mut threads = Vec::new();
+    let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
     for thread in list(node, &["reviewThreads", "nodes"]) {
-        if thread["isResolved"].as_bool().unwrap_or(false) {
-            continue;
-        }
         let first = &thread["comments"]["nodes"][0];
         if is_me(text(first, &["author", "login"])) {
-            findings += 1;
-            unanswered += u32::from(is_me(text(
-                &thread["last"]["nodes"][0],
-                &["author", "login"],
-            )));
+            let open = !thread["isResolved"].as_bool().unwrap_or(false);
+            findings += u32::from(open);
+            unanswered += u32::from(
+                open && is_me(text(
+                    thread["last"]["nodes"]
+                        .as_array()
+                        .and_then(|nodes| nodes.last())
+                        .unwrap_or(&Value::Null),
+                    &["author", "login"],
+                )),
+            );
+        } else if thread["isResolved"].as_bool().unwrap_or(false) {
+            resolved_threads.push(open_thread(thread, first, is_me));
         } else {
             threads.push(open_thread(thread, first, is_me));
         }
@@ -79,6 +84,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         teammate_comments: u32::try_from(threads.iter().filter(|t| !t.answered).count())
             .unwrap_or(u32::MAX),
         threads,
+        resolved_threads,
         approvals: verdicts(&reviews).0,
         requested: list(node, &["reviewRequests", "nodes"])
             .iter()
@@ -118,7 +124,29 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
     (picture, who)
 }
 
-/// A teammate's open thread: where it is and its first comment.
+/// The last three comments of a thread, oldest first: what GitHub gave as the thread's `last`, else the comments it
+/// gave (a thread of fewer comments is all there is).
+fn last_comments(thread: &Value, is_me: &impl Fn(&str) -> bool) -> Vec<Say> {
+    let given = |name: &str| list(&thread[name], &["nodes"]).to_vec();
+    let mut said = given("last");
+    if said.is_empty() {
+        said = given("comments");
+    }
+    let from = said.len().saturating_sub(3);
+    said[from..]
+        .iter()
+        .map(|one| Say {
+            by: text(one, &["author", "login"]).into(),
+            name: text(one, &["author", "name"]).into(),
+            mine: is_me(text(one, &["author", "login"])),
+            text: text(one, &["body"]).into(),
+            at: text(one, &["createdAt"]).into(),
+            url: text(one, &["url"]).into(),
+        })
+        .collect()
+}
+
+/// A teammate's thread: where it is, its first comment and its last three.
 fn open_thread(thread: &Value, first: &Value, is_me: impl Fn(&str) -> bool) -> Thread {
     Thread {
         id: text(thread, &["id"]).into(),
@@ -130,7 +158,14 @@ fn open_thread(thread: &Value, first: &Value, is_me: impl Fn(&str) -> bool) -> T
         body: text(first, &["body"]).into(),
         url: text(first, &["url"]).into(),
         at: text(first, &["createdAt"]).into(),
-        answered: is_me(text(&thread["last"]["nodes"][0], &["author", "login"])),
+        answered: is_me(text(
+            thread["last"]["nodes"]
+                .as_array()
+                .and_then(|nodes| nodes.last())
+                .unwrap_or(&Value::Null),
+            &["author", "login"],
+        )),
+        comments: last_comments(thread, &is_me),
         ..Thread::default()
     }
 }

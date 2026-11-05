@@ -38,7 +38,10 @@ pub fn said(pull: &Value, me: &str) -> Vec<Said> {
         }
     }
     for thread in nodes(pull, "reviewThreads") {
-        let last = &thread["last"]["nodes"][0];
+        let last = thread["last"]["nodes"]
+            .as_array()
+            .and_then(|nodes| nodes.last())
+            .unwrap_or(&Value::Null);
         if !login(last).is_empty() && teammate(last, me) {
             note(login(last), text(last, "createdAt"));
         }

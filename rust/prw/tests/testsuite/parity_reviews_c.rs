@@ -155,7 +155,7 @@ fn a_session_that_has_not_answered_in_ten_minutes_is_reminded_once() {
     let reminded = told_lines(&w);
     assert_eq!(at(&w, STUCK, &["check", "--once"]).code, 0);
     assert_eq!(told_lines(&w), reminded, "a second reminder was sent");
-    let owner = my_card(&w, STUCK)["thread"]["owners"]["t-1"].clone();
+    let owner = my_card(&w, STUCK)["thread"]["owners"]["c1"].clone();
     assert_eq!(
         (owner["kind"].as_str(), owner["nudged"].as_str()),
         (Some("stuck"), Some(LATE)),
@@ -168,7 +168,7 @@ fn a_session_held_by_a_prompt_waits_for_you_and_is_not_called_stuck() {
     let w = told();
     let run = w.event("fix", FIX, "approval", "{}");
     assert_eq!(run.code, 0, "{}", run.err);
-    let owner = my_card(&w, STUCK)["thread"]["owners"]["t-1"].clone();
+    let owner = my_card(&w, STUCK)["thread"]["owners"]["c1"].clone();
     assert_eq!(owner["kind"], "approval", "{owner}");
 }
 

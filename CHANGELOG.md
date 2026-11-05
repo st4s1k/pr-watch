@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Card pills and order, part 5, reminders and kept answers in Rust
+
+- **Added** Nothing changes for you yet, since this fills the last missing card facts in `prw`. A session that has not
+  read an item in 10 minutes is reminded once. Its stuck line carries the time (`nudged`).
+- **Added** Your answer to a ticket's question stays in the card's box (`unsent`) when the session did not get it. The
+  question stays open. A running session's row links to its card on My PRs (`onPrs`).
+- **Added** A review map's Running row lists its rounds. Each has when it began, its kind and how it ended (`rounds`).
+- **Changed** Send under a question tells the session first and marks the question answered after.
+
 ### Red checks in Rust: the dot of main's checks and the red and green notices
 
 - **Added** In the Rust app, each repo on the Repos list has the dot of main's own checks again. It shows green, red since

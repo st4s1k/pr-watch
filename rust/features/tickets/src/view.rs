@@ -135,6 +135,9 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     if theirs {
         drawn["theirs"] = json!(true);
     }
+    if let Some(link) = card::on_prs(kept.conn, key, row["parent"]["key"].as_str()) {
+        drawn["onPrs"] = json!(link);
+    }
     drawn
 }
 

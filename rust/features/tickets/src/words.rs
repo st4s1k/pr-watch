@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 use crate::flow::{move_step, TABLE};
-use crate::{asks, mirror, prs, work};
+use crate::{asks, mirror, prs, unsent, work};
 
 /// A step word: the event it is on the step table, and the state it reaches.
 const STEPS: [(&str, &str, &str); 7] = [
@@ -182,7 +182,8 @@ pub fn unask(
 
 /// Your answer arrived: the question is answered, as you.
 pub fn answered(reg: &Registry, conn: &mut Connection, key: &str, now: i64) -> Result<(), String> {
-    question_move(reg, conn, (key, "answer", "you"), now)
+    question_move(reg, conn, (key, "answer", "you"), now)?;
+    unsent::clear(conn, key)
 }
 
 /// The questions for someone else of `key`, each {id, for, blocks, parts, pr, asked, decided}.

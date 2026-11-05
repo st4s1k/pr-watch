@@ -69,7 +69,6 @@ fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: a handed change is an item of the PR but the card's handed list stays empty"]
 fn a_handed_change_is_in_the_cards_handed_list() {
     let w = told();
     assert_eq!(
@@ -86,7 +85,6 @@ fn a_handed_change_is_in_the_cards_handed_list() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-page-fields: a finding that went to you is not in the card's calls, and the debate is not in settle"]
 fn a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle() {
     let w = told();
     assert_eq!(

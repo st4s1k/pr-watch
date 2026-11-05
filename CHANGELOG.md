@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Card pills and order, part 4: calls, debates and handed changes
+
+- **Added** Nothing changes for you yet, since the Rust app is not the one you run. Its My PRs cards now fill `calls`,
+  `settle`, `handed` and `startsByItself`, which were always empty.
+- **Added** `calls` lists a finding gone to you and a teammate's comment your session left to you. Each call is one line
+  with its label, who wrote it and why.
+- **Added** `settle` has a line per finding for where its debate stands. Its top line is `all agreed · ready to push`
+  when nothing else is open.
+- **Added** `handed` lists the changes handed to the fix session with `prw change`, done once the fix session said so.
+- **Fixed** A `cmp_owned` warning of clippy in `prw-push` (`hide.rs`). Nothing changes for you.
+
 ## v1.293.1 · 2026-11-05
 
 ### A finished fix session no longer holds a PR from its review

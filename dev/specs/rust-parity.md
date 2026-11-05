@@ -169,7 +169,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 670 | planUntil | different | `usageWait {limit, until, prompt}` is in Rust (existing usage.rs test); `planUntil` (the plan limit met by a pass) is never set: same gap as line 564 | rust-parity-plan-limit-pass |
 | 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
 | 684 | thread.owners/tell, owner.nudged | missing (owners, tell in Rust) | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` never exists (see line 574) | rust-parity-session-words |
-| 686 | myPrs stubs | missing | `a_handed_change_is_in_the_cards_handed_list` (handed `[]` after `prw change`), `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle` (settle null while debating). `changedSince` is real (existing `reviews_out_of_date`). `unpushed`, `solve`, `startsByItself`, `edited`: constants in status.rs (not run: need a rebase or conflict world, and `edited` shows `false` in the title test) | rust-parity-page-fields |
+| 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `unpushed`, `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
 | 690 | merged[] | missing | `a_merged_pr_lists_the_pr_built_on_its_branch`: PR 168 built on merged 167's branch, `usedBy` is `[]`; `newCommits` `[]` and `refused` null (nothing reads the branch) | rust-parity-page-fields |
 | 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
 | 189 | fixpush | missing | `after_a_push_the_ticket_session_is_told_to_settle_the_threads`: after a push the plan session of the ticket heard nothing (log empty); no "reply, resolve the fixed threads" line. PR Watch itself resolves nothing, as before | rust-parity-push-notes |
@@ -341,6 +341,11 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (pushes) A wait mark on a merged PR stays. Should it go by itself (line 476)?
 - (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
 - (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
+- (cards) A card's `edited` (title or description changed since the review) stays false: Rust reads no description text after a review (line 686).
+- (cards) A card's `unpushed` ("Conflict solved, not pushed yet") stays empty: Rust's conflict session pushes at once, with no step between (line 686).
+- (cards) A card's `solve` (who a Solve gave the conflict) stays empty: Rust has no Solve press that names a session (line 686).
+- (cards) A debate line says "debating", not "debating · round N", and has no "your mark" line or two positions for a call: Rust keeps no round, no author of a mark and no position (line 686).
+- (cards) A handed change has no `by`, `finding` or `closed` ("replaced by h3", "done in <sha>"): Rust keeps what was asked and the fix session's word (line 686).
 - (tickets) Ticket chat with a session of its own: in Rust: own session, no borrow (DECISIONS 2026-10-27) (line 451). Settled.
 - (tickets) A build session ends when its PR opens, and comes back at the merge. Fine, or keep it until the merge plus the stay-open time (line 528)?
 - (tickets) The ticket-states docs page and picture are drawn by a Python script from the old tables. Redraw them from Rust, or drop the page (line 540)?

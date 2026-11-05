@@ -16,7 +16,7 @@ const LATE: &str = "2026-11-02T10:13:00Z";
 const STUCK: &str = "2026-11-02T10:30:00Z";
 const FIX: &str = "fix-ORD-5-orders-167";
 
-fn thread(id: &str, by: &str, body: &str) -> Value {
+pub fn thread(id: &str, by: &str, body: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
         "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": body,
             "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
@@ -24,7 +24,18 @@ fn thread(id: &str, by: &str, body: &str) -> Value {
 
 /// GitHub's world: PR 167 of yours with a finding of yours and a comment of a teammate.
 fn mine_github(w: &World) {
-    let fields = json!({"reviewThreads": {"nodes": [thread("PRRT_me", "me", "rename it"), thread("t-1", "ann", "why?")]}});
+    mine_github_with(
+        w,
+        vec![
+            thread("PRRT_me", "me", "rename it"),
+            thread("t-1", "ann", "why?"),
+        ],
+    );
+}
+
+/// GitHub's world: PR 167 of yours with the threads given.
+pub fn mine_github_with(w: &World, threads: Vec<Value>) {
+    let fields = json!({"reviewThreads": {"nodes": threads}});
     let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
     w.s.world(
         &json!({"answers": [
@@ -49,8 +60,13 @@ pub fn my_card(w: &World, now: &str) -> Value {
 
 /// A world with the PR checked once, a finding f1 and a fix session told about it.
 pub fn told() -> World {
+    told_on(mine_github)
+}
+
+/// `told()` on the GitHub world that `github` sets up.
+pub fn told_on(github: impl Fn(&World)) -> World {
     let w = World::new(FIXING);
-    mine_github(&w);
+    github(&w);
     assert_eq!(at(&w, A, &["check", "--once"]).code, 0);
     let job = kept(&w.s, "orders#167")["job"]
         .as_str()
@@ -85,7 +101,8 @@ pub fn told() -> World {
             folder.to_str().unwrap(),
         ],
     );
-    assert_eq!(at(&w, B, &["check", "--once"]).code, 0);
+    let run = at(&w, B, &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
     w
 }
 

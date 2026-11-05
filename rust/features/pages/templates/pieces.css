@@ -1,0 +1,67 @@
+/* The old Settings page's pieces that came back with the controls: the theme tiles and Mode (ui/themetiles/ and
+   ui/thememenu/'s swatch and joined group), Groups as a list (ui/rulegroups/), the question dialogs (ui/configundo/'s
+   list), a repo's Undo, the author's typed word. Flat selectors: no CSS nesting before Safari 16.5 */
+
+/* Theme: the family tiles on one row, the chosen one ringed; under them Mode and what it shows */
+.tt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 6px; width: 100%; }
+.tt-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 2px 7px;
+  border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--bg); font-size: var(--size-small); font-weight: 600; text-align: center; }
+.tt-tile:hover { border-color: var(--muted); }
+.tt-tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tt-tile .tsw { position: relative; display: flex; width: 56px; height: 34px; border-radius: var(--radius-m); overflow: hidden; flex: none; }
+.tsw i { flex: 1; }
+.tsw::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); }
+.tt-name { max-width: 100%; line-height: 1.15; text-wrap: balance; }
+.tt-tile.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.tt-tile:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tt-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; width: 100%; }
+.tt-label { font-size: var(--size-small); font-weight: 600; color: var(--muted); }
+.tt-note { color: var(--muted); font-size: var(--size-small); }
+.tseg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; }
+.tseg > label { position: relative; display: inline-flex; align-items: center; margin: 0; padding: 4px 12px; border: 0; background: none; color: var(--muted);
+  font-size: var(--size-small); white-space: nowrap; cursor: pointer; }
+.tseg > label + label { border-left: 1px solid var(--line); }
+.tseg > label:hover { background: var(--grey-bg); color: var(--text); }
+.tseg > label.on, .tseg > label.on:hover { background: var(--blue-bg); color: var(--blue); font-weight: 650; }
+.tseg > label.off, .tseg > label.off:hover { background: none; color: var(--muted); opacity: .4; cursor: not-allowed; }
+.tseg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.tseg > label:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+/* Groups: one line each, the longest name sets the column */
+.glist { display: flex; flex-direction: column; }
+#groupRows .gline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); }
+#groupRows .gline:first-child { border-top: 0; }
+.field #groupRows .gline .gname { flex: none; width: clamp(70px, 24%, 180px); padding: 0; margin: 0; border: 0; background: none; font-weight: 600; text-overflow: ellipsis; }
+.field #groupRows .gline .gname:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#groupRows .gline .gwho { flex: 1; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#groupRows .gline .gedit { flex-basis: 100%; padding-left: clamp(80px, calc(24% + 10px), 190px); }
+#groupRows .gline .members { list-style: none; margin: 0; padding: 0; }
+#groupRows .gline .members li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; max-width: 300px; }
+#groupRows .gline .members li:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.field #groupRows .gline .gadd { width: min(300px, 100%); padding: 0; margin-top: 6px; border: 0; background: none; color: var(--blue); }
+.field #groupRows .gline .gadd::placeholder { color: var(--blue); opacity: 1; }
+.field #groupRows .gline .gadd:focus { color: var(--text); }
+#groupRows ~ .rr-add { margin-left: 0; }
+
+/* The author of a rule: a typed word, its list ours */
+.rr-s .wp-in { position: relative; display: inline-block; }
+.rr-s .wp-in > input[type=text] { border: 0; padding: 0; background: none; field-sizing: content; min-width: 4ch; }
+.rr-s .wp-in:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.rr-s .wp-in > input:focus-visible { outline: none; }
+
+/* Stop watching a repo: the row greys until Save, with Undo */
+.repo-row.stopped > :not(.rundo) { opacity: .45; }
+.rundo { display: flex; align-items: center; gap: var(--space-s); margin-top: var(--space-xs); color: var(--muted); font-size: var(--size-small); }
+.rsw.off .switch { pointer-events: none; opacity: .5; }
+
+/* The two questions: Undo last save's list and Save changes? */
+dialog.sheetdlg { width: min(520px, calc(100vw - 32px)); padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+dialog.sheetdlg::backdrop { background: rgb(0 0 0 / .4); }
+.dtitle { margin: 0 0 4px; font-size: var(--size-heading); font-weight: 650; }
+.dsub { margin: 0 0 var(--space-s); color: var(--muted); font-size: var(--size-body); }
+.dbtns { display: flex; justify-content: flex-end; gap: var(--space-s); margin-top: var(--space-m); }
+.undolist { list-style: none; margin: 10px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
+.undolist li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.4; }
+.undolist li:last-child { border-bottom: 0; }
+.undolist b { font-weight: 600; }
+.undolist .ukey { margin-left: 4px; color: var(--muted); font-size: var(--size-tiny); }

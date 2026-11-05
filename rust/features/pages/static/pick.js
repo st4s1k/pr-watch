@@ -6,13 +6,23 @@
 // typing narrows it ("No match for ..."), Backspace takes a letter back; Enter or Space picks; Esc, Tab, a press outside,
 // a scroll or a resize close it. A pick sets the select and sends input and change from it, as a person's edit does.
 // A select drawn again (a swap) gets its word again. `prw:sync` on a select shows its value again.
+// A field you type in (an input with data-list: the id of a <datalist>) gets the same list of the datalist's values: it
+// opens as you type or on ↓, narrows to what it holds, and Enter picks only a row lit with ↓ ↑ (else Enter is the
+// field's own); a pick sets its value and sends input, change and pick.
 (() => {
   const EDGE = 8, GAP = 4, ID = "ddList";
-  let open = null, host = null;                         // {select, button, said, at, shown}
+  let open = null, host = null, picking = false;        // open: {control, said, at, shown}
 
-  const rows = (select) => [...select.options].filter((o) => !o.hidden).map((o) => ({ index: o.index, text: o.textContent, title: o.title, off: o.disabled }));
+  const typed = (control) => control.tagName === "INPUT";
+  const rows = (holder) => typed(holder)
+    ? [...(document.getElementById(holder.dataset.list)?.options ?? [])].map((o, index) => ({ index, text: o.value, title: "", off: false }))
+    : [...holder.options].filter((o) => !o.hidden).map((o) => ({ index: o.index, text: o.textContent, title: o.title, off: o.disabled }));
   const narrow = (all, said) => (said.trim() ? all.filter((r) => r.text.toLowerCase().includes(said.trim().toLowerCase())) : all);
   const make = (tag, className) => Object.assign(document.createElement(tag), { className });
+  const wordOf = (control) => control.closest(".wp") || control;
+  // what a press or a key is on: the word's button, which stands for the select before its word, or a typed field
+  const controlOf = (e) => e.target.closest?.("button[data-dd], input[data-list]");
+  const valueHolder = (control) => (typed(control) ? control : control.closest(".wp").previousElementSibling);
 
   const show = (select) => {
     const wp = select.nextElementSibling;
@@ -44,7 +54,7 @@
   const scan = (root) => root.querySelectorAll?.("select:not([data-pick])").forEach(enhance);
 
   const place = () => {
-    const list = host.firstElementChild, box = (open.button.closest(".wp") || open.button).getBoundingClientRect();
+    const list = host.firstElementChild, box = wordOf(open.control).getBoundingClientRect();
     list.style.maxHeight = "";
     const below = innerHeight - EDGE - GAP - box.bottom, above = box.top - EDGE - GAP;
     const up = list.getBoundingClientRect().height > below && above > below;
@@ -54,13 +64,14 @@
   };
 
   const draw = () => {
-    const { select, button, said } = open;
-    open.shown = narrow(rows(select), said);
+    const { control, said } = open, holder = valueHolder(control);
+    open.shown = narrow(rows(holder), said);
     open.at = Math.min(open.at, open.shown.length - 1);
+    if (typed(control) && !open.shown.length) return close();   // a typed field shows no "No match": its text stands
     const list = make("div", "dd");
     list.id = ID;
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", button.getAttribute("aria-label") || select.labels?.[0]?.textContent || "");
+    list.setAttribute("aria-label", control.getAttribute("aria-label") || holder.labels?.[0]?.textContent || "");
     list.addEventListener("mousedown", (e) => e.preventDefault());
     if (!open.shown.length) {
       const none = make("div", "dd-none");
@@ -68,7 +79,7 @@
       list.append(none);
     }
     open.shown.forEach((row, i) => {
-      const item = make("div", [i === open.at ? "at" : "", row.index === select.selectedIndex ? "now" : "", row.off ? "off" : ""].filter(Boolean).join(" "));
+      const item = make("div", [i === open.at ? "at" : "", !typed(control) && row.index === holder.selectedIndex ? "now" : "", row.off ? "off" : ""].filter(Boolean).join(" "));
       item.setAttribute("role", "option");
       item.id = `${ID}-${i}`;
       item.setAttribute("aria-selected", i === open.at ? "true" : "false");
@@ -79,41 +90,45 @@
       list.append(item);
     });
     host.replaceChildren(list);
-    button.setAttribute("aria-expanded", "true");
-    button.setAttribute("aria-controls", ID);
-    if (open.at >= 0) button.setAttribute("aria-activedescendant", `${ID}-${open.at}`); else button.removeAttribute("aria-activedescendant");
+    control.setAttribute("aria-expanded", "true");
+    control.setAttribute("aria-controls", ID);
+    if (open.at >= 0) control.setAttribute("aria-activedescendant", `${ID}-${open.at}`); else control.removeAttribute("aria-activedescendant");
     place();
     list.querySelector(".at")?.scrollIntoView({ block: "nearest" });
   };
 
-  const close = () => {
+  function close() {
     if (!open) return;
-    const { button } = open;
+    const { control } = open;
     open = null;
     host.replaceChildren();
-    button.setAttribute("aria-expanded", "false");
-    button.removeAttribute("aria-controls");
-    button.removeAttribute("aria-activedescendant");
-  };
+    control.setAttribute("aria-expanded", "false");
+    control.removeAttribute("aria-controls");
+    control.removeAttribute("aria-activedescendant");
+  }
 
-  const start = (button, said = "", at = "now") => {
+  // at: the row to light, or "now" for the choice in force (a word, nothing typed yet)
+  const start = (control, said = "", at = "now") => {
     if (!host) host = document.body.appendChild(make("div", "dd-host"));
-    if (open && open.button !== button) close();
-    const select = button.closest(".wp").previousElementSibling;
-    const lit = at === "now" ? Math.max(0, rows(select).findIndex((r) => r.index === select.selectedIndex)) : at;
-    open = { select, button, said, at: lit, shown: [] };
+    if (open && open.control !== control) close();
+    const holder = valueHolder(control);
+    const lit = at === "now" ? Math.max(0, rows(holder).findIndex((r) => r.index === holder.selectedIndex)) : at;
+    open = { control, said, at: lit, shown: [] };
     draw();
   };
 
   const pick = (row) => {
     if (row.off) return;
-    const { select, button } = open;
+    const { control } = open, holder = valueHolder(control);
     close();
-    button.focus({ preventScroll: true });
-    if (select.selectedIndex === row.index) return;
-    select.selectedIndex = row.index;
-    show(select);
-    for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, { bubbles: true }));
+    control.focus({ preventScroll: true });
+    if (!typed(control) && holder.selectedIndex === row.index) return;
+    picking = true;
+    if (typed(control)) holder.value = row.text;
+    else { holder.selectedIndex = row.index; show(holder); }
+    for (const type of ["input", "change"]) holder.dispatchEvent(new Event(type, { bubbles: true }));
+    if (typed(control)) holder.dispatchEvent(new CustomEvent("pick", { bubbles: true, detail: row }));
+    picking = false;
   };
 
   const to = (key, at, count) => {                       // ↓ ↑ Home End, round at the ends
@@ -123,13 +138,22 @@
   const letter = (e) => e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
 
   document.addEventListener("keydown", (e) => {
-    const button = e.target.closest?.("button[data-dd]");
-    if (!button || button.disabled || e.isComposing) return;
-    if (open && open.button !== button) close();
+    const control = controlOf(e);
+    if (!control || control.disabled || e.isComposing) return;
+    if (open && open.control !== control) close();
     const stop = () => { e.preventDefault(); e.stopPropagation(); };
+    if (typed(control)) {                                // a field: the list opens on ↓, the text is its own
+      if (!open) { if (e.key === "ArrowDown") { stop(); start(control, control.value, 0); } return; }
+      if (e.key === "Escape") { stop(); return close(); }
+      if (e.key === "Tab") return close();
+      const at = e.key === "ArrowDown" || e.key === "ArrowUp" ? to(e.key, open.at, open.shown.length) : undefined;
+      if (at !== undefined) { stop(); open.at = at; draw(); }
+      else if (e.key === "Enter") { if (open.shown[open.at]) { stop(); pick(open.shown[open.at]); } else close(); }
+      return;
+    }
     if (!open) {
-      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { stop(); start(button); }
-      else if (letter(e)) { stop(); start(button, e.key, 0); }
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { stop(); start(control); }
+      else if (letter(e)) { stop(); start(control, e.key, 0); }
       return;
     }
     if (e.key === "Escape") { stop(); return close(); }
@@ -141,18 +165,21 @@
     else if (letter(e)) { stop(); open.said += e.key; open.at = 0; draw(); }
   }, true);
   document.addEventListener("click", (e) => {
-    const button = e.target.closest?.("button[data-dd]");
-    if (!button || button.disabled) return;
-    if (open?.button === button) return close();
-    button.focus({ preventScroll: true });
-    start(button);
+    const control = controlOf(e);
+    if (!control || control.disabled || typed(control)) return;
+    if (open?.control === control) return close();
+    control.focus({ preventScroll: true });
+    start(control);
   });
-  document.addEventListener("focusout", (e) => { if (open && e.target === open.button) close(); });
+  document.addEventListener("input", (e) => {            // typing in a field: its list narrows to what it holds, lit on none
+    if (!picking && e.target.matches?.("input[data-list]")) start(e.target, e.target.value, -1);
+  });
+  document.addEventListener("focusout", (e) => { if (open && e.target === open.control) close(); });
   document.addEventListener("change", (e) => { if (e.target.matches?.("select[data-pick]")) show(e.target); }, true);
-  document.addEventListener("prw:sync", (e) => { if (e.target.matches?.("select[data-pick]")) { show(e.target); if (open?.select === e.target) draw(); } });
-  document.addEventListener("scroll", (e) => { if (open && (e.target === document || e.target.contains?.(open.button))) close(); }, true);
+  document.addEventListener("prw:sync", (e) => { if (e.target.matches?.("select[data-pick]")) { show(e.target); if (open && valueHolder(open.control) === e.target) draw(); } });
+  document.addEventListener("scroll", (e) => { if (open && (e.target === document || e.target.contains?.(open.control))) close(); }, true);
   addEventListener("resize", close);
-  ["pointerdown", "click"].forEach((kind) => document.addEventListener(kind, (e) => { if (open && !host.contains(e.target) && !open.button.closest(".wp").contains(e.target)) close(); }));
+  ["pointerdown", "click"].forEach((kind) => document.addEventListener(kind, (e) => { if (open && !host.contains(e.target) && !wordOf(open.control).contains(e.target)) close(); }));
 
   new MutationObserver((changes) => {
     for (const change of changes) {

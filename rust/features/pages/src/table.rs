@@ -15,6 +15,8 @@ pub enum Kind {
     Time(&'static str),
     /// A Jira status of the project, or "—" for none: a pick whose choices the statuses read from Jira fill.
     Status,
+    /// How the page looks (Theme, Reduce animations): applied and kept at once with the app, never sent with the form.
+    Look,
     /// A time of day, 24 h text (`HH:MM`), never a native time field (DECISIONS "Working hours").
     Clock,
     /// A list of values (numbers when they read as one); the first of its kind is what the key takes when left empty.
@@ -136,20 +138,6 @@ const SHARES: Choices = &[
     ("50", "50 %"),
 ];
 const STOPS: Choices = &[("", "Off"), ("70", "70 %"), ("80", "80 %"), ("90", "90 %")];
-const THEMES: Choices = &[
-    ("light", "Light"),
-    ("dark", "Dark"),
-    ("auto", "Auto"),
-    ("githublight", "GitHub Light"),
-    ("githubdark", "GitHub Dark"),
-    ("githubauto", "GitHub Auto"),
-    ("spring", "Spring"),
-    ("springnight", "Spring Night"),
-    ("springauto", "Spring Auto"),
-    ("ocean", "Ocean Breeze"),
-    ("cosmic", "Cosmic"),
-    ("steampunk", "Steampunk"),
-];
 const MODELS: Choices = &[
     ("default", "Default (recommended)"),
     ("opus", "Opus"),
@@ -204,7 +192,7 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: false,
         help: "How this page looks. Kept on this Mac and on your phone.",
-        parts: &[part("", "ui.theme", Kind::Pick(THEMES))],
+        parts: &[part("", "ui.theme", Kind::Look)],
     },
     Setting {
         name: "Reduce animations",
@@ -213,7 +201,7 @@ pub static SETTINGS: &[Setting] = &[
         group: "",
         jira: false,
         help: "Off by default. Turns the moving parts of the page still.",
-        parts: &[part("", "ui.motion", Kind::Switch)],
+        parts: &[part("", "ui.motion", Kind::Look)],
     },
     one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Time("merged"), "A PR that merged stays on the page this long. Off: it goes at once."),
     counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Days. Each log holds today; older days are kept packed this long. 1 to 90."),

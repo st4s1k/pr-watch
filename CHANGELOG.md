@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.294.0 · 2026-11-05
 
+### The rest of the old Settings page is back
+- **Added** General shows the theme tiles and a Mode control again. A theme and Reduce animations apply at once, with
+  no Save.
+- **Added** Groups are a list with Edit and Remove. The Effective settings cells light up on hover or focus and name
+  the rule that decided and the one it beat.
+- **Added** Undo last save lists what it changes back and asks with a red button. Leaving a section with unsaved
+  changes asks "Save changes?".
+- **Changed** A new rule stands in its tier as soon as you pick its repo and author. A rule's author has our own list
+  of groups and logins. Stopping a repo greys its row with Undo until you Save. Search filters as you type.
+
 ### Settings controls work as they did before the redesign
 - **Changed** Every choice in Settings and in the first-run setup is our own list. It shows as a word with a dotted
   underline and a small caret, with no box. Arrow keys, Enter, Esc and typing to narrow work as before.

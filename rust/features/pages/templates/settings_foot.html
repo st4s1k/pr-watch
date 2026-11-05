@@ -1,4 +1,4 @@
-{% if undo %}<button type="button" id="undo-{{ section.key }}" hx-post="/settings/{{ section.key }}/undo?t={{ token }}" hx-params="none" hx-target="#section-{{ section.key }}" hx-swap="outerHTML" hx-confirm="Put back the version before the last save?" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>{% else %}<button type="button" id="undo-{{ section.key }}" disabled title="No earlier save to go back to.">Undo last save</button>{% endif %}
+{% if undo %}<button type="button" id="undo-{{ section.key }}" hx-get="/settings/{{ section.key }}/undo?t={{ token }}" hx-target="#undo-dialog" hx-swap="innerHTML" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>{% else %}<button type="button" id="undo-{{ section.key }}" disabled title="No earlier save to go back to.">Undo last save</button>{% endif %}
 {% if note %}<span class="note" role="status">{{ note }}</span>{% endif %}
 <span class="spacer"></span>
 {% if changed %}<span class="count">{{ changed }} change{{ "" if changed == 1 else "s" }} · {{ section.label }}</span>

@@ -18,6 +18,10 @@ use crate::{
 const SCRIPT: &str = concat!(
     include_str!("../static/pick.js"),
     include_str!("../static/controls.js"),
+    include_str!("../static/look.js"),
+    include_str!("../static/groups.js"),
+    include_str!("../static/grid.js"),
+    include_str!("../static/dialogs.js"),
     include_str!("../static/settings.js")
 );
 

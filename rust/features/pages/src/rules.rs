@@ -229,10 +229,11 @@ pub const GROUPS: [(&str, &str, &str, [i64; 2]); 3] = [
     ("repo", "Each repo", "wins over Everyone", [1, 1]),
 ];
 
-/// Where each posted row sits in the list: its kind's group, or the new rows' place under it.
+/// Where each posted row sits in the list: its kind's group, a new rule too once its words say which kind it is; a row
+/// with neither a repo, a login nor a group waits under the list.
 pub fn zone(row: &Row, groups: &Value) -> usize {
     let rank = row.rank(groups);
-    if row.new || rank == 0 {
+    if rank == 0 {
         return GROUPS.len();
     }
     GROUPS

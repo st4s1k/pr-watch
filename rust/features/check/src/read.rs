@@ -1,6 +1,6 @@
 //! One PR's GraphQL node as its picture: every fact the states act on, and the author's name for the week's memory.
-use prw_pr::conversation;
 use prw_pr::picture::{Checks, FailedCheck, Picture, Review, StaleMain, Thread};
+use prw_pr::{conversation, news};
 use serde_json::Value;
 
 use crate::ticket;
@@ -31,9 +31,10 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             head: text(review, &["commit", "oid"]).into(),
             mine: is_me(text(review, &["author", "login"])),
             url: text(review, &["url"]).into(),
+            at: text(review, &["submittedAt"]).into(),
         })
         .collect();
-    let mut findings = 0;
+    let (mut findings, mut unanswered) = (0, 0);
     let mut threads = Vec::new();
     for thread in list(node, &["reviewThreads", "nodes"]) {
         if thread["isResolved"].as_bool().unwrap_or(false) {
@@ -42,6 +43,10 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         let first = &thread["comments"]["nodes"][0];
         if is_me(text(first, &["author", "login"])) {
             findings += 1;
+            unanswered += u32::from(is_me(text(
+                &thread["last"]["nodes"][0],
+                &["author", "login"],
+            )));
         } else {
             threads.push(open_thread(thread, first, is_me));
         }
@@ -70,6 +75,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
         conflicts: text(node, &["mergeable"]) == "CONFLICTING",
         checks: checks(node),
         findings,
+        unanswered,
         teammate_comments: u32::try_from(threads.iter().filter(|t| !t.answered).count())
             .unwrap_or(u32::MAX),
         threads,
@@ -94,6 +100,8 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             .unwrap_or(u32::MAX),
         changes_url: verdicts(&reviews).1.unwrap_or_default().into(),
         stale_main: stale_main(node),
+        said: news::said(node, me),
+        resolved: news::resolved(node, me),
         reviews,
         ticket: ticket::find(
             text(node, &["headRefName"]),

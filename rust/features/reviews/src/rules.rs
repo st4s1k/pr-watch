@@ -8,6 +8,7 @@ use prw_core::settings;
 pub const QUEUES: [(&str, &str); 2] = [("prs", "PR-review"), ("mine", "My PRs")];
 const AT_ONCE_MOST: u64 = 8;
 const MAX_WAIT: i64 = 900;
+const QUIET_MINUTES: i64 = 5;
 
 pub struct Rules {
     pub on: bool,
@@ -15,6 +16,8 @@ pub struct Rules {
     pub max_per_day: Option<u32>,
     /// Seconds a PR may wait behind smaller ones before it goes ahead of them; 0: smallest first only.
     pub max_wait: i64,
+    /// Seconds a pass waits for the author or for the pushes to stop (`quiet_minutes`); 0: no wait.
+    pub quiet: i64,
     pub hours: Option<(u32, u32)>,
 }
 
@@ -29,6 +32,11 @@ pub fn read(state_dir: &Path) -> Rules {
         max_lines: number(&review, "max_lines").and_then(|n| u32::try_from(n).ok()),
         max_per_day: number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
         max_wait: review["max_wait"].as_i64().unwrap_or(MAX_WAIT).max(0),
+        quiet: review["quiet_minutes"]
+            .as_i64()
+            .unwrap_or(QUIET_MINUTES)
+            .max(0)
+            * 60,
         hours: settings::working_hours(state_dir),
     }
 }

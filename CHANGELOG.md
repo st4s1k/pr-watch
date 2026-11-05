@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Review news, the plan limit and the quiet wait in Rust
+
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then a reply, a review or a resolved thread
+  after your review of a head puts the PR back in your turn. One pass starts for it.
+- **Added** That pass is not refused as a duplicate of the head. It is for the words that came after the last pass
+  began, so the same words never start a second pass.
+- **Added** A pass that meets your Claude plan's limit stops and waits in its queue. No pass starts before the reset,
+  Review now included. Errors has one line per reset, marked recovered at the reset. The lock says it goes on after it.
+- **Added** A review refuses `gh` reads with `--web` or `-w`, and may fetch the OpenAPI spec pages (`swagger.io`,
+  `spec.openapis.org`).
+- **Changed** `auto_review.quiet_minutes` is read now. A pass waits while the author works through your open threads.
+  A private review waits until the pushes stop. The queue note carries `planUntil`, `waitingSince`, `retried`,
+  `quietUntil` and `pushes`, and a running review `endsAt`.
+
 ## v1.300.0 · 2026-11-05
 
 ### Review pass rules in Rust: edited text, conflict and failing-check passes

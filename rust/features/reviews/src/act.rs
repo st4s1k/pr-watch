@@ -12,7 +12,7 @@ use prw_sessions::{end, record};
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::{
-    claim, closes, holds, hung, level, pass, refschange, short, shortlook, start, textpass,
+    claim, closes, holds, hung, level, pass, plan, refschange, short, shortlook, start, textpass,
     ticketprint, view,
 };
 
@@ -43,6 +43,7 @@ pub fn queued(ctx: &Ctx) -> usize {
 /// A pass whose session ended is over; it does not start again by itself for that head.
 fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);
+    plan::run(ctx, state_dir)?;
     hung::run(ctx, state_dir)?;
     for state in ["running", "paused"] {
         for key in pass::keys_in(ctx, state)? {
@@ -116,6 +117,9 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             pass::go(ctx, &key, "drop", "app")?;
             queue::del(ctx.conn, &key)?;
             holds::clear(ctx.conn, &key)?;
+        } else if let Some(mut entry) = queue::get(ctx.conn, &key)? {
+            entry.look(&ctx.picture(&key)?, ctx.now);
+            queue::put(ctx.conn, &key, &entry)?;
         }
     }
     for (key, _) in keep::notes(ctx.conn, NOT_STARTED)? {
@@ -141,7 +145,8 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 }
 
 /// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
-/// limit; one that was stopped or ended on this head waits for a new head.
+/// limit; one that was stopped or ended on this head waits for a new head or for news (a reply, a review or a resolved
+/// thread after the last pass began: one pass, then the next news).
 fn queue_if_needed(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -159,7 +164,11 @@ fn queue_if_needed(
         || refschange::marked(ctx.conn, key).is_some()
         || textpass::marked(ctx.conn, key).is_some()
         || picture.staged_unread;
-    if !out_of_date && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
+    let news = picture.news();
+    if !out_of_date
+        && news.is_empty()
+        && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str())
+    {
         return Ok(());
     }
     if !by_itself(ctx, state_dir, rules, key) {
@@ -171,10 +180,8 @@ fn queue_if_needed(
     }
     keep::note_del(ctx.conn, NOT_STARTED, key)?;
     pass::queue(ctx, key)?;
-    let entry = Entry {
-        at: ctx.now,
-        lines: picture.size,
-        ..Entry::default()
-    };
-    queue::put(ctx.conn, key, &entry)
+    if !news.is_empty() {
+        pass::news_put(ctx, key, &news)?;
+    }
+    queue::put(ctx.conn, key, &Entry::seen(&picture, ctx.now))
 }

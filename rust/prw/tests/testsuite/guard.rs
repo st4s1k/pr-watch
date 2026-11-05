@@ -525,3 +525,30 @@ fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
     }
     assert!(refused(&run("grep -rn x ~/t-beside")));
 }
+
+#[test]
+fn a_fix_session_reads_the_rules_file_of_pr_implement() {
+    let (s, folder) = world();
+    let rules = s.home().join(".claude/skills/pr-implement/references");
+    fs::create_dir_all(&rules).expect("the rules folder");
+    fs::create_dir_all(s.home().join(".claude/skills/pr-implement/scripts"))
+        .expect("a folder beside it");
+    let limits = json!({"kind": "fix", "folders": [folder],
+        "read": ["~/.claude/skills/pr-implement/references"]})
+    .to_string();
+    let run = |command: &str| {
+        let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    assert_eq!(
+        run("cat ~/.claude/skills/pr-implement/references/rules.md").code,
+        0
+    );
+    assert!(refused(&run(
+        "cat ~/.claude/skills/pr-implement/scripts/x.sh"
+    )));
+}

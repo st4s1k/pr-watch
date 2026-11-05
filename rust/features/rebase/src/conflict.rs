@@ -13,6 +13,7 @@ use prw_sessions::options::Job;
 
 use crate::attempt::{self, Attempt};
 use crate::rebase::{self, tools, Ran};
+use crate::start;
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -57,6 +58,8 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
         folder = prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
+        start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))
+            .map_err(|why| why.line)?;
         if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
             let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job);
             return match ran.map_err(|why| why.line)? {
@@ -107,7 +110,7 @@ pub fn solved(
     let key = prw_push::key_of(repo, number);
     let job = job_of(ctx, &key)?;
     let folder = place(state_dir, &key, folder)?;
-    let (_, git, _) = tools(state_dir, &key)?;
+    let (repo, git, _) = tools(state_dir, &key)?;
     if !git.rebasing(&folder) {
         return Err(refused(format!(
             "no rebase is stopped in {}: nothing to continue",
@@ -120,6 +123,14 @@ pub fn solved(
             files.join(", ")
         ));
     }
+    // The base may have moved while the session worked: ask GitHub again before the push.
+    if let Some(base) = start::read(ctx, &key).and_then(|from| {
+        from.upstream
+            .strip_prefix("refs/remotes/origin/")
+            .map(String::from)
+    }) {
+        checkouts::clone_fetch(&git, state_dir, &repo, &[&base]).map_err(usage)?;
+    }
     let picture = ctx.picture(&key)?;
     let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job)?;
     let head = git
@@ -127,6 +138,12 @@ pub fn solved(
         .unwrap_or_default();
     Ok(match ran {
         Ran::Done(_, "solved") => format!("pushed {head}: your job is done\n"),
+        Ran::Done(_, "base moved") => {
+            "not pushed: the base moved while the conflict was solved; the next check rebases again\n".into()
+        }
+        Ran::Done(_, "no start head") => {
+            "not pushed: this rebase began before PR Watch kept its start head; the next check rebases again\n".into()
+        }
         Ran::Done(..) | Ran::Waits(_) => {
             "not pushed: someone pushed to the branch meanwhile, PR Watch asks your user\n".into()
         }
@@ -150,6 +167,7 @@ pub fn call(
         let _ = git.run(&folder, &["rebase", "--abort"]);
     }
     keep::note_put(ctx.conn, "call", &key, why)?;
+    start::clear(ctx, &key)?;
     log::action(&format!("{key}: conflict: your call: {why}"));
     done::apply(ctx, &key, "your_call", &job)?;
     Ok(format!("{key}: your call: {why}\n"))

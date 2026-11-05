@@ -16,6 +16,7 @@ use prw_push::lease::{self, Leased};
 use crate::attempt::{self, Attempt};
 use crate::note::{self, Why};
 use crate::retarget::Under;
+use crate::start;
 use crate::{github, retarget};
 
 /// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
@@ -93,6 +94,7 @@ pub fn run_under(
         }
         (None, None) => None,
     };
+    start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))?;
     let tried = attempt::start(&git, &folder, &upstream, since.as_deref()).map_err(usage)?;
     match tried {
         Attempt::Clean => {
@@ -125,8 +127,10 @@ pub fn run_under(
     }
 }
 
-/// A rebase that went through (git did it or the conflict session did): pushed with a lease on the head that was
-/// read, and the job ends with how the push came out. `kind` is the job's: `rebase` or `conflict`.
+/// A rebase that went through (git did it or the conflict session did): pushed with a lease on the head it started
+/// from (`start`), never on the picture's, which the check refreshes meanwhile. The job ends with how the push came out.
+/// `kind` is the job's: `rebase` or `conflict`. Nothing is pushed when no start head was kept (a job from before PR
+/// Watch kept them) or when the base moved since the start.
 pub fn ended(
     ctx: &mut Ctx,
     git: &Git,
@@ -135,17 +139,26 @@ pub fn ended(
     job: &str,
 ) -> Result<Ran, Failure> {
     let key = picture.key.as_str();
+    let Some(from) = start::read(ctx, key) else {
+        let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
+        return parked(ctx, key, job, ("no start head", why));
+    };
     // Nothing to replay: the branch is level with its base already, so there is nothing to push and nothing to say.
     if kind == "rebase"
         && git
             .run(folder, &["rev-parse", "HEAD"])
-            .is_ok_and(|head| head == picture.head)
+            .is_ok_and(|head| head == from.head)
     {
         log::action(&format!("{key}: already on its base"));
+        start::clear(ctx, key)?;
         let answer = done::apply(ctx, key, "rebased", job)?;
         return Ok(Ran::Done(answer, "already on its base"));
     }
-    let pushed = lease::push(git, folder, &picture.branch, &picture.head).map_err(|why| {
+    if start::base_moved(git, folder, &from) {
+        let why = "the base moved while the conflict was solved; the next check rebases again";
+        return parked(ctx, key, job, ("base moved", why));
+    }
+    let pushed = lease::push(git, folder, &picture.branch, &from.head).map_err(|why| {
         log::action(&format!("{key}: push failed: {why}"));
         usage(format!(
             "{key}: the push failed, the next check tries again: {why}"
@@ -161,10 +174,25 @@ pub fn ended(
         if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
             lease::moved(ctx, key, &head, true)?;
         }
-        keep::note_put(ctx.conn, FROM, key, &picture.head)?;
+        keep::note_put(ctx.conn, FROM, key, &from.head)?;
     }
     log::action(&format!("{key}: {said}"));
+    start::clear(ctx, key)?;
     let answer = done::apply(ctx, key, word, job)?;
+    Ok(Ran::Done(answer, said))
+}
+
+/// Push nothing: the job ends as a lost lease (it asks your user and posts no note). `(said, why)` for the caller and
+/// the log.
+fn parked(
+    ctx: &mut Ctx,
+    key: &str,
+    job: &str,
+    (said, why): (&'static str, &str),
+) -> Result<Ran, Failure> {
+    log::action(&format!("{key}: {why}"));
+    start::clear(ctx, key)?;
+    let answer = done::apply(ctx, key, "lease_lost", job)?;
     Ok(Ran::Done(answer, said))
 }
 

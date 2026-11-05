@@ -4,7 +4,55 @@ use crate::limits::Limits;
 /// The flags `gh pr edit` may carry: the description from a file, and the title.
 const EDITS: [&str; 3] = ["--body-file", "-F", "--title"];
 
-const SENDS: [&str; 6] = ["-f", "-F", "--field", "--raw-field", "--input", "-X"];
+/// A flag that adds a field, alone or with the field attached (`-ftitle=x`, `--field=a=b`): with GET a query
+/// parameter, otherwise (gh then sends POST) a write.
+fn is_field(arg: &str) -> bool {
+    arg.starts_with("-f")
+        || arg.starts_with("-F")
+        || ["--field", "--raw-field"].iter().any(|flag| {
+            arg.strip_prefix(flag)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('='))
+        })
+}
+
+/// The method a `gh api` call names: `-X GET`, `-XGET`, `--method GET` or `--method=GET`. Some("") when the flag has no
+/// word after it.
+fn method(args: &[String]) -> Option<&str> {
+    let mut words = args.iter().map(String::as_str);
+    while let Some(arg) = words.next() {
+        if arg == "-X" || arg == "--method" {
+            return Some(words.next().unwrap_or_default());
+        }
+        if let Some(named) = arg
+            .strip_prefix("--method=")
+            .or_else(|| arg.strip_prefix("-X"))
+        {
+            return Some(named);
+        }
+    }
+    None
+}
+
+/// `gh api`: a read. A GET is, with or without fields (they are query parameters); so is a search path with fields.
+/// Another method, `--input`, a field on any other path (gh sends POST) and a mutation are not.
+fn api(args: &[String]) -> Result<(), String> {
+    let refuse = || {
+        Err("gh api only reads for you: -X GET (or none), -f only with GET or on a search/ path; no other -X, --input or mutation".into())
+    };
+    if args
+        .iter()
+        .any(|arg| arg == "--input" || arg.contains("mutation"))
+    {
+        return refuse();
+    }
+    let fields = args.iter().any(|arg| is_field(arg));
+    match method(args) {
+        Some(named) if named.eq_ignore_ascii_case("GET") => Ok(()),
+        Some(_) => refuse(),
+        None if fields && !args.iter().any(|arg| arg.starts_with("search/")) => refuse(),
+        None => Ok(()),
+    }
+}
 
 pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
     let line = args
@@ -31,15 +79,7 @@ pub fn check(args: &[String], limits: &Limits) -> Result<(), String> {
         return edit(&args[2..], limits);
     }
     if args.first().is_some_and(|first| first == "api") {
-        let writes = args.iter().any(|arg| {
-            SENDS.contains(&arg.as_str())
-                || arg.starts_with("--method")
-                || arg.starts_with("-X")
-                || arg.contains("mutation")
-        });
-        if writes {
-            return Err("gh api only reads for you: no -X, -f, -F, --input or mutation".into());
-        }
+        return api(args);
     }
     Ok(())
 }

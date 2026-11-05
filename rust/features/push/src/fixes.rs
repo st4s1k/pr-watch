@@ -1,5 +1,6 @@
-//! `prw fixes-staged <repo> <pr> [--folder <path>]`: a session ends its job with "fixes staged". The fixes stay
-//! where they are staged; with Auto-push on the app pushes them at once, with it off they wait for you.
+//! `prw fixes-staged <repo> <pr> [--note <file>] [--folder <path>]`: a session ends its job with "fixes staged". The
+//! fixes stay where they are staged, and its note with them (note.rs); with Auto-push on the app pushes them at once,
+//! with it off they wait for you.
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -9,7 +10,7 @@ use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::items;
 
-use crate::push;
+use crate::{note, push};
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
 const STAGERS: [(&str, &str); 3] = [
@@ -20,16 +21,32 @@ const STAGERS: [(&str, &str); 3] = [
 
 pub struct Staged {
     pub answer: Answer,
-    /// `pushed`, `lease_lost`, or `staged` (Auto-push is off: nothing was pushed).
+    /// `pushed`, `lease_lost`, `staged` (Auto-push is off) or `held` (your own checkout forbids it): the last two
+    /// pushed nothing.
     pub outcome: &'static str,
+    /// Why the push is held, when it is (local.rs).
+    pub held: Option<String>,
 }
 
+impl Staged {
+    fn new(answer: Answer, outcome: &'static str) -> Staged {
+        Staged {
+            answer,
+            outcome,
+            held: None,
+        }
+    }
+}
+
+/// The session's word that it staged its fixes in `folder` (the PR's worktree when none is said), with the text of its
+/// push `note` if it wrote one.
 pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
     repo: &str,
     number: u64,
     folder: Option<&str>,
+    note: Option<&str>,
 ) -> Result<Staged, Failure> {
     let key = crate::key_of(repo, number);
     let (kept, _) = ctx.row(&key)?;
@@ -50,19 +67,22 @@ pub fn run(
     let git = Git::find().map_err(usage)?;
     let head = head_of(&git, &folder)?;
     keep::put_staged(ctx.conn, &key, &folder.to_string_lossy(), &head, ctx.now)?;
+    if let Some(text) = note {
+        note::keep_for(ctx, &key, text)?;
+    }
     stage_items(ctx, &key, &job)?;
     let answer = done::apply(ctx, &key, word, &job)?;
     let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
-        return Ok(Staged {
-            answer,
-            outcome: "staged",
-        });
+        return Ok(Staged::new(answer, "staged"));
     };
+    if let Some(why) = push::held(ctx, state_dir, &key)? {
+        return Ok(Staged {
+            held: Some(why),
+            ..Staged::new(answer, "held")
+        });
+    }
     let (outcome, answer) = push::run(ctx, state_dir, &key, &start.job)?;
-    Ok(Staged {
-        answer,
-        outcome: outcome.word(),
-    })
+    Ok(Staged::new(answer, outcome.word()))
 }
 
 /// The head the session read, and a check that something is staged on it.

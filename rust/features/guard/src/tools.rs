@@ -37,16 +37,15 @@ pub fn check(call: &Value, limits: &Limits) -> Result<bool, String> {
         .map(PathBuf::from)
         .or_else(|| std::env::current_dir().ok())
         .unwrap_or_else(|| PathBuf::from("/"));
+    let session = call["session_id"].as_str();
     match tool {
-        "Bash" | "Monitor" => {
-            bash::check(input["command"].as_str().unwrap_or_default(), &cwd, limits)
-        }
-        t if READERS.contains(&t) => {
-            read(input, &cwd, call["session_id"].as_str(), limits).map(|()| false)
-        }
-        t if WRITERS.contains(&t) => {
-            write(input, &cwd, call["session_id"].as_str(), limits).map(|()| false)
-        }
+        "Bash" | "Monitor" => bash::check(
+            input["command"].as_str().unwrap_or_default(),
+            (&cwd, session),
+            limits,
+        ),
+        t if READERS.contains(&t) => read(input, &cwd, session, limits).map(|()| false),
+        t if WRITERS.contains(&t) => write(input, &cwd, session, limits).map(|()| false),
         t if t.starts_with("mcp__") => server(t).map(|()| false),
         _ => Ok(false),
     }

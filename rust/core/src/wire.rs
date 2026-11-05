@@ -60,7 +60,8 @@ const VALUED: [&str; 49] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 29] = [
+const PLAIN: [&str; 30] = [
+    "--drop",
     "--description",
     "--auto",
     "--help",
@@ -168,7 +169,11 @@ impl Args {
         let (mut flags, mut after) = (Vec::new(), Vec::new());
         let mut tokens = raw.iter();
         while let Some(token) = tokens.next() {
-            if VALUED.contains(&token.as_str()) {
+            if token == "--" {
+                // what follows is paths or a command, never flags
+                words.push(token.clone());
+                words.extend(tokens.by_ref().cloned());
+            } else if VALUED.contains(&token.as_str()) {
                 // a flag with no value is kept without one: the word it belongs to says its own usage line
                 flags.push((token.clone(), tokens.next().cloned()));
                 after.push(words.len());

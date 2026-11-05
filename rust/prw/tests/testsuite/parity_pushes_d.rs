@@ -85,7 +85,6 @@ fn a_failing_required_check_of_anothers_pr_gets_an_investigation_pass() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-fix-sessions: a ticket's session may write Jira only on its own key; its subtasks read at a later check are not added"]
 fn a_ticket_session_may_comment_on_a_subtask_read_after_it_started() {
     let jira = jira_of(&[sub("ORD-6", ("To Do", "new"), "ORD-5")]);
     let w = world(&jira);
@@ -124,6 +123,6 @@ fn a_ticket_session_may_comment_on_a_subtask_read_after_it_started() {
     assert_eq!(
         comment("ORD-6"),
         0,
-        "its subtask, read at the check, is refused"
+        "its subtask, read at the check, is allowed"
     );
 }

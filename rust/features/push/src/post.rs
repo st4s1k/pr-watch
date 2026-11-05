@@ -17,18 +17,31 @@ const LIMIT: Duration = Duration::from_secs(60);
 const ISSUE: &str = "repos/{repo}/issues/{number}/comments";
 const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }";
 
+fn args(words: &[&str]) -> Vec<String> {
+    words.iter().map(ToString::to_string).collect()
+}
+
+/// The args of one comment in the PR's conversation.
+fn comment_args(repo: &Repo, number: &str, body: &str) -> Vec<String> {
+    let path = ISSUE
+        .replace("{repo}", &repo.repo)
+        .replace("{number}", number);
+    args(&["api", "-X", "POST", &path, "-f", &format!("body={body}")])
+}
+
+/// One comment in the PR's conversation. Err: why GitHub did not take it.
+pub fn comment(repo: &Repo, number: &str, body: &str) -> Result<(), String> {
+    Gh::find()?
+        .call(&repo.host, &comment_args(repo, number, body), LIMIT)
+        .map(drop)
+        .map_err(|why| format!("{why:?}"))
+}
+
 /// The args of the post: in the PR's conversation a comment naming the one it answers; else a reply in the thread.
 fn post_args(repo: &Repo, number: &str, reply: &Reply, thread: Option<&Thread>) -> Vec<String> {
     let body = footer::add(&reply.body, footer::SHORT);
-    let args = |words: &[&str]| words.iter().map(ToString::to_string).collect::<Vec<_>>();
     match thread.filter(|thread| !thread.kind.is_empty()) {
-        Some(say) => {
-            let body = named::reply_to(say, &body);
-            let path = ISSUE
-                .replace("{repo}", &repo.repo)
-                .replace("{number}", number);
-            args(&["api", "-X", "POST", &path, "-f", &format!("body={body}")])
-        }
+        Some(say) => comment_args(repo, number, &named::reply_to(say, &body)),
         None => args(&[
             "api",
             "graphql",

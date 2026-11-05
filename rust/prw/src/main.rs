@@ -56,7 +56,12 @@ fn registry() -> Registry {
 }
 
 fn run(raw: &[String]) -> Reply {
-    let (raw, command) = split_command(raw);
+    // only `prw host <id> -- <command>` takes a command after `--`; after any other word it starts paths
+    // (`prw read refs grep <pattern> <repo> -- <path>`)
+    let (raw, command) = match raw.first() {
+        Some(word) if word == "host" => split_command(raw),
+        _ => (raw, &[][..]),
+    };
     let args = Args::parse(raw)?;
     let state_dir = home::state_dir(args.flag("--state-dir")).map_err(usage)?;
     log::init(&state_dir);
@@ -133,6 +138,9 @@ fn run(raw: &[String]) -> Reply {
         ),
         ["fixes-staged" | "check-staged", repo, pr] => {
             pushwords::fixes_staged(&state_dir, &registry(), &args, repo, pr)
+        }
+        ["reply", repo, pr, id, text @ ..] if args.has("--drop") => {
+            pushwords::reply_drop(&state_dir, &registry(), (repo, pr, id), text)
         }
         ["reply", repo, pr, id, text @ ..] if !text.is_empty() => pushwords::reply(
             &state_dir,

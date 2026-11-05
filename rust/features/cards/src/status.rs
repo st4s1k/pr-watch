@@ -73,8 +73,14 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
 /// else why nothing is pushed, when the fixes wait for your push.
 fn fix_push(card: &Card) -> Value {
     let mut push = json!({"on": card.auto_push});
-    if card.state == "staged" {
-        let says = "Fixes staged, waiting for you: Auto-push is off";
+    let hold = if card.state == "staged" {
+        Some("Fixes staged, waiting for you: Auto-push is off".to_string())
+    } else if card.state == "pushing" && !card.push_hold.is_empty() {
+        Some(format!("Fixes staged, the push waits: {}", card.push_hold))
+    } else {
+        None
+    };
+    if let Some(says) = hold {
         push["holding"] = json!(true);
         push["says"] = json!(says);
         push["line"] = json!({"text": says, "needs": true});

@@ -47,21 +47,42 @@ fn plan_session(w: &World) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-push-notes: after a push the ticket's session hears nothing (no push, no post-the-replies, no settle-the-threads)"]
-fn after_a_push_the_ticket_session_is_told_to_settle_the_threads() {
+fn after_a_push_the_fix_session_is_told_to_settle_the_threads_and_prw_resolves_none() {
     let (w, remote) = staged_world();
-    plan_session(&w);
+    let folder = w.folder("fix");
+    let flags = [
+        "--repo",
+        "orders",
+        "--pr",
+        "167",
+        "--ticket",
+        "ORD-5",
+        "--folder",
+        folder.to_str().unwrap(),
+    ];
+    w.start("fix", "fix", &flags);
     stage(&w.s, "fix.txt", "the fix\n");
     let run = w.s.prw(&["fixes-staged", "orders", "167", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
     assert_eq!(run.json()["outcome"], "pushed");
     assert_eq!(remote.over_main(&w.s), (1, TITLE.to_string()));
-    std::thread::sleep(Duration::from_secs(2));
-    let heard = log_of(&w, "plan");
     assert!(
-        heard.contains("resolve"),
-        "the plan session was told after the push: {heard:?}"
+        wait(|| log_of(&w, "fix").contains("resolve")),
+        "the fix session was told after the push: {:?}",
+        log_of(&w, "fix")
     );
+    let heard = log_of(&w, "fix");
+    assert!(heard.contains("posted your replies"), "{heard:?}");
+    assert!(
+        heard.contains("keep open, with a reply saying why"),
+        "{heard:?}"
+    );
+    assert!(heard.contains("prw threads orders 167"), "{heard:?}");
+    let resolved =
+        w.s.gh_calls()
+            .iter()
+            .any(|call| call.join(" ").contains("resolveReviewThread"));
+    assert!(!resolved, "prw itself resolves no thread");
 }
 
 #[test]
@@ -234,7 +255,6 @@ fn end(w: &World) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-fix-sessions: a fix session that ended is started again at every check, not once"]
 fn a_fix_session_that_ended_twice_is_not_started_a_third_time() {
     let w = World::new(FIXING);
     let remote = remote(&w.s);
@@ -258,8 +278,7 @@ fn a_fix_session_that_ended_twice_is_not_started_a_third_time() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-fix-sessions: the fix session starts after 10 minutes in Fixing although the ticket's session answered the finding"]
-fn a_ticket_session_that_answers_keeps_the_fix_session_away() {
+fn a_ticket_s_plan_or_build_session_never_hears_a_pr_s_findings() {
     let w = World::new(FIXING);
     let remote = remote(&w.s);
     github(&w, &remote, false);
@@ -284,15 +303,25 @@ fn a_ticket_session_that_answers_keeps_the_fix_session_away() {
     at(&w, T0, &item);
     plan_session(&w);
     at(&w, T1, &["check", "--once"]);
-    let ack = w.run(
-        &[("PR_WATCH_BACKGROUND", "plan-ORD-5-orders")],
-        "",
-        &["ack", "orders", "167", "f1"],
+    std::thread::sleep(Duration::from_secs(2));
+    let heard = log_of(&w, "plan");
+    assert!(
+        !heard.contains("f1"),
+        "the ticket's plan session was told the finding: {heard:?}"
     );
-    assert_eq!(ack.code, 0, "{}{}", ack.out, ack.err);
-    at(&w, T10, &["check", "--once"]);
     assert!(
         w.session(FIX).is_none(),
-        "the fix session took the PR from a session that answers"
+        "nobody fixes it before 10 minutes"
+    );
+
+    // after its 10 minutes the PR's own fix session starts, and it is the one that hears the finding
+    at(&w, T10, &["check", "--once"]);
+    assert!(
+        wait(|| w.session(FIX).is_some()),
+        "the fix session started for the finding"
+    );
+    assert!(
+        !log_of(&w, "plan").contains("f1"),
+        "still unheard by the plan session"
     );
 }

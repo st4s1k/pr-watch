@@ -11,7 +11,7 @@ use prw_pr::engine::{Answer, Ctx};
 use prw_pr::items;
 
 use crate::lease::{self, Leased};
-use crate::post;
+use crate::{local, note, post, told};
 
 /// How a push ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -27,6 +27,32 @@ impl Outcome {
             Outcome::LeaseLost => "lease_lost",
         }
     }
+}
+
+/// The note of why a staged push waits (key: the PR): the card shows it.
+pub const HOLD: &str = "pushhold";
+
+/// Why the staged fixes of `key` are not pushed yet: your own checkout forbids it (local.rs). The reason is kept for
+/// the card; a push that may go clears it. None: nothing is staged, or nothing holds it.
+pub fn held(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, Failure> {
+    let (name, _) = crate::split(key)?;
+    let Some(staged) = keep::staged(ctx.conn, key)? else {
+        return Ok(None);
+    };
+    let repo = settings::repo(state_dir, name)
+        .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
+    let branch = ctx.picture(key)?.branch;
+    let git = Git::find().map_err(usage)?;
+    let why = local::problem(
+        &git,
+        &repo,
+        (Path::new(&staged.folder), &branch, &staged.head),
+    );
+    match &why {
+        Some(text) => keep::note_put(ctx.conn, HOLD, key, text)?,
+        None => keep::note_del(ctx.conn, HOLD, key)?,
+    }
+    Ok(why)
 }
 
 /// Run the push job `job` of `key` and end it: (how it ended, the done's answer).
@@ -55,14 +81,22 @@ pub fn run(
                     "{key}: the push failed, the next check tries again: {why}"
                 ))
             })?;
-            if outcome == Outcome::Pushed {
-                let folder = Path::new(&staged.folder);
-                if let Ok(head) = git.run(folder, &["rev-parse", "HEAD"]) {
-                    lease::moved(ctx, key, &head, false)?;
-                    record(ctx, key, &head, &ids)?;
+            let pushed = (outcome == Outcome::Pushed)
+                .then(|| git.run(Path::new(&staged.folder), &["rev-parse", "HEAD"]))
+                .and_then(Result::ok);
+            if let Some(head) = &pushed {
+                lease::moved(ctx, key, head, false)?;
+                record(ctx, key, head, &ids)?;
+                if local::follow(&git, &repo, &branch, (&staged.head, head)) {
+                    log::action(&format!(
+                        "{key}: your local branch {branch} moved to the pushed head"
+                    ));
                 }
             }
             end(ctx, &repo, key, job, &outcome)?;
+            if let Some(head) = &pushed {
+                told::pushed(ctx, state_dir, key, (head, &ids));
+            }
             outcome
         }
         None => Outcome::Pushed,
@@ -102,8 +136,9 @@ fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outco
     })
 }
 
-/// What a push leaves behind: pushed, the items go to Pushed and the replies are posted; lost, the items are open
-/// again and the replies, which told of fixes that did not go up, are dropped.
+/// What a push leaves behind: pushed, the items go to Pushed and the note and the replies are posted; lost, the items
+/// are open again and the replies, which told of fixes that did not go up, are dropped; the note stays for the push
+/// that lands.
 fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> Result<(), Failure> {
     let event = match outcome {
         Outcome::Pushed => "push",
@@ -119,8 +154,10 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
         }
     }
     keep::clear_staged(ctx.conn, key)?;
+    keep::note_del(ctx.conn, HOLD, key)?;
     match outcome {
         Outcome::Pushed => {
+            note::post_kept(ctx, repo, key);
             keep::replies_due(ctx.conn, key)?;
             post::due(ctx, repo, key);
         }

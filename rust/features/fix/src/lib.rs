@@ -12,7 +12,7 @@ mod message;
 mod nudge;
 pub mod press;
 pub mod report;
-pub mod tell;
+pub use prw_sessions::tell;
 pub mod thread;
 
 use std::path::Path;

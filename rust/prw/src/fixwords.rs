@@ -1,14 +1,16 @@
 //! The words of the fix session: `prw open | ack | not-mine | reply | comment | change | change-done | claim | unclaim |
-//! now | net-failed | post-replies`. They parse the call and print the answer, one line each; what they do is in
-//! prw-fix.
+//! now | net-failed | post-replies | threads | resolve`. They parse the call and print the answer, one line each; what
+//! they do is in prw-fix (`threads` and `resolve` are a review session's, in prw-reviews).
 use std::path::Path;
 
+use prw_core::settings::Repo;
 use prw_core::table::Registry;
 use prw_core::wire::{refused, usage, Args, Failure, Reply};
 use prw_core::{clock, paths, settings, store};
 use prw_fix::{claim, comments, hand, items, report};
 use prw_pr::engine::Ctx;
 use prw_push::number;
+use prw_reviews::session;
 
 /// True for the words this file answers.
 pub fn answers(word: &str) -> bool {
@@ -24,8 +26,16 @@ pub fn answers(word: &str) -> bool {
         "now",
         "net-failed",
         "post-replies",
+        "threads",
+        "resolve",
     ]
     .contains(&word)
+}
+
+/// The repo prw watches that `name` names.
+pub fn watched(state_dir: &Path, name: &str) -> Result<Repo, Failure> {
+    settings::repo_called(state_dir, name)
+        .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
 }
 
 fn open(state_dir: &Path) -> Result<store::Connection, Failure> {
@@ -50,6 +60,9 @@ pub fn run(
     };
     if word == "now" {
         return now(&mut ctx, args, words);
+    }
+    if word == "resolve" {
+        return resolve(state_dir, words);
     }
     let [repo, pr, rest @ ..] = words else {
         return Err(usage(format!("usage: prw {word} <repo> <pr> ...")));
@@ -80,10 +93,19 @@ pub fn run(
         ("unclaim", []) => claim::give_back(&mut ctx, on),
         ("net-failed", [step, error]) => report::net_failed(&mut ctx, on, step, error),
         ("post-replies", []) => report::post_replies(&mut ctx, state_dir, on),
+        ("threads", []) => session::threads(&watched(state_dir, repo)?, on.1),
         _ => Err(usage(format!(
             "that is not how prw {word} is written: see prw guard words fix"
         ))),
     }
+}
+
+/// `prw resolve <repo> <thread id>`: the session resolves a thread it fixed. PR Watch never resolves one itself.
+fn resolve(state_dir: &Path, words: &[&str]) -> Reply {
+    let [repo, thread] = words else {
+        return Err(usage("usage: prw resolve <repo> <thread id>"));
+    };
+    session::resolve(&watched(state_dir, repo)?, thread)
 }
 
 /// `prw now <repo> <pr> <text> [--waits <what> --on <who>]`, `prw now <KEY> <text>`, or either with `--clear`.

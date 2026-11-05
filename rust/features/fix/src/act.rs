@@ -12,9 +12,9 @@ use prw_pr::flow::pick;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
+use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
-use prw_sessions::{end, record::Record};
 
 use crate::message::{self, Open};
 use crate::{autofix, claim, nudge, tell};
@@ -58,7 +58,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             nothing_to_fix(ctx, &key, &kept, &picture)?;
             continue;
         }
-        for session in hearers(ctx, &key, &picture) {
+        if let Some(session) = tell::holder(ctx.conn, &key) {
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
             let text = message::work(ctx, &key, &picture, &open, folder);
             let told = tell::once(
@@ -85,11 +85,41 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let taken = tell::holder(ctx.conn, &key).is_some();
         if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
         {
-            match start(ctx, state_dir, &key, &picture, &open) {
-                Ok(said) => log::action(&format!("{key}: {said}")),
-                Err(why) => log::action(&format!("{key}: the fix session did not start: {why}")),
-            }
+            start_or_ask(ctx, state_dir, (&key, &kept), (&picture, &open))?;
         }
+    }
+    Ok(())
+}
+
+/// How many fix sessions PR Watch starts by itself for one fix job; after that it is your call which is next.
+const STARTS: u32 = 2;
+/// The note of how many were started (key: the fix job).
+const STARTED: &str = "fixstarts";
+
+/// Start the fix session, the first and once more when it ended with work still waiting; a third is never started by
+/// itself: the PR is your call.
+fn start_or_ask(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (key, kept): (&str, &Kept),
+    (picture, open): (&Picture, &Open),
+) -> Result<(), Failure> {
+    let started: u32 = keep::note_get(ctx.conn, STARTED, &kept.job)?
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0);
+    if started >= STARTS {
+        prw_pr::done::apply(ctx, key, "your_call", &kept.job)?;
+        log::action(&format!(
+            "{key}: {started} fix sessions ended with work waiting: your call"
+        ));
+        return Ok(());
+    }
+    match start(ctx, state_dir, key, picture, open) {
+        Ok(said) => {
+            keep::note_put(ctx.conn, STARTED, &kept.job, &(started + 1).to_string())?;
+            log::action(&format!("{key}: {said}"));
+        }
+        Err(why) => log::action(&format!("{key}: the fix session did not start: {why}")),
     }
     Ok(())
 }
@@ -110,19 +140,6 @@ fn nothing_to_fix(ctx: &mut Ctx, key: &str, kept: &Kept, picture: &Picture) -> R
     prw_pr::done::apply(ctx, key, "nothing_to_fix", &kept.job)?;
     log::action(&format!("{key}: nothing to fix, {} ended", kept.job));
     Ok(())
-}
-
-/// The sessions that hear about the work: your own (the ticket's), and the one that holds the PR.
-fn hearers(ctx: &Ctx, key: &str, picture: &Picture) -> Vec<Record> {
-    let mut sessions: Vec<Record> = tell::yours(ctx.conn, key, &picture.ticket)
-        .into_iter()
-        .collect();
-    if let Some(holder) = tell::holder(ctx.conn, key) {
-        if !sessions.iter().any(|session| session.id == holder.id) {
-            sessions.push(holder);
-        }
-    }
-    sessions
 }
 
 /// Start the fix session on `key` in the PR's worktree, with the work as its first words. Its id, or why not.
@@ -165,9 +182,7 @@ fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             items: Vec::new(),
             threads: picture.threads.clone(),
         };
-        let Some(session) =
-            tell::yours(ctx.conn, &kept.key, &picture.ticket).filter(|_| !open.is_empty())
-        else {
+        let Some(session) = tell::holder(ctx.conn, &kept.key).filter(|_| !open.is_empty()) else {
             continue;
         };
         let text = message::merged(&kept.key, &picture);
@@ -191,10 +206,7 @@ fn network(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if keep::picture_at(ctx.conn, PR, key)? != Some(ctx.now) {
             continue;
         }
-        let picture = ctx.picture(key)?;
-        if let Some(session) =
-            tell::holder(ctx.conn, key).or_else(|| tell::yours(ctx.conn, key, &picture.ticket))
-        {
+        if let Some(session) = tell::holder(ctx.conn, key) {
             let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
             let _ = tell::send(state_dir, &session, &text);
         }

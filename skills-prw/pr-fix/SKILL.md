@@ -175,8 +175,10 @@ another way, or say in your reply why it waits.
    staged work, folds it into the PR's one commit (the commit message stays as it is), pushes with a lease on the head
    reviewed, posts your note (marked as PR Watch's own, so a teammate's comment before it is not read as answered by
    it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review.
-5. Wait for PR Watch's next word: it tells you the replies are posted. `prw open $REPO $PR` lists what is still open:
-   keep open, with a reply saying why, the threads you disagree with or that wait on something.
+5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
+   keep open, with a reply saying why, the ones you disagree with or that wait on something. `prw threads $REPO $PR`
+   lists them with their ids; `prw resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
+   yours. `prw open $REPO $PR` lists what is still open.
 
 ## Every PR Watch part you work with
 
@@ -185,9 +187,9 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `prw reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
-| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree |
+| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree; a draft that must not post: `prw reply $REPO $PR <c-id> --drop` |
 | Changes handed to you (h<n>) | what the ticket's session asks, through PR Watch | the change made and staged, then your word that it is done, naming its folder | `prw change-done $REPO $PR <h-id> "<what you did>" --folder "$PWD"`, in the PR's worktree |
-| After the push | PR Watch's word that it pushed and posted your replies | the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
+| After the push | PR Watch's word that it pushed and posted your replies | fixed threads resolved, the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw threads $REPO $PR` and `prw resolve $REPO <thread id>`; `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw not-mine $REPO $PR "<why>" check:<name>`, or `prw reply $REPO $PR check:<name> "noted, no change: <why>"` |
 | Behind main, Stale main, conflicts | the card's word | nothing | — |
 | A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `gh pr edit $PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |

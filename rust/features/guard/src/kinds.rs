@@ -188,6 +188,8 @@ const FIX: Spec = Spec {
         word("claim", &[""], "take a finding"),
         word("unclaim", &[""], "give a finding back"),
         word("post-replies", &[""], "post the replies you wrote"),
+        word("threads", &[""], "list the PR's threads with their ids"),
+        word("resolve", &[""], "resolve a thread you fixed"),
         word("net-failed", &[""], "say a step failed on the network"),
         word("unask", &[""], "take a question back"),
         NOW,

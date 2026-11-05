@@ -10,6 +10,7 @@ pub mod now;
 pub mod options;
 pub mod page;
 pub mod record;
+pub mod tell;
 pub mod usage;
 pub mod view;
 pub mod yours;

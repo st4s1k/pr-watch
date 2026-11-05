@@ -264,6 +264,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
         "folders": folders,
         "read": read_folders(options.words, on_ticket),
         "jira_keys": [job.ticket],
+        "keys_file": if on_ticket { paths::session_keys(state_dir, id) } else { PathBuf::new() },
         "tickets_dir": settings::setting(state_dir, "tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
     });

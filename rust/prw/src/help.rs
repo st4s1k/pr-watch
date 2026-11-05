@@ -5,7 +5,7 @@ use prw_core::wire::{usage, Reply};
 use crate::settingswords;
 
 /// Every first word of prw but the switches, which are `<id>-on` and `<id>-off` (`prw switches` lists them).
-const WORDS: [&str; 81] = [
+const WORDS: [&str; 83] = [
     "version",
     "db",
     "paths",
@@ -57,6 +57,8 @@ const WORDS: [&str; 81] = [
     "now",
     "net-failed",
     "post-replies",
+    "threads",
+    "resolve",
     "review-now",
     "review-mine",
     "review-stop",

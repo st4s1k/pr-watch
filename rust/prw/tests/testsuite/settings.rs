@@ -70,6 +70,17 @@ fn git(dir: &Path, args: &[&str]) {
     );
 }
 
+/// The output of a git call in `dir`, without its last newline.
+fn git_out(dir: &Path, args: &[&str]) -> String {
+    let run = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&run.stdout).trim().to_string()
+}
+
 #[test]
 fn settings_are_read_checked_saved_undone_and_switched() {
     let s = Sandbox::new(PRW);
@@ -314,6 +325,13 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     git(&work, &["add", "."]);
     git(&work, &["commit", "--quiet", "-m", "adr"]);
     git(&work, &["push", "--quiet", "origin", "HEAD:main"]);
+    // a second file in a second commit: a path after `--` keeps `grep` and `diff` to it
+    let first = git_out(&work, &["rev-parse", "HEAD"]);
+    fs::create_dir_all(work.join("src")).unwrap();
+    fs::write(work.join("src/other.md"), "the queue in src\n").unwrap();
+    git(&work, &["add", "."]);
+    git(&work, &["commit", "--quiet", "-m", "other"]);
+    git(&work, &["push", "--quiet", "origin", "HEAD:main"]);
     let mut config = saved(&s);
     config["reference_repos"] = json!([work.to_string_lossy()]);
     fs::write(s.state().join("config.json"), config.to_string()).unwrap();
@@ -337,10 +355,39 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         s.prw(&["read", "refs", "show", "arch", "docs/adr.md"]).out,
         "use the queue\n"
     );
-    assert!(s
-        .prw(&["read", "refs", "grep", "queue", "arch"])
-        .out
-        .contains("arch:docs/adr.md:1:use the queue"));
+    let everywhere = s.prw(&["read", "refs", "grep", "queue", "arch"]).out;
+    assert!(
+        everywhere.contains("arch:docs/adr.md:1:use the queue"),
+        "{everywhere}"
+    );
+    assert!(everywhere.contains("src/other.md"), "{everywhere}");
+    let docs = s
+        .prw(&["read", "refs", "grep", "queue", "arch", "--", "docs"])
+        .out;
+    assert!(
+        docs.contains("docs/adr.md") && !docs.contains("src/other.md"),
+        "{docs}"
+    );
+    let src = s
+        .prw(&["read", "refs", "grep", "queue", "arch", "--", "src"])
+        .out;
+    assert!(
+        src.contains("src/other.md") && !src.contains("docs/adr.md"),
+        "{src}"
+    );
+    let changed = s.prw(&["read", "refs", "diff", "arch", &first]).out;
+    assert!(changed.contains("src/other.md"), "{changed}");
+    let nothing = s.prw(&["read", "refs", "diff", "arch", &first, "--", "docs"]);
+    assert_eq!(
+        (nothing.code, nothing.out.trim()),
+        (0, ""),
+        "{}",
+        nothing.out
+    );
+    let only = s
+        .prw(&["read", "refs", "diff", "arch", &first, "--", "src"])
+        .out;
+    assert!(only.contains("the queue in src"), "{only}");
     assert!(
         s.prw(&["read", "refs", "permalink", "arch", "docs/adr.md", "1"])
             .code

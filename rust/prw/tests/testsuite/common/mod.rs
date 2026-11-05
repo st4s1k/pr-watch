@@ -5,6 +5,7 @@ pub mod browser;
 pub mod chatworld;
 pub mod ghworld;
 pub mod gitworld;
+pub mod guardworld;
 pub mod jiraworld;
 pub mod pages;
 pub mod reviewsworld;

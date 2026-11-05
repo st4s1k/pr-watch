@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 use crate::progress::{Progress, RepoRead};
 use crate::repo::{self, Call};
-use crate::{acts, oldrows, settled};
+use crate::{acts, merged, oldrows, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -91,13 +91,12 @@ fn limit() -> Duration {
     Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
 }
 
-/// The numbers of a repo's PRs prw keeps that have not ended.
-fn known(ctx: &Ctx, repo: &Repo) -> Result<Vec<u64>, Failure> {
+/// The numbers among `keys` that are `repo`'s.
+fn numbers_of(keys: &[String], repo: &Repo) -> Vec<u64> {
     let prefix = format!("{}#", repo.name);
-    Ok(pictures::open_keys(ctx)?
-        .iter()
+    keys.iter()
         .filter_map(|key| key.strip_prefix(&prefix)?.parse().ok())
-        .collect())
+        .collect()
 }
 
 pub fn once(
@@ -121,18 +120,18 @@ pub fn once(
     } else {
         Some(Gh::find().map_err(usage)?)
     };
-    let numbers: Vec<Vec<u64>> = repos
-        .iter()
-        .map(|repo| known(&ctx, repo))
-        .collect::<Result<_, _>>()?;
+    let open = pictures::open_keys(&ctx)?;
+    let numbers: Vec<Vec<u64>> = repos.iter().map(|repo| numbers_of(&open, repo)).collect();
+    let again = merged::to_read_again(&ctx, settings::merged_keep(state_dir), now)?;
     let limit = limit();
     let reads: Vec<(repo::Timed, Result<repo::Read, String>)> = thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
             .zip(&numbers)
             .filter_map(|(repo, known)| {
+                let wanted = [known.clone(), numbers_of(&again, repo)].concat();
                 gh.as_ref()
-                    .map(|gh| scope.spawn(move || repo::read(gh, repo, known, limit)))
+                    .map(|gh| scope.spawn(move || repo::read(gh, repo, &wanted, limit)))
             })
             .collect();
         tasks

@@ -1,31 +1,85 @@
-//! The merged PRs of the last day, others' and yours, as the page's Merged lists read them.
+//! The merged PRs that stay on the page ("Merged PRs stay for"), others' and yours, as the page's Merged lists read
+//! them: each with who merged it and what its branch allows (`branchState`):
+//!   there    Delete branch is offered
+//!   deleted  gone on GitHub (here or elsewhere)
+//!   fork     it lives in another repo, never offered
+//!   used     an open PR is based on it or opened from it (GitHub would close that PR); `usedBy` names them
+use std::collections::HashMap;
+
 use serde_json::{json, Value};
 
 use crate::read::Card;
 
-const DAY: i64 = 86_400;
+/// Where a card's repo is on GitHub and who you are there.
+pub struct Place {
+    pub url: String,
+    pub me: String,
+}
 
-/// One merged PR: its title, branch and link. Nothing on GitHub is read for it, so a branch's state stays unknown.
-fn one(card: &Card, url: &str) -> Value {
+/// The open PRs on each (repo, branch), by number: those based on it, and yours opened from it.
+fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<u64>> {
+    let mut found: HashMap<(&str, &str), Vec<u64>> = HashMap::new();
+    for card in cards.iter().filter(|card| card.open()) {
+        let pic = &card.pic;
+        let from = (pic.mine && !pic.fork).then_some(pic.branch.as_str());
+        for branch in [Some(pic.base.as_str()), from].into_iter().flatten() {
+            if !branch.is_empty() {
+                found
+                    .entry((card.repo.as_str(), branch))
+                    .or_default()
+                    .push(card.number);
+            }
+        }
+    }
+    for numbers in found.values_mut() {
+        numbers.sort_unstable();
+        numbers.dedup();
+    }
+    found
+}
+
+/// One merged PR: its title, branch and link, who merged it and what its branch allows.
+fn one(card: &Card, place: &Place, used: &[u64]) -> Value {
     let pic = &card.pic;
+    let state = if pic.fork {
+        "fork"
+    } else if card.branch_deleted || !pic.branch_there {
+        "deleted"
+    } else if used.is_empty() {
+        "there"
+    } else {
+        "used"
+    };
     json!({
-        "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
+        "repo": card.repo, "number": card.number, "title": pic.title, "url": place.url, "branch": pic.branch,
         "author": pic.author, "authorName": pic.author, "mergedAt": prw_core::clock::stamp(card.since),
-        "newCommits": [], "moreCommits": false, "branchState": if card.branch_deleted { "deleted" } else { "" },
-        "usedBy": [], "refused": null,
+        "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
+        "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&place.me),
+        "fork": pic.fork, "branchThere": pic.branch_there,
+        "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
+        "refused": (state != "deleted" && !card.branch_refused.is_empty()).then_some(&card.branch_refused),
     })
 }
 
-/// {prs: others', mine: yours}, newest first; `link` gives a PR's address.
-pub fn list(cards: &[Card], now: i64, link: impl Fn(&Card) -> String) -> Value {
+/// {prs: others', mine: yours}, newest first, of those merged within `keep` seconds of `now` (0: none); `place`
+/// gives a PR's address and your login in its repo.
+pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Place) -> Value {
+    let used = open_on(cards);
     let mut merged: Vec<&Card> = cards
         .iter()
-        .filter(|card| card.ended && card.pic.merged && !card.gone && now - card.since <= DAY)
+        .filter(|card| {
+            keep > 0 && card.ended && card.pic.merged && !card.gone && now - card.since <= keep
+        })
         .collect();
     merged.sort_by_key(|card| -card.since);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);
     let shown = |list: Vec<&Card>| -> Vec<Value> {
-        list.iter().map(|card| one(card, &link(card))).collect()
+        list.iter()
+            .map(|card| {
+                let on = used.get(&(card.repo.as_str(), card.pic.branch.as_str()));
+                one(card, &place(card), on.map_or(&[][..], Vec::as_slice))
+            })
+            .collect()
     };
     json!({"prs": shown(others), "mine": shown(mine)})
 }

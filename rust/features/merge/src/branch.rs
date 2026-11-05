@@ -13,6 +13,8 @@ use crate::gh;
 /// The notes of a merged PR: taken off the page, and its branch deleted.
 pub const GONE: &str = "merged-gone";
 pub const DELETED: &str = "branch-deleted";
+/// What GitHub answered when it refused to delete the branch (until it is deleted).
+pub const REFUSED: &str = "branch-refused";
 const MISSING: &str = "reference does not exist";
 
 type Answer = (u16, Value);
@@ -93,6 +95,13 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
     {
         return said(200, true, format!("{branch} is already deleted"));
     }
+    if picture.fork {
+        return said(
+            409,
+            false,
+            format!("{branch} lives in a fork: delete it there"),
+        );
+    }
     match open_on(&repo, &branch) {
         Err(why) => {
             return said(
@@ -125,13 +134,12 @@ fn delete_one(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Answer {
             format!("{branch} was already deleted on GitHub")
         }
         Err(failed) => {
-            return said(
-                502,
-                false,
-                format!("{branch} not deleted: {}", gh::said(&failed)),
-            )
+            let why = gh::said(&failed);
+            let _ = keep::note_put(ctx.conn, REFUSED, key, &why);
+            return said(502, false, format!("{branch} not deleted: {why}"));
         }
     };
+    let _ = keep::note_del(ctx.conn, REFUSED, key);
     if let Err(why) = keep::note_put(ctx.conn, DELETED, key, "1") {
         return said(500, false, why.line);
     }

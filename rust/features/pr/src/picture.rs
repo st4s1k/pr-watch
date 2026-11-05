@@ -98,6 +98,12 @@ pub struct Picture {
     pub title: String,
     /// The head branch's name.
     pub branch: String,
+    /// Who merged it (a login; "" while open or when GitHub does not say).
+    pub merged_by: String,
+    /// The head branch lives in another repo (a fork).
+    pub fork: bool,
+    /// The head branch is still on GitHub (it is gone once deleted).
+    pub branch_there: bool,
     pub behind_main: bool,
     pub conflicts: bool,
     pub checks: Checks,

@@ -21,6 +21,10 @@ launch an agent in the background and tell the maintainer in one line. A mockup 
 the values to show, then open and discuss its picture. A short status read for a watch cron stays here. See
 Mockups follow the mockup rules in [[queuing]].
 
+A question about what this chat's own tools just did is a dig too. On 2026-11-05 the maintainer asked why "resume"
+came twice. I read transcripts in the chat for about ten minutes, and the second resume waited until I stopped. Answer
+in one line with what I know, then send an agent.
+
 ## Its agents run Sonnet
 
 Pick the agent's model from dev/specs/model-effort-tree.md (rows "Dev chat's agents"): Sonnet for edits, Opus only for design debates and hard bugs. dev-guard agent-model checks the model.

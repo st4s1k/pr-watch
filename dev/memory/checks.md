@@ -109,3 +109,6 @@
 | Run /settle myself once a topic settles. Never ask the maintainer to type it. | dev/memory/settle-reminder.md | I ended two replies with Time to /settle, though the settle mod clears and resumes by itself. |
 | A job ask's dig and a build start at once as their plain type. | dev/memory/dev-chat-role.md | On 2026-11-05 I waited 9 minutes for the comment-notify dig type to load, for a job ask. It never loaded in that chat. |
 | A build by hand waits while dev/state/queue.log says a PR waits for the Mac. | dev/memory/machine-and-tools.md | On 2026-11-05 I started two builds by hand at load 80 to 107 while orders-179 waited for the Mac. |
+| A devboard look test reads its state through the real reader, since a flag set by hand on a row hides the bug. | dev/board-window/tests/lanes.rs | The In flight VIP pill shipped with tests that set vip by hand on a building row, and the real reader never set it. |
+| A question about what this chat's own tools just did is a dig too. Answer in one line, then send an agent. | dev/memory/dev-chat-role.md | On why resume came twice, I read transcripts in the chat for about ten minutes while the maintainer waited. |
+| One resume per chat start, decided in Rust, so two clears give one resume. | dev/board-window/tests/settle.rs | The settle mod sent a resume at each start after a clear, and two clears 0.5 s apart sent two. |

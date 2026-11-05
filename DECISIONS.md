@@ -6784,7 +6784,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   dev/specs/state-machine.md. PR Watch still pushes over https with the gh login. This only shows the refusal.
   Then (2026-11-06): Throw away on such a PR sends it on. The fix session starts at the head, or the PR goes back to
   Behind main. The dev chat added this overnight to match Keep, which already sent the PR on.
-  Why: the maintainer's quiz pick, "Starts and pushes (Recommended)", 2026-11-05 22:20. Two PRs retried a fix start
-  every 2 minutes for hours ("Unsaved changes left from an earlier session"). A third sat in Pushing because the log
-  kept only "To https://..." and git's second line named the missing `workflow` scope. Asked "what's with all the
-  fuss" about changing the push path, so https stays. Queue item push-refused-your-call, first in the rust lane.
+  Why: the maintainer's quiz pick of 2026-11-05 22:20, for both starts and pushes. Two PRs retried a fix start every
+  2 minutes for hours on unsaved changes left by an earlier session. A third sat in Pushing because the log kept
+  only git's first line, and its second line named the missing `workflow` scope. The maintainer saw no need to
+  change the push path for that rare case, so https stays. Queue item push-refused-your-call, in the rust lane.

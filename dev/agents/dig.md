@@ -12,6 +12,9 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
 - How a ticket or PR moves comes from `dev/specs/ticket-states.md` and `dev/specs/state-machine.md`. For a Rust bug, say what the old Python app did (`bin/`).
 - Overlap: grep `dev/queue/{rust,bugs,app,tools,parked,later}` and `dev/queue/items/` by the topic's words and files. Name items by title. Read `dev/state/queue.log` for what is building.
 - Before you write a question for the maintainer, grep DECISIONS.md for its words. A question DECISIONS answers is a fact.
+- Before you name where a value comes from, grep every place that sets it. Name the last one.
+  For something the Rust app lacks, grep the old app's entries too. If the old app did it, the fix is to do it again,
+  not a question.
 - Layout: Facts (paths and times), Cause, Queued items, Options, Pick, Questions for the maintainer.
 - Write by the writing-std skill. Short plain sentences under 25 words, no colon in mid-sentence, items by title. Then run `prw writing check dev/topics/<name>.md` and fix what it flags in your section.
 - End with a short report of the pick and the questions.

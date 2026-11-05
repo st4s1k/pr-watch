@@ -4,6 +4,7 @@
 // size tag, gets a Queued: line, and an item with its title already there is refused. With no --lane the item's own
 // kind says: a bug goes to bugs, the rest to app. --lane tests: the tests runner's queue, for a failing test.
 // --lane rust: the Rust lane's queue (one piece of PR Watch moving into `prw`). Another lane is refused (exit 2).
+// While dev/queue/rust/ holds an item, a tools or app item with neither a "Speeds:" nor a "Placed: last" line is refused.
 //
 // An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own
 // item (the maintainer, 2026-10-22).
@@ -17,7 +18,7 @@ import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { isRefused } from '../../../devboard/hooks/reader/item.ts'
 import { keyed, laneBy } from '../../../devboard/hooks/reader/lanetable.ts'
-import { order, queued, rank } from '../../../devboard/hooks/reader/order.ts'
+import { order, pin, queued, rank } from '../../../devboard/hooks/reader/order.ts'
 import { place } from '../groomsort.ts'
 import { pyRepr } from '../pyform.ts'
 import { NOUN, placeLine, title, withRecord } from '../queueadd.ts'
@@ -31,7 +32,8 @@ import { turns } from './groom.mjs'
 export const USAGE = {
   args: '<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]',
   help: 'a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs\n' +
-    'the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app.',
+    'the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app.\n' +
+    'While the Rust lane holds an item, a tools or app item needs a "Speeds:" or a "Placed: last" line (--force skips it).',
 }
 
 const f = folders()
@@ -102,6 +104,11 @@ const fail = (line) => {
   return 1
 }
 
+// DECISIONS 2026-11-03 22:30: no comfort work until the port works as before. A tools or app item says it speeds the
+// port up ("Speeds:") or waits in later/ ("Placed: last"). The check ends by itself once dev/queue/rust/ is empty.
+const comfort = (to, text) => (to === 'tools' || to === 'app') && !/^\s*Speeds:/m.test(text) &&
+  pin(text.split('\n'))[0] !== 'last' && queuedir.items('rust').length > 0
+
 // The whole add, as the command line has it: its exit status
 export function queueAdd(argv) {
   const flagged = laneFlag(argv)
@@ -122,12 +129,17 @@ export function queueAdd(argv) {
       'lines of what they will see, then add a line Confirmed: "<their words>" (memory: queuing; --force ' +
       'for a fix with no choice in it)')
   }
+  const to = lane || (laneOf(text) === 'bugs' ? 'bugs' : 'app')
+  if (!argv.includes('--force') && comfort(to, text)) {
+    return fail('not queued: comfort waits in dev/queue/later/ until the port is done, so add "Placed: last"; a speed item ' +
+      'adds "Speeds: <what it speeds up for the port>" (--force for a runner\'s own add)')
+  }
   if (name.startsWith('flaky-') && flakesParked()) {
     console.log('parked: named in flaky.log, not queued, until the in-place writes item and the suite\'s set-up item are on main')
     return 0
   }
   if (rank(text) === null) return fail(`no *(size · kind)* tag in: ${cut(text, 80)}`)
-  return addFolder(lane || (laneOf(text) === 'bugs' ? 'bugs' : 'app'), name, text, dry)
+  return addFolder(to, name, text, dry)
 }
 
 export const main = (args) => queueAdd(args)

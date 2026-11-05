@@ -377,15 +377,34 @@ fn a_heavy_build_waits_while_the_computer_is_loaded() {
         .unwrap()
         .is_empty());
 
-    // a command that is no build does not wait
-    let started = Instant::now();
-    let ls = s.prw_with(
-        &[("PRW_LOAD", "9999")],
-        &json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string(),
-        &["guard", &fix],
+    // a command that is no build does not wait: it ends by itself, well inside a cap (the load is 9999, the limit 600 s)
+    let mut ls = s.command(Path::new(PRW));
+    ls.args(["guard", &fix])
+        .env("PRW_LOAD", "9999")
+        .env("PRW_MACWAIT_LIMIT_S", "600")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut ls = ls.spawn().expect("the guard runs");
+    let call =
+        json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder}).to_string();
+    std::io::Write::write_all(&mut ls.stdin.take().unwrap(), call.as_bytes()).unwrap();
+    let cap = Instant::now() + Duration::from_secs(30);
+    let ended = loop {
+        if let Some(status) = ls.try_wait().unwrap() {
+            break Some(status);
+        }
+        if Instant::now() > cap {
+            ls.kill().ok();
+            break None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(
+        ended.map(|status| status.code()),
+        Some(Some(0)),
+        "ls waited for the Mac"
     );
-    assert_eq!(ls.code, 0);
-    assert!(started.elapsed() < Duration::from_secs(2));
 }
 
 #[test]

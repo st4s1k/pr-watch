@@ -6,7 +6,7 @@
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
 # runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo nextest run
 # and cargo test --doc in board-window/, the Rust program the Devboard app opens: the full suite; the runner takes the cargo lock for it, builders run
-# their own tests by name) and the personal and company
+# their own tests by name; a failed test reruns once alone, and one that then passes is named in flaky.log) and the personal and company
 # strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
@@ -49,9 +49,33 @@ python_left() {                     # no .py under dev/ (files git sees) but the
   /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py'
 }
 
+flaky_log() {                       # the real flaky.log: also from a worktree (the main checkout's dev/state)
+  [ -n "${PRW_FLAKY_LOG:-}" ] && { echo "$PRW_FLAKY_LOG"; return; }
+  local common; common=$(git -C "$T" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { echo "$T/state/flaky.log"; return; }
+  echo "$(dirname "$common")/dev/state/flaky.log"
+}
+
 window_tests() {                    # nextest + doctests, as everywhere (DECISIONS: Rust tests run under nextest everywhere)
-  local cargo="${CARGO:-$HOME/.cargo/bin/cargo}" m="$T/board-window/Cargo.toml"
-  "$cargo" nextest run --manifest-path "$m" && "$cargo" test --doc --manifest-path "$m"
+  local cargo="${CARGO:-$HOME/.cargo/bin/cargo}" m="$T/board-window/Cargo.toml" out tests filter t
+  out=$(mktemp "${TMPDIR:-/tmp}/window-nextest.XXXXXX")
+  if "$cargo" nextest run --manifest-path "$m" >"$out" 2>&1; then cat "$out"
+  else                              # the tests it named run once more, alone (the maintainer, 2026-11-05): one that passes then is a flake
+    cat "$out"
+    tests=$(sed -nE 's/^ *(FAIL|TIMEOUT|SIGTERM|SIGKILL|SIGSEGV|ABORT|EXEC-FAIL) +\[[^]]*\] +(\( *[0-9]+\/[0-9]+\) +)?([^ ]+ [^ ]+).*$/\3/p' "$out" | sort -u)
+    rm -f "$out"
+    [ -n "$tests" ] || return 1
+    filter=""
+    while read -r t; do filter="${filter:+$filter | }(binary_id(=${t% *}) & test(=${t#* }))"; done <<< "$tests"
+    echo "rerunning $(echo "$tests" | wc -l | tr -d ' ') failed test(s) alone"
+    "$cargo" nextest run --manifest-path "$m" --no-fail-fast -E "$filter" || return 1
+    mkdir -p "$(dirname "$(flaky_log)")"
+    while read -r t; do
+      echo "$(date '+%Y-%m-%d %H:%M') $(git -C "$T" rev-parse --short=7 HEAD) ${t% *}::${t#* }" >> "$(flaky_log)"
+    done <<< "$tests"
+    echo "flaky, passed alone: named in flaky.log"
+  fi
+  rm -f "$out"
+  "$cargo" test --doc --manifest-path "$m"
 }
 
 run_check() {                       # run_check <name> <command...>: its output kept, its end shown when it fails

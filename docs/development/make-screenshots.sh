@@ -45,7 +45,8 @@
 #     ticketboard-preview.png 700 wide   the ticket board's pane on its fixture (node, plugins/ticketboard/ticketboard/
 #                                        tools/preview.mjs; kept as it is without node); also the Extras row's picture
 #   Settings (docs/configuration/*/settings-*.png, 1240 wide, as tall as the page): from the live app, `prw serve`
-#   (PRW=<path> for another build; else rust/target/debug/prw, built here when missing). Each section with its Advanced fold
+#   (PRW=<path> for another build; else rust/target/debug/prw, built here when missing; served from the app's own
+#   path in the sandbox, so no folder of this checkout shows in a rule). Each section with its Advanced fold
 #   open, Repos & rules twice (the second with a new rule typed in, one change on the bar), and the first run at its first
 #   screen. `--only settings` takes just these, without the dashboard's pictures:
 #     settings-general.png ... settings-advanced.png (14 sections), settings-new-rule.png, setup-first-run.png
@@ -235,6 +236,11 @@ try:
                 " && document.activeElement.blur()")       # no caret, no ring on a sheet's heading
         size(width, height or page.js(tall))
         page.js(TIDY % json.dumps(box.home))
+        if only:                                         # a docs picture shows no user name and no folder of this checkout
+            seen = page.js("(() => [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map(f => f.value)].join('\\n'))()")
+            for private in (REPO, os.path.expanduser("~"), "/Users/"):
+                if private in seen:
+                    sys.exit(f"{name}: the page shows {private}")
         part = {}
         if clip:
             x, y, w, h = page.js(clip)
@@ -290,9 +296,12 @@ try:
         json.dump(config, file, indent=2)
     if only == "settings":                               # the Settings pages and the first run, from the live app (prw serve)
         import urllib.parse, urllib.request
-        prw = os.environ.get("PRW") or os.path.join(REPO, "rust", "target", "debug", "prw")
-        if not os.path.exists(prw):
+        built = os.environ.get("PRW") or os.path.join(REPO, "rust", "target", "debug", "prw")
+        if not os.path.exists(built):
             subprocess.run(["cargo", "build", "-p", "prw", "--bin", "prw"], cwd=os.path.join(REPO, "rust"), check=True)
+        prw = os.path.join(inside, "bin", "prw")             # served from where the app keeps it: Claude Code's permission
+        os.makedirs(os.path.dirname(prw), exist_ok=True)     # rule names this path, and the picture shows it (as ~/Applications/...)
+        shutil.copy2(built, prw)
         config.update(me="octo-reviewer", review_level="full", groups={"design": ["pixel-dana", "pixel-lee"]},
                       rules=[{"group": "design", "review_level": "comments"}])
         config.pop("auto_review", None)

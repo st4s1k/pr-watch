@@ -272,6 +272,25 @@ fn a_cell_of_the_effective_settings_lights_up_and_names_the_rule_that_decided() 
 }
 
 #[test]
+fn the_key_of_the_effective_settings_lists_only_when_you_ask_where_a_cell_says_it() {
+    let key = |config: &str| {
+        let s = Sandbox::new(PRW);
+        s.config(config);
+        world(&s);
+        let server = Server::start(&s, &[]);
+        let html = server.page("/settings/repos").body;
+        let key = html.split("class=\"g-key\"").nth(1).expect("the key is drawn");
+        key.split("</div>").next().unwrap().to_string()
+    };
+    assert!(!key(CONFIG).contains("Only when you ask"), "no cell says it");
+    // api's Auto review switch is off: its cells say Only when you ask
+    let off = CONFIG.replace(r#"{"repo": "acme/api", "name": "api"}"#, r#"{"repo": "acme/api", "name": "api", "auto_review": false}"#);
+    let key = key(&off);
+    assert!(key.contains("Only when you ask"), "a cell says it: {key}");
+    assert_eq!(key.matches("Only when you ask").count(), 1, "{key}");
+}
+
+#[test]
 fn undo_last_save_lists_what_it_changes_back_and_asks_with_a_red_button() {
     let (s, server) = started();
     // nothing earlier to go back to: greyed, with why, no list

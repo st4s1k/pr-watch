@@ -220,6 +220,27 @@ fn a_new_push_closes_the_older_review_session_unless_a_message_reached_it() {
 }
 
 #[test]
+fn a_review_session_just_started_for_the_pass_is_not_closed_as_replaced_by_it() {
+    // a second start of the same pass finds the first one's session still starting: it holds the PR, nothing closes
+    let w = World::new(&config(2));
+    github(&w, "h201", false);
+    let first = start(&w, "first", "review", &["--pr", "201"]);
+    assert_eq!(first, "review-orders-201");
+    check(&w, T1);
+    assert_eq!(w.state_of(&first), "working");
+    assert!(
+        !log(&w).contains("closed: replaced by a newer review"),
+        "{}",
+        log(&w)
+    );
+    let live: Vec<String> = ids(&w)
+        .into_iter()
+        .filter(|id| id.contains("201"))
+        .collect();
+    assert_eq!(live, [first], "one session for the pass: {live:?}");
+}
+
+#[test]
 fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session() {
     let w = World::new(&config(1));
     github(&w, "h201", false);

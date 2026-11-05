@@ -287,9 +287,12 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
         allow.push("Bash".into());
     }
     let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
-    json!({
+    // a ticket's own session shows its PRs' state at the bottom of its window and under each prompt typed there
+    let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
+    let mut settings = json!({
         "hooks": {
             "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": guard}]}],
+            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": story("prompt")}]}],
             "Stop": [{"hooks": event("stop")}],
             "Notification": [
                 {"matcher": "permission_prompt", "hooks": event("approval")},
@@ -301,7 +304,11 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
         "permissions": {"allow": allow},
         "attribution": {"commit": "", "pr": "", "sessionUrl": false},
         "promptSuggestionEnabled": false,
-    })
+    });
+    if !job.ticket.is_empty() {
+        settings["statusLine"] = json!({"type": "command", "command": story("status")});
+    }
+    settings
 }
 
 #[cfg(test)]

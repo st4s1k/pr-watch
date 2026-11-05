@@ -17,6 +17,7 @@ pub use prw_settings::level;
 mod limit;
 mod lock;
 mod lockbody;
+mod lockleft;
 mod lockqa;
 pub mod mark;
 pub mod mine;

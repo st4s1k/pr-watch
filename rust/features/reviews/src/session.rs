@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::claim::{self, Claim};
 use crate::github::{self, Inline};
-use crate::{endpass, level, lock, lockqa, pass, runs};
+use crate::{endpass, level, lock, lockleft, lockqa, pass, runs};
 
 type Said = Result<String, Failure>;
 
@@ -315,17 +315,15 @@ pub fn sweep(ctx: &mut Ctx, state_dir: &Path) -> usize {
                     (ctx.now, state_dir),
                 );
             }
-        } else if !live
-            && lock::take_off(
-                ctx.conn,
-                (&repo, number, &key),
-                &lock,
-                (ctx.now, state_dir),
-                true,
-            )
-            .is_ok()
-        {
-            off += 1;
+        } else if !live {
+            let at = (&repo, number, key.as_str());
+            match lock::take_off(ctx.conn, at, &lock, (ctx.now, state_dir), true) {
+                Ok(()) => {
+                    lockleft::off(state_dir, &key);
+                    off += 1;
+                }
+                Err(why) => lockleft::still_on(state_dir, at, &why),
+            }
         }
     }
     endpass::resume(ctx, state_dir);

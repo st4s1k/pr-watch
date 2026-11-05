@@ -54,7 +54,11 @@ pub fn stopped(conn: &Connection, key: &str, session: &str) -> bool {
 
 /// Send `text` to the session.
 pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String> {
-    client::send(state_dir, &session.host, text)
+    client::send(
+        state_dir,
+        &session.host,
+        &crate::story::added(state_dir, session, text),
+    )
 }
 
 /// Tell the session `text` about `heard` (the ids of the work in it) unless it heard just that already. Ok(true): sent.

@@ -83,11 +83,16 @@ impl Events {
 
     /// The first event of `kind` that came, waiting up to 10 s.
     fn of_kind(&mut self, kind: &str) -> Value {
+        self.of_kind_where(kind, |_| true)
+    }
+
+    /// The first event of `kind` that `fits`, waiting up to 10 s.
+    fn of_kind_where(&mut self, kind: &str, fits: impl Fn(&Value) -> bool) -> Value {
         let find = |seen: &str| {
             seen.lines()
                 .filter_map(|line| line.strip_prefix("data: "))
                 .filter_map(|data| serde_json::from_str::<Value>(data).ok())
-                .find(|event| event["kind"] == kind)
+                .find(|event| event["kind"] == kind && fits(event))
         };
         self.until(|seen| find(seen).is_some());
         find(&self.seen).unwrap()
@@ -118,7 +123,9 @@ fn the_stream_moves_a_reviewing_lock_and_toasts_a_new_error_and_activity_counts_
             "reading the ticket",
         ],
     );
-    let session = events.of_kind("session");
+    let session = events.of_kind_where("session", |event| {
+        event["cards"]["orders#201"]["lock"]["detail"] == "reading the ticket"
+    });
     assert_eq!(session["running"], json!(["orders#201"]), "{session}");
     let card = &session["cards"]["orders#201"];
     assert_eq!(card["lock"]["detail"], "reading the ticket", "{session}");

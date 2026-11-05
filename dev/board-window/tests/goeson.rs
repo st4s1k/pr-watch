@@ -58,3 +58,40 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
     assert!(!shows(&h, "Next build about"));
     assert!(!shows(&h, "their share reaches"));
 }
+
+fn bugs_first_row(h: &H) -> bool {
+    shows(h, "waits for the usage gate, goes on 17:30")
+}
+
+#[test]
+fn the_held_row_says_why_in_grey_after_its_title() {
+    assert!(bugs_first_row(&drawn(read())), "no gate note on the Bugs lane's first row");
+    // no time: the gate's own words
+    let mut r = read();
+    runner(&mut r, "bugs", |x| x.paused = Some(GatePause { until: String::new(), next_look: "07:07".into() }));
+    assert!(shows(&drawn(r), "waits for the usage gate, looks again 07:07"));
+    // not held: no note
+    let mut r = read();
+    runner(&mut r, "bugs", |x| (x.paused, x.state) = (None, State::Waiting));
+    assert!(!bugs_first_row(&drawn(r)));
+}
+
+#[test]
+fn the_maintainers_own_pause_here_shows_no_gate_note() {
+    let r = read();
+    let first = queue_of(&r, "bugs").rows.iter().find(|x| !x.building).map(|x| x.title.clone()).unwrap_or_default();
+    let mut r = r;
+    set_here(&mut r, "bugs", &first);
+    assert!(!bugs_first_row(&drawn(r)));
+}
+
+#[test]
+fn a_held_row_with_an_after_note_shows_both_joined() {
+    let mut r = read();
+    queue(&mut r, "bugs", |q| {
+        if let Some(first) = q.rows.iter_mut().find(|x| !x.building) {
+            first.after = vec!["other-lane-item".into()]; // a need in another lane: the row stays on top
+        }
+    });
+    assert!(shows(&drawn(r), "after other-lane-item · waits for the usage gate, goes on 17:30"));
+}

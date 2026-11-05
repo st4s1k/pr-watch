@@ -10,7 +10,7 @@ use crate::lane::{text_line, unread_lines};
 use crate::lanecmd::{pause_at, queue_command};
 use crate::links::{file, named};
 use crate::parts::fact;
-use crate::read::{goes_on, Lane};
+use crate::read::{gate_wait, goes_on, Lane};
 use crate::reader::items::{Kind, Size};
 use crate::reader::queue::QueueRow;
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
@@ -57,27 +57,33 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
         facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
     }
     let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
+    let wait = gate_wait(l).unwrap_or_default();
     let rows = next
         .iter()
         .enumerate()
-        .map(|(i, x)| Row {
-            cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
-            title: x.title.clone(),
-            note: after_note(x, &next),
-            building: x.building,
-            vip: x.vip,
-            under: String::new(),
-            more: queued(x),
-            md: x.md.clone(),
-            link: named("Its spec", file(&x.spec)),
-            goes_on: on.clone(),
-            pause: if yours == Some(i) {
-                PauseMark::Yours
-            } else if i == 0 && !on.is_empty() {
-                PauseMark::Builds
-            } else {
-                PauseMark::None
-            },
+        .map(|(i, x)| {
+            let builds = i == 0 && yours != Some(0) && !on.is_empty(); // the row that carries the Builds mark
+            let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
+            let note = [after_note(x, &next), gate].iter().filter(|n| !n.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+            Row {
+                cells: vec![(i + 1).to_string(), x.title.clone(), x.size.map_or("", Size::word).into(), kind(x.kind.clone())],
+                title: x.title.clone(),
+                note,
+                building: x.building,
+                vip: x.vip,
+                under: String::new(),
+                more: queued(x),
+                md: x.md.clone(),
+                link: named("Its spec", file(&x.spec)),
+                goes_on: on.clone(),
+                pause: if yours == Some(i) {
+                    PauseMark::Yours
+                } else if builds {
+                    PauseMark::Builds
+                } else {
+                    PauseMark::None
+                },
+            }
         })
         .collect();
     part(

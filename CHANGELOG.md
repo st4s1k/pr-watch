@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review comments post on GitHub Enterprise, and a review starts once
+
+- **Fixed** A review with inline comments now posts on GitHub Enterprise. It sent `side` on each comment, which that
+  schema refuses with a 422. It leaves `side` out, and GitHub takes the right side by default.
+- **Fixed** A private review session now knows its folder is not a git repo. Its prompt says to read the change with
+  `prw read code`, not `git show` or `git diff`.
+- **Fixed** One pass no longer starts two review sessions. A second start closed the first session while it was
+  still starting; now a session that has not yet said a word is never replaced.
+
 ### Throw away on a PR in Your call sends it on
 
 - **Fixed** A PR in Your call because its copy held unsaved changes needed two presses after Throw away: nothing

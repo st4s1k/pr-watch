@@ -94,8 +94,6 @@ pub fn review(
             "-F".into(),
             field("comments[][line]", &one.line.to_string()),
             "-f".into(),
-            field("comments[][side]", "RIGHT"),
-            "-f".into(),
             field("comments[][body]", &footer::add(&one.body, footer::INLINE)),
         ]);
     }

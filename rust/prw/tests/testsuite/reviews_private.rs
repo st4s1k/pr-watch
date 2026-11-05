@@ -173,6 +173,10 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
         .unwrap()
         .to_string();
     assert!(prompt.contains("self-start"), "{prompt}");
+    assert!(
+        prompt.contains("not a git repo") && prompt.contains("prw read code"),
+        "{prompt}"
+    );
 
     // its words: self-start names the head and the file; self-end keeps the findings as items
     let start = session(&w, &["review", "self-start", "orders", "167"]);

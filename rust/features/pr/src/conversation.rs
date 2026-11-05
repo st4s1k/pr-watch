@@ -158,8 +158,14 @@ mod tests {
             })
         };
         let reply = format!("> [ann]({url}): ## Review\n\nFixed in 5e7c123.\n\n<sub>🤖 Written by AI. It can be wrong.</sub>");
-        assert!(threads(&pull(&reply), "me")[0].answered, "a posted reply names the review by its link");
+        assert!(
+            threads(&pull(&reply), "me")[0].answered,
+            "a posted reply names the review by its link"
+        );
         let note = format!("<!-- pr-watch:push-note -->\n{reply}");
-        assert!(!threads(&pull(&note), "me")[0].answered, "a marked note of PR Watch answers nothing");
+        assert!(
+            !threads(&pull(&note), "me")[0].answered,
+            "a marked note of PR Watch answers nothing"
+        );
     }
 }

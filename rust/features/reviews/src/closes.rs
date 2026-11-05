@@ -28,6 +28,13 @@ fn busy(session: &record::Record, ended: i64) -> bool {
     matches!(session.state.as_str(), "working" | "waits_for_approval") && session.event_at > ended
 }
 
+/// A session a start just placed: no pass ended since it began and it has not said a word yet, so it is not an older
+/// review to replace.
+fn fresh(session: &record::Record, ended: i64) -> bool {
+    ended < session.began
+        && (session.state == "starting" || (session.state == "working" && session.event_at == 0))
+}
+
 /// Someone has the session's terminal open.
 fn attached(state_dir: &Path, session: &record::Record) -> bool {
     client::info(state_dir, &session.host).is_ok_and(|info| info["attached"] == true)
@@ -44,7 +51,7 @@ fn held(state_dir: &Path, session: &record::Record, ended: i64) -> bool {
 /// idle with nothing to wait for, its job has ended.
 pub fn blocked(state_dir: &Path, session: &record::Record, ended: i64) -> Option<&'static str> {
     if session.kind == "review" {
-        return if busy(session, ended) {
+        return if busy(session, ended) || fresh(session, ended) {
             Some("working")
         } else {
             attached(state_dir, session).then_some("open_in_terminal")

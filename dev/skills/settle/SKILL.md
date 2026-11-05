@@ -11,7 +11,7 @@ decisions before clear". This saves the topic, then the chat clears by itself an
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as in step 3. Say so in one line and go on with the open topic.
-Then write `.claude/agents/<name>.md` from dev/agents/topic.template.md (TOPIC replaced by the name) and start the dig as that type with the maintainer's next message; at the save, delete the topic's files there. It writes the facts, cause, queued items, options, pick
+Then write the four type files `.claude/agents/<name> (<job>).md` for dig, build, queue-edit and mockup (each dev/agents/<job>.md with `name: <name> (<job>)`) and start the dig as that type with the maintainer's next message; at the save, delete the topic's files there. It writes the facts, cause, queued items, options, pick
 and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
 topic's turn. Before the save in step 4, wait for the digs still running.
 

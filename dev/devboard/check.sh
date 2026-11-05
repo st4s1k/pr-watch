@@ -4,8 +4,8 @@
 # compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check of both (claude plugin validate),
 # the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
 # TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
-# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo test
-# in board-window/, the Rust program the Devboard app opens: the full suite; the runner takes the cargo lock for it, builders run
+# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/), the board's window (window: cargo nextest run
+# and cargo test --doc in board-window/, the Rust program the Devboard app opens: the full suite; the runner takes the cargo lock for it, builders run
 # their own tests by name) and the personal and company
 # strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
@@ -47,6 +47,11 @@ python_left() {                     # no .py under dev/ (files git sees) but the
     return 1
   fi
   /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py'
+}
+
+window_tests() {                    # nextest + doctests, as everywhere (DECISIONS: Rust tests run under nextest everywhere)
+  local cargo="${CARGO:-$HOME/.cargo/bin/cargo}" m="$T/board-window/Cargo.toml"
+  "$cargo" nextest run --manifest-path "$m" && "$cargo" test --doc --manifest-path "$m"
 }
 
 run_check() {                       # run_check <name> <command...>: its output kept, its end shown when it fails
@@ -91,7 +96,7 @@ for c in "${picked[@]}"; do
     plugin) run_check plugin sh -c 'claude plugin validate "$1" && claude plugin validate "$2"' _ "$D" "$T/settle-mod" ;;
     readers) TMPDIR=$(tmp_for readers) run_check readers python_left ;;
     strings) run_check strings "$T/../tests/strings.sh" ;;
-    window) TMPDIR=$(tmp_for window) run_check window "${CARGO:-$HOME/.cargo/bin/cargo}" test --manifest-path "$T/board-window/Cargo.toml" ;;
+    window) TMPDIR=$(tmp_for window) run_check window window_tests ;;
     runner) TMPDIR=$(tmp_for runner) run_check runner \
       "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
   esac || failed="$failed $c"

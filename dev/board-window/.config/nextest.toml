@@ -1,0 +1,7 @@
+# cargo-nextest's config for the devboard (the maintainer, 2026-11-05: "nextest everywhere"): run it with
+# `cargo nextest run` in dev/board-window/, plus `cargo test --doc` for doctests. Same limits as rust/.config/nextest.toml,
+# no setup scripts: these tests start no fake programs.
+[profile.default]
+retries = 0
+slow-timeout = { period = "60s", terminate-after = 3 }
+leak-timeout = "200ms"

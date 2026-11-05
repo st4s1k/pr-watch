@@ -18,7 +18,7 @@ item has been queued". Not at the queue itself: that night, after By size was qu
 build row numbers?".
 
 **How to apply:** run /settle yourself when the maintainer's message opens a new topic (it carries the message into the
-fresh chat). When a topic settles with no new one, end with "Settled: <topic>. Time to /settle." The 15 MB size
+fresh chat). When a topic settles, I run /settle myself at once. The 15 MB size
 reminder stays as a backstop.
 Related: [[talking-to-the-maintainer]], [[queuing]].
 
@@ -51,3 +51,8 @@ to get its own command, since /settle has its own job. So a big chat gets /hando
 It saves the open topic and the hand-over, clears, and goes on with the same topic. /settle runs it after its own
 checks. Until it ships, I hand over past about 5 MB, once the open topic waits only on agents. I save that topic with
 `settle save` and "done" set to false. The 15 MB hook stays the backstop until then.
+
+Since 2026-11-05 I never ask the maintainer to type /settle. The settle mod clears the chat and sends resume by
+itself. So once a topic settles, or the size hook fires while the open topic waits only on agents, I run the settle
+skill myself. **Why:** that evening I twice ended a reply with "Time to /settle". The maintainer asked if I had no
+hooks yet, then told me to change whatever made me ask. The size hook in dev/hooks/sessionsize.ts says the same now.

@@ -5,17 +5,15 @@ use prw_core::table::Registry;
 use prw_core::{clock, log, paths, store};
 use prw_errors::Report;
 
-use crate::{events, net, steps};
-
-/// The pause's one line.
-pub const PAUSED: &str = "paused: can't reach GitHub";
+use crate::net::{self, Place};
+use crate::{events, steps};
 
 /// What a check came to.
 pub struct Outcome {
     /// What it did, for Check now: "nothing new", or what changed.
     pub said: String,
-    /// GitHub could not be reached: nothing was checked.
-    pub paused: bool,
+    /// A place could not be reached: nothing was checked.
+    pub paused: Option<Place>,
     pub ok: bool,
 }
 
@@ -23,7 +21,7 @@ impl Outcome {
     pub fn failed(said: String) -> Outcome {
         Outcome {
             said,
-            paused: false,
+            paused: None,
             ok: false,
         }
     }
@@ -38,10 +36,10 @@ pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
 }
 
 pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
-    if net::unreachable(state_dir) {
+    if let Some(place) = net::waiting_for(state_dir) {
         return Outcome {
-            said: PAUSED.into(),
-            paused: true,
+            said: place.text(),
+            paused: Some(place),
             ok: false,
         };
     }
@@ -94,7 +92,7 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
             };
             Outcome {
                 said,
-                paused: false,
+                paused: None,
                 ok,
             }
         }

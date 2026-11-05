@@ -4,6 +4,8 @@
 //! steps, Manual with Check now, the hours, GitHub unreachable, and the power.
 use crate::common;
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -101,6 +103,7 @@ fn the_check_loop_runs_by_its_rules_and_reports_what_changed() {
     manual_and_check_now();
     after_hours();
     github_unreachable();
+    claude_unreachable();
     shut_down_and_power_on();
 }
 
@@ -327,6 +330,60 @@ fn github_unreachable() {
     assert!(wait(|| log(&s, "actions")
         .iter()
         .any(|line| line.ends_with("GitHub answers again"))));
+    assert!(act(&server, "status")["status"]["watcher"]["paused"].is_null());
+    server.stop();
+}
+
+/// Claude Code cannot be used (logged out) and its servers do not answer: the loop pauses, waiting for Claude. Once
+/// they answer, even a real logout is no pause, only the Health line.
+fn claude_unreachable() {
+    let s = Sandbox::new(PRW);
+    s.config(&config(r#", "check_interval": 60"#));
+    s.world(&world(&[], 0));
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let url = format!("http://127.0.0.1:{port}/");
+    let notified = s.home().join("notified.log");
+    let env = [
+        ("PRW_NOW", INSIDE),
+        ("PRW_TIME_SCALE", "120"),
+        ("PRW_ZONE_OFFSET_MINUTES", "0"),
+        ("PRW_NOTIFY_LOG", notified.to_str().unwrap()),
+        ("FAKE_CLAUDE_LOGGED_OUT", "1"),
+        ("PRW_CLAUDE_URL", url.as_str()),
+    ];
+    let server = Server::start(&s, &env);
+    let paused = |s: &Sandbox| {
+        log(s, "actions")
+            .iter()
+            .filter(|line| line.ends_with("paused: can't reach Claude"))
+            .count()
+    };
+    assert!(wait(|| paused(&s) == 1));
+    assert_eq!(checks(&s), 0, "nothing is checked while Claude is away");
+    let status = act(&server, "status")["status"].clone();
+    assert_eq!(
+        status["watcher"]["paused"]["text"],
+        "paused: can't reach Claude"
+    );
+
+    // Its servers answer (a 404 is an answer): the checks go on, the logout stays Health's own line.
+    let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.read(&mut [0; 1024]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    });
+    assert!(wait(|| checks(&s) >= 1));
+    assert!(wait(|| log(&s, "actions")
+        .iter()
+        .any(|line| line.ends_with("Claude answers again"))));
     assert!(act(&server, "status")["status"]["watcher"]["paused"].is_null());
     server.stop();
 }

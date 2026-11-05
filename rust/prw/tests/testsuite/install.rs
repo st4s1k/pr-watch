@@ -48,7 +48,7 @@ impl World {
             ("tests", None),
             ("diagnose", None),
             ("write-ticket", None),
-            ("ticket-workflow", Some("TEAM.example.md")),
+            ("prw-ticket-workflow", Some("TEAM.example.md")),
         ] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
@@ -191,7 +191,7 @@ fn install_writes_the_config_and_the_skills_once() {
         first.out
     );
     assert!(
-        !skill_link(&w, "ticket-workflow").exists(),
+        !skill_link(&w, "prw-ticket-workflow").exists(),
         "an extra only on its flag"
     );
     assert!(
@@ -212,10 +212,10 @@ fn install_writes_the_config_and_the_skills_once() {
         .s
         .state()
         .join("skills")
-        .join("ticket-workflow")
+        .join("prw-ticket-workflow")
         .join("TEAM.example.md")
         .is_file());
-    assert!(skill_link(&w, "ticket-workflow").exists());
+    assert!(skill_link(&w, "prw-ticket-workflow").exists());
 
     // not signed in: no config, one line why
     let out = World::new(&signed_out());

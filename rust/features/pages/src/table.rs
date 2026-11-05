@@ -386,7 +386,7 @@ pub static SETTINGS: &[Setting] = &[
     // Claude Code
     one!("Review skills", "claude", false, "tools.review_skills", Kind::Tool("review_skills"), "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. On while Automatic review is on."),
     one!("Show waiting PRs when you start Claude", "claude", false, "tools.waiting_prs", Kind::Tool("waiting_prs"), "A Claude session in a repo's folder lists that repo's PRs that wait for you. Adds a hook to ~/.claude/settings.json after a backup."),
-    one!("Ticket-workflow skill", "claude", false, "tools.ticket_workflow", Kind::Tool("ticket_workflow"), "Claude takes a Jira ticket from plan to merge in your own session. Your team's details go in its TEAM.md, which updates never touch."),
+    one!("Ticket-workflow skill", "claude", false, "tools.ticket_workflow", Kind::Tool("ticket_workflow"), "Claude takes a Jira ticket from plan to merge in your own session. Installs PR Watch's prw-ticket-workflow. Your own ticket-workflow skill holds the team rules (TEAM.md); PR Watch never changes it."),
     one!("Ticket board", "claude", false, "tools.ticket_board", Kind::Tool("ticket_board"), "A Claude Code pane with your stories, their PRs and checks. A Claude Code plugin; off removes it. Installs ticket-workflow too."),
     one!("Your instructions", "claude", true, "tools.instructions", Kind::Tool("instructions"), "Your own files, skills and texts on top of PR Watch's own skill. The repo's win over every repo's."),
     one!("Permission rules", "claude", true, "tools.permission_rules", Kind::Tool("permission_rules"), "Lets a coding agent in auto mode change PR Watch's switches for you. Added to permissions.allow after a backup."),

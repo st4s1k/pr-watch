@@ -6776,3 +6776,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   runs read all of them, so doctests took 17 of the check's 42 minutes. A panic still names its file and line. Only
   `RUST_BACKTRACE` frames lose them, and the checks read panic lines. The dig in `dev/topics/rust-item-folds.md` has the
   measurements.
+- **A refused push or a fix start that fails 3 times goes to Your call with the reason (2026-11-05).** After 3 failed
+  fix starts of one PR, the PR moves to Your call. Its card shows the start's text with Keep or Throw away. A push
+  that git or GitHub refuses (not the network) moves it at once. The card shows git's full answer, with every `!` and
+  `remote:` line, as one line of 300 characters. A push that fails on the network (offline, down, rate limit, login) still
+  retries at each check. The old app did the same for a push (bin/apppush/push.py). The two moves are in
+  dev/specs/state-machine.md. PR Watch still pushes over https with the gh login. This only shows the refusal.
+  Why: the maintainer's quiz pick, "Starts and pushes (Recommended)", 2026-11-05 22:20. Two PRs retried a fix start
+  every 2 minutes for hours ("Unsaved changes left from an earlier session"). A third sat in Pushing because the log
+  kept only "To https://..." and git's second line named the missing `workflow` scope. Asked "what's with all the
+  fuss" about changing the push path, so https stays. Queue item push-refused-your-call, first in the rust lane.

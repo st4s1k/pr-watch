@@ -91,6 +91,7 @@ mod settings_keep;
 mod settings_page;
 mod settings_rows;
 mod settings_screens;
+mod settings_stylesheet;
 mod settings_tools;
 mod skills;
 mod status_header;

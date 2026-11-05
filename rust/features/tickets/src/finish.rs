@@ -6,11 +6,9 @@ use std::path::Path;
 
 use prw_core::settings;
 use prw_core::store::Connection;
-use prw_sessions::launch;
 
-use crate::flow::live_sessions_of;
 use crate::prs;
-use crate::work::last_session;
+use crate::work::{self, last_session};
 
 pub fn finishes(state_dir: &Path) -> bool {
     settings::setting(state_dir, "tickets")["finish_in_jira"]
@@ -40,18 +38,16 @@ fn merged_word(key: &str, number: &str) -> String {
     )
 }
 
-/// The ticket's session, taken up again with its memory and the word to finish, once: the move to finishing is once.
-/// A ticket with no session of PR Watch's starts none here (Start does), and with Finish in Jira off none is told.
-pub fn tell(conn: &Connection, state_dir: &Path, key: &str) -> Option<String> {
-    if !finishes(state_dir) || !live_sessions_of(conn, key).is_empty() {
+/// The ticket's session told to finish, once: the move to finishing is once. A session that still runs hears it; one
+/// that ended is taken up again with its memory. A ticket with no session of PR Watch's starts none here (Start
+/// does), and with Finish in Jira off none is told.
+pub fn tell(conn: &mut Connection, state_dir: &Path, key: &str) -> Option<String> {
+    if !finishes(state_dir) || last_session(conn, key).is_none() {
         return None;
     }
-    let session = last_session(conn, key).filter(|one| one.state == "ended")?;
-    let number = merged_number(conn, key);
-    Some(
-        match launch::resume_with(state_dir, &session.id, &merged_word(key, &number)) {
-            Ok(()) => format!("{key}: finishing: session {} told", session.id),
-            Err(why) => format!("{key}: session {} did not resume: {why}", session.id),
-        },
-    )
+    let word = merged_word(key, &merged_number(conn, key));
+    Some(match work::tell(state_dir, conn, key, &word) {
+        Ok(id) => format!("{key}: finishing: session {id} told"),
+        Err(why) => format!("{key}: the session was not told: {why}"),
+    })
 }

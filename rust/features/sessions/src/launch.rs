@@ -169,6 +169,12 @@ fn run(
             command.extend([flag.to_string(), value.clone()]);
         }
     }
+    if let Some(file) = &options.system {
+        command.extend([
+            "--append-system-prompt-file".into(),
+            file.display().to_string(),
+        ]);
+    }
     let tickets = settings::setting(state_dir, "tickets_dir");
     if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
         command.extend(["--add-dir".into(), dir.display().to_string()]);

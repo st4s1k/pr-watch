@@ -797,13 +797,13 @@ fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
 #[test]
 fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_millis(300));
+    rec.takes(Duration::from_secs(4)); // far longer than a loaded Mac's frames, or the failure comes before the look
     rec.answers(Err("it broke"));
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
     assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the press is not shown at once");
     wait_for(&mut h, &rec, 1);
-    let end = std::time::Instant::now() + Duration::from_secs(10); // the failed answer comes when the 300 ms call ends
+    let end = std::time::Instant::now() + Duration::from_secs(30); // the failed answer comes when the 4 s call ends
     loop {
         settle(&mut h);
         if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end {

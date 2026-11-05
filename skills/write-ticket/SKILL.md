@@ -215,6 +215,13 @@ refusal, a new criterion, a review fix).
   --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
 ```
 
+- **Read the team's ticket rules first** (`TEAM.md` in the ticket-workflow skill's folder, its part on creating a
+  ticket, when it has one) when this skill is called directly, not through ticket-workflow: title tag, service prefix,
+  type. Why: a ticket was created with the sibling's title form instead of the one the team's rules require, and had
+  to be renamed.
+- **Parent**: the epic of the ticket the work came from (the one in `--relates`), when the user names none. A sibling
+  copied for fields can have no parent. Why: a follow-up task was created without an epic and the user asked for its
+  related ticket's one.
 - **Project**: the story's key prefix; else the start of `config.sh jira_team` ("ABC" of "ABC-Owls"); else ask.
 - **Type: Task** unless the user names another.
 - **Fields come from a recent sibling ticket** (`--like`): same epic, same team. It copies whatever that ticket set

@@ -259,5 +259,5 @@ some minutes later, never in the turn that writes it.
 Then on 2026-11-05 at 03:00 the quiz pick "Type per topic". The panel's left column must show the agent's own name. So
 I write a type file once I know an agent is needed. It is `.claude/agents/<name>.md`, a copy of the job's file in
 dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads some minutes later, not on a set
-message (seen 2026-11-05: 8 minutes once, over 10 another time). Until it is listed, the agent starts as its job type. A job that cannot wait starts at once as its job type. /settle
+message (on 2026-11-05, 8 minutes once and over 10 another time). Until it is listed, an agent starts as its job type. A job that cannot wait starts at once as its job type. /settle
 deletes the topic's files in .claude/agents/ (git ignores that folder).

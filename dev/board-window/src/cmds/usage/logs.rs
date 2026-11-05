@@ -102,5 +102,27 @@ pub fn load_all(w: &World, since: i64) -> Vec<Row> {
 
 /// The units of the rows that `keep` says
 pub fn sum(rows: &[Row], keep: impl Fn(&Row) -> bool) -> f64 {
-    rows.iter().filter(|r| keep(r)).map(|r| r.units).sum()
+    rows.iter().filter(|r| keep(r)).map(|r| r.units).sum::<f64>() + 0.0 // + 0.0: no rows is 0, not -0
+}
+
+/// The replies of these sessions only (`--session`): each one's log and its agents' logs, in any project folder. An id with
+/// anything but letters, digits and dashes is no id
+pub fn session_rows(w: &World, sids: &[String]) -> Vec<Row> {
+    let projects: Vec<PathBuf> = fs::read_dir(w.projects()).into_iter().flatten().flatten()
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.') && e.path().is_dir()).map(|e| e.path()).collect();
+    let mut rows = Vec::new();
+    for sid in sids.iter().filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
+        let mut found: Vec<PathBuf> = projects.iter().map(|p| p.join(format!("{sid}.jsonl"))).filter(|p| p.symlink_metadata().is_ok()).collect();
+        for p in &projects {
+            logs_under(&p.join(sid), &mut found);
+        }
+        for path in found {
+            for (at, units, _) in fs::read_to_string(&path).map(|t| replies(&t)).unwrap_or_default() {
+                if let Some(at) = w.moment(&at) {
+                    rows.push(Row { at, units, path: path.to_string_lossy().to_string() });
+                }
+            }
+        }
+    }
+    rows
 }

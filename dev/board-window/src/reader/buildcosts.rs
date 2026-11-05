@@ -3,7 +3,7 @@
 // expected.ts, which the runner's gate and /progress still use until parts 14 and 15. The builds are the answers in
 // sessions/ named <time>-build.txt: one is read once, when its result says READY (its log and its agents', its plan and failed
 // sessions' too), and kept in state/.board-build-costs.json with the newest 60; a few new ones are read in a pass. A file
-// of its own, apart from node's state/.build-costs.json.
+// of its own.
 use super::items::{self, same_title, Kind, Size};
 use super::queue::QueueRow;
 use super::sessions::Cost;

@@ -137,21 +137,24 @@ pub fn watch_builds(w: &World, g: &Gate, rows: &[Row], used: f64, week_reset: i6
 /// the use if nothing more is used
 pub struct Pause {
     pub calendar: f64,
+    pub waits: bool, // over the line and not in the last 12 h
     pub free: bool,
     pub back: Option<i64>,
     pub opens: i64,
 }
 
 /// What the gate does now. The pace line runs from the week's start (or a refill) to its reset, 0 to 100 %; the pause line
-/// is curve.rs's, from 0, turning into the calendar plus `points`, less `drop` while waiting for the resume line
-pub fn gate(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, drop: f64) -> Pause {
+/// is curve.rs's, from 0, turning into the calendar plus `points`, less `drop` while waiting for the resume line. A build waits
+/// while the week used plus `need` (what the builds running still spend and its own cost, in %) is over that line
+pub fn gate(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, drop: f64, need: f64) -> Pause {
     let start = line_start(w, week_reset, now);
     let span = week_reset - start;
     let cal = (now - start) as f64 / span as f64 * 100.0;
     let (opens, sh) = (week_reset - FREE_HOURS * HOUR, shape(g, points));
-    let over = used > pause_cal(&sh, cal, drop);
-    let back = if over { lines::first(|at| pause_cal(&sh, calendar(start, week_reset, at), drop) >= used, now, opens) } else { None };
-    Pause { calendar: cal, free: now >= opens, back, opens }
+    let over = used + need > pause_cal(&sh, cal, drop);
+    let back = if over { lines::first(|at| pause_cal(&sh, calendar(start, week_reset, at), drop) >= used + need, now, opens) } else { None };
+    let free = now >= opens;
+    Pause { calendar: cal, waits: over && !free, free, back, opens }
 }
 
 /// The builds' own look: the mode, their use now, their line now, the gate's rule and the work day
@@ -194,7 +197,7 @@ pub fn side(used: f64, cal: f64) -> String {
 /// The week's use against the pace line, then the gate's times (words.ts pace()). `drop`: how far the pause line is dropped
 /// while waiting for the resume line (calendar mode); `builds`: the builds' own use against their line
 pub fn pace_fields(w: &World, g: &Gate, used: f64, week_reset: i64, now: i64, points: f64, builds: Option<&Builds>, drop: f64) -> Pace {
-    let gt = gate(w, g, used, week_reset, now, points, drop);
+    let gt = gate(w, g, used, week_reset, now, points, drop, 0.0);
     let mut p = Pace { calendar: r1(gt.calendar), pace: side(used, gt.calendar), back: gt.back, opens: Some(gt.opens), free: gt.free, ..Pace::default() };
     let Some(b) = builds else { return p };
     let autos = is_auto(b.mode);

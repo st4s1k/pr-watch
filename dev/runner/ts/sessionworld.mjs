@@ -1,6 +1,6 @@
 // One Claude or Antigravity session's world (runner/ts/session.ts), read and written for real: the lane's settings
 // (run-queue.sh settings), the answer files in sessions/, claude itself with its stream through tools/live.mjs, what it
-// cost (the tool usage, usage/usage.ts), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
+// cost (the tool usage, Rust's: cmds/usage), the file its caller reads its end from, the screen guard in the tools' runner/; the waits
 // are waitsworld.mjs's. Its folders: world.mjs's folders(); <dir>: the folder the session runs in.
 import { execFileSync, spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'

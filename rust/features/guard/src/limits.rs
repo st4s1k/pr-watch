@@ -17,6 +17,9 @@ struct Raw {
     read: Vec<String>,
     #[serde(default)]
     jira_keys: Vec<String>,
+    /// A file of more keys, one a line, that PR Watch renews at each check (a subtask read after the session began).
+    #[serde(default)]
+    keys_file: String,
     /// The tickets folder (`~` is home): a review writes its records and the ticket's `WORK.md` there.
     #[serde(default)]
     tickets_dir: String,
@@ -64,7 +67,11 @@ impl Limits {
             spec: kind.spec(),
             folders,
             readable,
-            jira_keys: raw.jira_keys,
+            jira_keys: raw
+                .jira_keys
+                .into_iter()
+                .chain(more_keys(&raw.keys_file))
+                .collect(),
             prw: raw.prw,
         })
     }
@@ -89,43 +96,67 @@ impl Limits {
 }
 
 impl Limits {
-    /// True when `path` is in the `tool-results` folder Claude Code keeps for this session, `~/.claude/projects/<project>/<session>/tool-results/`:
-    /// where a big output is saved and the Read tool is pointed. Nothing else under `~/.claude` is.
+    /// True when `path` is in a folder Claude Code keeps for this session's output, to read and never to write: the
+    /// `tool-results` folder, `~/.claude/projects/<project>/<session>/tool-results/` (where a big output is saved and
+    /// the Read tool is pointed), and the `tasks` folder, `/tmp/claude-<uid>/<project>/<session>/tasks/` (where a
+    /// background command's output is). Nothing else under `~/.claude` is, and no sibling session's folder.
     pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
-        let (Some(session), Some(home)) = (session.filter(|id| !id.is_empty()), dirs_home()) else {
-            return false;
-        };
-        let projects = resolve(&home.join(".claude/projects"), Path::new("/"));
-        let resolved = resolve(&expand(path), cwd);
-        let Ok(rest) = resolved.strip_prefix(&projects) else {
-            return false;
-        };
-        let parts: Vec<_> = rest.components().collect();
-        parts.len() > 3 && parts[1].as_os_str() == session && parts[2].as_os_str() == "tool-results"
+        in_saved_results(path, cwd, session) || in_own_temp_folder(path, cwd, session, "tasks")
     }
-}
 
-impl Limits {
     /// True when `path` is in the scratchpad Claude Code keeps for this session, `/tmp/claude-<uid>/<project>/<session>/scratchpad/`:
     /// the only place outside its folders it may write. A sibling session's scratchpad is not.
     pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
-        let Some(session) = session.filter(|id| !id.is_empty()) else {
-            return false;
-        };
-        let root = resolve(Path::new("/tmp"), Path::new("/"));
-        let resolved = resolve(&expand(path), cwd);
-        let Ok(rest) = resolved.strip_prefix(&root) else {
-            return false;
-        };
-        let parts: Vec<_> = rest.components().collect();
-        parts.len() > 4
-            && parts[0]
-                .as_os_str()
-                .to_string_lossy()
-                .starts_with("claude-")
-            && parts[2].as_os_str() == session
-            && parts[3].as_os_str() == "scratchpad"
+        in_own_temp_folder(path, cwd, session, "scratchpad")
     }
+}
+
+/// The keys in the file PR Watch renews for the session, one a line; none when there is no file.
+fn more_keys(file: &str) -> Vec<String> {
+    if file.is_empty() {
+        return Vec::new();
+    }
+    std::fs::read_to_string(file)
+        .unwrap_or_default()
+        .lines()
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// `path` is in `~/.claude/projects/<project>/<session>/tool-results/` of this session.
+fn in_saved_results(path: &str, cwd: &Path, session: Option<&str>) -> bool {
+    let (Some(session), Some(home)) = (session.filter(|id| !id.is_empty()), dirs_home()) else {
+        return false;
+    };
+    let projects = resolve(&home.join(".claude/projects"), Path::new("/"));
+    let resolved = resolve(&expand(path), cwd);
+    let Ok(rest) = resolved.strip_prefix(&projects) else {
+        return false;
+    };
+    let parts: Vec<_> = rest.components().collect();
+    parts.len() > 3 && parts[1].as_os_str() == session && parts[2].as_os_str() == "tool-results"
+}
+
+/// `path` is in `/tmp/claude-<uid>/<project>/<session>/<folder>/` of this session.
+fn in_own_temp_folder(path: &str, cwd: &Path, session: Option<&str>, folder: &str) -> bool {
+    let Some(session) = session.filter(|id| !id.is_empty()) else {
+        return false;
+    };
+    let root = resolve(Path::new("/tmp"), Path::new("/"));
+    let resolved = resolve(&expand(path), cwd);
+    let Ok(rest) = resolved.strip_prefix(&root) else {
+        return false;
+    };
+    let parts: Vec<_> = rest.components().collect();
+    parts.len() > 4
+        && parts[0]
+            .as_os_str()
+            .to_string_lossy()
+            .starts_with("claude-")
+        && parts[2].as_os_str() == session
+        && parts[3].as_os_str() == folder
 }
 
 /// The folder, and where each link directly in it leads.

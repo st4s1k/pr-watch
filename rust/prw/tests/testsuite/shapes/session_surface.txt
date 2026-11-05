@@ -176,6 +176,7 @@ prompts-and-skills prw read list
 prompts-and-skills prw read refs
 prompts-and-skills prw reply
 prompts-and-skills prw reply --description
+prompts-and-skills prw reply --drop
 prompts-and-skills prw reply --folder
 prompts-and-skills prw repo
 prompts-and-skills prw report

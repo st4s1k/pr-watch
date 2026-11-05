@@ -483,13 +483,14 @@ fn what_prw_does_to_a_pr_part_two() {
     assert_eq!(state_of(&w, "f1"), "pushed");
     assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
 
-    // the card's presses: Send reaches your session (the ticket's, not the fix session), Auto-fix is the PR's switch
+    // the card's presses: Send reaches the fix session that holds the PR (never the ticket's), Auto-fix is the PR's switch
     let plan = w.start(
         "plan5",
         "plan",
         &["--repo", "orders", "--ticket", "ORD-5", "--folder", &folder],
     );
     assert_eq!(plan["result"], "started");
+    let before = session_log(&w, "fix").len();
     let sent = server.api(
         "POST",
         "/api/action",
@@ -497,7 +498,12 @@ fn what_prw_does_to_a_pr_part_two() {
     );
     assert_eq!(sent.json()["ok"], true, "{}", sent.body);
     assert!(
-        wait(|| session_log(&w, "plan5").contains("t-1")),
+        wait(|| session_log(&w, "fix")[before..].contains("t-1")),
+        "{}",
+        session_log(&w, "fix")
+    );
+    assert!(
+        !session_log(&w, "plan5").contains("t-1"),
         "{}",
         session_log(&w, "plan5")
     );
@@ -533,7 +539,7 @@ fn what_prw_does_to_a_pr_part_two() {
     assert_eq!(unknown.json()["ok"], false);
     server.stop();
 
-    // a comment after the merge, inside the ticket: its session is told, marked as merged, once
+    // a comment after the merge, the session that holds the PR is told, marked as merged, once; the ticket's session never
     github(
         &w,
         &remote,
@@ -542,11 +548,11 @@ fn what_prw_does_to_a_pr_part_two() {
     check(T20);
     assert_eq!(kept(&w.s, "orders#167")["state"], "merged");
     assert!(
-        wait(|| session_log(&w, "plan5").contains("too late?")),
+        wait(|| session_log(&w, "fix").contains("too late?")),
         "{}",
-        session_log(&w, "plan5")
+        session_log(&w, "fix")
     );
-    let told = session_log(&w, "plan5");
+    let told = session_log(&w, "fix");
     let line = told
         .lines()
         .find(|line| line.contains("too late?"))
@@ -556,7 +562,8 @@ fn what_prw_does_to_a_pr_part_two() {
         "{line}"
     );
     check(T20);
-    assert_eq!(session_log(&w, "plan5").matches("too late?").count(), 1);
+    assert_eq!(session_log(&w, "fix").matches("too late?").count(), 1);
+    assert!(!session_log(&w, "plan5").contains("too late?"));
 }
 
 const REBASING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],

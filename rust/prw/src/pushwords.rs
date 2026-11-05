@@ -7,7 +7,7 @@ use prw_core::wire::{self, refused, usage, Args, Reply};
 use prw_core::{clock, keep, paths, settings, store};
 use prw_fix::items::Fix;
 use prw_pr::engine::Ctx;
-use prw_push::{checkout, fixes, number};
+use prw_push::{checkout, fixes, note, number};
 use serde_json::json;
 
 /// The switches a card keeps.
@@ -60,6 +60,7 @@ pub fn fixes_staged(
     repo: &str,
     pr: &str,
 ) -> Reply {
+    let note = args.flag("--note").map(note::read).transpose()?;
     let mut conn = open(state_dir)?;
     let mut ctx = ctx(state_dir, &mut conn, registry);
     let staged = fixes::run(
@@ -68,15 +69,19 @@ pub fn fixes_staged(
         repo,
         number(pr)?,
         args.flag("--folder"),
+        note.as_deref(),
     )?;
     Ok(if args.json() {
         let mut body = staged.answer.json();
         body["outcome"] = json!(staged.outcome);
         wire::json(body)
     } else {
-        let said = match staged.outcome {
-            "staged" => "fixes staged, Auto-push is off: they wait for you".to_string(),
-            "lease_lost" => "fixes staged, someone pushed meanwhile: nothing pushed".to_string(),
+        let said = match (staged.outcome, &staged.held) {
+            (_, Some(why)) => format!("fixes staged, the push waits: {why}"),
+            ("staged", _) => "fixes staged, Auto-push is off: they wait for you".to_string(),
+            ("lease_lost", _) => {
+                "fixes staged, someone pushed meanwhile: nothing pushed".to_string()
+            }
             _ => "fixes staged and pushed".to_string(),
         };
         format!("{}: {said}\n", staged.answer.key)
@@ -123,6 +128,23 @@ pub fn reply(
         prw_core::bodyedit::clear(state_dir, repo, number);
     }
     said
+}
+
+/// `prw reply <repo> <pr> <id> --drop`: the reply drafted for a teammate's comment is taken back.
+pub fn reply_drop(
+    state_dir: &Path,
+    registry: &Registry,
+    (repo, pr, id): (&str, &str, &str),
+    text: &[&str],
+) -> Reply {
+    if !text.is_empty() {
+        return Err(usage(
+            "say --drop alone: it takes back the draft, it writes none",
+        ));
+    }
+    let mut conn = open(state_dir)?;
+    let mut ctx = ctx(state_dir, &mut conn, registry);
+    prw_push::reply::discard(&mut ctx, repo, number(pr)?, id)
 }
 
 pub fn switch(state_dir: &Path, key: &str, name: &str, value: &str) -> Reply {

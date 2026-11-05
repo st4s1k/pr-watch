@@ -53,7 +53,7 @@ fn open_work(card: &Value) -> Vec<Open> {
     open
 }
 
-/// The session the card tells about: the ticket's own, else the one that holds the PR.
+/// The session the card tells about: the one that holds the PR.
 struct Told<'a> {
     session: &'a Record,
     heard: Vec<String>,
@@ -159,8 +159,7 @@ fn thread(
 ) -> Result<Value, String> {
     let repo = card["repo"].as_str().unwrap_or_default();
     let key = format!("{repo}#{}", card["number"]);
-    let ticket = card["ticket"].as_str().unwrap_or_default();
-    let session = tell::yours(conn, &key, ticket);
+    let session = tell::holder(conn, &key);
     let told = session.as_ref().map(|one| told(conn, &key, one));
     let auto = autofix::on(conn, state_dir, &key).map_err(|why| why.line)?;
     let state = match (&told, auto) {

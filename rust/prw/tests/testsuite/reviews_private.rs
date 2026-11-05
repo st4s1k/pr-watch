@@ -393,16 +393,18 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
     );
     session_ends(&w);
 
-    // the thread with your own session: Send reaches it, Stop telling holds it back, Tell again lifts that
-    let plan = w.start(
-        "plan5",
-        "plan",
-        &["--repo", "orders", "--ticket", "ORD-5", "--folder", folder],
+    // the thread with the fix session that holds the PR: Send reaches it, Stop telling holds it back, Tell again lifts that
+    let fix = w.start(
+        "fix5",
+        "fix",
+        &[
+            "--repo", "orders", "--pr", "167", "--ticket", "ORD-5", "--folder", folder,
+        ],
     );
-    let plan = plan["id"].as_str().unwrap().to_string();
+    let holder = fix["id"].as_str().unwrap().to_string();
     let server = serve(&w, T6);
     let tell = |what: &str| {
-        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what, "session": plan});
+        let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what, "session": holder});
         server.api("POST", "/api/action", &body).json()
     };
     let send = || press(&server, "thread-send").1;

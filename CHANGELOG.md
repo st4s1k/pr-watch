@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Push words: the push note is posted, a draft can be dropped, a fix session settles its threads
+
+- **Fixed** A fix session's push now carries its note. `prw fixes-staged <repo> <pr> --note <file>` keeps the text with the staged fixes. The push posts it once as a PR comment, marked as PR Watch's own. A lost lease or Auto-push off keeps it for the push that lands.
+- **Added** `prw reply <repo> <pr> <id> --drop` takes back a reply drafted for a teammate's comment. The next push posts nothing for it. A posted reply stays.
+- **Added** `prw threads <repo> <pr>` and `prw resolve <repo> <thread id>` for a fix session. After a push, PR Watch tells the session that holds the PR to resolve the fixed threads. PR Watch itself resolves none.
+- **Added** The push waits while your own branch of the repo has commits that are not on GitHub, uncommitted changes, or a rebase under way. The card's Push line says why. After a push, your branch follows it when it sat at the old head in a clean checkout.
+- **Changed** A fix session that ended twice with work waiting is not started a third time by itself. The PR becomes your call. A ticket's plan or build session no longer hears a PR's findings.
+- **Fixed** A plan or build session may write to a subtask that Jira showed after the session began. Each check renews its Jira keys.
+- **Fixed** A session reads its own saved tool output and its background command's output with `cat`, `head`, `tail`, `grep` and `rg`. `gh api -X GET` and `gh api search/…` with `-f` now run. `prw read refs grep` and `diff` keep to the path after `--`.
+
 ### My tickets in Rust, part 7: sessions in other repos named by the plan
 
 - **Added** A ticket whose plan names another watched repo (`Also in: <repo>: <change>`) now gets PR Watch's own

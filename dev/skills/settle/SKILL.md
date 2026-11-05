@@ -40,7 +40,8 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
    Points are paths only (`path`, `path:line` or `path#anchor`, from the repo's top), never copied text. On a new
    topic, `carried` is the maintainer's message word for word; do not answer it here. Waiting topics (`dev/topics/*.md`
    with "State: waiting"): put each file in `points`, oldest first. With no new message, set `from` to the oldest
-   waiting topic and `carried` to its message, so the resume takes it up (the maintainer, 2026-11-03). Copy its
+   waiting topic, but a waiting topic that holds up the maintainer's job PRs goes first (`dev/memory/job-first.md`),
+   and `carried` to its message, so the resume takes it up (the maintainer, 2026-11-03). Copy its
    pictures as `dev/topics/images/<from>-<N>.png`, named for that topic, not this one (2026-11-05: a carried
    "[Image #5]" kept under the settling topic's name looked like a new picture). The hand-over then says "No new
    message" and names the topic. With no waiting topic, leave both empty. A refusal names what to fix: fix it and save again.

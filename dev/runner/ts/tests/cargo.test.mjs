@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cargoCheck, CARGO_MISSING, failedTests, RUST_NOTE } from '../cargo.ts'
 import { cargoFailing } from '../ship.ts'
-import { runCargo } from '../cargoworld.mjs'
+import { runCargo, took } from '../cargoworld.mjs'
 
 const SHA = 'abcdef1234567'
 
@@ -154,4 +154,21 @@ test('runCargo: a test that fails twice goes on to the fix session', (t) => {
   const r = rerunWith(t, 1)
   assert.deepEqual(r.bad, ['test', 'prw::jobs a_job_fails'])
   assert.deepEqual(r.flakes, [])
+})
+
+test('runCargo: each step line carries the clock time and each step ends with how long it took', (t) => {
+  const k = standIn(t, 'nothing')
+  runCargo(k.fix, k.log, k.cargo)
+  const lines = readFileSync(k.log, 'utf8').split('\n')
+  const starts = lines.filter((l) => l.startsWith('$ cargo '))
+  assert.equal(starts.length, 4)   // fmt, clippy, nextest, doctests
+  assert.ok(starts.every((l) => /\(\d\d:\d\d:\d\d\)$/.test(l)))
+  assert.ok(starts[2].startsWith('$ cargo nextest run --no-fail-fast ('))
+  assert.equal(lines.filter((l) => /^took (\d+m )?\d+s$/.test(l)).length, 4)
+})
+
+test('took: seconds under a minute, minutes and seconds above', () => {
+  assert.equal(took(0), 'took 0s')
+  assert.equal(took(59_400), 'took 59s')
+  assert.equal(took(192_000), 'took 3m 12s')
 })

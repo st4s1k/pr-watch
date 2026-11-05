@@ -10,7 +10,9 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
-use crate::{auto, button, card, flow, moves, mysession, others, read, stage, waiting, who};
+use crate::{
+    auto, button, card, flow, moves, mysession, others, read, stage, triage, waiting, who,
+};
 
 const NOBODY: &str = "Nobody";
 const PRIORITIES: [(&str, &str, &str); 5] = [
@@ -86,6 +88,8 @@ struct Kept<'a> {
     by_itself: bool,
     /// Its place (from 1) in the line Plan by itself starts from, and Sessions at once.
     queued: Option<(usize, usize)>,
+    /// What the sorting of its story's subtasks says of it ("For devops"), in place of "Nobody".
+    sorted: Option<&'a str>,
 }
 
 /// One row as the tab draws it.
@@ -114,6 +118,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         let whose = row["assignee"]
             .as_str()
             .filter(|name| !name.is_empty())
+            .or(kept.sorted)
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
@@ -408,6 +413,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         .filter_map(|row| row["parent"]["key"].as_str())
         .collect();
     let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
+    let sorted = triage::words(conn, &data);
     let lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
@@ -426,6 +432,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                     .iter()
                     .position(|one| *one == key)
                     .map(|at| (at + 1, most)),
+                sorted: sorted.get(&key).map(String::as_str),
             };
             (key.clone(), line(row, said.get(&key), &kept))
         })

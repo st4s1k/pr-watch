@@ -1,7 +1,8 @@
 //! The fake terminal program, in place of claude where a test needs a session's screen. It says `ready`, then reads
 //! lines: `size` answers `size <cols>x<rows>`, `quit` ends it, any other line is appended to the file in
 //! `FAKE_TTY_LOG` and answered `got: <line>`. With `FAKE_TTY_ARGS` set, it first appends one JSON line there with
-//! how it was started: its `args`, its folder as `cwd` and the `env` that matters to a session.
+//! how it was started: its `args`, its folder as `cwd` and the `env` that matters to a session. Started as
+//! `claude -p <prompt> ...` (a one-off turn) it answers with the text of the file in `FAKE_CLAUDE_ANSWER` and ends.
 use std::io::{BufRead, Write};
 
 const ENV: [&str; 5] = [
@@ -67,6 +68,12 @@ fn main() {
         {
             let _ = writeln!(file, "{started}");
         }
+    }
+    if arguments.first().is_some_and(|word| word == "-p") {
+        let answer = std::env::var_os("FAKE_CLAUDE_ANSWER")
+            .and_then(|file| std::fs::read_to_string(file).ok());
+        print!("{}", answer.unwrap_or_default());
+        return;
     }
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {

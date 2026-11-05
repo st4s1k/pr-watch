@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The side column fits the window when scrolled
+
+- **Fixed** On My tickets and My PRs, the side column now ends 28 px above the window's bottom at any scroll point.
+  Before, scrolled down, it kept its height from the top and left an empty band under it.
+- **Changed** The column is sized again on scroll and resize, and the page height stays the same while you scroll.
+
 ### Small leftovers in Rust, part 3: the story line, the footer and locks left
 
 - **Added** A ticket's own session now shows its PRs' state at the bottom of its window, one line each: "#107 check

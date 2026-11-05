@@ -1,30 +1,71 @@
-//! `prw step <KEY> pr` asks Jira first: a ticket that is not yours any more, or is Done, is no longer the session's to
-//! push (a ticket in a testing status stays yours, `testing.rs`). The session is told to stop (exit 3) and nothing moves. A Jira that cannot be asked, or no login, lets it go on.
+//! `prw step <KEY> pr` asks Jira first: a ticket that is not yours any more, is Done, or is out of the active sprint
+//! it was in at its start is no longer the session's to push (a ticket in a testing status stays yours, `testing.rs`).
+//! The session is told to stop (exit 3) and nothing moves. A Jira that cannot be asked, or no login, lets it go on.
 use std::path::Path;
 
 use prw_core::jira::Jira;
+use prw_core::keep;
+use prw_core::store::Connection;
+use serde_json::Value;
 
-use crate::testing;
+use crate::{read, testing};
+
+const SPRINT: &str = "ticket-sprint";
+
+/// Keeps the active sprint `row` is in at a start, the one the ticket must still be in before the push. A ticket
+/// in no active sprint keeps nothing.
+pub fn keep_sprint(conn: &mut Connection, row: &Value) {
+    let key = row["key"].as_str().unwrap_or("");
+    match row["sprint"]["name"].as_str() {
+        Some(name) if row["sprint"]["state"] == "active" => {
+            let _ = keep::note_put(conn, SPRINT, key, name);
+        }
+        _ => {
+            let _ = keep::note_del(conn, SPRINT, key);
+        }
+    }
+}
+
+/// "out of Sprint 42" when the ticket was in that active sprint at its start and is in no active one now.
+fn out_of(kept: Option<String>, fields: &Value, field: Option<&str>) -> Option<String> {
+    let name = kept?;
+    let field = field?; // a site with no Sprint field has nothing to leave
+    let sprints = fields[field].as_array().map_or(&[][..], Vec::as_slice);
+    read::sprint(sprints)
+        .is_none_or(|one| one["state"] != "active")
+        .then(|| format!("it is out of {name} in Jira"))
+}
 
 /// The line that stops the session when `key` left you in Jira, else none.
-pub fn stop(state_dir: &Path, key: &str) -> Option<String> {
+pub fn stop(state_dir: &Path, conn: &Connection, key: &str) -> Option<String> {
     let key = prw_core::paths::ticket_of(key);
     let jira = Jira::open(state_dir).ok()?;
     let me = jira.get("/rest/api/3/myself").ok()?;
+    let field = read::sprint_field(&jira);
+    let wanted = ["assignee", "status"].map(String::from);
+    let wanted = wanted
+        .iter()
+        .cloned()
+        .chain(field.clone())
+        .collect::<Vec<_>>();
     let issue = jira
-        .get(&format!("/rest/api/3/issue/{key}?fields=assignee,status"))
+        .get(&format!(
+            "/rest/api/3/issue/{key}?fields={}",
+            wanted.join(",")
+        ))
         .ok()?;
     let fields = &issue["fields"];
     let tested = testing::named(
         fields["status"]["name"].as_str().unwrap_or(""),
         &testing::given(state_dir),
     );
+    let kept = keep::note_get(conn, SPRINT, key).ok().flatten();
     let why = if fields["assignee"]["accountId"] != me["accountId"] && !tested {
-        "it is not yours in Jira any more"
+        "it is not yours in Jira any more".to_string()
     } else if fields["status"]["statusCategory"]["key"] == "done" {
-        "it is Done in Jira"
+        "it is Done in Jira".to_string()
     } else {
-        return None;
+        out_of(kept, fields, field.as_deref())?
     };
     Some(format!(
         "Stop: {key}: {why}. Push nothing; leave your branch, your folder and the plan as they are."

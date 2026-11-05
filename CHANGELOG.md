@@ -8,6 +8,21 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Ticket sessions in Rust: they stay open to the merge, load your instructions, and a foreign story stays untouched
+
+- **Changed** A ticket's plan or build session now keeps running while its PR is open. It ends once the PR merged and
+  the Open for questions time (`auto_review.stay_open_minutes`) passed. A session that still owes `step <KEY> done`
+  runs on until it says so.
+- **Changed** The merge now tells the running session to finish the delivery. A session that already ended is taken up
+  again with its memory, as before.
+- **Added** A ticket out of the active sprint it was in at its start stops its session before the push. `prw step <KEY>
+  pr` refuses with exit 3 and says "out of Sprint 42".
+- **Added** A start writes `instructions.md`, `instructions-shared.md` and `skills.md` in the ticket's folder. The
+  launch gives `skills.md` to `--append-system-prompt-file`. The first prompt only names `instructions.md`.
+- **Changed** An instruction whose file, skill or text is gone now stops the start, and its words say which. Before,
+  the start went on without it.
+- **Fixed** PR Watch no longer moves a subtask of yours in Jira when its story is someone else's.
+
 ### Small leftovers in Rust, part 2: the pull note and the go-on message
 
 - **Added** A Claude you opened on a PR's branch now hears once, at its next prompt, "PR Watch pushed <sha> on <branch>:

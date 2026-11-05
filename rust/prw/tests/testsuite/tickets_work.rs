@@ -54,8 +54,14 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
         "{first}"
     );
     assert!(first.contains("Repo: orders"), "{first}");
-    assert!(first.contains("Your user's rule: Use AssertJ"), "{first}");
-    assert!(!first.contains("Ops only"), "{first}");
+    let page = w.s.state().join("tickets/API-5121/instructions.md");
+    assert!(
+        first.contains(&page.display().to_string()),
+        "the prompt names the page: {first}"
+    );
+    let rules = std::fs::read_to_string(&page).unwrap();
+    assert!(rules.contains("Use AssertJ"), "{rules}");
+    assert!(!rules.contains("Ops only"), "{rules}");
     let claude = session["claude"].clone();
 
     // a second Start is refused
@@ -411,7 +417,17 @@ fn a_subtask_that_goes_to_plan_when_its_sibling_ends_starts_its_plan_session_onc
     assert_eq!(of_it(&w), 1, "once");
 }
 
-/// API-5121 started in orders and walked to a PR that is open: (its session's id, its checkout).
+/// The program of session `id` quits twice (a program that ends with no done is started again once): it is over.
+fn quit(w: &common::World, id: (&str, &str)) {
+    for _ in 0..2 {
+        w.s.prw(&["send", id.0, "quit"]);
+        assert!(wait(|| w.sessions().iter().all(|one| one["id"] != id.0)));
+        assert_eq!(w.event(id.1, id.0, "end", "").code, 0);
+    }
+    assert_eq!(w.state_of(id.0), "ended");
+}
+
+/// API-5121 started in orders and walked to a PR that is open: (its session's id, its checkout), the session ended.
 fn to_pr(
     w: &common::World,
     server: &common::server::Server,
@@ -433,7 +449,8 @@ fn to_pr(
     assert_eq!(say(w, id, &["step", "API-5121", "pr"]).code, 0);
     github(w, &[(167, "API-5121", "open")]);
     check(w, LATER);
-    assert!(wait(|| w.state_of(id.0) == "ended"), "ended at pr");
+    assert_ne!(w.state_of(id.0), "ended", "its PR is open: it runs on");
+    quit(w, id);
     (id, folder)
 }
 

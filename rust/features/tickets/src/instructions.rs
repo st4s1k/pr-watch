@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 /// PR Watch's own skill: it always runs, never one of yours.
-const OWN: &str = "pr-implement";
+pub(crate) const OWN: &str = "pr-implement";
 
 pub(crate) fn folder(state_dir: &Path) -> PathBuf {
     state_dir.join("instructions")
@@ -31,6 +31,13 @@ fn skill_file(name: &str) -> Option<PathBuf> {
             .join(name)
             .join("SKILL.md"),
     )
+}
+
+/// The folder and the text of an installed skill, none when it is not installed.
+pub(crate) fn skill_text(name: &str) -> Option<(PathBuf, String)> {
+    let file = skill_file(name)?;
+    let text = std::fs::read_to_string(&file).ok()?;
+    Some((file.parent()?.to_path_buf(), text))
 }
 
 /// A file's path as written: `~/` is your home folder.
@@ -109,30 +116,6 @@ pub fn listed(state_dir: &Path) -> Value {
     json!({"items": shown, "repos": repos, "skills": skills(), "mine": mine::shown(state_dir)})
 }
 
-/// What a start tells its plan session of your instructions for `repo`: one line per file or skill to read first, and a
-/// text's own words. Empty when there are none. An instruction whose file, skill or text is gone is left out.
-pub fn for_start(state_dir: &Path, repo: &str) -> String {
-    let mut lines = Vec::new();
-    for one in items(state_dir) {
-        let place = one["where"].as_str().unwrap_or("");
-        let value = one["value"].as_str().unwrap_or("");
-        if (!place.is_empty() && place != repo) || !gone(state_dir, &one).is_empty() {
-            continue;
-        }
-        match one["kind"].as_str().unwrap_or("") {
-            "file" => lines.push(format!(
-                "Read your user's rules file {}",
-                expanded(value).display()
-            )),
-            "skill" => lines.push(format!("Use your user's skill {value} too")),
-            _ => lines.extend(
-                text_of(state_dir, value).map(|text| format!("Your user's rule: {}", text.trim())),
-            ),
-        }
-    }
-    lines.join("\n")
-}
-
 /// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
 /// line naming it (the turn opens it with the Skill tool). Why, when one is gone: the turn then waits.
 pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
@@ -151,7 +134,7 @@ pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
 }
 
 /// One instruction as words a turn or review reads: a file's words, a text's words, a skill's name.
-fn words_of(state_dir: &Path, one: &Value) -> String {
+pub(crate) fn words_of(state_dir: &Path, one: &Value) -> String {
     let value = one["value"].as_str().unwrap_or("");
     match one["kind"].as_str().unwrap_or("") {
         "file" => std::fs::read_to_string(expanded(value)).unwrap_or_default(),
@@ -161,35 +144,12 @@ fn words_of(state_dir: &Path, one: &Value) -> String {
 }
 
 /// What a private review reads of your instructions for `repo`: every repo's and the repo's own, each one's words;
-/// one that is gone is left out.
+/// one that is gone, or a text for the story's session alone, is left out.
 pub(crate) fn for_review(state_dir: &Path, repo: &str) -> Vec<String> {
     items(state_dir)
         .into_iter()
         .filter(|one| one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo)
-        .filter(|one| gone(state_dir, one).is_empty())
+        .filter(|one| gone(state_dir, one).is_empty() && one["reach"] != "story")
         .map(|one| words_of(state_dir, &one))
         .collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_text_for_another_repo_stays_out_and_one_for_this_repo_goes_in() {
-        let dir = std::env::temp_dir().join(format!("prw-instr-{}", std::process::id()));
-        let kept = folder(&dir);
-        std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(
-            kept.join("list.json"),
-            r#"{"items": [{"id": 1, "where": "", "kind": "text", "value": "all"},
-                {"id": 2, "where": "ops", "kind": "text", "value": "ops-only"},
-                {"id": 3, "where": "", "kind": "text", "value": "missing"}]}"#,
-        )
-        .unwrap();
-        std::fs::write(kept.join("all.md"), "Use AssertJ\n").unwrap();
-        std::fs::write(kept.join("ops-only.md"), "Ops only\n").unwrap();
-        assert_eq!(for_start(&dir, "orders"), "Your user's rule: Use AssertJ");
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 }

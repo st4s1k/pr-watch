@@ -3,7 +3,7 @@
 //! its reason.
 use std::path::PathBuf;
 
-use prw_core::settings;
+use prw_core::{paths, settings};
 use prw_guard::Kind;
 
 /// What a job is about: the PR, the ticket, where it works and what it was told.
@@ -51,6 +51,8 @@ pub struct Model {
 
 pub struct Options {
     pub prompt: String,
+    /// A file added to the session's system prompt (`--append-system-prompt-file`): the skills a ticket's start wrote.
+    pub system: Option<PathBuf>,
     pub model: Model,
     pub words: Kind,
     pub folder: PathBuf,
@@ -69,6 +71,14 @@ fn row_and_task(kind: Kind) -> (&'static str, &'static str) {
         Kind::Build => ("building", "build"),
         Kind::Chat => ("chat", "answer the maintainer about"),
     }
+}
+
+/// The skills a ticket's plan or build session has from its first message: the `skills.md` its start wrote in the
+/// ticket's folder. A part in another repo (`<KEY>@<repo>`) has none of its own.
+fn skills_file(job: &Job, state_dir: &std::path::Path) -> Option<PathBuf> {
+    let on_ticket = matches!(job.kind, Kind::Plan | Kind::Build) && !job.ticket.contains('@');
+    let file = paths::ticket_work(state_dir, job.ticket).join("skills.md");
+    (on_ticket && !job.ticket.is_empty() && file.is_file()).then_some(file)
 }
 
 pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
@@ -95,6 +105,7 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
     prompt.push_str(&prw_guard::block(job.kind));
     Options {
         prompt,
+        system: skills_file(job, state_dir),
         model: Model { name, effort },
         words: job.kind,
         folder: job

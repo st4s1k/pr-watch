@@ -295,7 +295,20 @@ pub fn follow(
     now: i64,
 ) -> Vec<String> {
     let wanted = rows(state_dir);
-    let reached = points::found(conn, read);
+    let theirs = points::foreign(read);
+    let story_of = |key: &str| {
+        read::all(read)
+            .into_iter()
+            .find(|row| row["key"] == key)
+            .and_then(|row| row["parent"]["key"].as_str())
+            .unwrap_or("")
+            .to_string()
+    };
+    // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
+    let reached: Vec<_> = points::found(conn, read)
+        .into_iter()
+        .filter(|(key, ..)| !theirs.contains(key) && !theirs.contains(&story_of(key)))
+        .collect();
     forget_failures(state_dir, conn, &reached, &wanted);
     let mut lines = Vec::new();
     for (key, point, words) in &reached {

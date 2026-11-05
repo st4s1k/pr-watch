@@ -187,10 +187,31 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
         json!({"action": "review-now", "repo": "orders", "pr": 204}),
     );
     assert_eq!((code, &busy["ok"]), (200, &json!(true)), "{busy}");
-    assert!(
-        busy["busy"]["text"].as_str().unwrap().contains("busy"),
+    // the fields the page reads (dashboard/ui/busyask/busyask.js): the title and sub, and each answer's title and text
+    let asked = &busy["busy"];
+    assert_eq!(asked["title"], "The PR-review worker is busy", "{busy}");
+    assert_eq!(asked["sub"], "Start orders #204 now?", "{busy}");
+    assert_eq!(asked["queue"], "prs", "{busy}");
+    assert_eq!(asked["key"], "orders#204", "{busy}");
+    assert_eq!(
+        asked["pause"]["title"], "Pause orders #202 and start it",
         "{busy}"
     );
+    assert!(
+        asked["pause"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("orders #202, the one you asked for first, started at 07:00"),
+        "{busy}"
+    );
+    assert_eq!(asked["add"]["title"], "Add another worker and start it");
+    assert_eq!(
+        asked["add"]["text"],
+        "2 reviews at the same time: more of your usage at once."
+    );
+    assert_eq!(asked["wait"]["title"], "Wait at the front");
+    assert_eq!(asked["wait"]["text"], "It starts when a worker is free.");
+    assert!(asked["kept"].is_null(), "{busy}");
     assert_eq!(running(&w), ["review-orders-202"]);
     let (_, how) = press(
         &server,
@@ -221,4 +242,57 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
     one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
     one_line(&prw(&w, T3, &["review-now", "orders", "205"]));
     assert_eq!(running(&w), ["review-orders-205"]);
+}
+
+#[test]
+fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() {
+    let w = World::new(
+        &CONFIG
+            .replace("\"prs\": 1", "\"prs\": 4")
+            .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
+    );
+    github(&w);
+    let folder = w.folder("fix");
+    w.start(
+        "fix",
+        "fix",
+        &[
+            "--repo",
+            "orders",
+            "--pr",
+            "202",
+            "--ticket",
+            "ORD-5",
+            "--folder",
+            folder.to_str().unwrap(),
+        ],
+    );
+    let fix = w
+        .sessions()
+        .iter()
+        .find(|one| one["kind"] == "fix")
+        .map(|one| one["id"].as_str().unwrap().to_string())
+        .expect("the fix session");
+    check(&w, T1);
+    assert_eq!(running(&w), ["review-orders-201", "review-orders-204"]);
+    let (args, log) = (w.log("rev-args"), w.log("rev"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+    let server = Server::start(&w.s, &env);
+    // 4 workers: two reviews and the fix session hold three, one is free: no question
+    let (code, said) = press(
+        &server,
+        json!({"action": "review-now", "repo": "orders", "pr": 202}),
+    );
+    assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
+    assert!(
+        said["busy"].is_null(),
+        "no question with a worker free: {said}"
+    );
+    assert_eq!(
+        said["message"],
+        format!("orders #202: queued, waits for {fix} to close"),
+        "{said}"
+    );
+    server.stop();
 }

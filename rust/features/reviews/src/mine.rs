@@ -28,22 +28,37 @@ pub fn first_words(repo: &str, number: &str) -> String {
     )
 }
 
-/// Review now on your own PR: the PR is In review, or why it cannot be (another owner holds it).
+/// Review now on your own PR: the PR can be In review, or why it cannot be (another owner holds it). Moves nothing:
+/// the move waits for the review's start (`take_for_review`).
+pub fn can_review(ctx: &Ctx, key: &str) -> Result<(), Failure> {
+    let (kept, state) = ctx.row(key)?;
+    if state == Pr::InReview {
+        return Ok(());
+    }
+    review_mover(ctx, &kept.state).map(|_| ())
+}
+
+/// Who moves the PR In review from `state`, or why nobody may.
+fn review_mover(ctx: &Ctx, state: &str) -> Result<Who, Failure> {
+    let table = ctx.table()?;
+    [Who::You, Who::App]
+        .into_iter()
+        .find(|who| flow::event(table, state, "in_review", *who).is_some())
+        .ok_or_else(|| {
+            refused(format!(
+                "it is {}: its review waits for that",
+                ctx.word(state)
+            ))
+        })
+}
+
+/// The private review of your own PR starts: the PR is In review.
 pub fn take_for_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     let (kept, state) = ctx.row(key)?;
     if state == Pr::InReview {
         return Ok(());
     }
-    let table = ctx.table()?;
-    let who = [Who::You, Who::App]
-        .into_iter()
-        .find(|who| flow::event(table, &kept.state, "in_review", *who).is_some())
-        .ok_or_else(|| {
-            refused(format!(
-                "it is {}: its review waits for that",
-                ctx.word(&kept.state)
-            ))
-        })?;
+    let who = review_mover(ctx, &kept.state)?;
     ctx.advance(key, &kept, Pr::InReview, who, "Review now")?;
     Ok(())
 }

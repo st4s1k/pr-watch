@@ -9,7 +9,6 @@ use prw_pr::engine::Ctx;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::record;
-use serde_json::json;
 
 use crate::closes;
 use crate::holds::{self, Hold};
@@ -96,22 +95,40 @@ const WORKING: [&str; 4] = ["review", "fix", "conflict", "check"];
 /// review flow, so a PR counts once, whatever its sessions.
 pub fn workers(ctx: &Ctx) -> Result<Vec<String>, Failure> {
     let mut prs = running(ctx)?;
-    let paused = pass::keys_in(ctx, "paused")?;
-    let sessions = record::live(ctx.conn).map_err(wire::refused)?;
-    for session in sessions {
-        let works = WORKING.contains(&session.kind.as_str())
-            && matches!(
-                session.state.as_str(),
-                "starting" | "working" | "waits_for_approval"
-            )
-            && !session.pr.is_empty()
-            && !(session.kind == "review" && paused.contains(&session.pr));
-        if works && !prs.contains(&session.pr) {
-            prs.push(session.pr);
+    for (pr, _) in working_sessions(ctx)? {
+        if !prs.contains(&pr) {
+            prs.push(pr);
         }
     }
     prs.sort();
     Ok(prs)
+}
+
+/// The sessions that work for a PR, as (the PR's key, the session's id).
+fn working_sessions(ctx: &Ctx) -> Result<Vec<(String, String)>, Failure> {
+    let paused = pass::keys_in(ctx, "paused")?;
+    let sessions = record::live(ctx.conn).map_err(wire::refused)?;
+    Ok(sessions
+        .into_iter()
+        .filter(|session| {
+            WORKING.contains(&session.kind.as_str())
+                && matches!(
+                    session.state.as_str(),
+                    "starting" | "working" | "waits_for_approval"
+                )
+                && !session.pr.is_empty()
+                && !(session.kind == "review" && paused.contains(&session.pr))
+        })
+        .map(|session| (session.pr, session.id))
+        .collect())
+}
+
+/// The session that works for `key` and so holds its worker, if one does.
+pub fn holder(ctx: &Ctx, key: &str) -> Result<Option<String>, Failure> {
+    Ok(working_sessions(ctx)?
+        .into_iter()
+        .find(|(pr, _)| pr == key)
+        .map(|(_, id)| id))
 }
 
 /// The PRs that hold a worker of one queue.
@@ -173,6 +190,15 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
     }
     match started {
         Started::Started(id) => {
+            // a private review of your own PR: the PR is In review from its start, never from the press
+            if picture.mine {
+                if let Err(why) = crate::mine::take_for_review(ctx, key) {
+                    prw_core::log::action(&format!(
+                        "{key}: not moved In review at the start: {}",
+                        why.line
+                    ));
+                }
+            }
             let kept = pass::go(ctx, key, "start", "app")
                 .and_then(|_| pass::started(ctx, key, &id, by_hand))
                 .and_then(|()| queue::del(ctx.conn, key))
@@ -250,16 +276,4 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
-}
-
-/// The busy question, as the page asks it.
-pub fn busy_question(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<serde_json::Value, Failure> {
-    let queue = queue_of(ctx, key);
-    let cap = rules::at_once(state_dir, queue);
-    let (repo, number) = prw_push::split(key)?;
-    let worker = rules::worker(queue).unwrap_or("review");
-    Ok(json!({
-        "text": format!("All {cap} {worker} workers are busy. Start {repo} #{number} now?"),
-        "queue": queue, "key": key, "running": workers_in(ctx, queue)?, "options": ["pause", "add", "wait"],
-    }))
 }

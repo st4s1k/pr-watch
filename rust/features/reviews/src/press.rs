@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
-use crate::{holds, hung, limit, pass, start, view};
+use crate::{busy, holds, hung, limit, pass, start, view};
 
 pub struct Said {
     pub ok: bool,
@@ -105,7 +105,7 @@ pub fn now(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         _ => {}
     }
     let asked = (if on.picture.mine {
-        crate::mine::take_for_review(ctx, key)
+        crate::mine::can_review(ctx, key)
     } else {
         Ok(())
     })
@@ -154,22 +154,44 @@ fn front(ctx: &mut Ctx, state_dir: &Path, key: &str, toast: &str) -> Said {
         done(ctx);
         return said(true, format!("{toast}: queued, held by {}", hold.reason));
     }
-    let answer = match rules::when_busy(state_dir).as_str() {
-        "pause" => busy_answer(ctx, state_dir, key, "pause"),
-        "add" => busy_answer(ctx, state_dir, key, "add"),
-        "wait" => busy_answer(ctx, state_dir, key, "wait"),
-        _ => {
-            let text = start::busy_question(ctx, state_dir, key);
+    // a PR its own session holds needs no other worker; with a worker free nothing asks (the old app: bin/busyfront.py)
+    if let Ok(Some(session)) = start::holder(ctx, key) {
+        done(ctx);
+        return said(
+            true,
+            format!("{toast}: queued, waits for {session} to close"),
+        );
+    }
+    let queue = start::queue_of(ctx, key);
+    if start::free(ctx, state_dir, queue).unwrap_or(0) > 0 {
+        done(ctx);
+        return said(true, format!("{toast}: waits at the front"));
+    }
+    let asked = match busy::question(ctx, state_dir, key) {
+        Ok(asked) => asked,
+        Err(why) => {
             done(ctx);
-            return match text {
-                Ok(busy) => Said {
-                    ok: true,
-                    message: format!("{toast}: waits at the front, its queue's workers are busy"),
-                    extra: json!({"busy": busy}),
-                },
-                Err(why) => failed(toast, why.line),
-            };
+            return failed(toast, why.line);
         }
+    };
+    let how = rules::when_busy(state_dir);
+    let now = rules::at_once(state_dir, queue) as u64;
+    let answer = if how == "wait"
+        || (how != "ask" && !asked[&how].is_null() && !(how == "add" && now >= rules::ALWAYS_PAST))
+    {
+        busy_answer(ctx, state_dir, key, &how)
+    } else {
+        // the page asks; past ALWAYS_PAST a kept "add" still asks the workers' question, with its cost
+        let mut busy = asked.clone();
+        if how == "add" && !asked["add"].is_null() {
+            busy["kept"] = json!("add");
+        }
+        done(ctx);
+        return Said {
+            ok: true,
+            message: format!("{toast}: waits at the front, its queue's workers are busy"),
+            extra: json!({"busy": busy}),
+        };
     };
     done(ctx);
     match answer {
@@ -207,7 +229,7 @@ fn busy_answer(ctx: &mut Ctx, state_dir: &Path, key: &str, how: &str) -> Result<
 }
 
 /// The running review to pause: the one that started by itself last; else the one you asked for first.
-fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
+pub(crate) fn last_by_itself(ctx: &Ctx, queue: &str) -> Option<String> {
     let mut running: Vec<(i64, bool, String)> = start::running_in(ctx, queue)
         .ok()?
         .into_iter()

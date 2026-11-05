@@ -4885,7 +4885,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `skills-base/<new>` when the release ships the new name and not the old, then the usual three-way merge runs. A skill
   with an installed copy and no base is kept as yours, counted in "kept as yours" and named in actions.log. Why:
   v1.293.0 renamed the folder; the base stayed under the old name, so two updates merged nothing and said
-  "0 kept as yours". A `~/.claude/skills/ticket-workflow` of your own is never touched.
+  "0 kept as yours". `prw update skills` runs the same step on its own (the update that carries a fix still merges with
+  the old code). A `~/.claude/skills/ticket-workflow` of your own is never touched.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

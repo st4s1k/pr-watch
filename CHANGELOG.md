@@ -33,6 +33,7 @@ shows it before an update and in "What's new". The sections from before the firs
   was still stored under `ticket-workflow`. The base now moves to the new name, and the usual merge runs.
 - **Fixed** A skill with an installed copy and no merge base is no longer skipped silently: it stays yours, counts in
   "kept as yours" and is named in actions.log.
+- **Added** `prw update skills` runs that skills step on its own, for a merge an update skipped.
 
 ### Card pills and order, part 4: calls, debates and handed changes
 

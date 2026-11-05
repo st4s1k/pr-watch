@@ -7,6 +7,7 @@ use crate::controls::{action, menu_action, Kind};
 use crate::nosession::action_why;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
+use crate::sessionview::{self, Target};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
 use crate::lane::unread_lines;
@@ -134,7 +135,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                         red,
                         hover,
                         path: "",
-                        open: cmd(&["session-window", &x.pid, &x.label]),
+                        open: Some(Target::of_runner(x)),
                         end: End::Menu(way.as_str(), end),
                     },
                 );
@@ -153,7 +154,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
                         red: false,
                         hover: String::new(),
                         path: "",
-                        open: cmd(&["session-window", &x.pid, &x.name]),
+                        open: Some(Target::of_own(x)),
                         end: End::No,
                     },
                 );
@@ -180,6 +181,7 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
             },
         );
     }
+    sessionview::under(ui, b, "SESSIONS");
 }
 
 /// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
@@ -219,7 +221,7 @@ fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
                             red: false,
                             hover: String::new(),
                             path: &x.folder,
-                            open: cmd(&["session-window", &x.pid, &x.name]),
+                            open: Some(Target::of_own(x)),
                             end: End::Menu(way.as_str(), end),
                         },
                     );

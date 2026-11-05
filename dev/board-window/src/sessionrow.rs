@@ -6,6 +6,7 @@ use crate::cells::ROW_HIGH;
 use crate::controls::{dot, quiet};
 use crate::icons::Icon;
 use crate::run::Cmd;
+use crate::sessionview::Target;
 use crate::theme::{regular, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
 use eframe::egui::{
@@ -29,14 +30,14 @@ pub struct SessionRow<'a> {
     pub red: bool, // the tail is red: something in it is unknown
     pub hover: String, // what the name and the state say when hovered ("" for nothing)
     pub path: &'a str, // the folder; "" for none
-    pub open: Cmd,
+    pub open: Option<Target>, // what Session shows under the card
     pub end: End<'a>,
 }
 
 /// One session row, 22 pt high; its tail wraps under it only when it does not fit on the line
 pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     let b = RefCell::new(b); // `>_` and End both press; the two sides draw one after the other
-    let SessionRow { dot: mark, name, owner, state, more, red, hover, path, open, end } = r;
+    let SessionRow { dot: mark, name, owner, state, more, red, hover, path, mut open, end } = r;
     let tail = format!("\u{b7} {more}");
     let tail_colour = if red { RED } else { TEXT3 };
     let tip = |label: egui::Response| {
@@ -51,7 +52,11 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
             .show(
                 ui,
                 |ui| {
-                    quiet(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, true, open);
+                    if quiet(ui, &mut b.borrow_mut(), Icon::Session, "Session", owner, true, vec![]) {
+                        if let Some(t) = open.take() {
+                            b.borrow_mut().open_session("SESSIONS", t);
+                        }
+                    }
                     if let Some((colour, filled)) = mark {
                         dot(ui, colour, filled);
                     }

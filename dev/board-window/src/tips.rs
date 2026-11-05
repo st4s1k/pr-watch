@@ -4,7 +4,7 @@
 // exact owner is looked for first) and its text.
 const BUTTONS: &[(&str, &str, &str)] = &[
     ("Clean up", "", "Ends your pr-watch sessions that sit idle and were not named by hand. It asks first, naming them; never a busy one, one you named, or pr-watch-dev."),
-    ("Session", "", "Opens the runner's session in its own window."),
+    ("Session", "", "Shows the session's steps under this card."),
     ("Log", "", "Shows the runners' last log lines under this card."),
     ("Log", "tests job", "Shows the tests job's log of this release."),
     ("Stop all", "", "Ends every runner: now, or after the items they are on. Pause keeps their place instead."),
@@ -29,6 +29,7 @@ const BUTTONS: &[(&str, &str, &str)] = &[
     ("Park", "", ""),
     ("Unpark", "", ""),
     ("Close log", "", ""),
+    ("Close", "", ""),
     ("Dismiss", "", ""),
     ("Pause all", "", ""),
     ("Resume all", "", ""),

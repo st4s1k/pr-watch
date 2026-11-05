@@ -4,6 +4,7 @@
 use crate::cards::{line, part, rule, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
+use crate::sessionview;
 use crate::lanecmd::{mark_seen, suite_log, unpark_command};
 use crate::testruns;
 use crate::queuecard;
@@ -43,12 +44,14 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
         |ui, b| {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
+            sessionview::under(ui, b, l.key);
             if l.key == "rust" {
                 let second = second_rust(&b.read);
                 // builder 2 shows while it runs or builds; off, nothing is drawn
                 if second.runner.as_ref().is_ok_and(|r| r.running) || matches!(second.flight, Ok(InFlight::Item(_))) {
                     flight(ui, b, &second, unit);
                 }
+                sessionview::under(ui, b, "rust2");
             }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);

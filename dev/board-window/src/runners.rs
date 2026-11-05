@@ -9,10 +9,11 @@ use crate::icons::Icon;
 use crate::nosession;
 use crate::rowstate;
 use crate::parts::callout;
-use crate::read::{holds, runner as runner_of, runner_session, shares as shares_of, usage as usage_of};
+use crate::read::{holds, lanes, runner as runner_of, runner_session, shares as shares_of, usage as usage_of};
 use crate::reader::lanes::GatePause;
 use crate::reader::shares::Shares;
 use crate::run::cmd;
+use crate::sessionview::Target;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{
@@ -247,6 +248,13 @@ fn row_buttons(ui: &mut Ui, b: &mut Board, owner: &str, lane: &str, why: Option<
     } else {
         quiet(ui, b, Icon::Pause, "Pause", owner, true, cmd(&["pause", lane]));
     }
-    let found = runner_session(&b.read, lane).map(|s| cmd(&["session-window", &s.pid, &s.label]));
-    quiet_why(ui, b, Icon::Session, "Session", owner, why, found.unwrap_or_default());
+    if quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
+        if let Some(s) = runner_session(&b.read, lane) {
+            // under the lane's card, which opens if it was folded
+            if let Some(l) = lanes(&b.read).iter().find(|l| l.key == lane) {
+                b.folded.remove(l.title);
+            }
+            b.open_session(lane, Target::of_runner(&s));
+        }
+    }
 }

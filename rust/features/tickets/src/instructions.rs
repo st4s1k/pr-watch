@@ -133,6 +133,28 @@ pub fn for_start(state_dir: &Path, repo: &str) -> String {
     lines.join("\n")
 }
 
+/// What the sorting turn reads of your instructions for every repo: a file's words, a text's words, and for a skill a
+/// line naming it (the turn opens it with the Skill tool). Why, when one is gone: the turn then waits.
+pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
+    let mut parts = Vec::new();
+    for one in items(state_dir)
+        .into_iter()
+        .filter(|one| one["where"].as_str().unwrap_or("").is_empty())
+    {
+        let why = gone(state_dir, &one);
+        if !why.is_empty() {
+            return Err(why);
+        }
+        let value = one["value"].as_str().unwrap_or("");
+        parts.push(match one["kind"].as_str().unwrap_or("") {
+            "file" => std::fs::read_to_string(expanded(value)).unwrap_or_default(),
+            "skill" => format!("- Open the skill {value} with the Skill tool: its rules apply."),
+            _ => text_of(state_dir, value).unwrap_or_default(),
+        });
+    }
+    Ok(parts.join("\n\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

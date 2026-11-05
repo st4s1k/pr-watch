@@ -185,7 +185,7 @@ pub fn fetch(jira: &Jira, now: i64, testing: &[String]) -> Result<Value, Fail> {
     }
     Ok(
         json!({"site": site, "at": clock::stamp(now), "me": me["displayName"].as_str().unwrap_or(""),
-        "rows": mine, "family": family, "sprints": ids.sprint.is_some(), "points": !ids.points.is_empty()}),
+        "meId": me_id, "rows": mine, "family": family, "sprints": ids.sprint.is_some(), "points": !ids.points.is_empty()}),
     )
 }
 

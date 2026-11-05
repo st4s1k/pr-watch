@@ -45,6 +45,7 @@ mod statuses;
 mod step;
 mod strays;
 mod testing;
+mod triage;
 mod unsent;
 mod view;
 mod waiting;
@@ -182,6 +183,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     lines.extend(auto::follow(state_dir, reg, conn, &data, now));
     lines.extend(back::follow(state_dir, conn, &jira, &data));
     lines.extend(sprintmove::follow(state_dir, conn, &jira, &data));
+    lines.extend(triage::follow(state_dir, conn, &jira, &data, now));
     lines.extend(late::run(state_dir, reg, conn, now));
     lines.extend(strays::end(state_dir, conn, &data, now));
     lines.extend(remind::run(state_dir, reg, conn, now));

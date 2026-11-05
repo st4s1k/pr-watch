@@ -1465,6 +1465,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-05): the note is posted only when the rebase moved the head. A rebase that replays nothing pushes
   nothing and says nothing; a PR that was just rebased is level with its base until the next check, so a review that
   ends first does not rebase it again (#140 got the same note twice, "(was <same sha>)").
+- **PR Watch hides its own older notes on your PRs as outdated (2026-11-05).** A note of PR Watch's kinds carries a
+  hidden marker line: `<!-- pr-watch:rebase -->` on the rebase note (PR Watch's and your ticket sessions'),
+  `<!-- pr-watch:progress -->` and `<!-- pr-watch:lock -->` on the progress and lock notes your sessions post. At each
+  check, on each open PR of yours, every marked comment by your login except the newest of its kind is minimized as
+  outdated (one already minimized is skipped). When the PR merges, all its marked comments go, whether the check sees
+  the merge or PR Watch merges it. Rebase notes from before the marker are matched by their exact start ("Rebased
+  on ", "Rebased onto ", "#<n> merged; rebased on main"). A comment with no marker is never hidden: a fix note, a
+  reply to a finding, anything a person wrote. The check's one read of the PR's comments serves it; a merge by PR
+  Watch reads them once. The ticket-workflow skill puts the marker in its rebase note.
+  This fits the rule above (no footer on the rebase note): the marker is a hidden line that shows nothing, not a
+  footer, and says nothing about PR Watch to a reader.
+  Why: the maintainer (carried by the topic session, 2026-11-05 12:10): "prw should hide the old
+  progress/lock messages as outdate too, after making those changes, notify pr-watch-dev". Seven rebase notes on
+  #140 had been hidden by hand.
 - **The PR's ticket's session hears each rebase, move and skip by pr-watch in one line, and answers nothing.** After
   Auto-rebase, Rebase now, a stacked move or a new base after the PR below merged, a line in the PR's thread from
   pr-watch: what it moved onto, the new head and the patches word ("rebased onto main a718468, new head 9f8e7d6,

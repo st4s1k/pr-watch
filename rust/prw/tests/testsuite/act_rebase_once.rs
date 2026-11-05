@@ -78,3 +78,30 @@ fn a_rebase_that_replays_nothing_pushes_nothing_and_says_nothing() {
     assert!(!log.contains("orders#167: rebased"), "{log}");
     assert_ne!(kept(&s, "orders#167")["state"], "behind_main");
 }
+
+#[test]
+fn the_rebase_note_carries_the_hidden_marker_line_and_nothing_else_of_pr_watch() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let remote = remote(&s);
+    remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs_with(
+        &s,
+        &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
+        vec![post()],
+    );
+    let run = s.prw(&["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let note: Vec<String> = s
+        .gh_calls()
+        .iter()
+        .map(|call| call.join(" "))
+        .filter(|call| call.contains("issues/167/comments"))
+        .collect();
+    assert_eq!(note.len(), 1, "{note:?}");
+    assert!(
+        note[0].contains("body=<!-- pr-watch:rebase -->\nRebased on main"),
+        "{note:?}"
+    );
+    assert!(!note[0].to_lowercase().contains("pr watch"), "{note:?}");
+}

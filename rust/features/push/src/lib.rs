@@ -5,6 +5,7 @@
 pub mod act;
 pub mod checkout;
 pub mod fixes;
+pub mod hide;
 pub mod lease;
 pub mod post;
 mod push;

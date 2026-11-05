@@ -54,6 +54,9 @@ fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<(), Fail
                 "{key}: merged #{number} · {}",
                 how.trim_start_matches('-')
             ));
+            if let Err(why) = prw_push::hide::after_merge(&repo, number) {
+                log::action(&format!("{key}: old notes not hidden: {why}"));
+            }
             done::apply(ctx, key, "merged", job)?;
         }
         Err(failed) if gh::unanswered(&failed) => {

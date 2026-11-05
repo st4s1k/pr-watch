@@ -112,6 +112,10 @@ when one came. Count the older waiting topics before saying a place.
 A ticket's kind too. On 2026-11-03 I called a story a subtask, from its folder path alone. Its export said story,
 under an epic. Read the kind from the export before naming it.
 
+A dig's questions too. On 2026-11-05 the tests-job dig asked whether to resume the tests job and whether its pause was
+meant. DECISIONS "No work goes into the old Python app after the switch" had paused it on the maintainer's yes. Before
+a dig's question reaches the maintainer, grep DECISIONS for its words. A question DECISIONS answers is a fact.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from

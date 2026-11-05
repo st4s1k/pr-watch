@@ -8,3 +8,47 @@
 @media (max-width: 700px) { .cfgsheet:not(.picked) .cfgnav a.here { color: var(--text); } }   /* the list: no section is open */
 a.button { color: var(--btn-ink); }   /* over common.css's link colour: a link that is a button wears its ink */
 a.button.primary { color: var(--btn-primary-ink); }
+
+/* A choice is a word (ui/wordpick/): its value as text with a dotted underline and a small caret, no box and no fill;
+   the underline darkens on hover and the focus ring is the word's. Its list is ui/dropdown/'s. */
+.wp { padding-bottom: 1px; vertical-align: baseline; }
+.wp::after { content: ""; display: inline-block; width: 4px; height: 4px; margin: 0 1px 2px 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.wp:hover { border-bottom-color: var(--text); }
+.wp:hover::after { border-color: var(--text); }
+.wp.off, select:disabled + .wp { opacity: .5; }
+.wp.off:hover { border-bottom-color: var(--muted); }
+.field.bad .wp { border-bottom-color: var(--red); }
+
+/* The type scale: a section's title 15.5/650, a group's head 14/650, a row's name 13/600, a control 13/400, help, column
+   heads and captions 12.5/400. A name is never bigger than the head above it. */
+.cfgsec > h1 { font-size: var(--size-heading); font-weight: 650; }
+.agroup, .field.wide > .top .name { font-size: var(--size-title); font-weight: 650; color: var(--title); }
+.field .name, .ugrid .uname { font-size: var(--size-body); font-weight: 600; }
+.field input, .field textarea, .field .wp, .field .wp-w, .field .dd, .repo-row input, .raddrow input { font-size: var(--size-body); font-weight: 400; }
+.plabel, .mhead, .uhead, .field .err, .field .meta, .secsub, .timefield .or { font-size: var(--size-small); font-weight: 400; }
+
+/* An interval: a preset, "or", a number and a unit; the number is an underline field like the words */
+.timefield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.timefield .or { color: var(--muted); }
+.field .timefield input.tnum { width: 56px; flex: none; padding: 0 0 1px; border: 0; border-bottom: 1px dotted var(--muted); border-radius: 0; background: none; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+.field .timefield input.tnum::-webkit-inner-spin-button, .field .timefield input.tnum::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.field .timefield input.tnum:hover { border-bottom-color: var(--text); }
+.field .timefield input.tnum:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+
+/* Working hours: the switch, "From 07:00 to 23:59" on one line, two compact 24 h text fields */
+.field:has(input.clock) .controls { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-s) 10px; }
+.field input.clock { width: 56px; padding: 4px 0; text-align: center; font-variant-numeric: tabular-nums; }
+.field input.clock:disabled { opacity: .5; }
+
+/* Usage: the old grid, a name then the 5-hour window then the week; grey while the read is off (the words dim themselves) */
+.ugrid { display: grid; grid-template-columns: minmax(150px, 1fr) 150px 150px; gap: var(--space-s) 14px; align-items: center; margin: 4px 0 6px; padding: 9px 0; border-top: 1px solid var(--hair); }
+.ugrid .uhead { color: var(--muted); font-weight: 600; }
+.ugrid .field.urow { display: contents; }
+.ugrid .uname { display: flex; align-items: center; }
+.ugrid .ucell { min-width: 0; }
+@media (max-width: 390px) { .ugrid { grid-template-columns: 1fr 1fr 1fr; gap: var(--space-s); } }
+
+/* A number is a compact field with its unit after it; a model's two lists sit under their captions */
+.field .control > input[type=number] { flex: none; width: 90px; }
+.field .plabel.unit { margin-left: -2px; }
+.field.mrow .control { width: 200px; }

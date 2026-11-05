@@ -87,11 +87,13 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
     let (_s, server) = started();
     let reply = page(&server, "/settings/checking");
     assert_eq!(reply.code, 200, "{}", reply.body);
-    // What is saved is chosen, a value outside the list stays in it; help sits behind a "?".
+    // What is saved is chosen; a value no preset has reads Other, with its number; help sits behind a "?".
     assert!(
         reply
             .body
-            .contains(r#"<option value="90" selected>90</option>"#),
+            .contains(r#"<option value="other" selected>Other</option>"#)
+            && reply.body.contains(r#"<input type="hidden" name="check_interval" value="90">"#)
+            && reply.body.contains(r#"class="tnum" min="0" step="any" aria-label="Check PRs every, a number" value="1.5""#),
         "{}",
         reply.body
     );

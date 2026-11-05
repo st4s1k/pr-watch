@@ -183,6 +183,8 @@ fn every_class_the_markup_uses_has_a_rule_in_the_shipped_stylesheet() {
         "off",
         "k",
         "c",
+        "tpick",
+        "tunit",
     ];
     for path in pages {
         let html = page(&server, &path).body;

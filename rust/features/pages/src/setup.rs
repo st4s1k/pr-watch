@@ -21,7 +21,10 @@ use serde_json::{json, Value};
 
 use crate::look::Pages;
 
-const SCRIPT: &str = include_str!("../static/setup.js");
+const SCRIPT: &str = concat!(
+    include_str!("../static/pick.js"),
+    include_str!("../static/setup.js")
+);
 /// What a run again opens in Settings, in the order of the end screen: the section and what it is for.
 const LATER: [(&str, &str, &str); 4] = [
     (

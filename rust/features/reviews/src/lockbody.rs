@@ -150,6 +150,8 @@ pub struct Ended<'a> {
     pub comments: Option<usize>,
     pub skipped: &'a [usize],
     pub at: i64,
+    /// The plan's limit stopped the pass, and the app starts it again after this reset.
+    pub goes_on: Option<i64>,
 }
 
 /// The finished lock: "**Reviewed** 4600d2e · 1 comment · 1 step skipped · finished 09:06 UTC (12:06 GMT+3)" ("nothing
@@ -188,13 +190,17 @@ pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
 }
 
 /// The lock of a pass that ended early at `step`: "**Stopped at step 3 · not reviewed** 4600d2e · stopped 09:06 UTC
-/// (12:06 GMT+3)". The steps before it are done; it and the ones after it stay grey.
+/// (12:06 GMT+3)", then "goes on after 18:00 UTC (21:00 GMT+3)" when the plan's limit stopped it. The steps before it
+/// are done; it and the ones after it stay grey.
 pub fn stopped(step: usize, ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
     let mut words = vec![format!("**Stopped at step {step} · not reviewed**")];
     if !ended.head.is_empty() {
         words.push(ended.head[..ended.head.len().min(7)].to_string());
     }
     words.push(format!("stopped {}", utc_time(ended.at)));
+    if let Some(reset) = ended.goes_on {
+        words.push(format!("goes on after {}", utc_time(reset)));
+    }
     let states: Vec<(&str, &str)> = STEPS
         .iter()
         .enumerate()

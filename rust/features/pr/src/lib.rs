@@ -10,6 +10,7 @@ pub mod items;
 pub mod job;
 pub mod moves;
 pub mod named;
+pub mod news;
 pub mod outcome;
 pub mod picture;
 pub mod pictures;

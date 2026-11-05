@@ -73,7 +73,7 @@ fn a_pr_held_by_the_size_limit_is_taken_again_when_the_limit_is_raised() {
 }
 
 /// GitHub's world: PR 205 of eve, reviewed by you at its head at 09:00, as `extra` changes it.
-fn reviewed_pr(w: &World, extra: Value) {
+pub fn reviewed_pr(w: &World, extra: Value) {
     let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
         {"id": "r1", "state": "COMMENTED", "body": "Looks fine, one thing to watch.", "submittedAt": "2026-11-02T09:00:00Z",
          "createdAt": "2026-11-02T09:00:00Z", "author": {"login": "me"}, "commit": {"oid": "h205"}}]}});
@@ -110,7 +110,6 @@ fn a_head_reviewed_with_nothing_new_since_is_not_taken_again() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-review-news: a reply after your review at the same head is not news in Rust, the PR stays with its author"]
 fn a_teammates_reply_after_your_review_at_the_same_head_puts_the_pr_in_your_turn() {
     let w = World::new(CONFIG);
     reviewed_pr(
@@ -128,7 +127,6 @@ fn a_teammates_reply_after_your_review_at_the_same_head_puts_the_pr_in_your_turn
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-review-news: a thread of yours that its author resolved after your review is not news in Rust"]
 fn a_thread_the_author_resolved_after_your_review_is_news() {
     let w = World::new(CONFIG);
     reviewed_pr(
@@ -185,7 +183,6 @@ fn a_review_may_read_and_search_but_not_browse_or_run_a_command_through_find() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-review-tools: gh pr view --web (opens your browser) is allowed to a review in Rust"]
 fn a_review_may_not_open_a_page_in_your_browser_with_web() {
     let s = Sandbox::new(common::PRW);
     for refused in [
@@ -235,7 +232,6 @@ fn a_review_is_started_with_the_skill_and_the_gh_and_git_reads() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-review-tools: a review has no rule to read the OpenAPI spec pages (swagger.io, spec.openapis.org)"]
 fn a_review_may_read_the_public_spec_pages() {
     let w = World::new(CONFIG);
     github(&w);
@@ -248,7 +244,6 @@ fn a_review_may_read_the_public_spec_pages() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-plan-limit-pass: Rust does not read Claude's limit answer in a pass; the pass goes on in its session"]
 fn a_pass_that_meets_the_plan_limit_stops_and_waits_for_the_reset() {
     let w = World::new(CONFIG);
     github(&w);
@@ -270,8 +265,6 @@ fn a_pass_that_meets_the_plan_limit_stops_and_waits_for_the_reset() {
     let server = serve(&w, T1_5);
     let queued = card(&status(&server), 201)["queued"].clone();
     server.stop();
-    assert!(
-        queued["usageWait"].is_object() || queued["held"]["reason"] == "limit",
-        "{queued}"
-    );
+    assert!(queued["planUntil"].is_string(), "{queued}");
+    assert_eq!(queued["held"]["reason"], "plan", "{queued}");
 }

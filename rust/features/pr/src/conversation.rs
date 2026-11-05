@@ -29,11 +29,11 @@ fn few(state: &str) -> Option<usize> {
     }
 }
 
-fn text<'a>(node: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(node: &'a Value, key: &str) -> &'a str {
     node[key].as_str().unwrap_or("")
 }
 
-fn login(node: &Value) -> &str {
+pub(crate) fn login(node: &Value) -> &str {
     node["author"]["login"].as_str().unwrap_or("")
 }
 
@@ -46,15 +46,15 @@ fn own(body: &str) -> bool {
             .any(|line| body.ends_with(line))
 }
 
-fn bot(node: &Value) -> bool {
+pub(crate) fn bot(node: &Value) -> bool {
     node["author"]["__typename"] == "Bot" || login(node).ends_with("[bot]")
 }
 
-fn mine(node: &Value, me: &str) -> bool {
+pub(crate) fn mine(node: &Value, me: &str) -> bool {
     login(node).eq_ignore_ascii_case(me)
 }
 
-fn teammate(node: &Value, me: &str) -> bool {
+pub(crate) fn teammate(node: &Value, me: &str) -> bool {
     !mine(node, me) && !bot(node) && !own(text(node, "body"))
 }
 
@@ -72,7 +72,7 @@ fn say(node: &Value, (kind, at): (&str, &str), approved: bool) -> Thread {
     }
 }
 
-fn nodes<'a>(pull: &'a Value, field: &str) -> &'a [Value] {
+pub(crate) fn nodes<'a>(pull: &'a Value, field: &str) -> &'a [Value] {
     pull[field]["nodes"].as_array().map_or(&[], Vec::as_slice)
 }
 

@@ -15,6 +15,8 @@ shows it before an update and in "What's new". The sections from before the firs
   lives) and Export, like the fix rows. Before, it read "tmux plan-ABC-5012-payouts" with no buttons.
 - **Fixed** Open terminal and Export open the session of their own row. Before, Open terminal opened the newest
   session of the PR (the review on a fix row's PR) and Export found no session.
+- **Fixed** Export on a PR card's closed session and in the terminal panel saves that session's history. Before,
+  it said "nothing to reopen: no session was started for it".
 
 ### A claimed ticket's PRs get no rebase, conflict, fix or check session
 

@@ -12,6 +12,10 @@ pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 pub struct Level {
     pub level: &'static str,
     pub auto_approve: bool,
+    /// The conflict pass suggests how to resolve a conflict of the PR (`suggest_conflicts`).
+    pub suggest_conflicts: bool,
+    /// The failing-check pass looks into the PR's failing required checks (`investigate_checks`).
+    pub investigate_checks: bool,
     /// What decided the level, as the card's tooltip says it: a rule ("bob", "orders · Other team"), the repo, or
     /// "global".
     pub why: String,
@@ -166,13 +170,17 @@ fn resolve(state_dir: &Path, repo: &str, author: &str, switch_asks: bool) -> Lev
         "global".to_string()
     };
     // A rule's switch and the repo's own are a plain true or false. Everyone's is `{"on": true}`, as Settings saves it.
-    let auto_approve = sources
-        .iter()
-        .find_map(|source| source["auto_approve"].as_bool())
-        .unwrap_or_else(|| effective::on(&config, "auto_approve", false));
+    let switch = |key: &str, default: bool| {
+        sources
+            .iter()
+            .find_map(|source| source[key].as_bool())
+            .unwrap_or_else(|| effective::on(&config, key, default))
+    };
     Level {
         level,
-        auto_approve,
+        auto_approve: switch("auto_approve", false),
+        suggest_conflicts: switch("suggest_conflicts", true),
+        investigate_checks: switch("investigate_checks", true),
         why,
         by_rule,
     }

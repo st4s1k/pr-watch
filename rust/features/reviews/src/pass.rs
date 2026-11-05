@@ -34,12 +34,22 @@ pub fn go(ctx: &mut Ctx, key: &str, event: &str, by: &str) -> Result<Moved, Fail
 
 /// A pass for a head again: what was kept of the one before goes, the pass is queued.
 pub fn queue(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    queue_pass(ctx, key)?;
+    enter_review(ctx, key)
+}
+
+/// A short pass is queued: the PR stays where it is (no lock, no review), and `ended_on` marks no head read.
+pub fn queue_short(ctx: &mut Ctx, key: &str, short: &str) -> Result<(), Failure> {
+    queue_pass(ctx, key)?;
+    keep::note_put(ctx.conn, crate::short::NOTE, key, short)
+}
+
+fn queue_pass(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
     door::forget(ctx.conn, PASS, key)?;
-    for kind in [SESSION, BY_HAND, RESUME] {
+    for kind in [SESSION, BY_HAND, RESUME, crate::short::NOTE] {
         keep::note_del(ctx.conn, kind, key)?;
     }
-    go(ctx, key, "queue", Who::App.word())?;
-    enter_review(ctx, key)
+    go(ctx, key, "queue", Who::App.word()).map(|_| ())
 }
 
 /// A teammate's PR that waits is In review once a pass of it is queued (your own PR is moved by Review now).
@@ -86,6 +96,10 @@ pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
 /// The pass ended on `head`: it does not start again by itself for that head, and the staged fixes wait for it no more
 /// (it read them, or it was stopped and nothing will).
 pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
+    // a short pass read no review's worth of the PR: it ends without a head read
+    if keep::note_get(ctx.conn, crate::short::NOTE, key)?.is_some() {
+        return keep::note_del(ctx.conn, crate::short::NOTE, key);
+    }
     keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key)?;
     keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
     keep::note_put(

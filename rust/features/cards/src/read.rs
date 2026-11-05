@@ -14,6 +14,7 @@ const REVIEW: &str = "reviewcard";
 /// What changed in the ticket or reference repos since the private review read them (written by the passes' owner).
 const TICKET_CHANGED: &str = "ticket-changed";
 const REFS_CHANGED: &str = "refs-changed";
+const TEXT_CHANGED: &str = "text-changed";
 /// The note a review pass leaves when it found nothing outstanding (the head to approve; reviews' claim.rs).
 const OFFERED: &str = "review-offered";
 /// When the offer was made, and the lock a pass has up on the PR.
@@ -193,7 +194,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             review: keep::note_get(conn, REVIEW, &kept_key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_default(),
-            changed_since: [TICKET_CHANGED, REFS_CHANGED]
+            changed_since: [TICKET_CHANGED, REFS_CHANGED, TEXT_CHANGED]
                 .into_iter()
                 .filter_map(|kind| keep::note_get(conn, kind, &kept_key).ok().flatten())
                 .filter(|s| !s.is_empty())

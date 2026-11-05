@@ -1,5 +1,5 @@
 //! The words of a review session: `prw review claim|start-pass|heartbeat|threads|resolve|hide|post|end-pass|release|
-//! status|tidy`, and the plan's `ask|answer|searched|limit`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
+//! status|conflict-start|conflict-end|checks-start|checks-end|tidy`, and the plan's `ask|answer|searched|limit`. They say what the pass does on GitHub, in the lines the pr-review skill reads; the doing is in
 //! prw-reviews.
 use std::path::Path;
 
@@ -16,7 +16,7 @@ use prw_reviews::{
 
 use crate::fixwords::watched;
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end> <repo> <pr> ..., prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
 
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
@@ -101,6 +101,14 @@ fn on_pr(
             &key_of(&repo.name, pr),
             (id, args.flag("--file")),
         ),
+        ("conflict-start", []) => prw_reviews::conflictpass::start(ctx, state_dir, (repo, pr), id),
+        ("conflict-end", []) => {
+            prw_reviews::conflictpass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+        }
+        ("checks-start", []) => prw_reviews::checkspass::start(ctx, state_dir, (repo, pr), id),
+        ("checks-end", []) => {
+            prw_reviews::checkspass::end(ctx, state_dir, (repo, pr), (id, args.has("--none")))
+        }
         ("finish", []) => prw_reviews::finish(ctx, state_dir, repo, pr).map(|()| String::new()),
         _ => Err(usage(format!(
             "that is not how prw review {word} is written: {USAGE}"

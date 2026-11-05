@@ -15,7 +15,8 @@ use prw_pr::pr::Pr;
 use prw_sessions::record;
 use serde::Deserialize;
 
-use crate::{closes, endpass, findings, refschange, runs, ticketprint};
+use crate::findings::Read;
+use crate::{closes, endpass, findings, refschange, runs, textpass, ticketprint};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -146,15 +147,18 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
     closes::pass_began(ctx, key)?;
     let picture = ctx.picture(key)?;
     let changed = ticketprint::marked(ctx.conn, key);
+    let refs_marked = refschange::marked(ctx.conn, key).is_some();
+    let text_edited = textpass::marked(ctx.conn, key).is_some();
     let refs_due = refschange::begin(
         ctx,
         state_dir,
         key,
         session,
         &picture.head,
-        changed.is_some(),
+        changed.is_some() || text_edited,
     )?;
-    let short = refs_due.as_ref().is_some_and(|(only, _)| *only);
+    let text_only = textpass::begin(ctx, key, changed.is_some() || refs_marked)?;
+    let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
     if !short {
         ticketprint::take(ctx, state_dir, key, &picture.ticket)?;
     }
@@ -178,7 +182,9 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         said.push_str(&format!("{line}\n"));
     }
     let earlier: Vec<&ItemRow> = rows.iter().filter(|row| row.kind == "finding").collect();
-    if short {
+    if text_only {
+        said.push_str(&textpass::start_lines(ctx, key, &earlier)?);
+    } else if short {
         said.push_str(&format!(
             "earlier findings: {} stay as they are; name none of them \"earlier\" or \"fixed\"\n",
             earlier.len()
@@ -237,7 +243,14 @@ pub fn end(
         )));
     }
     let refs_only = refschange::finish(ctx, key, session, &head)?;
-    findings::keep_all(ctx, key, &job, &written.findings, refs_only)?;
+    let text_only = textpass::only(ctx, key)?;
+    let read = match (text_only, refs_only) {
+        (true, _) => Read::Text,
+        (false, true) => Read::References,
+        (false, false) => Read::Code,
+    };
+    findings::keep_all(ctx, key, &job, &written.findings, read)?;
+    textpass::finish(ctx, key)?;
     let ticket = ctx.picture(key)?.ticket;
     let asked = prw_tickets::ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
     match asked {
@@ -251,7 +264,7 @@ pub fn end(
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
     endpass::settle(ctx, key, session, &head)?;
     crate::view::write(ctx, state_dir)?;
-    if !refs_only || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
+    if read == Read::Code || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
         keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     }
     let open = items::open_findings(ctx, key)?;

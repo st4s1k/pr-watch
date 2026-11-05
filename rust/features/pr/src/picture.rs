@@ -96,6 +96,8 @@ pub struct Picture {
     /// The repo's default branch as the last check read it ("": not read yet).
     pub main: String,
     pub title: String,
+    /// The description, as GitHub gives it.
+    pub description: String,
     /// The head branch's name.
     pub branch: String,
     /// Who merged it (a login; "" while open or when GitHub does not say).

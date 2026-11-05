@@ -24,7 +24,7 @@ const GONE: u16 = 400;
 
 type Prints = BTreeMap<String, Value>;
 
-fn short_hash(value: &Value) -> String {
+pub(crate) fn short_hash(value: &Value) -> String {
     let sum = Sha256::digest(value.to_string().as_bytes());
     sum.iter()
         .take(6)

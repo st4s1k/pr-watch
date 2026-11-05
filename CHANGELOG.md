@@ -8,6 +8,21 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review pass rules in Rust: edited text, conflict and failing-check passes
+
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then an edit of only the title or
+  description of your own PR gets a short pass on that text, not a full review. The card says "title or description
+  edited". The code's findings stay as they are.
+- **Added** Another person's PR in conflict with main gets a short conflict pass. It posts one comment with a suggestion
+  for each file and deletes its earlier one. `suggest_conflicts` turns it off, by rule, repo or for everyone.
+- **Added** Another person's PR with a failing required check gets a short pass that reads the logs. It posts one
+  comment with a fold for each check. Each fold holds the verdict, what failed and the suggested fix.
+  `investigate_checks` turns it off.
+- **Changed** A short pass waits behind the full reviews, counts toward the day's limit and marks no head as reviewed.
+  A Not reviewed author gets none. The rebase that changed no patch already kept your private review; a test now says so.
+- **Fixed** Nothing changes for you, only a test. The Settings test of unread fields listed `review_level` as unread,
+  though the rules read it. It now names the call that reads it.
+
 ### Rebase in Rust keeps the old app's guards, comment and tell
 
 - **Added** Nothing changes for you until the Rust app replaces the old one. Then Auto-rebase keeps the old guards. It

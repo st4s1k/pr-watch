@@ -153,7 +153,11 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
     let by_hand = queue::get(ctx.conn, key)
         .map_err(|why| why.line)?
         .is_some_and(|entry| entry.asked.is_some());
-    if !by_hand && !crate::act::by_itself(ctx, state_dir, &rules::read(state_dir), key) {
+    let short = crate::short::of(ctx.conn, key);
+    if !by_hand
+        && short.is_none()
+        && !crate::act::by_itself(ctx, state_dir, &rules::read(state_dir), key)
+    {
         let dropped = pass::go(ctx, key, "drop", "app")
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
@@ -162,7 +166,9 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
             "{key} is not reviewed by itself: its pass is dropped"
         ));
     }
-    let words = if picture.mine {
+    let words = if let Some((kind, _)) = short {
+        (kind.words)(repo, &number)
+    } else if picture.mine {
         crate::mine::first_words(repo, &number)
     } else {
         first_words(repo, &number, &picture.head, by_hand)

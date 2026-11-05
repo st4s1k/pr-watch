@@ -2065,6 +2065,7 @@ name = "prw-reviews"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-errors",
  "prw-guard",
  "prw-jira",
  "prw-pr",

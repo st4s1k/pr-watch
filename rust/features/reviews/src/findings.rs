@@ -73,19 +73,31 @@ fn check(at: usize, one: &Found) -> Result<(), Failure> {
     Ok(())
 }
 
+/// What a pass read, and so what it may settle: a full pass settles every finding, a short pass on a reference repo
+/// settles none, one on the title and description only the findings about the text.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Read {
+    Code,
+    References,
+    Text,
+}
+
 /// Keep what a pass found: a new finding is an item, one that is still there stays (its note says it again), one
-/// settled by your mark is never raised again, and one the pass does not name again is fixed (unless `stays` is true,
-/// as on a short pass that did not read the code). The review is private and its pass is the session's: the items
-/// are kept even when a check gave the PR to another job meanwhile.
+/// settled by your mark is never raised again, and one the pass does not name again is fixed (as far as `read` says it
+/// read what the finding is about). The review is private and its pass is the session's: the items are kept even when
+/// a check gave the PR to another job meanwhile.
 pub fn keep_all(
     ctx: &mut Ctx,
     key: &str,
     job: &str,
     found: &[Found],
-    stays: bool,
+    read: Read,
 ) -> Result<(), Failure> {
     for (at, one) in found.iter().enumerate() {
         check(at, one)?;
+    }
+    if read == Read::Text {
+        crate::textpass::check(found)?;
     }
     let by = format!("session:{job}");
     let owner = ctx.row(key)?.0.job;
@@ -113,10 +125,13 @@ pub fn keep_all(
         keep::note_put(ctx.conn, DETAIL, &format!("{key}/{id}"), &text)?;
         named.push(id);
     }
-    if stays {
+    if read == Read::References {
         return Ok(());
     }
     for row in rows.iter().filter(|row| !named.contains(&row.item)) {
+        if read == Read::Text && detail(ctx, key, &row.item)?.area.is_empty() {
+            continue;
+        }
         let event = match row.state.as_str() {
             "open" | "asked" | "debating" => "not_found",
             "pushed" => "read",

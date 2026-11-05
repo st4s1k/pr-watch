@@ -1,6 +1,6 @@
 //! The queue of passes that wait for a worker: one entry per PR, and the order they start in. The ones asked for (Review
 //! now, Go first) go first in the order they were asked, then the ones you placed, then the ones that waited `max_wait`
-//! or longer (oldest first), then the smallest.
+//! or longer (oldest first), then the smallest. The retries come after those, and the short passes last of all.
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
@@ -21,6 +21,8 @@ pub struct Entry {
     pub placed: Option<u32>,
     /// The try after a first stop at the time limit: it starts last.
     pub retry: bool,
+    /// A short pass (the conflict pass, the failing-check pass): it waits after the full reviews.
+    pub short: bool,
 }
 
 pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
@@ -65,6 +67,8 @@ pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> V
             0
         } else if entry.placed.is_some() {
             1
+        } else if entry.short {
+            5
         } else if entry.retry {
             4
         } else if late(entry) {
@@ -83,4 +87,39 @@ pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> V
         (rank(entry), within, key.clone())
     });
     entries.into_iter().map(|(key, _)| key).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
+        let at = |lines, short, asked| {
+            (
+                format!("pr{lines}{short}{asked:?}"),
+                Entry {
+                    at: 100,
+                    lines,
+                    short,
+                    asked,
+                    ..Entry::default()
+                },
+            )
+        };
+        // the short pass is the smallest and the oldest, a retry waits too: it still starts after a bigger full review
+        let entries = vec![
+            at(1, true, None),
+            at(900, false, None),
+            at(500, false, Some(1)),
+        ];
+        let order = in_order(entries, 100, 900);
+        assert_eq!(
+            order,
+            ["pr500falseSome(1)", "pr900falseNone", "pr1trueNone"]
+        );
+        // a short pass that waited past max_wait does not jump the full reviews
+        let late = in_order(vec![at(1, true, None), at(900, false, None)], 100_000, 900);
+        assert_eq!(late, ["pr900falseNone", "pr1trueNone"]);
+    }
 }

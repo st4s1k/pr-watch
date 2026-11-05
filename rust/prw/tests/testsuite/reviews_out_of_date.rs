@@ -4,7 +4,9 @@
 //! "ORD-5 edited" on the card and the head is not reviewed any more; the recheck is told what changed and, when it
 //! ends, the mark is gone; (2) the review's session reads a file in a reference repo; when that file changes on the
 //! reference repo, the next check says "architecture changed" on the card and un-reviews the head; the recheck is told
-//! the `prw read refs diff` command and, when it ends, the mark is gone.
+//! the `prw read refs diff` command and, when it ends, the mark is gone; (3) the title or the description alone is
+//! edited at the head that was reviewed: the card says "title or description edited" and the next pass is a short pass
+//! on the text, which keeps the code's findings and refuses a finding with a file.
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -47,11 +49,16 @@ fn jira(summary: &str, comments: u32) -> FakeJira {
 }
 
 fn github(w: &World, head: &str) {
-    let fields = json!({"headRefOid": head, "headRefName": BRANCH});
+    github_text(w, head, (TITLE, ""));
+}
+
+/// The same PR with `title` and `body` as its text.
+fn github_text(w: &World, head: &str, (title, body): (&str, &str)) {
+    let fields = json!({"headRefOid": head, "headRefName": BRANCH, "body": body});
     w.s.world(
         &json!({"answers": [
             answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", TITLE, fields))]).to_string()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&[(167, node(167, "me", title, fields))]).to_string()),
         ]})
         .to_string(),
     );
@@ -93,6 +100,18 @@ fn card(w: &World, now: &'static str) -> Value {
 
 /// Review now, the session's start and its end with no findings; returns the start's words.
 fn review(w: &World, head: &str, now: &'static str) -> String {
+    review_with(w, head, now, &json!([]), None)
+}
+
+/// Review now and the session's start; its end writes `findings`. With `refused` the end is run once with those
+/// findings first and must refuse them, naming that word; returns the start's words.
+fn review_with(
+    w: &World,
+    head: &str,
+    now: &'static str,
+    findings: &Value,
+    refused: Option<(&Value, &str)>,
+) -> String {
     let (args, log) = (w.log("ood-args"), w.log("ood"));
     let mut env = tag_env(&args, &log).to_vec();
     env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -114,9 +133,19 @@ fn review(w: &World, head: &str, now: &'static str) -> String {
         .find_map(|line| line.strip_prefix("findings file: "))
         .unwrap()
         .to_string();
+    if let Some((bad, word)) = refused {
+        std::fs::write(
+            &file,
+            json!({"head": head, "summary": "fine", "findings": bad}).to_string(),
+        )
+        .unwrap();
+        let no = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
+        assert_ne!(no.code, 0, "{}", no.out);
+        assert!(no.err.contains(word), "{}", no.err);
+    }
     std::fs::write(
         &file,
-        json!({"head": head, "summary": "fine", "findings": []}).to_string(),
+        json!({"head": head, "summary": "fine", "findings": findings}).to_string(),
     )
     .unwrap();
     let end = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
@@ -353,4 +382,101 @@ fn a_private_review_goes_out_of_date_when_a_reference_file_it_read_changes() {
         Value::Null,
         "the read file moved to the new commit"
     );
+}
+
+fn open_findings(w: &World, now: &'static str) -> Vec<String> {
+    card(w, now)["review"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["state"] == "open")
+        .map(|f| {
+            format!(
+                "{} {}",
+                f["where"].as_str().unwrap_or_default(),
+                f["title"].as_str().unwrap_or_default()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn an_edit_of_only_the_title_or_description_gets_a_short_pass_on_the_text() {
+    let w = World::new(&config("http://unused.test"));
+    let remote = remote(&w.s);
+    github_text(
+        &w,
+        &remote.head,
+        (TITLE, "Adds the thing. Tests: none yet."),
+    );
+
+    // the first review reads the code and leaves one finding about it and one about the description
+    check(&w, T0);
+    let code = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
+    let text = json!({"where": "description", "title": "Claims tests", "problem": "p", "fix": "f", "severity": "minor"});
+    let first = review_with(&w, &remote.head, T1, &json!([code, text]), None);
+    assert!(!first.contains("short pass"), "{first}");
+    check(&w, T2);
+    assert_eq!(card(&w, T2)["changedSince"], Value::Null);
+    assert_eq!(card(&w, T2)["current"], true);
+
+    // the same text read again marks nothing; the description edited does, and the head is no longer reviewed
+    github_text(
+        &w,
+        &remote.head,
+        (TITLE, "Adds the thing. Tests: in a_test."),
+    );
+    check(&w, T3);
+    let edited = card(&w, T3);
+    assert_eq!(
+        edited["changedSince"], "title or description edited",
+        "{edited}"
+    );
+    assert_eq!(edited["current"], false);
+    check(&w, T4);
+    assert_eq!(
+        card(&w, T4)["changedSince"],
+        "title or description edited",
+        "one mark, kept"
+    );
+
+    // the short pass prints the new text and the code's finding for reference, and refuses a finding with a file
+    let fixed = json!({"where": "description", "title": "Tests named", "problem": "p", "fix": "f", "severity": "minor"});
+    let again = review_with(
+        &w,
+        &remote.head,
+        T5,
+        &json!([fixed]),
+        Some((&json!([code]), "title and description")),
+    );
+    assert!(
+        again.contains("pass: a short pass on the title and description"),
+        "{again}"
+    );
+    assert!(
+        again.contains("title: ORD-5 Add the thing") && again.contains("Tests: in a_test."),
+        "{again}"
+    );
+    assert!(
+        again.contains("the code, reviewed at") && again.contains("Code point"),
+        "{again}"
+    );
+    assert!(!again.contains("ticket: changed since"), "{again}");
+    let after = card(&w, T5);
+    assert_eq!(after["changedSince"], Value::Null);
+    assert_eq!(after["current"], true);
+    let kept = open_findings(&w, T5);
+    assert!(
+        kept.iter().any(|f| f.contains("Code point")),
+        "the code's finding stays: {kept:?}"
+    );
+    assert!(kept.iter().any(|f| f.contains("Tests named")), "{kept:?}");
+    assert!(
+        !kept.iter().any(|f| f.contains("Claims tests")),
+        "the text finding the edit fixed is gone: {kept:?}"
+    );
+
+    // the new text is the print: the next check marks nothing
+    check(&w, T5);
+    assert_eq!(card(&w, T5)["changedSince"], Value::Null);
 }

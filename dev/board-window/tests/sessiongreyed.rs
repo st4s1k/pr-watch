@@ -179,15 +179,16 @@ fn in_check_session_is_greyed_with_its_step() {
 }
 
 #[test]
-fn in_build_session_opens_the_window() {
+fn in_build_session_opens_its_steps() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_build(), &rec, WIDE);
     let frame = card(&h, "RUST IN FLIGHT").frame;
     assert!(!greyed_in(&h, frame, "Session"));
     let (s, p) = (button_in(&h, frame, "Session"), button_in(&h, frame, "Pause runner"));
     click_in(&mut h, "RUST IN FLIGHT", "Session");
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["session-window 91422 build"]);
+    assert!(rec.calls().is_empty(), "Session runs no command");
+    let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
+    assert_eq!(session, Some(("rust".to_string(), "build".to_string())));
     let h2 = running(read_rust_in_check(), &Recorder::new(), WIDE);
     let frame2 = card(&h2, "RUST IN FLIGHT").frame;
     assert_eq!((s, p), (button_in(&h2, frame2, "Session"), button_in(&h2, frame2, "Pause runner")));

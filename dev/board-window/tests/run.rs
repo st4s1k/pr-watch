@@ -65,11 +65,12 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     click(&mut h, "Pause", 1); // the tests runner (a row's is called Pause, Resume or Start)
     click(&mut h, "Start", 0); // the bug runner does not run
     click(&mut h, "Session", 3); // the tools runner's: its session runs
-    wait_for(&mut h, &rec, 3);
-    assert_eq!(
-        rec.calls(),
-        ["pause testfix", "start-bugs", "session-window 403 build"]
-    );
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(rec.calls(), ["pause testfix", "start-bugs"], "Session runs no command");
+    assert_eq!(session_of(&h), Some(("tools".to_string(), "build".to_string())), "its steps open under the lane's card");
+    settle(&mut h);
+    settle(&mut h);
+    assert!(h.query_all_by_label_contains("Session · build").next().is_some(), "the folded Tools card opened to show it");
 }
 
 #[test]
@@ -79,8 +80,9 @@ fn a_lanes_in_flight_card_pauses_and_opens_its_session() {
     fold(&mut h, "Tools"); // folded at first
     click_in(&mut h, "TOOLS IN FLIGHT", "Session");
     click_in(&mut h, "TOOLS IN FLIGHT", "Pause runner");
-    wait_for(&mut h, &rec, 2);
-    assert_eq!(rec.calls(), ["session-window 403 build", "pause tools"]);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["pause tools"], "Session runs no command");
+    assert_eq!(session_of(&h), Some(("tools".to_string(), "build".to_string())));
 }
 
 #[test]
@@ -225,8 +227,8 @@ fn each_session_row_has_session_and_the_pr_watch_ones_no_end() {
     assert_eq!(in_sessions(&h, "End").len(), 0, "a runner's End is its right-click menu, the other sessions' have none here");
     in_sessions(&h, "Session")[0].click();
     settle(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["session-window 403 build"]);
+    assert!(rec.calls().is_empty(), "Session runs no command");
+    assert_eq!(session_of(&h), Some(("SESSIONS".to_string(), "build".to_string())));
 }
 
 #[test]
@@ -476,8 +478,8 @@ fn the_other_sessions_line_folds_open_and_scrolls_past_six() {
     // each row has Session (opens it) then End (asks first)
     in_sessions(&h, "Session").last().unwrap().click();
     settle(&mut h);
-    wait_for(&mut h, &rec, 1);
-    assert!(rec.calls()[0].starts_with("session-window "), "{:?}", rec.calls());
+    assert!(rec.calls().is_empty(), "Session runs no command");
+    assert_eq!(session_of(&h).map(|s| s.0), Some("SESSIONS".to_string()));
     // with ten, the list scrolls: the rows are 22 px, six show
     let one = r["sessions"]["away"][0].clone();
     r["sessions"]["away"] = serde_json::Value::Array((0..10).map(|i| {
@@ -506,6 +508,11 @@ fn in_sessions<'a>(h: &'a common::H, name: &'a str) -> Vec<egui_kittest::Node<'a
     h.query_all(By::new().label(name).role(Role::Button))
         .filter(|n| frame.contains(n.rect().center()))
         .collect()
+}
+
+/// The card the session shows under, and its name; none while none shows
+fn session_of(h: &common::H) -> Option<(String, String)> {
+    h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()))
 }
 
 fn list_names(v: &Value) -> Vec<String> {
@@ -999,7 +1006,7 @@ fn vague_buttons_say_what_they_do() {
     says(&mut h, Some("SESSIONS"), "Log", "Shows the runners' last log lines under this card.");
     fold(&mut h, "Tools");
     tall(&mut h);
-    says(&mut h, Some("TOOLS IN FLIGHT"), "Session", "Opens the runner's session in its own window.");
+    says(&mut h, Some("TOOLS IN FLIGHT"), "Session", "Shows the session's steps under this card.");
     fold(&mut h, "Later");
     tall(&mut h);
     hover(&mut h, "A later card");

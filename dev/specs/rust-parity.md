@@ -87,8 +87,8 @@ Left for the next parts: the Git pushes and Jira writes beyond part 2's table, t
 | Failed check run again | checkpass | in Rust | pr_merge.rs |
 | Merged PR's branch deleted | server | in Rust | pr_merge.rs |
 | Base of a PR on a merged PR moved to main | rebase/basemerged.py | different (Rust never changes a base) | act_base_change.rs, rust-parity-base-change |
-| Failing checks in the triage note or a comment of its own | checkpass.py | missing | rust-parity-short-passes |
-| Conflict suggestions as one comment on others' PRs | rebase/conflictsteps.py | missing | rust-parity-short-passes |
+| Failing checks in the triage note or a comment of its own | checkpass.py | in Rust (comment of its own); question: the triage-note section | rust-parity-review-staleness |
+| Conflict suggestions as one comment on others' PRs | rebase/conflictsteps.py | in Rust | rust-parity-review-staleness |
 
 A write that Rust makes and the old app never made: none found; every Rust write above has an old one.
 
@@ -186,7 +186,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 476 | waits | missing | `a_mark_goes_when_its_pr_is_no_longer_open`: after the PR merged and a check, `prw unwait` still found the mark ("waits for nobody now"). The same for a story mark after its last PR (not run separately) | rust-parity-waits |
 | 479 | waits | in Rust (My tickets part 7) | `a_plans_other_repo_gets_a_session_that_builds_its_part_and_its_pr_merges_after_the_first`: the plan's `Merges first:` holds the other repo's PR, "held: waits for orders #167 to merge" | - |
 | 481 | waits | different | `a_mark_on_the_whole_story_holds_the_pr_of_a_sibling_subtask`: with Jira (two subtasks of ORD-1) the mark `--story` on #167 is kept under the PR's own ticket ORD-5; the PR of ORD-6 is not held. The refusal while the story is not known is not run (Rust never asks Jira for it) | rust-parity-waits |
-| 568 | checkpass | missing (others' pass); your PR in Rust | existing `a_red_check_runs_again_once_and_then_the_check_session_starts` and `a_failing_check_can_be_your_call` (pr_merge.rs) show the rerun once, the check session, check-staged and check-call. `a_failing_required_check_of_anothers_pr_gets_an_investigation_pass`: only the review session starts on someone else's red PR (no investigation pass, no "Failing checks" section) | rust-parity-short-passes |
+| 568 | checkpass | in Rust (others' pass: features/reviews/src/checkspass.rs); your PR in Rust | existing `a_red_check_runs_again_once_and_then_the_check_session_starts` and `a_failing_check_can_be_your_call` (pr_merge.rs) show the rerun once, the check session, check-staged and check-call. `short_passes::a_failing_required_check_gets_one_short_pass_that_posts_one_comment_and_reads_no_head` (the comment of its own; the triage-note section is a question, see failingchecks) | rust-parity-review-staleness |
 | 569 | conflict | in Rust | `a_conflict_solved_once_is_replayed_when_the_same_conflict_comes_again`: the second PR with the same conflict was rebased and pushed with the first one's resolution, no session. Own session, solve and call: existing `a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase`, `a_conflict_can_be_your_call`; stacked PRs follow: `a_stacked_pr_is_rebased_after_its_base` | - |
 | 570 | rebase | missing (tell only) | Rebase now and all behind: line 269. The PR's worktree sits at the pushed head after the press (asserted in the same test). The tell after a rebase is missing: line 283 | rust-parity-rebase-tell |
 | 571 | fixpush | in Rust (push words) | `staged_fixes_wait_for_the_private_review_to_read_them`: a finding fixed locally with `reply --folder` and `fixes-staged` is `staged` and the PR In review until the private review read it, then the next check pushes. One commit, lease and post of staged replies are in Rust (act_push_lease.rs, pr_fix.rs) | - |
@@ -428,7 +428,7 @@ checksession | `check-staged --note <file>` | in Rust: the same word, prw/src/pu
 checksession | `check-call <why>` gives the check to you | in Rust: merge/src/checks.rs `call` | note "call", state Your call
 checksession | Card button Re-run on a failing check | in Rust: merge/src/checks.rs `press` | /api/action check-rerun
 checksession | Main's own red checks blame no PR | in Rust: merge/src/checks.rs `main` | MAIN_RED note
-checksession | Check pass switch (investigate_checks) turns this on and off | missing | switch exists in pages/table.rs:235 but nothing reads `investigate_checks`
+checksession | Check pass switch (investigate_checks) turns this on and off | in Rust: settings/src/level.rs `investigate_checks` (rules, repo, everyone), reviews/src/short.rs | short_passes::a_switch_off_or_a_not_reviewed_author_gets_no_short_pass; for your own PR the check session is not behind this switch (question: should it be?)
 checksession | Session closed a minute after it ends; record of state starting/waits/started/staged/call | in Rust (part 2) | sessions/end.rs reaps; no one-minute rule seen
 conflictsession | Solve on a conflict row / "Solve conflicts by itself" starts the conflict flow | in Rust: rebase/src/conflict.rs `press`, `start` | SOLVE_SWITCH
 conflictsession | Rebase in own worktree with rerere; clean replay is pushed with no session | in Rust: conflict.rs `start` | "git replayed the resolution"
@@ -448,9 +448,9 @@ errors | Announce first time, "still failing" every N min (errors.still_failing_
 errors | Errors panel routes: list, acknowledge, page-error | in Rust: serve/src/reports.rs |
 errors | Commands errors, errors-ack, report | in Rust: prw/src/main.rs:75-78 |
 errors | gh logged out / GitHub down on many repos is one notification | missing (part 2) | no grouping by failure kind found
-failingchecks | Short pass that investigates each failing required check of any PR and suggests a fix | missing | only your own PR gets a check session; no pass for teammates' PRs
-failingchecks | "Failing checks at <sha>" fold per check in the triage note, or own comment | missing | triage_note (reviews/endpass.rs) has no such section
-failingchecks | Your red check whose verdict says only re-run is shown as a dodge | missing | no `dodges`
+failingchecks | Short pass that investigates each failing required check of any PR and suggests a fix | in Rust (others' PRs): reviews/src/short.rs, checkspass.rs; your own PR keeps its check session | short_passes.rs
+failingchecks | "Failing checks at <sha>" fold per check in the triage note, or own comment | partial: the comment of its own, a fold per check, the earlier one deleted | reviews/src/checkspass.rs; question: a PR with a triage note gets the section inside it in the old app, in Rust still a comment of its own. Needed?
+failingchecks | Your red check whose verdict says only re-run is shown as a dodge | question | your own red check goes to the check session in Rust, which writes no verdict file; a dodge needs a verdict to read. Needed?
 failingchecks | Per-PR record of failing checks, queued, reruns | in Rust (different): Picture.checks, rerun note | pr/src/picture.rs, merge/checks.rs
 fixpush | Auto-push global switch (auto_push.on) and per-PR switch; off keeps fixes staged for you | in Rust: settings/src/prswitches.rs, pr/engine.rs `hold_push` | state Staged
 fixpush | Card Push step "pushed 4a1b2c3 · fixed 3" with the list of fixes | in Rust: push/src/push.rs `record`, cards/src/status.rs `fix_push` | note "pushed"
@@ -495,7 +495,7 @@ merged | Merged PR never starts a pass | in Rust: reviews/act.rs `reviewable` |
 myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a blocked PR | in Rust: behindMain.behind, missingChecks, mergeState; the Merge line names them | cards_pills.rs; was cards/status.rs:40
 myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 only | cards/src/ready.rs (no criteria, no wait/base, no open-question point)
 myprs | Ticket criterion by criterion in the private review, severity per finding | missing (part 2) | skills-prw/pr-review is the prompt; `ac` field kept (cards/status.rs:78); criteria table not seen
-myprs | Short pass on an edit of only title or description | missing | reviews run per head only (reviews/act.rs `queue_if_needed`)
+myprs | Short pass on an edit of only title or description | in Rust: reviews/src/textpass.rs | reviews_out_of_date.rs `an_edit_of_only_the_title_or_description_gets_a_short_pass_on_the_text`
 myprs | Review out of date when the ticket or its story changed in Jira ("ABC-123 edited") and a recheck queues | in Rust: reviews/src/ticketprint.rs | print at self-start, compare each check, "ABC-123 edited" as changedSince; test reviews_out_of_date.rs
 myprs | Review out of date when a reference-repo file it read changed ("architecture changed") | in Rust: reviews/src/refschange.rs, settings/src/refsread.rs | reads kept per session and PR, compared each check, "architecture changed" as changedSince; test reviews_out_of_date.rs
 myprs | Review carried through PR Watch's own rebase to the new head | missing | a rebase sets reviewed_now=false, a new full pass follows
@@ -545,13 +545,13 @@ rebase | Conflicting rebase: git rerere replays known resolution, else stops for
 rebase | Solve conflicts switch + Solve button on the card (press) | in Rust: conflict.rs `press`, act.rs SOLVE_SWITCH | conflict.rs
 rebase | Conflict session finishes: staged files -> rebase continued and pushed with lease; or "your call" | in Rust: conflict.rs `solved`, `call` (prw conflicts-solved / conflicts-call) | conflict.rs
 rebase | Trial merge of each open PR into main each check (behind / conflict facts from git, no Claude) | in Rust: features/rebase/src/trial.rs | trial.rs
-rebase | One short comment on the PR after a rebase push (what changed, plain words) | partial: heads and the merged PR, not yet whether the patches changed (part 3) | rebase/src/note.rs, github.rs
-rebase | A rebase that changed no patch keeps the private review (range-diff) | missing | only guard/gitcall.rs mentions range-diff; no same-patches check in rebase
+rebase | One short comment on the PR after a rebase push (what changed, plain words) | in Rust: heads, the merged PR and whether the patches changed (git range-diff) | rebase/src/note.rs, rangediff.rs; act_rebase_patches.rs
+rebase | A rebase that changed no patch keeps the private review (range-diff) | in Rust: rebase/src/carry.rs, pushed.rs | act_rebase_patches.rs
 rebase | Your own checkout's branch follows the rebased head when it sits clean at the old one | missing | no local-folder handling in rebase crate
 rebase | Never push where gh is logged in as someone else | different: run 2026-11-03, `gh api user` answering another login, the rebase was still force-pushed and a merge still sent; Rust checks the login at Save and in health only | act_rebase_guards.rs, act_merge_guards.rs (ignored), items rust-parity-rebase-guards, rust-parity-merge-guards
 rebase | Rebase result kept per PR and shown on the card ("rebased", last five pushes) | different (part 2): result is the PR state + actions.log line; no per-PR result list | rebase.rs log::action
 rebase | Ticket's session told in one line after a rebase/skip (rebase.done) | missing (part 2): not found in rebase; fix/src/tell.rs tells about work only | tell.rs
-rebase | Conflict check record + one comment on a PR in conflict (others' PRs), suggestion per file, gone with the conflict | missing | see shortpasses
+rebase | Conflict check record + one comment on a PR in conflict (others' PRs), suggestion per file, gone with the conflict | in Rust: GitHub's conflicting answer decides (no own trial merge of others' PRs), the files are found when the pass starts; the old comment stays on the PR until a new pass replaces it | reviews/src/conflictpass.rs; question: delete the comment when the conflict is gone?
 rebase | Only one rebase run at a time on this Mac (lock) | missing (part 2): single check loop runs rebases in turn; no lock file | act.rs sequential
 rebase | Rebase skipped for a PR with someone else's commits | different: run 2026-11-03, the PR's commits listing a second author, the branch was rebased and force-pushed; Rust never lists the PR's commits | act_rebase_guards.rs (ignored), item rust-parity-rebase-guards
 
@@ -657,9 +657,9 @@ settle | Agreed fix built, tested, staged by your session; review marks fixed af
 settle | Card shows each finding's state and what is left for you | in Rust: cards/src/status.rs, fix/src/thread.rs | thread.rs
 
 ## shortpasses
-shortpasses | Conflict pass: short session on others' PR in conflict, one comment with per-file suggestion (switch suggest_conflicts) | missing | switch exists in settings only; no pass, no comment
-shortpasses | Failing-check pass on others' PRs: reads logs, says what/why/fix; Failing checks section in triage note | missing | no code besides switch/rule
-shortpasses | Short passes wait after full reviews, count toward daily limit | missing | reviews/start.rs has only Kind::Review for others' PRs
+shortpasses | Conflict pass: short session on others' PR in conflict, one comment with per-file suggestion (switch suggest_conflicts) | in Rust: reviews/src/short.rs, conflictpass.rs, shortlook.rs (`prw review conflict-start|conflict-end`) | short_passes.rs; a new pass starts when the head moves (the old app also when main moved: question)
+shortpasses | Failing-check pass on others' PRs: reads logs, says what/why/fix; Failing checks section in triage note | in Rust: checkspass.rs (`prw review checks-start|checks-end`), the comment of its own | short_passes.rs
+shortpasses | Short passes wait after full reviews, count toward daily limit | in Rust: queue.rs rank, start.rs `begin` counts it | queue::tests::a_short_pass_starts_after_every_full_review_but_after_none_asked_for, short_passes::a_short_pass_counts_toward_the_days_limit_and_waits_when_it_is_used
 shortpasses | For YOUR PRs: failing required check re-run once, then check session | in Rust: merge/src/checks.rs (rerun, sessions) | merge/src/lib.rs doc
 shortpasses | For YOUR PRs: conflict gets a solving session instead of a suggestion | in Rust: rebase/src/conflict.rs | differs on purpose
 
@@ -835,7 +835,7 @@ planlimit, limitsaid | Claude plan limit met by a pass: pass stops, says once, w
 netpasses, pausepass, pausedstart, netpause | Network drop pauses the loop, health check every 30 s, paused passes go on | in Rust: features/loop/src/net.rs | pausepass of single running review: missing (part 2)
 newerreview | Newer review wins over a reopened session | not a Rust thing (part 2) | not found by grep
 refusals | Steps Claude refused a background session shown in Errors | missing (part 2) | not found
-checkpass | Failing check gets a short pass with investigation and fix suggestion | in Rust: features/check, features/fix | exact pass: missing (part 2)
+checkpass | Failing check gets a short pass with investigation and fix suggestion | in Rust: features/reviews (others' PRs), features/check, features/fix (yours) | -
 shortpass, shorttop, solveconflict, conflictsession, stackhand | Solve conflicts: own session, replay seen solution, stacked PRs handed on | in Rust: features/rebase/src/conflict.rs, prw conflicts-solved/-call | replay of seen solutions: in Rust (part 2)
 rebasenow, rebasetell, fixmove | Rebase now/all behind; tell the ticket's session after a rebase; fix worktree moves to new head | in Rust: features/rebase/src, features/push | tell + worktree move: missing (part 2)
 pushready, pushfixes, pushseen, postreplies, fixplace, localreview | Auto-push when findings settled, one commit, lease; post staged replies; local review before push | in Rust: features/push/src, prw pushwords (post-replies, fixes-staged) | local review of staged fixes: missing (part 2)

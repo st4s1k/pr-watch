@@ -88,7 +88,9 @@ fix prw question
 fix prw read refs
 fix prw reply
 fix prw report
+fix prw resolve
 fix prw step
+fix prw threads
 fix prw ticket-needed
 fix prw ticket-needed-done
 fix prw unask
@@ -133,6 +135,7 @@ prompts-and-skills prw check-staged
 prompts-and-skills prw check-staged --note
 prompts-and-skills prw checkout
 prompts-and-skills prw claim
+prompts-and-skills prw claim-ticket
 prompts-and-skills prw comment
 prompts-and-skills prw comment --folder --reply
 prompts-and-skills prw config
@@ -172,17 +175,26 @@ prompts-and-skills prw question
 prompts-and-skills prw question --blocks --file --for
 prompts-and-skills prw question --blocks --file --for --pr
 prompts-and-skills prw read
+prompts-and-skills prw read code
 prompts-and-skills prw read list
 prompts-and-skills prw read refs
 prompts-and-skills prw reply
 prompts-and-skills prw reply --description
+prompts-and-skills prw reply --diff
 prompts-and-skills prw reply --drop
 prompts-and-skills prw reply --folder
 prompts-and-skills prw repo
 prompts-and-skills prw report
 prompts-and-skills prw report --detail --pr
 prompts-and-skills prw report --pr
+prompts-and-skills prw resolve
 prompts-and-skills prw review
+prompts-and-skills prw review checks-end
+prompts-and-skills prw review checks-end --none
+prompts-and-skills prw review checks-start
+prompts-and-skills prw review conflict-end
+prompts-and-skills prw review conflict-end --none
+prompts-and-skills prw review conflict-start
 prompts-and-skills prw review end-pass --head --no-mark
 prompts-and-skills prw review release
 prompts-and-skills prw review self-end
@@ -191,12 +203,14 @@ prompts-and-skills prw review start-pass
 prompts-and-skills prw sessions
 prompts-and-skills prw step
 prompts-and-skills prw switches
+prompts-and-skills prw threads
 prompts-and-skills prw ticket-draft
 prompts-and-skills prw ticket-needed
 prompts-and-skills prw ticket-needed --what --why
 prompts-and-skills prw ticket-needed-done --why
 prompts-and-skills prw unask
 prompts-and-skills prw unclaim
+prompts-and-skills prw unclaim-ticket
 prompts-and-skills prw unwait
 prompts-and-skills prw wait
 prompts-and-skills prw writing check
@@ -217,7 +231,11 @@ review prw read refs
 review prw report
 review prw review answer
 review prw review ask
+review prw review checks-end
+review prw review checks-start
 review prw review claim
+review prw review conflict-end
+review prw review conflict-start
 review prw review end-pass
 review prw review heartbeat
 review prw review hide

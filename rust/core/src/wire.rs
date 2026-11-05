@@ -60,7 +60,8 @@ const VALUED: [&str; 49] = [
     "--what",
     "--why",
 ];
-const PLAIN: [&str; 30] = [
+const PLAIN: [&str; 31] = [
+    "--none",
     "--drop",
     "--description",
     "--auto",

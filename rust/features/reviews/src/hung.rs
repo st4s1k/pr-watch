@@ -30,7 +30,11 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if idle || late {
             end_running(ctx, state_dir, &key, ("hung", "app"))?;
             let head = ended_head(ctx, &key)?;
-            if late && !idle && try_again(ctx, &key, &head)? {
+            if late
+                && !idle
+                && crate::short::of(ctx.conn, &key).is_none()
+                && try_again(ctx, &key, &head)?
+            {
                 continue;
             }
             pass::ended_on(ctx, &key, &head)?;

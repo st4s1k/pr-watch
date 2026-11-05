@@ -11,7 +11,10 @@ use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{claim, closes, holds, hung, level, pass, refschange, start, ticketprint, view};
+use crate::{
+    claim, closes, holds, hung, level, pass, refschange, short, shortlook, start, textpass,
+    ticketprint, view,
+};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -22,7 +25,9 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) {
         .and_then(|()| settle(ctx, state_dir))
         .and_then(|()| ticketprint::watch(ctx, state_dir))
         .and_then(|()| refschange::watch(ctx, state_dir))
+        .and_then(|()| textpass::watch(ctx))
         .and_then(|()| discover(ctx, state_dir))
+        .and_then(|()| shortlook::run(ctx, state_dir))
         .and_then(|()| start::next(ctx, state_dir))
         .and_then(|()| view::write(ctx, state_dir));
     if let Err(why) = done {
@@ -99,8 +104,14 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     for key in pass::keys_in(ctx, "queued")? {
         let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
         let retry = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
-        let wanted =
-            reviewable(ctx, &key) && (asked || retry || by_itself(ctx, state_dir, &rules, &key));
+        let wanted = reviewable(ctx, &key)
+            && match short::of(ctx.conn, &key) {
+                Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
+                    short::wanted(state_dir, &rules, (kind, &picture)).as_deref()
+                        == Some(due.as_str())
+                }),
+                None => asked || retry || by_itself(ctx, state_dir, &rules, &key),
+            };
         if !wanted {
             pass::go(ctx, &key, "drop", "app")?;
             queue::del(ctx.conn, &key)?;
@@ -146,6 +157,7 @@ fn queue_if_needed(
     let picture = ctx.picture(key)?;
     let out_of_date = ticketprint::marked(ctx.conn, key).is_some()
         || refschange::marked(ctx.conn, key).is_some()
+        || textpass::marked(ctx.conn, key).is_some()
         || picture.staged_unread;
     if !out_of_date && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
         return Ok(());

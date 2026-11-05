@@ -4880,6 +4880,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   removes or renames one. Taking one away is a conscious edit of the fixture. Why: the maintainer, 2026-11-05: "why do
   running sessions prevent app update? can't the app pick up sessions after update? don't sessions run in another
   process?", then the quiz pick "A: update anyway (Recommended)".
+  Then (2026-11-05): the skill merge never skips a skill silently. A skill the release renamed (the table `RENAMED` in
+  `skills.rs`, now ticket-workflow to prw-ticket-workflow) carries its base along: `skills-base/<old>` becomes
+  `skills-base/<new>` when the release ships the new name and not the old, then the usual three-way merge runs. A skill
+  with an installed copy and no base is kept as yours, counted in "kept as yours" and named in actions.log. Why:
+  v1.293.0 renamed the folder; the base stayed under the old name, so two updates merged nothing and said
+  "0 kept as yours". A `~/.claude/skills/ticket-workflow` of your own is never touched.
 
 - **PR Watch runs on Windows, Linux and macOS; the move to Rust makes it so (2026-10-29).** The maintainer's main
   machine is Windows. From now on every Rust piece builds and passes its tests on all three systems, and no new

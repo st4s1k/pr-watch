@@ -21,6 +21,8 @@ pub struct Merged {
     /// Files that took the release's text or were merged with it.
     pub merged: usize,
     pub clashes: Vec<Clash>,
+    /// Skills with a copy but no merge base: kept as yours, not merged.
+    pub kept: Vec<String>,
 }
 
 /// The files under `dir`, relative, without `.DS_Store` and the `.new` files of an earlier clash.
@@ -60,18 +62,40 @@ fn merge_file(git: Option<&Git>, copy: &Path, base: &Path, new: &Path) -> Result
     }
 }
 
-/// Merge every installed skill with the release at `release_dir`. A skill with no copy or no base is not ours to merge.
+/// A skill the release renamed carries its base along: `skills-base/<old>` becomes `skills-base/<new>` when the release
+/// ships the new name and not the old. The copy is yours under the new name; the merge then runs as for any skill.
+fn carry_renamed_bases(state_dir: &Path, shipped: &[String]) {
+    let has = |name: &str| shipped.iter().any(|one| one == name);
+    for (old, new) in skills::RENAMED {
+        let (was, now) = (
+            state_dir.join("skills-base").join(old),
+            state_dir.join("skills-base").join(new),
+        );
+        if has(new) && !has(old) && was.is_dir() && !now.exists() {
+            let _ = fs::rename(&was, &now);
+        }
+    }
+}
+
+/// Merge every installed skill with the release at `release_dir`. A skill with no copy is not installed, so not ours to
+/// merge; one with a copy and no base is kept as yours and named in `kept`.
 pub fn update(state_dir: &Path, release_dir: &Path) -> Result<Merged, String> {
     let git = Git::find().ok();
     let ships = release::skills_in(release_dir);
     let mut done = Merged::default();
-    for name in skills::names(release_dir) {
+    let names = skills::names(release_dir);
+    carry_renamed_bases(state_dir, &names);
+    for name in names {
         let (copy, base, new) = (
             state_dir.join("skills").join(&name),
             state_dir.join("skills-base").join(&name),
             ships.join(&name),
         );
-        if !copy.is_dir() || !base.is_dir() {
+        if !copy.is_dir() {
+            continue;
+        }
+        if !base.is_dir() {
+            done.kept.push(name.clone());
             continue;
         }
         let mut list = Vec::new();
@@ -146,4 +170,81 @@ fn copy_base(from: &Path, to: &Path) -> Result<(), String> {
         put(&to.join(&rel), &bytes)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str =
+        "name: ticket-workflow\nline one\nline two\nline three\nline four\nline five\n";
+
+    /// A throwaway state folder and release folder under target/.
+    fn world(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let home = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../target/{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        (home.join("state"), home.join("release"), home)
+    }
+
+    fn write(file: PathBuf, text: &str) {
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    }
+
+    #[test]
+    fn a_skill_the_release_renamed_merges_into_the_copy_using_the_old_base() {
+        let (state, release, home) = world("merge-renamed");
+        // The copy is yours under the new name; the base is still under the old one.
+        write(
+            state.join("skills/prw-ticket-workflow/SKILL.md"),
+            &OLD.replace("line five", "line five of mine"),
+        );
+        write(state.join("skills-base/ticket-workflow/SKILL.md"), OLD);
+        write(
+            release.join("skills-prw/prw-ticket-workflow/SKILL.md"),
+            &OLD.replace("line one", "line one of the release"),
+        );
+        let done = update(&state, &release).unwrap();
+        let merged = fs::read_to_string(state.join("skills/prw-ticket-workflow/SKILL.md")).unwrap();
+        assert!(
+            merged.contains("line one of the release") && merged.contains("line five of mine"),
+            "{merged}"
+        );
+        assert_eq!(
+            (done.merged, done.clashes.len(), done.kept.len()),
+            (1, 0, 0)
+        );
+        assert!(
+            !state.join("skills-base/ticket-workflow").exists(),
+            "the base moved"
+        );
+        assert!(state
+            .join("skills-base/prw-ticket-workflow/SKILL.md")
+            .is_file());
+        let _ = fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn a_skill_with_a_copy_and_no_base_is_kept_as_yours_and_named() {
+        let (state, release, home) = world("merge-no-base");
+        write(state.join("skills/pr-fix/SKILL.md"), "mine\n");
+        write(release.join("skills/pr-fix/SKILL.md"), "the release\n");
+        let done = update(&state, &release).unwrap();
+        assert_eq!(done.kept, ["pr-fix"]);
+        assert_eq!(
+            fs::read_to_string(state.join("skills/pr-fix/SKILL.md")).unwrap(),
+            "mine\n"
+        );
+        let _ = fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn a_skill_with_no_copy_is_not_reported() {
+        let (state, release, home) = world("merge-no-copy");
+        write(release.join("skills/pr-fix/SKILL.md"), "the release\n");
+        let done = update(&state, &release).unwrap();
+        assert!(done.kept.is_empty());
+        let _ = fs::remove_dir_all(home);
+    }
 }

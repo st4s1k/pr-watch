@@ -183,6 +183,9 @@ fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Resul
 /// Skills a release no longer ships: taken out of an install once (their text moved into another skill).
 const RETIRED: [(&str, &str); 1] = [("simple-message", "writing-std")];
 
+/// Skills a release renamed (old name, new name): an update carries the old name's merge base to the new name.
+pub const RENAMED: [(&str, &str); 1] = [("ticket-workflow", "prw-ticket-workflow")];
+
 /// True when the two folders hold the same files with the same bytes.
 fn same_tree(a: &Path, b: &Path) -> bool {
     let list = |dir: &Path| -> Option<Vec<(String, PathBuf)>> {

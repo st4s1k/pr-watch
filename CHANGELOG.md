@@ -27,6 +27,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Start and Plan by itself refuse a ticket that a teammate's open PR names. Reviews of a teammate's PR no longer
   count as work on the ticket.
 
+### An update merges the ticket skill after its rename
+
+- **Fixed** Since v1.293.0 the update skipped your copy of `prw-ticket-workflow` without a word, because its merge base
+  was still stored under `ticket-workflow`. The base now moves to the new name, and the usual merge runs.
+- **Fixed** A skill with an installed copy and no merge base is no longer skipped silently: it stays yours, counts in
+  "kept as yours" and is named in actions.log.
+
 ### Card pills and order, part 4: calls, debates and handed changes
 
 - **Added** Nothing changes for you yet, since the Rust app is not the one you run. Its My PRs cards now fill `calls`,

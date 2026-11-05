@@ -117,11 +117,7 @@ impl Passes {
             passes
                 .iter()
                 .filter_map(|pass| {
-                    let name = format!("{}.jsonl", pass.claude);
-                    let log = logs
-                        .iter()
-                        .find(|path| path.file_name().is_some_and(|file| *file == *name))?;
-                    Some((pass.clone(), log.clone()))
+                    Some((pass.clone(), units::log_in(&logs, &pass.claude)?.clone()))
                 })
                 .collect(),
         )
@@ -180,14 +176,10 @@ impl Passes {
             let row = match at {
                 Some(at) => &mut rows[at].1,
                 None => {
-                    let label = KINDS
-                        .iter()
-                        .find(|(name, _)| *name == key)
-                        .map_or("Other", |(_, label)| label);
                     rows.push((
                         key.to_string(),
                         KindRow {
-                            label,
+                            label: kind_label(key),
                             passes: 0,
                             models: Vec::new(),
                             units: 0.0,
@@ -204,34 +196,34 @@ impl Passes {
                 }
             }
         }
-        let place = |name: &str| {
-            KINDS
-                .iter()
-                .position(|(kind, _)| *kind == name)
-                .unwrap_or(KINDS.len())
-        };
-        rows.sort_by_key(|(name, _)| place(name));
+        rows.sort_by_key(|(name, _)| kind_place(name));
         rows
     }
 
     /// The model words of a pass's replies, most used first.
     fn models_of(&self, pass: &Pass) -> Vec<&'static str> {
-        let Some((_, log)) = self.0.iter().find(|(one, _)| one.claude == pass.claude) else {
-            return Vec::new();
-        };
-        let mut counts: Vec<(&'static str, usize)> = Vec::new();
-        for reply in units::replies(log)
+        self.0
             .iter()
-            .filter(|reply| !reply.model.is_empty())
-        {
-            match counts.iter_mut().find(|(word, _)| *word == reply.model) {
-                Some((_, count)) => *count += 1,
-                None => counts.push((reply.model, 1)),
-            }
-        }
-        counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
-        counts.into_iter().map(|(word, _)| word).collect()
+            .find(|(one, _)| one.claude == pass.claude)
+            .map(|(_, log)| units::models(log))
+            .unwrap_or_default()
     }
+}
+
+/// The words of a kind key (`kind_key`): Settings' own, else "Other".
+pub fn kind_label(key: &str) -> &'static str {
+    KINDS
+        .iter()
+        .find(|(name, _)| *name == key)
+        .map_or("Other", |(_, label)| label)
+}
+
+/// Where a kind key comes in Settings' order; the kinds it does not list last.
+pub fn kind_place(key: &str) -> usize {
+    KINDS
+        .iter()
+        .position(|(name, _)| *name == key)
+        .unwrap_or(KINDS.len())
 }
 
 /// The kind a pass counts under: its own when Settings lists it, else "other".

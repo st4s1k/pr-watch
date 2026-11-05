@@ -1,6 +1,6 @@
 //! The header's parts of /api/status: the watcher and its chip, Auto review's switch with its limits and hours,
-//! Auto-rebase, the Errors and Sessions badges, the look and What's new. A part that cannot be read is left out, never
-//! shown as nothing: the page keeps what it had.
+//! Auto-rebase, the Errors and Sessions badges, the toasts of new errors, the look and What's new. A part that cannot
+//! be read is left out, never shown as nothing: the page keeps what it had.
 use prw_core::clock;
 use prw_core::settings;
 use prw_core::store::Connection;
@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::app::Shared;
 use crate::routes::look;
+use crate::slices;
 
 pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     let (state_dir, now) = (&shared.state_dir, clock::now());
@@ -29,9 +30,9 @@ pub fn add(shared: &Shared, conn: &Connection, answer: &mut Value) {
     running.sort();
     answer["autoRebase"] =
         json!({"on": settings::auto_rebase(state_dir), "running": running, "summary": null});
-    if let Ok(records) = prw_errors::list(conn, false) {
-        let (open, worst) = prw_errors::summary(&records);
-        answer["errors"] = json!({"open": open, "worst": worst});
+    if let Some(errors) = slices::errors(conn, now) {
+        answer["errors"] = errors["errors"].clone();
+        answer["notices"] = errors["notices"].clone();
     }
     if let Ok(badge) = prw_sessions::view::badge(state_dir, conn) {
         answer["sessions"] = badge;

@@ -342,7 +342,7 @@ yet", so a saved export is enough for a story to be listed.
 | `## Acceptance` table (above) | each AC's state |
 | `Check: <AC> waits on <code> from <url>, …` in `WORK.md` (the URLs on that line or on the lines right under it) | the acceptance card: how many URLs answer the code; read every 2 minutes; a URL whose code changes is told to the session (0.37.0, 2 minutes since 0.37.1) |
 | Slack thread links (`https://….slack.com/archives/…`) in `WORK.md`, `SLACK-*.md`, `JIRA-*.md` | the Slack card: each link with its file and the words beside it; keep the words saying what the thread is |
-| the story and subtask keys (H1, subtask table) | the Jira card, read from Jira itself: the tickets as a tree (story, open subtasks, closed ones folded, linked tickets under Jira's own link words, each over its PRs in any repo and their deploy), and what is new (a linked ticket's status, assignee and comments only); a linked ticket's new status, a PR of it that opens, merges or closes, and its deploy ending green or red are told to the session (0.35.0, 0.36.0) |
+| the story and subtask keys (H1, subtask table) | the Jira card, read from Jira itself: the tickets as a tree (story, every subtask in order with its status, closed ones too; linked tickets under Jira's own link words, each over its PRs in any repo and their deploy; the closed linked tickets folded into the last line), and what is new (a linked ticket's status, assignee and comments only); a linked ticket's new status, a PR of it that opens, merges or closes, and its deploy ending green or red are told to the session (0.35.0, 0.36.0) |
 
 Three more files in the same folder when they apply:
 

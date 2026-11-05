@@ -9,6 +9,7 @@ use crate::limits::Limits;
 use crate::prwcall;
 use crate::reads;
 use crate::shell;
+use crate::Pass;
 
 /// What a refused call is told to do instead, for a program that is not the kind's.
 fn not_yours(program: &str, limits: &Limits) -> String {
@@ -24,31 +25,31 @@ fn not_yours(program: &str, limits: &Limits) -> String {
     )
 }
 
-/// Why the command may not run, or `Ok(heavy)`: true when it is a build that waits for the computer. `session` is the
+/// Why the command may not run, or how it passes. `session` is the
 /// one that runs it, whose own saved output its reads may name.
 pub fn check(
     text: &str,
     (cwd, session): (&Path, Option<&str>),
     limits: &Limits,
-) -> Result<bool, String> {
+) -> Result<Pass, String> {
     let words = shell::words(text)?;
     let (program, args) = words.split_first().expect("a command has a program");
     let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
     if name.strip_suffix(".exe").unwrap_or(name) == "prw" {
-        return prwcall::check(program, args, limits).map(|()| false);
+        return prwcall::check(program, args, limits).map(|()| Pass::Plain);
     }
     if program.contains('/') && !builds::own_script(program) {
         return Err(format!("name the program, not a path ({program})"));
     }
     match name {
-        "git" => gitcall::check(args, cwd, limits).map(|()| false),
-        "gh" => ghcall::check(args, limits).map(|()| false),
+        "git" => gitcall::check(args, cwd, limits),
+        "gh" => ghcall::check(args, limits).map(|()| Pass::Plain),
         _ if reads::is_read(name) => {
-            reads::check(name, args, (cwd, session), limits).map(|()| false)
+            reads::check(name, args, (cwd, session), limits).map(|()| Pass::Plain)
         }
         _ if limits.spec.builds => builds::check(&words, cwd, limits)
             .map_err(|why| why.unwrap_or_else(|| not_yours(name, limits)))
-            .map(|()| true),
+            .map(|()| Pass::Heavy),
         _ => Err(not_yours(name, limits)),
     }
 }

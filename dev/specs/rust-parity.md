@@ -460,7 +460,7 @@ fixpush | Network failure of a session's GitHub step: `net-failed`, told again a
 guard | Refuse merge (gh pr merge/review, merge via MCP) | in Rust: guard/src/ghcall.rs, tools.rs `server` |
 guard | Never push (whitelist: no git push at all); push goes through `prw fixes-staged` | in Rust: guard/src/gitcall.rs `push_line` | stricter than old
 guard | gh api with write verbs/mutations refused | in Rust: guard/src/ghcall.rs | SENDS list
-guard | Writes only in its own folders, temp, memory folder of the project | partial: guard/src/limits.rs, tools.rs | no memory-folder rule found
+guard | Writes only in its own folders, temp, memory folder of the project | in Rust: guard/src/limits.rs `is_own_memory`, tools.rs | leftovers_guard::a_session_writes_in_the_memory_folder_of_its_start_folder_and_nowhere_else_under_the_config
 guard | Jira writes refused; ticket session may comment/transition on its keys | in Rust: guard/src/tools.rs JIRA_WRITES, limits.rs jira_keys, prwcall.rs |
 guard | `prw` words limited per kind of session | in Rust: guard/src/prwcall.rs, kinds.rs |
 guard | Bash read like Bash (quotes, heredocs, $(), bash -c, xargs, launchctl) | in Rust (changed): guard/src/shell.rs refuses any pipe, redirect, $ or ; | one plain command per call, program by name
@@ -840,7 +840,7 @@ shortpass, shorttop, solveconflict, conflictsession, stackhand | Solve conflicts
 rebasenow, rebasetell, fixmove | Rebase now/all behind; tell the ticket's session after a rebase; fix worktree moves to new head | in Rust: features/rebase/src, features/push | tell + worktree move: missing (part 2)
 pushready, pushfixes, pushseen, postreplies, fixplace, localreview | Auto-push when findings settled, one commit, lease; post staged replies; local review before push | in Rust: features/push/src, prw pushwords (post-replies, fixes-staged) | local review of staged fixes: missing (part 2)
 pullnote | Session on the branch hears once that PR Watch pushed fixes, "pull" | missing | grep: none
-handchange, handgrants | Hand a change to the fix session; lend git rebase --onto / cherry-pick in the worktree | in Rust: prw change/change-done (fixwords) | lending of the git command: missing (grep none)
+handchange, handgrants | Hand a change to the fix session; lend git rebase --onto / cherry-pick in the worktree | in Rust: prw change/change-done (fix/src/hand.rs), core/src/lent.rs, guard/src/gitcall.rs | leftovers_guard::a_handed_rebase_is_lent_to_the_prs_sessions_in_its_worktree_and_to_no_other_command, a_handed_cherry_pick_is_lent_with_its_continue_and_abort
 answers, closedpr, answerclock, reviewowes, openlist | ack / not-mine / open; refused on closed PR; unanswered turns red; "open" lists items | in Rust: prw ack, not-mine, open; features/pr/src | red-clock rule: missing (part 2)
 owners, ownerclash, needsyou, promptwait | Owner line per open item; error when parts disagree on owner; "what waits for you"; session waits on prompt | in Rust: features/pr/src/{items,flow}.rs, cards/src/ready.rs | ownerclash error missing; promptwait not a Rust thing (part 2)
 claims | claim / unclaim a PR for a session | in Rust: prw claim / unclaim, fix/src/claim.rs | words listed

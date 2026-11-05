@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use crate::bash;
 use crate::limits::Limits;
+use crate::Pass;
 
 const READERS: [&str; 4] = ["Read", "Glob", "Grep", "LS"];
 const WRITERS: [&str; 4] = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
@@ -28,8 +29,8 @@ const JIRA_WRITES: [&str; 8] = [
     "link",
 ];
 
-/// Why the call may not run, or `Ok(heavy)`: true when it is a build that waits while the computer is loaded.
-pub fn check(call: &Value, limits: &Limits) -> Result<bool, String> {
+/// Why the call may not run, or how it passes.
+pub fn check(call: &Value, limits: &Limits) -> Result<Pass, String> {
     let tool = call["tool_name"].as_str().unwrap_or_default();
     let input = &call["tool_input"];
     let cwd = call["cwd"]
@@ -44,10 +45,10 @@ pub fn check(call: &Value, limits: &Limits) -> Result<bool, String> {
             (&cwd, session),
             limits,
         ),
-        t if READERS.contains(&t) => read(input, &cwd, session, limits).map(|()| false),
-        t if WRITERS.contains(&t) => write(input, &cwd, session, limits).map(|()| false),
-        t if t.starts_with("mcp__") => server(t).map(|()| false),
-        _ => Ok(false),
+        t if READERS.contains(&t) => read(input, &cwd, session, limits).map(|()| Pass::Plain),
+        t if WRITERS.contains(&t) => write(input, &cwd, session, limits).map(|()| Pass::Plain),
+        t if t.starts_with("mcp__") => server(t).map(|()| Pass::Plain),
+        _ => Ok(Pass::Plain),
     }
 }
 
@@ -71,7 +72,9 @@ fn write(input: &Value, cwd: &Path, session: Option<&str>, limits: &Limits) -> R
         .or(input["notebook_path"].as_str())
         .unwrap_or_default();
     if !path.is_empty()
-        && (limits.may_write(path, cwd) || limits.is_own_scratchpad(path, cwd, session))
+        && (limits.may_write(path, cwd)
+            || limits.is_own_scratchpad(path, cwd, session)
+            || limits.is_own_memory(path, cwd))
     {
         Ok(())
     } else {

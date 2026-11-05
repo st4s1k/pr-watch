@@ -32,6 +32,8 @@ pub struct Limits {
     pub spec: &'static Spec,
     folders: Vec<PathBuf>,
     readable: Vec<PathBuf>,
+    /// The memory folder Claude Code gives a session started in its first folder; none when its name is not known.
+    memory: Option<PathBuf>,
     pub jira_keys: Vec<String>,
     pub prw: String,
 }
@@ -65,6 +67,7 @@ impl Limits {
             .collect();
         Ok(Limits {
             spec: kind.spec(),
+            memory: folders.first().and_then(|start| memory_folder(start)),
             folders,
             readable,
             jira_keys: raw
@@ -89,6 +92,14 @@ impl Limits {
         }
     }
 
+    /// True when `path` is in the memory folder Claude Code keeps for the folder it started in: the one place under
+    /// Claude Code's config folder it may write.
+    pub fn is_own_memory(&self, path: &str, cwd: &Path) -> bool {
+        self.memory
+            .as_ref()
+            .is_some_and(|memory| resolve(&expand(path), cwd).starts_with(memory))
+    }
+
     /// True when `path` is inside the folders it may read.
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
         inside(&resolve(&expand(path), cwd), &self.readable)
@@ -109,6 +120,31 @@ impl Limits {
     pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
         in_own_temp_folder(path, cwd, session, "scratchpad")
     }
+}
+
+/// `<config folder>/projects/<start folder, each sign but a letter or digit a "-">/memory`. Claude Code shortens a name over
+/// 200 signs with a hash that is not known here: such a session gets none.
+fn memory_folder(start: &Path) -> Option<PathBuf> {
+    let name: String = start
+        .to_string_lossy()
+        .chars()
+        .map(|sign| {
+            if sign.is_ascii_alphanumeric() {
+                sign
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let config = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| dirs_home().map(|home| home.join(".claude")))?;
+    (name.len() <= 200).then(|| {
+        resolve(
+            &config.join("projects").join(name).join("memory"),
+            Path::new("/"),
+        )
+    })
 }
 
 /// The keys in the file PR Watch renews for the session, one a line; none when there is no file.

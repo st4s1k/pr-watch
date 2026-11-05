@@ -1,7 +1,10 @@
 //! git: the reads every session has, in its folder; the few writes its kind has; never a push.
 use std::path::Path;
 
+use prw_core::{home, lent};
+
 use crate::limits::Limits;
+use crate::Pass;
 
 const READS: [&str; 12] = [
     "diff",
@@ -27,7 +30,7 @@ const DENIED: [&str; 6] = [
     "--no-index",
 ];
 
-pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String> {
+pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<Pass, String> {
     let (folder, args) = match args {
         [flag, folder, rest @ ..] if flag == "-C" => (Path::new(folder.as_str()), rest),
         _ => (Path::new("."), args),
@@ -40,6 +43,9 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String>
     }
     if sub == "push" {
         return Err(push_line(limits));
+    }
+    if is_lent(args, (folder, cwd), limits) {
+        return Ok(Pass::Lent);
     }
     if !READS.contains(&sub.as_str()) && !limits.spec.git_writes.contains(&sub.as_str()) {
         return Err(format!(
@@ -63,7 +69,16 @@ pub fn check(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String>
     if !limits.may_write(&folder.to_string_lossy(), cwd) {
         return Err("git runs only in your own folder".into());
     }
-    Ok(())
+    Ok(Pass::Plain)
+}
+
+/// A rebase or a cherry-pick a handed change lends (`prw_core::lent`), in the folder it names or the one it runs in.
+fn is_lent(args: &[String], (folder, cwd): (&Path, &Path), limits: &Limits) -> bool {
+    let words: Vec<String> = std::iter::once("git".to_string())
+        .chain(args.iter().cloned())
+        .collect();
+    limits.may_write(&folder.to_string_lossy(), cwd)
+        && home::state_dir(None).is_ok_and(|state| lent::allows(&state, &cwd.join(folder), &words))
 }
 
 fn push_line(limits: &Limits) -> String {

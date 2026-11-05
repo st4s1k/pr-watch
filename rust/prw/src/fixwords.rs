@@ -88,7 +88,7 @@ pub fn run(
             on,
             (what, args.flag("--why"), args.flag("--finding")),
         ),
-        ("change-done", [id, did]) => hand::done(&mut ctx, on, id, did, folder),
+        ("change-done", [id, did]) => hand::done(&mut ctx, state_dir, on, id, did, folder),
         ("claim", []) => claim::take(&mut ctx, on),
         ("unclaim", []) => claim::give_back(&mut ctx, on),
         ("net-failed", [step, error]) => report::net_failed(&mut ctx, on, step, error),

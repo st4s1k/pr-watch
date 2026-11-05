@@ -4,7 +4,7 @@
 // why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.
 // The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
 // its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
-// A VIP item (its queue row, found by title) has a VIP pill right of its title and a violet bar, not green.
+// A VIP item (its flight says so, by the item's id) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
 use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
@@ -60,8 +60,6 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 quiet(ui, format!("From dev/queue/tools, built {by}"), TEXT3);
             }
             let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
-            // an item is VIP by its queue row, found by title: the Rust lane has a second builder
-            let vip = |title: &str| l.queue.rows.iter().any(|x| x.vip && crate::room::plain(&x.title) == crate::room::plain(title));
             // the queue's building item replaces "Nothing builds or ships now." (honest state)
             if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) = (&l.runner, &l.flight, building) {
                 return building_row(ui, l.key, x, x.vip);
@@ -70,7 +68,7 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
                 (_, Ok(InFlight::Item(f))) => {
-                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), vip(&f.item));
+                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), f.vip);
                     if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
                         building_row(ui, l.key, x, x.vip);
                     }

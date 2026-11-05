@@ -18,6 +18,7 @@ use super::shipped::{own_suites, shipped};
 use super::shipping::StageState;
 use super::stages::{self, Stage};
 use super::stuckstage::{mark, stuck_build};
+use super::vipneeds;
 use super::{when, Kept};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -51,6 +52,9 @@ pub struct Flight {
     /// "HH:MM": when its release is expected ("" when not known)
     #[serde(default)]
     pub release_eta: String,
+    /// The item is VIP (a mark lifts its id, vipneeds.rs): the card draws its pill and a violet bar
+    #[serde(default)]
+    pub vip: bool,
 }
 
 /// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
@@ -113,6 +117,8 @@ pub(super) struct Ctx<'a> {
     /// The other runner holds the cargo tests lock
     pub(super) cargo: bool,
     pub(super) asleep: Vec<Note>,
+    /// The ids the VIP marks lift (vipneeds.rs)
+    pub(super) vip: &'a [String],
 }
 
 /// "HH:MM" of a moment, this Mac's time
@@ -127,6 +133,7 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     let lock = kept.read(&with.tools.join("state/.ship.lock/pid")).unwrap_or_default().trim().to_string();
     let cargo_lock = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/prw-test.lock/pid"));
     let cargo_lock = cargo_lock.and_then(|p| kept.read(&p)).unwrap_or_default().trim().to_string();
+    let vip = vipneeds::lifted(kept, with.tools);
     let asleep = hang::notes(&kept.read(&with.tools.join("state/.mac-sleep")).unwrap_or_default());
     let mut out = vec![];
     for row in &ROWS {
@@ -135,7 +142,7 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
         let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "rust2" { "rust" } else { row.key });
         let theirs = !lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
         let cargo = !cargo_lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&cargo_lock));
-        let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone() };
+        let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone(), vip: &vip };
         out.push((row.key, lane(kept, &c)));
     }
     out
@@ -171,17 +178,17 @@ fn released_at(log: &[String], version: &str, now: Timestamp) -> Option<String> 
     Some(when::said(stamp_at(line)?, &now.to_zoned(TimeZone::system())))
 }
 
-/// The item's file in its lane's queue folder, else its done folder: its size, kind and text
-pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, String) {
+/// The item's file in its lane's queue folder, else its done folder: its size, kind, text and whether its id is lifted by a VIP mark
+pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> (Option<Size>, Option<Kind>, String, bool) {
     let queue = c.with.tools.join("queue");
     for sub in [c.row.folder.to_string(), format!("done/{}", c.row.folder)] {
         let found = items::fields_in(kept, &queue, &sub).rows.into_iter().find(|(i, _, _)| items::same_title(&i.title, title));
         if let Some((i, _, _)) = found {
             let md = i.content.first().and_then(|p| kept.read(&queue.join(p))).unwrap_or_default();
-            return (Some(i.size), Some(i.kind), md);
+            return (Some(i.size), Some(i.kind), md, c.vip.contains(&i.id));
         }
     }
-    (None, None, String::new())
+    (None, None, String::new(), false)
 }
 
 /// What a build of this item cost on its own: its session's cost so far while it builds; once it answered READY, the build of
@@ -202,7 +209,7 @@ pub(super) fn units(c: &Ctx, building: Option<&Building>, commit: &str, item: &s
 /// The item being built, nothing in flight before it
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<Flight, String> {
     let item = dots_off(&b.item);
-    let (size, kind, md) = item_file(kept, c, &item);
+    let (size, kind, md, vip) = item_file(kept, c, &item);
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     let usual_build = c.with.usual.iter().find(|(k, _)| *k == c.row.key).and_then(|(_, m)| *m);
     let expected = buildcosts::minutes_of(c.with.built, sized.0, sized.1).or(usual_build).filter(|m| *m != 0.0).unwrap_or(30.0);
@@ -229,5 +236,6 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         since: hm(began),
         by: None,
         release_eta: hm(c.now + SignedDuration::from_secs_f64(((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0)),
+        vip,
     })
 }

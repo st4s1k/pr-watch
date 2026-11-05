@@ -54,6 +54,7 @@ fn rust_in_check() -> Flight {
         since: "09:52".into(),
         by: None,
         release_eta: String::new(),
+        vip: false,
     }
 }
 
@@ -73,6 +74,7 @@ fn rust_in_build() -> Flight {
         since: "09:52".into(),
         by: None,
         release_eta: "10:40".into(),
+        vip: false,
     }
 }
 

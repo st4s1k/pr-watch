@@ -10,10 +10,11 @@ use super::buildcosts::{self, Built};
 use super::flight::{hm, By, Flight, InFlight};
 use super::hang::hours_minutes;
 use super::holds::{iso, tools_paused_at};
-use super::items::{dots_off, same_title, Kind, Size};
+use super::items::{self, dots_off, same_title, Kind, Size};
 use super::sessions::{Cost, Sessions};
 use super::shipping::StageState;
 use super::stages::{Stage, StageName};
+use super::vipneeds;
 use super::{text, Kept};
 use jiff::Timestamp;
 use serde_json::Value;
@@ -175,6 +176,12 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     titled.or_else(|| mine().next()).map(|b| b.units)
 }
 
+/// Whether a VIP mark lifts the Tools item of this title, by its id in dev/queue/tools
+fn is_vip(kept: &mut Kept, tools: &Path, title: &str) -> bool {
+    let lifted = vipneeds::lifted(kept, tools);
+    items::folder(kept, &tools.join("queue"), "tools").rows.iter().any(|(i, _, _)| same_title(&i.title, title) && lifted.contains(&i.id))
+}
+
 /// The item in flight of the Tools lane, or why it cannot be made; `record` as read
 pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, String>, sessions: &Sessions, built: &[Built], now: Timestamp) -> Result<InFlight, String> {
     let Some(r) = record.as_ref().map_err(String::clone)? else { return Ok(InFlight::Nothing) };
@@ -204,5 +211,6 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
         since: began,
         by: Some(r.by),
         release_eta: String::new(),
+        vip: is_vip(kept, tools, &r.item),
     }))
 }

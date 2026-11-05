@@ -160,6 +160,33 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
     assert_eq!(item_of(&w.flights(&log), "queue").item, "Something else, part 3: other rows");
 }
 
+/// A VIP mark on the item in flight (found by its id, not its title) makes its flight VIP: under its part title, and for builder 2
+#[test]
+fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() {
+    let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
+    w.panes.push(("pr-watch-rust-2".into(), "600".into()));
+    let title = "One look across the app: each section one surface.";
+    w.t.item("app", "one-look", json!({"title": title, "size": "L"}));
+    w.t.file("queue/items/one-look.md", "Why: x.\nBuilt in five parts. Part 1 built 2026-10-29: the head.\nNext, part 2: the main page's rows (the rows only).\n");
+    w.t.item("rust", "second", json!({"title": "The second builder's item."}));
+    w.sessions.runner = vec![session("", "build", "201", 9, ""), session("rust2", "build", "601", 9, "")];
+    let log = [format!("10:20 start: {title}"), "10:21 [rust 2] start: The second builder's item.".to_string()];
+    let log: Vec<&str> = log.iter().map(String::as_str).collect();
+    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "rust2"));
+    assert_eq!(first.item, "One look across the app, part 2 of 5: the main page's rows");
+    assert!(!first.vip && !second.vip, "no mark, no VIP");
+    w.t.file("state/vip-queue.json", &json!([{"title": title}]).to_string());
+    w.t.file("state/vip-rust.json", &json!([{"title": "The second builder's item."}]).to_string());
+    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "rust2"));
+    assert!(first.vip, "the part title is not the item's title: the id says it is marked");
+    assert!(second.vip, "builder 2's item is not in the Rust rows: its id says it is marked");
+    // an item that a VIP needs is VIP too
+    w.t.file("state/vip-queue.json", "[]");
+    w.t.item("rust", "third", json!({"title": "A third.", "needs": ["second"]}));
+    w.t.file("state/vip-rust.json", &json!([{"title": "A third."}]).to_string());
+    assert!(item_of(&w.flights(&log), "rust2").vip, "what the VIP needs counts as VIP");
+}
+
 #[test]
 fn what_a_build_cost_comes_from_its_own_session_or_the_finished_build_of_its_lane() {
     let mut w = Lanes::new("units", &format!("{LOOPS}  201   200     9:00 claude -p go\n"));

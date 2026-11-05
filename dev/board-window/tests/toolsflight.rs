@@ -52,6 +52,14 @@ fn queue_of(t: &Tools) -> Vec<(String, bool)> {
 }
 
 #[test]
+fn a_vip_item_in_flight_is_vip() {
+    let t = world("vip", json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "by": "runner"}));
+    assert!(!item_of(&t).vip, "no mark");
+    t.file("state/vip-tools.json", r#"[{"title": "The tool."}]"#);
+    assert!(item_of(&t).vip, "its id is marked");
+}
+
+#[test]
 fn a_record_at_build_shows_build_running_and_the_item_first_in_the_queue_marked() {
     let t = world("build", json!({"item": "The tool.", "size": "S", "kind": "behaviour", "stage": "build", "since": "2026-10-30T10:00:00", "note": "building again", "by": "runner"}));
     let f = item_of(&t);

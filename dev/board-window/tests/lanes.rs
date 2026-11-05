@@ -284,6 +284,7 @@ fn the_lane_line_is_below_the_top_bar() {
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
+        vip: false,
     };
     common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
     let mut h = board(r, 400.0);
@@ -342,7 +343,7 @@ fn a_vip_row_has_a_bar_and_a_tint() {
     common::picture(&mut h, "vip-bar-and-tint", Some(frame));
 }
 
-/// The Rust lane with "Running" in flight, its queue row (the building one, VIP or not) of the same title
+/// The Rust lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
 fn running(vip: bool) -> H {
     let mut r = world(false);
     let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false };
@@ -358,14 +359,9 @@ fn running(vip: bool) -> H {
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
+        vip,
     };
     common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
-    common::queue(&mut r, "rust", |q| {
-        q.rows[0].title = "Running".into();
-        q.rows[0].building = true;
-        q.rows[0].vip = vip;
-        q.rows[1].vip = !vip; // another row, whose mark says nothing about the one in flight
-    });
     board(r, 2200.0)
 }
 
@@ -393,21 +389,33 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     }
 }
 
-/// The "Building" line, for the queue's building item that In flight shows none for, gets the tag too
+/// The Rust lane read from real files by the real reader (the lanes case, with a VIP item being built in parts): In flight
+/// shows the item by its part's title, with a VIP tag right of it and a violet bar, and the Building line under it, which
+/// names the item's full title, has the tag too
 #[test]
-fn a_vip_building_line_has_a_tag() {
-    let mut r = world(false);
-    common::queue(&mut r, "rust", |q| {
-        q.rows[0].building = true;
-        q.rows[0].vip = true;
-    });
-    common::flight(&mut r, "rust", |f| *f = InFlight::Nothing);
-    let h = board(r, 2200.0);
+fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_line() {
+    use prw_dev::theme::{GREEN, VIOLET};
+    let case = common::Case::new("lanes");
+    let title = "My tickets in Rust: Start and the plan as the old app did them";
+    case.tools.item("rust", "my-tickets", json!({"title": title, "size": "L"}));
+    case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
+    case.tools.file("state/vip-rust.json", &json!([{"title": title}]).to_string());
+    let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
+    case.tools.file("state/queue.log", &format!("{log}2026-10-31 14:15 [rust] start: {title}\n"));
+    let mut read = json!({});
+    let at = prw_dev::reader::Moment::made_up(case.path(), &common::source("lanes"));
+    prw_dev::reader::overlay_at(&mut prw_dev::reader::Kept::default(), case.path(), &at, &mut read);
+    let mut h = board(read, 2200.0);
     let frame = card(&h, "RUST IN FLIGHT").frame;
     let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
-    let title = words(&h, "Title of rust-old-files").remove(0);
-    assert_eq!(tags.len(), 1, "one VIP tag on the Building line");
-    assert!(tags[0].rect.left() > title.rect.right() - 1.0, "the tag is right of the title");
+    let part = texts_and_dots(&h).0.into_iter().find(|t| t.words.starts_with("My tickets in Rust, part 7 of 8") && frame.contains_rect(t.rect)).expect("the part's title");
+    let full = texts_and_dots(&h).0.into_iter().find(|t| t.words == title && frame.contains_rect(t.rect)).expect("the Building line's title");
+    assert_eq!(tags.len(), 2, "a VIP tag on the flight and one on the Building line");
+    let right_of = |tag: &Text, title: &Text| tag.rect.left() > title.rect.right() - 1.0 && (tag.rect.center().y - title.rect.center().y).abs() < 3.0;
+    assert!(tags.iter().any(|t| right_of(t, &part)) && tags.iter().any(|t| right_of(t, &full)), "each tag is right of its title");
+    let bar = |c| fills(&h, c).into_iter().filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r)).count();
+    assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
+    common::picture(&mut h, "vip-in-flight-real", Some(frame));
 }
 
 #[test]

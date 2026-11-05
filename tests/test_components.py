@@ -143,14 +143,14 @@ class Components(ReadOnly):
                         "the check sees a cut: a repo's line, in 40 px")
 
     def test_update_shows_only_when_it_can_help(self):
-        page = self.page("/gallery?only=updatejobs", "document.querySelectorAll('.gstate').length > 0")
+        page = self.page("/gallery?only=repos", "document.querySelectorAll('.gstate').length > 0")
         shows = lambda update: page.js(f"updateJobs.buttonShows({json.dumps(update)})")
         behind = {"behind": 1}
         self.assertTrue(shows(behind), "auto-update off: as today")
         self.assertFalse(shows({"behind": 0}), "nothing new")
         self.assertFalse(shows({**behind, "installing": {"version": "v1.2.0"}}), "an update installs now")
         self.assertFalse(shows({**behind, "autoUpdate": True}), "it installs by itself")
-        self.assertTrue(shows({**behind, "autoUpdate": True, "autoWait": {"jobs": ["api #1"]}}), "waits on a job")
+        self.assertTrue(shows({**behind, "autoUpdate": True, "autoWait": {"jobs": ["api #1"]}}), "its last try waits")
         self.assertTrue(shows({**behind, "autoUpdate": True, "dirty": ["bin/x.py"]}), "local changes block it")
         self.assertTrue(shows({**behind, "autoUpdate": True, "ahead": 2}), "a diverged copy blocks it")
         self.assertTrue(shows({**behind, "autoUpdate": True, "autoResult": {"ok": False}}), "its last try failed")

@@ -24,6 +24,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Added** Before a merge, `prw` asks `gh api user`. When gh is logged in as another account, nothing merges and Errors
   names that login. The check is shared (`prw_core::login`), so the other acts that write can use it.
 
+### An update installs at once, also while sessions work
+- **Changed** The automatic update and Update now no longer wait for a session that starts or works, and Update no
+  longer asks. The session goes on and calls the new `prw`; its words and flags keep their old forms.
+- **Changed** An update still waits up to 5 minutes for a running check, and still refuses local changes and commits
+  of your own.
+- **Added** A test holds every `prw` word and flag the sessions were told to use. A release that removes or renames
+  one fails it.
+
 ## v1.292.0 · 2026-11-05
 
 ### A new review pass hides our older locks and requests

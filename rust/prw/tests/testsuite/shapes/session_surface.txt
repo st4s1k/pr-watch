@@ -1,0 +1,233 @@
+build prw ask
+build prw change
+build prw chat
+build prw config
+build prw decided
+build prw fixes-staged
+build prw jira attachments
+build prw jira changes
+build prw jira comment
+build prw jira description
+build prw jira fetch
+build prw jira qa
+build prw jira render
+build prw jira root
+build prw jira text
+build prw jira transition
+build prw libfile
+build prw now
+build prw open
+build prw pr-staged --body-file --message-file --title
+build prw question
+build prw read refs
+build prw repo
+build prw report
+build prw step
+build prw ticket-needed
+build prw ticket-needed-done --why
+build prw unask
+build prw unwait
+build prw wait
+build prw writing check
+chat prw chat
+chat prw config
+chat prw jira attachments
+chat prw jira changes
+chat prw jira description
+chat prw jira fetch
+chat prw jira render
+chat prw jira root
+chat prw jira text
+chat prw libfile
+chat prw read /api/
+chat prw read board
+chat prw read code
+chat prw read list
+chat prw read log
+chat prw read pr
+chat prw read prs
+chat prw read refs
+chat prw read ticket
+chat prw sessions --last
+chat prw ticket-draft
+chat prw writing check
+check prw check-call
+check prw check-staged
+check prw libfile
+check prw read refs
+check prw report
+check prw writing check
+conflict prw conflicts-call
+conflict prw conflicts-solved
+conflict prw libfile
+conflict prw read refs
+conflict prw report
+conflict prw writing check
+fix prw ack
+fix prw change
+fix prw change-done
+fix prw claim
+fix prw comment
+fix prw config
+fix prw decided
+fix prw fixes-staged
+fix prw jira attachments
+fix prw jira changes
+fix prw jira description
+fix prw jira fetch
+fix prw jira render
+fix prw jira root
+fix prw jira text
+fix prw libfile
+fix prw net-failed
+fix prw not-mine
+fix prw now
+fix prw open
+fix prw post-replies
+fix prw question
+fix prw read refs
+fix prw reply
+fix prw report
+fix prw step
+fix prw ticket-needed
+fix prw ticket-needed-done
+fix prw unask
+fix prw unclaim
+fix prw unwait
+fix prw wait
+fix prw writing check
+plan prw ask
+plan prw chat
+plan prw config
+plan prw decided
+plan prw jira attachments
+plan prw jira changes
+plan prw jira comment
+plan prw jira description
+plan prw jira fetch
+plan prw jira qa
+plan prw jira render
+plan prw jira root
+plan prw jira text
+plan prw jira transition
+plan prw libfile
+plan prw now
+plan prw question
+plan prw read refs
+plan prw repo
+plan prw report
+plan prw step
+plan prw ticket-needed
+plan prw ticket-needed-done --why
+plan prw unask
+plan prw writing check
+prompts-and-skills prw ack
+prompts-and-skills prw ask
+prompts-and-skills prw ask --recommended --why
+prompts-and-skills prw change
+prompts-and-skills prw change-done --folder
+prompts-and-skills prw chat
+prompts-and-skills prw check-call
+prompts-and-skills prw check-staged
+prompts-and-skills prw check-staged --note
+prompts-and-skills prw checkout
+prompts-and-skills prw claim
+prompts-and-skills prw comment
+prompts-and-skills prw comment --folder --reply
+prompts-and-skills prw config
+prompts-and-skills prw config repos
+prompts-and-skills prw config services
+prompts-and-skills prw conflicts-call
+prompts-and-skills prw conflicts-solved
+prompts-and-skills prw decided
+prompts-and-skills prw fixes-staged
+prompts-and-skills prw fixes-staged --folder --note
+prompts-and-skills prw fixes-staged --note
+prompts-and-skills prw jira changes
+prompts-and-skills prw jira comment
+prompts-and-skills prw jira comment --reply-to
+prompts-and-skills prw jira comment --update
+prompts-and-skills prw jira create
+prompts-and-skills prw jira description
+prompts-and-skills prw jira fetch
+prompts-and-skills prw jira login
+prompts-and-skills prw jira qa
+prompts-and-skills prw jira render
+prompts-and-skills prw jira render --comments
+prompts-and-skills prw jira root
+prompts-and-skills prw jira sync
+prompts-and-skills prw jira text
+prompts-and-skills prw jira transition
+prompts-and-skills prw libfile
+prompts-and-skills prw net-failed
+prompts-and-skills prw not-mine
+prompts-and-skills prw now --clear
+prompts-and-skills prw now --on --waits
+prompts-and-skills prw open
+prompts-and-skills prw post-replies
+prompts-and-skills prw pr-staged
+prompts-and-skills prw pr-staged --body-file --message-file --title
+prompts-and-skills prw question
+prompts-and-skills prw question --blocks --file --for
+prompts-and-skills prw question --blocks --file --for --pr
+prompts-and-skills prw read
+prompts-and-skills prw read list
+prompts-and-skills prw read refs
+prompts-and-skills prw reply
+prompts-and-skills prw reply --description
+prompts-and-skills prw reply --folder
+prompts-and-skills prw repo
+prompts-and-skills prw report
+prompts-and-skills prw report --detail --pr
+prompts-and-skills prw report --pr
+prompts-and-skills prw review
+prompts-and-skills prw review end-pass --head --no-mark
+prompts-and-skills prw review release
+prompts-and-skills prw review self-end
+prompts-and-skills prw review self-start
+prompts-and-skills prw review start-pass
+prompts-and-skills prw sessions
+prompts-and-skills prw step
+prompts-and-skills prw switches
+prompts-and-skills prw ticket-draft
+prompts-and-skills prw ticket-needed
+prompts-and-skills prw ticket-needed --what --why
+prompts-and-skills prw ticket-needed-done --why
+prompts-and-skills prw unask
+prompts-and-skills prw unclaim
+prompts-and-skills prw unwait
+prompts-and-skills prw wait
+prompts-and-skills prw writing check
+review prw config
+review prw jira attachments
+review prw jira changes
+review prw jira description
+review prw jira fetch
+review prw jira render
+review prw jira root
+review prw jira text
+review prw libfile
+review prw read code
+review prw read log
+review prw read pr
+review prw read prs
+review prw read refs
+review prw report
+review prw review answer
+review prw review ask
+review prw review claim
+review prw review end-pass
+review prw review heartbeat
+review prw review hide
+review prw review limit
+review prw review post
+review prw review release
+review prw review resolve
+review prw review searched
+review prw review self-end
+review prw review self-start
+review prw review start-pass
+review prw review status
+review prw review threads
+review prw review tidy
+review prw writing check

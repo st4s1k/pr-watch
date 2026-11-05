@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::here::{self, Here};
 use crate::releases::{self, Release};
-use crate::{hold, lock, notes, saved, version};
+use crate::{lock, notes, saved, version};
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
 /// The saved keys a look keeps: each release is tried and told once, and a look while an update installs keeps its mark.
@@ -284,11 +284,7 @@ pub fn status(state_dir: &Path) -> Value {
     let shown = cfg.auto
         && info["behind"].as_u64().unwrap_or(0) > 0
         && wait["release"] == info["newVersion"];
-    info["autoWait"] = if shown {
-        hold::live(state_dir, wait)
-    } else {
-        Value::Null
-    };
+    info["autoWait"] = if shown { wait.clone() } else { Value::Null };
     info["installing"] = if lock::held(state_dir) {
         kept["installing"].clone()
     } else {
@@ -340,26 +336,11 @@ pub fn look_now(state_dir: &Path) -> Value {
     };
     let (mut later, mut install) = (None, false);
     if ok && behind && cfg.auto {
-        let jobs = hold::running(state_dir);
-        let release = release.unwrap_or_default();
-        if jobs.is_empty() {
-            later = not_now(state_dir, &info);
-            message += &later.as_ref().map_or("; installing it now".into(), |why| {
-                format!("; not installed now: {why}")
-            });
-            install = later.is_none();
-        } else {
-            let why = hold::why(&jobs);
-            hold::wait_auto(
-                state_dir,
-                &release,
-                &why,
-                hold::NEXT,
-                Some(jobs.iter().map(hold::named).collect()),
-            );
-            message = format!("{release} found · not installed now: {why} · it installs when that ends, or press Update");
-            later = Some(why);
-        }
+        later = not_now(state_dir, &info);
+        message += &later.as_ref().map_or("; installing it now".into(), |why| {
+            format!("; not installed now: {why}")
+        });
+        install = later.is_none();
     }
     json!({"ok": ok, "message": message, "install": install, "notNow": later, "update": status(state_dir)})
 }

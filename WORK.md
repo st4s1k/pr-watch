@@ -79,6 +79,10 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   folder; what fails goes to the tests queue.
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
   The runner's check does the same (`dev/runner/ts/cargo.ts`, `rust/.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
+- Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
+  (`rust/prw/tests/testsuite/session_surface.rs`). A new word in a kind's table or a prompt or skill: add it to the
+  fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
+  edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
 - A move-out ("Move-out:" in its title) is the exception: after the move, run every test module that covers the code
   it moves, big ones too, and say how long they took. No run before the move: run each test that fails after it
   alone on your base commit; one that fails there the same way was broken before the move (the maintainer,

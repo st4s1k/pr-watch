@@ -32,6 +32,7 @@ mod cards_rounds;
 mod chats;
 mod check_loop;
 mod checkout_dirty;
+mod claimed_ticket;
 mod clone_protocol;
 mod controls;
 mod controls_own;

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A claimed ticket's PRs get no rebase, conflict, fix or check session
+
+- **Added** Claim a ticket with `prw claim-ticket <KEY>` and PR Watch starts no Auto-rebase, conflict session, fix
+  session or check session on its PRs. A story's claim covers its subtasks' PRs. Reviews go on.
+  `prw unclaim-ticket <KEY>` brings them back.
+- **Changed** A skipped PR shows no error. The actions log says "left alone" and names the claim.
+- **Changed** The `prw-ticket-workflow` skill tells a session to claim the story when it works by hand, and says what
+  Rust skips today.
+
 ## v1.298.0 · 2026-11-05
 
 ### My tickets in Rust: the private review reads your rules and the story's decisions

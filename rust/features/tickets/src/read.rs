@@ -6,7 +6,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, keep};
 use serde_json::{json, Value};
 
-pub const KEY: &str = "tickets-read";
+pub const KEY: &str = prw_core::claimed::READ;
 const BASE: [&str; 9] = [
     "summary",
     "status",

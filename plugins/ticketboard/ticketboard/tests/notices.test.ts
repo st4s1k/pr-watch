@@ -115,7 +115,7 @@ test('a linked ticket\'s PR merged and deployed between two Jira reads goes to C
   const run = { databaseId: 950, status: 'completed', conclusion: 'success', workflowName: 'CI / Deploy', headSha: 'c3', createdAt: '2026-10-07T10:00:40Z', url: RUN }
   const ledger = 'github.example/acme/acme-ledger'
   world.fake = FIXTURE.with({ key_prs: { 'ABC-200': prs }, push_runs: { [ledger]: [run, ...FIXTURE.f.push_runs![ledger]!] } })
-  await clock.advance(4 * 60 * 1000)                          // the second timer's read: the first still finds the cache
+  for (let m = 0; m < 20; m++) await clock.advance(60 * 1000)   // the timer's full read, 20 minutes on: the probe sees no Jira change in a PR
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual(['ABC-200\'s PR #44 in acme-ledger (Show the revision on the ledger page) is merged into main, and its deploy run' +
     ' on main ended green. ABC-100 links ABC-200 as "relates to".'])

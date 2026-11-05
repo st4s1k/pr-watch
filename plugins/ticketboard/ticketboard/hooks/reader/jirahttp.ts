@@ -12,7 +12,7 @@ const NO_CREDENTIALS = 'No Jira credentials. Put JIRA_EMAIL and JIRA_TOKEN in ~/
 export type Cached = <T>(name: string, maxS: number, ask: () => Promise<T | null>) => Promise<T | null>
 
 export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promise<string>, home: () => Promise<string>):
-  Pick<Facts, 'jiraSite' | 'jiraIssues' | 'jiraEvents'> {
+  Pick<Facts, 'jiraSite' | 'jiraIssues' | 'jiraEvents' | 'jiraProbe'> {
   let login: Promise<[string, string]> | null = null
   const jiraLogin = () => (login ||= (async (): Promise<[string, string]> => {
     const path = (await io.vars()).JIRA_CREDENTIALS || join(await home(), '.config/jira/credentials')
@@ -28,18 +28,19 @@ export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promi
     if (!site || !values['JIRA_EMAIL'] || !values['JIRA_TOKEN']) throw new JiraError(NO_CREDENTIALS)
     return [site, 'Basic ' + btoa(values['JIRA_EMAIL'] + ':' + values['JIRA_TOKEN'])]
   })())
+  const ask = async <T>(path: string, params: Record<string, string | number>): Promise<T> => {
+    const [site, auth] = await jiraLogin()
+    const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
+    try {
+      const r = await io.fetch(site + path + (query ? '?' + query : ''), { Authorization: auth, Accept: 'application/json' })
+      if (r.status >= 400) throw new Error('HTTP ' + r.status)
+      return JSON.parse(r.text) as T
+    } catch (failure) {
+      throw new JiraError('Jira did not answer (' + String(failure instanceof Error ? failure.message : failure).slice(0, 100) + '). The board asks again in 2 minutes.')
+    }
+  }
   const jira = async <T>(path: string, params: Record<string, string | number>): Promise<T> => {
-    const value = await cached<T>(JSON.stringify(['jira', path, Object.entries(params).sort(([a], [b]) => Number(a > b) - Number(a < b))]), JIRA_CACHE_S, async () => {
-      const [site, auth] = await jiraLogin()
-      const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
-      try {
-        const r = await io.fetch(site + path + (query ? '?' + query : ''), { Authorization: auth, Accept: 'application/json' })
-        if (r.status >= 400) throw new Error('HTTP ' + r.status)
-        return JSON.parse(r.text) as T
-      } catch (failure) {
-        throw new JiraError('Jira did not answer (' + String(failure instanceof Error ? failure.message : failure).slice(0, 100) + '). The board asks again in 2 minutes.')
-      }
-    })
+    const value = await cached<T>(JSON.stringify(['jira', path, Object.entries(params).sort(([a], [b]) => Number(a > b) - Number(a < b))]), JIRA_CACHE_S, () => ask<T>(path, params))
     if (value === null) throw new JiraError('Jira did not answer. The board asks again in 2 minutes.')
     return value
   }
@@ -66,6 +67,12 @@ export function jiraFacts(io: Io, cached: Cached, config: (key: string) => Promi
         return { key: i.key, summary: f.summary || '', type: f.issuetype?.name || '', status: f.status?.name || '',
           assignee: account && f.assignee?.accountId === account ? 'you' : f.assignee?.displayName || '', updated: f.updated || '', links, how }
       })
+    },
+    // The change probe (jira.ts): one search, only `updated`, asked every time, never read from the cache or written to it
+    async jiraProbe(keys, parent) {
+      const found = await ask<{ issues?: { key: string; fields?: { updated?: string } }[] }>('/rest/api/3/search/jql', {
+        jql: `key in (${keys.join(',')}) OR parent = ${parent}`, fields: 'updated', maxResults: 100 })
+      return Object.fromEntries((found.issues || []).map((i) => [i.key, i.fields?.updated || '']))
     },
     async jiraEvents(key): Promise<JiraEvent[]> {
       const account = await me()

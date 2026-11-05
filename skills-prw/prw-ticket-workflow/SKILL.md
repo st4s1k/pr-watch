@@ -395,7 +395,9 @@ the repo that owns the contracts, a consumer in another service), send it to the
 When a session in the same repo reports work on a subtask of the ticket this session owns (review fixes staged, a
 PR handled), the ticket is this session's job. Record what it reported in `WORK.md`, tell it with `SendMessage` that
 this session takes over from here (and anything it must leave alone, such as staged changes), and carry on: commit,
-push, reply.
+push, reply. Then run the sweep (§11) on that PR: resolve every thread the other session fixed and answered, keep open
+only those that wait on something. Why: a session read another session's fixes only to see what it pushed, and left
+a fixed thread unresolved until the user asked.
 
 ### Contract work belongs to the session of the repo that owns it
 
@@ -737,6 +739,9 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
       --title "[<KEY>] <Jira title>" --body-file -
   ```
   `--base` is the parent branch whenever this is stacked on an open PR, never `main`.
+  **Right after `gh pr create`, read the requested reviewers** (`gh pr view <n> --json reviewRequests`) and apply
+  TEAM.md's reviewer rules at once: remove whom it excludes, add whom it names. Why: GitHub or a tool requests
+  reviewers by itself, and a person TEAM.md excludes stayed on a new PR until the user asked to remove them.
   **A stacked PR gets no test run, and none is started by hand** where the pipelines trigger only on PRs into `main`
   (TEAM.md says whether yours do). A stacked branch never merges; only `main` does. The PR gets its run once its base
   merges and it targets `main` (after the rebase onto `main`). Until then its Tests line says so and gives the local

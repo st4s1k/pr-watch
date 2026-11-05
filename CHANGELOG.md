@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A session that takes over a ticket sweeps its threads, and a new PR gets its reviewers checked
+
+- **Changed** When a session takes over work another session did on your ticket, it now resolves the threads that work
+  fixed and answered. Threads that still wait on something stay open.
+- **Changed** Right after a session opens a PR, it reads the requested reviewers and applies your team's reviewer rules
+  from TEAM.md: it removes whom they exclude and adds whom they name.
+
 ### A fix session can read the shared rules file of pr-implement
 
 - **Fixed** A fix session now reads `../pr-implement/references/rules.md`, the file its `pr-fix` skill sends it to.

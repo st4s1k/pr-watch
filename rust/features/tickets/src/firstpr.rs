@@ -1,7 +1,9 @@
 //! A ticket's first PR, on its build session's staged word (`prw pr-staged <KEY>`). The session stages its change in the
 //! ticket's folder and writes a commit message file, a title and a description file; PR Watch makes the branch (named
 //! after the key) from the base the plan names, commits, pushes the branch and opens the PR, ready for review and never a
-//! draft. A session never runs git switch, git commit or git push. A second word opens no second PR.
+//! draft. A session never runs git switch, git commit or git push. A second word opens no second PR. A part of the
+//! ticket in another repo (`prw pr-staged <KEY>@<repo>`, `parts.rs`) does the same in its own repo, with no step of its
+//! own and its base in `notes-<repo>.md`.
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -24,9 +26,14 @@ pub struct Given<'a> {
     pub body_file: &'a str,
 }
 
-/// The base the plan names, in its `Base:` line (`Base: main, nothing it needs is only in an open PR`).
+/// The base the plan names, in its `Base:` line (`Base: main, nothing it needs is only in an open PR`); a part names
+/// its own in its notes.
 fn base_named(state_dir: &Path, key: &str) -> Option<String> {
-    let plan = std::fs::read_to_string(paths::ticket_work(state_dir, key).join("plan.md")).ok()?;
+    let file = match key.split_once('@') {
+        Some((_, repo)) => format!("notes-{repo}.md"),
+        None => "plan.md".into(),
+    };
+    let plan = std::fs::read_to_string(paths::ticket_work(state_dir, key).join(file)).ok()?;
     let line = plan
         .lines()
         .find_map(|line| line.trim().strip_prefix("Base:"))?;
@@ -163,7 +170,8 @@ fn create(
         .to_string())
 }
 
-/// The first PR of `key`, opened: its address. On a ticket whose PR is open already it opens none.
+/// The first PR of `key` (a ticket, or a part `<KEY>@<repo>`), opened: its address. Where the PR is open already it
+/// opens none.
 pub fn open(
     state_dir: &Path,
     reg: &Registry,
@@ -172,7 +180,9 @@ pub fn open(
     given: &Given,
     now: i64,
 ) -> Result<String, String> {
-    let step = door::read(conn, TABLE, key)
+    let ticket = paths::ticket_of(key);
+    let part = ticket != key;
+    let step = door::read(conn, TABLE, ticket)
         .ok()
         .flatten()
         .map(|kept| kept.state);
@@ -181,20 +191,29 @@ pub fn open(
             "{key} has no repo and no folder yet: nothing to open a PR from"
         ));
     };
-    match step.as_deref() {
-        Some("pr") => {
-            let open = open_one(conn, key, &here.repo).map_or_else(
-                || "its PR is open".to_string(),
-                |pr| format!("{pr} is open"),
-            );
-            return Ok(format!("{key}: {open}, no second PR"));
+    let open = open_one(conn, ticket, &here.repo);
+    let second = |open: Option<String>| {
+        let open = open.map_or_else(
+            || "its PR is open".to_string(),
+            |pr| format!("{pr} is open"),
+        );
+        Ok(format!("{key}: {open}, no second PR"))
+    };
+    if part {
+        // a part has no step of its own: its PR being open is what a second word meets
+        if open.is_some() {
+            return second(open);
         }
-        Some("test") => {}
-        other => {
-            return Err(format!(
-                "{key} is in {}: say `prw step {key} test` first",
-                other.unwrap_or("no step")
-            ))
+    } else {
+        match step.as_deref() {
+            Some("pr") => return second(open),
+            Some("test") => {}
+            other => {
+                return Err(format!(
+                    "{key} is in {}: say `prw step {key} test` first",
+                    other.unwrap_or("no step")
+                ))
+            }
         }
     }
     if given.title.trim().is_empty() {
@@ -223,7 +242,7 @@ pub fn open(
         .map(|head| head.trim_start_matches("origin/").to_string())
         .unwrap_or_else(|_| "main".into())
     });
-    let branch = key.to_string();
+    let branch = ticket.to_string();
     commit(&git, &folder, (&branch, &base), &message)?;
     git.run(
         &folder,
@@ -241,10 +260,17 @@ pub fn open(
             said(why)
         )
     })?;
-    let address = create(&watched, (&branch, &base), &titled(key, given.title), &body)?;
+    let address = create(
+        &watched,
+        (&branch, &base),
+        &titled(ticket, given.title),
+        &body,
+    )?;
     // the PR's own fix session works in a worktree of its own: this one lets go of the branch
     let _ = git.run(&folder, &["checkout", "--quiet", "--detach"]);
-    words::step(reg, conn, session, (key, "pr"), now)?;
+    if !part {
+        words::step(reg, conn, session, (key, "pr"), now)?;
+    }
     log::action(&format!("tickets: {key}: PR opened {address}"));
     Ok(format!("{key}: PR opened {address}"))
 }

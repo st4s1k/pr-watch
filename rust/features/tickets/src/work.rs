@@ -50,7 +50,7 @@ pub fn keep_work(conn: &mut Connection, key: &str, work: &Work) -> Result<(), St
 }
 
 /// The kept step of `key`: its state, none before a start.
-fn step_of(conn: &Connection, key: &str) -> Option<String> {
+pub(crate) fn step_of(conn: &Connection, key: &str) -> Option<String> {
     door::read(conn, TABLE, key)
         .ok()
         .flatten()

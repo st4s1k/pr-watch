@@ -8,6 +8,7 @@ use crate::testing;
 
 /// The line that stops the session when `key` left you in Jira, else none.
 pub fn stop(state_dir: &Path, key: &str) -> Option<String> {
+    let key = prw_core::paths::ticket_of(key);
     let jira = Jira::open(state_dir).ok()?;
     let me = jira.get("/rest/api/3/myself").ok()?;
     let issue = jira

@@ -136,3 +136,8 @@ found: dev/queue/later/*.json" and searched nothing.
 The dashboard's key is in its address and also in its page links (`/look.css?t=<key>`).
 **Why:** on 2026-11-05 a `grep -o '<link…>'` over the live Settings page printed the key into the chat.
 **How to apply:** a check that reads the live page prints counts, or masks the key in every line it prints.
+
+A shell loop that writes `sed … src > "$f"` over .claude/agents/ must skip links: `.claude/agents/build.md` is a link
+to dev/agents/build.md, so the redirect empties the source before sed reads it. Write to `"$f.tmp"` and move it, and
+skip `[ -L "$f" ]`. **Why:** on 2026-11-05 that loop emptied dev/agents/build.md, I committed it (b99b2472d), and the
+build agent type vanished until the file was rebuilt from e16d9213b.

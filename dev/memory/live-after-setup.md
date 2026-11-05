@@ -21,3 +21,10 @@ id files. This checkout was still at the main of 04:14, so the 10:33 cleanup del
 At midnight the work day learned 18.9 % instead of 11.2 %. So builds could use 17 % until Monday instead of 32 %. I
 rebuilt the ids from Claude's session logs on 2026-11-05 (dev/topics/done/builds-stop-line.md).
 **How to apply:** check the commit here before you give the word for a step that needs it, such as a one-time cleanup.
+
+A hand build pushes from its own worktree, so this checkout lags until someone fast-forwards it. Since 2026-11-05,
+dev/agents/build.md ends every push with `git -C "$(git rev-parse --path-format=absolute --git-common-dir)/.." merge --ff-only origin/main` (the main checkout).
+**Why:** on 2026-11-05 ticket board 0.38.0 was on origin's main, but this checkout was 3 commits behind. The job session
+reloaded and still saw the old board.
+**How to apply:** after a hand build reports a push, check that this checkout has it (`git status -sb` shows no
+"behind").

@@ -43,8 +43,8 @@ Write README, specs and follow-up items by the `writing-std` skill (`skills-prw/
    - README.md and specs/ follow what you changed.
 3. Run `devboard/check.sh --no-update tests types plugin readers runner strings` (the board's tests, the type check, the
    plugin check, the Python left and its tests, the runner's tests, the strings) in the foreground, and fix what fails,
-   until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo test --manifest-path board-window/Cargo.toml
-   <each test you wrote, by name>`; never the whole window suite (the runner's check runs it under one lock).
+   until it passes. When board-window/ changed, also `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml
+   <each test you wrote, by name>` (a doctest: `cargo test --doc <name>`); never the whole window suite (the runner's check runs it under one lock).
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
    want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on your diff: behaviour, edge
    cases, a missing test, the house rules. Start it with run_in_background false and wait for its answer: claude -p

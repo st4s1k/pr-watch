@@ -6686,3 +6686,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   file names itself, so a link plus a small skill would give two skills of one name. Step two is prw-skill-rename in
   `later/rust`, after the port. Until then the hand-made prw-ticket-workflow gets no updates. Why: the maintainer:
   "all skills in pr watch should have prw-prefix, to avoid collision with skills used outside", then "yes, option 1".
+- **Rust tests run under nextest everywhere (2026-11-05).** Builders, agents and the devboard's check run `cargo nextest run`
+  plus `cargo test --doc` (nextest skips doctests), as the runner's check does. So a pass by hand is a pass in the
+  check, with the same limits and output. The maintainer's quiz pick, "nextest everywhere". The devboard has its own small
+  `dev/board-window/.config/nextest.toml`, with no setup scripts.

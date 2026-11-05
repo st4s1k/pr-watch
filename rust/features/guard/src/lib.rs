@@ -13,6 +13,15 @@ mod shell;
 mod tools;
 mod words;
 
+/// How a call the guard lets through passes: a build waits for the computer when it is loaded; a command a handed
+/// change lends is said allowed, beyond the session's launch list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pass {
+    Plain,
+    Heavy,
+    Lent,
+}
+
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
@@ -23,6 +32,9 @@ use serde_json::{json, Value};
 
 pub use kinds::{says, Kind};
 pub use words::{block, permissions};
+
+/// What the hook says on stdout for a lent command: allowed, whatever the launch list holds.
+const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
 
 /// The hook: `limits` is the JSON in the settings' command, the call is on stdin.
 pub fn hook(limits: &str) -> ExitCode {
@@ -40,13 +52,17 @@ pub fn hook(limits: &str) -> ExitCode {
             Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
         });
     match verdict {
-        Ok((true, cwd)) => {
+        Ok((Pass::Heavy, cwd)) => {
             if let Ok(state_dir) = home::state_dir(None) {
                 macwait::hold(&state_dir, &cwd);
             }
             ExitCode::SUCCESS
         }
-        Ok((false, _)) => ExitCode::SUCCESS,
+        Ok((Pass::Lent, _)) => {
+            println!("{ALLOWED}");
+            ExitCode::SUCCESS
+        }
+        Ok((Pass::Plain, _)) => ExitCode::SUCCESS,
         Err(line) => {
             eprintln!("PR Watch's guard: {line}.");
             ExitCode::from(2)

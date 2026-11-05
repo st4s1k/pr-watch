@@ -16,6 +16,7 @@ pub mod home;
 pub mod html;
 pub mod jira;
 pub mod keep;
+pub mod lent;
 pub mod log;
 pub mod login;
 pub mod machine;

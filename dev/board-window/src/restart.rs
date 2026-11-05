@@ -1,17 +1,16 @@
 // Restart to update (the maintainer, 2026-10-30: "can we have a button on it appear saying to restart or update or
-// whatever"): the button beside Live once the clone's main has newer program code than this window was built from
+// whatever"): the "Update" item beside Live (flat like Status and Week, 2026-11-05: "B flat item") once the clone's main has newer program code than this window was built from
 // (stamp.rs; slow.rs checks after each fetch). Pressing it runs `prw-dev restart <x,y,w,h>`, which builds and opens
 // the new window at this one's size and place; an OK answer closes this window, a failed build is a line in
 // Notifications and the button shows again. It also runs by itself, once per window, when no popup is open (due);
 // the button is the retry, so a broken build never loops (the item, 2026-11-01: the app restarts itself on new code).
-use crate::controls::{action_button, Kind};
 use crate::icons::Icon;
 use crate::run::{cmd, Then};
 use crate::stamp;
-use crate::theme::{regular, BODY};
+use crate::theme::{regular, ACCENT, BODY, TEXT3};
 use crate::widths;
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Pos2, Ui, Vec2, ViewportCommand};
+use eframe::egui::{self, pos2, vec2, Pos2, RichText, Ui, Vec2, ViewportCommand};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -38,18 +37,30 @@ pub fn due(newer: bool, r: &Restart, popup_open: bool) -> bool {
     newer && !r.building && !r.closed && !r.tried && !popup_open
 }
 
-/// The button, left of Live: greyed "Building…" while the build runs, else "Restart to update" when main is newer
+/// The item, left of Live: greyed "Building…" while the build runs, else "Update" in the accent colour when main is newer
 pub fn button(ui: &mut Ui, b: &mut Board) {
     let newer = b.restart.newer.load(Ordering::Relaxed);
     if due(newer, &b.restart, egui::Popup::is_any_open(ui.ctx())) {
         b.restart.tried = true;
         begin(ui, b);
     } else if b.restart.building {
-        ui.add_enabled_ui(false, |ui| action_button(ui, Icon::Restart, "Building…", "", Kind::Plain));
-    } else if newer && action_button(ui, Icon::Restart, "Restart to update", "", Kind::Plain).clicked() {
+        ui.add_enabled_ui(false, |ui| face(ui, "Building…", TEXT3));
+    } else if newer && face(ui, "Update", ACCENT).clicked() {
         begin(ui, b);
         b.presses.push("Restart to update".into());
     }
+}
+
+/// The flat item: its icon and words in `colour`, the frame and the tip only under the pointer
+fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
+    ui.add_space(4.0);
+    let r = ui.add(
+        egui::Button::image_and_text(Icon::Restart.image(16.0, colour), RichText::new(words).color(colour))
+            .image_tint_follows_text_color(true)
+            .frame_when_inactive(false),
+    );
+    ui.add_space(4.0);
+    r.on_hover_text("Restarts the devboard on the newest code, at this size and place.")
 }
 
 /// Starts the restart: `prw-dev restart <x,y,w,h>`, the answer comes back as Then::Restart
@@ -61,17 +72,14 @@ fn begin(ui: &Ui, b: &mut Board) {
     b.run("Restart to update", cmd(&words), Then::Restart);
 }
 
-/// How wide the button is drawn now: none while it does not show (the header's fit counts on it)
+/// How wide the item is drawn now: none while it does not show (the header's fit counts on it); "Building…" is the
+/// wider of its two faces, so the room holds when the press turns one into the other
 pub fn width(ctx: &egui::Context, b: &Board) -> f32 {
-    let words = if b.restart.building {
-        "Building…"
-    } else if b.restart.newer.load(Ordering::Relaxed) {
-        "Restart to update"
-    } else {
+    if !b.restart.building && !b.restart.newer.load(Ordering::Relaxed) {
         return 0.0;
-    };
+    }
     let s = ctx.global_style().spacing.clone();
-    widths::width(ctx, words, regular(BODY)) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x
+    widths::width(ctx, "Building…", regular(BODY)) + 16.0 + s.icon_spacing + 2.0 * s.button_padding.x + 8.0
 }
 
 /// This window's place and size as "x,y,w,h", rounded; none while egui does not know them

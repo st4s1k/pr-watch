@@ -9,7 +9,6 @@ const BUTTONS: &[(&str, &str, &str)] = &[
     ("Log", "tests job", "Shows the tests job's log of this release."),
     ("Stop all", "", "Ends every runner: now, or after the items they are on. Pause keeps their place instead."),
     ("Start all", "", "Starts every loop that does not run: the five runners, the tests job, the watchdog, and the health and errors loops."),
-    ("Restart to update", "", "Starts the devboard again on the newest code: main changed since it opened."),
     ("Mark all seen", "", "Empties this lane's Done. What finishes after this shows again."),
     ("Mark all seen", "notifications", "Hides these notifications. A new one shows again."),
     ("Clear done", "", "Takes the errors marked done off this list."),

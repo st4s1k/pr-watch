@@ -3,7 +3,7 @@
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
 //     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
-//                           no check a point is no path, or a carried "[Image #N]" has no saved copy; else the hand-over, the lessons' table, the done topic, the flag
+//                           no check a point is no path, or a carried "[Image #N]" has no saved copy (named for `from`, the waiting topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
 //                           drops it and prints clear; the mod then runs /clear (no key is typed)
 //     settle resume <tools> <session id>
@@ -25,6 +25,8 @@ pub struct Settle {
     pub points: Vec<String>, // paths only: DECISIONS.md:<line>, the topic file, the queued items
     #[serde(default)]
     pub carried: String, // the maintainer's message that opened a new topic, word for word
+    #[serde(default)]
+    pub from: String, // no new message: the oldest waiting topic whose message is carried
     #[serde(default)]
     pub lessons: Vec<Lesson>,
 }
@@ -84,8 +86,20 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
     for p in s.points.iter().filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own)) {
         said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its DECISIONS line and items"));
     }
+    let owner = if s.from.is_empty() { &s.topic } else { &s.from }; // a carried picture belongs to the topic whose message it is
+    if !s.from.is_empty() {
+        let file = repo.join(format!("dev/topics/{}.md", s.from));
+        match fs::read_to_string(&file) {
+            Err(_) => said.push(format!("from {}: no dev/topics/{}.md", s.from, s.from)),
+            Ok(t) if !t.contains("State: waiting") => said.push(format!("from {}: not \"State: waiting\"", s.from)),
+            Ok(_) => {}
+        }
+        if s.carried.trim().is_empty() {
+            said.push(format!("from {}: carried is empty; carry that topic's message", s.from));
+        }
+    }
     for n in image_numbers(&s.carried) {
-        let copy = format!("topics/images/{}-{n}.png", s.topic);
+        let copy = format!("topics/images/{owner}-{n}.png");
         if !s.points.iter().any(|p| p.ends_with(&copy) && is_path(p, repo)) {
             said.push(format!("[Image #{n}]: no saved copy; copy it to dev/{copy} and put that path in points"));
         }
@@ -114,7 +128,15 @@ pub fn handover(s: &Settle) -> String {
         text += &format!("- {p}\n");
     }
     if !s.carried.trim().is_empty() {
-        text += &format!("\nThe maintainer's message, answer it first:\n{}\n", s.carried);
+        text += &if s.from.is_empty() {
+            "\nThe maintainer's message, answer it first:\n".to_string()
+        } else {
+            format!(
+                "\nNo new message. The oldest waiting topic opens now: {0} (dev/topics/{0}.md). Its message, answer it first:\n",
+                s.from
+            )
+        };
+        text += &format!("{}\n", s.carried);
     }
     text
 }

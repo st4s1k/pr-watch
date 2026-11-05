@@ -591,7 +591,7 @@ reviews | Levels Full / Comments only / Only when you ask / Not reviewed, rules 
 reviews | Approve / Approve again button at the offered head | in Rust: reviews/src/approve.rs | approve.rs
 reviews | Private review of own PR: nothing to GitHub, findings as card items, Mark done / not relevant / left as is | in Rust: reviews/src/mine.rs, findings.rs, mark.rs | test reviews_private.rs
 reviews | Model and effort per kind of session (Settings > Model per review, "Default" = Claude's own) | in Rust: sessions/src/options.rs, settings (auto_review.models) | table.rs line 249
-reviews | Sessions sheet: every session started, live or ended, paged | in Rust: sessions/src/page.rs, view.rs (db, not sessions.log) | page.rs PER_PAGE
+reviews | Sessions sheet: every session started, live or ended, paged | in Rust: sessions/src/page.rs, view.rs (db, not sessions.log); "started" is the latest start (`began`; the old list had one entry per start); a plan or build session with a ticket key and no PR is a row too, named "<repo> <KEY> · plan session" (repo from the key's `@repo` or the ticket folder), with Open terminal and Export; each button sends the row's id as `session` (new: the old list had no such row) | page.rs PER_PAGE
 reviews | Rogue sessions counted, red row, End it | in Rust: sessions/src/page.rs `of_rogue`, serve/src/sessions.rs; health lists them | page.rs, health/local.rs
 reviews | Rogue warning at each check in Errors panel | missing (part 2): only in health problems | health/local.rs
 reviews | Session's tool calls judged: every command needs a "why"; hook refuses without | in Rust: features/guard (whole crate), sessions/did.rs | guard/src/lib.rs doc

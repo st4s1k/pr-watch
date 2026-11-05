@@ -21,7 +21,7 @@ threads-required = "num-cpus"
 browser = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^settings_(controls|pieces)::/)'
+filter = 'test(/^(settings_(controls|pieces)|session_row)::/)'
 test-group = 'browser'
 slow-timeout = { period = "120s", terminate-after = 3 }
 

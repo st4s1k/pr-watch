@@ -104,6 +104,7 @@ mod server_ends;
 mod session_events;
 mod session_now;
 mod session_page;
+mod session_row;
 mod session_surface;
 mod sessions;
 mod sessions_end_and_flow;

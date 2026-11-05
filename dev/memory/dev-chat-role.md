@@ -255,3 +255,9 @@ that I know an agent's purpose when I create it, so the name comes from that pur
 queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find. The agents panel
 shows an agent's type and what it is doing, never its description, so there the type is its name. A new type file loads
 with the maintainer's next message, not in the turn that writes it.
+
+Then on 2026-11-05 at 03:00 the quiz pick "Type per topic". The panel's left column must show the agent's own name. So
+when a topic opens, or I know an agent will be needed, I write `.claude/agents/<name>.md`, a copy of the job's file in
+dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads with the maintainer's next
+message, and the agent starts then, as that type. A job that cannot wait starts at once as its job type. /settle
+deletes the topic's files in .claude/agents/ (git ignores that folder).

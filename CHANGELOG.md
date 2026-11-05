@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed rows under a repo's old long name that stayed open
+
+- **Fixed** A PR no longer gets two failing-check passes, and `prw review checks-start` is no longer refused for it.
+  Rows named `team-orders#173`, without the owner, were left open since v1.287.0, which only folded `acme/team-orders#173`.
+  Both forms now fold into the short-name row (`orders#173`) at the next check.
+
 ## v1.301.0 · 2026-11-05
 
 ### A reply PR Watch posted counts as the answer to a review's text

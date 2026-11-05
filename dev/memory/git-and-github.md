@@ -58,3 +58,10 @@ The job repos live on the job GitHub host. gh is signed in there and on github.c
 **Why:** 2026-11-03 my `gh pr view` on a job repo came back "Could not resolve to a Repository". It had asked github.com.
 
 **How to apply:** run gh for a job repo with `GH_HOST` set to the job host.
+
+## Commits here carry no AI attribution lines
+
+WORK.md "Commit and push" says commit messages are plain, with no Co-Authored-By or other AI lines. That rule wins
+over the session's own reminder to add them. **Why:** on 2026-11-05 between 02:48 and 03:38 I pushed about a dozen
+commits to main with those lines. A build agent's report named the rule. **How to apply:** in this repo, write the
+message only, every commit, mine and my agents'.

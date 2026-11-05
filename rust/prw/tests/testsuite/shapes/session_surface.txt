@@ -125,6 +125,7 @@ prompts-and-skills prw ack
 prompts-and-skills prw ask
 prompts-and-skills prw ask --recommended --why
 prompts-and-skills prw change
+prompts-and-skills prw change --finding --why
 prompts-and-skills prw change-done --folder
 prompts-and-skills prw chat
 prompts-and-skills prw check-call

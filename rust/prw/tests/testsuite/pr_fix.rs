@@ -129,7 +129,7 @@ fn what_prw_does_to_a_pr_part_two() {
     let at = kept(&w.s, "orders#167");
     assert_eq!(at["state"], "fixing");
     let job = at["job"].as_str().unwrap().to_string();
-    for id in ["f1", "f2"] {
+    for id in ["f1", "f2", "f3"] {
         let run = prw(
             &w,
             T0,
@@ -279,6 +279,73 @@ fn what_prw_does_to_a_pr_part_two() {
         &["change", "orders", "167", "use the new name"],
     ));
     assert_eq!(state_of(&w, "h1"), "open");
+    // --finding names an open finding, else refused with the old words; it says the change is that finding's fix
+    for (finding, said) in [
+        ("f9", "no open finding f9; its open findings: f1, f3"),
+        ("f2", "no open finding f2; its open findings: f1, f3"),
+    ] {
+        let run = prw(
+            &w,
+            T20,
+            &["change", "orders", "167", "x", "--finding", finding],
+        );
+        refused(&run);
+        assert!(
+            run.err.contains(&format!("orders #167: {said}")),
+            "{}",
+            run.err
+        );
+    }
+    assert!(
+        !items(&w).iter().any(|(id, _)| id == "h2"),
+        "refused: no change kept"
+    );
+    let before = state_of(&w, "f3");
+    let handed = prw(
+        &w,
+        T20,
+        &[
+            "change",
+            "orders",
+            "167",
+            "rename it too",
+            "--why",
+            "a link",
+            "--finding",
+            "f3",
+        ],
+    );
+    one_line(&handed);
+    assert!(
+        handed.out.contains("h2") && handed.out.contains("with f3"),
+        "{}",
+        handed.out
+    );
+    assert_eq!(state_of(&w, "h2"), "open");
+    assert_eq!(
+        state_of(&w, "f3"),
+        before,
+        "the finding waits for its change"
+    );
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h2",
+            "renamed it too",
+            "--folder",
+            &folder,
+        ],
+    ));
+    assert_eq!(state_of(&w, "h2"), "fixed_locally");
+    assert_eq!(
+        state_of(&w, "f3"),
+        "fixed_locally",
+        "the finding is done when its change is"
+    );
     refused(&prw(
         &w,
         T20,
@@ -342,6 +409,7 @@ fn what_prw_does_to_a_pr_part_two() {
     };
     for word in [
         "change orders 167 x",
+        "change orders 167 x --finding f1",
         "change-done orders 167 h1 x",
         "claim orders 167",
         "now orders 167 x",

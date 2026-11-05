@@ -11,7 +11,7 @@ use prw_push::key_of;
 use crate::{finding, fix_job, place, staged};
 
 /// The states of an item the session can still answer.
-const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
+pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
 /// The states a finding can be closed from as not this PR's.
 const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
 

@@ -19,6 +19,10 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** A teammate's comment on your PR showed as "name:" with no words. The row now shows its first line; a
   suggestion shows "Suggested change: ..." and code its first line.
 
+### A ticket session can hand the fix of a finding
+- **Fixed** `prw change <repo> <pr> "<what>" --finding <id>` was refused as "not a flag of any word". It now keeps
+  the link to that open finding, and the finding is done when the change is. A finding that is unknown or closed is refused.
+
 ## v1.293.0 · 2026-11-05
 
 ### A rebase no longer overwrites your later push

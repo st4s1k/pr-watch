@@ -2,6 +2,7 @@
 // refused with the reason and the way out. `refusal` reads the hook's JSON and decides; RULES is the list `dev-guard
 // --list` prints. Anything it cannot read is allowed (the maintainer, 2026-11-02: mechanical rules become checks).
 use regex::Regex;
+use jiff::civil::DateTime;
 use serde_json::Value;
 
 /// (name, why): one line each for `dev-guard --list`
@@ -13,14 +14,24 @@ pub const RULES: &[(&str, &str)] = &[
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
+    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it
 pub fn refusal(hook: &Value) -> Option<String> {
+    refusal_at(hook, jiff::Zoned::now().datetime())
+}
+
+/// `refusal` with the local clock given (a test sets it)
+pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
     let input = hook.get("tool_input")?;
     let text = |k: &str| input.get(k).and_then(Value::as_str);
-    match hook.get("tool_name")?.as_str()? {
+    let tool = hook.get("tool_name")?.as_str()?;
+    if let Some(late) = crate::notetime::refusal(tool, input, now) {
+        return Some(late);
+    }
+    match tool {
         "Bash" => bash(text("command")?),
         "Glob" => glob(text("path")?, text("pattern").unwrap_or("")),
         "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {

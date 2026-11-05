@@ -77,6 +77,7 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
     };
     let (kept, state) = ctx.row(key)?;
     answer.state = pr::id(state).into();
+    crate::moves::settle_by_head(ctx, key, &picture.head)?;
     let mut derived = ctx.picture(key)?;
     if !seen_before && state == Pr::WaitsForGitHub {
         derived.reviewed_now = Some(true);

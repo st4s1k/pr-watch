@@ -9,6 +9,7 @@ pub mod fixes;
 pub mod hide;
 pub mod lease;
 mod local;
+mod nopush;
 pub mod note;
 pub mod post;
 mod push;

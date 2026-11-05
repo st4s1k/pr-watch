@@ -80,7 +80,7 @@ pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
 pub(crate) fn by_itself(ctx: &Ctx, state_dir: &Path, rules: &Rules, key: &str) -> bool {
     let repo = key.split('#').next().unwrap_or_default();
     if start::queue_of(ctx, key) == start::MINE {
-        return rules::auto_on(state_dir, rules, repo) && rules::mine_on(state_dir);
+        return rules::private_on(state_dir, rules, repo);
     }
     let author = ctx
         .picture(key)
@@ -144,13 +144,15 @@ fn queue_if_needed(
         return Ok(());
     }
     let picture = ctx.picture(key)?;
-    let out_of_date =
-        ticketprint::marked(ctx.conn, key).is_some() || refschange::marked(ctx.conn, key).is_some();
+    let out_of_date = ticketprint::marked(ctx.conn, key).is_some()
+        || refschange::marked(ctx.conn, key).is_some()
+        || picture.staged_unread;
     if !out_of_date && pass::ended_head(ctx, key)?.as_deref() == Some(picture.head.as_str()) {
         return Ok(());
     }
     if !by_itself(ctx, state_dir, rules, key) {
-        return Ok(());
+        // no review will read the staged fixes: they go on
+        return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
     }
     if let Some(why) = rules.too_big(picture.size) {
         return keep::note_put(ctx.conn, NOT_STARTED, key, &why);

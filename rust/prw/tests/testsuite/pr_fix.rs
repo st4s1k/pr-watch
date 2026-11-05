@@ -18,6 +18,9 @@ pub(crate) const T10: &str = "2026-11-02T10:10:00Z";
 const T20: &str = "2026-11-02T10:20:00Z";
 pub(crate) const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
+/// Private review is off: the push of this world's fixes does not wait for a review to read them.
+const NO_REVIEW: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"mine": {"on": false}, "models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
 pub(crate) const FIX: &str = "fix-ORD-5-orders-167";
 
 fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
@@ -116,7 +119,7 @@ fn checkout(w: &World) -> String {
 
 #[test]
 fn what_prw_does_to_a_pr_part_two() {
-    let w = World::new(CONFIG);
+    let w = World::new(NO_REVIEW);
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
     let check = |now| {

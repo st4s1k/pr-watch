@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Push words: the review reads a fix first, handed changes close, a fix with no commit
+
+- **Changed** Auto-push now waits until your private review has read the fixes of its own findings. The card shows In review meanwhile,
+  then the next check pushes. Stopping the review lifts the wait.
+- **Changed** A change that moves the branch (`... onto <sha>`) shows `replaced by h3` once a newer change is handed, and `done in <sha>`
+  once the PR's head is that commit. It no longer holds the PR in Fixing.
+- **Fixed** A fix that is no commit (files outside the repo, or only the description) ended with `prw fixes-staged` refusing, "nothing is staged".
+  PR Watch now posts the replies your session wrote, pushes nothing and marks those findings done.
+
 ### A "not changed" reply goes up at once
 
 - **Fixed** With Post every reply on, a reply to a comment your session left unchanged is posted at the next check

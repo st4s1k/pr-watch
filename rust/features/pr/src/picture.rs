@@ -146,6 +146,9 @@ pub struct Picture {
     /// Fixes are staged and wait for their push (an item of the PR is staged).
     #[serde(skip)]
     pub staged_fixes: bool,
+    /// The private review has not read the staged fixes yet: they are pushed (or wait for you) once it did.
+    #[serde(skip)]
+    pub staged_unread: bool,
     /// Auto-push is off for this PR (its card's switch or the global one): staged fixes wait for you.
     #[serde(skip)]
     pub hold_push: bool,

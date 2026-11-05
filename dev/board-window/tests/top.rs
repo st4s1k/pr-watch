@@ -4,9 +4,10 @@
 // margins on both sides, the header bar full width.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
+use common::saved;
 use common::{board, card, drawn_from, fold, picture, settle, tall, WIDE};
 
-use prw_dev::{drawn, saved, Board};
+use prw_dev::{drawn, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;

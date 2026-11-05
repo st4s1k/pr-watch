@@ -1,9 +1,10 @@
 // A queue row's Park, VIP and Pause here live in its right-click menu (the maintainer, 2026-10-30: "what if we keep
 // only right click menu?"); the paused item's row is amber with a pause mark, and a runner's End is its row's menu.
 mod common;
+use common::{next, saved};
 use prw_dev::reader::errors::Status;
 use prw_dev::Recorder;
-use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, READ, WIDE};
+use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, WIDE};
 use eframe::egui::{self, pos2};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
@@ -15,7 +16,7 @@ const CUT_AT: f32 = 700.0;
 const STOPS: &str = "Builds stop before this item";
 
 fn read() -> Value {
-    serde_json::from_str(READ).unwrap()
+    saved()
 }
 
 fn buttons(h: &common::H, name: &str) -> usize {
@@ -25,7 +26,7 @@ fn buttons(h: &common::H, name: &str) -> usize {
 #[test]
 fn a_hovered_queue_row_has_no_buttons_and_says_right_click() {
     let mut h = board(WIDE);
-    hover(&mut h, &first(&read()["queue"]["next"][0]));
+    hover(&mut h, &first(&next(&read(), "queue", 0)));
     h.run_steps(4);
     for name in ["Park", "VIP", "Pause here"] {
         assert_eq!(buttons(&h, name), 0, "{name} is drawn on the hovered row");
@@ -36,19 +37,19 @@ fn a_hovered_queue_row_has_no_buttons_and_says_right_click() {
 #[test]
 fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
     let r = read();
-    let (full0, full1) = (title(&r["queue"]["next"][0]["title"]), title(&r["queue"]["next"][1]["title"]));
+    let (full0, full1) = (title(&next(&r, "queue", 0)["title"]), title(&next(&r, "queue", 1)["title"]));
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &first(&r["queue"]["next"][1]));
+    right_click(&mut h, &first(&next(&r, "queue", 1)));
     for name in ["Park", "VIP", "Pause here"] {
         assert_eq!(buttons(&h, name), 1, "no {name} in the menu");
     }
     h.get_by_label("Pause here").click();
     settle(&mut h);
-    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
     h.get_by_label("VIP").click();
     settle(&mut h);
-    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
     h.get_by_label("Park").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 3);
@@ -65,7 +66,7 @@ fn right_click_opens_park_vip_pause_here_and_each_runs_its_command() {
 #[test]
 fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
     let mut r = read();
-    let third = common::title(&r["queue"]["next"][2]["title"]);
+    let third = common::title(&next(&r, "queue", 2)["title"]);
     common::set_here(&mut r, "queue", &third);
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
@@ -77,11 +78,11 @@ fn the_paused_item_has_the_mark_and_no_pause_line_is_drawn() {
         .filter(|n| queue.contains(n.rect().center()))
         .collect();
     assert_eq!(marks.len(), 2, "one mark for the paused runner, one for yours");
-    let row = h.get_by_label_contains(&first(&r["queue"]["next"][2])).rect().center().y;
+    let row = h.get_by_label_contains(&first(&next(&r, "queue", 2))).rect().center().y;
     assert!(marks.iter().any(|m| (m.rect().center().y - row).abs() < 3.0), "no mark on the paused row");
     assert_eq!(h.query_all_by_label_contains("Builds pause here").count(), 0);
     assert_eq!(h.query_all_by_label_contains("Paused here by you").count(), 0);
-    right_click(&mut h, &first(&r["queue"]["next"][2]));
+    right_click(&mut h, &first(&next(&r, "queue", 2)));
     h.get_by_label("Unpause").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
@@ -101,13 +102,13 @@ fn right_click_on_a_runner_row_ends_its_session() {
     h.get_by_label("End the build session").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["endsession 84603 runner"]);
+    assert_eq!(rec.calls(), ["endsession 403 runner"]);
 }
 
 #[test]
 fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     let mut r = read();
-    let (full0, first0) = (title(&r["queue"]["next"][0]["title"]), first(&r["queue"]["next"][0]));
+    let (full0, first0) = (title(&next(&r, "queue", 0)["title"]), first(&next(&r, "queue", 0)));
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
     // the features runner is paused: its mark stands on this row, and Pause here still places yours
@@ -115,9 +116,9 @@ fn pause_here_on_the_runners_own_mark_places_a_pause_and_un_vip_runs_unvip() {
     h.get_by_label("Pause here").click();
     settle(&mut h);
     common::queue(&mut r, "queue", |q| q.rows[1].vip = true);
-    let full1 = title(&r["queue"]["next"][1]["title"]);
+    let full1 = title(&next(&r, "queue", 1)["title"]);
     let mut h2 = running(r.clone(), &rec, WIDE);
-    right_click(&mut h2, &first(&r["queue"]["next"][1]));
+    right_click(&mut h2, &first(&next(&r, "queue", 1)));
     h2.get_by_label("un-VIP").click();
     settle(&mut h2);
     wait_for(&mut h2, &rec, 2);
@@ -148,9 +149,9 @@ fn hover_node(h: &mut common::H, name: &str, role: Role, nth: usize) {
 fn a_cut_title_shows_only_the_full_title() {
     let r = read();
     let mut h = board(CUT_AT);
-    let full = title(&r["queue"]["next"][0]["title"]);
+    let full = title(&next(&r, "queue", 0)["title"]);
     assert_eq!(painted(&h, &full), 1, "the title itself is painted once");
-    hover(&mut h, &first(&r["queue"]["next"][0]));
+    hover(&mut h, &first(&next(&r, "queue", 0)));
     h.run_steps(8);
     assert_eq!(tips_shown(&h), 1, "more than one hover text over a cut title");
     assert_eq!(painted(&h, &full), 2, "the full title is the text shown, beside the title itself");
@@ -180,7 +181,7 @@ fn the_pause_mark_shows_only_its_own_text() {
 fn the_size_cell_shows_the_row_tip() {
     let r = read();
     let mut h = board(WIDE);
-    let row = h.get_by_label_contains(&first(&r["queue"]["next"][0])).rect().center().y;
+    let row = h.get_by_label_contains(&first(&next(&r, "queue", 0))).rect().center().y;
     let size = h
         .query_all(By::new().label("M").role(Role::Label))
         .find(|n| (n.rect().center().y - row).abs() < 3.0)
@@ -228,7 +229,7 @@ fn an_open_menu_shows_only_its_entrys_text() {
     let r = read();
     let rec = Recorder::new();
     let mut h = running(r.clone(), &rec, WIDE);
-    right_click(&mut h, &first(&r["queue"]["next"][0]));
+    right_click(&mut h, &first(&next(&r, "queue", 0)));
     hover_node(&mut h, "VIP", Role::Button, 0);
     assert_eq!(tips_shown(&h), 1, "more than one hover text over VIP");
     assert_eq!(painted(&h, "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it."), 1);

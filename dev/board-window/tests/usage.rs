@@ -3,9 +3,10 @@
 // the day before and back to the week; a day on the week chart shows who used how much of it, and a click opens it.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
+use common::saved;
 use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
 
-use prw_dev::{saved, Board};
+use prw_dev::Board;
 use eframe::egui::{self, accesskit::Role, PointerButton};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
@@ -76,19 +77,19 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     let mut h = board(WIDE);
     pick(&mut h, "chart", "Day");
     assert!(
-        shows(&h, "Wed 28 Oct, 07:00 to 07:00"),
-        "the Day view does not open on the day that holds now (Thu 05:58 is in Wednesday's day)"
+        shows(&h, "Sat 31 Oct, 07:00 to 07:00"),
+        "the Day view does not open on the day that holds now (Sat 16:08 is in Saturday's day)"
     );
     assert!(
         shows(&h, "An hour at most"),
         "no table of that day's use by who"
     );
     assert!(
-        shows(&h, "The next build waits"),
+        shows(&h, "The next build fits"),
         "no room for the next build on today"
     );
     assert!(
-        h.query_by_label("Thu").is_none(),
+        h.query_by_label("Sun").is_none(),
         "a step to a day after the one that holds now"
     );
     h.remove_cursor();
@@ -96,22 +97,22 @@ fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     let usage = card(&h, "USAGE").frame;
     picture(&mut h, "day-today", Some(usage));
 
-    h.get_by_label("Tue").click();
+    h.get_by_label("Fri").click();
     settle(&mut h);
     assert!(
-        shows(&h, "Tue 27 Oct, 07:00 to 07:00"),
-        "Tue does not step to Tuesday"
+        shows(&h, "Fri 30 Oct, 07:00 to 07:00"),
+        "Fri does not step to Friday"
     );
-    assert_eq!(h.state().day, Some(days()[1].0));
-    assert!(h.query_by_label("Mon").is_some() && h.query_by_label("Wed").is_some());
+    assert_eq!(h.state().day, Some(days()[4].0));
+    assert!(h.query_by_label("Thu").is_some() && h.query_by_label("Sat").is_some());
     assert!(
-        !shows(&h, "The next build waits"),
+        !shows(&h, "The next build"),
         "a past day shows the room for the next build"
     );
     h.remove_cursor();
     settle(&mut h);
     let usage = card(&h, "USAGE").frame;
-    picture(&mut h, "day-tue", Some(usage));
+    picture(&mut h, "day-fri", Some(usage));
 
     h.get_by_label("Back to the week").click();
     settle(&mut h);
@@ -327,7 +328,8 @@ fn the_share_column_says_reading_unknown_or_a_number() {
     };
     // every session read once: a number each ("< 1 %" is a runner that used under half a percent)
     let mut r = saved();
-    r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner { runner: 8.83, bugs: 17.66, ..ByRunner::default() })));
+    let one = common::usage_of(&r).week_unit.expect("a week unit"); // M units in 1 % of the week
+    r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner { runner: one, bugs: 2.0 * one, ..ByRunner::default() })));
     let words = col(r.clone());
     assert!(words.iter().any(|x| x.words == "1 %") && words.iter().any(|x| x.words == "2 %") && words.iter().any(|x| x.words == "< 1 %"), "{:?}", words.iter().map(|x| &x.words).collect::<Vec<_>>());
     // a session not read yet: "reading", not "< 1 %"

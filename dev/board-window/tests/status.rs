@@ -3,11 +3,12 @@
 // first read it is a plain "Status". Right to left the header reads Live, the load, Status; the load reads "Load 3.2 · 10 cores"
 // and its cells from the left. A narrow window drops "follows changes", the subtitle, "· N cores" and the time, in that order.
 mod common;
+use common::saved;
 use prw_dev::header::fit;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
 use prw_dev::theme::{Tone, AMBER, RED, TEXT};
-use prw_dev::{saved, summary, Board};
+use prw_dev::{summary, Board};
 use common::{card, drawn_from, open_status, read_row, set_stuck, set_unread, settle, status, texts_and_dots, watchdog, Text, H};
 use common::{hold, runner, set_stop, WIDE};
 use eframe::egui::{Id, Rect};
@@ -200,7 +201,7 @@ fn the_header_drops_its_parts_in_order() {
             }
         }
         let now = [
-            find(&head, "05:58").is_some(),
+            find(&head, "16:08").is_some(),
             find(&head, "cores").is_some(),
             find(&head, "What the development flow runs").is_some(),
             find(&head, "follows changes").is_some(),

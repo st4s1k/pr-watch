@@ -1,7 +1,8 @@
 // Long text stays inside its card (the maintainer, 2026-10-30): a session row keeps `>_` first and End last with its
 // state in view, and an opened row shows its whole title, wrapped. Read from the saved read, at 560 and 1400 pt.
 mod common;
-use prw_dev::{saved, Board};
+use common::saved;
+use prw_dev::Board;
 use common::*;
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -124,7 +125,7 @@ fn session_first_end_last_at_one_edge() {
         assert!(ends.is_empty(), "an End button is drawn at {width}");
         // in the other Claude sessions' rows the name, then the state, follow `>_`
         let read = world();
-        for x in read["sessions"]["away"].as_array().unwrap() {
+        for x in read["sessions"]["away"].as_array().unwrap().iter().take(6) { // the list scrolls past six
             let name = rect_of(&h, x["name"].as_str().unwrap());
             let state_words = format!("{}, {}", x["state"].as_str().unwrap(), age(x["minutes"].as_i64().unwrap()));
             let state = *rects_of(&h, &state_words)
@@ -156,10 +157,10 @@ fn a_runner_row_keeps_its_tail_on_its_line_when_it_fits() {
     let (_, state, tail) = runner_line(&h, &read);
     assert!((tail.center().y - state.center().y).abs() < 3.0, "the tail is not on the state's line: {tail:?} {state:?}");
     assert!(h.query_by_label_contains("Claude · Opus 5.5 high · 0.15 M units so far").is_some());
-    assert!(h.query_by_label_contains("pid 84603").is_none(), "the pid is not in the row");
+    assert!(h.query_by_label_contains("pid 403").is_none(), "the pid is not in the row");
     h.get_by_label_contains(&format!("busy {} min", read["sessions"]["runner"][0]["minutes"])).hover();
     h.run_steps(4);
-    assert!(h.query_by_label_contains("pid 84603").is_some(), "the pid shows on hover");
+    assert!(h.query_by_label_contains("pid 403").is_some(), "the pid shows on hover");
 
     // at 560 a long name leaves no room for the tail: it goes under the row, inside the card
     let mut read = read;

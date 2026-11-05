@@ -4,7 +4,7 @@
 
 use prw_dev::reader::buildcosts::Built;
 use prw_dev::reader::testsjob::Outcome;
-use prw_dev::{drawn, saved, Board, Drawn, Recorder};
+use prw_dev::{drawn, Board, Drawn, Recorder};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde_json::Value;
@@ -43,7 +43,6 @@ pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built 
     Built { units, size: size.into(), kind: kind.into(), minutes, ..Built::default() }
 }
 
-pub const READ: &str = include_str!("../../fixtures/read.json");
 pub const WIDE: f32 = 1100.0;
 
 /// Spinners ask for frames forever, so the harness runs a few steps instead of until it settles
@@ -97,7 +96,7 @@ pub fn fold(h: &mut Harness<'static, Board>, title: &str) {
 }
 
 /// The saved read with nothing new for Notifications to say: the tests job passed, no error came back, nothing released,
-/// no build at twice its usual cost (the Tests lane's, which the saved read carries)
+/// no build at twice its usual cost (a Tests lane's build the test makes)
 pub fn quiet() -> Value {
     let mut r = saved();
     tests_job(&mut r, |j| j.result = Some(Outcome::Passed));
@@ -324,7 +323,7 @@ impl Tools {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("tools-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("dev")).unwrap();
-        let init = std::process::Command::new("git").args(["init", "-q"]).arg(&dir).status().unwrap();
+        let init = std::process::Command::new("git").args(["init", "-q", "-b", "main"]).arg(&dir).status().unwrap();
         assert!(init.success());
         Tools(dir.join("dev"))
     }

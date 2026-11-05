@@ -176,3 +176,8 @@ pub fn set_stuck(r: &mut Value, rows: &[prw_dev::reader::stuck::StuckRow]) {
 pub fn set_unread(r: &mut Value, lines: &[&str]) {
     r["unread"] = serde_json::json!(lines);
 }
+
+/// Row `i` of a lane's Queue (the first is the one being built, when one is), as the reader made it
+pub fn next(r: &Value, lane: &str, i: usize) -> Value {
+    r["queues"][lane]["rows"][i].clone()
+}

@@ -2,13 +2,15 @@
 // job's lines in queue.log, a made-up ps, and sessions/suite-<sha7>.log of a tag's commit in a temp git repo. No node: Log reads
 // the lines itself and runs no command. A tests-job.json that is no JSON, or a log that is gone, is a reason in red.
 mod common;
+use common::saved;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::suitelog;
 use prw_dev::reader::testsjob::{self, FailedTest, JobState, Outcome, Queued, TestsJob};
 use prw_dev::reader::{overlay, Kept};
-use prw_dev::{saved, Board, Recorder};
+use prw_dev::{Board, Recorder};
 use common::{commit_files, drawn_from, settle, tag_head, texts_and_dots, Tools, WIDE};
 use egui_kittest::kittest::Queryable;
+use jiff::Timestamp;
 use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -114,7 +116,7 @@ fn the_card_says_the_tag_the_failing_and_queued_counts_and_the_sonar_note() {
     let h = drawn_from(Board::new(r.clone()), WIDE);
     let (texts, _) = texts_and_dots(&h);
     let said = |w: &str| texts.iter().any(|t| t.words == w);
-    assert!(said("v1.265.9") && said("2 failing, 1 queued") && said("3 new queued, 412 maintainability"));
+    assert!(said("v1.106.2") && said("2 failing, 1 queued") && said("3 new queued, 412 maintainability"));
     common::tests_job(&mut r, |j| (j.result, j.failed, j.sonar) = (Some(Outcome::Passed), vec![], String::new()));
     let (texts, _) = texts_and_dots(&drawn_from(Board::new(r), WIDE));
     assert!(texts.iter().any(|t| t.words == "0 failing") && !texts.iter().any(|t| t.words == "SonarQube"));
@@ -269,4 +271,39 @@ fn an_idle_job_shows_the_kind_of_the_run_it_names() {
     let running = json!({"state": "running", "kind": "nightly", "tag": "v1.0.2", "since": "2026-10-07T10:40:00", "lastDone": {"tag": "v1.0.1", "state": "passed", "at": "2026-10-07T10:03:00", "kind": "changed"}});
     let got = job_at(&t, running, "");
     assert_eq!((got.kind.as_str(), got.state, got.minutes, got.since.as_str()), ("nightly", JobState::Running, Some(10), "10:40"));
+}
+
+/// A paused job ran nothing: it has no result and no release to name, whatever lastDone and the newest tag say (2026-11-05: the
+/// Notifications said "The tests job failed on v1.291.2: 0 tests" for a job paused since 2026-11-02)
+#[test]
+fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
+    let t = Tools::new("pausedjob");
+    let file = json!({"state": "paused", "tag": "v1.291.2", "failed": [], "lastDone": {"tag": "v1.278.0", "state": "failed", "at": "2026-10-07T10:00:00"}});
+    let got = job_at(&t, file.clone(), "");
+    assert_eq!((got.state, got.result, got.tag.as_str(), got.failed.len()), (JobState::Paused, None, "", 0));
+    t.file("state/tests-job.json", &file.to_string());
+    let off: Result<Vec<Proc>, String> = Ok(ps_lines("  1 0 5 /sbin/launchd\n"));
+    let around = testsjob::Around { now: Timestamp::now(), latest: "", failing_now: 0, rerunning: None };
+    let got = testsjob::read_at(&mut Kept::default(), &t.path().join("state/tests-job.json"), &[], &off, &around).unwrap();
+    assert_eq!((got.state, got.result, got.tag.as_str()), (JobState::Paused, None, ""), "paused with the process off");
+}
+
+/// A paused job sends no "tests job failed" note (the job comes from the reader, as the runner's file gives it); a failed one does
+#[test]
+fn a_paused_job_sends_no_tests_job_note() {
+    let note = "The tests job failed";
+    let t = Tools::new("pausednote");
+    let file = json!({"state": "paused", "tag": "v1.291.2", "failed": [], "lastDone": {"tag": "v1.278.0", "state": "failed", "at": "2026-10-07T10:00:00"}});
+    let mut r = common::quiet();
+    r["tests_job"] = json!(Ok::<_, String>(job_at(&t, file, "")));
+    let h = drawn_from(Board::new(r.clone()), WIDE);
+    assert!(h.query_by_label("fold Notifications").is_none(), "a paused job leaves Notifications with nothing to say");
+    common::tests_job(&mut r, |j| {
+        j.state = JobState::Failed;
+        j.result = Some(Outcome::Failed);
+        j.tag = "v1.291.2".into();
+    });
+    let mut h = drawn_from(Board::new(r), WIDE);
+    common::fold(&mut h, "Notifications");
+    h.get_by_label_contains(note);
 }

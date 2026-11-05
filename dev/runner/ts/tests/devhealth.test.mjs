@@ -169,11 +169,11 @@ test("the board's read gives each lane its count, whether it runs and its item (
   try {
     const d = withEnv(w.env, () => boardOf({ t: w.t }))
     const lane = (b) => [b.queue.count, b.runner.running, b.building?.item ?? null]
-    assert.deepEqual(lane(d), [3, true, 'Logs: every tab newest on top'])
-    assert.deepEqual(lane(d.bugs), [11, false, null])
-    assert.deepEqual(lane(d.testfix), [0, false, null])
-    assert.deepEqual(lane(d.rust), [0, false, null])
-    assert.deepEqual([d.tools.queue.count, d.tools.runner.running, d.tools.runner.item, d.tools.flight.stage], [2, true, 'The groom runs once a day', 'build'])
+    assert.deepEqual(lane(d), [10, true, null])
+    assert.deepEqual(lane(d.bugs), [12, true, null])
+    assert.deepEqual(lane(d.testfix), [3, true, null])
+    assert.deepEqual(lane(d.rust), [2, true, null])
+    assert.deepEqual([d.tools.queue.count, d.tools.runner.running, d.tools.runner.item, d.tools.flight.stage], [4, true, 'The groom runs once a day', 'build'])
   } finally {
     rmSync(w.root, { recursive: true })
   }

@@ -22,7 +22,7 @@ fn the_window_reads_the_board_with_no_node() {
         assert!(read["queues"][lane]["rows"].is_array(), "{lane}'s queue");
     }
     assert_eq!(read["runners"]["queue"]["Ok"]["running"], true);
-    assert_eq!(read["queues"]["bugs"]["rows"].as_array().map(Vec::len), Some(11));
+    assert_eq!(read["queues"]["bugs"]["rows"].as_array().map(Vec::len), Some(12));
     assert_eq!(read["now"], "16:08");
     assert!(read["usage"]["gate"].is_object(), "the usage: {}", read["usage"]);
 }

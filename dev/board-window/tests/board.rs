@@ -13,14 +13,15 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
 
 mod common;
-use common::{board, card, click, click_in, fold, hover, picture, running, settle, tall, wait_for, READ, WIDE};
+use common::{next, saved};
+use common::{board, card, click, click_in, fold, hover, picture, running, settle, tall, wait_for, WIDE};
 use prw_dev::Recorder;
 use std::time::Duration;
 
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
 /// header, the Tools lane too): Usage before Notifications and Errors, which run full width under the top; a lane's
-/// header comes before its parts, and an empty Done or Parked is not drawn (Rust's)
-const CARDS: [&str; 29] = [
+/// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
+const CARDS: [&str; 35] = [
     "RUNNERS",
     "SETTINGS",
     "USAGE",
@@ -35,21 +36,27 @@ const CARDS: [&str; 29] = [
     "FEATURES QUEUE",
     "FEATURES DONE",
     "FEATURES PARKED",
+    "FEATURES LATER",
     "BUGS",
     "BUGS IN FLIGHT",
     "BUGS QUEUE",
     "BUGS DONE",
     "BUGS PARKED",
+    "BUGS LATER",
     "TESTS",
     "TESTS IN FLIGHT",
     "TESTS TEST RUNS",
     "TESTS QUEUE",
     "TESTS DONE",
     "TESTS PARKED",
+    "TESTS LATER",
     "TOOLS",
     "RUST",
     "RUST IN FLIGHT",
     "RUST QUEUE",
+    "RUST DONE",
+    "RUST PARKED",
+    "RUST LATER",
 ];
 
 /// The sections and the lanes: each a card as wide as the others
@@ -122,7 +129,7 @@ const MODES: [&str; 8] = ["auto", "auto-daily", "whole", "workdays", "share", "c
 
 /// The board with every folded card open, the gate on `mode`
 fn all_open(mode: &str) -> Harness<'static, Board> {
-    let mut read = prw_dev::saved();
+    let mut read = saved();
     common::usage(&mut read, |u| u.gate.mode = Mode::of(mode).expect("a choice of the gate"));
     let mut h = common::drawn_from(Board::new(read), WIDE);
     for title in FOLDED {
@@ -171,7 +178,7 @@ fn every_card_is_drawn_in_reading_order() {
     // a folded card shows none of its actions, open it does (each lane's Done has a Mark all seen of its own)
     for (title, label, folded) in [
         ("Settings", "workflows runner", 0),
-        ("Notifications", "Mark all seen", 3),
+        ("Notifications", "Mark all seen", 4),
         ("Errors", "Clear done", 0),
     ] {
         let shown = |h: &Harness<'static, Board>| h.query_all_by_label(label).count();
@@ -303,8 +310,8 @@ fn a_card_folds_on_its_title_and_opens_again() {
 
 #[test]
 fn a_queue_sorts_by_a_column() {
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let rows = read["queue"]["next"].as_array().unwrap();
+    let read = saved();
+    let rows = read["queues"]["queue"]["rows"].as_array().unwrap();
     let start = |x: &serde_json::Value| {
         x["title"]
             .as_str()
@@ -365,8 +372,8 @@ fn the_pointer_on_a_row_s_words_lights_the_row() {
     // selected took the pointer from the row under it, and its clicks: no light, and the item did not open. The light
     // itself follows the pointer anywhere on the row (tables.rs), as Park and VIP do
     let mut h = board(WIDE);
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let title: String = read["queue"]["next"][1]["title"]
+    let read = saved();
+    let title: String = next(&read, "queue", 1)["title"]
         .as_str()
         .unwrap()
         .chars()
@@ -397,8 +404,8 @@ fn the_strip_between_two_rows_lights_the_row_above_it() {
     // the maintainer, 2026-10-30: "there's a space between queue lines ... that is not highlighting the row on mouse
     // hover, even though it looks like there is no gap". The strip under a row (the item spacing) is part of the row
     let mut h = board(WIDE);
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let title: String = read["queue"]["next"][0]["title"]
+    let read = saved();
+    let title: String = next(&read, "queue", 0)["title"]
         .as_str()
         .unwrap()
         .chars()
@@ -422,8 +429,9 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
     // the maintainer, 2026-10-29, on round 3's live window, where a row opened a window over the rows around it: "why
     // not expand the row on click?", then quiz "Expand in place": its whole text under its title, one row open at a
     // time, no window
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
-    let next = read["queue"]["next"].as_array().unwrap();
+    let mut read = saved();
+    common::queue(&mut read, "queue", |q| q.rows[2].md.clear()); // the row with no text says where it is
+    let next = read["queues"]["queue"]["rows"].as_array().unwrap();
     let start = |i: usize| -> String {
         next[i]["title"]
             .as_str()
@@ -433,7 +441,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
             .collect()
     };
     let (long, below) = (start(2), start(3)); // the first page's longest title, cut on its row, and the row under it
-    let mut h = board(WIDE);
+    let mut h = common::drawn_from(prw_dev::Board::new(read.clone()), WIDE);
     let windows = |h: &Harness<'static, Board>| h.query_all(By::new().role(Role::Window)).count();
     // an open row's title shows twice, cut on its first line and whole under it: the lower one
     let at = |h: &Harness<'static, Board>, words: &str| {
@@ -496,7 +504,7 @@ fn a_click_opens_a_row_in_place_and_a_second_folds_it() {
 #[test]
 fn a_vip_row_offers_un_vip() {
     // the maintainer, 2026-10-29: "VIP item has a VIP button?"; the terminal board's VIP row says un-VIP (2026-10-27)
-    let read = prw_dev::saved();
+    let read = saved();
     let queue = common::queue_of(&read, "tools");
     let vip = queue.rows.iter().find(|x| x.vip).expect("a VIP item in the read's Tools queue");
     let title: String = vip.title.chars().take(30).collect();
@@ -526,11 +534,12 @@ fn words(h: &Harness<'static, Board>) -> Vec<String> {
 
 #[test]
 fn no_glyph_stands_in_for_a_control() {
+    let read = saved().to_string();
     for mode in MODES {
         let h = all_open(mode);
         for w in words(&h)
             .into_iter()
-            .filter(|w| !READ.contains(w.trim_end_matches('…')))
+            .filter(|w| !read.contains(w.trim_end_matches('…')))
         {
             // the read's own words (an item's title) may hold any mark; the board's own words may not
             for g in GLYPHS {
@@ -709,7 +718,7 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
 #[test]
 fn every_state_the_read_can_be_in_draws_without_a_panic() {
     use serde_json::json;
-    let read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let read = saved();
     let mut states = vec![("an empty read", json!({})), ("no read yet", json!(null))];
     let with = |f: &dyn Fn(&mut serde_json::Value)| {
         let mut r = read.clone();
@@ -750,11 +759,11 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
 #[test]
 fn an_open_rows_markdown_draws_formatted() {
     // the maintainer, 2026-10-29, "yes to all five and the split": an item's text shows as formatted Markdown
-    let mut read = prw_dev::saved();
+    let mut read = saved();
     common::queue(&mut read, "queue", |q| {
         q.rows[0].md = "## Heading\n\n- one\n- two\n\nWhy: first\nExpected: second\n\n```\nlet code = 1;\n```\n".into()
     });
-    let title: String = read["queue"]["next"][0]["title"]
+    let title: String = next(&read, "queue", 0)["title"]
         .as_str()
         .unwrap()
         .chars()
@@ -810,7 +819,7 @@ fn whole_width(h: &Harness<'static, Board>, words: &str) -> f32 {
 
 #[test]
 fn a_column_is_as_wide_as_its_widest_cell() {
-    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let mut read = saved();
     common::released(&mut read, |x| x.rows[0].when = "00:14".into());
     let mut h = common::running(read.clone(), &prw_dev::Recorder::new(), WIDE);
     common::released(&mut read, |x| x.rows[0].when = "yesterday 23:52".into()); // a later read, with a wider cell
@@ -834,7 +843,7 @@ fn a_column_is_as_wide_as_its_widest_cell() {
 #[test]
 fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
     // the maintainer, 2026-10-29, quiz "Done rows show their text"
-    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let mut read = saved();
     read["done"]["queue"] = serde_json::json!({"Ok": [
         {"day": "10-29 12:00", "title": "Bump the zip crate", "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
         {"day": "10-29 11:00", "title": "Gone item", "sonar": "clean", "sha": "def5678"},
@@ -853,10 +862,10 @@ fn an_opened_done_row_shows_its_items_text_or_says_none_is_kept() {
 
 #[test]
 fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
-    let mut read: serde_json::Value = serde_json::from_str(READ).unwrap();
+    let mut read = saved();
     common::errors(&mut read, |e| e.rows[0].status = Status::Done);
     let errors = common::errors_of(&read).unwrap().rows.len();
-    let row = common::first(&read["queue"]["next"][2]);
+    let row = common::first(&next(&read, "queue", 2));
     let id = common::errors_of(&read).unwrap().rows[0].message.chars().take(30).collect::<String>();
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));

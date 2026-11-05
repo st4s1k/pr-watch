@@ -1,0 +1,114 @@
+[
+  {
+    "id": "a1b2c3d4e5f6",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "a1b2c3d4e5f6 failed",
+    "link": "https://github.example.com/Acme/web/pull/167",
+    "failingSince": "2026-10-31T11:20:00",
+    "taken": "2026-10-31T11:20:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "bug",
+      "text": "stage line draws its circles over the line",
+      "title": "stage line draws its circles over the line",
+      "at": "2026-10-31T11:20:00"
+    }
+  },
+  {
+    "id": "b2c3d4e5f6a1",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "b2c3d4e5f6a1 failed",
+    "link": "https://github.example.com/Acme/api/pull/132",
+    "failingSince": "2026-10-31T10:05:00",
+    "taken": "2026-10-31T10:05:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "already",
+      "text": "A review end-pass is already queued",
+      "title": "A review end-pass is already queued",
+      "at": "2026-10-31T10:05:00"
+    }
+  },
+  {
+    "id": "c3d4e5f6a1b2",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "c3d4e5f6a1b2 failed",
+    "link": "https://github.example.com/Acme/api/pull/131",
+    "failingSince": "2026-10-31T09:40:00",
+    "taken": "2026-10-31T09:40:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "back",
+      "text": "test_send_to_my_session … fails on v1.97.0",
+      "title": "test_send_to_my_session … fails on v1.97.0",
+      "at": "2026-10-31T09:40:00"
+    }
+  },
+  {
+    "id": "d4e5f6a1b2c3",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "d4e5f6a1b2c3 failed",
+    "link": "https://github.example.com/Acme/api/pull/130",
+    "failingSince": "2026-10-30T22:10:00",
+    "taken": "2026-10-30T22:10:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "network",
+      "text": "The network dropped during a fetch",
+      "title": "The network dropped during a fetch",
+      "at": "2026-10-30T22:10:00"
+    }
+  },
+  {
+    "id": "e5f6a1b2c3d4",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "e5f6a1b2c3d4 failed",
+    "link": "https://github.example.com/Acme/api/pull/129",
+    "failingSince": "2026-10-30T21:00:00",
+    "taken": "2026-10-30T21:00:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "known",
+      "text": "A known flaky test",
+      "title": "A known flaky test",
+      "at": "2026-10-30T21:00:00"
+    }
+  },
+  {
+    "id": "f6a1b2c3d4e5",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "f6a1b2c3d4e5 failed",
+    "link": "https://github.example.com/Acme/api/pull/128",
+    "failingSince": "2026-10-30T20:15:00",
+    "taken": "2026-10-30T20:15:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "gone",
+      "text": "The PR was closed meanwhile",
+      "title": "The PR was closed meanwhile",
+      "at": "2026-10-30T20:15:00"
+    }
+  },
+  {
+    "id": "a1c3e5b2d4f6",
+    "severity": "warning",
+    "source": "reported by fix-x",
+    "message": "a1c3e5b2d4f6 failed",
+    "link": "https://github.example.com/Acme/api/pull/127",
+    "failingSince": "2026-10-30T19:30:00",
+    "taken": "2026-10-30T19:30:00",
+    "untaken": null,
+    "outcome": {
+      "kind": "other",
+      "text": "Something only the maintainer can judge",
+      "title": "Something only the maintainer can judge",
+      "at": "2026-10-30T19:30:00"
+    }
+  }
+]

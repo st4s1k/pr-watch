@@ -1,6 +1,8 @@
 // Pictures of the board for looking at it, not checks: with BOARD_PICTURES=<folder>, the whole board at 72 dpi and
 // parts of it at 144 dpi, in the states worth a look.
-use prw_dev::{drawn, saved, Board};
+mod common;
+use common::saved;
+use prw_dev::{drawn, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;

@@ -2,6 +2,7 @@
 // red, a health.json older than 5 min pauses nothing, a PAUSED file and holds.json naming Bugs pause it once, the Stop's
 // lines, and what a pause, a resume and a "pause here" show at once.
 mod common;
+use common::saved;
 use prw_dev::reader::holds::{self, By, Holds, How};
 use prw_dev::reader::Kept;
 use common::Tools;
@@ -83,7 +84,7 @@ fn the_stop_reads_its_first_waits_and_ended_lines() {
 fn pause_resume_and_pause_here_show_at_once() {
     use prw_dev::{cmd, Board, Recorder};
     use std::sync::Arc;
-    let mut r = prw_dev::saved();
+    let mut r = saved();
     let mut held = Holds::default();
     held.lanes.insert("tools".into(), Ok(at("08:15")));
     held.pause = Some(holds::Pause { by: By::You, since: Ok(at("09:00")), waiting_for: vec![] });

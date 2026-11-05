@@ -242,6 +242,10 @@ pub fn read_at(kept: &mut Kept, path: &Path, log: &[String], table: &Result<Vec<
         }
         return Ok(job);
     }
+    // paused: it ran nothing, so it has no result and no release to name (lastDone is an older run)
+    if said == Some(JobState::Paused) {
+        return Ok(TestsJob { state: JobState::Paused, tag: String::new(), ..base });
+    }
     let ran = |s: JobState| match s {
         JobState::Passed => "passed",
         JobState::Failed => "failed",

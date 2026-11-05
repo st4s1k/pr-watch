@@ -42,13 +42,13 @@ fn released(case: &Case, args: &[&str]) -> Vec<String> {
 #[test]
 fn since_and_all_change_released() {
     let day = Case::new("day");
-    assert_eq!(released(&day, &["--peek"])[0], "Released today: 4 (v1.105.9 to v1.106.2); the last three:");
+    assert_eq!(released(&day, &["--peek"])[0], "Released today: 5 (v1.105.9 to v1.106.3); the last three:");
     let since = released(&day, &["--peek", "--since", "2026-10-31T15:00"]);
-    assert_eq!(since[0], "Released since 15:00: 2 (v1.106.1 to v1.106.2):");
-    assert_eq!(since.len(), 3, "two releases, two lines");
-    assert_eq!(released(&day, &["--peek", "--all"])[0], "Released since 04:08: 4 (v1.105.9 to v1.106.2); the last three:");
+    assert_eq!(since[0], "Released since 15:00: 3 (v1.106.1 to v1.106.3):");
+    assert_eq!(since.len(), 4, "three releases, three lines");
+    assert_eq!(released(&day, &["--peek", "--all"])[0], "Released since 04:08: 5 (v1.105.9 to v1.106.3); the last three:");
     let yesterday = released(&day, &["--peek", "--since", "2026-10-30T20:00"]);
-    assert_eq!(yesterday[0], "Released since yesterday 20:00: 5 (v1.105.8 to v1.106.2); the last three:");
+    assert_eq!(yesterday[0], "Released since yesterday 20:00: 6 (v1.105.8 to v1.106.3); the last three:");
 }
 
 #[test]
@@ -80,7 +80,8 @@ fn a_typo_says_how_and_reads_nothing() {
     assert!(said.starts_with("usage: run-queue.sh progress [--since ISO|--all] [--peek] [--json]"), "{said}");
     assert!(out.stdout.is_empty(), "nothing is printed");
     assert!(!case.path().join("state/.progress-seen").exists(), "no look is kept");
-    assert!(!case.path().join("state/.progress-usage").exists(), "nothing is read, nothing fetched or asked");
+    let kept = |c: &Case| fs::read_to_string(c.path().join("state/.progress-usage")).ok();
+    assert_eq!(kept(&case), kept(&Case::new("day")), "nothing is read, nothing fetched or asked");
 }
 
 #[test]
@@ -116,8 +117,8 @@ fn json_has_the_names_the_runner_reads() {
     assert!(d["tools"]["flight"].is_null());
     assert_eq!(d["sessions"]["runner"], serde_json::json!([{"lane": "bugs", "label": "build", "cost": 0.3}]));
     let day = json("day");
-    assert_eq!(day["bugs"]["runner"]["stopped"]["time"], "04:05");
-    assert_eq!(day["bugs"]["queue"]["count"], 11);
+    assert_eq!(day["bugs"]["runner"], serde_json::json!({"running": true, "stopped": null}));
+    assert_eq!(day["bugs"]["queue"]["count"], 12);
     assert_eq!(day["tools"]["runner"]["item"], "The groom runs once a day");
     assert_eq!(day["tools"]["flight"]["stage"], "build");
 }

@@ -30,7 +30,7 @@ const HELP: [(&str, &str, &str); 11] = [
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and ends a refusal wait; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
-    ("usage", "[--series | --figures]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; usage's other forms are run-queue.sh's."),
+    ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
 
 /// Whether `name` is a moved command
@@ -52,9 +52,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
-        "usage" if rest.is_empty() => usage::run_report(tools),
-        "usage" if rest.first().is_some_and(|a| a == "--series") => usage::run(tools),
-        "usage" if rest.first().is_some_and(|a| a == "--figures") => usage::run_figures(tools),
+        "usage" => usage::run(tools, rest),
         _ => return None,
     })
 }
@@ -100,7 +98,7 @@ pub fn main(args: &[String]) -> i32 {
         }
         Some(Err(why)) => {
             eprintln!("{why}");
-            if why.starts_with("usage:") { 2 } else { 1 }
+            if why.starts_with("usage:") || why.starts_with(usage::gate::WAITS) { 2 } else { 1 } // a build that waits is 2 too
         }
         None => {
             let code = Command::new("bash").arg(tools.join("run-queue.sh")).args(args).env("PRW_DEV_RUN", "1").status();

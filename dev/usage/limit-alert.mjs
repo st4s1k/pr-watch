@@ -1,5 +1,5 @@
 // run-queue.sh limit-alert: one macOS notification when the week's Claude limit really blocks (the maintainer,
-// 2026-10-07: "notify me when usage runs out"). Every 5 min it reads the live usage (usage.ts's address, Claude Code's
+// 2026-10-07: "notify me when usage runs out"). Every 5 min it reads the live usage (usageworld.mjs's address, Claude Code's
 // own login) and the runners' log; it notifies once and ends when the week is locked (seven_day.locked_reason set) or a
 // runner session logs a usage limit. The week showing 100 % alone does not count: it kept working at 100 %.
 import { spawnSync } from 'node:child_process'

@@ -3,11 +3,16 @@
 // specs/plan-build-split.md). A temp folder with made-up transcripts: nothing real is read.
 //   node --test runner/ts/tests/usagebuildcost.test.mjs
 import assert from 'node:assert/strict'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { buildCosts } from '../../../usage/buildcost.mjs'
 import { tempDir } from './tempdir.mjs'
-import { write } from './usagekit.mjs'
+
+const write = (path, text) => {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, text)
+}
 
 const reply = (n, output) => JSON.stringify({ timestamp: `2026-10-15T09:0${n}:00Z`, requestId: `r${n}`,
   message: { id: `m${n}`, model: 'claude-opus-5-5', usage: { output_tokens: output } } }) + '\n'

@@ -1,0 +1,165 @@
+// `usage --gate [POINTS] [--cost C] [--running R]` (part 6 of the item "The devboard's usage figures and its own eight commands run
+// in Rust"; twin of the old usage.ts gateRun and words.ts): before a build, whether it waits for room, by gate.json's mode. A wait
+// is the words it says (`Some`, and the command's exit status 2); room is none. R is what the builds running in the other runners
+// still spend, C this build's expected cost, both in % of the week.
+//   whole: never. workdays and share: while the week plus R and C is over 100 % less the share kept for the maintainer's own
+//   work (the maintainer, 2026-10-15: "I want at least 20% left for my work"), whatever else is set. calendar: while the week is
+//   over the pace line plus its points (R and C counted only with the resume line off; the maintainer, 2026-10-14: "disable that
+//   fit check when resume is on"); never in the last 12 h before the weekly reset; POINTS only without gate.json. budget and
+//   rate: the builds alone, their own use plus R and C over their line, or the week plus them past 100 %. auto and auto (daily):
+//   the same on their own line, with no override and no last-12-h exemption.
+use super::lines::{self, BudgetGate, Line, Track, DAY_SECS};
+use super::logs::load_all;
+use super::look::{self, is_auto, r1, said, side};
+use super::week::week_now;
+use super::{World, WEEK};
+use crate::curve::DAY_END;
+use crate::reader::gaterule::{Gate, Mode};
+use std::path::Path;
+
+/// Every wait's words start with this; the command's exit status is 2 for them
+pub const WAITS: &str = "Build waits for room: ";
+
+/// POINTS (none when not given), --cost C and --running R in % of the week (0 when not given or not a number: the gate then
+/// looks at the week alone, never at a figure it cannot read)
+fn args(rest: &[String]) -> (Option<f64>, f64, f64) {
+    let (mut cost, mut running, mut bare) = (0.0, 0.0, Vec::new());
+    let mut i = 0;
+    while i < rest.len() {
+        let word = rest[i].as_str();
+        if (word == "--cost" || word == "--running") && i + 1 < rest.len() {
+            if let Ok(n) = rest[i + 1].parse::<f64>() {
+                if word == "--cost" { cost = n.max(0.0) } else { running = n.max(0.0) }
+            }
+            i += 2;
+        } else {
+            bare.push(word);
+            i += 1;
+        }
+    }
+    (bare.first().and_then(|p| p.parse().ok()), cost, running)
+}
+
+/// A number as `%g` says it: no trailing zeros ("20", "24.5"); a hair under 0 is "0"
+fn num(x: f64) -> String {
+    ((x * 1e4).round() / 1e4 + 0.0).to_string()
+}
+
+/// A number with one decimal; a hair under 0 is "0.0", never "-0.0"
+fn tenth(x: f64) -> String {
+    let said = format!("{x:.1}");
+    if said == "-0.0" { "0.0".into() } else { said }
+}
+
+/// What a wait's words say of the builds' costs; nothing when neither was given
+fn needs(cost: f64, running: f64) -> String {
+    if cost == 0.0 && running == 0.0 {
+        return String::new();
+    }
+    format!(" The builds running still need about {running:.1} % and this one about {cost:.1} %.")
+}
+
+/// A time the gate says: "02:10" today, else "Tue 02:10"
+fn when(w: &World, at: i64, now: i64) -> String {
+    said(w, at, if said(w, at, "%Y-%m-%d") == said(w, now, "%Y-%m-%d") { "%H:%M" } else { "%a %H:%M" })
+}
+
+/// "Room about 02:10, no pause from Tue 14:00. Small fixes can go on; the maintainer lifts it for today with: ..." (the end of a
+/// wait that an override lifts)
+fn ends(w: &World, back: Option<i64>, opens: i64, now: i64, over: &Path) -> String {
+    let room = back.map_or("No".to_string(), |b| format!("Room about {}, no", when(w, b, now)));
+    format!(" {room} pause from {}. Small fixes can go on; the maintainer lifts it for today with: date +%Y-%m-%d > {}", said(w, opens, "%a %H:%M"), over.display())
+}
+
+/// Why auto (daily)'s builds wait: nothing left of the week for them, the week full, or over the day's line
+fn auto_why(w: &World, bg: &BudgetGate, own: f64, used: f64, l: &Line, keep: f64, reset: i64) -> String {
+    if used + keep >= 100.0 || l.per_sec <= 0.0 {
+        return format!("nothing is left for the builds this week; builds wait until {}.", said(w, reset, "%a %H:%M"));
+    }
+    if bg.full {
+        return format!("{} % of the week is used; {} % is kept for your own work.", num(r1(used)), num(keep));
+    }
+    format!("the builds used {} % today; their line is at {} % ({:.1} % a day: what is left over the time to the reset).", tenth(own - l.y0), tenth(bg.line - l.y0), l.per_sec * DAY_SECS)
+}
+
+/// The wait's words in budget, rate, auto and auto (daily) mode: the builds' own use plus what they need over their line, or the
+/// week plus them over its top (100 %, auto (daily): less the share kept). `over`: the override file's place, for the modes it lifts
+fn builds_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (f64, i64), now: i64, need: (f64, f64), over: Option<&Path>) -> Option<String> {
+    let (cost, running) = need;
+    let mode = g.mode;
+    let (own, track, work) = look::watch_builds(w, g, rows, used, reset, now);
+    let top = look::top_of(mode, g, now, reset, work, &w.tz);
+    let (keep, bg) = (100.0 - top, lines::gate(own, used, &track, now, look::builds_opens(mode, reset), cost + running, top));
+    if !bg.waits {
+        return None;
+    }
+    let past = format!("{} % of the week is used, and the builds would take it past 100 %.", num(r1(used)));
+    let (needs, room) = (needs(cost, running), bg.back.filter(|_| used + keep < 100.0).map_or(String::new(), |b| format!(" Room about {}.", when(w, b, now))));
+    let why = match (&track, mode) {
+        (Track::Curve(_), _) if bg.full => past,
+        (Track::Curve(c), _) => format!(
+            "the builds used {:.1} %; their line is at {:.1} % ({:.1} % under the calendar)",
+            own, bg.line, lines::calendar(c.at0, c.reset, now) - bg.line
+        ) + ".",
+        (Track::Line(l), Mode::AutoDaily) => auto_why(w, &bg, own, used, l, keep, reset),
+        (_, _) if bg.full => past,
+        (Track::Line(l), Mode::Rate) => format!(
+            "the builds used {} % today; their line is at {} % ({} % a day from {:.1} % at {}).",
+            tenth(own - l.y0), tenth(bg.line - l.y0), num(g.rate), l.y0, said(w, l.at0, "%H:%M")
+        ),
+        _ => format!("the builds used {} % of the week, their budget line is at {:.0} % ({} % at the reset).", num(r1(own)), bg.line, num(g.budget)),
+    };
+    let tail = if is_auto(mode) { room } else { over.map_or(String::new(), |o| ends(w, bg.back, bg.opens, now, o)) };
+    Some(format!("{WAITS}{why}{needs}{tail}"))
+}
+
+/// The wait's words in calendar mode: the week over the pace line plus its points, or none when there is room
+fn calendar_words(w: &World, g: &Gate, rows: &[super::logs::Row], (used, reset): (f64, i64), now: i64, points: f64, need: (f64, f64), over: &Path) -> Option<String> {
+    let (_, drop) = look::watch(w, g, rows, used, reset, now, points); // the resume line while builds wait
+    let (cost, running) = if g.resume { (0.0, 0.0) } else { need }; // the resume line on: the two lines alone, no cost counted
+    let gt = look::gate(w, g, used, reset, now, points, drop, cost + running);
+    if !gt.waits {
+        return None;
+    }
+    let slack = (if points != 0.0 { format!(", {points:.0} % allowed") } else { String::new() })
+        + &(if drop != 0.0 { format!(", {:.0} % to go on after a pause", points - drop) } else { String::new() });
+    Some(format!(
+        "{WAITS}{used:.1} % of the week is used, the calendar is at {:.1} % ({}{slack}).{}{}",
+        gt.calendar, side(used, gt.calendar), needs(cost, running), ends(w, gt.back, gt.opens, now, over)
+    ))
+}
+
+/// What `usage --gate` says before a build: the wait's words, or none when there is room. `rest`: the words after `--gate`
+pub fn gate(w: &World, rest: &[String], now: i64) -> Option<String> {
+    let file = w.json(&w.state("gate.json"));
+    let g = Gate::read(file.as_ref());
+    let (given, cost, running) = args(rest);
+    let none = file.as_ref().is_none_or(|v| v.as_object().is_none_or(|o| o.is_empty()));
+    let points = if none { given.unwrap_or(g.points) } else { g.points }; // the devboard's Gate box sets them; POINTS only without gate.json
+    let over = w.state("gate-override");
+    let (mode, need) = (g.mode, (cost, running));
+    if mode == Mode::Whole {
+        look::hold(w, None, None); // builds never wait
+        return None;
+    }
+    let free = mode == Mode::Workdays || mode == Mode::Share || is_auto(mode);
+    if !free && std::fs::read_to_string(&over).is_ok_and(|t| t.trim() == said(w, now, "%Y-%m-%d")) {
+        return None; // today's override
+    }
+    let rows = load_all(w, now - WEEK); // read once: the week's figure and its course
+    let week = week_now(w, now, &rows);
+    if mode == Mode::Workdays || mode == Mode::Share {
+        look::hold(w, None, None);
+        let (used, reset) = week?; // no override and no last-12-h exemption
+        let end = if mode == Mode::Workdays { look::work_day(w, now).end } else { DAY_END };
+        let keep = lines::kept(&g, mode, now, reset, None, end, &w.tz);
+        return (used + cost + running > 100.0 - keep)
+            .then(|| format!("{WAITS}{} % of the week is used; {} % is kept for your own work.{}", num(r1(used)), num(keep), needs(cost, running)));
+    }
+    let week = week?; // no calibration: no gate (said elsewhere)
+    match mode {
+        Mode::Auto | Mode::AutoDaily => builds_words(w, &g, &rows, week, now, need, None),
+        Mode::Budget | Mode::Rate => builds_words(w, &g, &rows, week, now, need, Some(&over)),
+        _ => calendar_words(w, &g, &rows, week, now, points, need, &over),
+    }
+}

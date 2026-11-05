@@ -2,14 +2,14 @@
 // trial, 2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). The same figure
 // queue.log prints per session (run-queue.sh usage --session). A build's own cost is its transcript (Claude Code's folder
 // of the clone's sessions, ~/.claude/projects/<the clone's path>/<sid>.jsonl, the sid in sessions/<answer>.sid) plus
-// its subagents' and workflow agents' (<sid>/**/*.jsonl), in usage.ts's units; its time from its first reply to its last.
+// its subagents' and workflow agents' (<sid>/**/*.jsonl), in the usage units (Rust's, logs.ts keeps the reply reading); its time from its first reply to its last.
 //
 //     run-queue.sh buildcost 20261007-0148    the build sessions whose answer file starts at or after that stamp
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { cut } from '../runner/ts/queuefile.ts'
 import { fixed, left, parse, right, round, seconds } from './py.ts'
-import { replies } from './usage.ts'
+import { replies } from './logs.ts'
 import { logsUnder } from './usageworld.mjs'
 
 // The last id in an answer's .sid file (a session that went on in another has its new id last)

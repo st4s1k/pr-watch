@@ -5,7 +5,8 @@
 
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_dev::cmds::usage::{figures_text, report_text, series_text, World};
+use prw_dev::cmds::usage::gate::WAITS;
+use prw_dev::cmds::usage::{figures_text, report_text, series_text, text, World};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -80,6 +81,21 @@ impl Case {
     /// The plain run's lines of a world whose Anthropic answers `fetch`
     pub fn report(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> Vec<String> {
         report_text(&self.world(fetch), now()).lines().map(str::to_string).collect()
+    }
+
+    /// `usage --gate <args>` at `now()`: its exit status (0 room, 2 a build waits, 1 failed) and the words it said
+    pub fn gate(&self, args: &[&str]) -> (i32, String) {
+        self.said(&[&["--gate"], args].concat())
+    }
+
+    /// `usage <args>` at `now()`: its exit status and the words it printed or said
+    pub fn said(&self, args: &[&str]) -> (i32, String) {
+        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        match text(&self.world(|| Ok(Value::Null)), &args, now()) {
+            Ok(said) => (0, said),
+            Err(why) if why.starts_with(WAITS) => (2, why),
+            Err(why) => (1, why),
+        }
     }
 
     /// What /usage says now, kept fresh: stamped an hour ahead, so the world takes it without asking Anthropic

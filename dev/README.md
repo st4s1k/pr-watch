@@ -78,7 +78,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   Python left and its tests, the runner's tests, the window's tests, the strings.
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
-- `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use; its plain run, `--series` and `--figures` (the Usage card's numbers, as JSON) in Rust (`board-window/src/cmds/usage/`).
+- `usage/`: all of `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); `usage/` keeps `buildcost.mjs` and `limit-alert.mjs`.
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
   `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); the settle
   mod (`settle-mod/`) runs `prw-dev settle stop` (`board-window/src/settle.rs`) at each reply's end and /clears when it prints clear, then sends "resume" (`skills/settle/`).
@@ -118,12 +118,12 @@ cost more per reply).
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
 beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`): `"mode"` in `state/gate.json`, set on
 the Usage card. Only builds wait; the maintainer's own sessions and PR Watch's never. The choices: auto (a curve that
-climbs through the week, `usage/curve.ts`), auto (daily), the whole week, all but my work days, all but a fixed share,
+climbs through the week, `board-window/src/curve.rs`), auto (daily), the whole week, all but my work days, all but a fixed share,
 up to the calendar, their own budget, their own rate. Each keeps its own numbers, so a switch back finds them.
 - Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured
   that day: their job work takes 37-46 % of a full week, 7.6 % a work day on average). The work day is learned from the
   last 28 days; the usual end of day too (the maintainer, 2026-10-27: "drop at my usual end of day").
-- The same curve numbers are in `usage/curve.ts` and the board's `hooks/curve.ts`, with one fixture for both.
+- The curve numbers are in `board-window/src/curve.rs` and the board's `hooks/curve.ts`.
 
 ## The queue runner
 
@@ -329,7 +329,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eight of its own commands (`gate-set`, `session-window`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), the plain `usage` run, `usage --series` and `follow`, which a Session window runs, run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eight of its own commands (`gate-set`, `session-window`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `usage` (every form) and `follow`, which a Session window runs, run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

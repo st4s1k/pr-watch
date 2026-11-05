@@ -261,3 +261,8 @@ I write a type file once I know an agent is needed. It is `.claude/agents/<name>
 dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads some minutes later, not on a set
 message (on 2026-11-05, 8 minutes once and over 10 another time). Until it is listed, an agent starts as its job type. A job that cannot wait starts at once as its job type. /settle
 deletes the topic's files in .claude/agents/ (git ignores that folder).
+
+Then on 2026-11-05 at 03:35, two agents both showed as `build`, because a job type loads minutes after it is written.
+So each topic gets one neutral type file the moment it opens, from dev/agents/topic.template.md. Its name is the
+topic, and its brief's first line names the job, whose rules are in dev/agents/<job>.md. By the time a build or a
+queue edit starts, the name has loaded.

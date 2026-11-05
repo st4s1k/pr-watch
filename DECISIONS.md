@@ -1424,6 +1424,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The check command is set only on the Mac, never from the phone.
   Why: the maintainer: "it should be togglable", "yes, put it next to My PRs"; each push reruns CI and may drop
   approvals, so it is opt-in; a command run on the Mac is risky from the phone, as the terminal is.
+  Then (2026-11-05): a rebase pushes only onto the heads it started from. The lease is on the PR's head at the start,
+  not on the picture, which the check refreshes every minute; and if the base (main, or the PR below) moved since the
+  start, nothing is pushed and the job ends as a lost lease: "the base moved while the conflict was solved; the next
+  check rebases again". A job kept without a start head pushes nothing. Why: the maintainer's session reported that
+  PR Watch overwrote its two fresh pushes on a stack of three PRs: the conflict session ended after the check had
+  refreshed the picture, so the lease matched the new head and the old rebase went over it.
 - **A rebase by pr-watch moves the PRs of yours built on the rebased one.** When Auto-rebase or Rebase now pushes a
   PR of yours from head O to N, each open PR of yours whose base is its branch and that still holds O gets its own
   commits moved onto N (`git rebase --onto N O`) and pushed with lease, then the PRs built on that one, base first;

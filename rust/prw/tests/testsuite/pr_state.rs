@@ -14,7 +14,7 @@ const T0: &str = "2026-11-02T10:00:00Z";
 /// A picture with the facts a test sets; every other fact is quiet.
 fn pic(key: &str, facts: Value) -> Value {
     let mut picture = json!({
-        "key": key, "mine": true, "head": "h1", "base": "main",
+        "key": key, "mine": true, "head": "h1", "base": "main", "main": "main",
         "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}],
     });
     for (name, value) in facts.as_object().expect("facts") {

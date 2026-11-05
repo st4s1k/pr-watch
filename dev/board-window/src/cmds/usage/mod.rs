@@ -1,12 +1,12 @@
-// `prw-dev run usage`, with `--series` or `--figures` (the item "The devboard's usage figures and its own eight commands run
-// in Rust", parts 3 to 5): the week every 15 minutes as JSON, for the devboard's chart (twin of usage/usage.ts series()), the
-// figures of the Usage card and /progress, and the plain run's lines in words (report.rs, with sessions.rs for its biggest
-// sessions). They read and write the files the node run
-// still writes (usage/usage-*.json, state/usage-refill.json, gate-held.json, gate-pieces.json), by the same keys and with a
-// temp file and a rename, so the two take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs),
+// `prw-dev run usage` (the item "The devboard's usage figures and its own eight commands run in Rust", parts 3 to 6): the plain
+// run's lines in words (report.rs, with sessions.rs for its biggest sessions), `--series` (the week every 15 minutes as JSON,
+// for the devboard's chart), `--figures` (the Usage card and /progress), `--gate` (a build waits or not, gate.rs), `--session`,
+// `--since` and `--calibrate`. They write their files with a temp file and a rename (usage/usage-*.json, state/usage-refill.json,
+// gate-held.json, gate-pieces.json), so two runs at once take turns. Its parts: plan.rs (Anthropic's numbers), logs.rs (the session logs),
 // week.rs (the week's figure), series.rs (the points), figures.rs (the figures) with look.rs (the gate's look), lines.rs (the
 // builds' own line), pieces.rs (auto (daily)'s pieces) and workday.rs (your learned work day).
 pub mod figures;
+pub mod gate;
 mod lines;
 mod logs;
 mod look;
@@ -96,20 +96,53 @@ pub fn report_text(w: &World, now: i64) -> String {
     report::report(w, now)
 }
 
-/// `prw-dev run usage --series`
-pub fn run(tools: &Path) -> Result<String, String> {
-    let now = jiff::Timestamp::now().as_millisecond();
-    Ok(series_text(&World::real(tools), now))
+/// `usage --session SID..`: the units of those sessions alone (queue.log's cost per session)
+fn session(w: &World, sids: &[String]) -> String {
+    let rows = logs::session_rows(w, sids);
+    format!("{:.2} M units ({} replies)", logs::sum(&rows, |_| true) / 1e6, rows.len())
 }
 
-/// `prw-dev run usage --figures`
-pub fn run_figures(tools: &Path) -> Result<String, String> {
-    let now = jiff::Timestamp::now().as_millisecond();
-    Ok(figures_text(&World::real(tools), now))
+/// `usage --since ISO`: all use on this Mac since a moment, every session
+fn since(w: &World, at: Option<&String>) -> Result<String, String> {
+    let (text, at) = at.and_then(|t| w.moment(t).map(|at| (t, at))).ok_or("usage: prw-dev run usage --since ISO")?;
+    let rows = logs::load_all(w, at);
+    Ok(format!("{:.2} M units since {text} ({} replies)", logs::sum(&rows, |_| true) / 1e6, rows.len()))
 }
 
-/// `prw-dev run usage`
-pub fn run_report(tools: &Path) -> Result<String, String> {
-    let now = jiff::Timestamp::now().as_millisecond();
-    Ok(report_text(&World::real(tools), now))
+/// `usage --calibrate W F WEEK_RESET WINDOW_RESET`: what /usage says now, W % of the week and F % of the 5 h window, and when
+/// each resets; later runs estimate both from it
+fn calibrate(w: &World, rest: &[String], now: i64) -> Result<String, String> {
+    let wrong = || "usage: prw-dev run usage --calibrate W F WEEK_RESET WINDOW_RESET (ISO times)".to_string();
+    let [week, window, week_reset, window_reset] = rest else { return Err(wrong()) };
+    let (Ok(week), Ok(window), Some(week_reset), Some(window_reset)) = (week.parse::<f64>(), window.parse::<f64>(), w.moment(week_reset), w.moment(window_reset)) else {
+        return Err(wrong());
+    };
+    if week == 0.0 || window == 0.0 {
+        return Err("--calibrate: 0 % cannot calibrate".into());
+    }
+    let rows = logs::load_all(w, now - 8 * DAY);
+    let week_units = logs::sum(&rows, |r| r.at >= week::line_start(w, week_reset, now)); // after a refill: since it
+    let window_units = logs::sum(&rows, |r| r.at >= window_reset - 5 * HOUR);
+    let (week_per, window_per) = (week_units / week, window_units / window);
+    w.put(&w.usage("usage-calibration.json"), &json!({"at": week::iso(now), "week_reset": week::iso(week_reset), "window_reset": week::iso(window_reset), "week_per_pct": week_per, "window_per_pct": window_per}));
+    Ok(format!("calibrated: 1 % of the week = {:.2} M units, 1 % of a 5 h window = {:.2} M units", week_per / 1e6, window_per / 1e6))
+}
+
+/// `usage <args>` as the text it prints, by its form; a wait of `--gate` is the `Err` (its words start with `gate::WAITS`)
+pub fn text(w: &World, args: &[String], now: i64) -> Result<String, String> {
+    let Some((form, rest)) = args.split_first() else { return Ok(report_text(w, now)) };
+    match form.as_str() {
+        "--series" => Ok(series_text(w, now)),
+        "--figures" => Ok(figures_text(w, now)),
+        "--gate" => gate::gate(w, rest, now).map_or(Ok(String::new()), Err),
+        "--session" => Ok(session(w, rest)),
+        "--since" => since(w, rest.first()),
+        "--calibrate" => calibrate(w, rest, now),
+        _ => Err("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into()),
+    }
+}
+
+/// `prw-dev run usage <args>`
+pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+    text(&World::real(tools), args, jiff::Timestamp::now().as_millisecond())
 }

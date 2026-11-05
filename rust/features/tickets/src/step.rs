@@ -88,6 +88,7 @@ fn moves() -> Vec<Move<Step>> {
         (Step::Read, "plan", Step::Plan, SESSION),
         (Step::Plan, "written", Step::PlanReady, SESSION),
         (Step::Waits, "sibling_done", Step::Plan, CHECK),
+        (Step::Waits, "on_it", Step::NotYours, CHECK),
         (Step::PlanReady, "changes", Step::Plan, SESSION),
         (Step::PlanReady, "build_it", Step::Build, BUILDERS),
         (Step::Build, "test", Step::Test, SESSION),

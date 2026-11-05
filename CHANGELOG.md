@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket someone is already on never gets a plan session
+
+- **Fixed** A subtask whose sibling is done now goes to Not yours when a PR of yours already names it. Before, it went
+  to Planning and its plan session could do nothing. The line names what was found, for example "on it by hand:
+  team-repo #138".
+- **Fixed** Resume and `prw unclaim-ticket` refuse with the same line when a PR, a branch or a claim shows someone is
+  on the ticket. Plan by itself keeps its quiet skip.
+- **Changed** A plan session that starts while its ticket is already at Planning is told so in its first brief. It
+  skips `prw step <KEY> read`, which was refused.
+- **Changed** The `pr-implement` skill says to search the checkout with `grep` or `rg`. It reads origin/main with
+  `git show origin/main:<path>` and `git ls-tree`, because `git grep` is refused.
+
 ## v1.291.3 · 2026-11-05
 
 ### A PR that was a draft is picked up once it is ready, and a fix with nothing left ends

@@ -104,6 +104,9 @@ fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
     }
 }
 
+/// What `ensure` says of a worktree with changes that no session works in.
+pub const UNSAVED: &str = "Unsaved changes left from an earlier session";
+
 /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
 /// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a
 /// `live` session in it its owner is working there, else the changes are left from an earlier session and the
@@ -134,10 +137,7 @@ pub fn ensure(
                         place.display()
                     )
                 } else {
-                    format!(
-                        "Unsaved changes left from an earlier session: {}",
-                        place.display()
-                    )
+                    format!("{UNSAVED}: {}", place.display())
                 });
             }
             git.run(&place, &["checkout", "--quiet", "--detach", &target])

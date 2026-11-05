@@ -19,7 +19,7 @@ use crate::note::Why;
 use crate::pushed::{self, Told};
 use crate::retarget::Under;
 use crate::start;
-use crate::{result, retarget, turn};
+use crate::{result, retarget, turn, unsaved};
 
 /// The note that keeps the head a rebased PR had before the rebase, for the PRs built on it.
 const FROM: &str = "rebased-from";
@@ -91,8 +91,7 @@ pub fn run_under(
         return Ok(Ran::Waits("another rebase runs".into()));
     };
     let (repo, git, number) = tools(state_dir, key)?;
-    let folder =
-        prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture).map_err(refused)?;
     let place = (
         folder.as_path(),
         picture.branch.as_str(),

@@ -88,6 +88,7 @@ mod pr_rebase;
 mod pr_state;
 mod push_local;
 mod push_refused;
+mod rebase_unsaved;
 mod reply_answered;
 mod reply_drop;
 mod reviews_ended_head_reviewed;

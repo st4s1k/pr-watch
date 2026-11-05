@@ -177,6 +177,7 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
         | Outcome::FixNothing
         | Outcome::FixYourCall
         | Outcome::RebaseConflict
+        | Outcome::RebaseYourCall
         | Outcome::ConflictYourCall
         | Outcome::CheckTold
         | Outcome::Merged
@@ -198,6 +199,7 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
     Some(match done {
         Outcome::FixYourCall
         | Outcome::PushRefused
+        | Outcome::RebaseYourCall
         | Outcome::ConflictYourCall
         | Outcome::CheckTold
         | Outcome::BuildYourCall => Pr::YourCall,

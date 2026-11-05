@@ -14,6 +14,7 @@ use prw_sessions::options::Job;
 use crate::attempt::{self, Attempt};
 use crate::rebase::{self, tools, Ran};
 use crate::start;
+use crate::unsaved;
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
@@ -58,7 +59,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
     let (repo, git, number) = tools(state_dir, key).map_err(|why| why.line)?;
     let mut folder = checkouts::worktree(state_dir, &repo.name, number);
     if !git.rebasing(&folder) {
-        folder = prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture)?;
+        folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture)?;
         checkouts::clone_fetch(&git, state_dir, &repo, &[&picture.base])?;
         let upstream = format!("refs/remotes/origin/{}", picture.base);
         start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))

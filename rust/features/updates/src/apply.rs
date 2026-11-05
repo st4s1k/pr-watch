@@ -254,12 +254,17 @@ fn merge_skills(state_dir: &Path, release_dir: &Path, release: &str) -> String {
                 report.detail = Some(format!("Yours stays active. The release's text is next to it as {}.new; delete that file when you are done with it.", clash.file));
                 prw_errors::report(state_dir, &report);
             }
+            let kept = if done.kept.is_empty() {
+                String::new()
+            } else {
+                format!(" ({} has no base, not merged)", done.kept.join(", "))
+            };
             format!(
-                "skills: {} merged, {} installed, {} removed, {} kept as yours",
+                "skills: {} merged, {} installed, {} removed, {} kept as yours{kept}",
                 done.merged,
                 installed,
                 removed,
-                done.clashes.len()
+                done.clashes.len() + done.kept.len()
             )
         }
     }

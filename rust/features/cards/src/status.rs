@@ -9,7 +9,7 @@ use prw_settings::level;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
-use crate::{merged, mergeline, ready, steps, team, turn};
+use crate::{calls, merged, mergeline, ready, steps, team, turn};
 
 fn config(state_dir: &Path) -> Value {
     std::fs::read_to_string(paths::config(state_dir))
@@ -124,8 +124,30 @@ fn review(card: &Card, findings: &[Value]) -> Value {
     })
 }
 
-/// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
-fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) -> Value {
+/// Whether the check that read the card queues its private review at its end: it is In review with no review of this
+/// head (a card in Fixing waits for its fixes), none in line or running or held back, and the switches (Automatic review, the repo's own, Private review) are on.
+fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
+    let review = &setup["auto_review"];
+    let on = |switch: &Value| switch.as_bool().unwrap_or(true);
+    on(&review["on"])
+        && on(&review["mine"]["on"])
+        && automatic_review(setup, repo)
+        && card.state == "in_review"
+        && !card.pic.draft
+        && !card.pic.reviewed()
+        && ["queued", "background", "notStarted"]
+            .iter()
+            .all(|part| card.review[*part].is_null())
+}
+
+/// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for. `by_itself`:
+/// the check that read it starts its review.
+fn mine(
+    card: &Card,
+    host: &str,
+    repo: &str,
+    (steps, auto, by_itself): (Vec<Value>, bool, bool),
+) -> Value {
     let mut card_json = facts(card, host, repo);
     let findings: Vec<Value> = card
         .items
@@ -136,9 +158,10 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
     let extra = json!({
         "commits": (card.pic.commits > 0).then_some(card.pic.commits),
         "review": review(card, &findings), "current": card.pic.reviewed(), "edited": false,
-        "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": false, "ready": ready::ready(card),
-        "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": mergeline::line(card, auto),
-        "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card), "settle": null, "solve": null, "wait": mergeline::wait(card),
+        "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": by_itself, "ready": ready::ready(card),
+        "thread": {"owners": [], "tell": null}, "calls": calls::calls(card), "handed": calls::handed(card), "unpushed": null,
+        "merge": mergeline::line(card, auto), "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card),
+        "settle": calls::settle(card), "solve": null, "wait": mergeline::wait(card),
         "fromReviewers": team::from_reviewers(card), "steps": steps,
         "myOpenThreads": card.pic.findings, "mine": true,
     });
@@ -208,7 +231,11 @@ pub fn status(
                     card,
                     host,
                     &repo.repo,
-                    (steps, settings::auto_merge(state_dir)),
+                    (
+                        steps,
+                        settings::auto_merge(state_dir),
+                        starts_by_itself(&setup, &repo.repo, card),
+                    ),
                 ),
             ));
         }
@@ -304,6 +331,7 @@ pub fn public(
     reg: &Registry,
 ) -> Result<Value, Failure> {
     let watched = settings::watched(state_dir);
+    let setup = config(state_dir);
     let cards = read::all(conn, reg)?
         .iter()
         .map(|card| -> Result<Value, Failure> {
@@ -319,6 +347,7 @@ pub fn public(
                     (
                         steps::of(conn, reg, &card.pic.ticket)?,
                         settings::auto_merge(state_dir),
+                        starts_by_itself(&setup, name, card),
                     ),
                 )
             } else {

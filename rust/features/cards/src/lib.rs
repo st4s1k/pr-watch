@@ -1,6 +1,7 @@
 //! The page's cards from the kept states and pictures: a PR's state, owner and facts are read, never worked out again.
 //! `status` is /api/status, `summary` is /api/summary, `map` and `diagram` are the Stages map, `public` is
 //! `prw cards --json`.
+mod calls;
 mod diagram;
 mod map;
 mod merged;

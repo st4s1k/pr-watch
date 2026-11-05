@@ -257,7 +257,7 @@ shows an agent's type and what it is doing, never its description, so there the 
 with the maintainer's next message, not in the turn that writes it.
 
 Then on 2026-11-05 at 03:00 the quiz pick "Type per topic". The panel's left column must show the agent's own name. So
-when a topic opens, or I know an agent will be needed, I write `.claude/agents/<name>.md`, a copy of the job's file in
+I write a type file once I know an agent is needed. It is `.claude/agents/<name>.md`, a copy of the job's file in
 dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads with the maintainer's next
 message, and the agent starts then, as that type. A job that cannot wait starts at once as its job type. /settle
 deletes the topic's files in .claude/agents/ (git ignores that folder).

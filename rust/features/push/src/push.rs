@@ -10,7 +10,7 @@ use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::items;
 
-use crate::lease::{self, Leased};
+use crate::lease::{self, Sent};
 use crate::{local, note, post, told};
 
 /// How a push ended.
@@ -18,6 +18,8 @@ use crate::{local, note, post, told};
 pub enum Outcome {
     Pushed,
     LeaseLost,
+    /// The remote refused the push: git's words. The staged row stays; the PR is your call.
+    Refused(String),
 }
 
 impl Outcome {
@@ -25,6 +27,15 @@ impl Outcome {
         match self {
             Outcome::Pushed => "pushed",
             Outcome::LeaseLost => "lease_lost",
+            Outcome::Refused(_) => "push_refused",
+        }
+    }
+
+    /// Why the PR is your call: git's words of a refused push.
+    fn reason(&self) -> Option<&str> {
+        match self {
+            Outcome::Refused(words) => Some(words),
+            Outcome::Pushed | Outcome::LeaseLost => None,
         }
     }
 }
@@ -108,7 +119,10 @@ pub fn run(
         }
         None => Outcome::Pushed,
     };
-    let answer = done::apply(ctx, key, outcome.word(), job)?;
+    if let Some(words) = outcome.reason() {
+        log::action(&format!("{key}: the push is refused: {words}"));
+    }
+    let answer = done::apply_because(ctx, key, outcome.word(), job, outcome.reason())?;
     Ok((outcome, answer))
 }
 
@@ -136,10 +150,10 @@ fn fold_and_push(git: &Git, staged: &keep::Staged, branch: &str) -> Result<Outco
         git.run(folder, &["commit", "--amend", "--no-edit", "--quiet"])
             .map_err(broken)?;
     }
-    let pushed = lease::push(git, folder, branch, &staged.head)?;
-    Ok(match pushed {
-        Leased::Pushed => Outcome::Pushed,
-        Leased::Lost => Outcome::LeaseLost,
+    Ok(match lease::send(git, folder, branch, &staged.head)? {
+        Sent::Pushed => Outcome::Pushed,
+        Sent::Lost => Outcome::LeaseLost,
+        Sent::Refused(words) => Outcome::Refused(words),
     })
 }
 
@@ -150,6 +164,8 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
     let event = match outcome {
         Outcome::Pushed => "push",
         Outcome::LeaseLost => "unstage",
+        // a refused push ends nothing: the staged rows and the replies stay
+        Outcome::Refused(_) => return Ok(()),
     };
     for row in items::list(ctx, key)?
         .iter()
@@ -169,6 +185,7 @@ fn end(ctx: &mut Ctx, repo: &Repo, key: &str, job: &str, outcome: &Outcome) -> R
             post::due(ctx, repo, key);
         }
         Outcome::LeaseLost => keep::replies_drop(ctx.conn, key)?,
+        Outcome::Refused(_) => {}
     }
     Ok(())
 }

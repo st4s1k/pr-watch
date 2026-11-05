@@ -99,6 +99,10 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 const STARTS: u32 = 2;
 /// The note of how many were started (key: the fix job).
 const STARTED: &str = "fixstarts";
+/// How many starts in a row may fail before the PR is your call.
+const FAILS: u32 = 3;
+/// The note of how many starts in a row failed (key: the fix job); a start that works clears it.
+const FAILED: &str = "fixfails";
 
 /// Start the fix session, the first and once more when it ended with work still waiting; a third is never started by
 /// itself: the PR is your call.
@@ -121,10 +125,28 @@ fn start_or_ask(
     match start(ctx, state_dir, key, picture, open) {
         Ok(said) => {
             keep::note_put(ctx.conn, STARTED, &kept.job, &(started + 1).to_string())?;
+            keep::note_del(ctx.conn, FAILED, &kept.job)?;
             log::action(&format!("{key}: {said}"));
         }
-        Err(why) => log::action(&format!("{key}: the fix session did not start: {why}")),
+        Err(why) => failed_start(ctx, key, &kept.job, &why)?,
     }
+    Ok(())
+}
+
+/// A start that failed is counted; the third in a row puts the PR in Your call with the reason.
+fn failed_start(ctx: &mut Ctx, key: &str, job: &str, why: &str) -> Result<(), Failure> {
+    let failed: u32 = keep::note_get(ctx.conn, FAILED, job)?
+        .and_then(|count| count.parse().ok())
+        .unwrap_or(0)
+        + 1;
+    log::action(&format!("{key}: the fix session did not start: {why}"));
+    if failed < FAILS {
+        return keep::note_put(ctx.conn, FAILED, job, &failed.to_string());
+    }
+    keep::note_del(ctx.conn, FAILED, job)?;
+    let because = format!("The fix session did not start {FAILS} times: {why}");
+    prw_pr::done::apply_because(ctx, key, "your_call", job, Some(&because))?;
+    log::action(&format!("{key}: {because}: your call"));
     Ok(())
 }
 

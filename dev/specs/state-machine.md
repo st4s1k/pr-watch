@@ -73,6 +73,11 @@ the outcome it reports, from which the table picks the next state.
 The app's code, no AI: Starting, Waits its turn, Staged, Pushing (one commit, push with a lease, post the replies the
 fix session wrote), Behind main (rebase when clean), Merging. The state that owns the PR holds its branch. A rebase
 runs only in Behind main, after the owner before it is done; it is never put ahead of staged fixes.
+Two moves go to Your call without a session (the maintainer, 2026-11-05: "Starts and pushes (Recommended)"): Fixing to
+Your call when the fix session did not start 3 times in a row (the reason: the last start's words), and Pushing to
+Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays). A push that
+fails on the network (offline, down, rate limit, login) is tried again at the next check; a lost lease goes back to
+In review.
 No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
 "Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
 running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders

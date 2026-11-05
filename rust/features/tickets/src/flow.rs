@@ -36,10 +36,12 @@ pub struct Facts<'a> {
     pub blocker: Option<&'a str>,
     /// You claimed the ticket or its story: PR Watch takes it on again only when you let go.
     pub claimed: bool,
+    /// What shows that someone, not PR Watch, is on the ticket (`work::found`); read only where it decides.
+    pub on_it: Option<String>,
 }
 
 /// The move the picture asks of the step table in `step`: (event, why), or none.
-pub fn event(step: &str, facts: &Facts) -> Option<(&'static str, &'static str)> {
+pub fn event<'a>(step: &str, facts: &'a Facts) -> Option<(&'static str, &'a str)> {
     let ended = !facts.prs.is_empty() && facts.prs.iter().all(|pr| !pr.open());
     if AFTER_PR.contains(&step) && ended {
         if facts.done {
@@ -56,12 +58,13 @@ pub fn event(step: &str, facts: &Facts) -> Option<(&'static str, &'static str)> 
         _ if !facts.mine && WORKING.contains(&step) => {
             Some(("reassigned", "it is not yours in Jira any more"))
         }
-        "not_yours" if facts.mine && !facts.claimed => {
+        "not_yours" if facts.mine && !facts.claimed && facts.on_it.is_none() => {
             Some(("back_on_it", "it is yours in Jira again"))
         }
-        "waits" if facts.blocker.is_none() && !facts.claimed => {
-            Some(("sibling_done", "its sibling is done or over"))
-        }
+        "waits" if facts.blocker.is_none() && !facts.claimed => Some(match &facts.on_it {
+            Some(line) => ("on_it", line.as_str()),
+            None => ("sibling_done", "its sibling is done or over"),
+        }),
         _ => None,
     }
 }
@@ -175,13 +178,28 @@ fn pass(
         let Some((step, _)) = steps.get(key) else {
             continue;
         };
-        let facts = Facts {
+        let mut facts = Facts {
             mine: row["mine"] == true,
             done: read::done(row),
             prs: prs.get(key).map_or(&[], Vec::as_slice),
             blocker: blocker(rows, &steps, key),
             claimed: claims::held(conn, key).is_some(),
+            on_it: None,
         };
+        let free = match step.as_str() {
+            "waits" => facts.blocker.is_none(),
+            "not_yours" => true,
+            _ => false,
+        };
+        if free && facts.mine && !facts.claimed {
+            match work::found(state_dir, conn, key) {
+                Ok(found) => facts.on_it = found,
+                Err(why) => {
+                    lines.push(format!("{key}: stays where it is: {why}"));
+                    continue;
+                }
+            }
+        }
         let Some((event, why)) =
             event(step, &facts).filter(|(event, _)| (*event == "sibling_done") == siblings)
         else {
@@ -249,6 +267,7 @@ mod tests {
             prs,
             blocker: None,
             claimed: false,
+            on_it: None,
         }
     }
 
@@ -294,6 +313,17 @@ mod tests {
         assert_eq!(event("waits", &waiting).unwrap().0, "sibling_done");
         waiting.blocker = Some("ABC-2");
         assert_eq!(event("waits", &waiting), None);
+    }
+
+    #[test]
+    fn a_waiting_subtask_with_someone_on_it_is_not_yours() {
+        let mut waiting = facts(&[], false);
+        waiting.on_it = Some("ABC-1: on it by hand: orders #138".into());
+        assert_eq!(
+            event("waits", &waiting),
+            Some(("on_it", "ABC-1: on it by hand: orders #138"))
+        );
+        assert_eq!(event("not_yours", &waiting), None, "and stays there");
     }
 
     #[test]

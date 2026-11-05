@@ -1,0 +1,168 @@
+//! "Someone is already on it" (dev/specs/ticket-states.md, decision 3) at every way into Starting, end to end: a
+//! subtask whose sibling is done goes to Not yours when a PR of yours already names it (and to Planning, with a brief
+//! that says so, when none does), and Resume and an unclaim refuse with the line saying what was found.
+use crate::common;
+
+use common::gitworld;
+use common::jiraworld::issue;
+use common::ticketworld::{
+    check, check_with, github, jira_of, kept, post, prompt, serve, setup, sub, ticket, world,
+};
+use common::{tag_env, World};
+use serde_json::{json, Value};
+use testkit::FakeJira;
+
+const LATER: &str = "2026-11-02T09:05:00Z";
+
+/// How many programs the sessions of `tag` started.
+fn starts(w: &World, tag: &str) -> usize {
+    std::fs::read_to_string(w.log(&format!("{tag}-args")))
+        .map_or(0, |text| text.matches('\n').count())
+}
+
+fn moves_of(w: &World, key: &str, event: &str) -> Vec<Value> {
+    w.run(&[], "", &["state", "moves", "--json"]).json()["moves"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["key"] == key && one["event"] == event)
+        .cloned()
+        .collect()
+}
+
+/// API-2 is done, API-3 waits for it, and these PRs exist.
+fn siblings(prs: &[(u32, &str, &str)]) -> (World, FakeJira, gitworld::Remote) {
+    let mine = [
+        issue(
+            "API-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        ),
+        sub("API-2", ("Done", "done"), "API-1"),
+        sub("API-3", ("To Do", "new"), "API-1"),
+    ];
+    let jira = jira_of(&mine);
+    let w = world(&jira);
+    let remote = gitworld::remote(&w.s);
+    github(&w, prs);
+    for event in ["plan", "written", "build_it", "test", "pr_opened"] {
+        let by = if event == "build_it" {
+            "you"
+        } else {
+            "session:t"
+        };
+        w.run(
+            &[],
+            "",
+            &["state", "move", "step", "API-2", event, "--by", by],
+        );
+    }
+    w.run(
+        &[],
+        "",
+        &[
+            "state",
+            "move",
+            "step",
+            "API-3",
+            "wait",
+            "--by",
+            "session:t",
+        ],
+    );
+    (w, jira, remote)
+}
+
+#[test]
+fn a_sibling_done_with_an_open_pr_of_the_subtask_goes_to_not_yours_and_starts_no_session() {
+    let (w, _jira, _remote) = siblings(&[(167, "API-2", "merged"), (138, "API-3", "open")]);
+    check_with(&w, "2026-11-02T09:01:00Z", "sib");
+    assert_eq!(kept(&w, "API-3")["state"], "not_yours");
+    let found = moves_of(&w, "API-3", "on_it");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]["why"]
+            .as_str()
+            .unwrap()
+            .contains("on it by hand: orders #138"),
+        "{found:?}"
+    );
+    assert_eq!(starts(&w, "sib"), 0, "no plan session");
+    check_with(&w, LATER, "sib");
+    assert_eq!(kept(&w, "API-3")["state"], "not_yours", "it stays");
+    assert_eq!(starts(&w, "sib"), 0);
+}
+
+#[test]
+fn a_sibling_done_with_no_pr_goes_to_planning_and_the_brief_says_it_is_there() {
+    let (w, _jira, _remote) = siblings(&[(167, "API-2", "merged")]);
+    let said = check_with(&w, "2026-11-02T09:01:00Z", "sib");
+    assert_eq!(kept(&w, "API-3")["state"], "plan", "{said:#}");
+    let first = prompt(&w, "sib", 0);
+    assert!(
+        first.contains("already at Planning: skip `prw step API-3 read`"),
+        "{first}"
+    );
+}
+
+#[test]
+fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "res");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    w.launches("res", 1);
+    let stopped = post(&server, "/api/tickets/stop", &json!({"key": "API-5121"}));
+    assert_eq!(stopped["ok"], true, "{stopped}");
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    let resumed = post(&server, "/api/tickets/resume", &json!({"key": "API-5121"}));
+    assert_eq!(resumed["ok"], false, "{resumed}");
+    assert!(
+        resumed["message"]
+            .as_str()
+            .unwrap()
+            .contains("on it by hand: orders #138"),
+        "{resumed}"
+    );
+    assert_eq!(kept(&w, "API-5121")["state"], "stopped");
+    assert_eq!(starts(&w, "res"), 1, "only the first start");
+    server.stop();
+}
+
+#[test]
+fn an_unclaim_with_an_open_pr_refuses_and_the_claim_stays() {
+    let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
+    let server = serve(&w, "unc");
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": "API-5121"}))["ok"],
+        true
+    );
+    let (args, log) = (w.log("unc-args"), w.log("unc"));
+    let [a, b, c] = tag_env(&args, &log);
+    let ctl = |word: &str| {
+        w.run(
+            &[("PR_WATCH_BY", "the board"), a, b, c],
+            "",
+            &[word, "API-5121"],
+        )
+    };
+    assert_eq!(ctl("claim-ticket").code, 0);
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    github(&w, &[(138, "API-5121", "open")]);
+    check(&w, LATER);
+    let refused = ctl("unclaim-ticket");
+    assert_ne!(refused.code, 0, "{}", refused.out);
+    let said = format!("{}{}", refused.out, refused.err);
+    assert!(said.contains("on it by hand: orders #138"), "{said}");
+    assert!(
+        ctl("claim-ticket").out.contains("claimed already"),
+        "the claim stays"
+    );
+    assert_eq!(kept(&w, "API-5121")["state"], "not_yours");
+    server.stop();
+}

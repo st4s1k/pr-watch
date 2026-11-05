@@ -4,7 +4,7 @@
 use serde_json::{json, Value};
 use testkit::{FakeJira, Run};
 
-use super::ghworld::{node, open_prs};
+use super::ghworld::{answer, node, open_prs_with};
 use super::gitworld;
 use super::jiraworld::{base, issue, page, start, SEARCH};
 use super::server::Server;
@@ -70,7 +70,13 @@ pub fn github(w: &World, prs: &[(u32, &str, &str)]) {
             )
         })
         .collect();
-    open_prs(&w.s, &nodes);
+    // no branch on origin names any ticket
+    let none = answer(
+        &["api", "graphql"],
+        &["refPrefix"],
+        json!({"data": {"repository": {"refs": {"nodes": []}}}}).to_string(),
+    );
+    open_prs_with(&w.s, &nodes, vec![none]);
 }
 
 pub fn check(w: &World, now: &str) -> Value {

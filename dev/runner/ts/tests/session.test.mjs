@@ -28,15 +28,17 @@ const ruled = (task) => `${task}\n\n${SCREEN_RULE}`               // a task as c
 // A made-up world: <runs>, one a claude run, each the files it leaves ({ answer, err, sid }); the settings said; the
 // Pause and the health check at each look
 function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max off', lane = '', pauses = 'queue',
-  paused = () => false, charter = '', source = 'subscription', misses = 0 } = {}) {
+  paused = () => false, charter = '', source = 'subscription', misses = 0, quota = () => null } = {}) {
   const files = new Map()
   const w = {
-    charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], oks: 0,
+    charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], skipped: [], oks: 0,
     // 'antigravity' is Antigravity's Claude pool on (a build's Argon pool off); 'both' has the two
     source: (pool) => (typeof source === 'function' ? source(pool) : source === 'both' ? 'antigravity'
       : source === 'antigravity' && pool === 'gemini' ? 'subscription' : source),
     agyNote: 'AGY NOTE',
     agyRefused: (words, until, pool) => w.refusals.push(pool === 'gemini' ? [words, until, pool] : [words, until]),
+    agyQuota: quota,
+    agySkipped: (pool, q) => { w.skipped.push([pool, q.percent]) },
     agyMissed: () => ++misses,
     agyOk: () => w.oks++,
     now: () => new Date(Date.UTC(2026, 9, 7, 10, 41, 0, 250)),
@@ -582,4 +584,18 @@ test('the log names what runs next after a refusal: Argon after the Claude pool,
   const lines = w.said.filter((l) => l.includes('stopped partway'))
   assert.deepEqual(lines, ["  build session: Antigravity stopped partway: it goes on at once on Antigravity's Argon",
     '  build session: Antigravity stopped partway: it goes on at once as a Claude Code session'])
+})
+
+test('a pool with under 10 % left is skipped: a build goes to the next step, 12 % runs on Argon (2026-11-04)', async () => {
+  const left = (percent) => (pool) => pool === 'gemini' ? { percent, of: 'the week', until: 1793000000 } : null
+  const argon = (pool) => pool === 'gemini' ? 'antigravity' : 'subscription'      // only Argon on
+  const low = world({ source: argon, quota: left(5), runs: [{ answer: 'READY x\n' }] })
+  await session(low, 'Do it.', 'build')
+  assert.deepEqual([low.skipped, low.calls.map((c) => c.bin)], [[['gemini', 5]], ['claude']])
+  const both = world({ source: 'both', quota: () => ({ percent: 5, of: 'the week', until: 1793000000 }), runs: [{ answer: 'READY x\n' }] })
+  await session(both, 'Do it.', 'build')
+  assert.deepEqual([both.skipped.length, both.calls.map((c) => c.bin)], [2, ['claude']])
+  const ok = world({ source: argon, quota: left(12), runs: [{ answer: 'READY x\n', tokens: 1 }] })
+  await session(ok, 'Do it.', 'build')
+  assert.deepEqual([ok.skipped, argonRun(ok, 0)], [[], 'gemini-4-argon-high'])
 })

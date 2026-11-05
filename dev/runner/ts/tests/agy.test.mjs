@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { AGY_GOES_ON, agyArgs, agyModel, poolsOf, refusalLine, refusalUntil, refused, tokensLine } from '../agy.ts'
+import { AGY_GOES_ON, agyArgs, agyModel, poolsOf, quotaOf, refusalLine, refusalUntil, refused, tokensLine } from '../agy.ts'
 import { RETRY } from '../session.ts'
 
 const NOW = new Date(Date.UTC(2026, 9, 30, 18, 0, 0))
@@ -75,4 +75,16 @@ test('build and fix try the Claude pool then the Gemini pool on Argon (the lane 
   for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['max', 'high'], ['', 'high']]) {
     assert.equal(agyModel({ model: 'opus', effort, flows: '' }, 'gemini'), `gemini-4-argon-${id}`)
   }
+})
+
+test('the last quota read: the pool\'s limit with least left; disabled, old or none reads give null (2026-11-04)', () => {
+  const out = 'Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-06T16:41:42Z\nClaude and GPT models\tFive Hour Limit Remaining\tdisabled\t\n'
+    + 'Gemini 4 Argon\tGemini 4 Argon Weekly Limit\t5%\t2026-11-11T00:17:49Z\n'
+  const now = new Date('2026-11-04T03:45:00Z')
+  const read = (at, o = out) => JSON.stringify({ at: Date.parse(at) / 1000, ok: true, out: o })
+  assert.deepEqual(quotaOf(read('2026-11-04T03:43:00Z'), 'gemini', now), { percent: 5, of: 'the week', until: Date.parse('2026-11-11T00:17:49Z') / 1000 })
+  assert.equal(quotaOf(read('2026-11-04T03:43:00Z'), 'claude', now)?.percent, 0)
+  assert.equal(quotaOf(read('2026-11-04T03:25:00Z'), 'gemini', now), null)                        // 20 minutes old
+  assert.equal(quotaOf(read('2026-11-04T03:43:00Z', 'Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n'), 'gemini', now), null)
+  assert.equal(quotaOf('', 'gemini', now), null)
 })

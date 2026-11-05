@@ -51,5 +51,31 @@ export function refusalUntil(line: string, now: Date) {
   return clock ? Math.round(clock.at.getTime() / 1000) : Math.round(now.getTime() / 1000) + REST
 }
 
+// The last quota read (state/.progress-quota.json, the devboard's `agy /usage`: tab-separated family, limit, % left,
+// refill time UTC): the pool's limit with the least left, null when the read is older than 15 minutes, has none for the
+// pool or only "disabled" ones (the 429 refusal still catches those). Under TOO_LOW % the pool is skipped (the maintainer,
+// 2026-11-04: "ok" to skipping Argon under 10 % left and showing the percent)
+export const TOO_LOW = 10
+export type Quota = { percent: number; of: string; until: number }   // of: "the week" or "the five hours"; until: its refill, seconds since 1970
+export function quotaOf(json: string, pool: Pool, now: Date): Quota | null {
+  let read: { at?: number; out?: string }
+  try {
+    read = JSON.parse(json)
+  } catch {
+    return null
+  }
+  if (typeof read.at !== 'number' || now.getTime() / 1000 - read.at > 15 * 60) return null
+  const family = pool === 'gemini' ? 'Gemini 4 Argon' : 'Claude and GPT models'
+  let low: Quota | null = null
+  for (const line of (read.out ?? '').split('\n')) {
+    const [fam, limit, left, refill] = line.split('\t')
+    const percent = /^(\d+(?:\.\d+)?)%$/.exec(left ?? '')
+    const until = Date.parse(refill ?? '')
+    if (fam !== family || !percent || Number.isNaN(until) || (low && Number(percent[1]) >= low.percent)) continue
+    low = { percent: Number(percent[1]), of: /five hour/i.test(limit ?? '') ? 'the five hours' : 'the week', until: until / 1000 }
+  }
+  return low
+}
+
 // What the session line says of the run's size, from the result's total tokens: "Antigravity 8.6k tokens"
 export const tokensLine = (tokens: number) => `Antigravity ${tokens < 1000 ? tokens : (tokens / 1000).toFixed(1) + 'k'} tokens`

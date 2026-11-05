@@ -311,3 +311,44 @@ fn follow_prints_a_line_cut_mid_write_once_and_says_the_end() {
     assert_eq!((claude("first words"), claude("second words")), (1, 1), "{out:?}");
     assert!(out.last().unwrap().contains("— the session ended —"), "{out:?}");
 }
+
+#[test]
+fn overlap_names_the_queued_items_that_share_files() {
+    let repo = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("overlap-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&repo);
+    let t = repo.join("dev");
+    for f in ["bin/a.rs", "bin/b.rs", "dev/runner/x.mjs"] {
+        fs::create_dir_all(repo.join(f).parent().unwrap()).unwrap();
+        fs::write(repo.join(f), "x").unwrap();
+    }
+    let git = |a: &[&str]| assert!(Command::new("git").arg("-C").arg(&repo).args(a).status().unwrap().success());
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    let item = |lane: &str, id: &str, names: &str| {
+        let dir = t.join("queue").join(lane);
+        fs::create_dir_all(&dir).unwrap();
+        fs::create_dir_all(t.join("queue/items")).unwrap();
+        let json = json!({"id": id, "title": format!("Title {id}"), "size": "S", "kind": "feature", "lane": lane, "content": [format!("items/{id}.md")]});
+        fs::write(dir.join(format!("{id}.json")), json.to_string()).unwrap();
+        fs::write(t.join(format!("queue/items/{id}.md")), names).unwrap();
+    };
+    item("tools", "t1", "Edit runner/x.mjs.");
+    item("app", "a1", "Edit bin/a.rs and ./bin/b.rs, not ../bin/c.rs.");
+    item("app", "a2", "Edit bin/a.rs and bin/missing.rs.");
+    item("bugs", "b1", "Edit README.");
+    let run = |w: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).env("PR_WATCH_REPO", &repo).output().unwrap();
+        (out.status.code(), String::from_utf8_lossy(&out.stdout).trim().to_string())
+    };
+    assert_eq!(run(&["overlap", "a1"]), (Some(0), "app/a2 (Title a2): bin/a.rs".to_string()));
+    assert_eq!(run(&["overlap", "t1"]), (Some(0), "no queued item names the same files".to_string()));
+    assert_eq!(run(&["overlap", "b1"]), (Some(0), "b1 names no file in the repo".to_string()));
+    assert_eq!(run(&["overlap", "Title a2"]).0, Some(0), "a title start names it too");
+    item("app", "a3", "Edit bin/b.rs.");
+    fs::write(t.join("queue/app/a3.json"), json!({"id": "a3", "title": "Title a2 and more", "size": "S", "kind": "feature", "lane": "app", "content": ["items/a3.md"]}).to_string()).unwrap();
+    assert_eq!(run(&["overlap", "Title a2"]).0, Some(0), "a whole title wins over a longer one that starts with it");
+    assert_eq!(run(&["overlap", "Title a"]).0, Some(1), "a start that names several items is refused");
+    fs::write(t.join("queue/app/bad.json"), "{").unwrap();
+    assert_eq!(run(&["overlap", "nope"]).0, Some(1));
+    assert_eq!(run(&["overlap"]).0, Some(2));
+}

@@ -161,6 +161,8 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
     assert.match(task, /every part's facts and every maintainer line/)
     assert.match(task, /never change an item's words, except inside these folds/)
     assert.match(task, /Leave everything else as it is/)
+    assert.match(task, /\/t\/run-queue\.sh overlap "<title start>"/)
+    assert.match(task, /could fold with/)
   }
   const q = groomPrompt('/t', '/r', 'queues', ['N.'])
   assert.match(q, /\/t\/queue\/app\//)

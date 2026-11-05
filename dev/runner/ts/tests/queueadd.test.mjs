@@ -160,3 +160,21 @@ test('--lane rust writes the pair in dev/queue/rust/, said as rust place', (t) =
   assert.deepEqual(k.onOrigin('rust'), ['piece.json'])
   assert.deepEqual(k.onOrigin('app'), [])
 })
+
+test('a tools item with neither Speeds nor Placed last is refused while the Rust lane has an item', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
+  assert.equal(add('c1', item('Comfort one.'), '--lane', 'tools').status, 0)          // the Rust lane is empty
+  assert.equal(add('piece', item('Move one piece into prw.'), '--lane', 'rust').status, 0)
+  const refused = add('c2', item('Comfort two.'), '--lane', 'tools')
+  assert.equal(refused.status, 1)
+  assert.match(refused.stderr, /^not queued: comfort waits in dev\/queue\/later\//)
+  assert.deepEqual(k.folder('tools'), ['c1.json'])
+  assert.equal(add('c3', item('Comfort three.', 'S', 'feature', 'Confirmed: the maintainer, 2026-11-05: "yes".\n')).status, 1)                           // an app item too
+  assert.equal(add('s1', item('Speed.', 'S', 'bug', 'Speeds: the port.\n'), '--lane', 'tools').status, 0)
+  assert.equal(add('l1', item('Last.', 'S', 'bug', 'Placed: last\n'), '--lane', 'tools').status, 0)
+  assert.equal(add('f1', item('Forced.'), '--lane', 'tools', '--force').status, 0)
+  assert.equal(add('b1', item('A bug.'), '--lane', 'bugs').status, 0)                 // the bugs lane is unchanged
+  assert.ok(k.folder('tools').includes('s1.json') && k.folder('tools').includes('f1.json'))
+})

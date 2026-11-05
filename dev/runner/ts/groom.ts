@@ -74,10 +74,12 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   const keep = 'Leave everything else as it is: never reorder (the runner does, by the rule), never change an item\'s ' +
     'words, except inside these folds, never touch code, commit or push.'
   const folds = foldRules(t, repo, scope)
+  const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". Ask about each item it names in your lists: ` +
+    `${t}/run-queue.sh groom ask <list> "<new title start>" "could fold with <other title>: <shared files>". Never fold it yourself. `
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
       `session, started by the runner; nobody is watching. ${news} The list: the item files in ${t}/queue/tools/ ` +
-      '(one file per item; the runner reads them in the queue rule\'s order). Read the new items first. ' +
+      '(one file per item; the runner reads them in the queue rule\'s order). Read the new items first. ' + overlap +
       `Check every item against ${t}/README.md and ${t}/specs/, ` +
       'and each new item against every other item. Shipped (what it asks is on main already: its code and tests, ' +
       `git -C ${t} log and the files in ${t}) or duplicated (another item asks the same; keep the one with the ` +
@@ -91,7 +93,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     `the Bugs (${t}/queue/bugs/) and the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
     `${t}/queue/parked/bugs/; ask about one, never drop it), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
     `${t}/inbox/bugs/*.item). ` +
-    'Read the new items first. Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
+    'Read the new items first. ' + overlap + 'Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
     'origin/main:DECISIONS.md, its lines starting "- **") and the newest decisions (git -C ' + repo + ' log -5 -p ' +
     'origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main ' +
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +

@@ -144,6 +144,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   look and one set of tokens. Only the styles of Settings alone came back from git (5ccd4cce9). Why:
   the switch deleted those styles and the new pages were written plain. The maintainer: "port the layout, don't
   reinvent", "the latest version before HTMX", "plus improvements on top of it".
+  Then (2026-11-05): its controls come back as the old page had them. Every choice is our own list, never the system's.
+  It is drawn as a word with a dotted underline and a small caret, no box and no fill. An interval is a preset, or a number
+  and a unit. The Jira moves' statuses are a pick of the statuses read from Jira. A model and an effort name what runs
+  ("Default · Opus 5.5"). Working hours are two 24 h text fields. The Usage limits are a grid. A heading, a name, a
+  control and a help line each have one size. Why: the maintainer: "check the old app, before htmx better, cause it was
+  a bit different, the inputs, the buttons, dropdowns, hovering actions etc, not only visual placement and style";
+  "would be nice to have dropdown pickers with an underline, without the background".
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

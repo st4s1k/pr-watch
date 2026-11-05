@@ -272,7 +272,8 @@ fn each_kind_of_session_has_a_model_and_an_effort_row_saved_under_its_own_key() 
         );
     }
     assert!(
-        html.contains("Default (recommended)")
+        html.contains("Default · Opus 5.5")
+            && html.contains("Default · Claude Code&#x27;s")
             && html.contains("Fable")
             && html.contains("Extra high")
     );

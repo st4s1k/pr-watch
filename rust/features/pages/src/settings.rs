@@ -11,6 +11,7 @@ use prw_core::{clock, jira, memory, paths, store};
 use prw_settings::{apply, defaults, file, undo, validate};
 use serde_json::{json, Map, Value};
 
+use crate::claudedefault::Claude;
 use crate::look::Pages;
 use crate::repos;
 use crate::rules;
@@ -172,6 +173,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
     let shown = doc.map(|doc| {
         let (edited, _, _) = patched(doc, section, page.sent);
         let listed = tools::data(pages, section);
+        let claude = Claude::read();
         let ask = Ask {
             doc,
             defaults: &defaults,
@@ -181,6 +183,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
             errors: page.errors,
             edited: &edited.raw,
             tools: &listed,
+            claude: &claude,
         };
         view::build(section.key, &ask)
     });

@@ -1,0 +1,146 @@
+//! A page of the running server in headless Chrome, with a script of the test run in it once the page has loaded: what
+//! a control does when it is pressed, typed in and tabbed to, not only the markup. Chrome loads the page's own scripts
+//! from the server; the page itself is a local file (its own address would be the server's, which no test script can
+//! enter), so the page's htmx is refused by its origin and a test that wants a part posts or fetches it itself.
+//! Without Google Chrome (`CHROME=<path>` for another) a test says so and passes (as the Python page tests did).
+#![allow(dead_code)]
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use serde_json::Value;
+
+use super::server::Server;
+
+const DEFAULT: &str = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+static COUNT: AtomicUsize = AtomicUsize::new(0);
+
+fn chrome() -> Option<PathBuf> {
+    let path = PathBuf::from(std::env::var("CHROME").unwrap_or_else(|_| DEFAULT.into()));
+    path.exists().then_some(path)
+}
+
+/// The page with a script that runs after its load. `script` is the body of an async function; what it returns (JSON)
+/// is this call's answer, and a thrown error comes back as `{"error": ...}`. In it: `sleep(ms)`, and `press(el, key)`
+/// which sends a key to the element the way a person's keyboard does.
+pub fn run(server: &Server, path: &str, script: &str) -> Option<Value> {
+    let Some(chrome) = chrome() else {
+        eprintln!("no Google Chrome: this page test is skipped");
+        return None;
+    };
+    // the style inline: a sheet from another origin cannot be read by the test's script
+    let look = body_of(server.page("/look.css"));
+    let page = body_of(server.page(path));
+    let link = format!(
+        "<link rel=\"stylesheet\" href=\"/look.css?t={}\">",
+        server.token
+    );
+    let page = page.replacen(&link, &format!("<style>{look}</style>"), 1);
+    // the live reload of a developing server holds a stream open, and Chrome would wait for it
+    let page = drop_live_reload(&page);
+    let page = page.replacen(
+        "<head>",
+        &format!("<head><base href=\"http://127.0.0.1:{}/\">", server.port),
+        1,
+    );
+    let runner = format!(
+        "<script>addEventListener('load', async () => {{
+  const sleep = ms => new Promise(done => setTimeout(done, ms));
+  const press = (el, key, more = {{}}) => {{ el.focus(); el.dispatchEvent(new KeyboardEvent('keydown', Object.assign({{key, bubbles: true, cancelable: true}}, more))); }};
+  let out;
+  try {{ out = JSON.stringify(await (async () => {{ {script}
+  }})()); }} catch (why) {{ out = JSON.stringify({{error: String(why && why.stack || why)}}); }}
+  const pre = document.createElement('pre'); pre.id = 'prw-out'; pre.textContent = out; document.body.append(pre);
+}});</script>"
+    );
+    let page = match page.rfind("</body>") {
+        Some(at) => format!("{}{runner}{}", &page[..at], &page[at..]),
+        None => format!("{page}{runner}"),
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "prw-browser-{}-{}",
+        std::process::id(),
+        COUNT.fetch_add(1, Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("page.html");
+    std::fs::write(&file, page).unwrap();
+    if let Ok(keep) = std::env::var("PRW_BROWSER_KEEP") {
+        let _ = std::fs::copy(&file, keep);
+    }
+    let out = Command::new(chrome)
+        .args([
+            "--headless=new",
+            "--disable-gpu",
+            "--use-mock-keychain",
+            "--password-store=basic",
+            "--no-first-run",
+            "--window-size=1240,1800",
+            "--virtual-time-budget=4000",
+            "--dump-dom",
+        ])
+        .arg(format!("--user-data-dir={}", dir.join("profile").display()))
+        .arg(format!("file://{}", file.display()))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()
+        .expect("Chrome runs");
+    let _ = std::fs::remove_dir_all(&dir);
+    let dom = String::from_utf8_lossy(&out.stdout).into_owned();
+    let said = dom
+        .split("<pre id=\"prw-out\">")
+        .nth(1)
+        .and_then(|rest| rest.split("</pre>").next())
+        .unwrap_or_else(|| panic!("the script did not finish: {dom}"));
+    let said = said
+        .replace("&quot;", "\"")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&");
+    let value: Value = serde_json::from_str(&said).unwrap_or_else(|why| panic!("{why}: {said}"));
+    assert!(value.get("error").is_none(), "the script failed: {value}");
+    Some(value)
+}
+
+/// The page without the script that listens for the dev server's live reload.
+fn drop_live_reload(page: &str) -> String {
+    let mut out = String::new();
+    let mut rest = page;
+    while let Some(at) = rest.find("<script>") {
+        let end = rest[at..]
+            .find("</script>")
+            .map_or(rest.len(), |e| at + e + "</script>".len());
+        if rest[at..end].contains("eventStream") {
+            out.push_str(&rest[..at]);
+        } else {
+            out.push_str(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A reply's body whole: the server may send it in chunks, each led by its size.
+pub fn body_of(reply: super::server::Reply) -> String {
+    if !reply
+        .head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked")
+    {
+        return reply.body;
+    }
+    let (mut rest, mut out) = (reply.body.as_str(), String::new());
+    while let Some((size, after)) = rest.split_once("\r\n") {
+        let Ok(size) = usize::from_str_radix(size.trim(), 16) else {
+            break;
+        };
+        if size == 0 {
+            break;
+        }
+        let bytes = after.as_bytes();
+        out.push_str(&String::from_utf8_lossy(&bytes[..size.min(bytes.len())]));
+        rest = after.get(size + 2..).unwrap_or("");
+    }
+    out
+}

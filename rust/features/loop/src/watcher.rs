@@ -6,12 +6,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_core::table::Registry;
-use prw_core::{clock, daily, keep, log, paths, power, settings, store};
+use prw_core::{clock, daily, keep, log, paths, power, settings, store, uncounted};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
 use crate::chip::{self, Facts};
-use crate::round::{self, Outcome, PAUSED};
+use crate::net::Place;
+use crate::round::{self, Outcome};
 use crate::schedule::{self, Timing};
 
 /// How often, in the clock's seconds, the settings and the power are looked at.
@@ -27,8 +28,8 @@ struct Mark {
     last_end: Option<Instant>,
     /// When the last check ended and what it said.
     last: Option<(i64, String, bool)>,
-    /// Since when GitHub cannot be reached.
-    paused: Option<i64>,
+    /// Since when, and for what, a place cannot be reached.
+    paused: Option<(i64, Place)>,
     daily: String,
 }
 
@@ -82,6 +83,7 @@ impl Watcher {
             if *stop.borrow() {
                 return;
             }
+            uncounted::tick();
             self.daily().await;
             if self.due() {
                 self.check().await;
@@ -133,13 +135,15 @@ impl Watcher {
         {
             let mut mark = self.mark();
             match (outcome.paused, mark.paused) {
-                (true, None) => {
-                    log::action(PAUSED);
-                    mark.paused = Some(now);
+                (Some(place), None) => {
+                    log::action(&place.text());
+                    mark.paused = Some((now, place));
+                    uncounted::paused(true, now);
                 }
-                (false, Some(_)) => {
-                    log::action("GitHub answers again");
+                (None, Some((_, place))) => {
+                    log::action(&format!("{} answers again", place.name()));
                     mark.paused = None;
+                    uncounted::paused(false, now);
                 }
                 _ => {}
             }

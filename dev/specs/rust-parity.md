@@ -460,8 +460,8 @@ handed | Card shows a change under its finding; "replaced by h3" / "done in <sha
 handed | `change-done <id> <what>` checks the staged place, goes to review as "fixed locally" | in Rust: hand.rs `done` | review read of it not enforced
 handed | An open change holds the push and the merge | in Rust: pr/src/picture.rs `handed`, flow.rs Fixing | handed>0
 handed | Review never answers a handed change | in Rust (part 2) | not checked in Rust
-health | GitHub and Claude reachable probe, shown as header state | partial: GitHub only: loop/src/net.rs, health/src/github.rs | no Claude probe
-health | Claude Code login check (`claude auth status`, kept 10 min) before a background start; Setup line | missing | no "auth status" call in Rust
+health | GitHub and Claude reachable probe, shown as header state | in Rust: loop/src/net.rs, core/src/claudenet.rs | -
+health | Claude Code login check (`claude auth status`, kept 10 min) before a background start; Setup line | in Rust: core/src/claudenet.rs | -
 health | Which Claude Code sessions run on this Mac; kept "started" record live or dead | in Rust: sessions/src/end.rs `reap`, health/src/local.rs | host answers or not
 health | Failing step lines in actions.log at most every 30 min | different (part 2) | loop/steps.rs keeps the step summary; no 30 min rate found
 logs | Daily move to archive/<name>-DAY.log.gz, keep N days (1-90), at the first check | in Rust: core/src/log.rs `rotate`, daily.rs, prw logs rotate |
@@ -490,7 +490,7 @@ myprs | Auto-fix global switch and per-PR switch | in Rust: fix/src/autofix.rs |
 netpause | Pause while GitHub is unreachable, one line "Paused ... since 12:36", no errors, no notifications | in Rust: loop/src/net.rs, round.rs, chip.rs | chip "Can't reach GitHub · VPN?"
 netpause | Pause also when Claude's servers do not answer | missing | no Claude probe
 netpause | Pause shown only once a minute old; shorter drops leave no trace in cards/health | different (part 2) | not found
-netpause | A review session's time limit counts only awake, unpaused time | missing | no counted_from equivalent
+netpause | A review session's time limit counts only awake, unpaused time | in Rust: core/src/uncounted.rs, reviews/src/hung.rs | -
 netpause | Records the drop left are closed when the network is back | in Rust (part 2) | not found
 newticket | Chat drafts a ticket, `ticket-draft set/body/edit/needs/show`, Undo | in Rust: features/newticket/src/{draft,words,api}.rs | fields incl. link/unlink, looks-like
 newticket | Create reads the create screen, copies from the `like` ticket, sends links | in Rust: newticket/src/{create,plan}.rs |

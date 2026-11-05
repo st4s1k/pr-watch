@@ -3,7 +3,7 @@
 //! item.
 use crate::common;
 
-use common::ghworld::{answer, mine, open_prs_with};
+use common::ghworld::{answer, main_checks, mine, open_prs_with};
 use common::gitworld::BRANCH;
 use common::PRW;
 use serde_json::{json, Value};
@@ -18,18 +18,11 @@ fn red_check() -> Value {
         {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true}]}}}}]})
 }
 
-/// Your PR 167 with a red required check; the base's own checks have `main_failed` failing runs.
-fn red_pr(s: &Sandbox, main_failed: &str) {
+/// Your PR 167 with a red required check; main's own checks as the read gives them: one run with this `conclusion`.
+fn red_pr(s: &Sandbox, conclusion: &str) {
     let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
     node["commits"] = red_check();
-    let main = answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        format!("{main_failed}\n"),
-    );
+    let main = main_checks(conclusion);
     let runs = answer(&["run", "list"], &[], "9001\n".into());
     open_prs_with(s, &[(number, node)], vec![main, runs]);
 }
@@ -47,14 +40,14 @@ fn a_red_main_blames_no_pr_a_green_main_has_the_red_check_run_again() {
     // old app: mainred. A PR built on a base whose own checks are red gets no rerun and no check session.
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
-    red_pr(&s, "3");
+    red_pr(&s, "failure");
     assert_eq!(s.prw(&["check", "--once"]).code, 0);
     assert_eq!(s.prw(&["check", "--once"]).code, 0);
     assert!(run_calls(&s).is_empty(), "{:?}", run_calls(&s));
 
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
-    red_pr(&s, "0");
+    red_pr(&s, "success");
     assert_eq!(s.prw(&["check", "--once"]).code, 0);
     assert_eq!(s.prw(&["check", "--once"]).code, 0);
     assert!(

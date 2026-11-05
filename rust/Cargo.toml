@@ -15,6 +15,7 @@ members = [
     "features/jira",
     "features/libfile",
     "features/loop",
+    "features/mainred",
     "features/merge",
     "features/pages",
     "features/newticket",
@@ -87,6 +88,7 @@ prw-switch = { path = "features/switch" }
 prw-jira = { path = "features/jira" }
 prw-libfile = { path = "features/libfile" }
 prw-loop = { path = "features/loop" }
+prw-mainred = { path = "features/mainred" }
 prw-merge = { path = "features/merge" }
 prw-pages = { path = "features/pages" }
 prw-newticket = { path = "features/newticket" }

@@ -209,6 +209,7 @@ mod tests {
                 lines: Vec::new(),
                 seconds: 0.0,
             },
+            main: Vec::new(),
         };
         let news = [Event {
             kind: "comment",

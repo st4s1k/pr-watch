@@ -1,0 +1,89 @@
+//! Main's own CI in each repo (the old app's mainred). At each check one read per repo of the check runs on main's
+//! newest commit, kept with the repo (`repos[].mainCi`, the dot before its name), and one notification when main goes
+//! red and one when it is green again. Only a settled state counts, red or green: none comes while checks run, for a
+//! main with no checks, for a read that failed, or for a run again that fails again. A repo's first sight tells
+//! nothing. The two share a group per repo: green again takes the place of its red.
+mod ci;
+mod read;
+mod turn;
+mod when;
+
+use std::thread;
+
+use prw_core::clock;
+use prw_core::gh::Gh;
+use prw_core::keep;
+use prw_core::log;
+use prw_core::settings::Repo;
+use prw_core::store::Connection;
+use serde_json::Value;
+
+pub use turn::Notice;
+
+/// The branch whose checks are read: every repo's main.
+pub const BRANCH: &str = "main";
+
+const CI: &str = "main-ci";
+const TURN: &str = "main-turn";
+
+fn note(conn: &Connection, kind: &str, repo: &str) -> Option<Value> {
+    let text = keep::note_get(conn, kind, repo).ok()??;
+    serde_json::from_str(&text).ok()
+}
+
+/// A repo's main as the last check kept it (`state`, `sha`, `failing`, `redSince`, `readAt`, `error` …); None: never
+/// read.
+pub fn ci(conn: &Connection, repo: &str) -> Option<Value> {
+    note(conn, CI, repo)
+}
+
+/// Whether main's checks are red as the last check kept them; None when they were never read well.
+pub fn red(conn: &Connection, repo: &str) -> Option<bool> {
+    let state = ci(conn, repo)?["state"].as_str()?.to_string();
+    (state != "unknown").then_some(state == "red")
+}
+
+fn keep_note(conn: &mut Connection, kind: &str, repo: &str, value: &Value) -> bool {
+    match keep::note_put(conn, kind, repo, &value.to_string()) {
+        Ok(()) => true,
+        Err(why) => {
+            log::action(&why.line);
+            false
+        }
+    }
+}
+
+/// The check's turn: main's CI read for each of `repos` (in parallel), kept, and the notifications of the repos whose
+/// main went red or green again. What is settled is kept before they are returned: a turn is never told twice.
+pub fn check(gh: &Gh, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
+    let stamp = clock::stamp(now);
+    let at = stamp.as_str();
+    let before: Vec<Option<Value>> = repos.iter().map(|repo| ci(conn, &repo.name)).collect();
+    let reads: Vec<Value> = thread::scope(|scope| {
+        let tasks: Vec<_> = repos
+            .iter()
+            .zip(&before)
+            .map(|(repo, before)| scope.spawn(move || read::read(gh, repo, before.as_ref(), at)))
+            .collect();
+        tasks
+            .into_iter()
+            .zip(&before)
+            .map(|(task, before)| {
+                task.join()
+                    .unwrap_or_else(|_| ci::failed(before.as_ref(), "a read panicked", at))
+            })
+            .collect()
+    });
+    let mut notices = Vec::new();
+    for (repo, now_ci) in repos.iter().zip(reads) {
+        if !keep_note(conn, CI, &repo.name, &now_ci) {
+            continue;
+        }
+        let was = note(conn, TURN, &repo.name);
+        let (notice, kept) = turn::turn(repo, &now_ci, was.as_ref(), at);
+        if keep_note(conn, TURN, &repo.name, &kept) {
+            notices.extend(notice);
+        }
+    }
+    notices
+}

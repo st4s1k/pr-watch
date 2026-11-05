@@ -34,7 +34,8 @@ fn red(picture: &Picture) -> bool {
 }
 
 /// Before the check settles: for each base branch a PR of yours with a red required check is built on, whether the
-/// branch's own checks are red. One read per base; no answer leaves what was known.
+/// branch's own checks are red. Main's come from the check's own read of it (prw-mainred), any other base is read
+/// once; no answer leaves what was known.
 pub fn main(ctx: &mut Ctx, state_dir: &Path, pictures: &[Picture]) {
     let mut seen: Vec<String> = Vec::new();
     for picture in pictures.iter().filter(|picture| red(picture)) {
@@ -46,27 +47,33 @@ pub fn main(ctx: &mut Ctx, state_dir: &Path, pictures: &[Picture]) {
             continue;
         }
         seen.push(name.clone());
-        let path = format!(
-            "repos/{}/commits/{}/check-runs?per_page=100",
-            repo.repo, picture.base
-        );
-        let failed = match gh::call(&repo, &["api", &path, "--jq", FAILED_ON_MAIN]) {
-            Ok(out) => out.trim().parse::<u64>().unwrap_or(0),
-            Err(why) => {
-                log::action(&format!(
-                    "{name}: its checks were not read: {}",
-                    gh::said(&why)
-                ));
-                continue;
-            }
-        };
-        let kept = if failed > 0 {
-            keep::note_put(ctx.conn, MAIN_RED, &name, "1")
+        let blocked = if picture.base == prw_mainred::BRANCH {
+            prw_mainred::red(ctx.conn, &repo.name)
         } else {
-            keep::note_del(ctx.conn, MAIN_RED, &name)
+            base_red(&repo, &picture.base, &name)
+        };
+        let kept = match blocked {
+            None => continue,
+            Some(true) => keep::note_put(ctx.conn, MAIN_RED, &name, "1"),
+            Some(false) => keep::note_del(ctx.conn, MAIN_RED, &name),
         };
         if let Err(why) = kept {
             log::action(&why.line);
+        }
+    }
+}
+
+/// Whether a base branch other than main has failing checks: one read; None when it was not read.
+fn base_red(repo: &Repo, base: &str, name: &str) -> Option<bool> {
+    let path = format!("repos/{}/commits/{base}/check-runs?per_page=100", repo.repo);
+    match gh::call(repo, &["api", &path, "--jq", FAILED_ON_MAIN]) {
+        Ok(out) => Some(out.trim().parse::<u64>().unwrap_or(0) > 0),
+        Err(why) => {
+            log::action(&format!(
+                "{name}: its checks were not read: {}",
+                gh::said(&why)
+            ));
+            None
         }
     }
 }

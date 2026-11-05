@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 prw-check.workspace = true
 prw-core.workspace = true
+prw-mainred.workspace = true
 prw-errors.workspace = true
 prw-pr.workspace = true
 serde_json.workspace = true

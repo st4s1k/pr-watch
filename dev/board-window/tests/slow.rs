@@ -40,8 +40,9 @@ fn lines(w: &World, name: &str) -> usize {
 fn ten_second_stand_ins_hold_nothing() {
     let w = World::new("slow-wait");
     let calls = Calls {
-        fetch: sh("sleep 10; touch fetched"),
-        usage: sh("sleep 10; touch used"),
+        // the calls sleep until the test lets them go, not a guessed 10 s: a busy Mac may take longer than that to get here
+        fetch: sh("while [ ! -e release ]; do sleep 0.1; done; touch fetched"),
+        usage: sh("while [ ! -e release ]; do sleep 0.1; done; touch used"),
         series: sh("touch serieds"), // runs after the usage call
         quota: sh("true"),
         quota_dir: w.path().to_path_buf(),
@@ -53,18 +54,19 @@ fn ten_second_stand_ins_hold_nothing() {
     std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
     let live = live::start(w.path(), None); // the real read, on a folder with nothing in it
     let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
-    live.rx.recv_timeout(Duration::from_secs(5)).expect("the first reading while the calls sleep").unwrap();
+    live.rx.recv_timeout(Duration::from_secs(30)).expect("the first reading while the calls sleep").unwrap();
     std::thread::sleep(Duration::from_millis(350));
     w.touch("queue.log");
     fs::write(w.path().join("state/queue.log"), "2026-10-31 09:00 start: x\n").unwrap();
-    live.rx.recv_timeout(Duration::from_secs(5)).expect("a second reading while the calls sleep").unwrap();
+    live.rx.recv_timeout(Duration::from_secs(30)).expect("a second reading while the calls sleep").unwrap();
     // a press runs at once, while both calls still sleep: they have not ended when its answer is in
     let said = Shell { tools: w.path().to_path_buf() }.run(&["pause".to_string()]).expect("the press");
     assert!(said.contains("\"n\""), "{said}");
     assert!(!w.path().join("fetched").exists() && !w.path().join("used").exists(), "the press waited for a call");
     // no sleep is left behind for the check's left-behind test
+    fs::write(w.path().join("release"), "").unwrap();
     let markers = ["fetched", "used", "serieds"];
-    assert!(until(12, || markers.iter().all(|m| w.path().join(m).exists())));
+    assert!(until(60, || markers.iter().all(|m| w.path().join(m).exists())));
 }
 
 #[test]

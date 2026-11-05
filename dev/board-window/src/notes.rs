@@ -1,7 +1,7 @@
 // Notifications (each with its Dismiss, all with Mark all seen, the name a lane's Done has for the same act) and Errors
 // (folded at first to its header and its facts; open, a table: each error, what its triage decided and where that is),
 // as the terminal board's Notifications.tsx and Errors.tsx.
-use crate::cards::{section, Head};
+use crate::cards::{chevron, section, Head};
 use crate::controls::{action, dot, quiet, Kind};
 use crate::icons::Icon;
 use crate::lane::unread_lines;
@@ -14,9 +14,10 @@ use crate::reader::flight::InFlight;
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::links::{named, page};
 use crate::tables::{col, table, Cell, Col, Row, Table};
-use crate::theme::{Tone, CONTROL_HIGH, TEXT};
+use crate::theme::{Tone, CONTROL_HIGH, TEXT, TEXT2};
+use crate::whatsnew::head;
 use crate::Board;
-use eframe::egui::{vec2, Align, Label, Layout, RichText, TextStyle, Ui};
+use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
 
 /// One note: the key it is marked seen by, its words and its tone. The key is the event, so a later event with the same words
 /// shows again; a costly build's is its lane and its item (part): its number moves on while it builds, and one mark holds for
@@ -25,14 +26,18 @@ struct Note {
     key: String,
     words: String,
     tone: Tone,
+    lines: Vec<String>, // under the words, one each (the devboard's update: its titles)
 }
 
 impl Note {
     /// A note keyed by its event; with no event to key by, by its words
     fn keyed(key: Option<String>, words: String, tone: Tone) -> Self {
-        Note { key: key.unwrap_or_else(|| words.clone()), words, tone }
+        Note { key: key.unwrap_or_else(|| words.clone()), words, tone, lines: vec![] }
     }
 }
+
+/// The titles a note shows before its "Show all"
+const SHOWN: usize = 8;
 
 /// M units as the old toast wrote them, one decimal ("9.0"); a small build, two ("0.32"), or 0.32 and 0.07 would read as 0.3
 /// and 0.1, which is not twice
@@ -54,7 +59,9 @@ fn part_key(item: &str) -> &str {
 /// A few of what the terminal board's toasts say (devboard/hooks/toasts.ts), from the read
 fn notes(b: &Board) -> Vec<Note> {
     let r = &b.read;
-    let mut all: Vec<Note> = b.failed.iter().map(|f| Note::keyed(Some(format!("failed:{}:{}", f.at, f.words)), f.words.clone(), Tone::Bad)).collect();
+    // the devboard's own update first: what changed since the last window (whatsnew.rs)
+    let mut all: Vec<Note> = b.news.iter().map(|n| Note { key: n.key.clone(), words: head(n.titles.len()), tone: Tone::Good, lines: n.titles.clone() }).collect();
+    all.extend(b.failed.iter().map(|f| Note::keyed(Some(format!("failed:{}:{}", f.at, f.words)), f.words.clone(), Tone::Bad)));
     if let Some(job) = tests_job(r).ok().filter(|j| j.result == Some(JobOutcome::Failed)) {
         let key = job.ended.map(|t| format!("tests:{}:{t}", job.tag));
         all.push(Note::keyed(key, format!("The tests job failed on {}: {} tests", job.tag, job.failed.len()), Tone::Bad));
@@ -68,7 +75,7 @@ fn notes(b: &Board) -> Vec<Note> {
         let (Some(units), Some(usual)) = (f.units, f.usual) else { continue };
         if usual > 0.0 && units >= 2.0 * usual {
             let words = format!("{}: {} has cost {} M, twice a usual build ({} M)", l.name, f.item, millions(units), millions(usual));
-            all.push(Note { key: format!("costly:{}:{}", l.key, part_key(&f.item)), words, tone: Tone::Warn });
+            all.push(Note { key: format!("costly:{}:{}", l.key, part_key(&f.item)), words, tone: Tone::Warn, lines: vec![] });
         }
     }
     let errors = errors_of(r);
@@ -132,7 +139,7 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
             // cut line would lose the cost at its end (the old board wrapped them, the maintainer, 2026-10-13: "can't see
             // what's written when lines are long")
             let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
-            for Note { key, words, tone } in all {
+            for Note { key, words, tone, lines } in all {
                 ui.horizontal_top(|ui| {
                     ui.allocate_ui_with_layout(vec2(8.0, CONTROL_HIGH), Layout::left_to_right(Align::Center), |ui| {
                         dot(ui, tone.colour(), true);
@@ -144,12 +151,38 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
                         ui.vertical(|ui| {
                             ui.add_space(lift);
                             ui.add(Label::new(RichText::new(&words).color(TEXT)).wrap());
+                            titles(ui, &key, &lines);
                         });
                     });
                 });
             }
         },
     );
+}
+
+/// The titles under a note, one line each: the first eight, the rest behind a "Show all" fold (a list folds, never "and N
+/// more")
+fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
+    let line = |ui: &mut Ui, t: &String| {
+        ui.add(Label::new(RichText::new(t).color(TEXT2)).wrap());
+    };
+    lines.iter().take(SHOWN).for_each(|t| line(ui, t));
+    if lines.len() > SHOWN {
+        // the board's own chevron, as every other fold draws it; open or folded is kept for this window only
+        let id = ui.make_persistent_id(("titles", key));
+        let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+        ui.horizontal(|ui| {
+            let flip = chevron(ui, if open { 1.0 } else { 0.0 }, 12.0, "Show all");
+            let words = ui.add(Label::new(RichText::new("Show all").color(TEXT2)).sense(Sense::click()));
+            if flip || words.clicked() {
+                open = !open;
+            }
+        });
+        ui.data_mut(|d| d.insert_temp(id, open));
+        if open {
+            lines[SHOWN..].iter().for_each(|t| line(ui, t));
+        }
+    }
 }
 
 /// The head's facts: the counts; no errors yet said as such; what could not be read in red, never a calm 0

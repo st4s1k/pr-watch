@@ -88,6 +88,7 @@ mod tree;
 mod usage;
 mod week;
 mod weekchart;
+mod whatsnew;
 mod weektip;
 mod widths;
 mod zigzag;
@@ -128,6 +129,7 @@ pub struct Board {
     pub presses: Vec<String>,
     pub restart: restart::Restart, // Restart to update: main has newer program code, and the build runs
     pub failed: Vec<seen::Failed>, // a press that failed, said in Notifications until dismissed
+    pub news: Option<whatsnew::News>, // what changed since the last window, told once in Notifications
     pub seen: seen::Seen, // the notifications dismissed or marked seen: kept in state/.board-seen.json once keep_seen ran, else memory only
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
@@ -206,6 +208,7 @@ impl Board {
             restart: Default::default(),
             failed: vec![],
             seen: seen::Seen::default(),
+            news: None,
             tools: None,
             web: String::new(),
             suite: None,
@@ -227,6 +230,12 @@ impl Board {
     /// Keeps the seen marks in `tools/state/.board-seen.json`, reading the ones kept
     pub fn keep_seen(&mut self, tools: &Path) {
         self.seen = seen::Seen::read(tools);
+    }
+
+    /// Reads the commit the last window showed from `tools/state/.board-built` and writes `built`, the commit this one is
+    /// built from: what changed in between is one note in Notifications (whatsnew.rs)
+    pub fn keep_built(&mut self, tools: &Path, built: Option<&str>) {
+        self.news = whatsnew::read(tools, built);
     }
 
     /// A press failed: told in Notifications, with its time, so the same press failing later is a new note

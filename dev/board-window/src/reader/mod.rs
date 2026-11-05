@@ -40,6 +40,7 @@ pub mod done;
 pub(crate) mod donegit;
 pub mod errors;
 pub mod flight;
+pub mod fold;
 pub mod gaterule;
 pub mod hang;
 pub mod holds;

@@ -8,7 +8,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildLoop, buildPrompt, NET_WAIT, planPrompt } from '../buildloop.ts'
+import { buildLoop, buildPrompt, foldNote, NET_WAIT, planPrompt } from '../buildloop.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
@@ -851,3 +851,9 @@ for (const marked of [true, false]) {
     assert.equal(w.tasks[0].match(/Your item: (.*)$/)[1], marked ? 'Second.' : 'First.')
   })
 }
+
+test("a fold's build prompt says to run part-built for each part", () => {
+  assert.match(foldNote(3), /run-queue\.sh part-built <N>/)
+  assert.match(foldNote(3), /fold of 3 parts/)
+  assert.equal(foldNote(1), '')
+})

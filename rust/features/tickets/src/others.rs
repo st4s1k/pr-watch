@@ -57,11 +57,11 @@ pub fn decisions(conn: &Connection, story: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// {story: its decisions, newest first} for the stories that have any.
+/// {story: its standing decisions, newest first} for the stories that have any.
 fn all_decisions(conn: &Connection, keys: &[&str]) -> Value {
     let mut shown = serde_json::Map::new();
     for key in keys {
-        let mut found = decisions(conn, key);
+        let mut found = crate::decisions::standing_of(decisions(conn, key));
         if !found.is_empty() {
             found.reverse();
             shown.insert(key.to_string(), Value::Array(found));
@@ -103,17 +103,22 @@ fn checked(text: &str, link: &str) -> Result<(String, String), String> {
     Ok((text.into(), link.into()))
 }
 
+/// Keep a decision on `key`'s story. `question`: the `<KEY>/<id>` it answers; `settles`: the decision it replaces.
 fn add(
     conn: &mut Connection,
     key: &str,
     (text, link): (&str, &str),
-    question: Option<&str>,
+    (question, settles): (Option<&str>, Option<&str>),
     now: i64,
 ) -> Result<(), String> {
     let story = story_of(conn, key);
     let mut all = decisions(conn, &story);
     let id = format!("d{}", all.len() + 1);
-    all.push(json!({"id": id, "text": text, "link": link, "at": clock::stamp(now), "question": question}));
+    let mut one = json!({"id": id, "text": text, "link": link, "at": clock::stamp(now), "question": question});
+    if let Some(old) = settles {
+        one["settles"] = json!(old);
+    }
+    all.push(one);
     keep::note_put(conn, DECISIONS, &story, &Value::Array(all).to_string())
         .map_err(|failure| failure.line)
 }
@@ -126,7 +131,7 @@ pub fn decision(
     now: i64,
 ) -> Result<String, String> {
     let (text, link) = checked(text, link)?;
-    add(conn, key, (&text, &link), None, now)?;
+    add(conn, key, (&text, &link), (None, None), now)?;
     Ok(format!("{key}: decision kept"))
 }
 
@@ -150,10 +155,19 @@ pub fn answer(
          say what you read with `prw decided {key} {id} \"<what you read>\"`.",
         one["for"].as_str().unwrap_or("others")
     );
+    // an architect's answer to a review's "against" settles the decision the review found the architecture against
+    let settles = one["decision"].as_str().map(String::from);
     one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
     let sent = work::tell(state_dir, conn, key, &told)
         .map_err(|why| format!("No session of PR Watch's took your answer: {why}"))?;
     words::keep_questions(conn, key, &all)?;
-    add(conn, key, (&text, &link), Some(&format!("{key}/{id}")), now)?;
+    let from = format!("{key}/{id}");
+    add(
+        conn,
+        key,
+        (&text, &link),
+        (Some(&from), settles.as_deref()),
+        now,
+    )?;
     Ok(format!("Sent to {sent}"))
 }

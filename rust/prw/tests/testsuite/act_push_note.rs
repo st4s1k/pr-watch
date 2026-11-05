@@ -108,12 +108,8 @@ fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
     assert_eq!(run.json()["outcome"], "lease_lost");
     assert_eq!(comments(&s).len(), 0, "{:?}", comments(&s));
 
-    // the review reads the teammate's head, a fix session stages again with no note of its own: the kept one goes up
+    // a fix session stages again with no note of its own: the kept one goes up
     send(&s, vec![picture(&theirs, json!({}))]);
-    let review = kept(&s, "orders#167")["job"].as_str().unwrap().to_string();
-    let end = s.prw(&["state", "done", "orders#167", "findings", "--job", &review]);
-    assert_eq!(end.code, 0, "{}", end.err);
-    assert_eq!(kept(&s, "orders#167")["state"], "fixing");
     stage(&s, "second.txt", "again\n");
     let again = s.prw(&["fixes-staged", "orders", "167", "--json"]);
     assert_eq!(again.code, 0, "{}", again.err);

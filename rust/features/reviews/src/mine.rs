@@ -152,6 +152,10 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         file_of(state_dir, session).display(),
         yours(ctx, &picture.ticket),
     );
+    let repo = prw_push::split(key)?.0;
+    for line in prw_tickets::review_start_lines(state_dir, ctx.conn, &picture.ticket, repo) {
+        said.push_str(&format!("{line}\n"));
+    }
     if let Some(say) = changed {
         said.push_str(&format!("{CHANGED_LINE}\n").replace("{say}", &say));
     }
@@ -192,6 +196,9 @@ struct Written {
     summary: String,
     #[serde(default)]
     findings: Vec<findings::Found>,
+    /// Its verdict on each decision of the story: {id, verdict (agree, doc lag or against), says, link}.
+    #[serde(default)]
+    decisions: Vec<serde_json::Value>,
 }
 
 /// `prw review self-end`: the findings file read into items, the head marked read, the job done.
@@ -216,6 +223,16 @@ pub fn end(
     }
     let refs_only = refschange::finish(ctx, key, session, &head)?;
     findings::keep_all(ctx, key, &job, &written.findings, refs_only)?;
+    let ticket = ctx.picture(key)?.ticket;
+    let asked = prw_tickets::ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
+    match asked {
+        Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(
+            "{key}: the review found the architecture against a decision of {ticket}: asked the architect ({})",
+            ids.join(", ")
+        )),
+        Ok(_) => {}
+        Err(why) => prw_core::log::action(&format!("{key}: no question for the architect: {why}")),
+    }
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
     endpass::settle(ctx, key, session, &head)?;
     crate::view::write(ctx, state_dir)?;

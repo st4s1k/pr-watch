@@ -89,8 +89,8 @@ pub fn data(pages: &Pages) -> Value {
         "waiting_prs": extra("waiting_prs", now.waiting_prs,
             status(now.waiting_prs, "Claude lists your waiting PRs when it starts.", "Off."), &[]),
         "ticket_workflow": extra("ticket_workflow", now.ticket_workflow,
-            status(now.ticket_workflow, "Installed. Your team's details go in its TEAM.md.", "Not installed."),
-            &["ticket-workflow".to_string()]),
+            status(now.ticket_workflow, "Installed. Your own ticket-workflow skill holds the team rules (TEAM.md).", "Not installed."),
+            &["prw-ticket-workflow".to_string()]),
         "ticket_board": board,
         "instructions": yours::listed(&pages.state_dir),
         "permission_rules": {"rules": permissions::rules()},
@@ -160,7 +160,7 @@ async fn how(State(pages): State<Pages>, Query(query): Query<HashMap<String, Str
     pages.html(
         "claude_how.html",
         json!({
-            "name": name, "team": found.installed && name == "ticket-workflow",
+            "name": name,
             "about": format!("{about} · from {}", found.from),
             "steps": found.steps.iter().map(section).collect::<Vec<_>>(),
             "throughout": found.throughout.iter().map(section).collect::<Vec<_>>(),
@@ -169,7 +169,7 @@ async fn how(State(pages): State<Pages>, Query(query): Query<HashMap<String, Str
     )
 }
 
-/// "Open SKILL.md" and "Open TEAM.md": the file shown where it lives.
+/// "Open SKILL.md": the file shown where it lives.
 async fn reveal(State(pages): State<Pages>, Form(sent): Form<Sent>) -> Response {
     let (dir, name, file) = (
         pages.state_dir.clone(),

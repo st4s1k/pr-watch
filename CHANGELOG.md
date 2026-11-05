@@ -14,6 +14,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** If the PR below it, or main, moved while the conflict was solved, nothing is pushed. The PR waits for the
   next check, which rebases it again. A conflict started before this fix also pushes nothing.
 
+### The ticket-workflow row shows PR Watch's own skill
+- **Fixed** Settings › Claude Code › Ticket-workflow skill showed its switch off and "Not installed." while PR Watch's
+  `prw-ticket-workflow` was installed. It now looks for that skill, and says your own `ticket-workflow` skill holds the
+  team rules (TEAM.md).
+- **Fixed** Turning the switch on used to move your own `~/.claude/skills/ticket-workflow` folder aside. It installs only
+  `prw-ticket-workflow` now. Your folder is never read, moved or removed, and off takes out only the `prw-` link.
+- **Changed** "How it works" on that row had two arrows; it has the one caret. "Open TEAM.md" is gone from the panel.
+
 ### Merge in Rust keeps the old app's four guards
 - **Added** Nothing changes for you until the Rust app replaces the old one. Then Merge keeps the old guards. It merges
   only inside the working hours, only in a repo this check could read, and one PR per repo at a check.

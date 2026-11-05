@@ -6727,6 +6727,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `skills.rs`) find the skill by that name. Step two is the queue item prw-skill-rename in `later/rust`, one rename in
   the installer, the session lists and the tests, and it waits for the port (2026-11-03 22:30). Until then the
   hand-made `prw-ticket-workflow` on his Mac gets no release updates.
+  Then (2026-11-05): Settings › Claude Code's "Ticket-workflow skill" row showed off and "Not installed." while
+  `prw-ticket-workflow` was installed, because it still asked for `ticket-workflow`. The maintainer: "this is weird".
+  For this one skill step two is done now: the release ships `skills-prw/prw-ticket-workflow`, the row and its switch
+  read and install that name, and the switch never reads, moves or removes the user's `ticket-workflow` (it used to move
+  a real folder of that name aside and carry its files over). "Open TEAM.md" is gone from the panel: the team rules sit
+  in the user's own skill. The other eleven skills still wait for step two.
 - **Every shipped skill gets the prw- prefix, all in step two (2026-11-04).** All twelve shipped skills become
   `prw-<name>`, and each plain name becomes the user's small skill that only loads its `prw-` one, unless the user
   adds team rules. Only ticket-workflow is split by hand now. The other eleven wait for step two, because each shipped

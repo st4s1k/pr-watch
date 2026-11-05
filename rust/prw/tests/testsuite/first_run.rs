@@ -123,7 +123,7 @@ impl First {
         fs::remove_file(s.state().join("config.json")).unwrap();
         s.world(world);
         let release = s.root().join("release");
-        for name in ["pr-fix", "write-ticket", "ticket-workflow"] {
+        for name in ["pr-fix", "write-ticket", "prw-ticket-workflow"] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
             fs::write(

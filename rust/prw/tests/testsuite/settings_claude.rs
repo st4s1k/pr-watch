@@ -14,7 +14,7 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::{FakeJira, Sandbox};
 
-const SKILL: &str = "---\nname: ticket-workflow\n---\n# ticket-workflow\nHow a ticket gets delivered.\n\n\
+const SKILL: &str = "---\nname: prw-ticket-workflow\n---\n# prw-ticket-workflow\nHow a ticket gets delivered.\n\n\
 ## 1. Read the ticket\nRead the ticket and its parent first.\n\n## 2. Plan\nWrite the plan.\n\n## Rules\nKeep it small.\n";
 const README: &str = "# Ticket board\n\n## 1. Open the pane\nThe pane lists your stories.\n";
 
@@ -34,10 +34,10 @@ impl World {
         s.config(config);
         s.install("fake-tty", "claude");
         let release = s.root().join("release");
-        for name in ["pr-fix", "write-ticket", "ticket-workflow"] {
+        for name in ["pr-fix", "write-ticket", "prw-ticket-workflow"] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
-            let text = if name == "ticket-workflow" {
+            let text = if name == "prw-ticket-workflow" {
                 SKILL.to_string()
             } else {
                 format!("# {name} of the release\n")
@@ -45,7 +45,7 @@ impl World {
             fs::write(folder.join("SKILL.md"), text).unwrap();
         }
         fs::write(
-            release.join("skills/ticket-workflow/TEAM.example.md"),
+            release.join("skills/prw-ticket-workflow/TEAM.example.md"),
             "the team\n",
         )
         .unwrap();
@@ -132,10 +132,18 @@ fn on(html: &str, which: &str) -> bool {
     after.starts_with('1')
 }
 
+/// The part of the section's page that is the switch row of `which`.
+fn row_of<'a>(html: &'a str, which: &str) -> &'a str {
+    let from = html.find(&format!("data-extra=\"{which}\"")).unwrap();
+    let rest = &html[from + 1..];
+    &html[from..from + 1 + rest.find("data-extra=").unwrap_or(rest.len())]
+}
+
 #[test]
 fn settings_jira_and_claude_code_do_what_their_install_flags_do() {
     jira_is_tested_saved_and_connects_the_rows_that_waited_for_it();
     each_claude_code_switch_does_its_install_flag_and_off_undoes_it();
+    the_ticket_skill_row_is_prws_and_never_touches_your_own_folder();
     how_it_works_reads_your_copy_else_the_release();
     the_rules_and_your_instructions_act_at_once();
     the_phone_may_look_but_not_change();
@@ -317,7 +325,7 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
         "the line says a folder of yours stays: {html}"
     );
     assert!(
-        !link("ticket-workflow").exists(),
+        !link("prw-ticket-workflow").exists(),
         "an optional skill waits for its own switch"
     );
     assert!(w.s.state().join("skills/write-ticket/SKILL.md").is_file());
@@ -369,18 +377,18 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
     assert_eq!(w.settings()["model"], "x");
     assert!(w.config().contains("\"session_list\": false"));
 
-    // Ticket-workflow skill: --ticket-workflow. A skill folder of yours is moved aside and its TEAM.md carried over.
+    // Ticket-workflow skill: --ticket-workflow installs PR Watch's prw-ticket-workflow.
     let html = w.switch("ticket_workflow", true);
     assert!(on(&html, "ticket_workflow"));
-    assert!(link("ticket-workflow").is_symlink());
+    assert!(link("prw-ticket-workflow").is_symlink());
     assert!(w
         .s
         .state()
-        .join("skills/ticket-workflow/TEAM.example.md")
+        .join("skills/prw-ticket-workflow/TEAM.example.md")
         .is_file());
     let html = w.switch("ticket_workflow", false);
     assert!(!on(&html, "ticket_workflow"));
-    assert!(!link("ticket-workflow").exists());
+    assert!(!link("prw-ticket-workflow").exists());
 
     // Ticket board: --ticket-board. It turns the skill on too; off removes the plugin and leaves the skill.
     let html = w.switch("ticket_board", true);
@@ -390,7 +398,7 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
     );
     let plugins = fs::read_to_string(w.claude("plugins/installed_plugins.json")).unwrap();
     assert!(plugins.contains("ticketboard@pr-watch"), "{plugins}");
-    assert!(link("ticket-workflow").is_symlink());
+    assert!(link("prw-ticket-workflow").is_symlink());
     let html = w.switch("ticket_board", false);
     assert!(!on(&html, "ticket_board") && on(&html, "ticket_workflow"));
     assert!(
@@ -432,9 +440,81 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
     );
 }
 
+/// Every file under `dir` with its bytes: what "byte for byte the same" compares.
+fn bytes_under(dir: &std::path::Path) -> Vec<(PathBuf, Vec<u8>)> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        if entry.path().is_dir() {
+            found.extend(bytes_under(&entry.path()));
+        } else {
+            found.push((entry.path(), fs::read(entry.path()).unwrap()));
+        }
+    }
+    found.sort();
+    found
+}
+
+fn the_ticket_skill_row_is_prws_and_never_touches_your_own_folder() {
+    let w = World::new("{}");
+    let skills = w.claude("skills");
+    // Your own ticket-workflow: a real folder with the team's rules, a nested file and a file the release lacks.
+    let mine = skills.join("ticket-workflow");
+    fs::create_dir_all(mine.join("nested")).unwrap();
+    fs::write(mine.join("SKILL.md"), "mine: load prw-ticket-workflow\n").unwrap();
+    fs::write(mine.join("TEAM.md"), "the team's rules\n").unwrap();
+    fs::write(mine.join("nested/DEV-ENVIRONMENT.md"), [0u8, 159, 146, 150]).unwrap();
+    let before = bytes_under(&mine);
+
+    // Your own folder alone is not PR Watch's skill: the row says not installed, and the words name your skill.
+    let html = w.page("/settings/claude");
+    assert!(!on(&html, "ticket_workflow"), "{html}");
+    assert!(row_of(&html, "ticket_workflow").contains("Not installed."));
+    assert!(
+        html.contains("<summary>How it works</summary>"),
+        "one arrow, the caret: {html}"
+    );
+
+    // prw-ticket-workflow linked to its copy: the row says installed and the switch is on.
+    let copy = w.s.state().join("skills/prw-ticket-workflow");
+    fs::create_dir_all(&copy).unwrap();
+    fs::write(copy.join("SKILL.md"), SKILL).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&copy, skills.join("prw-ticket-workflow")).unwrap();
+    let html = w.page("/settings/claude");
+    assert!(on(&html, "ticket_workflow"), "{html}");
+    let row = row_of(&html, "ticket_workflow");
+    assert!(
+        row.contains("Installed.")
+            && row.contains("Your own ticket-workflow skill holds the team rules (TEAM.md)"),
+        "{row}"
+    );
+    assert!(!row.contains("Not installed."), "{row}");
+
+    // Off takes out only the prw- link; on puts it back. Your folder is the same bytes each time.
+    let html = w.switch("ticket_workflow", false);
+    assert!(!on(&html, "ticket_workflow"), "{html}");
+    assert!(!skills.join("prw-ticket-workflow").exists());
+    assert_eq!(bytes_under(&mine), before, "after off");
+    assert!(mine.is_dir() && !mine.is_symlink());
+    let html = w.switch("ticket_workflow", true);
+    assert!(on(&html, "ticket_workflow"), "{html}");
+    assert!(skills.join("prw-ticket-workflow").is_symlink());
+    assert_eq!(bytes_under(&mine), before, "after off then on");
+    assert!(mine.is_dir() && !mine.is_symlink());
+    assert!(
+        !w.claude("skill-backups").exists(),
+        "nothing of yours was moved aside"
+    );
+    // The board's switch and its off do the same.
+    w.switch("ticket_board", true);
+    w.switch("ticket_board", false);
+    w.switch("ticket_workflow", false);
+    assert_eq!(bytes_under(&mine), before, "after the board");
+}
+
 fn how_it_works_reads_your_copy_else_the_release() {
     let w = World::new("{}");
-    let html = w.page("/settings/claude/how?name=ticket-workflow");
+    let html = w.page("/settings/claude/how?name=prw-ticket-workflow");
     assert!(
         html.contains("2 steps and 2 rules that apply throughout · from SKILL.md of the release"),
         "{html}"
@@ -454,14 +534,14 @@ fn how_it_works_reads_your_copy_else_the_release() {
     );
     // Once it is installed, the panel reads your copy and says what you changed.
     w.switch("ticket_workflow", true);
-    let mine = w.s.state().join("skills/ticket-workflow/SKILL.md");
+    let mine = w.s.state().join("skills/prw-ticket-workflow/SKILL.md");
     let text = fs::read_to_string(&mine).unwrap();
     fs::write(
         &mine,
         format!("{text}\n## 3. Hand over\nSay what was done.\n"),
     )
     .unwrap();
-    let html = w.page("/settings/claude/how?name=ticket-workflow");
+    let html = w.page("/settings/claude/how?name=prw-ticket-workflow");
     assert!(
         html.contains(
             "3 steps and 2 rules that apply throughout · from SKILL.md of your installed copy"
@@ -470,31 +550,19 @@ fn how_it_works_reads_your_copy_else_the_release() {
     );
     assert!(html.contains("Say what was done."));
     assert!(html.contains("differs from the release"), "{html}");
-    // Open SKILL.md and Open TEAM.md show the file; a TEAM.md is made from the example when you have none.
-    assert!(
-        html.contains("Open SKILL.md") && html.contains("Open TEAM.md"),
-        "{html}"
-    );
+    // Open SKILL.md shows the file. There is no TEAM.md button: the team's rules are in your own ticket-workflow.
+    assert!(html.contains("Open SKILL.md"), "{html}");
+    assert!(!html.contains("TEAM.md"), "{html}");
     let said = w.post(
         "/settings/claude/reveal",
-        &[("name", "ticket-workflow"), ("file", "SKILL.md")],
+        &[("name", "prw-ticket-workflow"), ("file", "SKILL.md")],
     );
     assert!(said.contains("SKILL.md shown"), "{said}");
-    let team = w.s.state().join("skills/ticket-workflow/TEAM.md");
-    assert!(!team.exists());
-    w.post(
-        "/settings/claude/reveal",
-        &[("name", "ticket-workflow"), ("file", "TEAM.md")],
-    );
-    assert_eq!(fs::read_to_string(&team).unwrap(), "the team\n");
     let opened = w.opened();
-    assert_eq!(opened.len(), 2, "{opened:?}");
+    assert_eq!(opened.len(), 1, "{opened:?}");
     assert!(
-        opened[0].starts_with("reveal ") && opened[0].ends_with("skills/ticket-workflow/SKILL.md"),
-        "{opened:?}"
-    );
-    assert!(
-        opened[1].ends_with("skills/ticket-workflow/TEAM.md"),
+        opened[0].starts_with("reveal ")
+            && opened[0].ends_with("skills/prw-ticket-workflow/SKILL.md"),
         "{opened:?}"
     );
     let refused = w.post(
@@ -503,9 +571,9 @@ fn how_it_works_reads_your_copy_else_the_release() {
     );
     assert!(
         refused.contains("class=\"err\""),
-        "a skill that is not installed has no TEAM.md to show: {refused}"
+        "no skill of PR Watch's has a TEAM.md to show: {refused}"
     );
-    assert_eq!(w.opened().len(), 2, "a refused one opens nothing");
+    assert_eq!(w.opened().len(), 1, "a refused one opens nothing");
     // The board reads its README.
     let html = w.page("/settings/claude/how?name=ticketboard");
     assert!(

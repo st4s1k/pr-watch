@@ -1,7 +1,8 @@
 //! Settings › Claude Code's four switches, each one `prw install` flag: the review skills (`--skills`), the waiting-PRs
-//! hook (`--session-list`), the ticket-workflow skill (`--ticket-workflow`) and the ticket board (`--ticket-board`).
+//! hook (`--session-list`), PR Watch's prw-ticket-workflow skill (`--ticket-workflow`) and the ticket board (`--ticket-board`).
 //! On does what the flag does; off undoes it. The board needs the skill, so the board on turns the skill on and the skill
-//! off turns the board off, but a developer's linked board is never touched. A folder of your own is kept.
+//! off turns the board off, but a developer's linked board is never touched. Your own `ticket-workflow` folder is never read,
+//! moved or removed.
 use std::path::Path;
 
 use prw_core::settings;
@@ -43,7 +44,7 @@ pub fn state(state_dir: &Path) -> State {
     State {
         review_skills: skills::review_on(state_dir),
         waiting_prs: hook::on(),
-        ticket_workflow: skills::installed(state_dir, "ticket-workflow"),
+        ticket_workflow: skills::installed(state_dir, "prw-ticket-workflow"),
         ticket_board: board::state(),
     }
 }

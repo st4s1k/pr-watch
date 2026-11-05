@@ -2,6 +2,7 @@
 //! `~/.claude/skills/<name>`, so an edit by you or by any Claude session lands outside the app and stays. The
 //! release's files the copy came from wait in `<state>/skills-base/<name>`: the base an update merges against.
 //! A folder of your own is never replaced unless you say so; a write-ticket you already have stays yours and is used.
+//! The ticket skill is PR Watch's `prw-ticket-workflow`; a `ticket-workflow` of your own is never read, moved or linked.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ use crate::release;
 /// A folder of your own of one of these names stays yours and is used, even with `--force`.
 const KEPT: [&str; 1] = ["write-ticket"];
 /// Installed only when asked for: asking is the consent.
-pub const OPTIONAL: [&str; 1] = ["ticket-workflow"];
+pub const OPTIONAL: [&str; 1] = ["prw-ticket-workflow"];
 
 /// What an install is asked to do.
 pub struct Ask<'a> {
@@ -95,20 +96,6 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// What `carry` copies from the folder moved aside: the files the release's copy lacks (your TEAM.md and the like).
-fn carry(moved: &Path, folder: &Path) -> std::io::Result<()> {
-    for entry in fs::read_dir(moved)?.flatten() {
-        let (source, target) = (entry.path(), folder.join(entry.file_name()));
-        if source.is_dir() {
-            carry(&source, &target)?;
-        } else if !target.exists() {
-            fs::create_dir_all(folder)?;
-            fs::copy(&source, &target)?;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(unix)]
 fn link(to: &Path, at: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(to, at)
@@ -144,13 +131,7 @@ fn move_aside(name: &str, at: &Path) -> Result<PathBuf, String> {
     Ok(moved)
 }
 
-fn install_one(
-    state_dir: &Path,
-    release: &Path,
-    name: &str,
-    ask: &Ask,
-    optional: bool,
-) -> Result<String, String> {
+fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Result<String, String> {
     let (at, now) = (link_path(name)?, state(state_dir, name)?);
     let yours = matches!(now, Link::Folder | Link::Elsewhere(_));
     if yours && KEPT.contains(&name) {
@@ -158,7 +139,7 @@ fn install_one(
             "skill {name}: yours, kept and used in place of PR Watch's"
         ));
     }
-    if matches!(now, Link::Folder) && !(ask.force || optional) {
+    if matches!(now, Link::Folder) && !ask.force {
         return Ok(format!(
             "skill {name}: {} is a real folder, left alone (use --force to replace it)",
             at.display()
@@ -175,16 +156,13 @@ fn install_one(
         ));
     }
     let mut said = String::new();
-    let mut moved: Option<PathBuf> = None;
     match now {
         Link::Folder => {
             let to = move_aside(name, &at)?;
             said = format!("skill {name}: old folder moved to {}; ", to.display());
-            moved = Some(to);
         }
-        Link::Elsewhere(to) => {
+        Link::Elsewhere(_) => {
             unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
-            moved = Some(to);
         }
         Link::Copy | Link::Missing => {}
     }
@@ -193,11 +171,6 @@ fn install_one(
     if !copy.is_dir() {
         copy_tree(&source, &copy).map_err(fail)?;
         copy_tree(&source, &base_dir(state_dir, name)).map_err(fail)?;
-    }
-    if optional {
-        if let Some(moved) = moved.filter(|moved| moved.is_dir()) {
-            carry(&moved, &copy).map_err(fail)?;
-        }
     }
     if fs::symlink_metadata(&at).is_err() {
         fs::create_dir_all(at.parent().unwrap_or(&at))
@@ -313,10 +286,7 @@ pub fn install(state_dir: &Path, ask: &Ask) -> Result<Vec<String>, String> {
                     ask.review
                 }
             })
-            .map(|name| {
-                let optional = OPTIONAL.contains(&name.as_str());
-                install_one(state_dir, &release, name, ask, optional)
-            })
+            .map(|name| install_one(state_dir, &release, name, ask))
             .collect::<Result<Vec<_>, _>>()?,
     );
     Ok(lines)
@@ -342,7 +312,7 @@ pub fn install_new(state_dir: &Path, release: &Path) -> Result<usize, String> {
             && matches!(state(state_dir, &name)?, Link::Missing)
             && !copy_dir(state_dir, &name).is_dir();
         if new {
-            install_one(state_dir, release, &name, &ask, false)?;
+            install_one(state_dir, release, &name, &ask)?;
             installed += 1;
         }
     }
@@ -355,7 +325,7 @@ pub enum Which {
     All,
     /// Every skill but the optional ones.
     Review,
-    /// The optional ones (ticket-workflow).
+    /// The optional ones (prw-ticket-workflow).
     Optional,
 }
 

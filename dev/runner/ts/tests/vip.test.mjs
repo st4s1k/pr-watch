@@ -35,6 +35,17 @@ test('marks append in order (file name, title, who, when) with one queue.log lin
   assert.match(w.printed[2], /already VIP/)
 })
 
+test('the mark\'s line says first only when no older mark is queued, else after the one before it', () => {
+  const w = world()
+  vip(w, 'queue', 'second-item')
+  assert.equal(w.printed[0], 'the runner builds "Second item." first, past the gate and Bugs; your Pause still holds it')
+  vip(w, 'queue', 'first-item')
+  assert.equal(w.printed[1], 'the runner builds "First item." after "Second item." (VIP 2 of 2), past the gate and Bugs; your Pause still holds it')
+  const gone = world({ [vipFile('queue')]: JSON.stringify([{ item: 'gone', title: 'Gone.', who: 'you', at: 'x' }]) })
+  vip(gone, 'queue', 'first-item')   // the older mark's item left the queue: it is not counted
+  assert.match(gone.printed[0], / builds "First item." first,/)
+})
+
 test('a lane\'s line carries its tag; tests is testfix; tools is a VIP lane too', () => {
   const w = world()
   assert.equal(vip(w, 'bugs', 'second-other'), 0)

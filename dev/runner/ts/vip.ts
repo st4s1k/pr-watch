@@ -94,7 +94,10 @@ export function vip(w: VipWorld, laneWord: string, start: string): number {
   }
   save(w, lane, [...list, { item: hit.name, title: hit.title, who: 'you', at: isoSeconds(w.now()) }])
   w.say(`${def.tag}VIP: ${hit.title} (by you)`)
-  w.print(`${def.runner} builds "${hit.title}" first, past the gate and Bugs; your Pause still holds it`)
+  const queued = new Set(w.items(def.folder).map((i) => i.name))
+  const older = list.filter((m) => queued.has(m.item))   // marks of items gone from the queue build nothing
+  const place = older.length ? `after "${older.at(-1)!.title}" (VIP ${older.length + 1} of ${older.length + 1})` : 'first'
+  w.print(`${def.runner} builds "${hit.title}" ${place}, past the gate and Bugs; your Pause still holds it`)
   return 0
 }
 

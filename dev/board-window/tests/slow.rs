@@ -53,18 +53,15 @@ fn ten_second_stand_ins_hold_nothing() {
     std::env::set_var("PRW_PANES", w.path().join("panes.txt"));
     let live = live::start(w.path(), None); // the real read, on a folder with nothing in it
     let _slow = slow::start(w.path(), calls, live.wake.clone(), Default::default());
-    let started = Instant::now();
-    live.rx.recv_timeout(Duration::from_secs(1)).expect("the first reading within 1 s").unwrap();
-    assert!(started.elapsed() < Duration::from_secs(1));
+    live.rx.recv_timeout(Duration::from_secs(5)).expect("the first reading while the calls sleep").unwrap();
     std::thread::sleep(Duration::from_millis(350));
     w.touch("queue.log");
     fs::write(w.path().join("state/queue.log"), "2026-10-31 09:00 start: x\n").unwrap();
-    live.rx.recv_timeout(Duration::from_secs(1)).expect("a second reading within 1 s").unwrap();
-    // a press runs at once, while both calls still sleep
-    let pressed = Instant::now();
+    live.rx.recv_timeout(Duration::from_secs(5)).expect("a second reading while the calls sleep").unwrap();
+    // a press runs at once, while both calls still sleep: they have not ended when its answer is in
     let said = Shell { tools: w.path().to_path_buf() }.run(&["pause".to_string()]).expect("the press");
-    assert!(pressed.elapsed() < Duration::from_secs(1), "{:?}", pressed.elapsed());
     assert!(said.contains("\"n\""), "{said}");
+    assert!(!w.path().join("fetched").exists() && !w.path().join("used").exists(), "the press waited for a call");
     // no sleep is left behind for the check's left-behind test
     let markers = ["fetched", "used", "serieds"];
     assert!(until(12, || markers.iter().all(|m| w.path().join(m).exists())));

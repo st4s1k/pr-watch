@@ -803,8 +803,14 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     step(&mut h, "Kept for each work day left up", 0);
     assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 9.0, "the press is not shown at once");
     wait_for(&mut h, &rec, 1);
-    std::thread::sleep(Duration::from_millis(400));
-    settle(&mut h);
+    let end = std::time::Instant::now() + Duration::from_secs(10); // the failed answer comes when the 300 ms call ends
+    loop {
+        settle(&mut h);
+        if common::usage_of(&h.state().read).gate.keep_day == 8.0 || std::time::Instant::now() > end {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
     assert_eq!(common::usage_of(&h.state().read).gate.keep_day, 8.0, "the old number did not come back");
     fold(&mut h, "Notifications");
     h.get_by_label("keep_day: 9 failed: it broke");

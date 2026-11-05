@@ -187,8 +187,7 @@ pub fn sections(state_dir: &Path, name: &str) -> Option<Sections> {
     })
 }
 
-/// The file "Open SKILL.md" or "Open TEAM.md" shows: the text read for the panel, or the TEAM.md of your installed
-/// copy, made from TEAM.example.md when you have none yet.
+/// The file "Open SKILL.md" shows: the text read for the panel.
 pub fn file_for(state_dir: &Path, name: &str, file: &str) -> Result<PathBuf, String> {
     if !plain(name) {
         return Err("Which skill?".into());
@@ -197,16 +196,6 @@ pub fn file_for(state_dir: &Path, name: &str, file: &str) -> Result<PathBuf, Str
     let (text, installed) = place(state_dir, &release, name);
     match file {
         "SKILL.md" if text.is_file() => Ok(text),
-        "TEAM.md" if installed && name != BOARD => {
-            let team = text.with_file_name("TEAM.md");
-            let example = text.with_file_name("TEAM.example.md");
-            if !team.exists() && example.is_file() {
-                fs::copy(&example, &team).map_err(|why| format!("TEAM.md is not made: {why}"))?;
-            }
-            team.is_file()
-                .then_some(team)
-                .ok_or_else(|| "This skill has no TEAM.md.".into())
-        }
         _ => Err("Which file?".into()),
     }
 }

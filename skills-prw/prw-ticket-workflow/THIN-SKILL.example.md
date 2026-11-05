@@ -6,8 +6,8 @@ when_to_use: '"let''s work on <KEY>", "start the ticket", "continue with <subtas
 
 # Ticket workflow (the team's)
 
-Your own small skill. Copy this file to `~/.claude/skills/ticket-workflow/SKILL.md` (a real folder, with `TEAM.md`) once
-PR Watch ships the skill as `prw-ticket-workflow`; until then, the full skill below is your `ticket-workflow`.
+Your own small skill. Copy this file to `~/.claude/skills/ticket-workflow/SKILL.md` (a real folder, with `TEAM.md`).
+PR Watch never reads, replaces or removes that folder.
 
 Do these in order:
 

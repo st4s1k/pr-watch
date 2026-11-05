@@ -3,7 +3,7 @@
   <span class="meta">{{ data.status }}</span>
   {% if data.how %}
   <details class="how">
-    <summary>How it works ›</summary>
+    <summary>How it works</summary>
     {% if data.how|length > 1 %}<select name="name" aria-label="Skill" hx-get="/settings/claude/how?t={{ token }}" hx-include="this" hx-trigger="change" hx-target="next .howbox" hx-swap="innerHTML">{% for n in data.how %}<option value="{{ n }}"{% if n == "pr-review" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     {% else %}<input type="hidden" name="name" value="{{ data.how[0] }}">{% endif %}
     <div class="howbox" hx-get="/settings/claude/how?t={{ token }}" hx-include="closest details" hx-trigger="toggle from:closest details" hx-swap="innerHTML"></div>

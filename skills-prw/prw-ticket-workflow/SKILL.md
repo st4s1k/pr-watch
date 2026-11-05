@@ -1,7 +1,6 @@
 ---
-name: ticket-workflow
-description: 'How a Jira ticket is delivered in your team''s services, start to finish: brief, survey, order subtasks, WORK.md, branch per subtask, test, hand over.'
-when_to_use: '"let''s work on <KEY>", "start the ticket", "continue with <subtask>", "pick up <number>", "what''s next", "where were we", "am I done", "which branch", "is this in scope", "can I merge this yet".'
+name: prw-ticket-workflow
+description: 'PR Watch''s ticket delivery steps, start to finish. Loaded by the team skill ticket-workflow; do not start from a ticket phrase. If you were not sent here by it and it exists, load it first.'
 metadata:
   skill-docs-version: "1"
 ---

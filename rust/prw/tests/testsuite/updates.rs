@@ -60,7 +60,7 @@ fn release_files(version: &str) -> Vec<(&'static str, String)> {
         ),
     ];
     if new {
-        for name in ["pr-new", "ticket-workflow", "pr-mine"] {
+        for name in ["pr-new", "prw-ticket-workflow", "pr-mine"] {
             files.push((
                 Box::leak(format!("skills/{name}/SKILL.md").into_boxed_str()),
                 format!("# {name}\n"),
@@ -246,7 +246,7 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     );
     // The optional one and the folder of your own stay as they were.
     assert!(!state.join("skills/ticket-workflow").exists());
-    assert!(fs::symlink_metadata(links.join("ticket-workflow")).is_err());
+    assert!(fs::symlink_metadata(links.join("prw-ticket-workflow")).is_err());
     assert_eq!(
         fs::read_to_string(links.join("pr-mine/SKILL.md")).unwrap(),
         "mine\n"

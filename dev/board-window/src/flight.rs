@@ -4,6 +4,7 @@
 // why in red. Drawn from the typed flight (reader/flight.rs, tools.rs). As the terminal board's Flight.tsx.
 // The gate's hold is said once for all lanes (the callout over the board), and in each lane by its header's pill and
 // its Queue's pause row, not again here. It holds the runner only; the tests job has its own part (testruns.rs).
+// A VIP item (its queue row, found by title) has a VIP pill right of its title and a violet bar, not green.
 use crate::cards::{part, Head};
 use crate::controls::{action, web_link, Kind};
 use crate::links::commit;
@@ -18,7 +19,7 @@ use crate::reader::shipping::StageState;
 use crate::reader::stages::Stage;
 use crate::run::cmd;
 use crate::widths::width;
-use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3};
+use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
@@ -59,17 +60,19 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 quiet(ui, format!("From dev/queue/tools, built {by}"), TEXT3);
             }
             let building = l.queue.rows.iter().find(|x| x.building); // under In flight, not in Queue
+            // an item is VIP by its queue row, found by title: the Rust lane has a second builder
+            let vip = |title: &str| l.queue.rows.iter().any(|x| x.vip && crate::room::plain(&x.title) == crate::room::plain(title));
             // the queue's building item replaces "Nothing builds or ships now." (honest state)
             if let (Ok(_), Ok(InFlight::Nothing | InFlight::Released { .. }), Some(x)) = (&l.runner, &l.flight, building) {
-                return building_row(ui, l.key, x);
+                return building_row(ui, l.key, x, x.vip);
             }
             match (&l.runner, &l.flight) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
                 (_, Ok(InFlight::Item(f))) => {
-                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key));
+                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), vip(&f.item));
                     if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
-                        building_row(ui, l.key, x);
+                        building_row(ui, l.key, x, x.vip);
                     }
                 }
                 (_, Ok(InFlight::Released { version, at })) => {
@@ -89,16 +92,21 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     );
 }
 
-/// The queue's building item, when In flight shows none or another: its title and how long it has built
-fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
+/// The queue's building item, when In flight shows none or another: its title (a VIP pill after it) and how long it has built
+fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, vip: bool) {
     grid(ui, &format!("{key} building"), 2, |ui| {
         row(ui, "Building", |ui| {
             let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
             // the title leaves room for how long, so the line ends inside the card
-            let room = ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + ui.spacing().item_spacing.x);
+            let gap = ui.spacing().item_spacing.x;
+            let tag = if vip { width(ui.ctx(), "VIP", semibold(SMALL)) + 12.0 + gap } else { 0.0 };
+            let room = tag + ran.as_ref().map_or(0.0, |w| width(ui.ctx(), w, regular(BODY)) + gap);
             let line = egui::Layout::left_to_right(egui::Align::Center);
             ui.allocate_ui_with_layout(egui::vec2((ui.available_width() - room).max(0.0), ui.available_height()), line, |ui| {
-                cut(ui, &x.title, regular(BODY), TEXT)
+                cut(ui, &x.title, regular(BODY), TEXT);
+                if vip {
+                    pill(ui, "VIP", Tone::Vip, false);
+                }
             });
             if let Some(ran) = ran {
                 ui.label(RichText::new(ran).color(TEXT3));
@@ -124,9 +132,15 @@ fn this_build(f: &Flight, unit: Option<f64>) -> String {
 }
 
 /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
-/// `session` is the runner's session that builds it, whose row says where it runs and on which model
-fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>) {
-    ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
+/// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
+/// pill right of its title and a violet bar
+fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>, vip: bool) {
+    ui.horizontal_wrapped(|ui| {
+        ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
+        if vip {
+            pill(ui, "VIP", Tone::Vip, false);
+        }
+    });
     grid(ui, &format!("{key} item facts"), 2, |ui| {
         row(ui, "Size", |ui| {
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Plain, false);
@@ -155,7 +169,7 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
             ui.label(RichText::new(this_build(f, unit)).color(TEXT3));
         });
     });
-    ui.add(egui::ProgressBar::new(progress(&f.stages)).desired_height(4.0).fill(GREEN));
+    ui.add(egui::ProgressBar::new(progress(&f.stages)).desired_height(4.0).fill(if vip { VIOLET } else { GREEN }));
     if f.stages.is_empty() {
         return;
     }

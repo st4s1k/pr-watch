@@ -341,6 +341,74 @@ fn a_vip_row_has_a_bar_and_a_tint() {
     common::picture(&mut h, "vip-bar-and-tint", Some(frame));
 }
 
+/// The Rust lane with "Running" in flight, its queue row (the building one, VIP or not) of the same title
+fn running(vip: bool) -> H {
+    let mut r = world(false);
+    let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false };
+    let flight = Flight {
+        item: "Running".into(),
+        commit: "abc1234".into(),
+        pushed: None,
+        size: Some(Size::M),
+        kind: Some(Kind::Feature),
+        units: None,
+        usual: None,
+        stages: vec![stage(StageName::Build, StageState::Done), stage(StageName::Check, StageState::Running)],
+        since: "10:00".into(),
+        by: None,
+        release_eta: String::new(),
+    };
+    common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
+    common::queue(&mut r, "rust", |q| {
+        q.rows[0].title = "Running".into();
+        q.rows[0].building = true;
+        q.rows[0].vip = vip;
+        q.rows[1].vip = !vip; // another row, whose mark says nothing about the one in flight
+    });
+    board(r, 2200.0)
+}
+
+/// A VIP item in flight has a VIP tag right of its title and a violet progress bar, as the Queue's VIP row has its
+/// violet bar (the maintainer, 2026-11-05: "color the progress line of a vip item in vip style and add a vip tag").
+/// A plain one has a green bar and no tag.
+#[test]
+fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
+    use prw_dev::theme::{GREEN, VIOLET};
+    for vip in [true, false] {
+        let mut h = running(vip);
+        let frame = card(&h, "RUST IN FLIGHT").frame;
+        let bar = |c| fills(&h, c).into_iter().filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r)).count();
+        let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
+        let title = words(&h, "Running").into_iter().find(|t| frame.contains_rect(t.rect)).expect("the title");
+        if vip {
+            assert_eq!(tags.len(), 1, "one VIP tag in In flight");
+            assert!(tags[0].rect.left() > title.rect.right() && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0, "the tag is right of the title");
+            assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
+            common::picture(&mut h, "vip-in-flight", Some(frame));
+        } else {
+            assert!(tags.is_empty(), "no VIP tag on a plain item");
+            assert_eq!((bar(VIOLET), bar(GREEN)), (0, 1), "the bar is green");
+        }
+    }
+}
+
+/// The "Building" line, for the queue's building item that In flight shows none for, gets the tag too
+#[test]
+fn a_vip_building_line_has_a_tag() {
+    let mut r = world(false);
+    common::queue(&mut r, "rust", |q| {
+        q.rows[0].building = true;
+        q.rows[0].vip = true;
+    });
+    common::flight(&mut r, "rust", |f| *f = InFlight::Nothing);
+    let h = board(r, 2200.0);
+    let frame = card(&h, "RUST IN FLIGHT").frame;
+    let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
+    let title = words(&h, "Title of rust-old-files").remove(0);
+    assert_eq!(tags.len(), 1, "one VIP tag on the Building line");
+    assert!(tags[0].rect.left() > title.rect.right() - 1.0, "the tag is right of the title");
+}
+
 #[test]
 fn the_head_shows_no_vip_while_no_row_is_vip() {
     let h = board(world(false), 2200.0);

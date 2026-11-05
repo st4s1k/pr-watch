@@ -4,6 +4,7 @@ use prw_core::keep;
 use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::items;
+use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
 
 use crate::finding;
@@ -77,7 +78,7 @@ fn what(ctx: &Ctx, key: &str, id: &str, kind: &str) -> Option<String> {
     if kind == "finding" {
         return finding::text(ctx, key, id);
     }
-    keep::note_get(ctx.conn, "change", &format!("{key}/{id}")).ok()?
+    keep::note_get(ctx.conn, WHAT, &format!("{key}/{id}")).ok()?
 }
 
 /// What the fix session is told: the work, and the folder it is done in.

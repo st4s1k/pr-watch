@@ -84,6 +84,8 @@ fn moves() -> Vec<Move<Item>> {
         // A finding about the description is closed by the edit of the description: it is not in the commit.
         (Item::Agreed, "edited", Item::Done, SESSION),
         (Item::FixedLocally, "stage", Item::Staged, SESSION),
+        // A fix that is no commit (a file outside the repo): there is nothing to stage and push.
+        (Item::FixedLocally, "applied", Item::Done, SESSION),
         (Item::Staged, "push", Item::Pushed, APP),
         (Item::Staged, "unstage", Item::Open, APP),
         (Item::Pushed, "read", Item::Done, SESSION_OR_APP),

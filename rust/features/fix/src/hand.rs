@@ -9,6 +9,7 @@ use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::flow::takes;
 use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
+use prw_pr::moves::{self, WHAT};
 use prw_push::key_of;
 use serde_json::json;
 
@@ -69,7 +70,7 @@ pub fn change(
         job_kind: None,
     };
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
-    keep::note_put(ctx.conn, "change", &format!("{key}/{id}"), what)?;
+    keep::note_put(ctx.conn, WHAT, &format!("{key}/{id}"), what)?;
     let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
     let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
@@ -82,6 +83,7 @@ pub fn change(
     if let Some(finding) = finding {
         keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
     }
+    moves::replace_older(ctx, &key, &id)?;
     let picture = ctx.picture(&key)?;
     if let Some(to) = takes(state, &picture) {
         ctx.advance(&key, &kept, to, Who::App, "a change was handed")?;

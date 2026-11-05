@@ -174,7 +174,10 @@ another way, or say in your reply why it waits.
 4. Run `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` in the PR's worktree. PR Watch has the review read the
    staged work, folds it into the PR's one commit (the commit message stays as it is), pushes with a lease on the head
    reviewed, posts your note (marked as PR Watch's own, so a teammate's comment before it is not read as answered by
-   it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review.
+   it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review. When
+   Private review is on, the review reads your staged fixes first and PR Watch pushes once it did. When your fix is no
+   commit (its files are outside the repo, answered with `--diff <file>`, or only the description), nothing is staged:
+   run the same word anyway. PR Watch posts your replies and pushes nothing.
 5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
    keep open, with a reply saying why, the ones you disagree with or that wait on something. `prw threads $REPO $PR`
    lists them with their ids; `prw resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
@@ -195,6 +198,7 @@ Nothing else is written anywhere.
 | A finding about the description or title (no file) | what PR Watch told you, with its text | the edit, then your word; no push, no staging | `gh pr edit $PR --body-file <file>`, then `prw reply $REPO $PR <id> "<text>" --description` |
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` |
 | Push note | — | one PR comment per push, posted by PR Watch from the file | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
+| A fix that is no commit | your own files outside the repo, a description | the diff of those files, then your word; nothing is staged, nothing is pushed | `prw reply $REPO $PR <id> "<text>" --diff <file>`, then `prw fixes-staged $REPO $PR`: PR Watch posts your replies |
 | The one commit | the PR's commit, its old head | nothing: PR Watch folds the staged fixes in and pushes with a lease on the old head | `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` |
 | Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `prw jira fetch <KEY>`, printed |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `prw read refs` |

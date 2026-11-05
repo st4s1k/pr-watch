@@ -86,7 +86,9 @@ pub fn pick(picture: &Picture) -> Pr {
     if picture.conflicts {
         Pr::ConflictsWithMain
     } else if picture.staged_fixes {
-        if picture.hold_push {
+        if picture.staged_unread {
+            Pr::InReview
+        } else if picture.hold_push {
             Pr::Staged
         } else {
             Pr::Pushing

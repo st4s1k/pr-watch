@@ -83,8 +83,10 @@ pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
     Ok(keep::note_get(ctx.conn, BY_HAND, key)?.is_some())
 }
 
-/// The pass ended on `head`: it does not start again by itself for that head.
+/// The pass ended on `head`: it does not start again by itself for that head, and the staged fixes wait for it no more
+/// (it read them, or it was stopped and nothing will).
 pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
+    keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key)?;
     keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
     keep::note_put(
         ctx.conn,

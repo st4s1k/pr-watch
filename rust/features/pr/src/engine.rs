@@ -15,6 +15,9 @@ use crate::waits;
 pub const PR: &str = "pr";
 /// The note of the head the private review of your own PR read last (key: the PR).
 pub const PRIVATE: &str = "privreviewed";
+/// The note that the staged fixes wait for the private review to read them (key: the PR). Put when a fix session says
+/// its fixes are staged and Private review is on; the review's end takes it away.
+pub const STAGED_UNREAD: &str = "staged-unread";
 /// The head each review pass ended on (kept by the reviews).
 /// The table of the review passes (the reviews crate owns it).
 pub const PASS: &str = "pass";
@@ -162,6 +165,8 @@ impl Ctx<'_> {
         picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
         picture.staged_fixes = keep::items_in(self.conn, key, "staged")? > 0
             || keep::staged(self.conn, key)?.is_some();
+        picture.staged_unread =
+            picture.staged_fixes && keep::note_get(self.conn, STAGED_UNREAD, key)?.is_some();
         picture.hold_push =
             !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(true));
         self.merge_facts(&mut picture)?;

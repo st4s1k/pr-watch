@@ -66,10 +66,9 @@ pub fn fixes_staged(
     let staged = fixes::run(
         &mut ctx,
         state_dir,
-        repo,
-        number(pr)?,
-        args.flag("--folder"),
-        note.as_deref(),
+        (repo, number(pr)?),
+        (args.flag("--folder"), note.as_deref()),
+        prw_reviews::private_review_on(state_dir, repo),
     )?;
     Ok(if args.json() {
         let mut body = staged.answer.json();
@@ -78,7 +77,12 @@ pub fn fixes_staged(
     } else {
         let said = match (staged.outcome, &staged.held) {
             (_, Some(why)) => format!("fixes staged, the push waits: {why}"),
-            ("staged", _) => "fixes staged, Auto-push is off: they wait for you".to_string(),
+            ("staged", _) => {
+                "fixes staged: the review reads them first, or Auto-push is off".to_string()
+            }
+            ("no_push", _) => {
+                "your fix is no commit, nothing is pushed: the item is done and the replies you wrote are posted".to_string()
+            }
             ("lease_lost", _) => {
                 "fixes staged, someone pushed meanwhile: nothing pushed".to_string()
             }

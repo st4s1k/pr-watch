@@ -419,6 +419,9 @@ fix session the change through PR Watch, never as its own message: `pr-watch-ctl
   fix session to say it is done"*). Once it is done and read, and the fix session said its fixes are staged, PR Watch pushes it, also with
   no finding fixed, and the push names it: *"h1: handed by ABC-10 · Implementing: Drop the lock's timer"*. The
   card then says *"pushed"* for it.
+- **A change that moves the branch** (*"… onto 4a1b2c3"*) needs no answer once a newer change is handed or the PR's head
+  is that commit. The card says *"replaced by h3"* or *"done in 4a1b2c3"*, and the change no longer holds the push or
+  the merge.
 
 ## Findings reach your session by themselves, PR by PR
 
@@ -618,8 +621,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   that is gone. After the push, your branch moves to the pushed head when it sat at the old head in a clean checkout;
   otherwise it is left alone. Your session settles the threads by its own rules (`prw threads`, `prw resolve`): PR
   Watch resolves none, and the note and the replies are posted for it. A note from the session's file is kept with the
-  staged fixes and posted once, after a push that lands. Off: the fixes stay staged for your push, into the PR's one
-  commit.
+  staged fixes and posted once, after a push that lands. With Private review on, the review reads fixes of its own
+  findings before the push (the card is *In review* meanwhile). A fix that is no commit (files outside the repo, or
+  only the description): nothing is staged, PR Watch posts the replies your session wrote and pushes nothing, and the
+  findings fixed that way are done. Off: the fixes stay staged for your push, into the PR's one commit.
 - **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and PR Watch pushes nothing. On again, each card's Auto-push is as you

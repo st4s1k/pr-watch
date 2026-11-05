@@ -1,16 +1,17 @@
 //! `prw fixes-staged <repo> <pr> [--note <file>] [--folder <path>]`: a session ends its job with "fixes staged". The
-//! fixes stay where they are staged, and its note with them (note.rs); with Auto-push on the app pushes them at once,
-//! with it off they wait for you.
+//! fixes stay where they are staged, and its note with them (note.rs). When Private review is on and a finding of the
+//! review is among them, the review reads them first; then with Auto-push on the app pushes them, with it off they
+//! wait for you.
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::wire::{refused, usage, Failure};
 use prw_core::{checkouts, keep};
 use prw_pr::done;
-use prw_pr::engine::{Answer, Ctx};
+use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::items;
 
-use crate::{note, push};
+use crate::{nopush, note, push};
 
 /// The jobs whose done is "fixes staged", and the word each one ends with.
 const STAGERS: [(&str, &str); 3] = [
@@ -21,15 +22,15 @@ const STAGERS: [(&str, &str); 3] = [
 
 pub struct Staged {
     pub answer: Answer,
-    /// `pushed`, `lease_lost`, `staged` (Auto-push is off) or `held` (your own checkout forbids it): the last two
-    /// pushed nothing.
+    /// `pushed`, `lease_lost`, `staged` (the review reads them first, or Auto-push is off) or `held` (your own
+    /// checkout forbids it): the last three pushed nothing.
     pub outcome: &'static str,
     /// Why the push is held, when it is (local.rs).
     pub held: Option<String>,
 }
 
 impl Staged {
-    fn new(answer: Answer, outcome: &'static str) -> Staged {
+    pub(crate) fn new(answer: Answer, outcome: &'static str) -> Staged {
         Staged {
             answer,
             outcome,
@@ -39,14 +40,13 @@ impl Staged {
 }
 
 /// The session's word that it staged its fixes in `folder` (the PR's worktree when none is said), with the text of its
-/// push `note` if it wrote one.
+/// push `note` if it wrote one. `review`: Private review reads the PR's staged findings before the push.
 pub fn run(
     ctx: &mut Ctx,
     state_dir: &Path,
-    repo: &str,
-    number: u64,
-    folder: Option<&str>,
-    note: Option<&str>,
+    (repo, number): (&str, u64),
+    (folder, note): (Option<&str>, Option<&str>),
+    review: bool,
 ) -> Result<Staged, Failure> {
     let key = crate::key_of(repo, number);
     let (kept, _) = ctx.row(&key)?;
@@ -65,12 +65,15 @@ pub fn run(
         PathBuf::from,
     );
     let git = Git::find().map_err(usage)?;
-    let head = head_of(&git, &folder)?;
+    let Some(head) = head_of(&git, &folder)? else {
+        return nopush::run(ctx, state_dir, (&key, &job), &folder);
+    };
     keep::put_staged(ctx.conn, &key, &folder.to_string_lossy(), &head, ctx.now)?;
     if let Some(text) = note {
         note::keep_for(ctx, &key, text)?;
     }
     stage_items(ctx, &key, &job)?;
+    wait_for_review(ctx, &key, review)?;
     let answer = done::apply(ctx, &key, word, &job)?;
     let Some(start) = answer.start.clone().filter(|start| start.kind == "push") else {
         return Ok(Staged::new(answer, "staged"));
@@ -85,8 +88,8 @@ pub fn run(
     Ok(Staged::new(answer, outcome.word()))
 }
 
-/// The head the session read, and a check that something is staged on it.
-fn head_of(git: &Git, folder: &Path) -> Result<String, Failure> {
+/// The head the session read; none when nothing is staged on it (a fix that is no commit, nopush.rs).
+fn head_of(git: &Git, folder: &Path) -> Result<Option<String>, Failure> {
     if !folder.join(".git").exists() {
         return Err(refused(format!(
             "{} is no worktree: `prw checkout` makes the PR's",
@@ -94,13 +97,24 @@ fn head_of(git: &Git, folder: &Path) -> Result<String, Failure> {
         )));
     }
     if git.run(folder, &["diff", "--cached", "--quiet"]).is_ok() {
-        return Err(refused(format!(
-            "nothing is staged in {}: `git add` the fixes first",
-            folder.display()
-        )));
+        return Ok(None);
     }
     git.run(folder, &["rev-parse", "HEAD"])
+        .map(Some)
         .map_err(|why| usage(said(why)))
+}
+
+/// The review's own findings among the staged fixes wait for the review to read them; the end of a pass takes the wait
+/// away (reviews' `pass::ended_on`).
+fn wait_for_review(ctx: &mut Ctx, key: &str, review: bool) -> Result<(), Failure> {
+    let finding_staged = items::list(ctx, key)?
+        .iter()
+        .any(|row| row.kind == "finding" && row.state == "staged");
+    if review && finding_staged {
+        keep::note_put(ctx.conn, STAGED_UNREAD, key, "1")
+    } else {
+        keep::note_del(ctx.conn, STAGED_UNREAD, key)
+    }
 }
 
 /// Each item the session fixed is staged with them.

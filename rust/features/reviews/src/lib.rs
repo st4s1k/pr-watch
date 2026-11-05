@@ -85,6 +85,10 @@ const MOVES: [Move<Pass>; 10] = [
 ];
 
 pub use endpass::{finish, run as end_pass, Ask};
+/// Your own PRs of the repo get a private review by themselves.
+pub fn private_review_on(state_dir: &std::path::Path, repo: &str) -> bool {
+    rules::private_on(state_dir, &rules::read(state_dir), repo)
+}
 /// How many passes started today: Automatic review's count against its daily limit.
 pub use limit::today as started_today;
 pub use lockqa::command as plan;

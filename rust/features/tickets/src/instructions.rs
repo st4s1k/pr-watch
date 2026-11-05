@@ -145,14 +145,30 @@ pub(crate) fn for_triage(state_dir: &Path) -> Result<String, String> {
         if !why.is_empty() {
             return Err(why);
         }
-        let value = one["value"].as_str().unwrap_or("");
-        parts.push(match one["kind"].as_str().unwrap_or("") {
-            "file" => std::fs::read_to_string(expanded(value)).unwrap_or_default(),
-            "skill" => format!("- Open the skill {value} with the Skill tool: its rules apply."),
-            _ => text_of(state_dir, value).unwrap_or_default(),
-        });
+        parts.push(words_of(state_dir, &one));
     }
     Ok(parts.join("\n\n"))
+}
+
+/// One instruction as words a turn or review reads: a file's words, a text's words, a skill's name.
+fn words_of(state_dir: &Path, one: &Value) -> String {
+    let value = one["value"].as_str().unwrap_or("");
+    match one["kind"].as_str().unwrap_or("") {
+        "file" => std::fs::read_to_string(expanded(value)).unwrap_or_default(),
+        "skill" => format!("- Open the skill {value} with the Skill tool: its rules apply."),
+        _ => text_of(state_dir, value).unwrap_or_default(),
+    }
+}
+
+/// What a private review reads of your instructions for `repo`: every repo's and the repo's own, each one's words;
+/// one that is gone is left out.
+pub(crate) fn for_review(state_dir: &Path, repo: &str) -> Vec<String> {
+    items(state_dir)
+        .into_iter()
+        .filter(|one| one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo)
+        .filter(|one| gone(state_dir, one).is_empty())
+        .map(|one| words_of(state_dir, &one))
+        .collect()
 }
 
 #[cfg(test)]

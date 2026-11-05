@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust: the private review reads your rules and the story's decisions
+
+- **Added** A private review of your PR now reads your rules for the repo, and the story's decisions with their whole
+  text, before any finding. It never raises what your rules rule out.
+- **Added** A review that finds the architecture against a decision asks the architect once, on the ticket. The PR
+  waits for the answer, which becomes a decision that settles the old one.
+- **Changed** A decision added after a private review makes it out of date, as an edit of the ticket does. The card
+  says "<KEY>'s decisions changed".
+
 ### Push words: the push note is posted, a draft can be dropped, a fix session settles its threads
 
 - **Fixed** A fix session's push now carries its note. `prw fixes-staged <repo> <pr> --note <file>` keeps the text with the staged fixes. The push posts it once as a PR comment, marked as PR Watch's own. A lost lease or Auto-push off keeps it for the push that lands.

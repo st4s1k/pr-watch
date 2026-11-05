@@ -65,7 +65,10 @@ fn a_pr_of_yours_left_in_review_by_a_stale_picture_leaves_it_at_the_next_check()
 
     // the rebase is done, the head is the same; the kept picture still says behind main
     let rebase = job(&w);
-    prw(&w, &["state", "done", "orders#167", "rebased", "--job", &rebase]);
+    prw(
+        &w,
+        &["state", "done", "orders#167", "rebased", "--job", &rebase],
+    );
     assert_eq!(row(&w)["state"], "in_review");
 
     // a pass of the head, ended with nothing
@@ -94,7 +97,10 @@ fn a_pr_of_yours_left_in_review_by_a_stale_picture_leaves_it_at_the_next_check()
 
     // the second rebase changes nothing
     let again = job(&w);
-    prw(&w, &["state", "done", "orders#167", "rebased", "--job", &again]);
+    prw(
+        &w,
+        &["state", "done", "orders#167", "rebased", "--job", &again],
+    );
     assert_eq!(row(&w)["state"], "in_review");
 
     prw(&w, &["check", "--once"]);

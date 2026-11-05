@@ -203,6 +203,27 @@ pub fn keep_questions(conn: &mut Connection, key: &str, all: &[Value]) -> Result
     )
 }
 
+/// Keep a question for `role` on `key`, its id returned. `pr`: the PR it is about; `decision`: the decision of the
+/// story a private review found the architecture against (its answer settles that one).
+pub(crate) fn add_question(
+    conn: &mut Connection,
+    key: &str,
+    (role, blocks, parts): (&str, &str, &Value),
+    (pr, decision): (Option<&str>, Option<&str>),
+    now: i64,
+) -> Result<String, String> {
+    let mut all = questions(conn, key);
+    let id = format!("q{}", all.len() + 1);
+    let mut one = json!({"id": id, "for": role, "blocks": blocks, "parts": parts, "pr": pr,
+        "asked": clock::stamp(now), "decided": null});
+    if let Some(decision) = decision {
+        one["decision"] = json!(decision);
+    }
+    all.push(one);
+    put(conn, QUESTIONS, key, &Value::Array(all).to_string())?;
+    Ok(id)
+}
+
 /// `prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<n>]`: a question for someone
 /// else, in parts; the session goes on with what it does not block.
 pub fn question(
@@ -225,13 +246,7 @@ pub fn question(
         .and_then(|text| {
             serde_json::from_str(&text).map_err(|why| format!("{file} is not JSON: {why}"))
         })?;
-    let mut all = questions(conn, key);
-    let id = format!("q{}", all.len() + 1);
-    all.push(
-        json!({"id": id, "for": role, "blocks": blocks, "parts": parts, "pr": flag("--pr"),
-        "asked": clock::stamp(now), "decided": null}),
-    );
-    put(conn, QUESTIONS, key, &Value::Array(all).to_string())?;
+    let id = add_question(conn, key, (role, blocks, &parts), (flag("--pr"), None), now)?;
     let blocking = if blocks == "none" {
         "it blocks nothing".to_string()
     } else {

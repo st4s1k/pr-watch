@@ -126,17 +126,14 @@ fn jira_for(state_dir: &Path) -> Option<(Jira, String)> {
     Some((jira, me))
 }
 
-/// The print of `ticket` and of its story when it is a subtask, kept as the ticket this review read. A review with no
-/// ticket, no Jira login or a Jira that fails keeps none (and the mark of an earlier change goes either way).
-pub fn take(ctx: &mut Ctx, state_dir: &Path, key: &str, ticket: &str) -> Result<(), Failure> {
-    keep::note_del(ctx.conn, CHANGED, key)?;
-    keep::note_del(ctx.conn, READ, key)?;
-    let Some((jira, me)) = (!ticket.is_empty()).then(|| jira_for(state_dir)).flatten() else {
-        return Ok(());
+/// The prints of `ticket` and of its story when it is a subtask; none with no Jira login or a Jira that fails.
+fn read_tickets(ctx: &Ctx, state_dir: &Path, ticket: &str) -> Prints {
+    let Some((jira, me)) = jira_for(state_dir) else {
+        return Prints::new();
     };
     let own = own_ids(ctx);
     let Ok(mut found) = prints(&jira, &[ticket.into()], &me, &own) else {
-        return Ok(());
+        return Prints::new();
     };
     if let Some(story) = found
         .get(ticket)
@@ -146,10 +143,38 @@ pub fn take(ctx: &mut Ctx, state_dir: &Path, key: &str, ticket: &str) -> Result<
             found.extend(more);
         }
     }
+    found
+}
+
+/// A short hash of the story's decisions the review reads, "" with none: a new one makes the review out of date.
+fn decisions_print(conn: &prw_core::store::Connection, ticket: &str) -> String {
+    let found: Vec<Value> = prw_tickets::standing_decisions(conn, ticket)
+        .iter()
+        .map(|one| json!([one["id"], one["link"], one["text"]]))
+        .collect();
     if found.is_empty() {
+        String::new()
+    } else {
+        short_hash(&Value::Array(found))
+    }
+}
+
+/// The print of `ticket` and of its story when it is a subtask, with that of the story's decisions, kept as what this
+/// review read. A review with no ticket keeps none, nor one whose Jira cannot be read and that has no decision (and the
+/// mark of an earlier change goes either way).
+pub fn take(ctx: &mut Ctx, state_dir: &Path, key: &str, ticket: &str) -> Result<(), Failure> {
+    keep::note_del(ctx.conn, CHANGED, key)?;
+    keep::note_del(ctx.conn, READ, key)?;
+    if ticket.is_empty() {
         return Ok(());
     }
-    keep::note_put(ctx.conn, READ, key, &json!({"keys": found}).to_string())
+    let found = read_tickets(ctx, state_dir, ticket);
+    let decisions = decisions_print(ctx.conn, ticket);
+    if found.is_empty() && decisions.is_empty() {
+        return Ok(());
+    }
+    let read = json!({"keys": found, "decisions": decisions});
+    keep::note_put(ctx.conn, READ, key, &read.to_string())
 }
 
 /// What changed in `now` since the prints `read` were taken, per key ("ABC-123 edited, ABC-100 new comment"), or "".
@@ -173,30 +198,56 @@ pub fn marked(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
     keep::note_get(conn, CHANGED, key).ok().flatten()
 }
 
-/// Each check: a reviewed own PR whose ticket changed in Jira since its pass read it is marked, and its head is no
-/// longer reviewed. One Jira read for all of them; a Jira that fails marks nothing.
+/// Mark the review of `key` out of date for `said`: its head is no longer reviewed.
+fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
+    keep::note_put(ctx.conn, CHANGED, key, said)?;
+    keep::note_del(ctx.conn, PRIVATE, key)?;
+    prw_core::log::action(&format!("{key}: private review out of date ({said})"));
+    Ok(())
+}
+
+/// What the review of `key` read, as its note holds it: the Jira prints and the decisions' print (None for a note of
+/// an older build, which marks no decision change).
+type Read = (Prints, Option<String>);
+
+/// Each check: a reviewed own PR whose ticket or story decisions changed since its pass read them is marked, and its
+/// head is no longer reviewed. One Jira read for all of the tickets; a Jira that fails marks no ticket change.
 pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
-    let mut due: Vec<(String, Prints)> = Vec::new();
+    let mut due: Vec<(String, Read)> = Vec::new();
     for (key, text) in keep::notes(ctx.conn, READ)? {
         let reviewed = keep::note_get(ctx.conn, PRIVATE, &key)?;
         let picture = ctx.picture(&key);
         let current = picture
             .is_ok_and(|p| !p.head.is_empty() && reviewed.as_deref() == Some(p.head.as_str()));
-        let read = serde_json::from_str::<Value>(&text)
-            .ok()
+        let one = serde_json::from_str::<Value>(&text).ok();
+        let read = one
+            .as_ref()
             .and_then(|one| serde_json::from_value::<Prints>(one["keys"].clone()).ok());
+        let decisions = one.and_then(|one| one["decisions"].as_str().map(String::from));
         match read {
-            Some(read) if current && marked(ctx.conn, &key).is_none() => due.push((key, read)),
+            Some(read) if current && marked(ctx.conn, &key).is_none() => {
+                due.push((key, (read, decisions)));
+            }
             _ => {}
         }
     }
-    if due.is_empty() {
+    let mut by_jira: Vec<(String, Prints)> = Vec::new();
+    for (key, (read, decisions)) in due {
+        let ticket = ctx.picture(&key).map(|p| p.ticket).unwrap_or_default();
+        if decisions.is_some_and(|was| was != decisions_print(ctx.conn, &ticket)) {
+            let story = prw_tickets::story_of(ctx.conn, &ticket);
+            mark(ctx, &key, &format!("{story}'s decisions changed"))?;
+        } else {
+            by_jira.push((key, read));
+        }
+    }
+    if by_jira.is_empty() {
         return Ok(());
     }
     let Some((jira, me)) = jira_for(state_dir) else {
         return Ok(());
     };
-    let mut keys: Vec<String> = due
+    let mut keys: Vec<String> = by_jira
         .iter()
         .flat_map(|(_, read)| read.keys().cloned())
         .collect();
@@ -205,12 +256,10 @@ pub fn watch(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let Ok(now) = prints(&jira, &keys, &me, &own_ids(ctx)) else {
         return Ok(());
     };
-    for (key, read) in due {
+    for (key, read) in by_jira {
         let said = changes(&read, &now);
         if !said.is_empty() {
-            keep::note_put(ctx.conn, CHANGED, &key, &said)?;
-            keep::note_del(ctx.conn, PRIVATE, &key)?;
-            prw_core::log::action(&format!("{key}: private review out of date ({said})"));
+            mark(ctx, &key, &said)?;
         }
     }
     Ok(())

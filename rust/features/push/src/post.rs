@@ -99,6 +99,12 @@ pub fn due(ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
                 log::action(&format!("{key}: replied in {}", reply.thread));
             }
             Err(why) => {
+                if why == reread::THERE {
+                    // GitHub shows the thread answered by you: the reply is no longer due, the next one goes
+                    let _ = keep::drop_draft(ctx.conn, key, &reply.thread);
+                    log::action(&format!("{key}: reply in {} dropped: {why}", reply.thread));
+                    continue;
+                }
                 log::action(&format!("{key}: a reply waits: {why}"));
                 break;
             }

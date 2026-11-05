@@ -15,24 +15,75 @@ pub enum Leased {
     Lost,
 }
 
-/// Push the folder's HEAD to `branch` with a lease on `read`. A push that failed with the remote still at `read` is an
-/// error (the network): the next check tries again.
-pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, String> {
+/// How a push ended for the push job: it also tells a push the remote refused.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Sent {
+    Pushed,
+    Lost,
+    /// The remote is still at the head that was read and answered no: git's words.
+    Refused(String),
+}
+
+/// The words of a failure that is no refusal: this Mac cannot reach the host, the host is down or limits calls, or the
+/// login is gone. Such a push is tried again by the next check.
+fn network(text: &str) -> bool {
+    const WORDS: [&str; 20] = [
+        "could not resolve host",
+        "connection",
+        "connect to",
+        "timed out",
+        "timeout",
+        "took too long",
+        "network",
+        "unreachable",
+        "tls handshake",
+        "early eof",
+        "hung up",
+        "rpc failed",
+        "http 50",
+        "bad gateway",
+        "service unavailable",
+        "rate limit",
+        "http 429",
+        "could not read username",
+        "authentication failed",
+        "http 401",
+    ];
+    let low = text.to_lowercase();
+    !low.contains("[remote rejected]") && WORDS.iter().any(|word| low.contains(word))
+}
+
+/// Push the folder's HEAD to `branch` with a lease on `read`, and say how it ended. A push that failed with the remote
+/// still at `read` is a refusal, unless it failed on the network: that is an error, the next check tries again.
+pub fn send(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Sent, String> {
     let target = format!("HEAD:refs/heads/{branch}");
     let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
     match git.run(folder, &["push", "--quiet", &lease, "origin", &target]) {
-        Ok(_) => Ok(Leased::Pushed),
+        Ok(_) => Ok(Sent::Pushed),
         Err(why) => {
             let remote = format!("refs/heads/{branch}");
             let now = git
                 .run(folder, &["ls-remote", "origin", &remote])
                 .map_err(said)?;
-            if now.split_whitespace().next() == Some(read) {
-                Err(said(why))
+            if now.split_whitespace().next() != Some(read) {
+                return Ok(Sent::Lost);
+            }
+            let words = said(why);
+            if network(&words) {
+                Err(words)
             } else {
-                Ok(Leased::Lost)
+                Ok(Sent::Refused(words))
             }
         }
+    }
+}
+
+/// `send` for a caller that tries again on any failure (a rebase): a refusal is an error too.
+pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased, String> {
+    match send(git, folder, branch, read)? {
+        Sent::Pushed => Ok(Leased::Pushed),
+        Sent::Lost => Ok(Leased::Lost),
+        Sent::Refused(words) => Err(words),
     }
 }
 

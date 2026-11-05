@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A refused push or a fix start that keeps failing goes to Your call with the reason
+
+- **Changed** A PR whose fix session did not start 3 times in a row is now in Your call, with the reason on its card.
+  Before, PR Watch tried again every check for hours.
+- **Changed** A push that GitHub refuses stops at once. The fixes stay staged, and the PR is in Your call with git's
+  text, for example a missing `workflow` scope. A push that fails on the network is still tried again at the next check.
+- **Fixed** A reply whose thread you already answered on GitHub is dropped, so it no longer blocks the PR's later
+  replies.
+
 ### Review news, the plan limit and the quiet wait in Rust
 
 - **Added** Nothing changes for you until the Rust app replaces the old one. Then a reply, a review or a resolved thread

@@ -16,6 +16,17 @@ fn kind_of(job: &str) -> &str {
 }
 
 pub fn apply(ctx: &mut Ctx, key: &str, word: &str, job: &str) -> Result<Answer, Failure> {
+    apply_because(ctx, key, word, job, None)
+}
+
+/// `apply` that gives the move's reason (the card shows it) instead of "<job> done: <word>".
+pub fn apply_because(
+    ctx: &mut Ctx,
+    key: &str,
+    word: &str,
+    job: &str,
+    because: Option<&str>,
+) -> Result<Answer, Failure> {
     let (kept, state) = ctx.row(key)?;
     let outcome = Outcome::parse(kind_of(job), word).ok_or_else(|| {
         usage(format!(
@@ -57,7 +68,7 @@ pub fn apply(ctx: &mut Ctx, key: &str, word: &str, job: &str) -> Result<Answer, 
     } else {
         Who::App
     };
-    let why = format!("{job} done: {word}");
+    let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
     answer = ctx.advance(key, &kept, to, who, &why)?;
     keep::put_done(ctx.conn, key, job, word, true, ctx.now)?;
     take_waiting(ctx, key, &mut answer)?;

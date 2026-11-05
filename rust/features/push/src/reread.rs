@@ -15,7 +15,7 @@ const LIMIT: Duration = Duration::from_secs(30);
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const GONE: &str = "it is no longer on GitHub";
-const THERE: &str = "a reply of yours is there already";
+pub(crate) const THERE: &str = "a reply of yours is there already";
 
 /// What a thread has now: (who, when, yours) of each comment, oldest first.
 type Said = Vec<(String, i64, bool)>;

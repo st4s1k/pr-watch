@@ -6159,6 +6159,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   prw closes a session past them.
   Why: the maintainer, 2026-10-30, "Sessions in prw" part 4; on 2026-10-29 two plan sessions sat idle 12 h on a Mac that
   was swapping.
+  Then (2026-11-05): an idle session of another kind whose job has ended no longer holds its PR from a review. The
+  review closes it, as it closes an older review, and starts. Claude's id stays, so it can be resumed. A session that
+  works still holds the PR. So does one that waits for an approval or for the maintainer's answer, and one with a
+  terminal open. While one holds it, the card says which and when it was
+  last heard, never "starts next". Was: any session not ended held the PR, so an idle fix session whose job had ended
+  stopped the review for 30 minutes. Why: on 2026-11-05 a card sat at "Queued · starts next" for over 10 minutes. The
+  review retried every 80 seconds, and nothing on the card said what it waited for.
 - **The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).** A check starts at once, then
   `check_interval` seconds after the last one ended (60 by default, 30 at least); outside the working hours it waits
   `after_hours_interval` (3600, 60 at least); 0 is Manual in both, and then only Check now checks. The hours are read in

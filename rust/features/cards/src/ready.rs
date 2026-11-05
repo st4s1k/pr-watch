@@ -120,13 +120,15 @@ fn missing(card: &Card) -> Vec<Value> {
     } else if !pic.reviewed() {
         found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
     } else if pic.findings > 0 {
-        found.push(point(
+        let mut findings = point(
             1,
             "findings",
             &plural(pic.findings, "finding"),
             &owner,
             Some("Send to my session"),
-        ));
+        );
+        findings["n"] = json!(pic.findings);
+        found.push(findings);
     }
     if !card.lock_live && pic.reviewed() && card.state == "staged" {
         let (owner, act) = if card.auto_push {
@@ -194,7 +196,28 @@ fn missing(card: &Card) -> Vec<Value> {
     found
 }
 
-/// {ready, approval, missing: [{point, kind, say, owner, act?}], line: {state, left, items}}.
+/// The card's one line: its state (`ready`; `review`: only a teammate's approval left, with or without checks still
+/// running; else `not`), how many things are left, whether checks run, and the items.
+fn line(items: Vec<Value>) -> Value {
+    let kind = |item: &Value| item["kind"].as_str().unwrap_or_default().to_string();
+    let only_approval = items
+        .iter()
+        .all(|item| ["approval", "running"].contains(&kind(item).as_str()))
+        && items.iter().any(|item| kind(item) == "approval");
+    let state = if items.is_empty() {
+        "ready"
+    } else if only_approval {
+        "review"
+    } else {
+        "not"
+    };
+    json!({
+        "state": state, "left": items.iter().map(|item| item["n"].as_u64().unwrap_or(1)).sum::<u64>(),
+        "checks": items.iter().any(|item| kind(item) == "running"), "items": items,
+    })
+}
+
+/// {ready, approval, missing: [{point, kind, say, owner, act?}], line: {state, left, checks, items}}.
 pub fn ready(card: &Card) -> Value {
     let missing = missing(card);
     let approved = card.pic.approvals > 0;
@@ -202,9 +225,5 @@ pub fn ready(card: &Card) -> Value {
     if !approved {
         items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "teammates"}));
     }
-    let state = if items.is_empty() { "ready" } else { "open" };
-    json!({
-        "ready": missing.is_empty(), "approval": approved, "missing": missing,
-        "line": {"state": state, "left": items.len(), "items": items},
-    })
+    json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(items)})
 }

@@ -29,7 +29,7 @@ const mineItems = (() => {
     where: f.where || at(f.file, f.line) || "the PR", call: !f.mark && findingsUi.isCall(pr, f), word: f.mark || "", item: f});
   const NO_LINE = {conversation: "conversation", review: "a review"};   // a comment on no line: where it is
   const comment = t => {
-    const words = firstLine((t.comments[0] || {}).text);   // the row shows "lena: words"; the title keeps the quotes for a screen reader
+    const words = t.words || firstLine((t.comments[0] || {}).text);   // the row shows "lena: words"; the title keeps the quotes for a screen reader
     return {kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "", who: t.by, name: t.name, words,
       title: `${t.by}: “${words}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
       call: !t.mark && !t.answered && (t.said || {}).state === "your call",

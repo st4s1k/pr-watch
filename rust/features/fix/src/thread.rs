@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::autofix;
 use crate::message::OPEN;
+use crate::nudge;
 use crate::tell::{self, TOLD, TOLD_AT};
 
 /// Seconds a session has to answer what it was told before the card calls it stuck.
@@ -97,7 +98,8 @@ fn owner(conn: &Connection, key: &str, now: i64, told: Option<&Told>, one: &Open
         (Some(since), _) => json!({"kind": "on it", "who": who, "since": stamp(since)}),
         (None, Some(at)) if waiting => json!({"kind": "approval", "who": who, "since": stamp(at)}),
         (None, Some(at)) if now - at > ANSWER => {
-            json!({"kind": "stuck", "who": who, "since": stamp(at)})
+            json!({"kind": "stuck", "who": who, "since": stamp(at),
+                "nudged": nudge::when(conn, key, &one.id, at).map(stamp)})
         }
         (None, Some(at)) => json!({"kind": "sent", "who": who, "at": stamp(at)}),
         (None, None) => waits,

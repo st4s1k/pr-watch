@@ -1,0 +1,77 @@
+//! The one reminder: a session told its work that has not read an item in ten minutes hears of it once more, and the
+//! card says when ("nudged"). A session told again starts over. Not sent while you stopped telling it, or while a
+//! prompt in its window holds it: it cannot answer before you do.
+use std::path::Path;
+
+use prw_core::store::Connection;
+use prw_core::{clock::stamp, keep};
+use prw_sessions::record::Record;
+
+use crate::tell::{self, TOLD, TOLD_AT};
+
+/// Seconds a session has to answer before it is reminded.
+const AFTER: i64 = 10 * 60;
+/// The note of a reminder (key: `<pr>/<item id>`): `<when it was told>:<when it was reminded>`.
+const NUDGED: &str = "nudged";
+
+fn read(conn: &Connection, key: &str, id: &str) -> bool {
+    keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|at| at.is_some())
+}
+
+/// When the item was reminded of the telling at `told`, if it was.
+pub fn when(conn: &Connection, key: &str, id: &str, told: i64) -> Option<i64> {
+    let kept = keep::note_get(conn, NUDGED, &format!("{key}/{id}")).ok()??;
+    let (at, reminded) = kept.split_once(':')?;
+    (at.parse::<i64>().ok()? == told)
+        .then(|| reminded.parse().ok())
+        .flatten()
+}
+
+fn words(ids: &[&str], told: i64) -> String {
+    let (items, verb) = match ids {
+        [one] => (one.to_string(), "waits"),
+        [rest @ .., last] => (format!("{} and {last}", rest.join(", ")), "wait"),
+        [] => (String::new(), "wait"),
+    };
+    format!(
+        "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, `prw not-mine \"<why>\"` or a reply. At 20 minutes the card turns red.",
+        &stamp(told)[11..16]
+    )
+}
+
+/// Remind `session` of the open items (`open`: their ids) it was told and has not read, once per telling.
+pub fn run(
+    conn: &mut Connection,
+    (state_dir, now): (&Path, i64),
+    key: &str,
+    (session, open): (&Record, &str),
+) -> Result<(), String> {
+    if session.event == "approval" || tell::stopped(conn, key, &session.id) {
+        return Ok(());
+    }
+    let note = format!("{}/{key}", session.id);
+    let get = |kind: &str| keep::note_get(conn, kind, &note).ok().flatten();
+    let Some(told) = get(TOLD_AT).and_then(|at| at.parse::<i64>().ok()) else {
+        return Ok(());
+    };
+    let heard = get(TOLD).unwrap_or_default();
+    let due: Vec<&str> = open
+        .split(',')
+        .filter(|id| !id.is_empty() && heard.split(',').any(|one| one == *id))
+        .filter(|id| !read(conn, key, id) && when(conn, key, id, told).is_none())
+        .collect();
+    if due.is_empty() || now - told < AFTER {
+        return Ok(());
+    }
+    tell::send(state_dir, session, &words(&due, told))?;
+    for id in due {
+        keep::note_put(
+            conn,
+            NUDGED,
+            &format!("{key}/{id}"),
+            &format!("{told}:{now}"),
+        )
+        .map_err(|failure| failure.line)?;
+    }
+    Ok(())
+}

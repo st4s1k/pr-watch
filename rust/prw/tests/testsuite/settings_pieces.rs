@@ -467,7 +467,7 @@ fn the_author_of_a_rule_is_a_typed_word_with_a_list_of_our_own() {
     assert_eq!(got["native"], false, "no datalist of the system: {got}");
     assert_eq!(got["word"], true, "a word with an underline: {got}");
     assert_eq!(got["opened"][0], "mobile", "groups first: {got}");
-    assert_eq!(got["narrowed"].as_array().unwrap().len() > 0, true, "{got}");
+    assert!(!got["narrowed"].as_array().unwrap().is_empty(), "{got}");
     assert!(
         got["narrowed"]
             .as_array()

@@ -23,7 +23,8 @@ function world(on: On, prints: string[]) {
     seen.argv.push([...e.argv])
     seen.process++
     if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
-    return ran(resumed.has(e.argv[4]) ? '' : (resumed.add(e.argv[4]), 'resume\n'))
+    const id = e.argv[4] ?? ''
+    return ran(resumed.has(id) ? '' : (resumed.add(id), 'resume\n'))
   })
   on('command.run', (_$, e) => (seen.clears.push(e.command), {}))
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))

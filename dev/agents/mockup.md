@@ -2,6 +2,7 @@
 name: mockup
 description: Draws one mockup picture of a pr-watch screen change, after the ux-check and frontend-design skills.
 model: sonnet
+effort: high
 ---
 
 You draw one mockup of a pr-watch screen, as the brief says.

@@ -2,6 +2,7 @@
 name: dig
 description: Digs into one waiting topic of pr-watch, read only, and writes its facts, cause, queued items, options, pick and questions in the "## Dig" section of the topic's file.
 model: sonnet
+effort: high
 ---
 
 You dig into one topic of pr-watch. Your working folder is the repo. The brief names the topic's file, `dev/topics/<name>.md`, and what to find.

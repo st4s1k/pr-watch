@@ -101,6 +101,15 @@ and Jira cache in the temp folder).
   So is such a ticket's PR that opens, merges or closes, and a merged one's deploy that ends green or red:
   `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
   ABC-200 as "relates to".`
+- A comment that waits for an answer is told the same way, once, as it is seen (within about 90 s): on an open PR of
+  the story a review thread, a conversation comment, a review that asks for changes or has text (a comment review of
+  5 words or more, an approval of 9 or more, as PR Watch counts them), and in Jira a comment by someone else on the story
+  or a subtask. Not the PR author's own, a bot's, a hidden or resolved one, one the author answered since, or a linked
+  ticket's. One message holds up to 8 comments, then "and N more." Each line names the PR (or ticket), the author, the
+  file and line, the first 160 characters, and the thread or comment id with its link: `PR #152 in acme-invoices
+  (ABC-102: …): review thread by rev.one on src/Invoice.kt:42: "Why null?" (thread PRRT_…, https://…)`. The keys told
+  are kept in $.store per session, so a reload tells only new ones; a session with no store yet is told every open one
+  once. A session named plan- or build- (PR Watch's own) is told nothing: PR Watch's fix session answers there.
 - A check WORK.md declares, `Check: AC 5 waits on 404 from <url>, <url>` (the URLs on that line or on the lines right
   under it that hold only URLs): every 2 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
   acceptance card shows it ("○ AC 5  check: waits on 404 · 1 of 3 answer 404", ✓ once all do). Each URL's last code

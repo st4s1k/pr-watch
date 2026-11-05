@@ -87,3 +87,13 @@ test('outside a service repo a merged PR is not told to the session (notices.tes
   await clock.advance(2000)
   expect([calls.prompts, shows(calls, 'ABC-100')]).toEqual([[], true])
 })
+
+test('outside a service repo a new comment is not told to the session either', async ($, on) => {
+  const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': { reviewThreads: { nodes: [{ id: 'T1', isResolved: false, path: 'src/A.kt', line: 3,
+    comments: { nodes: [{ id: 'C1', url: 'https://github.example/c1', body: 'Why null?', author: { login: 'rev.one', __typename: 'User' } }] } }] } } } }) })
+  await start($, true, AWAY)
+  await command($, 'ABC-100')
+  await mount($)
+  await clock.advance(10000)
+  expect([calls.prompts, shows(calls, 'ABC-100')]).toEqual([[], true])
+})

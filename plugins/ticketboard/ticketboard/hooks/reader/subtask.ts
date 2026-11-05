@@ -91,7 +91,8 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
     return { number: p.number, url: p.url || '', state: p.state, title: plain((p.title || '').replace(/^\[[A-Z]+-\d+\]\s*/, '')),
       follow: p !== pr, ci: ci?.text || '', ci_state: ci?.state || '', ci_failed: ci?.failed || [], ci_optional: ci?.optional || 0,
       branch: p.headRefName || '', base: p.baseRefName || '', status: word, tone, todo: todoLine ? withNumber(todoLine, p.number) : '',
-      approvals: rv.approvals || 0, changes: rv.changes || 0, comments: rv.comments || 0, threads: rv.threads || 0 }
+      approvals: rv.approvals || 0, changes: rv.changes || 0, comments: rv.comments || 0, threads: rv.threads || 0,
+      ...(rv.said?.length ? { said: rv.said } : {}) }
   }
   const prList = [...(pr ? [pr] : []), ...others].map(entry)
   const active = job.active && !closed && (!merged || Boolean(follow))

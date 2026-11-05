@@ -10,6 +10,7 @@ export type FactsFile = {
   repo?: string; head?: string; local?: string[]; refs?: Record<string, string[]>
   prs?: Record<string, Omit<GhPr, 'headRefName'>>; repo_prs?: Record<string, Record<string, Omit<GhPr, 'headRefName'>>>
   checks?: Record<string, Check[]>; reviews?: Record<string, Partial<Review>>; runs?: Record<string, Run[]>
+  pulls?: Record<string, Record<string, unknown>>     // a PR number's GraphQL fields (threads, comments, reviews) as GitHub gives them
   tests?: string[]; default_branch?: Record<string, string>; siblings?: string[]
   sessions_dir?: string; own_pid?: number; alive?: number[]; now_ms?: number; git?: Record<string, [string, string]>
   exiting?: number[]                                  // processes stuck exiting: there for kill -0, not running

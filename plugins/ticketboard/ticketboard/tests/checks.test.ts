@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { checkNews } from '../hooks/checks.ts'
 import { allRows, board } from '../hooks/lines.ts'
 import { checksOf } from '../hooks/reader/checks.ts'
-import { BOARD, FIXTURE, fits, said, settle, start, stubs } from './kit.ts'
+import { BOARD, FIXTURE, fits, said, settle, start, stubs, told } from './kit.ts'
 
 const A = 'https://printing.example/letters/invoice/mailed/0.4.20'
 const B = 'https://printing.example/letters/invoice/mailed/0.4.20/language'
@@ -43,7 +43,7 @@ test('a code that changed is told with what the check gates; no answer is no cha
 })
 
 test('the URLs are read every 2 minutes, kept for the session; a change goes to Claude; no answer tells nothing', { timeoutMs: 20000 }, async ($, on) => {
-  const saved = new Map<string, unknown>()
+  const saved = told()
   const { calls, clock, world } = stubs(on, { store: saved })
   const minutes = async (n: number) => { for (let i = 0; i < n; i++) await clock.advance(60000) }   // the clock's limit
   await start($)

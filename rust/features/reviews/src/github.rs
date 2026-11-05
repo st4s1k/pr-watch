@@ -150,7 +150,6 @@ pub fn delete_comment(repo: &Repo, id: &str) -> Result<(), String> {
 const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 1) { nodes { author { login } body } } } } } } }";
 const RESOLVE: &str =
     "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
-const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 
 pub fn threads(repo: &Repo, number: u64) -> Result<Vec<Thread>, String> {
     let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
@@ -219,16 +218,5 @@ pub fn resolve(repo: &Repo, thread: &str) -> Result<(), String> {
 pub fn hide(repo: &Repo, number: u64, review: &str) -> Result<(), String> {
     let path = format!("repos/{}/pulls/{number}/reviews/{review}", repo.repo);
     let node = call(repo, &["api", &path, "--jq", ".node_id"])?;
-    call(
-        repo,
-        &[
-            "api",
-            "graphql",
-            "-f",
-            &field("query", MINIMIZE),
-            "-f",
-            &field("id", node.trim()),
-        ],
-    )
-    .map(|_| ())
+    prw_push::hide::minimize(repo, node.trim())
 }

@@ -543,8 +543,9 @@ same branch at once, and the session's push lost the lease.
 stacks on gets a new head (an amend, a rebase onto main, anyone's push, the user's included), rebase each branch
 above it at once: `git rebase --onto origin/<parent> <old parent head> <branch>`, confirm with `git range-diff`
 that the commit itself is unchanged, force-push with a lease (no CI run: a stacked PR gets none and needs none,
-see §11), and post a push note ("Rebased on #<n> `<sha>`, which is now on main `<sha>`. This PR's diff is
-unchanged."). That push of an unchanged commit needs no go-ahead; any other change still does (PR Watch's own push with Auto-push on is one). Check for it whenever
+see §11), and post a push note whose first line is the hidden marker `<!-- pr-watch:rebase -->` (it shows nothing; PR Watch
+hides all but the newest rebase note on the PR, whoever posted it): "Rebased on #<n> `<sha>`, which is now on main
+`<sha>`. This PR's diff is unchanged.". That push of an unchanged commit needs no go-ahead; any other change still does (PR Watch's own push with Auto-push on is one). Check for it whenever
 a head moves: after every fetch, every message that names a new head, and every push of a lower branch
 (`gh pr view <upper> --json mergeStateStatus`: `DIRTY` or `BEHIND` means late).
 
@@ -552,6 +553,11 @@ a head moves: after every fetch, every message that names a new head, and every 
 GitHub hosts delete the merged branch but do not move the PR stacked on it (TEAM.md says whether yours does). That PR
 keeps the deleted base, shows its old head and `DIRTY` even after a push, and gets no CI. After the retarget, CI starts
 by itself (a PR into `main`). The push note says "merged", not "rebased".
+
+**Marker lines.** A note PR Watch should keep tidy starts with a hidden line naming its kind: `<!-- pr-watch:rebase -->`
+on a rebase note, `<!-- pr-watch:progress -->` on a progress note, `<!-- pr-watch:lock -->` on a lock note. PR Watch
+hides all but the newest note of a kind on your PRs, and all of them once the PR merges. A note with no marker (a fix
+note, a reply, a question) is never hidden.
 
 ### The commit still has to compile on its own
 

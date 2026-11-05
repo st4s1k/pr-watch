@@ -2,10 +2,11 @@
 //! open any more (they may be merged or closed). It stops at its limit and fails alone.
 use std::time::{Duration, Instant};
 
-use prw_core::clock;
 use prw_core::gh::{Failed, Gh};
 use prw_core::settings::Repo;
+use prw_core::{clock, log};
 use prw_pr::picture::Picture;
+use prw_push::hide;
 use serde_json::Value;
 
 use crate::behind;
@@ -41,6 +42,22 @@ fn limit_text(limit: Duration) -> String {
         format!("{} min", secs / 60)
     } else {
         format!("{secs} s")
+    }
+}
+
+/// Your PR's older notes of PR Watch's kinds are folded away as outdated (all of them once it merged). A refusal is one
+/// line in the log; the next check asks again.
+fn hide_old_notes(repo: &Repo, node: &Value, merged: bool) {
+    let comments = node["comments"]["nodes"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    for id in hide::outdated(comments, &repo.me, merged) {
+        if let Err(why) = hide::minimize(repo, &id) {
+            log::action(&format!(
+                "{}#{}: an old note was not hidden: {why}",
+                repo.name, node["number"]
+            ));
+        }
     }
 }
 
@@ -106,6 +123,9 @@ fn read_with(
             let node = &body["data"]["repository"][format!("pr{number}")];
             if node.is_object() {
                 let (picture, who) = read::picture(&repo.name, &repo.me, node);
+                if picture.mine {
+                    hide_old_notes(repo, node, picture.merged);
+                }
                 pictures.push(picture);
                 ran.push(behind::ran(node));
                 names.extend(who);

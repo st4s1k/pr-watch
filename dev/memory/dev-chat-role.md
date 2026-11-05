@@ -237,3 +237,17 @@ against the files, stop it (TaskStop) and say so in one line.
 **Why:** 2026-11-02 the Settings fold agent sent the same report four times, each a resumed turn with tokens spent.
 
 **How to apply:** after the check of an agent's report, TaskStop it unless a follow-up is planned.
+
+## Each agent has a short kebab name
+
+An agent's description is its name. It is short and in kebab case, never a sentence. A dig takes its topic's short
+name (rust-item-folds). A second agent on one topic adds its job (rust-item-folds-queue). A dig runs as type `dig`
+(dev/agents/dig.md, linked into .claude/agents/). The type loads when Claude Code starts. Before that, a dig runs as
+general-purpose with the same name and a brief that says to follow dev/agents/dig.md. Other jobs keep general-purpose
+until they get a type of their own.
+
+**Why:** on 2026-11-05 at 02:39 the maintainer asked for names that say what an agent is for. A list of
+general-purpose rows with sentence names such as "Draft folds for Rust lane" told them nothing.
+
+**How to apply:** set `description` to the kebab name on every Agent call. Pass `subagent_type: "dig"` for a topic
+dig. Its file holds the dig rules, so the brief holds only the topic and what to find.

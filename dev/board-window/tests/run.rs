@@ -564,9 +564,9 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     let rec = Recorder::new();
     rec.takes(Duration::from_millis(1500)); // slower than a loaded machine's few frames, or the build ends mid-press
     let mut h = offered(&rec);
-    click(&mut h, "Restart to update", 0);
+    click(&mut h, "Update", 0);
     assert!(h.query_by_label("Building…").is_some(), "the button does not say it builds");
-    assert!(h.query_by_label("Restart to update").is_none());
+    assert!(h.query_by_label("Update").is_none());
     h.get_by_label("Building…").click(); // a second press runs nothing
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
@@ -585,10 +585,10 @@ fn a_failed_restart_is_a_notification_and_the_button_shows_again() {
     let rec = Recorder::new();
     rec.answers(Err("warning: x\nerror: could not compile"));
     let mut h = offered(&rec);
-    click(&mut h, "Restart to update", 0);
+    click(&mut h, "Update", 0);
     wait_for(&mut h, &rec, 1);
     assert!(h.state().failed.iter().any(|f| f.words == "Restart to update failed: error: could not compile"));
-    assert!(h.query_by_label("Restart to update").is_some(), "the button does not come back");
+    assert!(h.query_by_label("Update").is_some(), "the button does not come back");
     assert!(!h.state().restart.closed);
 }
 

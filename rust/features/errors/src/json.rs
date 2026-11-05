@@ -65,3 +65,19 @@ pub fn occurrence(one: &Occurrence) -> Value {
         "repo": one.repo, "message": one.message, "detail": one.detail,
     })
 }
+
+/// The announcements made after `since`, oldest first: the page's toasts (`notices`), in the notification's words.
+pub fn notices(records: &[Record], since: i64) -> Vec<Value> {
+    let mut found: Vec<&Record> = records
+        .iter()
+        .filter(|record| record.notice.is_some() && record.notice_at.is_some_and(|at| at > since))
+        .collect();
+    found.sort_by_key(|record| record.notice_at);
+    found
+        .into_iter()
+        .map(|record| {
+            let (text, _) = record.notice_words();
+            json!({"id": record.id, "notice": record.notice, "at": stamp(record.notice_at), "severity": record.severity, "text": text})
+        })
+        .collect()
+}

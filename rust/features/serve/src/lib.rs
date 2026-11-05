@@ -26,6 +26,7 @@ mod routes;
 mod runs;
 mod sessions;
 mod settingspress;
+mod slices;
 mod stream;
 mod terminal;
 mod tickets;
@@ -113,7 +114,7 @@ async fn serve(
         stop: quit_heard.clone(),
     };
     tokio::spawn(watcher.run(quit_heard.clone()));
-    tokio::spawn(stream::watch_db(db, hub, quit_heard.clone()));
+    tokio::spawn(stream::watch_db(shared.clone(), quit_heard.clone()));
     tokio::spawn(sessions::tick(shared.clone(), quit_heard.clone()));
     tokio::spawn(updatepress::follow(shared.clone(), quit_heard.clone()));
     tokio::spawn(phone::follow(

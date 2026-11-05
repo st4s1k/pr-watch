@@ -39,6 +39,7 @@ mod fakes_build;
 mod first_run;
 mod ground_and_door;
 mod guard;
+mod health_stream;
 mod install;
 mod jira_words;
 mod jobs;

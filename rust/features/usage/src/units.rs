@@ -54,10 +54,27 @@ pub fn all_logs() -> Vec<PathBuf> {
 
 /// The log of the Claude Code session `id`.
 pub fn log_of(id: &str) -> Option<PathBuf> {
+    log_in(&all_logs(), id).cloned()
+}
+
+/// The log of the Claude Code session `id` among `logs`.
+pub fn log_in<'a>(logs: &'a [PathBuf], id: &str) -> Option<&'a PathBuf> {
     let name = format!("{id}.jsonl");
-    all_logs()
-        .into_iter()
+    logs.iter()
         .find(|path| path.file_name().is_some_and(|file| *file == *name))
+}
+
+/// The model words of the replies in the log at `path`, most used first.
+pub fn models(path: &Path) -> Vec<&'static str> {
+    let mut counts: Vec<(&'static str, usize)> = Vec::new();
+    for reply in replies(path).iter().filter(|reply| !reply.model.is_empty()) {
+        match counts.iter_mut().find(|(word, _)| *word == reply.model) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((reply.model, 1)),
+        }
+    }
+    counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+    counts.into_iter().map(|(word, _)| word).collect()
 }
 
 fn mark(path: &Path) -> Option<Mark> {

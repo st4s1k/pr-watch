@@ -10,7 +10,7 @@ use prw_cards::{Part, Which};
 use prw_core::clock;
 use serde_json::{json, Value};
 
-use crate::app::App;
+use crate::app::{App, Shared};
 use crate::header;
 
 type Ask = Query<HashMap<String, String>>;
@@ -54,21 +54,23 @@ async fn status(State(app): State<App>) -> Response {
 /// answered with it too, which the page puts in place of its own.
 pub async fn state(app: &App) -> Result<Value, String> {
     let shared = app.shared.clone();
-    let read = tokio::task::spawn_blocking(move || {
-        let conn = shared.reader()?;
-        let mut answer =
-            prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
-                .map_err(|why| why.line)?;
-        header::add(&shared, &conn, &mut answer);
-        prw_sessions::page::on_cards(&conn, &mut answer)?;
-        prw_reviews::runs::on_cards(&conn, &mut answer).map_err(|why| why.line)?;
-        prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
-        Ok::<Value, String>(answer)
-    })
-    .await
-    .map_err(|why| why.to_string())
-    .and_then(|read| read);
+    let read = tokio::task::spawn_blocking(move || read_state(&shared))
+        .await
+        .map_err(|why| why.to_string())
+        .and_then(|read| read);
     add_update(app, read).await
+}
+
+/// The state from the kept records, without `update`: it blocks, so off the async thread.
+pub fn read_state(shared: &Shared) -> Result<Value, String> {
+    let conn = shared.reader()?;
+    let mut answer = prw_cards::status(&shared.state_dir, &conn, &shared.registry, clock::now())
+        .map_err(|why| why.line)?;
+    header::add(shared, &conn, &mut answer);
+    prw_sessions::page::on_cards(&conn, &mut answer)?;
+    prw_reviews::runs::on_cards(&conn, &mut answer).map_err(|why| why.line)?;
+    prw_fix::thread::on_cards(&conn, &shared.state_dir, clock::now(), &mut answer)?;
+    Ok(answer)
 }
 
 /// `answer["status"]`: the whole state after a press, which the page puts in place of its own. When it cannot be

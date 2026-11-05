@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### PR Watch hides its own older notes on your PRs
+- **Added** A rebase note starts with a hidden line, so PR Watch knows it. At each check, on each of your open PRs,
+  every rebase, progress and lock note of yours is hidden as outdated except the newest of its kind. A merge hides
+  them all.
+- **Added** Comments with no marker are never hidden. Old rebase notes from before the marker are found by their
+  first words.
+- **Changed** The ticket skill's rebase note starts with the same hidden line.
+
 ### A rebase says so once
 - **Fixed** A rebased PR got its note twice, the second saying "(was <the same head>)". A review that ended right
   after the rebase sent the PR back to Behind main, and the second rebase replayed nothing but pushed and posted again.

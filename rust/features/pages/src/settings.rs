@@ -155,6 +155,17 @@ pub(crate) struct Page<'a> {
     pub note: &'a str,
 }
 
+/// Where config.json is, with the home folder written as ~.
+fn config_path(pages: &Pages) -> String {
+    let path = prw_core::paths::config(&pages.state_dir)
+        .display()
+        .to_string();
+    match std::env::var("HOME") {
+        Ok(home) if !home.is_empty() => path.replacen(&home, "~", 1),
+        _ => path,
+    }
+}
+
 fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
     let defaults = defaults::page();
     let section = page.section;
@@ -181,7 +192,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
             view.changed,
             view.strays.clone(),
         ),
-        Err(_) => (vec![], vec![], false, false, vec![]),
+        Err(_) => (vec![], vec![], false, 0, vec![]),
     };
     let (rule_rows, grid) = shown.as_ref().map_or((vec![], Value::Null), |view| {
         (view.rule_rows.clone(), view.grid.clone())
@@ -201,7 +212,7 @@ fn context(pages: &Pages, doc: Result<&Doc, &str>, page: &Page) -> Value {
         "sections": nav, "find": page.find, "find_q": encode(page.find),
         "first": first, "advanced": advanced, "open": forced || is_open(pages, section),
         "broken": doc.err(), "changed": changed, "undo": can_undo || doc.is_err(), "note": page.note,
-        "strays": strays, "rule_rows": rule_rows, "grid": grid,
+        "strays": strays, "rule_rows": rule_rows, "grid": grid, "picked": true, "config_path": config_path(pages),
     })
 }
 
@@ -211,8 +222,9 @@ pub(crate) fn render(pages: &Pages, template: &str, page: &Page) -> Response {
     pages.html(template, context)
 }
 
+/// Settings opened: General, with the list of sections first on a phone (`list=1`: nothing picked), both on a wide window.
 async fn index(State(pages): State<Pages>) -> Redirect {
-    Redirect::to(&format!("/settings/general?t={}", pages.token))
+    Redirect::to(&format!("/settings/general?list=1&t={}", pages.token))
 }
 
 fn no_such() -> Response {
@@ -229,17 +241,17 @@ async fn section(
     };
     let find = query.get("find").map_or("", |find| find.trim());
     let none = Map::new();
-    render(
-        &pages,
-        "settings.html",
-        &Page {
-            section,
-            find,
-            sent: &Sent::new(),
-            errors: &none,
-            note: "",
-        },
-    )
+    let page = Page {
+        section,
+        find,
+        sent: &Sent::new(),
+        errors: &none,
+        note: "",
+    };
+    let doc = read(&pages);
+    let mut shown = context(&pages, doc.as_ref().map_err(String::as_str), &page);
+    shown["picked"] = json!(!query.contains_key("list"));
+    pages.html("settings.html", shown)
 }
 
 #[derive(serde::Deserialize)]

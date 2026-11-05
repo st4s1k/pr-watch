@@ -2,7 +2,7 @@
   <input type="hidden" name="repos.rows" value="1">
   <div class="repo-list" id="repo-list">{% for r in rp.rows %}{% include "settings_repo_row.html" %}{% endfor %}</div>
   <div class="repo-add">
-    <label class="plabel" for="repo-find">Add a repo: search yours, or type owner/name</label>
+    <label for="repo-find">Add a repo: search yours, or type owner/name</label>
     <div class="raddrow">
       <input type="search" id="repo-find" name="q" placeholder="owner/name" autocomplete="off" hx-get="/settings/repos/search?t={{ token }}" hx-trigger="input changed delay:250ms, search" hx-target="#repo-found" hx-swap="innerHTML">
       <button type="button" id="repo-add">Add</button>

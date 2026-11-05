@@ -6,7 +6,7 @@
   <header>
     <h1>Set up {{ title }}</h1>
     <span class="spacer"></span>
-    {% if rerun %}<a class="cancel" id="cancel" href="/?t={{ token }}" title="Back to the dashboard, without saving"><span aria-hidden="true">✕</span> Cancel</a>{% endif %}
+    {% if rerun %}<a class="button" id="cancel" href="/?t={{ token }}" title="Back to the dashboard, without saving"><span aria-hidden="true">✕</span> Cancel</a>{% endif %}
   </header>
   <div id="screen">{% include screen %}</div>
 </div>

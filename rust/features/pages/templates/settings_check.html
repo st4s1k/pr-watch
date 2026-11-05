@@ -6,4 +6,4 @@
 {% if grid %}<div id="effective-grid" hx-swap-oob="innerHTML">{% include "effective_table.html" %}</div>
 {% endif %}
 <div class="problems" id="strays-{{ section.key }}" hx-swap-oob="true"{% if not strays %} hidden{% endif %} role="alert">{% for stray in strays %}<div>{{ stray }}</div>{% endfor %}</div>
-<div class="foot" id="foot-{{ section.key }}" hx-swap-oob="true">{% include "settings_foot.html" %}</div>
+<div class="actions" id="foot-{{ section.key }}" hx-swap-oob="true">{% include "settings_foot.html" %}</div>

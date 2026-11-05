@@ -1,8 +1,12 @@
-<main id="section-{{ section.key }}">
+<main class="cfgmain" id="section-{{ section.key }}">
+  <a class="cfgback" href="/settings/{{ section.key }}?list=1&amp;t={{ token }}">‹ Settings</a>
+  <section class="cfgsec" id="sec-{{ section.key }}">
   <h1>{{ section.label }}{{ tip(section.about, docs, section.doc) }}</h1>
+  <div class="secsub">{{ section.about }}</div>
   {% if broken %}
   <div class="problems" role="alert">{{ broken }}. Nothing is checked until it reads again. Undo last save puts back the version before the last save, or fix it by hand.</div>
-  <div class="foot" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
+  <div class="path">{{ config_path }}</div>
+  <div class="actions" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
   {% else %}
   <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed delay:300ms, change, submit" hx-swap="none">
     <input type="hidden" name="find" value="{{ find }}">
@@ -15,7 +19,9 @@
       {% for item in advanced %}{% include "settings_item.html" %}{% endfor %}
     </details>
     {% endif %}
-    <div class="foot" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
+    <div class="path">{{ config_path }}</div>
+    <div class="actions" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
   </form>
   {% endif %}
+  </section>
 </main>

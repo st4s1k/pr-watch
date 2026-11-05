@@ -257,4 +257,17 @@ pub const LATER: &[(&str, &[&str])] = &[
     ("mapstates", &["ui/statemap/mapstates.js"]),
     ("rowstates", &["ui/rowstate/rowstates.js"]),
     ("buttonstates", &["ui/button/buttonstates.js"]),
+    (
+        "settings",
+        &[
+            "ui/settingsframe/settingsframe.css",
+            "ui/settingsfoot/settingsfoot.css",
+            "ui/settingstools/settingstools.css",
+            "ui/automation/automation.css",
+            "ui/reviewmodels/reviewmodels.css",
+            "ui/rules/rules.css",
+            "ui/rulegrid/rulegrid.css",
+            "ui/instructions/instructions.css",
+        ],
+    ),
 ];

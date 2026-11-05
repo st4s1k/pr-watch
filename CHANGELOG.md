@@ -16,6 +16,15 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** `It is a draft` is now point 4 of the ready check, as in the old app. It was point 6.
 - **Fixed** A reply whose post timed out is marked `unsure` on the card. The next try still reads the thread first.
 
+### Settings and the first run look as they did before the switch
+
+- **Changed** Each field sits beside its name. Model per review is one row per kind, with Model and Effort side by side.
+- **Changed** The sidebar has its line above Advanced and each section its one-line description. The Save bar shows
+  Undo last save, the number of changes, Discard and Save.
+- **Changed** Repos & rules shows each repo with its switch and ⋯. The rules sit in a timeline with the built-in ones
+  locked, then the Effective settings grid and the Groups.
+- **Changed** A phone shows the list of sections first, then one section under "‹ Settings".
+
 ## v1.291.5 · 2026-11-05
 
 ### A PR left on a merged PR's deleted branch is moved onto main

@@ -147,11 +147,48 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
         .cloned()
         .collect();
     View {
-        rules: json!({"groups": zones, "fresh": fresh, "next": rows.len(),
+        rules: json!({"groups": zones, "fresh": fresh, "next": rows.len(), "fixed": fixed(&expanded(&edited)),
             "repos": table["grid"]["repos"], "authors": raw["groups"].as_object().map_or(vec![], |g| g.keys().cloned().collect()),
             "refused": rules::refusals().to_string()}),
         grid: table["grid"].clone(),
     }
+}
+
+/// The built-in rules as read-only lines: how each repo's PRs are reviewed by its Auto review switch, and Everyone's by
+/// Automatic review, Reviews and Automation.
+fn fixed(config: &Value) -> Value {
+    let given = effective::built_in(config);
+    let level = |value: &Value| value.as_str().unwrap_or("ask").to_string();
+    let words = |level: &str| match level {
+        "none" => "are",
+        "ask" => "are reviewed",
+        _ => "get",
+    };
+    let named = |level: &str| {
+        LEVELS
+            .iter()
+            .find(|(v, _)| *v == level)
+            .map_or(level, |(_, label)| *label)
+            .to_string()
+    };
+    let repos: Vec<Value> = given["repos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|repo| {
+            let level = level(&repo["level"]);
+            json!({"name": repo["name"], "verb": words(&level), "level": named(&level),
+                "source": format!("Repos switch {}", if repo["on"] == json!(true) { "on" } else { "off" })})
+        })
+        .collect();
+    let all = &given["everyone"];
+    let level = level(&all["review_level"]);
+    let switches: Vec<Value> = WORDS
+        .iter()
+        .map(|(key, word, yes, no)| json!({"word": word, "value": if all[key] == json!(true) { yes } else { no }}))
+        .collect();
+    json!({"repos": repos, "everyone": {"verb": words(&level), "level": named(&level), "switches": switches,
+        "source": "Automatic review switch · Settings › Automation"}})
 }
 
 fn card(

@@ -7,7 +7,6 @@ use prw_settings::fields::FIELDS;
 
 /// Fields nothing reads yet. It may only shrink: a field leaves it when code reads it (the test says so).
 const UNREAD: &[&str] = &[
-    "auto_review.session_minutes",
     "auto_review.quiet_minutes",
     "review_level",
     "merged_keep",

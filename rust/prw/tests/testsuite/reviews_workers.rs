@@ -260,7 +260,7 @@ fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session
     assert_eq!(w.state_of("review-orders-201"), "ended");
     let stop = press(json!({"action": "review-stop", "repo": "orders", "pr": 201}));
     assert_eq!(stop["ok"], false);
-    assert_eq!(stop["message"], "orders #201 is not an open PR");
+    assert_eq!(stop["message"], "orders #201: no review to stop");
     assert!(
         stop["status"]["background"].is_object(),
         "a refusal carries the state too"

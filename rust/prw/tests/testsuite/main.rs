@@ -64,6 +64,7 @@ mod pr_push;
 mod pr_rebase;
 mod pr_state;
 mod reviews_ended_head_reviewed;
+mod reviews_hung_pass;
 mod reviews_lock_note;
 mod reviews_one_row;
 mod reviews_out_of_date;

@@ -1,0 +1,97 @@
+//! A pass that hangs: its session went idle with the pass still Running, or the pass ran past its time limit
+//! (`auto_review.session_minutes`) with no word from its session. The app ends it, which frees its worker.
+use std::path::Path;
+
+use prw_core::door;
+use prw_core::keep;
+use prw_core::settings;
+use prw_core::wire::{usage, Failure};
+use prw_pr::engine::Ctx;
+use prw_sessions::{end, record};
+
+use crate::queue::{self, Entry};
+use crate::{act, claim, holds, pass, runs};
+
+/// The head a pass was stopped on at its time limit: the first such stop is tried once more.
+const LIMIT_STOP: &str = "pass-limit";
+
+/// Ends each Running pass whose session is idle or whose time is up.
+pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let seconds = settings::session_minutes(state_dir) * 60;
+    for key in pass::keys_in(ctx, "running")? {
+        let Some(kept) = door::read(ctx.conn, pass::PASS, &key)? else {
+            continue;
+        };
+        let idle = pass::session(ctx, &key)?
+            .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+            .is_some_and(|session| session.state == "idle");
+        let late = ctx.now - kept.since >= seconds;
+        if idle || late {
+            end_running(ctx, state_dir, &key, ("hung", "app"))?;
+            let head = ended_head(ctx, &key)?;
+            if late && !idle && try_again(ctx, &key, &head)? {
+                continue;
+            }
+            pass::ended_on(ctx, &key, &head)?;
+            queue::del(ctx.conn, &key)?;
+            holds::clear(ctx.conn, &key)?;
+        }
+    }
+    Ok(())
+}
+
+fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    Ok(match pass::head_read(ctx, key)? {
+        Some(head) => head,
+        None => ctx.picture(key)?.head,
+    })
+}
+
+/// Ends the pass of `key` (Running or Paused) by `move_by` (event, who): its session closes and its claim goes, its
+/// run so far is saved, its worker is free. Works whatever its PR's state.
+pub fn end_running(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    (event, by): (&str, &str),
+) -> Result<(), Failure> {
+    end_session(ctx, state_dir, key)?;
+    pass::go(ctx, key, event, by)?;
+    let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
+    runs::stopped(ctx, key, mine);
+    Ok(())
+}
+
+/// The first stop at the time limit for this head queues the pass once more, last in line; true when it did.
+fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
+    if keep::note_get(ctx.conn, LIMIT_STOP, key)?.as_deref() == Some(head)
+        || !act::reviewable(ctx, key)
+    {
+        return Ok(false);
+    }
+    keep::note_put(ctx.conn, LIMIT_STOP, key, head)?;
+    pass::queue(ctx, key)?;
+    let lines = ctx.picture(key).map_or(0, |picture| picture.size);
+    let entry = Entry {
+        at: ctx.now,
+        lines,
+        retry: true,
+        ..Entry::default()
+    };
+    queue::put(ctx.conn, key, &entry)?;
+    Ok(true)
+}
+
+fn end_session(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), Failure> {
+    let session = pass::session(ctx, key)?
+        .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
+        .filter(|session| session.state != "ended");
+    if let Some(session) = session {
+        end::close(ctx.conn, state_dir, &session).map_err(usage)?;
+        // a later pass is a new session: it takes the PR at once, not after the claim goes stale
+        for held in claim::of_session(ctx.conn, &session.id)? {
+            claim::release(ctx.conn, &held, &session.id)?;
+        }
+    }
+    Ok(())
+}

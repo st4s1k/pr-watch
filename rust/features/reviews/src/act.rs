@@ -11,7 +11,7 @@ use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
-use crate::{claim, closes, holds, level, pass, refschange, start, ticketprint, view};
+use crate::{claim, closes, holds, hung, level, pass, refschange, start, ticketprint, view};
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
@@ -38,6 +38,7 @@ pub fn queued(ctx: &Ctx) -> usize {
 /// A pass whose session ended is over; it does not start again by itself for that head.
 fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let _ = end::reap(ctx.conn, state_dir);
+    hung::run(ctx, state_dir)?;
     for state in ["running", "paused"] {
         for key in pass::keys_in(ctx, state)? {
             let id = pass::session(ctx, &key)?.unwrap_or_default();
@@ -97,7 +98,9 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let open = open_keys(ctx)?;
     for key in pass::keys_in(ctx, "queued")? {
         let asked = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
-        let wanted = reviewable(ctx, &key) && (asked || by_itself(ctx, state_dir, &rules, &key));
+        let retry = queue::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
+        let wanted =
+            reviewable(ctx, &key) && (asked || retry || by_itself(ctx, state_dir, &rules, &key));
         if !wanted {
             pass::go(ctx, &key, "drop", "app")?;
             queue::del(ctx.conn, &key)?;

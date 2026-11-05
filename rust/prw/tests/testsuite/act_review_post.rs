@@ -170,6 +170,21 @@ fn comments_only_posts_comments_and_a_note_and_never_an_approval_or_a_change_req
 }
 
 #[test]
+fn an_inline_comment_goes_up_without_a_side_field_so_an_enterprise_schema_accepts_it() {
+    let s = Sandbox::new(PRW);
+    s.config(COMMENTS_ONLY);
+    world(&s);
+    started(&s);
+    assert_eq!(findings(&s).code, 0);
+    let review = posts(&s)
+        .into_iter()
+        .find(|call| call.contains("Rename this."))
+        .unwrap();
+    assert!(review.contains("comments[][line]=4"), "{review}");
+    assert!(!review.contains("side"), "{review}");
+}
+
+#[test]
 fn a_full_review_that_ends_with_request_posts_no_review_and_dismisses_its_lock() {
     let s = Sandbox::new(PRW);
     s.config(FULL_MANUAL);

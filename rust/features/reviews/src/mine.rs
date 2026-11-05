@@ -25,7 +25,8 @@ const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read 
 pub fn first_words(repo: &str, number: &str) -> String {
     format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
-         write the findings file it names, then end with `prw review self-end {repo} {number}`."
+         write the findings file it names, then end with `prw review self-end {repo} {number}`. \
+         Your folder is not a git repo, so `git show` and `git diff` fail there: read the change and the code with `prw read code`."
     )
 }
 

@@ -125,6 +125,7 @@ mod settings_rows;
 mod settings_screens;
 mod settings_stylesheet;
 mod settings_tools;
+mod short_passes;
 mod skills;
 mod status_header;
 mod status_reviews;

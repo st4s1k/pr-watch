@@ -6,7 +6,11 @@ use std::path::Path;
 use prw_settings::fields::FIELDS;
 
 /// Fields nothing reads yet. It may only shrink: a field leaves it when code reads it (the test says so).
-const UNREAD: &[&str] = &["auto_review.quiet_minutes", "review_level", "update_branch"];
+const UNREAD: &[&str] = &["auto_review.quiet_minutes", "update_branch"];
+
+/// Fields the settings crate reads itself (its rules resolve them) and others get by calling it: the field and the
+/// call that code outside settings/ makes to read it.
+const READ_THROUGH: &[(&str, &str)] = &[("review_level", "level::for_auto(")];
 
 fn sources(dir: &Path, found: &mut Vec<String>) {
     let skip = ["target", "tests", "settings", "pages"];
@@ -34,7 +38,10 @@ fn every_setting_is_read_by_code_outside_settings_and_pages() {
     let mut wrong = Vec::new();
     for field in &FIELDS {
         let last = field.key.rsplit('.').next().unwrap();
-        let read = code.contains(&format!("\"{last}\""));
+        let through = READ_THROUGH
+            .iter()
+            .any(|(key, call)| *key == field.key && code.contains(call));
+        let read = code.contains(&format!("\"{last}\"")) || through;
         let listed = UNREAD.contains(&field.key);
         if !read && !listed {
             wrong.push(format!(

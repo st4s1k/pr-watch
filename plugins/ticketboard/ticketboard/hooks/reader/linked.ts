@@ -8,6 +8,13 @@ import { pool } from './words.ts'
 // A merged PR's deploy is followed for 3 days; after that it says merged, and GitHub is not asked
 export const DEPLOY_DAYS = 3
 
+// `host/owner/name` of a PR's page
+export const hostRepo = (url: string) => /^https?:\/\/([^/]+\/[^/]+\/[^/]+)\/pull\//.exec(url)?.[1] || ''
+
+// Merged in the last DEPLOY_DAYS: its deploy is followed
+export const followed = (pr: { state: string; mergedAt?: string }, nowMs: number) =>
+  pr.state === 'MERGED' && nowMs - Date.parse(pr.mergedAt || '') < DEPLOY_DAYS * 24 * 3600 * 1000
+
 // A PR in one word: open, closed, merged; a merged one's deploy, from its repo's push runs on its base whose workflow's
 // name says deploy, started after the merge: deployed (one ended green), deploying (one runs), deploy failed (all
 // ended red); merged while there is none. Pure.
@@ -27,9 +34,8 @@ export async function linkedPrs(facts: Facts, keys: string[], nowMs: number): Pr
     const prs = await facts.keyPrs(key)
     if (!prs) return
     const read = await pool(prs, 4, async (p): Promise<LinkedPr | null> => {
-      const repo = /^https?:\/\/([^/]+\/[^/]+\/[^/]+)\/pull\//.exec(p.url)?.[1] || ''
-      const recent = p.state === 'MERGED' && nowMs - Date.parse(p.mergedAt) < DEPLOY_DAYS * 24 * 3600 * 1000
-      const runs = recent && repo ? await facts.pushRuns(repo, p.baseRefName) : []
+      const repo = hostRepo(p.url)
+      const runs = followed(p, nowMs) && repo ? await facts.pushRuns(repo, p.baseRefName) : []
       if (!runs) return null                                                          // no answer: not "merged" by mistake
       return { number: p.number, url: p.url, repo: repo.split('/').at(-1)!, title: p.title, base: p.baseRefName, ...prState(p, runs) }
     })

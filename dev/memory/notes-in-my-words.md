@@ -36,3 +36,8 @@ one. **Why:** the same day I wrote four guessed times into topic files again (14
 
 A message quoted word for word goes in a `>` blockquote. `prw writing check` skips it, while a quote over several lines
 fails on its colons (2026-11-05, twice).
+
+A committed note never names a job repo, a job session or a person from the job. tests/strings.sh refuses the commit,
+and the note then sits uncommitted. Write "#139", "a job session" or "the stacked PR" instead. **Why:** on 2026-11-05
+a settle's DECISIONS line and two memory lines named the job repo, and they stayed uncommitted until the next commit
+was refused. Topic files are not committed, so they may keep the names.

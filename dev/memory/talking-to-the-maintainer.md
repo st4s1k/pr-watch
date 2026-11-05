@@ -32,6 +32,10 @@ mind, not an executor.
   round; a fact is mine to find (an agent looks it up), never a question; the topic is settled when nothing is open.
   The maintainer, 2026-10-24: "if you need decisions give me a quiz", after a prose answer that ended with an open
   question.
+  A quiz's options say what the maintainer sees happen, not code words. Before the quiz, say in steps what happens
+  today, with one real case. On 2026-11-05 the maintainer answered "dont understand" to options about "command forms"
+  and "the prw sessions call". Asked again as "a session types `prw conflicts-solved`; an update replaces PR Watch",
+  they picked at once.
 
 ## Answer every question
 

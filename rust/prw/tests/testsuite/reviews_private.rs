@@ -441,3 +441,76 @@ fn a_review_word_takes_the_short_name_the_full_name_and_owner_slash_name() {
     let said = refused(&session(&w, &["review", "status", "orders", "171"]));
     assert!(said.contains("is not a repo prw watches"), "{said}");
 }
+
+#[test]
+fn review_now_moves_nothing_while_a_fix_session_works_and_the_start_moves_the_pr() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    check(&w, T0);
+    check(&w, T1);
+    let server = serve(&w, T2);
+    assert_eq!(press(&server, "review-mine").1["ok"], true);
+    let start = session(&w, &["review", "self-start", "orders", "167"]);
+    let file = file_of(&start);
+    write_findings(
+        &file,
+        &remote.head,
+        json!([{"file": "b.txt", "line": 1, "title": "Rename the thing", "problem": "The name lies.",
+                "fix": "let total = 1;", "severity": "critical"}]),
+        json!([]),
+    );
+    one_line(&session(
+        &w,
+        &["review", "self-end", "orders", "167", "--file", &file],
+    ));
+    session_ends(&w);
+    assert_eq!(state(&w), "fixing", "findings make Fixing");
+
+    // the fix session works the PR: Review now queues the pass and the PR stays Fixing, owned by that session
+    let folder = w.folder("fix");
+    let fix = w.start(
+        "fix",
+        "fix",
+        &[
+            "--repo",
+            "orders",
+            "--pr",
+            "167",
+            "--ticket",
+            "ORD-5",
+            "--folder",
+            folder.to_str().unwrap(),
+        ],
+    );
+    let holder = fix["id"].as_str().unwrap().to_string();
+    let (code, said) = press(&server, "review-mine");
+    assert_eq!((code, &said["ok"]), (200, &json!(true)), "{said}");
+    assert_eq!(
+        said["message"],
+        format!("orders #167: queued, waits for {holder} to close"),
+        "{said}"
+    );
+    assert!(said["busy"].is_null(), "{said}");
+    assert_eq!(state(&w), "fixing", "the press moves nothing");
+    let cards = w.s.prw(&["cards", "--json"]).json();
+    let card = cards["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|card| card["key"] == "orders#167")
+        .cloned()
+        .expect("the card");
+    assert!(card["queued"].is_object(), "its pass is queued: {card}");
+
+    // the fix session closes: the review really starts, and only then the PR is In review
+    w.s.prw(&["send", &holder, "quit"]);
+    assert!(
+        wait(|| w.session(&holder).is_none()),
+        "the fix session ended"
+    );
+    check(&w, T3);
+    assert!(w.session(REVIEW).is_some(), "the review started");
+    assert_eq!(state(&w), "in_review", "the start moved it");
+    server.stop();
+}

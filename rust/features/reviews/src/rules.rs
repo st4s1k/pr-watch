@@ -94,3 +94,5 @@ pub fn worker(queue: &str) -> Option<&'static str> {
 }
 
 pub const MOST: u64 = AT_ONCE_MOST;
+/// A raise to more workers than this asks, with its cost, even when "add" is the kept answer.
+pub const ALWAYS_PAST: u64 = 4;

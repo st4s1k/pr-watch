@@ -438,3 +438,29 @@ fn the_type_scale_has_one_size_each_and_a_name_is_never_bigger_than_its_head() {
         "row labels are never bigger than their section's head: {got}"
     );
 }
+
+#[test]
+fn the_effort_default_names_the_effort_claude_code_runs_at_from_its_env_or_its_settings() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let claude = s.home().join(".claude");
+    fs::create_dir_all(&claude).unwrap();
+    fs::write(
+        claude.join("settings.json"),
+        json!({"effortLevel": "high"}).to_string(),
+    )
+    .unwrap();
+    let server = Server::start(&s, &[]);
+    let html = server.page("/settings/reviews").body;
+    assert_eq!(
+        html.matches("Default · High").count(),
+        10,
+        "one for each kind of session: {html}"
+    );
+    assert!(!html.contains("Claude Code&#x27;s"), "{html}");
+    server.stop();
+    // the env variable wins, as in Claude Code
+    let server = Server::start(&s, &[("CLAUDE_CODE_EFFORT_LEVEL", "xhigh")]);
+    let html = server.page("/settings/reviews").body;
+    assert_eq!(html.matches("Default · Extra high").count(), 10, "{html}");
+}

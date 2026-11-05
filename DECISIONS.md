@@ -6655,6 +6655,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   minutes. A fold may fail its check more often, about 82 times in 100 at 4 parts, and still needs fewer checks than
   its parts alone. A fold of bugs keeps the kind bug, so its bugs ship as soon as before. Why: the maintainer,
   2026-11-05, "can we group rust queue items more into larger items?".
+  Then (2026-11-05 02:57), quiz picks "Yes, all" and "XL for big folds". More joins take the lane to about 33 items. A
+  fold of 5 parts, or with 3 or more M parts, is XL and builds at Sonnet xhigh; XL waits behind the L items in L's turn.
+  This replaces "Its size stays L" in "A fold is built whole". Why: the maintainer, 2026-11-05, "we have XL as well, never used".
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

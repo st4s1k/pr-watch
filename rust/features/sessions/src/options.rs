@@ -27,14 +27,13 @@ impl Job<'_> {
         }
     }
 
-    /// `<job>-<ticket>-<repo>-<pr>`: no PR yet, no PR part; no ticket, no ticket part. The ticket keeps its case.
+    /// `<job>-<ticket>-<repo>-<pr>`: no PR yet, no PR part; no ticket, no ticket part. The ticket keeps its case. A
+    /// part of a ticket in another repo (`<KEY>@<repo>`) names its repo once.
     pub fn name(&self) -> String {
-        let parts = [
-            self.kind.spec().name,
-            self.ticket,
-            &self.repo.to_lowercase(),
-            self.pr,
-        ];
+        let repo = self.repo.to_lowercase();
+        let ticket = self.ticket.replace('@', "-");
+        let repo = if self.ticket.contains('@') { "" } else { &repo };
+        let parts = [self.kind.spec().name, &ticket, repo, self.pr];
         parts
             .iter()
             .filter(|part| !part.is_empty())

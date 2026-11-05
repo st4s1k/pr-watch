@@ -28,6 +28,7 @@ mod mirror;
 mod moves;
 mod mysession;
 mod others;
+mod parts;
 mod path;
 mod pick;
 mod pickcode;
@@ -181,6 +182,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     lines.extend(moves::follow(state_dir, conn, &jira, &data, now));
     lines.extend(flow::follow(state_dir, reg, conn, &data, now));
     lines.extend(auto::follow(state_dir, reg, conn, &data, now));
+    lines.extend(parts::follow(state_dir, conn, &data));
     lines.extend(back::follow(state_dir, conn, &jira, &data));
     lines.extend(sprintmove::follow(state_dir, conn, &jira, &data));
     lines.extend(triage::follow(state_dir, conn, &jira, &data, now));

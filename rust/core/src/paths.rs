@@ -117,11 +117,17 @@ pub fn checkouts(state_dir: &Path) -> PathBuf {
     state_dir.join("checkouts")
 }
 
-/// A ticket's own folder (`$WORK`): its plan, notes and drafts, in PR Watch's state folder.
+/// A ticket's own folder (`$WORK`): its plan, notes and drafts, in PR Watch's state folder. A part of the ticket in
+/// another repo (`<KEY>@<repo>`) works in its ticket's folder.
 pub fn ticket_work(state_dir: &Path, key: &str) -> PathBuf {
     state_dir
         .join("tickets")
-        .join(key.replace(['/', '\\'], "_"))
+        .join(ticket_of(key).replace(['/', '\\'], "_"))
+}
+
+/// The ticket of a unit key: `<KEY>` for `<KEY>@<repo>` (a part in another repo) and for `<KEY>` itself.
+pub fn ticket_of(unit: &str) -> &str {
+    unit.split_once('@').map_or(unit, |(key, _)| key)
 }
 
 /// The folder a chat's session works in.

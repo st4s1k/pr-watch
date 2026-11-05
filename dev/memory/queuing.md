@@ -156,6 +156,9 @@ never a started agent.
 queue-add takes a Markdown item, not JSON: the first line is `**<title>** *(S · bug)*`, then Why, What you'll see,
 Expected, Confirmed. It writes the .json and dev/queue/items/<name>.md itself. Why: on 2026-11-03 I gave it JSON and
 wrote items/ by hand, and it refused twice.
+A Confirmed line stays on one line, however long. queue-add keeps only its first line in the item's JSON. The rest
+stays behind as a stray line at the end of the text. On 2026-11-06 at 01:18 my wrapped Confirmed line lost its date
+that way, and the item was queued a second time.
 
 The kind in the size tag is one of bug, parity, behaviour, feature, docs, polish (`dev/devboard/hooks/reader/order.ts:17`). The lane is not a kind. On 2026-11-03 I wrote `*(M · tools)*`, and queue-add refused it.
 On 2026-11-04 00:33 I wrote a tools item by hand with "kind": "port". The queue sync refused it and committed nothing written by hand for 35 minutes (error-runner-3476e121e160). Queue through queue-add, never a hand-made JSON; a port is "parity".

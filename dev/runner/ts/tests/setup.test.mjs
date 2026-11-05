@@ -1,6 +1,6 @@
 // dev/setup.sh hooks: the dev session's hooks in the clone's .claude/settings.local.json, the usage gate before a
-// workflow, the session size reminder and the open topics at a new chat, each run as run-queue.sh <tool>, and /settle's Stop
-// hook (prw-dev settle stop); a hook of ours already there (its Python file before the dev side was
+// workflow, the session size reminder and the open topics at a new chat, each run as run-queue.sh <tool>, and the settle mod
+// (its old Stop hook, prw-dev settle stop, is dropped); a hook of ours already there (its Python file before the dev side was
 // TypeScript, or from another folder) replaced in its place, none doubled, a hook of yours kept; the runner's
 // commands allowed once; run again, it changes nothing and says so.
 // A copy of setup.sh in a temp clone, a temp HOME; never the real ~/.claude. It was devboard/tests/test_setup.py.
@@ -29,6 +29,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
         timeout: 60 }] }],
       UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo mine' }] },
         { hooks: [{ type: 'command', command: `/usr/bin/python3 ${old}/hooks/session-size-reminder.py`, timeout: 10 }] }],
+      Stop: [{ hooks: [{ type: 'command', command: `SETTLE_SENT=/x ${old}/board-window/target/release/prw-dev settle stop ${old}`,
+        timeout: 10 }] }],
       SessionStart: [{ matcher: 'clear', hooks: [{ type: 'command', command: `${old}/run-queue.sh resume-after-clear`, timeout: 10 }] }],
     },
     permissions: { allow: [`Bash(${t}/run-queue.sh:*)`] },
@@ -49,10 +51,10 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
   assert.equal(prompt[3], `${t}/board-window/target/release/prw-dev topics prompt ${t}`)
   assert.deepEqual(hook('SessionStart'), { matcher: 'startup|clear', hooks: [{ type: 'command',
     command: `${t}/board-window/target/release/prw-dev topics start ${t}`, timeout: 10 }] })
-  assert.deepEqual(hook('Stop'), { hooks: [{ type: 'command',
-    command: `${t}/board-window/target/release/prw-dev settle stop ${t}`, timeout: 10 }] })
-  assert.deepEqual(hook('Stop', 1), { hooks: [{ type: 'command',
-    command: `${t}/board-window/target/release/dev-open-question`, timeout: 10 }] })
+  assert.deepEqual(settings.hooks.Stop, [{ hooks: [{ type: 'command',
+    command: `${t}/board-window/target/release/dev-open-question`, timeout: 10 }] }])   // the old settle Stop hook is gone
+  assert.deepEqual(settings.enabledPlugins, { 'settle-mod@pr-watch-tools': true })
+  assert.deepEqual(settings.extraKnownMarketplaces['pr-watch-tools'], { source: { source: 'directory', path: t } })
   assert.deepEqual(settings.permissions.allow, [`Bash(${t}/run-queue.sh:*)`, `Edit(${t}/**)`])
   const before = read(file)
   const again = setup()

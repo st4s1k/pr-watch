@@ -11,6 +11,7 @@
     "../runner/ts",
     "../usage",
     "../hooks",
-    "../pictures"
+    "../pictures",
+    "../settle-mod"
   ]
 }

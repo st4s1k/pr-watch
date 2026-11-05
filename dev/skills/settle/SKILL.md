@@ -3,7 +3,7 @@ name: settle
 description: Settle the topic: check its decision and item, sort its lessons, save the hand-over, clear and resume. Use on /settle, or when the maintainer's message opens a new topic while the current one is settled.
 allowed-tools: Bash(dev/board-window/target/release/prw-dev settle save *) Bash(prw writing check *)
 metadata:
-  skill-docs-version: "6"
+  skill-docs-version: "7"
 ---
 
 The maintainer (2026-11-01): "we don't need to clear based on chat size, but based on topic lifecycle, then persist the
@@ -25,7 +25,7 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
 3. The topic's file `dev/topics/<name>.md` (make the folder if it is not there): a header (name, one line, state,
    opened), then the notes. Pictures: a session's pasted images stay in its own folder, which the session after the
    clear cannot find. Copy each image the topic or the carried message still needs from `images/<N>.png` beside the
-   session's scratchpad folder to `dev/topics/images/<N>.png` (git ignores it), and put that path in `points` (save refuses a carried "[Image #N]" without it). Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
+   session's scratchpad folder to `dev/topics/images/<topic>-<N>.png` (git ignores it; a message carried again under another topic needs a copy under that topic's name), and put that path in `points` (save refuses a carried "[Image #N]" without it). Finished: `"done": true` (save moves it to `dev/topics/done/`; then point at the
    DECISIONS line and the items, not at it).
 4. Save:
 
@@ -41,5 +41,5 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
    topic, `carried` is the maintainer's message word for word; do not answer it here. Waiting topics (`dev/topics/*.md`
    with "State: waiting"): put each file in `points`, oldest first. With no new message, `carried` is the oldest
    one's message, so the resume takes it up (the maintainer, 2026-11-03). A refusal names what to fix: fix it and save again.
-5. Last line: "Settled: <topic>. Clearing." The Stop hook types /clear; the resume after it answers the carried
+5. Last line: "Settled: <topic>. Clearing." The settle mod clears the chat and sends resume; the resume after it answers the carried
    message, then takes the waiting topics in order: set the next one's state to open when it starts.

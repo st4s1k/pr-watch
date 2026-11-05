@@ -80,8 +80,8 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - `usage/`: Claude usage (`run-queue.sh usage`), the gate's curves and the builds' own use; its plain run, `--series` and `--figures` (the Usage card's numbers, as JSON) in Rust (`board-window/src/cmds/usage/`).
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
-  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); a Stop
-  hook, `prw-dev settle stop` (`board-window/src/settle.rs`), types /clear after /settle (`skills/settle/`).
+  `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); the settle
+  mod (`settle-mod/`) runs `prw-dev settle stop` (`board-window/src/settle.rs`) at each reply's end and /clears when it prints clear, then sends "resume" (`skills/settle/`).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side). PR Watch's tracked files
   keep no real names; a picture that shows a real word is refused. Output goes to `shots/` and `mockups/` (not in git).
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).

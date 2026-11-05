@@ -230,9 +230,7 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     fs::create_dir_all(links.join("pr-mine")).unwrap();
     fs::write(links.join("pr-mine/SKILL.md"), "mine\n").unwrap();
 
-    let done = up
-        .prw(&["update", "apply", "--jobs", "finish", "--json"])
-        .json();
+    let done = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(done["ok"], true, "{done}");
     let steps = done["steps"].to_string();
     assert!(
@@ -290,22 +288,12 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     assert_eq!(answer["message"], "v1.1.0 is available");
     assert!(found["checkedAt"].is_string(), "{found}");
 
-    // A running job and `ask`: the answer asks, nothing changes.
+    // A running session does not hold Update: the bad archive below is refused for its SHA-256 alone.
     up.job();
-    let asked = up
-        .prw(&["update", "apply", "--jobs", "ask", "--json"])
-        .json();
-    assert_eq!(asked["ok"], false, "{asked}");
-    assert_eq!(asked["ask"]["release"], "v1.1.0");
-    assert_eq!(asked["ask"]["running"][0], "orders#121 · fix");
-    assert_eq!(up.marker(), "old");
-    assert!(!up.actions().contains("v1.1.0"), "{}", up.actions());
 
     // A bad SHA-256 refuses the swap with one line; the old app stays and no download is left.
     gh_world(s, &put_archive(&s.root().join("assets"), true));
-    let bad = up
-        .prw(&["update", "apply", "--jobs", "finish", "--json"])
-        .json();
+    let bad = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(bad["ok"], false, "{bad}");
     let said = bad["message"].as_str().unwrap();
     assert!(said.contains("SHA-256") && !said.contains('\n'), "{said}");
@@ -319,9 +307,7 @@ fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
 
     // The good one: swapped, the skills merged, one line in actions.log.
     gh_world(s, &put_archive(&s.root().join("assets"), false));
-    let done = up
-        .prw(&["update", "apply", "--jobs", "finish", "--json"])
-        .json();
+    let done = up.prw(&["update", "apply", "--json"]).json();
     assert_eq!(done["ok"], true, "{done}");
     assert_eq!(
         (done["from"].as_str(), done["to"].as_str()),
@@ -442,7 +428,7 @@ fn after_the_app_swapped_prw_serve_starts_again_from_the_new_app_on_the_same_por
     let before = server.page("/api/status").json()["update"]["version"].clone();
     assert_eq!(before, "v1.0.0");
 
-    let done = server.api("POST", "/api/update", &json!({"jobs": "finish"}));
+    let done = server.api("POST", "/api/update", &json!({}));
     assert_eq!(done.code, 200, "{}", done.body);
     assert_eq!(done.json()["restarting"], true, "{}", done.body);
     assert_eq!(up.marker(), "new");
@@ -472,7 +458,7 @@ fn nothing_restarts_when_the_swap_is_refused() {
     let _quit = QuitAtEnd(&up);
     let mut server = serve_with_update(&up, true);
 
-    let refused = server.api("POST", "/api/update", &json!({"jobs": "finish"}));
+    let refused = server.api("POST", "/api/update", &json!({}));
     assert_eq!(refused.code, 409, "{}", refused.body);
     assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
     assert_eq!(up.marker(), "old");
@@ -508,7 +494,7 @@ fn the_download_from_another_github_host_has_no_hostname_flag() {
 }
 
 #[test]
-fn the_automatic_update_waits_for_a_job_then_installs_and_says_so() {
+fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     let up = Setup::new(r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "auto_update": true}"#);
     let s = &up.w.s;
     gh_world(s, &put_archive(&s.root().join("assets"), false));
@@ -520,38 +506,25 @@ fn the_automatic_update_waits_for_a_job_then_installs_and_says_so() {
     ];
     let auto = || up.w.run(&env, "", &["update", "auto", "--json"]).json();
 
-    assert_eq!(
-        up.w.run(&env, "", &["update", "check", "--json"]).json()["update"]["behind"],
-        1
-    );
     up.job();
-    let waiting = auto();
-    assert_eq!(waiting["action"], "deferred", "{waiting}");
-    assert_eq!(up.marker(), "old");
-    let status = up.w.run(&env, "", &["update", "status", "--json"]).json();
+    let looked = up.w.run(&env, "", &["update", "check", "--json"]).json();
+    assert_eq!(looked["update"]["behind"], 1, "{looked}");
     assert_eq!(
-        status["update"]["autoWait"]["release"], "v1.1.0",
-        "{status}"
+        looked["install"], true,
+        "a session does not hold the page's install: {looked}"
     );
-    assert!(
-        up.actions().contains("auto-update of v1.1.0 not now"),
-        "{}",
-        up.actions()
-    );
+    assert!(looked["notNow"].is_null(), "{looked}");
 
-    // The job ends; the next try installs, once, with one notification.
-    for session in up.w.sessions() {
-        s.prw(&["send", session["id"].as_str().unwrap(), "quit"]);
-    }
-    assert!(common::wait(|| up.w.sessions().is_empty()), "the job ended");
     let installed = auto();
     assert_eq!(installed["action"], "updated", "{installed}");
     assert_eq!(up.marker(), "new");
+    assert_eq!(up.w.sessions().len(), 1, "the session goes on");
+    let actions = up.actions();
     assert!(
-        up.actions().contains("auto-update v1.0.0 -> v1.1.0"),
-        "{}",
-        up.actions()
+        actions.contains("auto-update v1.0.0 -> v1.1.0"),
+        "{actions}"
     );
+    assert!(!actions.contains("not now"), "{actions}");
     let said = fs::read_to_string(notices).unwrap();
     assert_eq!(said.lines().count(), 1, "{said}");
     assert!(said.contains("v1.1.0"), "{said}");

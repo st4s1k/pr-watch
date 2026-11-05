@@ -13,7 +13,6 @@ use serde_json::{json, Value};
 
 use crate::appswap::{self, Refusal};
 use crate::here::{self, Here};
-use crate::hold::{self, How};
 use crate::releases::Release;
 use crate::{lock, look, saved};
 
@@ -47,9 +46,8 @@ fn failed(message: impl Into<String>) -> Value {
 }
 
 /// Installs the newest release. Returns `{ok, message, steps, from, to, updated}`, and `retry` with a failure that may
-/// pass by itself (a fetch, a download). `how` starts the actions.log line ("update", or "auto-update"). `jobs`: what
-/// to do when jobs run (hold.rs).
-pub fn apply(state_dir: &Path, how: &str, jobs: How) -> Value {
+/// pass by itself (a fetch, a download). `how` starts the actions.log line ("update", or "auto-update").
+pub fn apply(state_dir: &Path, how: &str) -> Value {
     let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
     let Some(_lock) = lock::take(state_dir) else {
         return json!({"ok": false, "retry": true, "busy": true, "message": "an update is already running"});
@@ -131,9 +129,6 @@ pub fn apply(state_dir: &Path, how: &str, jobs: How) -> Value {
     if dry {
         return json!({"ok": true, "message": format!("dry run: would install {version} -> {release} ({behind} release(s))"),
             "steps": [], "old": local, "new": local, "updated": false});
-    }
-    if let Some(answer) = hold::hold(state_dir, release, version, jobs) {
-        return answer;
     }
     let done = match &here.app {
         Some(_) => install_app(state_dir, &here, &found, &info, how),

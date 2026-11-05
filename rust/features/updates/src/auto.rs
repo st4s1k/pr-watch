@@ -1,6 +1,6 @@
 //! The automatic update (`auto_update`): tried by `tick` between two checks once a look found a new release. The same
-//! safe path as the Update button (apply.rs), once per release and never while a job uses what it changes; one
-//! notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
+//! safe path as the Update button (apply.rs), once per release, also while sessions work
+//! (they go on calling the new `prw`), with one notification with what changed, or why it was refused. A fetch or a download that fails is tried again 30 min
 //! later, with no notification.
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::here::Here;
-use crate::hold::{self, How};
+use crate::hold;
 use crate::time::{self, Window};
 use crate::{apply, look, notes, saved};
 
@@ -76,16 +76,9 @@ pub fn auto(state_dir: &Path) -> Value {
         }
         Window::Open => {}
     }
-    let result = apply::apply(state_dir, "auto-update", How::Wait);
-    if result["busy"] == true || result["waits"] == true {
-        return answer(
-            if result["busy"] == true {
-                "busy"
-            } else {
-                "deferred"
-            },
-            result["message"].as_str().unwrap_or_default(),
-        );
+    let result = apply::apply(state_dir, "auto-update");
+    if result["busy"] == true {
+        return answer("busy", result["message"].as_str().unwrap_or_default());
     }
     let reason = result["message"]
         .as_str()
@@ -103,7 +96,7 @@ pub fn auto(state_dir: &Path) -> Value {
     } else if result["ok"] == true {
         return answer("none", reason);
     } else if result["retry"] == true {
-        hold::wait_auto(state_dir, &release, &reason, time::RETRY, None);
+        hold::wait_auto(state_dir, &release, &reason, time::RETRY);
         saved::remember(
             state_dir,
             json!({"autoRetry": {"release": release, "at": clock::stamp(clock::now())}}),

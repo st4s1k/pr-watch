@@ -2153,7 +2153,6 @@ dependencies = [
  "prw-errors",
  "prw-install",
  "prw-loop",
- "prw-sessions",
  "serde_json",
  "sha2",
  "zip",

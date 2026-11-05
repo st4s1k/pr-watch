@@ -11,38 +11,26 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 - **Update**, green, in the header: shows when a new release is out and nothing installs it: not while an update
   installs (the version's tooltip says so), and with auto-update on only when it cannot install by itself. Its
   tooltip names the release, with one notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
-  auto-update on, a release that waits to install by itself says why: "Changes the review machinery; installs by
-  itself when the review of api #212 ends, or press Update to install now". It names the jobs that run at that
-  moment, never the ones that ran when it began to wait, and installs the moment the last one ends (a pass ends, a
-  Stop), not at the next look. With none left, **Update** says "Nothing runs now: installing" and
-  installs.
+  auto-update on, a release that did not install by itself says why and when it tries again ("Not installed by
+  itself: the download failed · next try 14:35").
 - **Check for updates**, in the links at the top of the side column: looks now. With auto-update on it installs what it finds at
-  once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now: it
-  changes the review machinery while the review of api #212 runs · it installs when that ends, or press Update".
+  once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now:
+  this copy has local changes".
 - **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
-  automatically**. Off by default. On, a new release installs by itself, also in Manual. It waits only while a
-  running review uses what it changes (below).
+  automatically**. Off by default. On, a new release installs by itself, also in Manual, also while sessions work
+  (below).
 - **Beta updates**: ⚙ Settings → [Updates](../../configuration/updates/README.md#beta-updates) → **Beta updates**.
   Off by default: only versions whose full tests passed. On, each new version comes as soon as it is built, and
   **Update**, its dialog and **What's new** say "beta" next to it ("v1.79.0 beta").
 
-## While a review runs
+## While a session works
 
-A release that changes only the app (the dashboard, the app itself) installs at once, also while reviews run: the app
-restarts and the cards show each review's step again. A release that changes the review machinery (`bin/`,
-`skills/`) waits while a job runs: a review, a private review, a conflict pass, a failing-check pass, a recheck, a review run by
-hand. **Update** then asks first:
-
-![Update to v1.57.0? Changes, Running, finish or stop](update-jobs.png)
-
-- **finish on v1.56.1** (the default): the update installs now. Each running review ends on the old version's files,
-  kept in the state folder (`app-old/<version>/`) until it ends. A review run by hand goes on with the new files: its
-  row says so. The installed skills take the new release at once.
-- **stop**: the running passes stop as **Stop** on their cards; **Review now** starts them again on the new version.
-
-The menu-bar panel asks the same in its rows: **Update, finish on v1.56.1** (↵), **Update and stop the reviews**,
-**Cancel**.
+An update installs at once, also while reviews, fixes and other sessions work. They go on calling the new `prw`: its
+words and flags keep their old forms, and a test stops a release that removes or renames one a session was told to
+use. The app restarts and the cards show each session's step again. A running check is the one thing an update waits
+for, up to 5 minutes: the swap never happens under it. Local changes to the copy, or commits of its own that are not
+in the release, still refuse the update, with the reason.
 
 ## When it looks
 
@@ -53,7 +41,7 @@ themselves when auto-update is on.
 ## The restart
 
 Right before the swap, the page says **Updating to v1.51.0 · the app restarts by itself to finish**. The download,
-its checks and a wait for running reviews never cover the page: a release that waits says so on Update. The app swaps
+its checks and a wait for a running check never cover the page: a release that waits says so on Update. The app swaps
 itself in Applications and restarts within seconds; the page reloads on its own. A checkout restarts its dashboard.
 
 The dashboard always runs the code on disk, never a mix of old and new: the update tells it once the new files are in

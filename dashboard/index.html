@@ -2313,7 +2313,6 @@ async function showWhatsNew({auto, at} = {}) {
 function showUpdate() {
   const u = (state && state.update) || {};
   if (!(u.behind > 0)) { showWhatsNew(); return; }
-  if (updateJobs.nothingRuns(u)) return installFound("Nothing runs now: installing ");
   const entries = u.changes || [];
   const fallback = (u.commits || []).map(c => `<li><span class="text"><span class="sha">${esc(c.sha)}</span> ${esc(c.title)}</span></li>`).join("");
   let body = entries.length                             // the desktop app has release notes only, no commits
@@ -2330,9 +2329,9 @@ function showUpdate() {
 
 const updateSub = u => `<span class="sha">${esc(whatsNew.named(u.version, u.betas))}</span> → <span class="sha">${esc(whatsNew.named(u.newVersion, u.betas))}</span> · the newest release on ${esc(u.ref)}`;
 
-function installFound(why = "") {                       // Update now, at once: Check for updates found it, or no job left
-  ask({title: `Installing ${state.update.newVersion}…`, sub: why + updateSub(state.update), buttons: []});
-  runUpdate("wait");                                    // a release a running job uses waits: said, not asked
+function installFound() {                               // Update now, at once: Check for updates found it
+  ask({title: `Installing ${state.update.newVersion}…`, sub: updateSub(state.update), buttons: []});
+  runUpdate();
 }
 
 function progress(rows) {
@@ -2340,27 +2339,20 @@ function progress(rows) {
     `<li><span class="icon ${colour}">${ICON[icon]}</span><span>${text}</span></li>`).join("")}</ul>`;
 }
 
-async function runUpdate(jobs = "ask") {               // jobs: when it changes what a running job uses (updates/hold.py)
+async function runUpdate() {                            // sessions at work go on calling the new prw: nothing waits for them
   dialogBusy = true;
   $("dlgFoot").innerHTML = '<span class="left">Please keep this page open.</span>';
   const u = (state && state.update) || {};
   $("dlgBody").innerHTML = progress([["blue", "spinner", u.app ? "Downloading the new version and checking it…" : "Fetching the new version and fast-forwarding…"]]);
   let result;
   try {
-    result = await api.post("/api/update", {jobs});
+    result = await api.post("/api/update", {});
   } catch (failure) {
     const release = u.newVersion || "<release>";
     result = {ok: false, message: u.app ? `The dashboard did not answer. Try again, or download ${release} from ${u.releaseUrl || "its release page"}`
                                         : `The dashboard did not answer. Try again, or by hand: git fetch --tags && git merge --ff-only ${release} && ./install.sh`};
   }
   const closeButton = () => { $("dlgFoot").innerHTML = PANEL ? '<button id="dlgClose" class="mi">Close<kbd>↵</kbd></button>' : '<button id="dlgClose" class="primary">Close</button>'; $("dlgClose").onclick = () => finish("close"); $("dlgClose").focus(); };
-  if (result.ask || result.waits) {                     // a running job uses what it changes: ask, or say why it waits
-    dialogBusy = false;
-    if (result.waits) { finish("close"); toast(result.message); return load(); }
-    const choice = await updateJobs.choose(result.ask, {ask, esc, panel: PANEL});
-    if (choice) ask({title: `Installing ${result.ask.release}…`, buttons: []});
-    return choice ? runUpdate(choice) : load();
-  }
   if (!result.ok || !result.updated) {
     dialogBusy = false;
     $("dlgTitle").textContent = "Update available";       // not "Installing …" any more

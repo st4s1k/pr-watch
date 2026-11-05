@@ -11,7 +11,6 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_updates::How;
 use serde_json::{json, Value};
 use tokio::sync::watch;
 
@@ -44,13 +43,9 @@ async fn check(State(app): State<App>) -> Response {
     (code, Json(answer)).into_response()
 }
 
-async fn apply(State(app): State<App>, Json(request): Json<Value>) -> Response {
-    let jobs = request["jobs"]
-        .as_str()
-        .and_then(How::parse)
-        .unwrap_or(How::Ask);
+async fn apply(State(app): State<App>) -> Response {
     let dir = app.shared.state_dir.clone();
-    let mut answer = work(move || prw_updates::apply(&dir, "update", jobs)).await;
+    let mut answer = work(move || prw_updates::apply(&dir, "update")).await;
     let restarting = answer["updated"] == true && prw_updates::swapped_app();
     answer["restarting"] = json!(restarting);
     let code = if answer["ok"] == true {

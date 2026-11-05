@@ -18,7 +18,6 @@ mod whatsnew;
 
 pub use apply::apply;
 pub use auto::{auto, tick};
-pub use hold::How;
 pub use look::{check, look_now, status};
 pub use version::newer;
 pub use whatsnew::answer as whatsnew;

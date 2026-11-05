@@ -195,7 +195,7 @@ release yet is never installed.
 4. The app instead downloads the release's DMG, checks its SHA-256 and signature, swaps itself in Applications and
    restarts by itself within seconds, in the background (its window comes back only if it was open). Right before
    the swap, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; never while it downloads or
-   waits for running reviews. The watcher's next check runs the new version.
+   waits for a running check. The watcher's next check runs the new version.
 5. After an update, **What's new** opens by itself, once, with every release since the version you last saw. It
    waits while Settings, a dialog or the tour is open, and never brings the app to the front (a hidden window shows
    it when it opens). Tick **Don't show this after updates** to get a short note "Updated to vX.Y.Z" instead;
@@ -205,11 +205,10 @@ release yet is never installed.
 
 **Or let it install itself:** ⚙ Settings → **Install updates automatically** (`auto_update`, off by default).
 
-- Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual, never while a
-  review on this Mac uses what it changes ([While a review runs](../using/updates/README.md#while-a-review-runs)),
-  once per release.
+- Once a look finds a new release, the watcher runs the same safe update by itself: also in Manual and also while
+  sessions work ([While a session works](../using/updates/README.md#while-a-session-works)), once per release.
 - It sends one notification: *"PR watch updated to v1.2.0: …"*. No "Update available" before it.
-- One that cannot install now (it changes what a running review uses) waits for the next check, within 5 minutes: **Update**'s tooltip and
+- One that cannot install now (a running check, local changes) waits for the next check, within 5 minutes: **Update**'s tooltip and
   dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
   yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.

@@ -31,6 +31,7 @@ mod others;
 mod path;
 mod pick;
 mod pickcode;
+mod plan;
 mod points;
 mod prs;
 mod question;
@@ -38,12 +39,15 @@ mod read;
 mod remind;
 mod repomove;
 mod round;
+mod sprintmove;
 mod stage;
 mod statuses;
 mod step;
 mod strays;
 mod unsent;
+mod testing;
 mod view;
+mod waiting;
 mod who;
 mod words;
 mod work;
@@ -165,7 +169,8 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
         }
         Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
     };
-    let data = match read::fetch(&jira, now) {
+    let testing = testing::names(state_dir, conn, &jira);
+    let data = match read::fetch(&jira, now, &testing) {
         Ok(data) => data,
         Err(fail) => return failed_read(state_dir, conn, &fail, now, began),
     };
@@ -176,6 +181,7 @@ pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) 
     lines.extend(flow::follow(state_dir, reg, conn, &data, now));
     lines.extend(auto::follow(state_dir, reg, conn, &data, now));
     lines.extend(back::follow(state_dir, conn, &jira, &data));
+    lines.extend(sprintmove::follow(state_dir, conn, &jira, &data));
     lines.extend(late::run(state_dir, reg, conn, now));
     lines.extend(strays::end(state_dir, conn, &data, now));
     lines.extend(remind::run(state_dir, reg, conn, now));
@@ -205,7 +211,8 @@ pub fn opened(state_dir: &Path, conn: &mut Connection, now: i64) {
     }
     let began = Instant::now();
     if let Ok(jira) = Jira::open(state_dir) {
-        match read::fetch(&jira, now) {
+        let testing = testing::names(state_dir, conn, &jira);
+        match read::fetch(&jira, now, &testing) {
             Ok(data) => read::keep_read(conn, &data),
             Err(fail) => {
                 failed_read(state_dir, conn, &fail, now, began);

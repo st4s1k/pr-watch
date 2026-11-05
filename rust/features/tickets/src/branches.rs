@@ -10,6 +10,7 @@ use prw_core::gh::{Failed, Gh};
 use prw_core::keep;
 use prw_core::settings::{self, Repo};
 use prw_core::store::Connection;
+use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::read;
@@ -186,13 +187,22 @@ pub fn look(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<String
     let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
     for repo in settings::watched(state_dir) {
         let listed = Gh::find().and_then(|gh| all_of(&gh, &repo));
+        let source = format!("tickets:branches:{}", repo.name);
         let named = match listed {
-            Ok(listed) => naming_any(&repo.name, &listed, &keys),
+            Ok(listed) => {
+                prw_errors::recovered(state_dir, &source);
+                naming_any(&repo.name, &listed, &keys)
+            }
             Err(why) => {
-                lines.push(format!(
-                    "{}: its branches on origin cannot be read: {why}",
-                    repo.name
-                ));
+                let what = format!("{}: its branches on origin cannot be read", repo.name);
+                let mut error = Report::new(&source, "warning", &what);
+                error.detail = Some(why.clone());
+                error.fix_hint = Some(
+                    "The last branches it read are kept; it is tried again at the next check."
+                        .into(),
+                );
+                prw_errors::report(state_dir, &error);
+                lines.push(format!("{what}: {why}"));
                 had(&before, &repo.name, &keys)
             }
         };

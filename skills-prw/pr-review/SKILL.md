@@ -69,7 +69,10 @@ user is leaving themselves comments".
 - **Start:** `prw review self-start <repo> <pr>` (instead of `start-pass`). It prints the head, the base, the
   ticket (`none`: the PR names no ticket), the findings file to write, who you answer to, the earlier findings (id,
   file:line, mark, problem) and the staged work to read: the fixes PR Watch holds for the PR, as their diff. Read the
-  staged work with the earlier findings: a finding the staged work already fixes is not raised again.
+  staged work with the earlier findings: a finding the staged work already fixes is not raised again. With them
+  come two blocks when they apply, both read before any finding: `ticket's rules:` (your user's instructions for the
+  ticket, as PR Watch's session on it had them: a finding never asks for what they rule out, such as a title, a PR
+  state or a layout they set) and `the story's decisions:` (below).
 - **Later reviews:** after the first private review, self-start lists the earlier findings. Read what changed since
   (`git log`, `git diff <old>..<new>` of the head you reviewed, or `git range-diff --creation-factor=100 origin/<base>
   <old> <new>` after a rebase or a rewrite: each commit paired with its old self, however much its patch changed) and
@@ -107,6 +110,14 @@ user is leaving themselves comments".
   merge" stays for what the merge itself breaks: the build, data, a contract.
   Why: the maintainer, 2026-10-03, after a private review turned "deploy after the other service sends `result`"
   into "Do not merge before": "not a hard blocker, just an inter service communication hiccup".
+- **Decisions:** self-start lists the story's decisions, each with its date, its link and its whole text. Read each as
+  you read the ticket, and give each a verdict in the findings file's `decisions`. The ticket, Jira, the architecture
+  and the decisions each have a date; when they disagree, the newest wins. `agree`: nothing to do. `doc lag`: the
+  decision is newer than the architecture; the PR follows it and stays ready, and `says` names what the architecture
+  has yet to say. `against`: the architecture changed after the decision and says otherwise; `says` is what it says
+  now, `link` its permalink. PR Watch then asks the architect which holds, and the PR waits for the answer. A
+  decision is never a finding.
+  Why: the maintainer, 2026-10-19, settling that the newest of them wins and that the review reads every decision.
 - **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
 
 ```json
@@ -114,7 +125,8 @@ user is leaving themselves comments".
  "findings": [{"file": "src/app.ts", "line": 42, "title": "<its point, at most 8 words>",
                "problem": "<plain words, one problem>", "fix": "<a small snippet>",
                "earlier": "<id of the earlier finding, when it is still there>",
-               "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}]}
+               "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}],
+ "decisions": [{"id": "d1", "verdict": "agree", "says": "<for doc lag or against>", "link": "<for against>"}]}
 ```
 
   Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the

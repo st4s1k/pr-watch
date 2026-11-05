@@ -315,6 +315,11 @@ makes theirs wait, and theirs never make yours wait.
   new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
   working hours, size and daily limits, the repo's Auto review switch. Several go as many at once as the My PRs
   queue allows, smallest first.
+- Its start also lists, read only, your rules for the repo (Settings › Claude Code, when PR Watch's session on the
+  ticket made the PR) and the story's decisions with their whole text. The review never raises what your rules rule
+  out, and gives each decision a verdict: `agree`, `doc lag` or `against`. An `against` is asked of the architect once,
+  on the ticket, and the PR waits for the answer, which becomes a decision that settles the old one. A new decision
+  after the review makes it out of date, as an edit of the ticket does.
 - That pass waits until you stop pushing: it starts once `quiet_minutes` (5) pass with no new push, or at
   3 × `quiet_minutes` after the first push at most. The card says **Queued · waits until you stop pushing · starts
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.

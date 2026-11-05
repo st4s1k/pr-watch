@@ -14,6 +14,7 @@ prw-pr.workspace = true
 prw-settings.workspace = true
 prw-push.workspace = true
 prw-sessions.workspace = true
+prw-tickets.workspace = true
 prw-usage.workspace = true
 serde.workspace = true
 sha2.workspace = true

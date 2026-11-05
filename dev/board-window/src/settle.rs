@@ -5,7 +5,10 @@
 //     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
 //                           no check a point is no path, or a carried "[Image #N]" has no saved copy; else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
-//                           drops it and prints clear; the mod then runs /clear and sends "resume" (no key is typed)
+//                           drops it and prints clear; the mod then runs /clear (no key is typed)
+//     settle resume <tools> <session id>
+//                           run at each start after a clear: prints resume once per session id, however many
+//                           handlers ask at once (create-new is atomic); the mod then sends "resume"
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -47,6 +50,8 @@ pub enum Fix {
 
 const FLAG: &str = "state/.settle-clear";
 const STALE_SECS: u64 = 300; // a flag older than this (its reply never ended) clears nothing
+const RESUMED: &str = "state/.settle-resumed"; // one empty file per session id that has had its resume
+const RESUMED_KEEP_SECS: u64 = 600; // a second ask for the same start comes within moments; older files are swept
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
 /// A point is `path[:line|#anchor]`, no spaces, its file there under the repo
@@ -159,6 +164,24 @@ fn stop(tools: &Path) {
     }
 }
 
+/// Run at each start after a clear: true for the first ask of a session id, false for every later one. The file is made
+/// with create-new, so of handlers asking at the same moment exactly one wins
+fn resume(tools: &Path, session: &str) -> bool {
+    let dir = tools.join(RESUMED);
+    let name: String = session.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    let name = if name.is_empty() { "unknown".to_string() } else { name };
+    if fs::create_dir_all(&dir).is_err() {
+        return false;
+    }
+    for old in fs::read_dir(&dir).into_iter().flatten().flatten() {
+        let age = old.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+        if age.is_some_and(|a| a.as_secs() > RESUMED_KEEP_SECS) {
+            let _ = fs::remove_file(old.path());
+        }
+    }
+    fs::OpenOptions::new().write(true).create_new(true).open(dir.join(name)).is_ok()
+}
+
 pub fn main(args: &[String]) -> i32 {
     let tools = args.get(1).map(Path::new);
     match (args.first().map(String::as_str), tools) {
@@ -176,8 +199,14 @@ pub fn main(args: &[String]) -> i32 {
             stop(tools);
             0
         }
+        (Some("resume"), Some(tools)) => {
+            if resume(tools, args.get(2).map_or("", String::as_str)) {
+                println!("resume");
+            }
+            0
+        }
         _ => {
-            eprintln!("usage: prw-dev settle save|stop <tools>");
+            eprintln!("usage: prw-dev settle save|stop|resume <tools> [session id]");
             2
         }
     }

@@ -227,3 +227,44 @@ fn a_carried_picture_needs_its_saved_copy() {
     let out = repo.run("save", &json);
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
 }
+
+/// `prw-dev settle resume <tools> <session id>`: what the mod's start hook asks, printing resume or nothing
+fn resume(tools: &Path, sid: &str) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["settle", "resume"]).arg(tools).arg(sid).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+#[test]
+fn a_start_after_a_clear_resumes_once_however_often_it_is_asked() {
+    let repo = Repo::new("resume");
+    assert_eq!(resume(&repo.tools(), "s1"), "resume\n");
+    assert_eq!(resume(&repo.tools(), "s1"), ""); // the same clear's second handler
+    assert_eq!(resume(&repo.tools(), "s2"), "resume\n"); // the next /clear, typed by the maintainer, has its own
+}
+
+#[test]
+fn handlers_asking_at_the_same_moment_get_one_resume() {
+    let repo = Repo::new("resume-race");
+    let tools = repo.tools();
+    let answers: Vec<String> = (0..8)
+        .map(|_| {
+            let tools = tools.clone();
+            std::thread::spawn(move || resume(&tools, "same"))
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|t| t.join().unwrap())
+        .collect();
+    assert_eq!(answers.iter().filter(|a| a.as_str() == "resume\n").count(), 1, "{answers:?}");
+}
+
+#[test]
+fn an_old_start_is_forgotten() {
+    let repo = Repo::new("resume-old");
+    assert_eq!(resume(&repo.tools(), "s1"), "resume\n");
+    let mark = fs::File::open(repo.tools().join("state/.settle-resumed/s1")).unwrap();
+    mark.set_modified(std::time::SystemTime::now() - Duration::from_secs(3600)).unwrap();
+    assert_eq!(resume(&repo.tools(), "s2"), "resume\n");
+    assert!(!repo.tools().join("state/.settle-resumed/s1").exists());
+}

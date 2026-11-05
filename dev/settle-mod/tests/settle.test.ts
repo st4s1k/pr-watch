@@ -9,15 +9,22 @@ const ran = (stdout: string) =>
 const sub = { agentId: 'a' } as never
 const esc = { isAborted: true } as never
 const turn = { answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' } as never
-const started = (source: string) => ({ session_id: 's', source }) as never
+const started = (source: string, id = 's') => ({ session_id: id, source }) as never
 
-// The mod, interactive, with its engine stubs: what `prw-dev settle stop` prints (in order), the /clear and submit counts
+// The mod, interactive, with its engine stubs: what `prw-dev settle stop` prints (in order), the /clear and submit counts.
+// `settle resume <tools> <id>` answers as the program does: resume for the first ask of an id, nothing for the next.
 function world(on: On, prints: string[]) {
   const seen = { argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[] }
+  const resumed = new Set<string>()
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
   on('session.root', () => ({ value: '/clone' }))
-  on('process.run', (_$, e) => (seen.argv.push([...e.argv]), seen.process++, ran(prints.shift() ?? '')))
+  on('process.run', (_$, e) => {
+    seen.argv.push([...e.argv])
+    seen.process++
+    if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
+    return ran(resumed.has(e.argv[4]) ? '' : (resumed.add(e.argv[4]), 'resume\n'))
+  })
   on('command.run', (_$, e) => (seen.clears.push(e.command), {}))
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))
   return { seen, clock: mock.clock(on) }
@@ -53,6 +60,29 @@ test('a clear submits resume', async ($, on) => {
   await $.classic.SessionStart(started('clear'))
   await clock.advance(500)
   expect(seen.submits).toEqual(['resume'])
+})
+
+test('two starts of one clear submit resume once', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.classic.SessionStart(started('clear', 'a'))
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['resume'])
+})
+
+test('a clear typed after a clear has its own resume, and an older start waits for the newest', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.classic.SessionStart(started('clear', 'b')) // /clear again before the wait ended: only b's chat is left
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['resume'])
+  await $.classic.SessionStart(started('clear', 'c'))
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['resume', 'resume'])
 })
 
 test('not interactive does nothing', async ($, on) => {

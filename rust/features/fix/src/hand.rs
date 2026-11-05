@@ -3,26 +3,27 @@
 use std::path::Path;
 
 use prw_core::door::{self, Call};
-use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
+use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::flow::takes;
-use prw_pr::items::{self, ITEM, OPEN_FINDING};
+use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
 use prw_push::key_of;
+use serde_json::json;
 
 use crate::{fix_job, items as fixes, place, tell};
 
 /// The note of the finding a change is the fix of (key: `<pr>/<h-id>`).
 const RIDES: &str = "rides";
 
-/// `prw change <what> [--finding <id>]`: the next `h<n>` of the PR, open, told to the session that holds the PR.
+/// `prw change <what> [--why <link or a few words>] [--finding <id>]`: the next `h<n>` of the PR, open, told to the session that holds the PR.
 /// `--finding` names an open finding the change is the fix of; it is done when the change is.
 pub fn change(
     ctx: &mut Ctx,
     state_dir: &Path,
     (repo, number): (&str, u64),
-    (what, finding): (&str, Option<&str>),
+    (what, why, finding): (&str, Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
     let (kept, state) = ctx.row(&key)?;
@@ -69,6 +70,15 @@ pub fn change(
     };
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
     keep::note_put(ctx.conn, "change", &format!("{key}/{id}"), what)?;
+    let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
+    let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));
+    let detail = json!({"what": what, "why": why, "by": by, "at": clock::stamp(ctx.now), "finding": finding});
+    keep::note_put(
+        ctx.conn,
+        DETAIL,
+        &format!("{key}/{id}"),
+        &detail.to_string(),
+    )?;
     if let Some(finding) = finding {
         keep::note_put(ctx.conn, RIDES, &format!("{key}/{id}"), finding)?;
     }
@@ -78,7 +88,9 @@ pub fn change(
     }
     if let Some(session) = tell::holder(ctx.conn, &key) {
         let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
-        let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}: {what}. Make it, stage it, then run prw change-done.");
+        let why = why.as_deref().filter(|why| !why.is_empty());
+        let why = why.map_or(String::new(), |why| format!(" ({why})"));
+        let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, stage it, then run prw change-done.");
         let _ = tell::send(state_dir, &session, &text);
     }
     let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));

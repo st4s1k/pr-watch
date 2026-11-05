@@ -322,6 +322,11 @@ fn what_prw_does_to_a_pr_part_two() {
         handed.out
     );
     assert_eq!(state_of(&w, "h2"), "open");
+    assert!(
+        wait(|| session_log(&w, "fix").contains("(a link)")),
+        "--why reaches the session: {}",
+        session_log(&w, "fix")
+    );
     assert_eq!(
         state_of(&w, "f3"),
         before,
@@ -420,6 +425,26 @@ fn what_prw_does_to_a_pr_part_two() {
 
     // the card's Post posts a draft once; the push then posts the rest, and not that one twice
     let server = Server::start(&w.s, &[("PRW_NOW", T20)]);
+    // the card lists the handed changes: h2 keeps its why (a link), its finding and who handed it; h1 has no why
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let handed = status["myPrs"][0]["handed"].as_array().unwrap().clone();
+    let row = |id: &str| {
+        handed
+            .iter()
+            .find(|h| h["id"] == id)
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    assert_eq!(
+        (&row("h2")["what"], &row("h2")["why"], &row("h2")["finding"]),
+        (&json!("rename it too"), &json!("a link"), &json!("f3")),
+        "{handed:?}"
+    );
+    assert!(
+        row("h2")["by"].as_str().is_some_and(|by| !by.is_empty()),
+        "{handed:?}"
+    );
+    assert_eq!(row("h1")["why"], "", "{handed:?}");
     let post = server.api(
         "POST",
         "/api/teamcomments/post",

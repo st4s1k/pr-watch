@@ -1462,6 +1462,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer: "Auto-rebase by pr-watch, for the PR's author. is a redundant line, no need for it", "just a
   message about the rebase and if anything else important as well, but not the apps status and stuff", then, seeing
   the footer again: "I thought we discussed not adding this kind of things".
+  Then (2026-11-05): the note is posted only when the rebase moved the head. A rebase that replays nothing pushes
+  nothing and says nothing; a PR that was just rebased is level with its base until the next check, so a review that
+  ends first does not rebase it again (#140 got the same note twice, "(was <same sha>)").
 - **The PR's ticket's session hears each rebase, move and skip by pr-watch in one line, and answers nothing.** After
   Auto-rebase, Rebase now, a stacked move or a new base after the PR below merged, a line in the PR's thread from
   pr-watch: what it moved onto, the new head and the patches word ("rebased onto main a718468, new head 9f8e7d6,

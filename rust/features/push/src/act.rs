@@ -8,10 +8,13 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
 use prw_sessions::record;
 
-use crate::{post, push};
+use crate::{post, push, reply};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
-    if let Err(why) = pushes(ctx, state_dir).and_then(|()| replies(ctx, state_dir)) {
+    if let Err(why) = pushes(ctx, state_dir)
+        .and_then(|()| reply::not_changed_due(ctx, state_dir))
+        .and_then(|()| replies(ctx, state_dir))
+    {
         log::action(&format!("push: {}", why.line));
     }
     worktrees(ctx, state_dir);

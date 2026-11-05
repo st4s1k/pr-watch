@@ -1,8 +1,11 @@
 //! `prw reply <repo> <pr> <thread> <text>`: a reply to a teammate's comment, kept for the push of the fixes it tells
 //! about; it is posted in its thread after that push, never before. `--drop` takes the draft back.
-use prw_core::keep;
+use std::path::Path;
+
 use prw_core::wire::{refused, Failure};
+use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
+use prw_pr::pictures::open_keys;
 
 pub fn write(
     ctx: &mut Ctx,
@@ -35,4 +38,44 @@ pub fn discard(ctx: &mut Ctx, repo: &str, number: u64, thread: &str) -> Result<S
         Some((_, true)) => format!("{key}: the reply to {thread} is posted: it cannot be dropped"),
         _ => format!("no drafted reply on {thread}"),
     }))
+}
+
+/// With Post every reply on, a written "not changed" reply is due at once when no push is: nothing staged and no open
+/// comment of the PR said fixed. A thread already answered on GitHub gets nothing. The check posts what is due.
+pub fn not_changed_due(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    if !settings::post_every_reply(state_dir) {
+        return Ok(());
+    }
+    for key in open_keys(ctx)? {
+        let written = keep::written_replies(ctx.conn, &key)?;
+        if written.is_empty() {
+            continue;
+        }
+        let picture = ctx.picture(&key)?;
+        let mut push_due = picture.staged_fixes;
+        for open in picture.threads.iter().filter(|thread| !thread.answered) {
+            push_due |= said(ctx, &key, &open.id)?.is_some_and(|word| word.starts_with("fixed"));
+        }
+        if push_due {
+            continue;
+        }
+        for reply in written {
+            let open = picture
+                .threads
+                .iter()
+                .any(|thread| thread.id == reply.thread && !thread.answered);
+            if open
+                && said(ctx, &key, &reply.thread)?
+                    .is_some_and(|word| word.starts_with("not changed"))
+            {
+                keep::reply_due(ctx.conn, reply.id)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The word a session gave a comment, with its why.
+fn said(ctx: &Ctx, key: &str, thread: &str) -> Result<Option<String>, Failure> {
+    keep::note_get(ctx.conn, "said", &format!("{key}/{thread}"))
 }

@@ -73,6 +73,7 @@ mod parity_tickets;
 mod parity_tickets_b;
 mod parity_tickets_c;
 mod parity_tickets_d;
+mod post_not_changed;
 mod pr_fix;
 mod pr_fix_description;
 mod pr_merge;

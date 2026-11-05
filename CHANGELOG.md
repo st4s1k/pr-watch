@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A "not changed" reply goes up at once
+
+- **Fixed** With Post every reply on, a reply to a comment your session left unchanged is posted at the next check
+  when no push waits. Before, it waited for a push that never came, the comment stayed open and the PR stayed in Fixing.
+- **Fixed** Post every reply was a switch no code read. It now decides this; off, the reply waits for Post on the card.
+
 ## v1.299.0 · 2026-11-05
 
 ### Sessions list: the latest start, plan rows and a button for its own row

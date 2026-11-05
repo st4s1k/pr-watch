@@ -106,6 +106,13 @@ pub fn auto_push(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// The global Post every reply switch (`post_every_reply.on`): on unless the config says off.
+pub fn post_every_reply(state_dir: &Path) -> bool {
+    config(state_dir)["post_every_reply"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
 /// The global Auto-rebase switch (`auto_rebase.on`): off until the config says on.
 pub fn auto_rebase(state_dir: &Path) -> bool {
     config(state_dir)["auto_rebase"]["on"]

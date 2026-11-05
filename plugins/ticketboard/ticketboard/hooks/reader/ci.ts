@@ -3,7 +3,7 @@ import type { Tone } from '../model.ts'
 import type { Check, GhPr, Review, Run } from './facts.ts'
 import { prSays } from './says.ts'
 
-export const NO_REVIEW: Review = { checks: [], decision: '', approvals: 0, changes: 0, threads: 0, comments: 0, said: [] }
+export const NO_REVIEW: Review = { head: '', checks: [], decision: '', approvals: 0, changes: 0, threads: 0, comments: 0, said: [] }
 
 // The GraphQL query the mod's Facts asks for one PR
 export const PR_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
@@ -12,13 +12,13 @@ latestOpinionatedReviews(first:30){nodes{state author{login}}}
 reviewThreads(first:100){nodes{id isResolved path line originalLine comments(last:1){nodes{id url body isMinimized author{login __typename}}}}}
 comments(last:50){nodes{id url createdAt body isMinimized author{login __typename}}}
 reviews(last:30){nodes{id url state body submittedAt author{login __typename}}}
-commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename
-... on CheckRun{name status conclusion isRequired(pullRequestNumber:$number)}
-... on StatusContext{context state isRequired(pullRequestNumber:$number)}}}}}}}}}}`
+commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){nodes{__typename
+... on CheckRun{name status conclusion detailsUrl isRequired(pullRequestNumber:$number)}
+... on StatusContext{context state description targetUrl isRequired(pullRequestNumber:$number)}}}}}}}}}}`
 
 type Raw = Record<string, any>    // GitHub's JSON, read defensively
 
-// GraphQL's pullRequest as plain facts: checks as {name, bucket, required} (bucket as `gh pr checks` names them), the
+// GraphQL's pullRequest as plain facts: the head the checks ran on, checks as {name, bucket, required, url} (bucket as `gh pr checks` names them), the
 // review decision, approvals, change requests, unresolved threads, and of those the comments to answer (unresolved,
 // last word not the author's)
 export function prInfo(raw: Raw | null): Review {
@@ -26,22 +26,24 @@ export function prInfo(raw: Raw | null): Review {
   if (!Object.keys(p).length) return { ...NO_REVIEW, checks: [] }
   const me = p.author?.login || ''
   const commits: Raw[] = p.commits?.nodes || []
-  const rollup: Raw = commits.length ? commits.at(-1)!.commit?.statusCheckRollup || {} : {}
+  const commit: Raw = commits.at(-1)?.commit || {}
+  const rollup: Raw = commit.statusCheckRollup || {}
   const checks: Check[] = (rollup.contexts?.nodes || []).map((c: Raw) => {
     if (c.__typename === 'StatusContext') {
       const st = c.state
-      return { name: c.context || '', bucket: st === 'SUCCESS' ? 'pass' : st === 'PENDING' || st === 'EXPECTED' ? 'pending' : 'fail', required: Boolean(c.isRequired) }
+      return { name: c.context || '', bucket: st === 'SUCCESS' ? 'pass' : st === 'PENDING' || st === 'EXPECTED' ? 'pending' : 'fail', required: Boolean(c.isRequired),
+        url: c.targetUrl || '', note: c.description || '' }
     }
     const done = c.status === 'COMPLETED'
     const con = c.conclusion
-    const bucket = !done ? 'pending' : ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(con) ? 'pass' : ['CANCELLED', 'STALE'].includes(con) ? 'cancel' : 'fail'
-    return { name: c.name || '', bucket, required: Boolean(c.isRequired) }
+    const bucket = !done ? 'pending' : con === 'SKIPPED' ? 'skipping' : ['SUCCESS', 'NEUTRAL'].includes(con) ? 'pass' : ['CANCELLED', 'STALE'].includes(con) ? 'cancel' : 'fail'
+    return { name: c.name || '', bucket, required: Boolean(c.isRequired), url: c.detailsUrl || '' }
   })
   const reviews: Raw[] = p.latestOpinionatedReviews?.nodes || []
   const threads: Raw[] = (p.reviewThreads?.nodes || []).filter((t: Raw) => !t.isResolved)
   const last = (t: Raw) => ((t.comments?.nodes || [{}]).at(-1)?.author?.login || '')
   return {
-    checks, decision: p.reviewDecision || '',
+    head: String(commit.oid || ''), checks, decision: p.reviewDecision || '',
     approvals: reviews.filter((r) => r.state === 'APPROVED').length,
     changes: reviews.filter((r) => r.state === 'CHANGES_REQUESTED').length,
     threads: threads.length, comments: threads.filter((t) => last(t) !== me).length, said: prSays(p),

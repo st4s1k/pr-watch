@@ -110,6 +110,12 @@ and Jira cache in the temp folder).
   (ABC-102: …): review thread by rev.one on src/Invoice.kt:42: "Why null?" (thread PRRT_…, https://…)`. The keys told
   are kept in $.store per session, so a reload tells only new ones; a session with no store yet is told every open one
   once. A session named plan- or build- (PR Watch's own) is told nothing: PR Watch's fix session answers there.
+- A required check of an open PR of the story that turns red, green or skipped on a head is told the same way, and so is
+  a merged PR's deploy run on its base that ends green or failed, for 3 days after the merge. Required is GitHub's own flag.
+  The line names the PR, repo, ticket, check, the head's sha7, the new state and, on red, the failed job's link: `PR #152 in
+  acme-invoices (ABC-102: …): test on 1edced6: red (https://…)`. A red `Stale main` gives the status's own words and the
+  PR's page. Once per check per head; the first read with no store tells the red ones and learns the green ones. Pending and
+  cancelled are not told. Nothing on the card changes.
 - A check WORK.md declares, `Check: AC 5 waits on 404 from <url>, <url>` (the URLs on that line or on the lines right
   under it that hold only URLs): every 2 minutes the board GETs each URL with curl, no credentials, 20 s at most. The
   acceptance card shows it ("○ AC 5  check: waits on 404 · 1 of 3 answer 404", ✓ once all do). Each URL's last code

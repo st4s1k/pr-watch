@@ -12,12 +12,21 @@ export type Step = { name: string; state: StepState; fact: string }
 // that asks for them); where: file and line, '' on a comment or a review
 export type PrSay = { key: string; id: string; kind: 'thread' | 'comment' | 'review' | 'changes'; by: string; where: string; text: string; url: string }
 
+// A check of a PR's last commit (reader/ci.ts), for checknews.ts only: the card draws none of it. bucket: pass, skipping,
+// pending, fail or cancel; url: the job's or the status's own page; note: a status's description
+export type PrCheck = { name: string; bucket: string; required: boolean; url: string; note: string }
+
+// A merged PR's deploy run on its base while it is followed (reader/linked.ts prState): deploying, deployed or deploy failed
+export type PrDeploy = { state: string; run: string }
+
 export type Pr = {
   number: number; url: string; state: string; title: string; follow: boolean
   ci: string; ci_state: string; ci_failed: string[]; ci_optional: number
   branch: string; base: string; status: string; tone: Tone; todo: string
   approvals: number; changes: number; comments: number; threads: number
   said?: PrSay[]                               // absent when none
+  head?: string; checks?: PrCheck[]            // the commit the checks ran on, and the checks; absent when GitHub gave none
+  deploy?: PrDeploy                            // a merged PR's deploy run; absent when none is followed
 }
 
 // A subtask in one repo: `id` is its key, or key@repo for a key whose Where names several repos

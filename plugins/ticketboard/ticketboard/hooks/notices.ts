@@ -10,9 +10,12 @@
 //   merged one's deploy run on its base that ends green or red.
 // - a new comment that waits for an answer, on the story's PRs or in Jira (comments.ts; 2026-11-05): the first read of a
 //   session tells the open ones once, a reload with its store only the new ones.
+// - a required check of the story's open PRs that turns red, green or skipped on a head, and a merged PR's deploy run on
+//   its base that ends (checknews.ts; 2026-11-05): once each, the first read of a session tells only the red ones.
 // The first read of the merges and the linked tickets only learns, so a reload or a pick tells nothing old. Sent from this file's own timer, because a read
 // can run inside /ticketboard's command hook.
 import type { EngineInterface, On } from 'claude-code'
+import { checkNews } from './checknews.ts'
 import { commentNews } from './comments.ts'
 import type { Data, Jira, LinkedPr } from './model.ts'
 import { board, jira, sessionOf, wire } from './state.ts'
@@ -100,7 +103,8 @@ export function registerNotices(on: On) {
     let card: Jira | null = null
     let known: Known = { story: '', status: new Map(), prs: new Map() }
     let told: string[] | null = null                   // the comments told to this session, from $.store comments:<session id>
-    let loaded = ''                                    // the session whose list that is
+    let seenCi: string[] | null = null                 // the CI news told to this session, from $.store ci:<session id>
+    let loaded = ''                                    // the session whose lists those are
     let heard: [Data | null, Jira | null] = [null, null]
     let hearing = false
     wire.tell = (text) => tell($, text)                // checks.ts tells through it
@@ -126,6 +130,8 @@ export function registerNotices(on: On) {
           if (loaded !== id) {
             const saved = await $.store.get('comments:' + id).catch(() => null)
             told = Array.isArray(saved) ? saved.map(String) : null
+            const savedCi = await $.store.get('ci:' + id).catch(() => null)
+            seenCi = Array.isArray(savedCi) ? savedCi.map(String) : null
             loaded = id
           }
           heard = [board.data, jira.last]
@@ -133,6 +139,10 @@ export function registerNotices(on: On) {
           if (found.told && found.told.length !== told?.length) await $.store.set('comments:' + id, found.told).catch(() => {})
           told = found.told
           if (found.text) said.push(found.text)
+          const ci = checkNews(board.data, seenCi)
+          if (ci.told && ci.told.length !== seenCi?.length) await $.store.set('ci:' + id, ci.told).catch(() => {})
+          seenCi = ci.told
+          if (ci.text) said.push(ci.text)
         } finally {
           hearing = false
         }

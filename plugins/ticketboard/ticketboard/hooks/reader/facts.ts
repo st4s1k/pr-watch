@@ -9,10 +9,12 @@ export type GhPr = {
   number: number; state: string; headRefName: string; baseRefName: string; url: string; title: string
   headRefOid?: string; mergedAt?: string; base?: string
 }
-export type Check = { name: string; bucket: string; required?: boolean }
+// bucket as `gh pr checks` names it (pass, skipping, pending, fail, cancel); url: the job's or the status's own link; note:
+// a status's description
+export type Check = { name: string; bucket: string; required?: boolean; url?: string; note?: string }
 // A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer;
-// said: each comment of someone else that waits for an answer
-export type Review = { checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number; said: PrSay[] }
+// said: each comment of someone else that waits for an answer; head: the commit the checks ran on
+export type Review = { head: string; checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number; said: PrSay[] }
 export type Run = {
   databaseId?: number; status?: string; conclusion?: string; workflowName?: string; headSha?: string; event?: string
   createdAt?: string; url?: string

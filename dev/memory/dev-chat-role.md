@@ -263,6 +263,8 @@ message (on 2026-11-05, 8 minutes once and over 10 another time). Until it is li
 deletes the topic's files in .claude/agents/ (git ignores that folder).
 
 Then on 2026-11-05 at 03:38 the maintainer: "use topic (job) names from now on". The moment a topic opens I write four
-type files in .claude/agents/, "<topic> (dig)", "<topic> (build)", "<topic> (queue-edit)" and "<topic> (mockup)",
+type files in .claude/agents/, "<topic> (dig)", "<topic> (build)", "<topic> (queue)" and "<topic> (mock)",
 each a copy of dev/agents/<job>.md with only `name:` changed. They load minutes later, before the build or queue
 edit needs them. Until then an agent starts as its plain job type. /settle deletes the four files.
+The agents panel cuts a name at about 28 characters, so a topic's name is 18 characters at most (2026-11-05 03:50,
+quiz pick "Both").

@@ -35,6 +35,13 @@ export function takeCargoLock(f, what, log = '', lock = CARGO_LOCK) {
 export const flakyTests = (f, sha, tests) =>
   queueFlakes(bugWorld(f), sha, tests.map((t) => `FAIL ${t.replace(' ', '::')}: failed in the full run, passed alone`))
 
+// "took 3m 12s": how long a cargo step ran, so a slow check shows where its time went
+export const took = (ms) => {
+  const s = Math.round(ms / 1000)
+  return s < 60 ? `took ${s}s` : `took ${Math.floor(s / 60)}m ${s % 60}s`
+}
+const clock = () => new Date().toTimeString().slice(0, 8)
+
 const JOBS = 4                                      // the rerun's tests at once, as the Python suite's
 
 // The tests that failed in nextest's run, run once more alone, 4 at a time (the maintainer, 2026-11-02: a loaded Mac
@@ -63,10 +70,12 @@ export function runCargo(fix, log, cargo = CARGO, around = (run) => run(), onFla
     return [CARGO_MISSING]
   }
   const step = ([name, args]) => {
-    appendFileSync(log, `$ cargo ${args.join(' ')}\n`)
+    appendFileSync(log, `$ cargo ${args.join(' ')} (${clock()})\n`)
+    const began = Date.now()
     const fd = openSync(log, 'a')
     const ran = spawnSync(cargo, args, { cwd: join(fix, 'rust'), env: ownEnv({}), stdio: ['ignore', fd, fd] })
     closeSync(fd)
+    appendFileSync(log, `${took(Date.now() - began)}\n`)
     if (ran.error) appendFileSync(log, `${cargo}: ${ran.error.message}\n`)
     return ran.status === 0 ? [] : [name, ...failedTests(readFileSync(log, 'utf8'))]   // the step, then the tests nextest named
   }

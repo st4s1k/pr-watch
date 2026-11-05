@@ -23,3 +23,6 @@ In this repo's auto mode (2026-10-16):
   (2026-11-05). With the maintainer's yes it ran. While PR Watch runs it only prints the address
   (`rust/features/serve/src/once.rs`). Run the app's own binary by its full path. The `~/.local/bin/prw` link cannot
   find the page files.
+- A forced reset of PR Watch's own checkout is refused as [Irreversible Local Destruction] (2026-11-05 23:52), even
+  with the leftover files saved as a patch first. That is `git checkout --force --detach <head>` and `git clean -fd` in
+  ~/.pr-watch/checkouts/<repo>-<n>, what the card's Throw away does. Ask the maintainer to press Throw away on the card.

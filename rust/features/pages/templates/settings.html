@@ -1,35 +1,41 @@
 {% extends "base.html" %}
 {% block title %}{{ section.label }} · Settings · PR Watch{% endblock %}
-{% block head %}<style>{% include "settings.css" %}</style>{% endblock %}
 {% block body %}
-<header class="pagehead">
-  <a id="back-to-dashboard" href="/?t={{ token }}">‹ Dashboard</a>
-  <span class="meta">Settings</span>
-</header>
-<div class="frame">
-  <aside>
+<div class="wrap">
+<div class="cfgsheet{{ " picked" if picked else "" }}{{ " searching" if find else "" }}" id="settings">
+  <header class="cfghead">
+    <h2>Settings</h2>
     <form class="search" method="get" action="/settings/{{ section.key }}">
       <input type="hidden" name="t" value="{{ token }}">
       <input type="search" name="find" value="{{ find }}" placeholder="Search settings" aria-label="Search settings">
     </form>
-    <nav id="sections">
-      {% for s in sections %}<a href="/settings/{{ s.key }}?t={{ token }}{% if find %}&amp;find={{ find_q }}{% endif %}" class="{{ "here" if s.here else "" }} {{ "none" if find and not s.hits else "" }}">{{ s.label }}{% if find %}<span class="hits">{{ s.hits }}</span>{% endif %}</a>
-      {% endfor %}
-    </nav>
-    <div class="side-foot">
-      <a href="/?t={{ token }}#tour" id="take-the-tour">Take the tour</a>
-      <a href="/setup?t={{ token }}" id="re-run-setup">Re-run setup</a>
-      <details class="uninstall" id="uninstall">
-        <summary>Uninstall</summary>
-        <form hx-post="/settings/uninstall?t={{ token }}" hx-target="#uninstall-result" hx-swap="innerHTML">
-          <label><input type="hidden" name="keep" value="0"><input type="checkbox" name="keep" value="1" checked> Keep my settings</label>
-          <button type="submit" class="danger">Uninstall PR Watch</button>
-        </form>
-        <div id="uninstall-result"></div>
-      </details>
-    </div>
-  </aside>
-  {% include "settings_main.html" %}
+    <a id="back-to-dashboard" href="/?t={{ token }}" class="xmark" title="Back to the dashboard" aria-label="Back to the dashboard"></a>
+  </header>
+  <div class="cfgbody">
+    <aside class="cfgside">
+      <nav class="cfgnav" id="sections" aria-label="Settings sections">
+        {% for s in sections %}{% if s.key == "advanced" %}<div class="apart" role="separator"></div>{% endif %}<a data-sec="{{ s.key }}" href="/settings/{{ s.key }}?t={{ token }}{% if find %}&amp;find={{ find_q }}{% endif %}" class="{{ "here" if s.here else "" }} {{ "none" if find and not s.hits else "" }}"><span class="nm">{{ s.label }}</span>{% if find %}<span class="hits">{{ s.hits }}</span>{% endif %}<span class="chev" aria-hidden="true">›</span></a>
+        {% endfor %}
+      </nav>
+      <div class="cfgfoot">
+        <a href="/?t={{ token }}#tour" id="take-the-tour">Take the tour</a>
+        <a href="/setup?t={{ token }}" id="re-run-setup">Re-run setup</a>
+        <div class="cfgout">
+          <div class="cfgline" role="separator"></div>
+          <details class="uninstall" id="uninstall">
+            <summary>Uninstall</summary>
+            <form hx-post="/settings/uninstall?t={{ token }}" hx-target="#uninstall-result" hx-swap="innerHTML">
+              <label><input type="hidden" name="keep" value="0"><input type="checkbox" name="keep" value="1" checked> Keep my settings</label>
+              <button type="submit" class="danger" id="cfgUninstall">Uninstall PR Watch</button>
+            </form>
+            <div id="uninstall-result"></div>
+          </details>
+        </div>
+      </div>
+    </aside>
+    {% include "settings_main.html" %}
+  </div>
+</div>
 </div>
 <script src="/settings/page.js?t={{ token }}"></script>
 {% endblock %}

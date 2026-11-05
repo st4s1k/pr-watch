@@ -9,6 +9,6 @@
     {% for s in r.switches %}<span class="rr-opt" data-opt="{{ s.key }}"{% if r.level == "none" or (s.key == "auto_approve" and r.level == "comments") %} hidden{% endif %}>· {{ s.label }} <select name="{{ s.name }}" aria-label="{{ s.label }}">{% for c in s.choices %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select></span>{% endfor %}
     <span class="rr-found" id="rf-{{ r.n }}">{% for f in r.found %}<span class="{{ 'rr-note' if f.kind == 'wins' else 'rr-w' }}">{{ f.text }}</span>{% endfor %}</span>
   </span>
-  <button type="button" class="xmark" data-drop aria-label="Remove this rule" title="Remove this rule">×</button>
+  <button type="button" class="xmark" data-drop aria-label="Remove this rule" title="Remove this rule"></button>
   <div class="rr-err err" id="re-{{ r.n }}">{{ r.error }}</div>
 </div>

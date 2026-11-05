@@ -439,12 +439,12 @@ fn settings_wears_the_dashboards_look_and_leads_back_to_it() {
         "and the page does not copy them"
     );
     // the way back sits in the page's header
-    let back = format!(r#"<a id="back-to-dashboard" href="/?t={}">"#, server.token);
+    let back = format!(r#"<a id="back-to-dashboard" href="/?t={}""#, server.token);
     assert!(general.body.contains(&back), "{}", general.body);
     assert!(general.body.contains("<header"), "{}", general.body);
     // a plain button is the look's own (button.css styles `button` itself), and no page draws a marker of its own
     assert!(
-        look.body.contains("button { font: inherit;"),
+        look.body.contains("button, a.button { font: inherit;"),
         "the base button"
     );
     let sent = [("title", "Reviews of mine")];

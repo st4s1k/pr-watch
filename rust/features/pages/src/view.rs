@@ -28,7 +28,8 @@ pub struct View {
     pub advanced: Vec<Value>,
     /// Search found something under Advanced, or a field there failed its check.
     pub forced_open: bool,
-    pub changed: bool,
+    /// How many settings of the section differ from what is saved.
+    pub changed: usize,
     /// What the checks found that no field of this section shows.
     pub strays: Vec<String>,
     /// Each Rules row's `{n, found, error}`, and the Effective settings grid: what the check as you type swaps in.
@@ -203,7 +204,8 @@ fn item(
     (
         json!({
             "line": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
-            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Tool(_))),
+            "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
+            "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
         }),
         changed,
@@ -213,7 +215,8 @@ fn item(
 
 pub fn build(section: &str, ask: &Ask) -> View {
     let (mut first, mut advanced) = (vec![], vec![]);
-    let (mut changed, mut forced_open, mut line_done) = (false, false, false);
+    let (mut changed, mut forced_open, mut line_done) = (0, false, false);
+    let mut models_before = [false; 2];
     let mut heads = [String::new(), String::new()];
     let seen = (section == "repos").then(|| {
         let typed = ask.sent.iter().rev().find(|(key, _)| key == "rules");
@@ -243,8 +246,11 @@ pub fn build(section: &str, ask: &Ask) -> View {
         } else {
             ""
         };
-        let (view, edited, failed) = item(ask, setting, head, seen.as_ref());
-        changed |= edited;
+        let (mut view, edited, failed) = item(ask, setting, head, seen.as_ref());
+        changed += usize::from(edited);
+        let models = view["models"] == json!(true);
+        view["first_model"] = json!(models && !models_before[at]);
+        models_before[at] = models;
         forced_open |= setting.advanced && failed;
         if setting.advanced {
             &mut advanced

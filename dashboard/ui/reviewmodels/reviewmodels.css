@@ -1,0 +1,11 @@
+/* Settings → Reviews, "Model per review": a row per kind laid out as a field, its label left and its two lists side by
+   side (each its red line under it), the captions Model and Effort over them once; one column under 620 px */
+@layer components {
+  .mhead { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 var(--space-xs) 194px; color: var(--muted); font-size: var(--size-small); }
+  .mhead span, .field.mrow select { width: 200px; }   /* "Default (Claude Code's)" whole */
+  .field.mrow .controls { flex-direction: row; flex-wrap: wrap; gap: 6px 10px; }
+  .field.mrow .control { display: block; }
+  .field.mrow .control .err { max-width: 200px; }
+  .field.mrow .plabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 620px) { .mhead { display: none; } .field.mrow .control, .field.mrow select { width: 100%; } }
+}

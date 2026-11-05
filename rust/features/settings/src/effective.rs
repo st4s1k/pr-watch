@@ -627,6 +627,24 @@ fn cell(world: &World, repo: &Repo, column: &Column, layers: &[Layer]) -> Value 
         "decided": format!("decided by: {}", world.said(decider)), "over": over})
 }
 
+/// The built-in rules of the Rules list, to read: each watched repo's (its Auto review switch) and Everyone's (Settings
+/// › Reviews and Automation): `{repos: [{name, level, on}], everyone: {review_level, auto_approve, ...}}`.
+pub fn built_in(config: &Value) -> Value {
+    let everyone = global_values(config);
+    let repos: Vec<Value> = repos(config)
+        .iter()
+        .map(|repo| {
+            let own = repo_values(config, repo);
+            let level = own
+                .get("review_level")
+                .cloned()
+                .unwrap_or_else(|| everyone["review_level"].clone());
+            json!({"name": repo.name, "level": level, "on": repo.entry["auto_review"] != json!(false)})
+        })
+        .collect();
+    json!({"repos": repos, "everyone": everyone})
+}
+
 /// `{rules: [{rank, findings, defaults}], grid: {repos, columns, cells, approve}}` of an expanded config.
 pub fn table(config: &Value) -> Value {
     let world = World {

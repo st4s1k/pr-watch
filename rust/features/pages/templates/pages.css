@@ -1,14 +1,10 @@
-body { margin: 0; background: var(--bg); color: var(--text); font: var(--size-body) var(--font-text); }
-a { color: var(--blue); text-decoration: none; }
-.frame { display: flex; gap: var(--space-l); max-width: var(--page-max); margin: 0 auto; padding: var(--space-l); }
-.frame nav { display: flex; flex-direction: column; min-width: 160px; }
-.frame nav a { padding: var(--space-xs) var(--space-s); border-radius: var(--radius-s); color: var(--text); }
-.frame nav a.here { background: var(--tint-picked); }
-.frame main { flex: 1; background: var(--panel); border-radius: var(--radius-l); padding: var(--pad); }
-h1 { font: var(--size-page) var(--font-title); margin: 0 0 var(--space-m); }
-ul.names { list-style: none; margin: 0; padding: 0; }
-ul.names li { padding: var(--space-xs) 0; border-bottom: 1px solid var(--hair); }
-details.advanced { margin-top: var(--space-m); }
-details.advanced summary { cursor: default; color: var(--muted); padding: var(--space-xs) 0; }
-.pagehead { max-width: var(--page-max); margin: 0 auto; padding: var(--space-m) var(--space-l) 0; box-sizing: border-box; }
-.pagehead a { font-weight: 550; }
+.cfgsheet > header.cfghead { margin-top: 0; padding: 14px var(--pad); flex-wrap: nowrap; }   /* common.css's header row, as the sheet's own */
+.cfgsec > h1 { font: 650 var(--size-heading) var(--font-title); letter-spacing: -.01em; margin: 0; }
+.cfgnav a { color: var(--text); text-decoration: none; }   /* over common.css's link colour: the sheet's lists are words */
+.cfgnav a.here { color: var(--hl); }
+.cfgnav a.none { color: var(--faint); }
+.cfgfoot a { text-decoration: none; }
+.cfghead a.xmark { color: var(--muted); }
+@media (max-width: 700px) { .cfgsheet:not(.picked) .cfgnav a.here { color: var(--text); } }   /* the list: no section is open */
+a.button { color: var(--btn-ink); }   /* over common.css's link colour: a link that is a button wears its ink */
+a.button.primary { color: var(--btn-primary-ink); }

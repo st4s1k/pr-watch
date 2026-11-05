@@ -298,6 +298,9 @@ try:
         config.pop("auto_review", None)
         with open(os.path.join(support, "config.json"), "w") as file:
             json.dump(config, file, indent=2)
+        os.makedirs(os.path.join(box.home, ".claude"), exist_ok=True)        # Claude Code's own effort, as on the maintainer's Mac
+        with open(os.path.join(box.home, ".claude", "settings.json"), "w") as file:
+            json.dump({"effortLevel": "high"}, file)
         served = subprocess.Popen([prw, "serve"], cwd=inside, env=dict(box.env, **env, PRW_STATE_DIR=support, PRW_UPDATE_TICK="off"),
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
         box.processes.append(served)

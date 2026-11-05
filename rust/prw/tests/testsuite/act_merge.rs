@@ -4,7 +4,7 @@
 //! is not marked Merged.
 use crate::common;
 
-use common::ghworld::{answer, mine, open_prs_with};
+use common::ghworld::{answer, main_checks, mine, open_prs_with};
 use common::gitworld::{kept, BRANCH};
 use common::PRW;
 use serde_json::{json, Value};
@@ -29,14 +29,7 @@ pub(crate) fn github(s: &Sandbox, change: fn(&mut Value), merge: (&str, u64)) {
     said["stderr"] = json!(merge.0);
     said["code"] = json!(merge.1);
     // main's own checks are green
-    let main = answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        "0\n".into(),
-    );
+    let main = main_checks("success");
     open_prs_with(s, &[(number, node)], vec![said, main]);
 }
 

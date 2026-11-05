@@ -5,7 +5,7 @@
 //! when the page asks.
 use crate::common;
 
-use common::ghworld::{answer, mine, open_prs_with};
+use common::ghworld::{answer, main_checks, mine, open_prs_with};
 use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
 use common::server::Server;
 use common::World;
@@ -178,14 +178,7 @@ fn a_red_check_runs_again_once_and_then_the_check_session_starts() {
     let reruns = |w: &World| calls(&w.s, "run rerun");
 
     // main's own checks are red: the PR is not blamed, nothing runs again, no session starts
-    let main_red = answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        "1\n".into(),
-    );
+    let main_red = main_checks("failure");
     red(&w, &remote, vec![main_red]);
     check(&w.s);
     assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
@@ -193,14 +186,7 @@ fn a_red_check_runs_again_once_and_then_the_check_session_starts() {
     assert!(session(&w, "check-ORD-5-orders-167").is_none());
 
     // main is green: the red required check runs again, once
-    let main_green = answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        "0\n".into(),
-    );
+    let main_green = main_checks("success");
     red(&w, &remote, vec![main_green.clone()]);
     check(&w.s);
     assert_eq!(reruns(&w).len(), 1, "{:?}", reruns(&w));

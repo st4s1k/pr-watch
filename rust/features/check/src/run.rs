@@ -41,6 +41,8 @@ pub struct Report {
     pub before: HashMap<String, Picture>,
     /// The check's last step: the Jira read and the Jira moves.
     pub jira: prw_tickets::Step,
+    /// Each repo whose main went red or green again.
+    pub main: Vec<prw_mainred::Notice>,
 }
 
 impl Report {
@@ -187,6 +189,10 @@ pub fn once(
         .collect();
     settled::mute(ctx.conn, &mut found);
     prw_rebase::trial::run(state_dir, &mut found);
+    let main = gh
+        .as_ref()
+        .map(|gh| prw_mainred::check(gh, ctx.conn, &repos, now))
+        .unwrap_or_default();
     prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
@@ -235,6 +241,7 @@ pub fn once(
         found,
         before,
         jira,
+        main,
     };
     log::action(report.summary().trim_end());
     Ok(report)

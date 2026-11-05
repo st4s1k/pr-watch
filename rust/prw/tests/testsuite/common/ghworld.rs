@@ -33,6 +33,20 @@ pub fn answer(args: &[&str], has: &[&str], stdout: String) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
+/// Main's own checks as the read's `--jq` gives them: one finished run with this `conclusion` ("success", "failure").
+pub fn main_checks(conclusion: &str) -> Value {
+    let runs = json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,
+        "sha": "abc1234", "started": null, "completed": "2026-11-02T09:00:00Z"}]);
+    answer(
+        &[
+            "api",
+            "repos/acme/orders/commits/main/check-runs?per_page=100",
+        ],
+        &[],
+        runs.to_string(),
+    )
+}
+
 /// GitHub's world for a check: these PRs are open, and each answers with its node.
 pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
     open_prs_with(s, prs, vec![]);

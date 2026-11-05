@@ -49,6 +49,7 @@ mod parity_loop;
 mod parity_loop_b;
 mod parity_loop_c;
 mod parity_loop_d;
+mod parity_mainred;
 mod parity_pushes;
 mod parity_pushes_b;
 mod parity_pushes_c;

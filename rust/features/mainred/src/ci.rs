@@ -1,0 +1,96 @@
+//! Main's CI from its check runs: red, running, green, or none, the failing checks (the earliest first) and when main
+//! went red. The runs are as `RUNS` picks them from GitHub's answer.
+use prw_core::clock;
+use serde_json::{json, Value};
+
+/// The `--jq` that picks what is read of each check run.
+pub const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
+
+/// Checks that are not main's build: the repos' own Stale main check, and Dependabot's upkeep jobs.
+const NOT_MAINS: [&str; 2] = ["stale main", "dependabot"];
+
+/// A finished check run's conclusions that are no failure.
+const PASSED: [&str; 3] = ["SUCCESS", "NEUTRAL", "SKIPPED"];
+
+fn text<'a>(item: &'a Value, key: &str) -> &'a str {
+    item[key].as_str().unwrap_or_default()
+}
+
+/// A check run's state in one word: red, running or green.
+fn state_of(run: &Value) -> &'static str {
+    if !text(run, "status").eq_ignore_ascii_case("completed") {
+        "running"
+    } else if PASSED
+        .iter()
+        .any(|ok| text(run, "conclusion").eq_ignore_ascii_case(ok))
+    {
+        "green"
+    } else {
+        "red"
+    }
+}
+
+/// When main went red: its first red, kept across checks (a new commit, a run again) until main settles green.
+fn red_since(state: &str, failing: &[Value], before: Option<&Value>) -> Value {
+    let kept = before.map_or(Value::Null, |ci| ci["redSince"].clone());
+    match state {
+        "red" if kept.is_null() => failing[0]["at"].clone(),
+        "red" => kept,
+        "green" => Value::Null,
+        _ => kept,
+    }
+}
+
+/// Main's CI from the check runs as read at `now` (a stamp); `before`: the last check's (None: not read yet).
+pub fn of(runs: &[Value], before: Option<&Value>, now: &str) -> Value {
+    let runs: Vec<&Value> = runs
+        .iter()
+        .filter(|run| !NOT_MAINS.contains(&text(run, "name").trim().to_lowercase().as_str()))
+        .collect();
+    let mut failing: Vec<Value> = runs
+        .iter()
+        .filter(|run| state_of(run) == "red")
+        .map(|run| {
+            let at = Some(text(run, "completed"))
+                .filter(|at| !at.is_empty())
+                .unwrap_or(now);
+            json!({"name": run["name"], "url": run["url"], "at": at})
+        })
+        .collect();
+    failing.sort_by(|a, b| text(a, "at").cmp(text(b, "at")));
+    let running = runs.iter().filter(|run| state_of(run) == "running").count();
+    let state = match (runs.is_empty(), failing.is_empty(), running) {
+        (true, ..) => "none",
+        (_, false, _) => "red",
+        (_, _, 1..) => "running",
+        _ => "green",
+    };
+    let commit = runs.first().map_or("", |run| text(run, "sha"));
+    json!({"state": state, "sha": (!commit.is_empty()).then(|| &commit[..commit.len().min(7)]),
+        "commit": (!commit.is_empty()).then_some(commit), "failing": failing, "running": running,
+        "redSince": red_since(state, &failing, before), "readAt": now, "error": null})
+}
+
+/// Main's CI as the last check read it, with what this read met (`error`) and when its reads began to fail.
+pub fn failed(before: Option<&Value>, why: &str, now: &str) -> Value {
+    let mut kept = before
+        .filter(|ci| ci["state"].is_string())
+        .cloned()
+        .unwrap_or_else(|| {
+            json!({"state": "unknown", "sha": null, "commit": null, "failing": [], "running": 0,
+                "redSince": null, "readAt": null})
+        });
+    let since = if kept["error"].is_null() {
+        json!(now)
+    } else {
+        kept["failedAt"].clone()
+    };
+    kept["error"] = json!(why);
+    kept["failedAt"] = since;
+    kept
+}
+
+/// When `stamp` is, in seconds (0 for a text that is no stamp).
+pub fn secs(stamp: &str) -> i64 {
+    clock::parse(stamp).unwrap_or(0)
+}

@@ -126,7 +126,7 @@ pub fn parse(text: &str) -> Option<i64> {
 }
 
 /// The date of day number `days` since 1970 (Howard Hinnant's civil_from_days).
-fn civil(days: i64) -> (i64, i64, i64) {
+pub fn civil(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);

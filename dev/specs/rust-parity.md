@@ -468,9 +468,11 @@ logs | Daily move to archive/<name>-DAY.log.gz, keep N days (1-90), at the first
 logs | Line written while moving lands in the new file | in Rust: core/src/log.rs | append reopens each line
 logs | errors.log not moved | not needed: errors live in pr-watch.db | errors/src/records.rs
 logs | Read old days (`zless`), Logs sheet joins archive | in Rust: activity/src/lines.rs |
-mainred | Main's CI read for each repo; dot before each repo on the Repos list | missing | only used when one of your PRs is red: merge/src/checks.rs `main`; no dot data in cards/status.rs:166
-mainred | Notification "main went red" with the check and time, click opens the check | missing | no such text in Rust
-mainred | Notification "main is green again, red for 38 min", replaces the red one | missing | none
+mainred | Main's CI read for each repo; dot before each repo on the Repos list | in Rust: features/mainred (`read.rs`, `ci.rs`), `repos[].mainCi` in cards/status.rs | parity_mainred.rs `main_going_red_and_green_again_is_told_once_each_and_the_dot_follows`
+mainred | A read of main costs no rate when it is unchanged (ETag, core.ghreads) | question | Rust reads main in full at each check; the unchanged-answer saving is not built. Needed, or is one read per repo per check cheap enough?
+mainred | The repo's default branch is the branch read | question | Rust reads `main` for every repo (as cards/status.rs always said); the old app read the default branch. Needed for a repo whose default is not main?
+mainred | Notification "main went red" with the check and time, click opens the check | in Rust: mainred/src/turn.rs, loop/src/events.rs `tell_main` | parity_mainred.rs (same test)
+mainred | Notification "main is green again, red for 38 min", replaces the red one | in Rust: mainred/src/turn.rs (same group) | parity_mainred.rs (same test)
 mainred | Red main blames no PR (no rerun, no check session) | in Rust: merge/src/checks.rs, pr/flow.rs `main_red` |
 merged | Merged PRs stay for N (Settings "Merged PRs stay for", default 1 day, 0 none) | missing | setting exists (settings/fields.rs:161) but cards/src/merged.rs uses a fixed DAY; nothing reads merged_keep
 merged | Others' list in All and yours in My PRs, newest first | in Rust: cards/src/merged.rs | partition by `mine`
@@ -909,7 +911,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
   back to a full re-read, so cards still update; the error toast does not appear. (serve/src/stream.rs)
 
 ### Repos column and cards of others' PRs (index.html, ui/repos, ui/cidot, ui/stalemain)
-- missing: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt). Nothing builds it.
+- in Rust: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt), test parity_mainred.rs.
 - in Rust: pr.staleMain (the "Base moved / update the branch" pill) and pr.changesUrl (the link on the "Changes requested" pill), test cards_pills.rs.
 - in Rust: pr.liveLock and pr.readyAt (the lock a pass has up; when its approval was offered), tests status_reviews.rs.
 - missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.

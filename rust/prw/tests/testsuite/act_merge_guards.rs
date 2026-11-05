@@ -3,7 +3,7 @@
 //! someone else. Parity check of 2026-11-03 (dev/specs/rust-parity.md).
 use crate::common;
 
-use common::ghworld::{answer, mine, open_prs_with};
+use common::ghworld::{answer, main_checks, mine, open_prs_with};
 use common::gitworld::BRANCH;
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -18,14 +18,7 @@ const HOURS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "o
 fn merge_answers() -> Vec<Value> {
     let mut said = answer(&["pr", "merge"], &[], String::new());
     said["code"] = json!(0);
-    let main = answer(
-        &[
-            "api",
-            "repos/acme/orders/commits/main/check-runs?per_page=100",
-        ],
-        &[],
-        "0\n".into(),
-    );
+    let main = main_checks("success");
     vec![said, main]
 }
 

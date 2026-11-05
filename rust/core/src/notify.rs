@@ -1,30 +1,71 @@
 //! The notify adapter: one notification, sent through the system's own way. On macOS it is the Swift app's `--notify`
-//! (posted in the app's name; a click opens the card); on the other systems a stand-in until the window moves into
-//! Tauri. `PRW_NOTIFY_LOG` is the stand-in for tests on every system: each notification is one JSON line in that file.
+//! (posted in the app's name; a click opens the card or the link); on the other systems a stand-in until the window
+//! moves into Tauri. `PRW_NOTIFY_LOG` is the stand-in for tests on every system: each notification is one JSON line in
+//! that file.
 use std::fs::OpenOptions;
 use std::io::Write;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// The app's own program, where the release puts it.
 #[cfg(target_os = "macos")]
 const APP: &str = "/Applications/PR Watch.app/Contents/MacOS/PR Watch";
 
+/// What a notification can carry besides its title and message; an empty one is left out.
+#[derive(Default)]
+pub struct Extra<'a> {
+    /// The line under the title.
+    pub subtitle: &'a str,
+    /// A link a click opens (a `card` wins).
+    pub url: &'a str,
+    /// A notification of the same group replaces the older one.
+    pub group: &'a str,
+}
+
+impl Extra<'_> {
+    /// The app's options for it: `--subtitle`, `--url`, `--group`, each only when it is set.
+    fn options(&self) -> Vec<&str> {
+        [
+            ("--subtitle", self.subtitle),
+            ("--url", self.url),
+            ("--group", self.group),
+        ]
+        .into_iter()
+        .filter(|(_, value)| !value.is_empty())
+        .flat_map(|(name, value)| [name, value])
+        .collect()
+    }
+}
+
 /// One notification: the `title`, the `message`, and `card` (`orders/167`), the PR's card a click opens. Never fails
 /// the work: a notification that cannot be sent is lost.
 pub fn send(title: &str, message: &str, card: &str) {
+    send_with(title, message, card, &Extra::default());
+}
+
+/// The same with a subtitle, a link and a group.
+pub fn send_with(title: &str, message: &str, card: &str, extra: &Extra) {
     if let Some(log) = std::env::var_os("PRW_NOTIFY_LOG") {
-        let line = json!({"title": title, "message": message, "card": card});
+        let mut line = json!({"title": title, "message": message, "card": card});
+        for (name, value) in [
+            ("subtitle", extra.subtitle),
+            ("url", extra.url),
+            ("group", extra.group),
+        ] {
+            if !value.is_empty() {
+                line[name] = Value::from(value);
+            }
+        }
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
             let _ = file.write_all(format!("{line}\n").as_bytes());
         }
         return;
     }
-    system(title, message, card);
+    system(title, message, card, extra);
 }
 
 #[cfg(target_os = "macos")]
-fn system(title: &str, message: &str, card: &str) {
+fn system(title: &str, message: &str, card: &str, extra: &Extra) {
     use std::process::{Command, Stdio};
     let _ = Command::new(APP)
         .args([
@@ -36,6 +77,7 @@ fn system(title: &str, message: &str, card: &str) {
             "--card",
             card,
         ])
+        .args(extra.options())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -44,4 +86,4 @@ fn system(title: &str, message: &str, card: &str) {
 
 /// The stand-in: Windows and Linux notify after the switch (Tauri).
 #[cfg(not(target_os = "macos"))]
-fn system(_title: &str, _message: &str, _card: &str) {}
+fn system(_title: &str, _message: &str, _card: &str, _extra: &Extra) {}

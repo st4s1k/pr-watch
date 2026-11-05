@@ -270,3 +270,6 @@ The agents panel cuts a name at about 28 characters, so a topic's name is 18 cha
 quiz pick "Both").
 A new topic's dig waits until "<topic> (dig)" is listed, as the quiz pick said. On 2026-11-05 at 04:00 I started the
 draft-stays-draft dig at once as plain `dig`, and the maintainer asked "just dig?".
+A job ask's dig and a build start at once as their plain type. On 2026-11-05 the types I wrote at 16:57 were still
+missing at 17:08, and the list still showed pause-needs-reason types whose files were gone. At 17:00 the maintainer
+asked how the comment notification was going, and nothing ran yet.

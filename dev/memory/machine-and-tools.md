@@ -57,6 +57,10 @@ maintainer 2026-10-21: "ticket flow never waits on the dev pipeline".
 check `uptime` before starting another heavy job; tell build and merge agents the same. Speed matters less than a quiet
 machine.
 
+A build by hand waits while dev/state/queue.log says "holds: <pr> waits for the Mac". On 2026-11-05 I started two at
+17:08 and 17:13, at load 80 to 107, with "orders-179 waits for the Mac since 16:49" in the log. At about 17:25 the
+flow watch had orders#179 Queued 17 min and In review 18 min.
+
 ## Dev board edits run live
 
 2026-10-14: the Bar view, built in the main checkout with one test still failing, showed on the maintainer's board

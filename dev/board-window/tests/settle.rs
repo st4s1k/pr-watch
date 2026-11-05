@@ -55,6 +55,7 @@ fn settle(points: &[&str], carried: &str, lessons: Vec<Lesson>) -> Settle {
         done: false,
         points: points.iter().map(|p| p.to_string()).collect(),
         carried: carried.into(),
+        from: String::new(),
         lessons,
     }
 }
@@ -226,6 +227,54 @@ fn a_carried_picture_needs_its_saved_copy() {
     let json = serde_json::to_string(&settle(&["DECISIONS.md:1", "dev/topics/images/build-rows-7.png"], carried, vec![])).unwrap();
     let out = repo.run("save", &json);
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stdout));
+}
+
+/// The real case, 2026-11-05: review-now-empty settled with no new message, so the oldest waiting topic's message
+/// "[Image #5]" was carried; the picture belongs to sessions-plan-row
+fn carried_from(from: &str, carried: &str) -> Settle {
+    Settle { topic: "review-now-empty".into(), from: from.into(), ..settle(&["DECISIONS.md:1"], carried, vec![]) }
+}
+
+fn waiting(repo: &Repo, name: &str, state: &str) {
+    fs::create_dir_all(repo.tools().join("topics")).unwrap();
+    fs::write(repo.tools().join(format!("topics/{name}.md")), format!("# {name}\nState: {state}\n")).unwrap();
+}
+
+#[test]
+fn a_carried_picture_of_a_waiting_topic_is_checked_under_its_name() {
+    let repo = Repo::new("from");
+    waiting(&repo, "sessions-plan-row", "waiting");
+    fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
+    fs::write(repo.tools().join("topics/images/review-now-empty-5.png"), "x").unwrap();
+    fs::write(repo.tools().join("topics/images/sessions-plan-row-5.png"), "x").unwrap();
+    let mut s = carried_from("sessions-plan-row", "[Image #5]");
+    s.points.push("dev/topics/images/review-now-empty-5.png".into()); // the settling topic's name is no copy
+    let said = refusals(&s, &repo.0);
+    assert!(said.iter().any(|l| l.contains("sessions-plan-row-5.png")), "{said:?}");
+    s.points.push("dev/topics/images/sessions-plan-row-5.png".into());
+    assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
+}
+
+#[test]
+fn from_needs_a_waiting_topic_and_its_message() {
+    let repo = Repo::new("fromwait");
+    let s = carried_from("sessions-plan-row", "[Image #5]");
+    assert!(refusals(&s, &repo.0).iter().any(|l| l.contains("sessions-plan-row")), "no such topic file");
+    waiting(&repo, "sessions-plan-row", "open");
+    assert!(refusals(&s, &repo.0).iter().any(|l| l.contains("State: waiting")), "not waiting");
+    waiting(&repo, "sessions-plan-row", "waiting");
+    let empty = carried_from("sessions-plan-row", " ");
+    assert!(refusals(&empty, &repo.0).iter().any(|l| l.contains("carried")), "nothing carried");
+}
+
+#[test]
+fn the_handover_names_the_waiting_topic_it_opens() {
+    let s = carried_from("sessions-plan-row", "[Image #5]");
+    let hand = handover(&s);
+    assert!(hand.contains("No new message. The oldest waiting topic opens now: sessions-plan-row (dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
+    assert!(!hand.contains("The maintainer's message"), "{hand}");
+    let new = handover(&settle(&["DECISIONS.md:1"], "hello", vec![]));
+    assert!(new.contains("The maintainer's message, answer it first:\nhello") && !new.contains("No new message"), "{new}");
 }
 
 /// `prw-dev settle resume <tools> <session id>`: what the mod's start hook asks, printing resume or nothing

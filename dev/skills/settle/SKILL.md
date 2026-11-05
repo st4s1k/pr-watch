@@ -32,14 +32,17 @@ Write every text you save (topic files, DECISIONS and memory lines) by the `writ
    ```
    dev/board-window/target/release/prw-dev settle save dev <<'JSON'
    {"topic": "<name>", "done": false, "points": ["DECISIONS.md:<line>", "dev/topics/<name>.md"],
-    "carried": "", "lessons": [{"rule": "...", "seen": 1, "fix": "memory", "by": "dev/memory/<note>.md",
+    "carried": "", "from": "", "lessons": [{"rule": "...", "seen": 1, "fix": "memory", "by": "dev/memory/<note>.md",
     "mistake": "..."}]}
    JSON
    ```
 
    Points are paths only (`path`, `path:line` or `path#anchor`, from the repo's top), never copied text. On a new
    topic, `carried` is the maintainer's message word for word; do not answer it here. Waiting topics (`dev/topics/*.md`
-   with "State: waiting"): put each file in `points`, oldest first. With no new message, `carried` is the oldest
-   one's message, so the resume takes it up (the maintainer, 2026-11-03). A refusal names what to fix: fix it and save again.
+   with "State: waiting"): put each file in `points`, oldest first. With no new message, set `from` to the oldest
+   waiting topic and `carried` to its message, so the resume takes it up (the maintainer, 2026-11-03). Copy its
+   pictures as `dev/topics/images/<from>-<N>.png`, named for that topic, not this one (2026-11-05: a carried
+   "[Image #5]" kept under the settling topic's name looked like a new picture). The hand-over then says "No new
+   message" and names the topic. With no waiting topic, leave both empty. A refusal names what to fix: fix it and save again.
 5. Last line: "Settled: <topic>. Clearing." The settle mod clears the chat and sends resume; the resume after it answers the carried
    message, then takes the waiting topics in order: set the next one's state to open when it starts.

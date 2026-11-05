@@ -5,6 +5,7 @@
 //! the exact start of its words.
 use std::time::Duration;
 
+use prw_core::footer;
 use prw_core::gh::{Failed, Gh};
 use prw_core::settings::Repo;
 use serde_json::Value;
@@ -106,6 +107,58 @@ pub fn after_merge(repo: &Repo, number: u64) -> Result<(), String> {
         serde_json::from_str(&out).map_err(|why| format!("GitHub's comments: {why}"))?;
     let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
     for id in outdated(nodes.map_or(&[], Vec::as_slice), &repo.me, true) {
+        minimize(repo, &id)?;
+    }
+    Ok(())
+}
+
+const REVIEWS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state body isMinimized author { login } } } } } }";
+
+/// The node ids of our reviews that a new pass folds away (`reviews` is GitHub's `nodes`): ours (`me`), with the AI
+/// footer, dismissed or a change request, not the new lock (`lock`, its REST id) and not folded yet. The new lock is our
+/// newest review, so every older change request is one GitHub no longer counts. Approvals, finding reviews and a
+/// person's review stay.
+pub fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
+    reviews
+        .iter()
+        .filter(|one| {
+            one["author"]["login"]
+                .as_str()
+                .is_some_and(|login| login.eq_ignore_ascii_case(me))
+                && ["DISMISSED", "CHANGES_REQUESTED"].contains(&one["state"].as_str().unwrap_or(""))
+                && one["body"]
+                    .as_str()
+                    .is_some_and(|body| body.trim_end().ends_with(footer::SHORT))
+                && one["databaseId"].to_string() != lock
+                && one["isMinimized"] != true
+        })
+        .filter_map(|one| one["id"].as_str().map(String::from))
+        .collect()
+}
+
+/// A pass started and its own lock (`lock`) is up: fold our earlier locks and change requests on the PR away. One read
+/// of its reviews; a fold GitHub refuses is an Err for the caller to log, and the pass goes on.
+pub fn fold_old_reviews(repo: &Repo, number: u64, lock: &str) -> Result<(), String> {
+    let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
+    let out = call(
+        repo,
+        &[
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={REVIEWS}"),
+            "-f",
+            &format!("owner={owner}"),
+            "-f",
+            &format!("name={name}"),
+            "-F",
+            &format!("number={number}"),
+        ],
+    )?;
+    let data: Value =
+        serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
+    let nodes = data["data"]["repository"]["pullRequest"]["reviews"]["nodes"].as_array();
+    for id in old_reviews(nodes.map_or(&[], Vec::as_slice), &repo.me, lock) {
         minimize(repo, &id)?;
     }
     Ok(())

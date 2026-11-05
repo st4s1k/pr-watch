@@ -80,3 +80,29 @@ pub fn comment(repo: &Repo, number: u64, body: &str) -> Result<(), String> {
     )
     .map(drop)
 }
+
+/// The commits of the PR (the first 100) as (GitHub login, author email) each: who made them. A commit GitHub cannot
+/// tie to an account has no login.
+pub fn commits(repo: &Repo, number: u64) -> Result<Vec<(String, String)>, String> {
+    let path = format!("repos/{}/pulls/{number}/commits?per_page=100", repo.repo);
+    let listed: Value =
+        serde_json::from_str(&call(repo, &["api", &path])?).map_err(|why| why.to_string())?;
+    let text = |commit: &Value, at: &[&str]| {
+        at.iter()
+            .fold(commit, |here, name| &here[*name])
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    Ok(listed
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|commit| {
+            (
+                text(commit, &["author", "login"]),
+                text(commit, &["commit", "author", "email"]),
+            )
+        })
+        .collect())
+}

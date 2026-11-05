@@ -1,6 +1,8 @@
-//! Ask for reviewers. Once per PR, when prw first sees it with nobody asked: one person who reviewed the repo's PRs
-//! merged in the last 30 days, in turn by login. Again after a push: whoever's review the push left behind, once per
-//! push, once each of their comments is answered. Never a bot, you or a draft. A request GitHub refuses (no
+//! Ask for reviewers. Once per PR PR Watch's own session opened on a ticket, when prw first sees it with nobody asked:
+//! one person who reviewed the repo's PRs merged in the last 30 days, in turn by login (the switch `Ask for
+//! reviewers`). Again after a push: whoever's review the push left behind, once per push, once each of their comments
+//! is answered, inside the working hours (the switch `Ask again after fixes`); a push that only rebased leaves nobody
+//! behind. Never a bot, you or a draft. A request GitHub refuses (no
 //! collaborator, someone gone) counts as asked: the next in turn is tried.
 use std::path::Path;
 
@@ -8,7 +10,7 @@ use prw_core::clock;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
 use prw_pr::pictures::open_keys;
 use serde_json::Value;
@@ -25,6 +27,11 @@ const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first:
 const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
+    let (first_on, again_on) = (
+        settings::ask_reviewers(state_dir),
+        // asking a person again is a request to them: only inside the working hours
+        settings::ask_again(state_dir) && settings::working_at(state_dir, ctx.now),
+    );
     let mut keys = open_keys(ctx)?;
     keys.sort();
     for key in keys {
@@ -38,8 +45,12 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if !picture.mine || picture.draft || picture.head.is_empty() {
             continue;
         }
-        first(ctx, &repo, &picture)?;
-        again(ctx, &repo, &picture)?;
+        if first_on {
+            first(ctx, &repo, &picture)?;
+        }
+        if again_on {
+            again(ctx, &repo, &picture)?;
+        }
     }
     Ok(())
 }
@@ -109,6 +120,14 @@ fn first(ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
     if keep::note_get(ctx.conn, ASKED, key)?.is_some() {
         return Ok(());
     }
+    // a PR you opened yourself asks nobody: only the PR of a ticket PR Watch's session worked on
+    if picture.ticket.is_empty()
+        || prw_sessions::record::of_ticket(ctx.conn, &picture.ticket)
+            .map_err(prw_core::wire::usage)?
+            .is_none()
+    {
+        return Ok(());
+    }
     let reviewed = picture
         .reviews
         .iter()
@@ -155,8 +174,10 @@ fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
     last
 }
 
-/// The logins to ask again now: their review is of an earlier head and none of their comments waits for an answer.
-fn lost(picture: &Picture, me: &str) -> Vec<String> {
+/// The logins to ask again now: their review is of an earlier head, which the push did not only rebase (`same`: the
+/// earlier heads the head is the same as, unless GitHub dismissed the review), and none of their comments waits for an
+/// answer.
+fn lost(picture: &Picture, me: &str, same: &str) -> Vec<String> {
     let waiting: Vec<String> = picture
         .threads
         .iter()
@@ -166,6 +187,9 @@ fn lost(picture: &Picture, me: &str) -> Vec<String> {
     last_reviews(&picture.reviews, me)
         .into_iter()
         .filter(|review| !review.head.is_empty() && review.head != picture.head)
+        .filter(|review| {
+            review.state == "DISMISSED" || !same.split(' ').any(|head| head == review.head)
+        })
         .filter(|review| !waiting.contains(&review.by.to_lowercase()))
         .map(|review| review.by.clone())
         .collect()
@@ -184,7 +208,9 @@ fn again(ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
     } else {
         Vec::new()
     };
-    let due: Vec<String> = lost(picture, &repo.me)
+    let same = keep::note_get(ctx.conn, REBASED_SAME, &format!("{key}/{}", picture.head))?
+        .unwrap_or_default();
+    let due: Vec<String> = lost(picture, &repo.me, &same)
         .into_iter()
         .filter(|login| !asked.contains(login))
         .collect();

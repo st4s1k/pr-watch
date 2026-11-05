@@ -32,6 +32,10 @@ impl Outcome {
 /// The note of why a staged push waits (key: the PR): the card shows it.
 pub const HOLD: &str = "pushhold";
 
+/// The note that a push lost its lease (key: the PR): the head it read. The card says "not pushed: pushed meanwhile"
+/// until the next check reads a head other than that one.
+pub const LOST: &str = "pushlost";
+
 /// Why the staged fixes of `key` are not pushed yet: your own checkout forbids it (local.rs). The reason is kept for
 /// the card; a push that may go clears it. None: nothing is staged, or nothing holds it.
 pub fn held(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, Failure> {
@@ -94,6 +98,9 @@ pub fn run(
                 }
             }
             end(ctx, &repo, key, job, &outcome)?;
+            if outcome == Outcome::LeaseLost {
+                keep::note_put(ctx.conn, LOST, key, &staged.head)?;
+            }
             if let Some(head) = &pushed {
                 told::pushed(ctx, state_dir, key, (head, &ids));
             }

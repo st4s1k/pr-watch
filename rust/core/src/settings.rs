@@ -120,6 +120,44 @@ pub fn auto_rebase(state_dir: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// The command a repo's rebase runs in the PR's worktree before the push (`repos[].auto_rebase.check`); empty: none.
+pub fn rebase_check(state_dir: &Path, name: &str) -> String {
+    let config = config(state_dir);
+    let mine = config["repos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| {
+            entry["name"].as_str().map_or_else(
+                || {
+                    entry["repo"]
+                        .as_str()
+                        .and_then(|repo| repo.rsplit('/').next())
+                        == Some(name)
+                },
+                |short| short == name,
+            )
+        });
+    mine.and_then(|entry| entry["auto_rebase"]["check"].as_str())
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// Ask for reviewers (`tickets.ask_reviewers`): on unless the config says off.
+pub fn ask_reviewers(state_dir: &Path) -> bool {
+    config(state_dir)["tickets"]["ask_reviewers"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
+/// Ask again after fixes (`ask_again.on`): on unless the config says off.
+pub fn ask_again(state_dir: &Path) -> bool {
+    config(state_dir)["ask_again"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
 /// The global Auto-merge switch (`auto_merge.on`): off until the config says on.
 pub fn auto_merge(state_dir: &Path) -> bool {
     config(state_dir)["auto_merge"]["on"]

@@ -1,7 +1,8 @@
 //! A pass of your own PR that ends after a stale picture sent the PR to Behind main leaves it nowhere to stay, end to
 //! end: `prw` run as a program with the fake gh. The pass ended "nothing" at head H, GitHub still said behind main,
-//! the rebase is done "rebased" and the head is still H: the next check finds the head reviewed, no pass queued and no
-//! pass running, so the PR leaves In review (never parks there).
+//! the rebase is done "rebased" and the head is still H, which was reviewed: the PR does not go back to In review, and
+//! when it did (a pass queued meanwhile) the next check finds the head reviewed, no pass queued and no pass running,
+//! so the PR leaves In review (never parks there).
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -101,7 +102,8 @@ fn a_pr_of_yours_left_in_review_by_a_stale_picture_leaves_it_at_the_next_check()
         &w,
         &["state", "done", "orders#167", "rebased", "--job", &again],
     );
-    assert_eq!(row(&w)["state"], "in_review");
+    // the head is the one the pass read: a rebase that moved nothing sends the PR nowhere to wait for a pass
+    assert_ne!(row(&w)["state"], "behind_main");
 
     prw(&w, &["check", "--once"]);
     let after = row(&w);

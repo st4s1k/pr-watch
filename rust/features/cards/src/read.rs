@@ -85,6 +85,10 @@ pub struct Card {
     pub pushed: serde_json::Value,
     /// Why the staged push waits for your own checkout (the push crate's note `pushhold`); empty when it does not.
     pub push_hold: String,
+    /// What the last rebase did to the PR (the rebase crate's note `rebase-result`); null before one did.
+    pub rebase: serde_json::Value,
+    /// The head a push lost its lease at (the push crate's note `pushlost`); empty when none did.
+    pub push_lost: String,
     /// When the last review pass of the PR ended (a stamp); empty before one did.
     pub reviewed_at: String,
     /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
@@ -178,7 +182,11 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             auto_merge: keep::switch(conn, &kept_key, "auto_merge")?.unwrap_or(true),
             held,
             push_hold: keep::note_get(conn, "pushhold", &kept_key)?.unwrap_or_default(),
+            push_lost: keep::note_get(conn, "pushlost", &kept_key)?.unwrap_or_default(),
             refused: keep::note_get(conn, "refused", &kept_key)?.unwrap_or_default(),
+            rebase: keep::note_get(conn, "rebase-result", &kept_key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default(),
             gone: keep::note_get(conn, "merged-gone", &kept_key)?.is_some(),
             branch_deleted: keep::note_get(conn, "branch-deleted", &kept_key)?.is_some(),
             branch_refused: keep::note_get(conn, "branch-refused", &kept_key)?.unwrap_or_default(),

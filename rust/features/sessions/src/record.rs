@@ -199,6 +199,19 @@ pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
     .map_err(broken)
 }
 
+/// The plan or build session PR Watch started for the ticket, and whether it still lives: the newest one, live or ended.
+pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN ('plan', 'build') ORDER BY began DESC LIMIT 1"
+        ),
+        [ticket],
+        read,
+    )
+    .optional()
+    .map_err(broken)
+}
+
 /// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
 pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
     conn.query_row(

@@ -2051,10 +2051,12 @@ name = "prw-rebase"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-errors",
  "prw-guard",
  "prw-pr",
  "prw-push",
  "prw-sessions",
+ "serde",
  "serde_json",
 ]
 

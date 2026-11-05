@@ -7,11 +7,9 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use prw_core::login::{self, Wrong};
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_core::{door, keep, log};
-use prw_errors::Report;
 use prw_pr::done;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
@@ -59,26 +57,12 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) -> Result<(), Fai
     Ok(())
 }
 
-/// Says in Errors that gh posts as another account (a login gh could not name is not an error: the health check says
-/// when gh is not logged in).
-fn wrong_login(state_dir: &Path, repo: &settings::Repo, wrong: &Wrong) {
-    let line = wrong.line(repo);
-    log::action(&line);
-    if matches!(wrong, Wrong::Other(_)) {
-        let mut error = Report::new("login", "error", &line);
-        error.repo = Some(repo.name.clone());
-        error.fix_hint = Some("Nothing was written. Log gh in as your account.".into());
-        prw_errors::report(state_dir, &error);
-    }
-}
-
 fn one(ctx: &mut Ctx, state_dir: &Path, key: &str, job: &str) -> Result<Turn, Failure> {
     let picture = ctx.picture(key)?;
     let (name, number) = prw_push::split(key)?;
     let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
-    if let Err(wrong) = login::confirm(&repo) {
-        wrong_login(state_dir, &repo, &wrong);
+    if !prw_errors::login::confirmed(state_dir, &repo) {
         return Ok(Turn::Waits);
     }
     let how = format!("--{}", settings::merge_method(state_dir));

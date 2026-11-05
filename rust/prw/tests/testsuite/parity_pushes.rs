@@ -133,7 +133,6 @@ fn rebase_all_behind_is_one_press_that_rebases_every_pr_it_lists() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-rebase-tell: the card has no per-PR rebase result (state and text), only the PR's state and a line in actions.log"]
 fn a_rebase_leaves_its_result_on_the_card() {
     let s = Sandbox::new(PRW);
     s.config(ON);
@@ -160,7 +159,6 @@ fn a_rebase_leaves_its_result_on_the_card() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-rebase-tell: a rebase push tells the ticket's session nothing"]
 fn the_tickets_session_hears_a_rebase_in_one_line() {
     let w = World::new(ON);
     let remote = remote(&w.s);
@@ -210,7 +208,6 @@ fn most_at_once(trace: &Path) -> i32 {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-rebase-tell: the watcher's rebase and a Rebase now press run side by side, no lock"]
 fn a_rebase_now_press_waits_while_the_watchers_rebase_runs() {
     let s = Sandbox::new(PRW);
     s.config(SERVING);

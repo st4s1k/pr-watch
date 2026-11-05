@@ -162,9 +162,11 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
             p.reviewed_now = Some(false);
         }
         Outcome::RebaseLeaseLost | Outcome::ConflictLeaseLost => p.reviewed_now = Some(false),
+        // the facts say whether the new head is reviewed: it is when a rebase that changed no patch moved the private
+        // review to it, or when the head did not move and was reviewed already
         Outcome::Rebased => {
             p.behind_main = false;
-            p.reviewed_now = Some(false);
+            p.reviewed_now = None;
         }
         Outcome::Solved => {
             p.conflicts = false;

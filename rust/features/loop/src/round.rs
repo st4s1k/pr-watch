@@ -75,6 +75,7 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
             prw_errors::announce_recovered(state_dir);
             let found = events::of(&report);
             events::tell(state_dir, &found);
+            events::tell_main(state_dir, &report.main);
             steps::finish(state_dir, &report, &found, clock::now());
             let told = |lines: Vec<&str>| lines.join("; ");
             let (said, ok) = if !report.failed.is_empty() {

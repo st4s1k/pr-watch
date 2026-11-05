@@ -1,0 +1,14 @@
+[package]
+name = "prw-mainred"
+description = "Main's own CI in each repo: the dot before the repo, and one notification when main goes red and one when it is green again"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+prw-core.workspace = true
+serde_json.workspace = true
+
+[lib]
+doctest = false

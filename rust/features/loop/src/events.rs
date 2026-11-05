@@ -113,19 +113,45 @@ fn wanted(state_dir: &Path, kind: &str) -> bool {
             .unwrap_or(true)
 }
 
+/// The title of every notification.
+fn title(state_dir: &Path) -> String {
+    let title = settings::setting(state_dir, "title");
+    title
+        .as_str()
+        .filter(|title| !title.is_empty())
+        .unwrap_or("PR Watch")
+        .to_string()
+}
+
+/// Inside the working hours now.
+fn working(state_dir: &Path) -> bool {
+    Timing::read(state_dir).working(clock::local_minutes(clock::now()))
+}
+
 /// Write each event to events.log and send the notifications. Outside the working hours only a critical one is sent,
 /// and no change of a PR is critical.
 pub fn tell(state_dir: &Path, events: &[Event]) {
-    let working = Timing::read(state_dir).working(clock::local_minutes(clock::now()));
-    let title = settings::setting(state_dir, "title");
-    let title = title
-        .as_str()
-        .filter(|title| !title.is_empty())
-        .unwrap_or("PR Watch");
+    let (working, title) = (working(state_dir), title(state_dir));
     for event in events {
         log::event(&event.text);
         if working && wanted(state_dir, event.kind) {
-            notify::send(title, &event.text, &event.key.replacen('#', "/", 1));
+            notify::send(&title, &event.text, &event.key.replacen('#', "/", 1));
         }
+    }
+}
+
+/// The notifications of main gone red or green again, by the same rule: the Notifications switch and the working hours.
+pub fn tell_main(state_dir: &Path, notices: &[prw_mainred::Notice]) {
+    if !(settings::notifications_on(state_dir) && working(state_dir)) {
+        return;
+    }
+    let title = title(state_dir);
+    for notice in notices {
+        let extra = notify::Extra {
+            subtitle: &notice.subtitle,
+            url: &notice.url,
+            group: &notice.group,
+        };
+        notify::send_with(&title, &notice.message, "", &extra);
     }
 }

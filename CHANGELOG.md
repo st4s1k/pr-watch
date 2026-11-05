@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Red checks in Rust: the dot of main's checks and the red and green notices
+
+- **Added** In the Rust app, each repo on the Repos list has the dot of main's own checks again. It shows green, red since
+  when, running, or grey. The check reads main for every repo, not only when one of your PRs is red.
+- **Added** The Rust app tells you once when a repo's main goes red, with the failing check and when it failed. A click
+  opens that check. It tells you once when main is green again, with how long it was red. A click opens main's commits.
+  The green notice replaces the red one.
+- **Changed** A read of main that fails keeps the last dot and says so. A first sight of a repo, a run that is still
+  going and a run again that fails again tell you nothing.
+- **Changed** A red main that stops a rerun of your PR's check now comes from the same read. A check reads main once,
+  not twice.
+
 ## v1.295.0 · 2026-11-05
 
 ### Health in Rust, part 2: pause when Claude is down, review time limit

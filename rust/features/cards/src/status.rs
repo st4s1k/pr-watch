@@ -245,7 +245,8 @@ pub fn status(
             .map(|card| to_review(card, host, (&repo.repo, state_dir)))
             .collect();
         repos.push(json!({
-            "name": repo.name, "host": host, "repo": repo.repo, "branch": "main", "prs": prs, "stale": false,
+            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_mainred::BRANCH, "prs": prs, "stale": false,
+            "mainCi": prw_mainred::ci(conn, &repo.name),
             "autoReview": automatic_review(&setup, &repo.repo),
             "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
         }));

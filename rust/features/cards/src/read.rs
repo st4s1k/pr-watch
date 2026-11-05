@@ -31,6 +31,10 @@ pub struct Item {
     pub detail: serde_json::Value,
     /// The one line you or its session said about it.
     pub said: String,
+    /// A handed change: what it asks (the note `change`); empty for the rest.
+    pub what: String,
+    /// When the item was found (a stamp).
+    pub found: String,
 }
 
 pub struct Card {
@@ -134,6 +138,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                     .and_then(|text| serde_json::from_str(&text).ok())
                     .unwrap_or_default(),
                 said: note("said").unwrap_or_default(),
+                what: note("change").unwrap_or_default(),
+                found: item.since.clone(),
             })
         });
         let held = prw_pr::waits::held(conn, &pic)?;

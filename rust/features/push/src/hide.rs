@@ -129,7 +129,9 @@ pub fn old_reviews(reviews: &[Value], me: &str, lock: &str) -> Vec<String> {
                 && one["body"]
                     .as_str()
                     .is_some_and(|body| body.trim_end().ends_with(footer::SHORT))
-                && one["databaseId"].to_string() != lock
+                && !one["databaseId"]
+                    .as_u64()
+                    .is_some_and(|id| id.to_string() == lock)
                 && one["isMinimized"] != true
         })
         .filter_map(|one| one["id"].as_str().map(String::from))

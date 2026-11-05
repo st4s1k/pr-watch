@@ -107,6 +107,9 @@ pub fn start_pass(
             return Err(refused(format!("{key}: the lock did not go up: {line}")));
         }
     };
+    if let Err(why) = prw_push::hide::fold_old_reviews(repo, number, &lock.id) {
+        prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
+    }
     let _ = runs::begin(ctx, &key, session, 1);
     Ok(format!(
         "head: {}\nbase: {}\nauthor: {}\nlock: {}\nreview level: {}\nverdict: {}\npass: {}\n",

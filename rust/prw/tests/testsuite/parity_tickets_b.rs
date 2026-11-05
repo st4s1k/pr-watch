@@ -4,7 +4,7 @@ use crate::common;
 
 use common::jiraworld::{base, issue, page, start, SEARCH};
 use common::ticketworld::{
-    check, github, post, row, say, serve, setup, ticket, world_of, CHECKS, T0,
+    check, github, post, row, say, serve, setup, setup_with, ticket, world_of, CHECKS, T0,
 };
 use common::{gitworld, wait, World};
 use serde_json::{json, Value};
@@ -20,8 +20,11 @@ fn skill(w: &World, name: &str) {
     .unwrap();
 }
 
+fn skills_path(work: &std::path::Path) -> String {
+    work.join("skills.md").display().to_string()
+}
+
 #[test]
-#[ignore = "gap, item rust-parity-session-instructions: a start writes no instructions.md or skills.md and gives the launch no system prompt file; only lines in the first prompt"]
 fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads_the_skills() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     skill(&w, "pr-implement");
@@ -31,10 +34,12 @@ fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads
     std::fs::write(
         rules.join("list.json"),
         r#"{"items": [{"id": 1, "where": "", "kind": "text", "value": "assertj"},
-            {"id": 2, "where": "", "kind": "skill", "value": "my-style"}]}"#,
+            {"id": 2, "where": "", "kind": "skill", "value": "my-style"},
+            {"id": 3, "where": "", "kind": "text", "value": "story-only", "reach": "story"}]}"#,
     )
     .unwrap();
     std::fs::write(rules.join("assertj.md"), "Use AssertJ\n").unwrap();
+    std::fs::write(rules.join("story-only.md"), "Ask the story first\n").unwrap();
     let server = serve(&w, "t");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
@@ -53,11 +58,31 @@ fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads
     .map(|(_, what)| *what)
     .collect();
     assert!(missing.is_empty(), "a start leaves out {missing:?}");
+    let read = |name: &str| std::fs::read_to_string(work.join(name)).unwrap();
+    let (page, shared, skills) = (
+        read("instructions.md"),
+        read("instructions-shared.md"),
+        read("skills.md"),
+    );
+    assert!(
+        page.contains("1. Every repo: their text\n\nUse AssertJ"),
+        "{page}"
+    );
+    assert!(page.contains("3. Every repo: their text\n\nAsk the story first"));
+    assert!(
+        shared.contains("Use AssertJ") && !shared.contains("Ask the story first"),
+        "the private reviews read no text for the story's session alone: {shared}"
+    );
+    assert!(skills.contains("## Skill: pr-implement") && skills.contains("Be pr-implement."));
+    assert!(skills.contains("## Skill: my-style") && skills.contains("Be my-style."));
+    assert!(
+        args.contains(&skills_path(&work)),
+        "the launch gives skills.md: {args}"
+    );
     server.stop();
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-instructions: a start goes on and leaves the gone instruction out"]
 fn an_instruction_whose_file_is_gone_stops_the_start_and_the_row_says_which() {
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let rules = w.s.state().join("instructions");
@@ -139,13 +164,13 @@ fn walk(w: &World, events: &[&str]) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-end: step pr reads only assignee and status, never the sprint, and lets the session push"]
 fn a_ticket_that_left_its_sprint_stops_the_session_before_the_push() {
     let jira = jira_with_issue(json!({"assignee": {"accountId": "me-id"},
         "status": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}},
         "customfield_10020": [{"id": 42, "name": "Sprint 42", "state": "closed"}]}));
     let w = world_of(&jira, &[("acme/orders", "orders")]);
     let _remote = gitworld::remote(&w.s);
+    github(&w, &[]); // no PR, no branch on origin names the ticket
     check(&w, T0);
     let server = serve(&w, "t");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-2"}));
@@ -157,11 +182,11 @@ fn a_ticket_that_left_its_sprint_stops_the_session_before_the_push() {
         "the ticket is out of Sprint 42 and the session goes on: {} {}",
         refused.out, refused.err
     );
+    assert!(refused.err.contains("out of Sprint 42"), "{}", refused.err);
     server.stop();
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-end: the build session ends when its PR opens, not after the merge and the stay-open time"]
 fn a_build_session_keeps_running_while_its_pr_is_open() {
     let (w, _jira) = setup(&[ticket("API-2", "Add the thing")]);
     github(&w, &[(167, "API-2", "open")]);
@@ -179,5 +204,46 @@ fn a_build_session_keeps_running_while_its_pr_is_open() {
     assert!(
         !ended,
         "the session ended when its PR opened; the old app ended it once the PR merged and the stay-open time passed"
+    );
+}
+
+/// API-2 with its PR open and its build session running; `settings` are the Tickets settings.
+fn running_at_pr(settings: Value) -> (World, FakeJira, String) {
+    let (w, jira) = setup_with(&[ticket("API-2", "Add the thing")], settings, None);
+    github(&w, &[(167, "API-2", "open")]);
+    walk(
+        &w,
+        &["read", "plan", "written", "build_it", "test", "pr_opened"],
+    );
+    let folder = w.folder("build").display().to_string();
+    let id = w.start("b", "build", &["--ticket", "API-2", "--folder", &folder])["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    check(&w, "2026-11-02T09:01:00Z");
+    github(&w, &[(167, "API-2", "merged")]);
+    check(&w, "2026-11-02T09:02:00Z");
+    (w, jira, id)
+}
+
+#[test]
+fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
+    let (w, _jira, id) = running_at_pr(json!({"finish_in_jira": false}));
+    check(&w, "2026-11-02T09:31:00Z");
+    assert_ne!(w.state_of(&id), "ended", "29 minutes after the merge");
+    check(&w, "2026-11-02T09:33:00Z");
+    assert!(wait(|| w.state_of(&id) == "ended"), "30 minutes after");
+}
+
+#[test]
+fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_says_done() {
+    let (w, _jira, id) = running_at_pr(json!({}));
+    check(&w, "2026-11-02T09:40:00Z");
+    assert_ne!(w.state_of(&id), "ended", "told to finish: it owes done");
+    walk(&w, &["delivered"]);
+    check(&w, "2026-11-02T09:41:00Z");
+    assert!(
+        wait(|| w.state_of(&id) == "ended"),
+        "done, and the time passed"
     );
 }

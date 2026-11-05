@@ -1,8 +1,9 @@
 //! A ticket's step, moved by the check. Each check sends every ticket its whole picture (its PRs' kept states, Jira's
 //! status, its subtasks), and the step table picks the move: the last PR merged is finishing, every PR closed is over,
 //! Jira Done with no PR open is done, a reassignment is Not yours, and a subtask that waited for a sibling goes to plan
-//! once the sibling is done or over. Moving to pr ends the ticket's session; moving to finishing takes its build
-//! session up again with its memory. Nothing here writes to Jira or GitHub.
+//! once the sibling is done or over. A ticket's session stays open while its PR is open; moving to finishing tells it
+//! to finish (a session that ended is taken up again with its memory), and `stay.rs` ends it once the merge is old
+//! enough. Nothing here writes to Jira or GitHub.
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -10,8 +11,8 @@ use prw_core::door::{self, Call, Moved};
 use prw_core::log;
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
+use prw_sessions::record;
 use prw_sessions::record::Record;
-use prw_sessions::{end, record};
 use serde_json::Value;
 
 use crate::prs::{self, Pr};
@@ -104,21 +105,6 @@ pub fn live_sessions_of(conn: &Connection, key: &str) -> Vec<Record> {
         .into_iter()
         .filter(|one| one.key == key && (one.kind == "build" || one.kind == "plan"))
         .collect()
-}
-
-/// The ticket's PR is open: its session's work is done. Ends the plan and build sessions that still run.
-fn end_sessions(conn: &mut Connection, state_dir: &Path, key: &str) -> Vec<String> {
-    let mut lines = Vec::new();
-    for session in live_sessions_of(conn, key) {
-        match end::close(conn, state_dir, &session) {
-            Ok(()) => lines.push(format!(
-                "{key}: its PR is open: session {} ended",
-                session.id
-            )),
-            Err(why) => lines.push(format!("{key}: session {} did not end: {why}", session.id)),
-        }
-    }
-    lines
 }
 
 /// `event` on `key`'s step by `by`, the job of the state it leads to named for the door.
@@ -226,7 +212,8 @@ fn pass(
     lines
 }
 
-/// The check's turn: every ticket of the read is sent its picture, then the sessions of the tickets at pr end.
+/// The check's turn: every ticket of the read is sent its picture, then the sessions of the merged tickets that
+/// stayed open long enough end.
 pub fn follow(
     state_dir: &Path,
     reg: &Registry,
@@ -237,11 +224,7 @@ pub fn follow(
     let rows = read::all(data);
     let mut lines = pass(conn, reg, state_dir, &rows, false, now);
     lines.extend(pass(conn, reg, state_dir, &rows, true, now));
-    for (key, (step, _)) in steps_of(conn, &rows) {
-        if step == "pr" {
-            lines.extend(end_sessions(conn, state_dir, &key));
-        }
-    }
+    lines.extend(crate::stay::run(conn, state_dir, &rows, now));
     lines.extend(crate::autofix::switches(conn, state_dir));
     lines.extend(crate::cleanup::run(conn, state_dir, &rows));
     lines

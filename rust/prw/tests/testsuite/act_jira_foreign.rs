@@ -33,7 +33,6 @@ fn subtask_of_mine() -> Value {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-jira-foreign-story: Rust moves a subtask of yours under a story someone else has"]
 fn a_subtask_under_a_story_someone_else_has_is_never_moved() {
     let mut routes = base(&[story_of_ann(), subtask_of_mine()]);
     routes.extend([

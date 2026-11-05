@@ -80,8 +80,13 @@ fn shaped(sprint: &Value, state: &str) -> Value {
         "start": sprint["startDate"], "end": end})
 }
 
+/// The id of the field this site names Sprint.
+pub(crate) fn sprint_field(jira: &Jira) -> Option<String> {
+    ids(jira).sprint
+}
+
 /// The sprint a ticket counts in: an active one (ends first), else the next future one.
-fn sprint(values: &[Value]) -> Option<Value> {
+pub(crate) fn sprint(values: &[Value]) -> Option<Value> {
     for (state, by) in [("active", "endDate"), ("future", "startDate")] {
         let mut found: Vec<&Value> = values.iter().filter(|one| one["state"] == state).collect();
         found.sort_by_key(|one| one[by].as_str().unwrap_or("9999").to_string());

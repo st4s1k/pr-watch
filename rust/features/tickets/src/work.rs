@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
 use crate::{
-    branches, button, claims, click, instructions, pick, pickcode, prs, read, sprintmove, who,
+    branches, button, claims, click, left, pick, pickcode, prs, read, sprintmove, startfiles, who,
 };
 
 const NOTE: &str = "ticket-work";
@@ -126,7 +126,7 @@ fn changes_code(state_dir: &Path, repo: &str, number: &str) -> bool {
 }
 
 /// The text of the ticket's first prompt: what it is, where it works, and your instructions for that repo.
-fn brief(row: &Value, work: &Work, state_dir: &Path, at_plan: bool) -> String {
+fn brief(row: &Value, work: &Work, state_dir: &Path, (at_plan, rules): (bool, &str)) -> String {
     let (key, title) = (
         row["key"].as_str().unwrap_or(""),
         row["title"].as_str().unwrap_or(""),
@@ -152,9 +152,8 @@ fn brief(row: &Value, work: &Work, state_dir: &Path, at_plan: bool) -> String {
             "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey.\n"
         ));
     }
-    let rules = instructions::for_start(state_dir, &work.repo);
     if !rules.is_empty() {
-        text.push_str(&rules);
+        text.push_str(rules);
         text.push('\n');
     }
     text
@@ -241,10 +240,11 @@ fn launch_plan(
     at_plan: bool,
 ) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
-    let input = brief(row, work, state_dir, at_plan);
     let folder = paths::ticket_work(state_dir, key);
     std::fs::create_dir_all(&folder)
         .map_err(|why| format!("{} cannot be made: {why}", folder.display()))?;
+    let rules = startfiles::write(state_dir, &work.repo, &folder)?;
+    let input = brief(row, work, state_dir, (at_plan, &rules));
     let job = Job {
         kind: Kind::Plan,
         repo: &work.repo,
@@ -359,6 +359,7 @@ pub fn start_by(
     }
     move_as(conn, reg, (key, "read", by), pinned, now)?;
     keep_work(conn, key, &work)?;
+    left::keep_sprint(conn, row);
     match launch_plan(state_dir, row, &work, false) {
         Ok(said) => {
             log::action(&format!("tickets: {key} started in {}", work.repo));
@@ -394,6 +395,7 @@ pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Resul
         None => {
             let work = prepare(state_dir, conn, row)?;
             keep_work(conn, key, &work)?;
+            left::keep_sprint(conn, row);
             work
         }
     };

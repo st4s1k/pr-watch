@@ -58,7 +58,7 @@ pub fn run(state_dir: &Path, registry: &Registry, args: &Args, word: &str, rest:
         }
     }
     if let ("step", [key, "pr"]) | ("pr-staged", [key]) = (word, rest) {
-        if let Some(line) = prw_tickets::left(state_dir, key) {
+        if let Some(line) = prw_tickets::left(state_dir, &conn, key) {
             return Err(Failure { code: 3, line });
         }
     }

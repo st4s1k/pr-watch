@@ -37,6 +37,23 @@ fn pictures(conn: &Connection) -> Vec<Picture> {
         .collect()
 }
 
+/// The keys of the stories that are not yours: a story some ticket of yours is a subtask of, that is not itself yours
+/// (someone else's, nobody's, or not read). PR Watch writes nothing to them or to their subtasks.
+pub fn foreign(read: &Value) -> HashSet<String> {
+    let all = read::all(read);
+    let yours: HashSet<&str> = all
+        .iter()
+        .filter(|row| row["mine"] == true)
+        .filter_map(|row| row["key"].as_str())
+        .collect();
+    all.iter()
+        .filter(|row| row["mine"] == true)
+        .filter_map(|row| row["parent"]["key"].as_str())
+        .filter(|story| !yours.contains(story))
+        .map(String::from)
+        .collect()
+}
+
 pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, String)> {
     let rows: HashMap<&str, &Value> = read::all(read)
         .into_iter()

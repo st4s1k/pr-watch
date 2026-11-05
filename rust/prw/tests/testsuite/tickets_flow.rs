@@ -41,7 +41,7 @@ fn one_task(status: (&str, &str)) -> Vec<Value> {
 }
 
 #[test]
-fn the_last_pr_merged_moves_the_ticket_to_finishing_and_resumes_its_build_session() {
+fn the_last_pr_merged_moves_the_ticket_to_finishing_and_tells_its_build_session() {
     let jira = jira_of(&one_task(("In Progress", "indeterminate")));
     let w = world(&jira);
     github(&w, &[(167, "API-2", "open")]);
@@ -51,16 +51,16 @@ fn the_last_pr_merged_moves_the_ticket_to_finishing_and_resumes_its_build_sessio
     let id = started["id"].as_str().unwrap().to_string();
     let claude = w.session(&id).unwrap()["claude"].clone();
 
-    // moving to pr ends the build session
+    // moving to pr leaves the build session running
     check(&w, "2026-11-02T09:01:00Z");
-    assert!(common::wait(|| w.state_of(&id) == "ended"), "ended at pr");
+    assert_ne!(w.state_of(&id), "ended", "its PR is open: it runs on");
     assert_eq!(kept(&w, "API-2")["state"], "pr");
 
-    // the PR merged: finishing, and the same conversation goes on
+    // the PR merged: finishing, and the same conversation is told
     github(&w, &[(167, "API-2", "merged")]);
     check(&w, "2026-11-02T09:02:00Z");
     assert_eq!(kept(&w, "API-2")["state"], "finishing");
-    assert!(common::wait(|| w.state_of(&id) == "working"), "resumed");
+    assert_ne!(w.state_of(&id), "ended");
     assert_eq!(w.session(&id).unwrap()["claude"], claude);
     assert_eq!(
         w.sheet().iter().filter(|one| one["key"] == "API-2").count(),

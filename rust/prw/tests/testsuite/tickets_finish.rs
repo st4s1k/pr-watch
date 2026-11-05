@@ -63,27 +63,43 @@ fn at_pr(w: &World) -> String {
         .unwrap()
         .to_string();
     check(w, "2026-11-02T09:01:00Z");
-    assert!(common::wait(|| w.state_of(&id) == "ended"), "ended at pr");
+    assert_ne!(w.state_of(&id), "ended", "its PR is open: it runs on");
     id
 }
 
+/// The program of session `id` quits twice (a program that ends with no done is started again once): it is over.
+fn end(w: &World, id: &str) {
+    for _ in 0..2 {
+        w.s.prw(&["send", id, "quit"]);
+        assert!(common::wait(|| w
+            .sessions()
+            .iter()
+            .all(|one| one["id"] != id)));
+        assert_eq!(w.event("b", id, "end", "").code, 0);
+    }
+    assert_eq!(w.state_of(id), "ended");
+}
+
+/// How many lines the build session `at_pr` started (tag `b`) was typed with this word.
+fn heard(w: &World, word: &str) -> usize {
+    let log = std::fs::read_to_string(w.log("b")).unwrap_or_default();
+    log.lines().filter(|line| line.contains(word)).count()
+}
+
 #[test]
-fn the_merge_tells_the_resumed_session_to_finish_once() {
+fn the_merge_tells_the_running_session_to_finish_once() {
     let jira = jira_with(&[]);
     let w = world(&jira);
     at_pr(&w);
     github(&w, &[(167, "API-2", "merged")]);
     check_with(&w, "2026-11-02T09:02:00Z", "fin");
     assert_eq!(kept(&w, "API-2")["state"], "finishing");
-    assert!(common::wait(|| !sent(&w, "fin", "merged").is_empty()));
-    let told = sent(&w, "fin", "merged").remove(0);
-    assert!(told.contains("API-2's PR #167 merged"), "{told}");
-    assert!(told.contains("After the merge"), "{told}");
-    assert!(told.contains("step API-2 done"), "{told}");
+    assert!(common::wait(|| heard(&w, "API-2's PR #167 merged") == 1));
+    assert!(heard(&w, "After the merge") == 1 && heard(&w, "step API-2 done") == 1);
 
     // the same picture again tells nothing more, and the session's word ends it
     check_with(&w, "2026-11-02T09:03:00Z", "fin");
-    assert_eq!(sent(&w, "fin", "merged").len(), 1);
+    assert_eq!(heard(&w, "API-2's PR #167 merged"), 1);
     assert_eq!(say(&w, ("x", "fin"), &["step", "API-2", "done"]).code, 0);
     assert_eq!(kept(&w, "API-2")["state"], "done");
 }
@@ -103,10 +119,7 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
     github(&w, &[(167, "API-2", "merged")]);
     check_with(&w, "2026-11-02T09:02:00Z", "fin");
     assert_eq!(kept(&w, "API-2")["state"], "finishing");
-    assert!(
-        sent(&w, "fin", "merged").is_empty(),
-        "no word to the session"
-    );
+    assert!(heard(&w, "merged") == 0, "no word to the session");
 }
 
 #[test]
@@ -116,7 +129,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
     let id = at_pr(&w);
     github(&w, &[(167, "API-2", "merged")]);
     check_with(&w, "2026-11-02T09:02:00Z", "late");
-    assert!(common::wait(|| !sent(&w, "late", "merged").is_empty()));
+    assert!(common::wait(|| heard(&w, "merged") >= 1));
     assert!(
         common::wait(|| w.state_of(&id) != "ended"),
         "told, so it runs"
@@ -148,7 +161,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
         1,
         "once, not at each check"
     );
-    assert_eq!(sent(&w, "late", "merged").len(), 1, "no second word");
+    assert_eq!(heard(&w, "merged"), 1, "no second word");
 }
 
 fn comment(id: &str, who: &str, text: &str) -> Value {
@@ -157,23 +170,43 @@ fn comment(id: &str, who: &str, text: &str) -> Value {
             "content": [{"type": "text", "text": text}]}]}})
 }
 
-#[test]
-fn a_teammates_comment_brings_the_session_back_once_and_your_own_does_not() {
+/// The Jira world of a teammate's comment (id 9) and your own (id 8) that arrive at the second check.
+fn commented() -> FakeJira {
     let none = json!({"comments": [], "total": 0}).to_string();
     let theirs = json!({"comments": [comment("9", "Ana", "Please check the null case"),
         comment("8", "Me", "The status comment")], "total": 2})
     .to_string();
     let route = "GET /rest/api/3/issue/API-2/comment";
-    let jira = jira_with(&[(route, none), (route, theirs)]);
+    jira_with(&[(route, none), (route, theirs)])
+}
+
+#[test]
+fn a_teammates_comment_is_typed_into_the_running_session_once_and_your_own_is_not() {
+    let jira = commented();
     let w = world(&jira);
-    let id = at_pr(&w);
-    assert!(
-        sent(&w, "back", "teammate").is_empty(),
+    at_pr(&w);
+    assert_eq!(
+        heard(&w, "teammate"),
+        0,
         "the first read only marks what is there"
     );
+    check_with(&w, "2026-11-02T09:02:00Z", "back");
+    assert!(common::wait(|| heard(&w, "teammate commented") == 1));
+    assert_eq!(heard(&w, "Please check the null case"), 1);
+    assert_eq!(heard(&w, "The status comment"), 0);
 
-    // a teammate's comment: the ended session goes on with it, the same conversation
+    // the same comment again tells nothing more
+    check_with(&w, "2026-11-02T09:03:00Z", "back");
+    assert_eq!(heard(&w, "teammate commented"), 1);
+}
+
+#[test]
+fn a_teammates_comment_brings_an_ended_session_back_with_the_same_conversation() {
+    let jira = commented();
+    let w = world(&jira);
+    let id = at_pr(&w);
     let claude = w.sheet().into_iter().find(|one| one["id"] == id).unwrap()["claude"].clone();
+    end(&w, &id);
     check_with(&w, "2026-11-02T09:02:00Z", "back");
     assert!(common::wait(|| !sent(&w, "back", "teammate").is_empty()));
     let told = sent(&w, "back", "teammate").remove(0);

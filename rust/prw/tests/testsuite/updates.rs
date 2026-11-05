@@ -259,6 +259,32 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
 }
 
 #[test]
+fn update_skills_merges_the_installed_skills_again_and_names_a_skill_with_no_base() {
+    let up = Setup::new(CONFIG);
+    let s = &up.w.s;
+    assert_eq!(up.prw(&["install", "--skills"]).code, 0);
+    // A copy of yours, and a base lost (as when a release renamed its skill).
+    let copy = s.state().join("skills/pr-fix");
+    fs::write(copy.join("SKILL.md"), "mine\n").unwrap();
+    fs::remove_dir_all(s.state().join("skills-base/pr-fix")).unwrap();
+    let done = up.prw(&["update", "skills", "--json"]);
+    assert_eq!(done.code, 0, "{}", done.err);
+    let said = done.json();
+    assert_eq!(said["ok"], true, "{said}");
+    let line = said["steps"].to_string();
+    assert!(
+        line.contains("1 kept as yours (pr-fix has no base, not merged)"),
+        "{line}"
+    );
+    assert_eq!(fs::read_to_string(copy.join("SKILL.md")).unwrap(), "mine\n");
+    assert!(
+        up.actions().contains("pr-fix has no base"),
+        "{}",
+        up.actions()
+    );
+}
+
+#[test]
 fn an_update_is_found_held_checked_swapped_and_its_skills_merged() {
     let up = Setup::new(CONFIG);
     let s = &up.w.s;

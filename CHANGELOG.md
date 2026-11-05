@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.294.0 · 2026-11-05
 
 ### Settings controls work as they did before the redesign
 - **Changed** Every choice in Settings and in the first-run setup is our own list. It shows as a word with a dotted

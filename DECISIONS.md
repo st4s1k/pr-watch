@@ -5130,9 +5130,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   blank row per group. Why: the maintainer, on the Rust Queue: "are those multiple stacked tables?"; quiz on
   dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
   Then (2026-11-05): In flight shows a VIP item with a VIP pill right of its title and a violet progress bar, also on
-  the "Building" line; found by title in the lane's queue rows (dev/mockups/board-window/vip-in-flight.png). The "no
+  the "Building" line; found by the item's id (dev/mockups/board-window/vip-in-flight.png). The "no
   label" rule is about queue rows only. Why: the maintainer asked to see at once that a VIP item is building; by hand,
   the comfort pause lifted for this one change.
+  Then (2026-11-05): In flight finds a VIP item by its id, so a part title and builder 2's item show the pill too
+  (04904ef42). Was: found by title, and no item being built ever matched. Why: the maintainer saw no pill on part 7
+  of 8 of a VIP item.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at
@@ -6422,6 +6425,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and submits "resume", and a probe showed a half typed message stays in the box. Rust still decides when, in
   `settle stop`. The mod is the one TypeScript exception in "Rust for everything but UI". Why: the maintainer, "you
   wrote clear when I was typing"; quiz "Now, in tools" (tools item settle-clears-by-mod).
+  Then (2026-11-05): one resume per chat start. `settle resume` takes each session id once, and only the newest
+  start asks (0c9c6193d). Was: each start after a clear sent one, so two clears 0.5 s apart sent two. Why: the
+  maintainer saw "resume" twice after one settle.
 - **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-03).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard

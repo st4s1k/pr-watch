@@ -6650,6 +6650,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session-names-widest-scope-first. Bugs stay in the lane. rust-lane-two-builders is VIP in tools. Why: the lane's
   74 items take about 7 days at 10 a day, and the maintainer: "its at least twice as long as I hoped", then "yes,
   keep the bugs".
+  Then (2026-11-05), quiz pick "15 folds". The lane's items that touch the same code are folded, 2 to 4 per fold. 45
+  items become 15 folds, and the lane holds 43 items in place of 73. Each part folded in saves a check of about 21
+  minutes. A fold may fail its check more often, about 82 times in 100 at 4 parts, and still needs fewer checks than
+  its parts alone. A fold of bugs keeps the kind bug, so its bugs ship as soon as before. Why: the maintainer,
+  2026-11-05, "can we group rust queue items more into larger items?".
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

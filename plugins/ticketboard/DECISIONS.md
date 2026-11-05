@@ -529,3 +529,24 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   maintainer asked ("either way"). A board that only looks tells nothing. Differs from the pick: a CHANGES_REQUESTED review is
   told whatever its text (PR Watch's rule drops one of 4 words); a review the same person replaced by a later approval or
   change request is not.
+- **0.40.0 A required check turning red or green, and a merged PR's deploy run, are told to the session** (pr-watch-dev,
+  2026-11-05; the maintainer, through the story's own session: "need stale main notification CI status change basically
+  for ticketboard, cause tests can fail as well"). A story's `test` sat pending over an hour and the session saw it only
+  when asked; a red `Stale main` means main moved and the PR must be rebased at once. The board already read every check
+  of the story's PRs and kept a count. Now hooks/checknews.ts (pure) decides and notices.ts's timer sends, the way comments
+  do. Required is GitHub's own `isRequired` flag, never a name list (in the repo dug it was `test` and `Stale main`). `Stale
+  main` (a commit status) and `stale-main` (a workflow job) are two checks; the key of the status adds main's sha7 from its
+  words, so each move of main is told once. The head comes from the checks' own commit (`commits(last:1){commit{oid}}` in
+  `PR_QUERY`), never from `gh pr list`'s headRefOid: the two answers are cached apart for 30 s, so a push between them paired
+  a new head with old checks. `PR_QUERY` also asks the job link (`detailsUrl`, `targetUrl`) and a status's description; the
+  `Pr` keeps `head`, `checks` and, for a PR merged in the last 3 days, `deploy` (reader/linked.ts `prState`, its repo's push
+  runs on the base, asked once for a repo and base). None of it is drawn: the card is the same. Told: red, green and
+  skipped (a skipped required check counts as green and says so) on an open PR; pending and cancelled never. One key per PR,
+  head sha7, check and state, so a rerun that turns green is told, and a first green on a new head is told ("test on 1edced6:
+  green"); kept in $.store `ci:<session id>`, 500 at most. A deploy run on the base that started after the merge: green
+  gives one message, failed gives one with the run's link, one still running none. The first read of a session with no
+  store tells the red checks and the failed deploys and only learns the green ones, so a reload does not repeat "green"
+  (the comment rule turned round). One message holds the lines of a read, 8 at most, then "and N more." A session named
+  plan- or build- is told nothing (PR Watch's check session answers there), a board that only looks tells nothing, a closed
+  or merged PR is told no checks. The board only tells; whether to rebase is the session's, and PR Watch's Auto-rebase can
+  still race it on a ticket nobody claimed (`prw claim-ticket`).

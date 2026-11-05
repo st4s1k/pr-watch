@@ -90,7 +90,7 @@ test('GitHub\'s GraphQL answer as plain facts', () => {
       { __typename: 'StatusContext', context: 'stale-main', state: 'SUCCESS', isRequired: true }] } } } }] },
   } } } }
   const info = prInfo(raw)
-  expect(info.checks).toEqual([{ name: 'test', bucket: 'fail', required: true }, { name: 'scan', bucket: 'pending', required: false },
+  expect(info.checks.map(({ name, bucket, required }) => ({ name, bucket, required }))).toEqual([{ name: 'test', bucket: 'fail', required: true }, { name: 'scan', bucket: 'pending', required: false },
     { name: 'old', bucket: 'cancel', required: false }, { name: 'stale-main', bucket: 'pass', required: true }])
   expect([info.decision, info.approvals, info.changes, info.threads, info.comments]).toEqual(['CHANGES_REQUESTED', 1, 1, 2, 1])
   expect(prInfo({ errors: ['no'] })).toEqual(NO_REVIEW)

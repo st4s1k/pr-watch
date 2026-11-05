@@ -2,7 +2,8 @@
 // WORK.md's boxes, a draft folder, the PRs and their CI and reviews; its state in a few words, and what is next.
 import type { Pr, Step, StepState, Subtask, Tone } from '../model.ts'
 import { ciSummary, NO_REVIEW, prStatus, severity, withNumber, type Ci } from './ci.ts'
-import type { Facts, GhPr, Review } from './facts.ts'
+import type { Facts, GhPr, Review, Run } from './facts.ts'
+import { followed, hostRepo, prState } from './linked.ts'
 import { acNumbers, type TodoBlock, type Work } from './work.ts'
 import { basename, branchStem, firstClause, join, keyOf, plain, STEPS, type StepName } from './words.ts'
 
@@ -83,16 +84,28 @@ export async function subtask(facts: Facts, job: Job, work: Work | null, folder:
   const mainStatus = mainOpen ? prStatus('OPEN', mainCi, info.get(pr!.number)!) : null
   const live: GhPr | null = mainOpen ? pr : follow
   const cis = new Map<number, Ci | null>(follows.map((f) => [f.number, f.ci]))
+  // A merged PR's deploy run (checknews.ts tells it): its repo's push runs on its base, asked once for each, while it is followed
+  const now = await facts.nowMs()
+  const pushes = new Map<string, Run[] | null>()
+  for (const p of found.filter((x) => followed(x, now) && hostRepo(x.url || ''))) {
+    const at = hostRepo(p.url) + ' ' + p.baseRefName
+    if (!pushes.has(at)) pushes.set(at, await facts.pushRuns(hostRepo(p.url), p.baseRefName))
+  }
   if (mainOpen) cis.set(pr!.number, mainCi)
   const entry = (p: GhPr): Pr => {
     const rv = info.get(p.number) || NO_REVIEW
     const ci = cis.get(p.number) || null
+    const runs = followed(p, now) ? pushes.get(hostRepo(p.url || '') + ' ' + p.baseRefName) : null
+    const deploy = runs ? prState({ state: p.state, mergedAt: p.mergedAt || '' }, runs) : null
     const [word, tone, todoLine] = prStatus(p.state, ci, rv)
     return { number: p.number, url: p.url || '', state: p.state, title: plain((p.title || '').replace(/^\[[A-Z]+-\d+\]\s*/, '')),
       follow: p !== pr, ci: ci?.text || '', ci_state: ci?.state || '', ci_failed: ci?.failed || [], ci_optional: ci?.optional || 0,
       branch: p.headRefName || '', base: p.baseRefName || '', status: word, tone, todo: todoLine ? withNumber(todoLine, p.number) : '',
       approvals: rv.approvals || 0, changes: rv.changes || 0, comments: rv.comments || 0, threads: rv.threads || 0,
-      ...(rv.said?.length ? { said: rv.said } : {}) }
+      ...(rv.said?.length ? { said: rv.said } : {}),
+      ...(rv.head ? { head: rv.head } : {}),
+      ...(rv.checks.length ? { checks: rv.checks.map((c) => ({ name: c.name, bucket: c.bucket, required: Boolean(c.required), url: c.url || '', note: c.note || '' })) } : {}),
+      ...(deploy && deploy.state !== 'merged' ? { deploy } : {}) }
   }
   const prList = [...(pr ? [pr] : []), ...others].map(entry)
   const active = job.active && !closed && (!merged || Boolean(follow))

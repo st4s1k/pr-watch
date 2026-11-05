@@ -121,7 +121,30 @@ export default {
      "approvals": 1,
      "changes": 0,
      "comments": 0,
-     "threads": 0
+     "threads": 0,
+     "checks": [
+      {
+       "name": "build",
+       "bucket": "pass",
+       "required": true,
+       "url": "",
+       "note": ""
+      },
+      {
+       "name": "validate-schemas",
+       "bucket": "pass",
+       "required": true,
+       "url": "",
+       "note": ""
+      },
+      {
+       "name": "Code Quality",
+       "bucket": "pass",
+       "required": false,
+       "url": "",
+       "note": ""
+      }
+     ]
     }
    ],
    "branch": "feature/ABC-101",
@@ -205,7 +228,30 @@ export default {
      "approvals": 0,
      "changes": 0,
      "comments": 0,
-     "threads": 0
+     "threads": 0,
+     "checks": [
+      {
+       "name": "labeler",
+       "bucket": "pass",
+       "required": false,
+       "url": "",
+       "note": ""
+      },
+      {
+       "name": "scan",
+       "bucket": "fail",
+       "required": false,
+       "url": "",
+       "note": ""
+      },
+      {
+       "name": "stale-main",
+       "bucket": "pass",
+       "required": true,
+       "url": "",
+       "note": ""
+      }
+     ]
     }
    ],
    "branch": "feature/ABC-102",

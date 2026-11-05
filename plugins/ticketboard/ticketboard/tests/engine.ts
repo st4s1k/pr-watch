@@ -58,12 +58,12 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       if (rest[0] === 'api') {
         const n = Number(argv.find((a) => a.startsWith('number='))!.slice(7))
         const rv = await f().prInfo(cwd, { number: n } as never)
-        const checks = rv.checks.map((c) => ({ __typename: 'CheckRun', name: c.name, isRequired: Boolean(c.required),
-          status: c.bucket === 'pending' ? 'IN_PROGRESS' : 'COMPLETED', conclusion: { pass: 'SUCCESS', fail: 'FAILURE', cancel: 'CANCELLED' }[c.bucket] || null }))
+        const checks = rv.checks.map((c) => ({ __typename: 'CheckRun', name: c.name, isRequired: Boolean(c.required), detailsUrl: c.url,
+          status: c.bucket === 'pending' ? 'IN_PROGRESS' : 'COMPLETED', conclusion: { pass: 'SUCCESS', fail: 'FAILURE', cancel: 'CANCELLED', skipping: 'SKIPPED' }[c.bucket] || null }))
         const reviews = [...Array(rv.approvals).fill('APPROVED'), ...Array(rv.changes).fill('CHANGES_REQUESTED')].map((state) => ({ state, author: { login: 'rev' } }))
         const threads = Array.from({ length: rv.threads }, (_, i) => ({ isResolved: false, comments: { nodes: [{ author: { login: i < rv.comments ? 'rev' : 'dev-one' } }] } }))
         return ran(JSON.stringify({ data: { repository: { pullRequest: { author: { login: 'dev-one' }, reviewDecision: rv.decision,
-          latestOpinionatedReviews: { nodes: reviews }, reviewThreads: { nodes: threads }, commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: checks } } } }] },
+          latestOpinionatedReviews: { nodes: reviews }, reviewThreads: { nodes: threads }, commits: { nodes: [{ commit: { oid: rv.head, statusCheckRollup: { contexts: { nodes: checks } } } }] },
           ...f().f.pulls?.[String(n)] } } } }))
       }
       return ran('', 1)

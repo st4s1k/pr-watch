@@ -86,7 +86,8 @@ Before relaying what a mockup agent says about its picture ("A sits next to the 
 My own claims too: a place in a queue, a state, "it's running". 2026-10-27 I said the JSON queue item was "first in tools" from its `Pinned: first` line; the board showed it 11th ("first in tools huh?"): the pin reader had taken an earlier "Pinned:" mention. Read what the board or the order code says, not the item's text, before stating a place.
 Again on 2026-11-05 at 17:58, I said a new item would be first in the rust lane before it was even queued.
 `dev/state/vip-rust.json` had "My tickets in Rust: Start" marked first since 14:14. Say a place only once the item is
-queued, from that file or the board.
+queued, from that file or the board. The vip command had said "builds first" for every mark. Since db3636d2a it names
+the item it builds after.
 
 Reasons too: 2026-10-30 I gave "Tailscale points at that port" as the saved port's reason, but Tailscale had been removed long before (DECISIONS "Phone access is Same Wi-Fi only"). Before giving a reason that names a part of the app, grep DECISIONS for it.
 

@@ -534,9 +534,12 @@ parent, not `main`. Use `rebase-onto-helper` to restack after an amend or after 
 `prw switches <repo> <pr>`, its hours are in Settings), PR Watch
 rebases and retargets your PRs at each check within those hours, and pushes those itself. A PR's own Auto-fix and
 Auto-push live in PR Watch's state: don't read those files; with Auto-push off, no "push the fixes" message comes. It
-skips a PR with a red line on its card and a warning in Errors on a conflict, a failed check, someone else's commits, a
-push made meanwhile, a running private review, or unpushed commits or uncommitted changes in your checkout of that
-branch. So the two rules below apply only when Auto-rebase is off, or when PR Watch skipped the PR; outside the hours
+skips a PR that is not in Behind main (a conflict, a red check, a running review or a fix session hold it elsewhere),
+a push made meanwhile (the lease fails, nothing is forced), and every PR of a ticket you claimed. Rust does not yet
+skip a PR with unpushed commits or uncommitted changes in your checkout of that branch. When you work a ticket by hand,
+run `prw claim-ticket <story key>` first: PR Watch then starts no rebase, conflict, fix or check session on any PR of
+that story or its subtasks (reviews go on). Hand it back with `prw unclaim-ticket <story key>`.
+So the two rules below apply only when Auto-rebase is off, or when PR Watch skipped the PR; outside the hours
 leave it for the morning unless the user asks. Merging is Auto-merge's. Why: PR Watch and a session once rebased the
 same branch at once, and the session's push lost the lease.
 

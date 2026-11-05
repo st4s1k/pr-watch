@@ -13,9 +13,9 @@ use serde_json::{json, Value};
 use testkit::Sandbox;
 
 const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
-const CONFLICT_SESSION: &str = "conflict-ORD-5-orders-167";
+pub(crate) const CONFLICT_SESSION: &str = "conflict-ORD-5-orders-167";
 
 fn check(s: &Sandbox) {
     let run = s.prw(&["check", "--once"]);
@@ -191,7 +191,7 @@ fn a_rebase_waits_for_staged_fixes_and_follows_their_push() {
 }
 
 /// Main and the PR's branch both add b.txt: a conflict GitHub reports.
-fn conflicting(w: &World) -> Remote {
+pub(crate) fn conflicting(w: &World) -> Remote {
     let remote = remote(&w.s);
     remote.main_moves(&w.s, "b.txt", "main's version\n");
     open_prs(

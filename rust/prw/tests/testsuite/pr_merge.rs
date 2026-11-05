@@ -12,7 +12,7 @@ use common::World;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+pub(crate) const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_merge": {"on": true}}"#;
 
 fn check(s: &Sandbox) {
@@ -153,7 +153,7 @@ fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
 }
 
 /// GitHub's world for the red check: PR 167 at the remote's head with one required check failing.
-fn red(w: &World, remote: &Remote, more: Vec<Value>) {
+pub(crate) fn red(w: &World, remote: &Remote, more: Vec<Value>) {
     let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
     node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
         {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true}]}}}}]});

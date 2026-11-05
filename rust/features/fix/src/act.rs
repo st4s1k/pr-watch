@@ -85,6 +85,10 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let taken = tell::holder(ctx.conn, &key).is_some();
         if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
         {
+            if let Some(claim) = prw_core::claimed::held(ctx.conn, &picture.ticket) {
+                log::action(&format!("{key}: left alone: {claim}"));
+                continue;
+            }
             start_or_ask(ctx, state_dir, (&key, &kept), (&picture, &open))?;
         }
     }

@@ -202,6 +202,10 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         };
         let picture = ctx.picture(&key)?;
+        if let Some(claim) = prw_core::claimed::held(ctx.conn, &picture.ticket) {
+            log::action(&format!("{key}: left alone: {claim}"));
+            continue;
+        }
         match start(ctx, state_dir, &key, &picture) {
             Ok(said) => log::action(&format!("{key}: {said}")),
             Err(why) => log::action(&format!("{key}: no check session ({}): {why}", kept.job)),

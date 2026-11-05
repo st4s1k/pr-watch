@@ -2,6 +2,7 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
+use prw_core::claimed;
 use prw_core::door::Kept;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -96,6 +97,13 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
         let behind = kept.state == "behind_main" && kept.job.starts_with("rebase-");
         let conflict = kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-");
+        if behind || conflict {
+            let ticket = ctx.picture(&key)?.ticket;
+            if let Some(claim) = claimed::held(ctx.conn, &ticket) {
+                log::action(&format!("{key}: left alone: {claim}"));
+                continue;
+            }
+        }
         if conflict
             && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)?
             && move_off_merged(ctx, state_dir, &kept, &key).unwrap_or_else(|why| {

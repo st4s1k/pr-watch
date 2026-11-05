@@ -93,7 +93,8 @@ Stop keeps the branch, the worktree and the plan for **Resume**. The card here k
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
-step; `unclaim-ticket <KEY>` lets it go.
+step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
+subtasks'); `unclaim-ticket <KEY>` lets it go.
 
 **New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
 sheet on a phone. **×** or **End chat session** gives back the ticket shown before. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads

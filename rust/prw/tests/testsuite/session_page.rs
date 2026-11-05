@@ -10,9 +10,10 @@ use common::server::Server;
 use common::{wait, World};
 use serde_json::{json, Value};
 
-const T0: &str = "2026-11-02T10:00:00Z";
+pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
 const ID: &str = "fix-API-1-orders-121";
-const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
+pub(crate) const CONFIG: &str =
+    r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
 fn sessions(server: &Server) -> Vec<Value> {
     let answer = server.get(&format!("/api/sessions?t={}", server.token));
@@ -144,7 +145,7 @@ fn the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program() {
     server.stop();
 }
 
-fn git(folder: &Path, args: &[&str]) {
+pub(crate) fn git(folder: &Path, args: &[&str]) {
     let run = Command::new("git")
         .arg("-C")
         .arg(folder)
@@ -158,7 +159,7 @@ fn git(folder: &Path, args: &[&str]) {
     );
 }
 
-fn clone_of(w: &World, name: &str, branch: &str) -> String {
+pub(crate) fn clone_of(w: &World, name: &str, branch: &str) -> String {
     let folder = w.folder(name);
     git(&folder, &["init", "-q", "-b", branch]);
     git(
@@ -173,7 +174,7 @@ fn clone_of(w: &World, name: &str, branch: &str) -> String {
     folder.to_str().unwrap().to_string()
 }
 
-fn hook(w: &World, event: &str, session: &str, folder: &str, flags: &[&str]) -> String {
+pub(crate) fn hook(w: &World, event: &str, session: &str, folder: &str, flags: &[&str]) -> String {
     let input = json!({"hook_event_name": event, "session_id": session, "cwd": folder}).to_string();
     let mut words = vec!["session-start"];
     words.extend_from_slice(flags);
@@ -182,7 +183,7 @@ fn hook(w: &World, event: &str, session: &str, folder: &str, flags: &[&str]) -> 
     run.out
 }
 
-fn picture(w: &World, key: &str, facts: Value) {
+pub(crate) fn picture(w: &World, key: &str, facts: Value) {
     let mut one = json!({"key": key, "head": "h1", "base": "main", "title": "Fix the name", "author": "ann",
         "reviews": [{"by": "me", "state": "COMMENTED", "head": "h1", "mine": true}]});
     for (name, value) in facts.as_object().unwrap() {

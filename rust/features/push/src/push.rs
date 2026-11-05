@@ -137,7 +137,9 @@ fn staged_ids(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {
 
 /// The push the card's Push step lists: the head it made and the items it fixed (the note `pushed`, key: the PR).
 fn record(ctx: &mut Ctx, key: &str, head: &str, ids: &[String]) -> Result<(), Failure> {
-    let note = serde_json::json!({"sha": head, "ids": ids}).to_string();
+    // `own`: the session that held the PR for this push; a copy of yours made before it hears of it (sessions/pulled.rs)
+    let own = prw_sessions::tell::holder(ctx.conn, key).map_or_else(String::new, |one| one.id);
+    let note = serde_json::json!({"sha": head, "ids": ids, "own": own}).to_string();
     keep::note_put(ctx.conn, "pushed", key, &note)
 }
 

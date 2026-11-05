@@ -22,6 +22,7 @@ mod finish;
 mod firstpr;
 mod flow;
 mod forreview;
+mod goon;
 mod instructions;
 mod keys;
 mod late;
@@ -165,6 +166,7 @@ fn failed_read(
 /// The Jira read of one check: your tickets and their family, kept; then the Jira moves of each point reached.
 pub fn check(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) -> Step {
     let began = Instant::now();
+    goon::run(state_dir, conn, now);
     let jira = match Jira::open(state_dir) {
         Ok(jira) => jira,
         Err(Fail::NoLogin(why)) => {

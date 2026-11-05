@@ -10,6 +10,7 @@ pub mod mine;
 pub mod now;
 pub mod options;
 pub mod page;
+pub mod pulled;
 pub mod record;
 pub mod tell;
 pub mod usage;

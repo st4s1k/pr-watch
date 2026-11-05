@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Merged list in Rust: who merged it, what its branch allows
+- **Added** The Merged list in the Rust app now does what the old app did. Each line shows who merged the PR ("you" for
+  your own merges), and "Merged PRs stay for" in Settings is read (Off shows none).
+- **Added** A line whose branch is gone, whether deleted by hand or by the repo, shows "branch deleted" and no Delete
+  branch. A branch in a fork or with an open PR on it is kept, and "Delete merged branches…" says why.
+- **Added** A branch GitHub refuses to delete shows its answer on the line.
+- **Changed** A merged PR is read again at each check while its branch is still there, so a branch deleted later is seen.
+
+### Merged list in Rust: who merged it, what its branch allows
+- **Added** The Merged list in the Rust app now does what the old app did. Each line shows who merged the PR ("you" for
+  your own merges), and "Merged PRs stay for" in Settings is read (Off shows none).
+- **Added** A line whose branch is gone, whether deleted by hand or by the repo, shows "branch deleted" and no Delete
+  branch. A branch in a fork or with an open PR on it is kept, and "Delete merged branches…" says why.
+- **Added** A branch GitHub refuses to delete shows its answer on the line.
+- **Changed** A merged PR is read again at each check while its branch is still there, so a branch deleted later is seen.
+
 ## v1.297.0 · 2026-11-05
 
 ### My tickets in Rust, part 5: the sprint move, waiting texts, Testing statuses and the plan on the card

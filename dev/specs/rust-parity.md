@@ -170,7 +170,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
 | 684 | thread.owners/tell, owner.nudged | in Rust | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` is on a stuck owner (see line 574) | - |
 | 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `unpushed`, `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
-| 690 | merged[] | missing | `a_merged_pr_lists_the_pr_built_on_its_branch`: PR 168 built on merged 167's branch, `usedBy` is `[]`; `newCommits` `[]` and `refused` null (nothing reads the branch) | rust-parity-page-fields |
+| 690 | merged[] | in Rust | `merged_list::a_merged_line_says_who_merged_it_and_what_its_branch_allows` and the existing `a_merged_pr_lists_the_pr_built_on_its_branch`: `usedBy` names the PR built on the branch; `newCommits` stays `[]` (see the question below) | - |
 | 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
 | 189 | fixpush | missing | `after_a_push_the_ticket_session_is_told_to_settle_the_threads`: after a push the plan session of the ticket heard nothing (log empty); no "reply, resolve the fixed threads" line. PR Watch itself resolves nothing, as before | rust-parity-push-notes |
 | 269 | rebase | in Rust | `rebase_all_behind_is_one_press_that_rebases_every_pr_it_lists`: the cards carry `behindMain.main` (what the page's "Rebase all behind (n)" button is built from), the press with two keys asks for both and rebases both, one answer | - |
@@ -341,6 +341,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (pushes) The fix session takes a PR after 10 minutes even if your session answered it. Keep that, or wait while yours answers (line 578)?
 - (pushes) The mark "Waits for you" works for the word "you" only. Should your login and your name count too (line 475)?
 - (pushes) A wait mark on a merged PR stays. Should it go by itself (line 476)?
+- (merged) The commits pushed on a merged PR's branch after the merge (`newCommits`) are not listed. Still wanted, for a history read per PR on every check (line 690)?
 - (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
 - (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
 - (cards) A card's `edited` (title or description changed since the review) stays false: Rust reads no description text after a review (line 686).
@@ -476,11 +477,11 @@ mainred | The repo's default branch is the branch read | question | Rust reads `
 mainred | Notification "main went red" with the check and time, click opens the check | in Rust: mainred/src/turn.rs, loop/src/events.rs `tell_main` | parity_mainred.rs (same test)
 mainred | Notification "main is green again, red for 38 min", replaces the red one | in Rust: mainred/src/turn.rs (same group) | parity_mainred.rs (same test)
 mainred | Red main blames no PR (no rerun, no check session) | in Rust: merge/src/checks.rs, pr/flow.rs `main_red` |
-merged | Merged PRs stay for N (Settings "Merged PRs stay for", default 1 day, 0 none) | missing | setting exists (settings/fields.rs:161) but cards/src/merged.rs uses a fixed DAY; nothing reads merged_keep
+merged | Merged PRs stay for N (Settings "Merged PRs stay for", default 1 day, 0 none) | in Rust: core/settings.rs `merged_keep`, cards/merged.rs | `merged_list::merged_prs_stay_for_the_time_the_setting_says_and_none_at_zero`
 merged | Others' list in All and yours in My PRs, newest first | in Rust: cards/src/merged.rs | partition by `mine`
 merged | × takes one off the page | in Rust: merge/src/branch.rs `remove_one`, serve/src/mergepress.rs | /api/merged/remove
 merged | Delete branch (after the page asks), only if not used by an open PR/fork | in Rust: merge/src/branch.rs | /api/merged/branch
-merged | Clear all and Delete merged branches... with one dialog of what is deleted and kept | partial: routes exist; card json gives branchState "" / "deleted" only, usedBy [] | cards/merged.rs:14 so the dialog cannot show "used" or "fork"
+merged | Clear all and Delete merged branches... with one dialog of what is deleted and kept | in Rust: cards/merged.rs gives branchState there, deleted, used or fork, usedBy and refused; the check reads mergedBy, the head branch and the fork flag, and reads a merged PR again while its branch is there (check/merged.rs) | `merged_list::a_branch_deleted_by_hand_after_the_merge_is_seen_at_the_next_check`, `delete_branch_leaves_a_fork_alone_and_a_refusal_shows_on_its_line`
 merged | Merged PR never starts a pass | in Rust: reviews/act.rs `reviewable` |
 myprs | Red line "behind main, lacks N commits"; "checks never ran" list for a blocked PR | in Rust: behindMain.behind, missingChecks, mergeState; the Merge line names them | cards_pills.rs; was cards/status.rs:40
 myprs | Seven-point ready check with who must act | partial: points 1, 2, 6, 7 only | cards/src/ready.rs (no criteria, no wait/base, no open-question point)
@@ -944,9 +945,9 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
   are fixed stubs in status.rs (null, [] or false): missing (part 2) whether another layer fills them.
 
 ### Merged lists (ui/merged, ui/mergedlist)
-- missing: merged[].mergedBy and merged[].byYou: the "who merged" word and the "by you" split read undefined.
-- missing (part 2): merged[].newCommits, usedBy and refused are always empty ([], [], null) in cards/src/merged.rs: the list of new
-  commits on a branch and the "branch still used by" warning never show.
+- in Rust: merged[].mergedBy, byYou, branchState (there, deleted, used, fork), usedBy and refused (check/read.rs, cards/merged.rs).
+- question: the commits pushed on a merged PR's branch after the merge (`newCommits`, the page's "N new commits" word) are not read; it
+  costs a history read per PR on every check. Still wanted?
 
 ### Team comments (ui/teamcomments)
 - missing: waits[].missing (part 2) (without it a posted reply always reads "replied").

@@ -6,12 +6,7 @@ use std::path::Path;
 use prw_settings::fields::FIELDS;
 
 /// Fields nothing reads yet. It may only shrink: a field leaves it when code reads it (the test says so).
-const UNREAD: &[&str] = &[
-    "auto_review.quiet_minutes",
-    "review_level",
-    "merged_keep",
-    "update_branch",
-];
+const UNREAD: &[&str] = &["auto_review.quiet_minutes", "review_level", "update_branch"];
 
 fn sources(dir: &Path, found: &mut Vec<String>) {
     let skip = ["target", "tests", "settings", "pages"];

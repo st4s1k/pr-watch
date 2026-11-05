@@ -252,12 +252,15 @@ pub fn status(
         }));
     }
     mine_cards.sort_by_key(|(since, _)| -since);
-    let merged_prs = merged::list(&cards, now, |card| {
+    let merged_prs = merged::list(&cards, (now, settings::merged_keep(state_dir)), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
             (host_of(&repo.host), repo.repo.as_str())
         });
-        format!("https://{host}/{name}/pull/{}", card.number)
+        merged::Place {
+            url: format!("https://{host}/{name}/pull/{}", card.number),
+            me: repo.map(|repo| repo.me.clone()).unwrap_or_default(),
+        }
     });
     let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
     Ok(json!({

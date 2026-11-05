@@ -242,12 +242,14 @@ against the files, stop it (TaskStop) and say so in one line.
 
 An agent's description is its name. It is short and in kebab case, never a sentence. A dig takes its topic's short
 name (rust-item-folds). A second agent on one topic adds its job (rust-item-folds-queue). A dig runs as type `dig`
-(dev/agents/dig.md, linked into .claude/agents/). The type loads when Claude Code starts. Before that, a dig runs as
-general-purpose with the same name and a brief that says to follow dev/agents/dig.md. Other jobs keep general-purpose
-until they get a type of their own.
+(dev/agents/dig.md, linked into .claude/agents/). Queue changes run as `queue-edit`, builds by hand as `build`,
+mockups as `mockup`, each a file in dev/agents/. A type loads when Claude Code starts. Before that, the agent runs as
+general-purpose with the same name and a brief that says to follow its file. A job with no type keeps general-purpose,
+named for its job all the same.
 
 **Why:** on 2026-11-05 at 02:39 the maintainer asked for names that say what an agent is for. A list of
-general-purpose rows with sentence names such as "Draft folds for Rust lane" told them nothing.
+general-purpose rows with sentence names such as "Draft folds for Rust lane" told them nothing. At 02:47 they added
+that I know an agent's purpose when I create it, so the name comes from that purpose, dig or not.
 
-**How to apply:** set `description` to the kebab name on every Agent call. Pass `subagent_type: "dig"` for a topic
-dig. Its file holds the dig rules, so the brief holds only the topic and what to find.
+**How to apply:** set `description` to the kebab name on every Agent call. Pass the type that fits (dig,
+queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find.

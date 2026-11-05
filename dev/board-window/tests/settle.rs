@@ -271,7 +271,7 @@ fn from_needs_a_waiting_topic_and_its_message() {
 fn the_handover_names_the_waiting_topic_it_opens() {
     let s = carried_from("sessions-plan-row", "[Image #5]");
     let hand = handover(&s);
-    assert!(hand.contains("No new message. The oldest waiting topic opens now: sessions-plan-row (dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
+    assert!(hand.contains("No new message. The waiting topic sessions-plan-row opens now (dev/topics/sessions-plan-row.md). Its message, answer it first:\n[Image #5]"), "{hand}");
     assert!(!hand.contains("The maintainer's message"), "{hand}");
     let new = handover(&settle(&["DECISIONS.md:1"], "hello", vec![]));
     assert!(new.contains("The maintainer's message, answer it first:\nhello") && !new.contains("No new message"), "{new}");

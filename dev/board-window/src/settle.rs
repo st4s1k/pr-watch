@@ -26,7 +26,7 @@ pub struct Settle {
     #[serde(default)]
     pub carried: String, // the maintainer's message that opened a new topic, word for word
     #[serde(default)]
-    pub from: String, // no new message: the oldest waiting topic whose message is carried
+    pub from: String, // no new message: the waiting topic whose message is carried
     #[serde(default)]
     pub lessons: Vec<Lesson>,
 }
@@ -132,7 +132,7 @@ pub fn handover(s: &Settle) -> String {
             "\nThe maintainer's message, answer it first:\n".to_string()
         } else {
             format!(
-                "\nNo new message. The oldest waiting topic opens now: {0} (dev/topics/{0}.md). Its message, answer it first:\n",
+                "\nNo new message. The waiting topic {0} opens now (dev/topics/{0}.md). Its message, answer it first:\n",
                 s.from
             )
         };

@@ -14,7 +14,7 @@ use prw_core::{clock, log, settings};
 use serde_json::Value;
 
 use crate::flow::{blocker, move_step, steps_of, TABLE};
-use crate::{branches, button, claims, prs, read, work};
+use crate::{branches, button, claims, prs, read, who, work};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -63,10 +63,11 @@ fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<St
         .map(|_| format!("{key}: waits for its sibling"))
 }
 
-/// True when nothing is on the In Progress ticket: no PR, no session of PR Watch's, no branch on origin that names its
-/// key. A branch that cannot be looked up is not nothing.
+/// True when nothing is on the In Progress ticket: no PR of yours, no open PR of a teammate's that names it, no session
+/// of PR Watch's, no branch on origin that names its key. A branch that cannot be looked up is not nothing.
 fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
     !prs::has_any(conn, key)
+        && who::teammate_pr(conn, key).is_none()
         && button::no_session(conn, key)
         && branches::naming(state_dir, key).is_ok_and(|found| found.is_empty())
 }

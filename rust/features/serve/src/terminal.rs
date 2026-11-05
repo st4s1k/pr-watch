@@ -99,12 +99,18 @@ fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
     };
     let ticket = request["ticket"].as_str().unwrap_or_default();
     let session = request["session"].as_str().unwrap_or_default();
+    // a ticket's "Open terminal" of Start in my session names your session, not the ticket's plan or build
+    let yours = |one: &Record| request["mine"] != true || one.kind == prw_sessions::mine::KIND;
     let all = record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
     all.into_iter()
         .find(|one| {
             (!session.is_empty() && one.id == session)
                 || (session.is_empty() && !pr.is_empty() && one.pr == pr)
-                || (session.is_empty() && pr.is_empty() && !ticket.is_empty() && one.key == ticket)
+                || (session.is_empty()
+                    && pr.is_empty()
+                    && !ticket.is_empty()
+                    && one.key == ticket
+                    && yours(one))
         })
         .ok_or_else(|| {
             refuse(

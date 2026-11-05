@@ -16,7 +16,7 @@ use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
-use crate::{branches, button, claims, click, instructions, pick, pickcode, prs, read};
+use crate::{branches, button, claims, click, instructions, pick, pickcode, prs, read, who};
 
 const NOTE: &str = "ticket-work";
 
@@ -199,9 +199,9 @@ fn texts(list: &Value) -> Vec<&str> {
         .collect()
 }
 
-/// The repo and checkout `row`'s plan works in: the repo picked (a lone watched repo is the pick), its folder made.
-fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, String> {
-    let key = row["key"].as_str().unwrap_or("");
+/// The watched repo `row` belongs to, "" for none: the words of the ticket, its story and its parent's PRs name it, then
+/// the code its words name, then a lone watched repo.
+pub fn pick_repo(state_dir: &Path, conn: &Connection, row: &Value) -> String {
     let watched = settings::watched(state_dir);
     let names: Vec<&str> = watched.iter().map(|repo| repo.name.as_str()).collect();
     let text = prw_jira::plain(&row["descriptionDoc"]);
@@ -212,11 +212,17 @@ fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, Str
     let from_parent = parent_repos(state_dir, conn, parent);
     let from_parent: Vec<&str> = from_parent.iter().map(String::as_str).collect();
     let by_code = || pickcode::repo(&watched, &format!("{title} {text}"));
-    let picked = pick::repo(&names, &own, &story, &from_parent)
+    pick::repo(&names, &own, &story, &from_parent)
         .map(String::from)
         .or_else(by_code)
         .or_else(|| (names.len() == 1).then(|| names[0].to_string()))
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// The repo and checkout `row`'s plan works in: the repo picked, its folder made.
+fn prepare(state_dir: &Path, conn: &Connection, row: &Value) -> Result<Work, String> {
+    let key = row["key"].as_str().unwrap_or("");
+    let picked = pick_repo(state_dir, conn, row);
     let folder = checkout(state_dir, &picked, key)?;
     Ok(Work {
         repo: picked,
@@ -276,6 +282,9 @@ pub fn found(state_dir: &Path, conn: &Connection, key: &str) -> Result<Option<St
             pr.repo, pr.number
         )));
     }
+    if let Some(line) = who::teammate_pr(conn, key) {
+        return Ok(Some(line));
+    }
     if !button::no_session(conn, key) {
         return Ok(None);
     }
@@ -323,6 +332,9 @@ pub fn start_by(
     }
     if prs::has_any(conn, key) {
         return Err(String::new()); // a PR in any state: not started, and nothing said
+    }
+    if let Some(line) = who::teammate_pr(conn, key) {
+        return Err(line);
     }
     let data = read::kept(conn);
     let rows = read::all(&data);

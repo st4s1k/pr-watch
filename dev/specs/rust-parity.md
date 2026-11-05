@@ -177,10 +177,10 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 282 | rebase | different | `a_rebase_leaves_its_result_on_the_card`: the card has no `rebase` (state, text, time, last five pushes); only the PR's state "in_review" and a line in actions.log. A stacked PR still follows its base after one push (existing `a_stacked_pr_is_rebased_after_its_base`); only the latest `rebased-from` head is kept, not five | rust-parity-rebase-tell |
 | 283 | rebase | missing | `the_tickets_session_hears_a_rebase_in_one_line`: the rebase was pushed, the plan session of ORD-5 heard nothing | rust-parity-rebase-tell |
 | 285 | rebase | missing | `a_rebase_now_press_waits_while_the_watchers_rebase_runs`: a git wrapper logs two `git rebase` runs side by side (the watcher's and a Rebase now press). Two presses alone are serialized by the app's one database lock; the watcher uses its own connection | rust-parity-rebase-tell |
-| 417 | teamcomments | missing | `a_thread_on_the_card_shows_its_last_three_comments`: a thread of four comments shows only the first (`["c1"]`, wanted `["c2","c3","c4"]`); the check's query asks `comments(first: 1)` | rust-parity-team-comments-2 |
-| 419 | teamcomments | different | `a_thread_resolved_on_github_shows_muted_and_is_not_counted`: the resolved thread is not on the card at all (not counted, as before, but no muted "resolved" row) | rust-parity-team-comments-2 |
-| 426 | teamcomments | missing | `a_word_on_a_comment_shows_under_it_on_the_card`: `prw comment` keeps the word (note "said") but the card's thread has no `said`, so the page cannot draw "fixed, staged", "your call", "not changed" | rust-parity-team-comments-2 |
-| 446 | thread | different | `a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review`: `prw reply <check item>` moves the check to Debating (given to the private review, the old app gave it to none) and the card does not show the word | rust-parity-team-comments-2 |
+| 417 | teamcomments | in Rust | `a_thread_on_the_card_shows_its_last_three_comments` (parity_pushes_c.rs): the check's query also asks the thread's `last: comments(last: 3)`; the card lists those, the first comment still gives `words` | - |
+| 419 | teamcomments | in Rust | `a_thread_resolved_on_github_shows_muted_and_is_not_counted`: the picture keeps `resolved` threads apart from the open ones, so no session, push or count reads them; the card lists them with `resolved: true` | - |
+| 426 | teamcomments | in Rust | `a_word_on_a_comment_shows_under_it_on_the_card` (parity_pushes_c.rs): the card's thread carries `said` {state, why} | - |
+| 446 | thread | in Rust | `a_word_on_a_failing_check_is_kept_for_the_card_and_given_to_no_review` (parity_pushes_b.rs): `prw reply <check item>` keeps the word and the time (notes `said`, `saidat`), moves nothing, and the card's `thread.threads[<item>]` holds it as a finding's thread | - |
 | 447 | thread | missing | same test as 283 (a rebase of the PR is told to its session; its skip too) | rust-parity-rebase-tell |
 | 475 | waits | missing | `a_mark_on_you_is_yours_by_login_by_name_and_by_first_word`: "you" gives "held: your go"; the login "me" gives "held: waits for me"; the GitHub name and first word the same (the run stops at the login; the other two are not reached) | rust-parity-waits |
 | 476 | waits | missing | `a_mark_goes_when_its_pr_is_no_longer_open`: after the PR merged and a check, `prw unwait` still found the mark ("waits for nobody now"). The same for a story mark after its last PR (not run separately) | rust-parity-waits |
@@ -440,7 +440,7 @@ devsession | Auto-fix starts its own session only after 10 minutes with nobody o
 devsession | Own session never fixes over work of yours (unpushed commits, uncommitted changes, rebase under way in your checkout) and says so as a call | missing | no look at the user's checkout (grep local_problem: none)
 devsession | Branch checked out in another worktree is stepped off | in Rust (changed design): core/src/checkouts.rs | worktrees are detached
 devsession | Line each session keeps about itself (`pr-watch-ctl now`: doing / waits / on) and its Stop hook | partial: sessions/src/page.rs:169 shows `doing` from tool calls; waits and on are empty; no `now` word | prw/src/main.rs
-devsession | Session no record knows, closed ticket, merged/closed PR, idle over an hour: ended by itself | partial: sessions list shows it red with a manual End it | sessions/page.rs `of_rogue`, health/local.rs `sessions`
+devsession | Session no record knows, closed ticket, merged/closed PR, idle over an hour: ended by itself | in Rust (tickets/src/strays.rs: an hour old with no terminal open); question: the old rule counted the hour from the session's last activity, Rust has no idle time for a host and counts from its start. Is that enough? | tickets/strays.rs
 devsession | Your own Claude sessions listed from Claude Code's session list (repo, branch, last request) | missing (part 2) | only the hook in sessions/src/yours.rs (waiting PRs text) and records of sessions opened by PR Watch; no read of ~/.claude/sessions
 devsession | Message to the ticket's session for a teammate's comment, a comment after merge, a handed change | in Rust: features/fix/src/message.rs, tell.rs | "A teammate commented after the merge"
 errors | One record per distinct failure, count, key without numbers, secrets blanked | in Rust: features/errors/src/records.rs, text.rs |
@@ -622,7 +622,7 @@ selfcheck | Problems: gh login, state folder size, config, failed steps of last 
 selfcheck | Each line has its time, owner and rule | in Rust (part 2): Rust Problem has id + text only | health/lib.rs Problem
 selfcheck | Open errors only if first seen over an hour ago and seen in last 30 min | in Rust (part 2): Rust lists every open error/critical at once | local.rs `errors`
 selfcheck | Session waiting on PR Watch over 30 minutes | missing | no rule in health
-selfcheck | Flow rules: late moves, missed moves, tables vs facts (state-machine.log) | missing | no flow rules in health; engine keeps no move log
+selfcheck | Flow rules: late moves, missed moves, tables vs facts (state-machine.log) | in Rust: health/src/flow.rs (late), missed.rs, truth.rs, the tables' `expects` and `truth` columns (core/src/table.rs); tests sessions_end_and_flow.rs, health_flow.rs. Differences: Rust has no `jira` table, so a merged PR expects only its ticket's step, finishing, not the Jira move after it; a PR with no ticket, or whose ticket has another PR open, expects no step; GitHub's word on a PR is the picture the check kept, not the cards file | health/src
 selfcheck | No problems while paused for network | missing (part 2) | not seen in health
 selfcheck | Exit code 0 green / 1 not | in Rust (part 2): not read | errorwords.rs
 
@@ -686,7 +686,7 @@ stuckwatch | Not counted while paused (network) | in Rust (part 2) | not seen
 teamcomments | Teammate's open line comment shown as finding "From reviewers": from, path:line link, outdated, text | in Rust: check/src/read.rs open_thread, cards/src/team.rs | team.rs
 teamcomments | Last 3 comments of a thread (older folded) | missing (part 2): only the first comment of the thread is read | query.rs comments(first: 1)
 teamcomments | Your reply last: "answered, waits for X", muted | in Rust: read.rs `answered` | read.rs
-teamcomments | Resolved on GitHub: muted "resolved" | different (part 2): resolved threads are dropped from the card | read.rs line 37
+teamcomments | Resolved on GitHub: muted "resolved" | in Rust: check/src/read.rs keeps them in `Picture.resolved`; cards/src/team.rs lists them muted | team.rs
 teamcomments | Change request turns card amber "Changes requested by X" | in Rust: read.rs waits "changes requested", cards/src/mergeline.rs | mergeline.rs
 teamcomments | Comments in the PR conversation and a review's own text shown as findings | in Rust: pr/src/conversation.rs, check/src/read.rs | teammates_comments.rs
 teamcomments | Your reply in the conversation answers only the comment it names (link / quote / @login) | in Rust: pr/src/named.rs, push/src/post.rs | named.rs tests
@@ -713,7 +713,7 @@ terminal | Export screen as Markdown | in Rust: terminal.rs (new) | terminal.rs
 thread | `reply <repo> <pr> <id> "<text>" [--diff|--folder]` on a finding | in Rust: fix/src/items.rs `reply`, prw reply | items.rs 170
 thread | Replies shown under each finding on the card | in Rust: cards/src/status.rs, fix/src/thread.rs | thread.rs
 thread | Review's answers in the same thread; PR Watch tells your session (result, mark, teammate comment, failing check) | in Rust: fix/src/tell.rs, message.rs | tell.rs
-thread | Word on a failing check (`reply ... check:<name>`) kept for the card | different (part 2): check words are check-staged / check-call | main.rs 145
+thread | Word on a failing check (`reply ... check:<name>`) kept for the card | in Rust: fix/src/items.rs `reply` keeps it, fix/src/thread.rs lists it in `thread.threads` | items.rs
 thread | Tell about a rebase of the PR or its skip | missing (part 2) | see rebase
 
 ## ticketchat

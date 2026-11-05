@@ -20,13 +20,21 @@ fn thread(id: &str, body: &str) -> Value {
 }
 
 fn card(bodies: &[&str]) -> Value {
+    card_with(bodies, json!({}))
+}
+
+/// The card of #167 with a thread for each of `bodies` and the node's `extra` fields.
+fn card_with(bodies: &[&str], extra: Value) -> Value {
     let w = World::new(CONFIG);
     let threads: Vec<Value> = bodies
         .iter()
         .enumerate()
         .map(|(n, body)| thread(&format!("t-{n}"), body))
         .collect();
-    let fields = json!({"headRefOid": "h167", "reviewThreads": {"nodes": threads}});
+    let mut fields = json!({"headRefOid": "h167", "reviewThreads": {"nodes": threads}});
+    for (name, value) in extra.as_object().expect("extra") {
+        fields[name] = value.clone();
+    }
     open_prs(&w.s, &[(167, node(167, "me", TITLE, fields))]);
     let run = w.run(&[], "", &["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
@@ -75,4 +83,48 @@ fn the_heading_says_not_ready_while_an_item_is_amber_or_running() {
     assert_eq!(items, ["unreviewed", "approval"]);
     assert_eq!(shown["ready"]["line"]["state"], "not");
     assert_eq!(shown["ready"]["line"]["left"], 2);
+}
+
+fn line(card: &Value) -> (String, u64) {
+    let line = &card["ready"]["line"];
+    (
+        line["state"].as_str().unwrap().into(),
+        line["left"].as_u64().unwrap(),
+    )
+}
+
+fn review(by: &str, state: &str) -> Value {
+    json!({"author": {"login": by}, "state": state, "commit": {"oid": "h167"},
+        "url": "https://github.com/acme/orders/pull/167#pullrequestreview-1"})
+}
+
+fn failing(name: &str) -> Value {
+    json!({"__typename": "CheckRun", "name": name, "status": "COMPLETED", "conclusion": "FAILURE",
+        "completedAt": "2026-11-02T08:00:00Z", "isRequired": true})
+}
+
+#[test]
+fn the_line_counts_each_open_comment_and_each_failing_check_and_says_not_ready() {
+    // four open comments, no private review of this head, no approval: 1 + 4 + 1
+    let shown = card(&["a", "b", "c", "d"]);
+    assert_eq!(line(&shown), ("not".to_string(), 6));
+    // reviewed by you, two required checks failing, no approval: 2 + 1
+    let mine = review("me", "COMMENTED");
+    let rollup = json!({"totalCount": 2, "nodes": [{"commit": {"statusCheckRollup": {"contexts":
+        {"nodes": [failing("build"), failing("lint")]}}}}]});
+    let shown = card_with(
+        &[],
+        json!({"reviews": {"nodes": [mine]}, "commits": rollup}),
+    );
+    assert_eq!(line(&shown), ("not".to_string(), 3));
+}
+
+#[test]
+fn only_a_teammates_approval_left_says_review_and_nothing_left_says_ready() {
+    let mine = review("me", "COMMENTED");
+    let shown = card_with(&[], json!({"reviews": {"nodes": [mine.clone()]}}));
+    assert_eq!(line(&shown), ("review".to_string(), 1), "{shown:#}");
+    let approved = review("lena", "APPROVED");
+    let shown = card_with(&[], json!({"reviews": {"nodes": [mine, approved]}}));
+    assert_eq!(line(&shown), ("ready".to_string(), 0), "{shown:#}");
 }

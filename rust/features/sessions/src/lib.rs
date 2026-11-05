@@ -2,6 +2,7 @@
 //! record in pr-watch.db and its launch.
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod did;
+mod doing;
 pub mod end;
 pub mod event;
 pub mod launch;

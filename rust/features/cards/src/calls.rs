@@ -5,12 +5,6 @@ use serde_json::{json, Map, Value};
 
 use crate::read::{Card, Item};
 
-/// The card's own label of a teammate's thread: c1, c2, … in the order they are listed.
-pub fn label(card: &Card, id: &str) -> String {
-    let at = card.pic.threads.iter().position(|thread| thread.id == id);
-    format!("c{}", at.map_or(0, |n| n + 1))
-}
-
 fn findings(card: &Card) -> impl Iterator<Item = &Item> {
     card.items.iter().filter(|item| item.kind == "finding")
 }
@@ -29,7 +23,7 @@ pub fn calls(card: &Card) -> Vec<Value> {
         .iter()
         .filter(|thread| card.said[&thread.id]["state"] == "your call")
         .map(|thread| {
-            let (label, why) = (label(card, &thread.id), card.said[&thread.id]["why"].as_str().unwrap_or_default());
+            let (label, why) = (card.pic.label(&thread.id), card.said[&thread.id]["why"].as_str().unwrap_or_default());
             let why = if why.is_empty() { "your session asks you" } else { why };
             json!({"key": format!("comment:{}:{}", thread.id, why), "id": label, "text": format!("{label} from {}: {why}", thread.by)})
         });

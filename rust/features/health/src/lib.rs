@@ -5,6 +5,8 @@ mod claude;
 mod flow;
 mod github;
 mod local;
+mod missed;
+mod truth;
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -74,7 +76,7 @@ impl Problem {
 }
 
 /// Each rule in the order the tab lists it: its id, its name and what to do when it is red.
-const RULES: [(&str, &str, &str); 11] = [
+const RULES: [(&str, &str, &str); 13] = [
     ("gh", "GitHub CLI", "Install gh from cli.github.com."),
     (
         "config",
@@ -117,6 +119,16 @@ const RULES: [(&str, &str, &str); 11] = [
         "late",
         "Late moves",
         "Open the card that stays in this state.",
+    ),
+    (
+        "missed",
+        "Missed moves",
+        "Open the card whose next move did not come.",
+    ),
+    (
+        "truth",
+        "State against the world",
+        "Open the card whose state GitHub or Jira contradicts.",
     ),
 ];
 
@@ -184,6 +196,8 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
         local.extend(local::errors(state_dir));
         local.extend(claude::problem(state_dir));
         local.extend(flow::late(state_dir, registry));
+        local.extend(missed::missed(state_dir, registry));
+        local.extend(truth::truth(state_dir, registry));
         (remote.join().unwrap_or_default(), local)
     });
     problems.extend(local);

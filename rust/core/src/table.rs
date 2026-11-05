@@ -100,11 +100,25 @@ pub struct Row {
     pub by: &'static [Who],
 }
 
-#[derive(Clone, Debug)]
+/// A move a state expects after a key enters it: the table `table` takes the key, or one tied to it, to one of
+/// `states` within `minutes`. The self-check's `missed` reads it.
+#[derive(Clone, Copy, Debug)]
+pub struct Expect {
+    pub table: &'static str,
+    pub states: &'static [&'static str],
+    pub minutes: u32,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct TableDef {
     pub name: &'static str,
     pub states: Vec<StateDef>,
     pub rows: Vec<Row>,
+    /// The moves a state expects next, by the state's id.
+    pub expects: Vec<(&'static str, Expect)>,
+    /// What the world outside (GitHub, Jira) may say while a state is kept, by the state's id; a state not listed is
+    /// not checked. The self-check's `truth` reads it.
+    pub truth: Vec<(&'static str, &'static [&'static str])>,
 }
 
 /// The first rows: (event, the state it starts in, who may send it).
@@ -139,10 +153,45 @@ pub fn build<S: Copy>(
         name,
         states: all.iter().map(|&state| def(state)).collect(),
         rows,
+        ..TableDef::default()
     }
 }
 
 impl TableDef {
+    /// A key entering `state` expects `expect` next.
+    pub fn expecting(mut self, state: &'static str, expect: Expect) -> TableDef {
+        self.expects.push((state, expect));
+        self
+    }
+
+    /// While a key is kept in any of `states`, the world outside may say only `facts`.
+    pub fn true_while(
+        mut self,
+        states: &[&'static str],
+        facts: &'static [&'static str],
+    ) -> TableDef {
+        self.truth
+            .extend(states.iter().map(|&state| (state, facts)));
+        self
+    }
+
+    /// The moves a key entering `state` expects.
+    pub fn expected(&self, state: &str) -> impl Iterator<Item = &Expect> {
+        let state = state.to_string();
+        self.expects
+            .iter()
+            .filter(move |(id, _)| *id == state)
+            .map(|(_, expect)| expect)
+    }
+
+    /// What the world outside may say while a key is kept in `state`; none: it is not checked.
+    pub fn truth_of(&self, state: &str) -> Option<&'static [&'static str]> {
+        self.truth
+            .iter()
+            .find(|(id, _)| *id == state)
+            .map(|(_, facts)| *facts)
+    }
+
     pub fn state(&self, id: &str) -> Option<&StateDef> {
         self.states.iter().find(|state| state.id == id)
     }
@@ -250,6 +299,7 @@ mod tests {
                 to: "fixing",
                 by: none,
             }],
+            ..TableDef::default()
         };
         assert!(table.check().unwrap_err().contains("no way out"));
         table.rows.push(Row {

@@ -8,6 +8,23 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Session lines on the card in Rust: short live words, the right count, thread words and flow rules
+
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then a check or conflict session says what
+  it waits on, like a fix session. Review and chat sessions are not asked. `prw now` is a word of the check and conflict
+  sessions.
+- **Changed** A session's live words on a card are words, never a path or a command. They are its description, else
+  "editing OutboxPurgeJob.java", "reading the code" or "running tests". A call no row knows shows nothing. The card cuts
+  them at 60 characters with "…".
+- **Fixed** The card's "N left before merge" counts each open comment and each failing check. Four open comments with no
+  private review and no approval now say 6 left, not 3.
+- **Fixed** A card with Auto-fix on, no session told and nothing open has no "Start a fix session" line. A teammate's
+  comment is named by its label, `c1`, as the page reads it. Giving a comment to another session by its label works.
+- **Added** A teammate's thread on the card lists its last three comments. A thread resolved on GitHub stays, muted, and
+  is not counted. Your session's word on a failing check shows under the check and goes to no review.
+- **Added** Health has two new rules. A merged PR whose ticket's step does not finish in 10 minutes is a missed move.
+  A kept state that GitHub or Jira contradicts is a truth problem.
+
 ### Review comments post on GitHub Enterprise, and a review starts once
 
 - **Fixed** A review with inline comments now posts on GitHub Enterprise. It sent `side` on each comment, which that

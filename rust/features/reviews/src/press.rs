@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::queue::{self, Entry};
 use crate::rules::{self, QUEUES};
-use crate::{claim, holds, limit, pass, runs, start, view};
+use crate::{holds, hung, limit, pass, start, view};
 
 pub struct Said {
     pub ok: bool,
@@ -298,49 +298,29 @@ pub fn resume(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 /// Stop: the pass ends now, its session closes, its worker is free; it is no try, so it does not start again by itself
 /// for this head.
 pub fn stop(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
-    let on = match target(ctx, state_dir, request) {
-        Ok(on) => on,
+    let (key, toast) = match named(state_dir, request) {
+        Ok(named) => named,
         Err(said) => return said,
     };
-    let state = pass::state(ctx, &on.key).ok().flatten().unwrap_or_default();
+    let state = pass::state(ctx, &key).ok().flatten().unwrap_or_default();
     let ended = match state.as_str() {
-        "queued" => pass::go(ctx, &on.key, "drop", "app").map(|_| ()),
-        "running" | "paused" => {
-            let ended = end_session(ctx, state_dir, &on.key)
-                .and_then(|()| pass::go(ctx, &on.key, "stop", "you").map(|_| ()));
-            if ended.is_ok() {
-                runs::stopped(ctx, &on.key, on.picture.mine);
-            }
-            ended
-        }
-        _ => return failed(&on.toast, "no review to stop"),
+        "queued" => pass::go(ctx, &key, "drop", "app").map(|_| ()),
+        "running" | "paused" => hung::end_running(ctx, state_dir, &key, ("stop", "you")),
+        _ => return failed(&toast, "no review to stop"),
     };
+    let head = ctx.picture(&key).map(|picture| picture.head).ok();
     let cleaned = ended
-        .and_then(|()| pass::ended_on(ctx, &on.key, &on.picture.head))
-        .and_then(|()| queue::del(ctx.conn, &on.key))
-        .and_then(|()| holds::clear(ctx.conn, &on.key));
+        .and_then(|()| match head {
+            Some(head) => pass::ended_on(ctx, &key, &head),
+            None => Ok(()),
+        })
+        .and_then(|()| queue::del(ctx.conn, &key))
+        .and_then(|()| holds::clear(ctx.conn, &key));
     if let Err(why) = cleaned {
-        return failed(&on.toast, why.line);
+        return failed(&toast, why.line);
     }
     let _ = start::next(ctx, state_dir).and_then(|()| view::write(ctx, state_dir));
-    said(true, format!("{}: stopped", on.toast))
-}
-
-fn end_session(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<(), prw_core::wire::Failure> {
-    let session = pass::session(ctx, key)?
-        .and_then(|id| record::get(ctx.conn, &id).ok().flatten())
-        .filter(|session| session.state != "ended");
-    match session {
-        Some(session) => {
-            end::close(ctx.conn, state_dir, &session).map_err(prw_core::wire::usage)?;
-            // a later pass is a new session: it takes the PR at once, not after the claim goes stale
-            for held in claim::of_session(ctx.conn, &session.id)? {
-                claim::release(ctx.conn, &held, &session.id)?;
-            }
-            Ok(())
-        }
-        None => Ok(()),
-    }
+    said(true, format!("{toast}: stopped"))
 }
 
 /// Close: a finished pass's window closes now, whatever its PR's state (merged, closed or draft too). A pass that

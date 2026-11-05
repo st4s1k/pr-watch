@@ -7,6 +7,7 @@ use crate::paths;
 
 const KEEP_LOGS_DAYS: u32 = 7;
 const STAY_OPEN: i64 = 30;
+const SESSION_LIMIT: i64 = 30;
 
 /// One repo of the config's `repos`: `repo` is `owner/name`, `name` its short name, `host` the GitHub host.
 #[derive(Clone, Debug)]
@@ -143,6 +144,14 @@ pub fn keep_logs_days(state_dir: &Path) -> u32 {
         .and_then(|days| u32::try_from(days).ok())
         .filter(|days| (1..=90).contains(days))
         .unwrap_or(KEEP_LOGS_DAYS)
+}
+
+/// "Time limit per pass": `auto_review.session_minutes`, how long a pass may run; 30 when it is not set.
+pub fn session_minutes(state_dir: &Path) -> i64 {
+    config(state_dir)["auto_review"]["session_minutes"]
+        .as_i64()
+        .filter(|minutes| *minutes > 0)
+        .unwrap_or(SESSION_LIMIT)
 }
 
 /// "Open for questions": `auto_review.stay_open_minutes`, how long a review session stays open after its pass; 30 when

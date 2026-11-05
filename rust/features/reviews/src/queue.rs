@@ -19,6 +19,8 @@ pub struct Entry {
     pub asked: Option<u64>,
     /// Its rank in the order you put the queue in.
     pub placed: Option<u32>,
+    /// The try after a first stop at the time limit: it starts last.
+    pub retry: bool,
 }
 
 pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
@@ -63,6 +65,8 @@ pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> V
             0
         } else if entry.placed.is_some() {
             1
+        } else if entry.retry {
+            4
         } else if late(entry) {
             2
         } else {

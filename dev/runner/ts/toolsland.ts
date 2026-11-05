@@ -98,7 +98,7 @@ export const fixPrompt = (t: string, wt: string, item: string, branch: string, w
   `You are the tools runner's fix session (runner/tools-runner.sh); nobody is watching. The item "${item}" of the ` +
   `pr-watch dev tools' queue was built and committed in ${wt} (branch ${branch}), and the runner's own check failed ` +
   `there: ${why} (its output: ${log}). In ${wt} only: find why, fix it the way the build would have (the house rules ` +
-  `of ${t}/runner/prompt-tools.md apply), run again only the parts that failed (\`devboard/check.sh --no-update <those parts>\`, foreground); for window, only the failing tests: \`\$HOME/.cargo/bin/cargo test --manifest-path board-window/Cargo.toml <test name>\`, never the whole window suite: the runner's check runs it again after you; and ` +
+  `of ${t}/runner/prompt-tools.md apply), run again only the parts that failed (\`devboard/check.sh --no-update <those parts>\`, foreground); for window, only the failing tests: \`\$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>\`, never the whole window suite: the runner's check runs it again after you; and ` +
   "commit everything (amend, or one more commit; keep the first commit's message). " +
   `Leave the worktree clean. Never touch ${t} itself (the live folder: the running runners and the ` +
   'dev board read it), its state/ or sessions/; never start, stop or signal a runner or a tmux session; never push, ' +

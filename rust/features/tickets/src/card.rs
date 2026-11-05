@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{autofix, dialog, drafts, flow, round, unsent, words, work};
+use crate::{autofix, dialog, drafts, flow, plan, round, stage, unsent, words, work};
 
 /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
 pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
@@ -43,6 +43,30 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
         })
         .into_iter()
         .collect();
+    let plan = plan::of(state_dir, key);
+    let criteria: Vec<Value> = plan
+        .criteria
+        .iter()
+        .map(|one| json!({"text": one.text, "status": if one.status == "planned" { "" } else { &one.status }}))
+        .collect();
+    let planning = matches!(
+        stage::of(conn, key, None, false)
+            .and_then(|one| one["state"].as_str().map(String::from))
+            .as_deref(),
+        None | Some("read" | "plan")
+    );
+    let empty = match (criteria.is_empty(), planning) {
+        (false, _) => "",
+        (true, true) => "No plan yet.",
+        (true, false) => "Its plan lists no criterion yet.",
+    };
+    let repo = json!({"name": plan.repo.unwrap_or(work.repo), "why": plan.why.unwrap_or_default(),
+        "needs": plan.needs.map(|needs| format!("Also needs: {needs}")).unwrap_or_default()});
+    let untested = plan
+        .untested
+        .map(|why| format!("Tests not run here: {why}"))
+        .unwrap_or_default();
     json!({"questions": questions, "dialog": dialog::of(conn, key), "stop": !flow::live_sessions_of(conn, key).is_empty(),
-        "prs": {"full": autofix::chosen(conn, state_dir, key)}, "repo": {"name": work.repo, "why": "", "needs": ""}})
+        "prs": {"full": autofix::chosen(conn, state_dir, key)}, "repo": repo, "untested": untested,
+        "criteria": criteria, "empty": empty})
 }

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets in Rust, part 5: the sprint move, waiting texts, Testing statuses and the plan on the card
+
+- **Added** Nothing changes for you yet, since the Rust app is not the one you run. Its Start on a ticket of a future
+  sprint now adds it to the board's active sprint. A subtask moves its story. A failed call is in the Errors panel,
+  and each check tries again.
+- **Added** A ticket that Plan by itself starts next says "Queued · 1st", then "2nd" and on. A ready plan that Build by
+  itself takes says "Builds by itself · waiting since" and the time.
+- **Added** The Testing statuses setting works. A status with "test" or "QA" in its name counts, and so do the names in
+  Settings. A ticket of yours in one stays yours when a tester has it. Its session is not stopped.
+- **Added** A ticket's card shows these lines of its `plan.md`, and each criterion with its status. The lines are Repo,
+  Why this repo, Also needs and Tests not run here.
+- **Fixed** A repo whose branches on origin cannot be read is now in the Errors panel until a check reads it. Before,
+  only the check's own lines said so.
+
 ## v1.296.0 · 2026-11-05
 
 ### Card pills and order, part 5, reminders and kept answers in Rust

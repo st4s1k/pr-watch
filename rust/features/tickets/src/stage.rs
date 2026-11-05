@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::moves::lowered;
 use crate::prs::Pr;
-use crate::{claims, remind, step, words, work};
+use crate::{claims, remind, step, waiting, words, work};
 
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
@@ -24,7 +24,8 @@ fn owner_word(owner: Owner) -> &'static str {
 /// The kept step of `key` as the row shows it: {"state", "word", "version", "text", "reminded", "asks" (its open
 /// question), "needed" (a ticket it asks for), "repo"}, none before any.
 /// `blocker`: the sibling a waiting subtask waits for.
-pub fn of(conn: &Connection, key: &str, blocker: Option<&str>) -> Option<Value> {
+/// `by_itself`: Build by itself is on, so a plan that is ready says it builds by itself.
+pub fn of(conn: &Connection, key: &str, blocker: Option<&str>, by_itself: bool) -> Option<Value> {
     let kept = door::read(conn, "step", key)
         .ok()
         .flatten()
@@ -37,7 +38,9 @@ pub fn of(conn: &Connection, key: &str, blocker: Option<&str>) -> Option<Value> 
         _ if claimed => "you claimed it".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
-    let text = if whose.is_empty() {
+    let text = if kept.state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
+        waiting::builds_by_itself(kept.since)
+    } else if whose.is_empty() {
         known.word.to_string()
     } else {
         format!("{} · {whose}", known.word)

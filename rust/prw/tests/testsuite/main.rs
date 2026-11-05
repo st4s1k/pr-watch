@@ -137,6 +137,7 @@ mod tickets_my_session;
 mod tickets_on_it;
 mod tickets_on_prs;
 mod tickets_others;
+mod tickets_parts;
 mod tickets_plan_card;
 mod tickets_round;
 mod tickets_start_button;

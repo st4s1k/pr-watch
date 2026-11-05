@@ -82,7 +82,7 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     let (repo, pr) = session.pr.split_once('#').unwrap_or((&session.pr, ""));
     // a ticket's session has no PR yet: its repo is the one its folder is made for
     let repo = if repo.is_empty() {
-        repo_of_ticket_folder(&session.folder, &session.key)
+        repo_of_ticket_folder(&session.folder, paths::ticket_of(&session.key))
     } else {
         repo
     };

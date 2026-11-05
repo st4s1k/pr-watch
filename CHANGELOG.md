@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### My tickets in Rust, part 7: sessions in other repos named by the plan
+
+- **Added** A ticket whose plan names another watched repo (`Also in: <repo>: <change>`) now gets PR Watch's own
+  session there, beside the ticket's session. It starts once the plan is ready, is told Build it when the ticket
+  builds, and ends when its PR opens or the ticket stops. Resume brings it back.
+- **Added** A part opens its PR with `prw pr-staged <KEY>@<repo>`. PR Watch makes the branch named after the key,
+  commits, pushes and opens the PR ready for review. Its base is the `Base:` line of `notes-<repo>.md`.
+- **Added** The plan's `Merges first: <repo>` holds the other repos' open PRs of the ticket until that repo's newest
+  PR merges. My PRs says "held: waits for orders #167 to merge".
+- **Changed** The `pr-implement` skill's part paragraph names the notes, commit and description files and the
+  `prw pr-staged` word of a part.
+
 ### A session that takes over a ticket sweeps its threads, and a new PR gets its reviewers checked
 
 - **Changed** When a session takes over work another session did on your ticket, it now resolves the threads that work

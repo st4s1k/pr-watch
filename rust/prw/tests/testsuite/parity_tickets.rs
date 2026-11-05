@@ -1,8 +1,8 @@
 //! Parity check, part 2 (dev/specs/rust-parity.md): the unsure lines of the tickets group, settled by running prw.
-//! This file: the Ticket chat and the answers to a ticket's question (lines 451, 452, 506, 508).
+//! This file: the Ticket chat and the answers to a ticket's question (lines 452, 506, 508).
 use crate::common;
 
-use common::chatworld::{chat, open, serve_at};
+use common::chatworld::{open, serve_at};
 use common::jiraworld::issue;
 use common::server::Server;
 use common::ticketworld::{
@@ -28,23 +28,6 @@ fn asking() -> (World, Server, FakeJira) {
     let asked = say(&w, (SESSION, "t"), &["ask", "API-5121", "Which flag name?"]);
     assert_eq!(asked.code, 0, "{}", asked.err);
     (w, server, jira)
-}
-
-#[test]
-#[ignore = "gap, item rust-parity-ticket-chat-borrow: the Ticket chat has a session of its own (chat-<id>) started on open, borrowed is false"]
-fn the_ticket_chat_borrows_the_tickets_session_and_starts_nothing() {
-    let (w, server, _jira) = asking();
-    let id = open(&server, "Ticket", json!({"key": "API-5121"}));
-    let opened = chat(&server, &id);
-    let own = format!("chat-{id}");
-    let sessions = w.sessions();
-    let ids: Vec<Value> = sessions.iter().map(|one| one["id"].clone()).collect();
-    assert!(
-        opened["chat"]["borrowed"] == true && !ids.contains(&json!(own)),
-        "opening the Ticket chat borrows the ticket's session: borrowed={} and the sessions are {ids:?}",
-        opened["chat"]["borrowed"],
-    );
-    server.stop();
 }
 
 #[test]

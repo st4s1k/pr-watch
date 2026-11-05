@@ -167,7 +167,7 @@ fn a_stuck_stage_in_the_lanes_flight_makes_it_down() {
     let (mut g, said) = gone("stuck-doctors-stage", false);
     let mut build = Stage::new(StageName::Build, StageState::Running, "90", "min", "", 1.0);
     build.stuck = true;
-    let item = Flight { item: "Bug X".into(), commit: String::new(), pushed: None, size: None, kind: None, units: None, usual: None, stages: vec![build], since: String::new(), by: None, release_eta: String::new() };
+    let item = Flight { item: "Bug X".into(), commit: String::new(), pushed: None, size: None, kind: None, units: None, usual: None, stages: vec![build], since: String::new(), by: None, release_eta: String::new(), vip: false };
     let rows = down(&mut g, &said, &[("bugs", Ok(InFlight::Item(item)))]);
     assert_eq!(rows.iter().map(|r| r.tone).collect::<Vec<_>>(), vec![Tone::Error]);
 }

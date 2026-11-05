@@ -154,6 +154,19 @@ fn a_vip_sits_right_after_the_building_item() {
 }
 
 #[test]
+fn the_vip_item_being_built_is_marked_vip_where_it_stays() {
+    let t = Tools::new("vip-building");
+    for id in ["a", "b", "c"] {
+        t.item("app", id, json!({"queued": hours_ago(1)}));
+    }
+    t.file("state/vip-queue.json", r#"[{"title": "Title of b."}, {"title": "Title of c."}]"#);
+    let rows = lane(&t, "queue", &[("queue", Ok(builds("Title of b", 5, 0.4)))], &no_prices());
+    assert_eq!(ids(&rows), ["b", "c", "a"], "the building item stays first");
+    assert_eq!((rows.rows[0].building, rows.rows[0].vip), (true, true), "the one being built is VIP");
+    assert_eq!((rows.rows[1].vip, rows.rows[2].vip), (true, false));
+}
+
+#[test]
 fn a_spec_not_there_gives_no_link() {
     let t = Tools::new("spec");
     t.item("app", "there", json!({}));

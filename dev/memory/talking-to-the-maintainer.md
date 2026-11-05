@@ -40,6 +40,11 @@ mind, not an executor.
   hide the reply above it. On 2026-11-05 at 16:50 my reasons for the paused-row look sat only in the text. The quiz
   said "(Recommended)" with no reason, and the maintainer answered that I must always explain why I recommend.
 
+A rare case gets the cheapest path. On 2026-11-05 at 20:45 I recommended a new push path over SSH for good, for
+the one PR that edits a workflow file. The maintainer asked why it needed so much fuss.
+Showing the refusal on the card, with a push by hand, was enough. Before recommending a lasting change, count how
+often the case comes.
+
 ## Answer every question
 
 The maintainer, 2026-10-14: "you ignored my question about how often the median is calculated, you didn't reply to my

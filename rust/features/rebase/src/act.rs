@@ -12,6 +12,7 @@ use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
 
 use crate::rebase::By;
+use crate::unsaved;
 use crate::{rebase, result, retarget};
 use crate::{REBASE_SWITCH, SOLVE_SWITCH};
 
@@ -73,8 +74,7 @@ fn move_off_merged(
     {
         return Ok(false);
     }
-    let folder =
-        prw_push::checkout::ensure(ctx, state_dir, &repo, number, &picture).map_err(refused)?;
+    let folder = unsaved::ensure(ctx, state_dir, (&repo, number), &picture).map_err(refused)?;
     let Some(under) = retarget::stranded(ctx, state_dir, (&git, &folder), (&repo, &picture))?
     else {
         return Ok(false);

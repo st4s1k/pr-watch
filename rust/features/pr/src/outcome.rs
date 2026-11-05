@@ -45,6 +45,7 @@ outcomes!(Outcome {
     PushRefused = "push" "push_refused",
     Rebased = "rebase" "rebased",
     RebaseConflict = "rebase" "conflict",
+    RebaseYourCall = "rebase" "your_call",
     RebaseLeaseLost = "rebase" "lease_lost",
     Solved = "conflict" "solved",
     ConflictYourCall = "conflict" "your_call",

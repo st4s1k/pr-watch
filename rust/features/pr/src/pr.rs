@@ -148,6 +148,7 @@ fn moves() -> Vec<Move<Pr>> {
         (Pr::Held, "release", Pr::InReview, YOU),
         (Pr::BehindMain, "rebased", Pr::InReview, APP),
         (Pr::BehindMain, "conflicts", Pr::ConflictsWithMain, APP),
+        (Pr::BehindMain, "your_call", Pr::YourCall, APP),
         (Pr::BehindMain, "hold", Pr::Held, YOU),
         (Pr::ConflictsWithMain, "solved", Pr::InReview, SESSION),
         (

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A rebase blocked by unsaved changes goes to Your call at once
+
+- **Fixed** A PR behind main whose PR Watch copy still held unsaved changes from an earlier session was tried again
+  every 2 minutes for 25 minutes, then parked, with nothing on the card. It is now in Your call at once, with the
+  reason and Keep or Throw away on the card, and one line in the actions log. Throw away, then send it on, and the
+  rebase runs.
+
 ## v1.301.1 · 2026-11-05
 
 ### Fixed rows under a repo's old long name that stayed open

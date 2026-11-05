@@ -73,11 +73,13 @@ the outcome it reports, from which the table picks the next state.
 The app's code, no AI: Starting, Waits its turn, Staged, Pushing (one commit, push with a lease, post the replies the
 fix session wrote), Behind main (rebase when clean), Merging. The state that owns the PR holds its branch. A rebase
 runs only in Behind main, after the owner before it is done; it is never put ahead of staged fixes.
-Two moves go to Your call without a session (the maintainer, 2026-11-05: "Starts and pushes (Recommended)"): Fixing to
-Your call when the fix session did not start 3 times in a row (the reason: the last start's words), and Pushing to
-Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays). A push that
-fails on the network (offline, down, rate limit, login) is tried again at the next check; a lost lease goes back to
-In review.
+Three moves go to Your call without a session (the maintainer, 2026-11-05: "Starts and pushes (Recommended)"): Fixing to
+Your call when the fix session did not start 3 times in a row (the reason: the last start's words), Pushing to
+Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays), and Behind
+main (also Conflicts with main) to Your call at once when the PR's checkout holds unsaved changes left from an earlier
+session (the reason: that line, with Keep or Throw away on the card; the rebase does not try again until the owner
+sends the PR on). A push that fails on the network (offline, down, rate limit, login) is tried again at the next
+check; a lost lease goes back to In review.
 No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
 "Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
 running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders
@@ -108,7 +110,8 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Paused, from any state, back where it was after: outside the working hours (automatic moves only), usage limit,
   network down, a crashed session (restarted once, then Stopped), a push refused because someone pushed meanwhile
   (back to In review).
-- Two moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Fixing to Your call
+- Three moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Behind main to Your
+  call comes at once when the checkout holds unsaved changes left from an earlier session. Fixing to Your call
   comes when a fix session did not start 3 times in a row. A start that works clears the count. The card says why, for
   example "Unsaved changes left from an earlier session. Keep or Throw away". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A

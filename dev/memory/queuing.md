@@ -56,7 +56,7 @@ even, should be a generalized fix" (I had proposed a Maven-only test queue).
 runner picked it up is silently lost (the ticket-change and architecture items, 2026-10-19).
 
 **How to apply:** before proposing or writing an item, grep the queue folders (`dev/queue/{app,bugs,tests,tools,parked,later}/`; WORK.md lists no items) by its
-words and the files it touches; fold into an item that changes the same code, say which. Propose the general class
+words; after `run-queue.sh queue-add`, run `dev/run-queue.sh overlap <item id>` for the files it touches. Then fold what it names, say which. Propose the general class
 of fix first, the example second. To change a queued item: remove it and `run-queue.sh queue-add` the new text, never
 edit a queue file a runner may already have picked up.
 

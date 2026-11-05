@@ -2,13 +2,14 @@
 // what a press runs in the window's own process (run.rs's Shell tries `run` first), and what `prw-dev run <command>`
 // runs for run-queue.sh, which forwards these names here so hooks and runners change nothing. Each command is the twin of
 // the node tool it replaced and writes the same files under the same locks (runner/ts/records.mjs and the others the
-// runners still use). Any other command is run-queue.sh's, which node runs.
+// runners still use). The tools' own new Rust commands live here too (overlap). Any other command is run-queue.sh's, which node runs.
 pub mod endsession;
 pub mod files;
 pub mod follow;
 pub mod followlines;
 pub mod gateset;
 pub mod lanemark;
+pub mod overlap;
 pub mod restart;
 pub mod sessionwindow;
 pub mod setsetting;
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 11] = [
+const HELP: [(&str, &str, &str); 12] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("session-window", "<pid> <label>", "a runner's Claude session followed in a Ghostty window of its own (the devboard's Watch and Session)."),
     ("follow", "<pid> [<label>]", "a runner's Claude session followed live in this terminal until its process is gone; Enter closes it (session-window opens it)."),
@@ -30,6 +31,7 @@ const HELP: [(&str, &str, &str); 11] = [
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and ends a refusal wait; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
+    ("overlap", "<item id | title start>", "each queued item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
 
@@ -52,6 +54,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "api-credit" => switches::api_credit(tools, rest),
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
+        "overlap" => overlap::run(tools, rest),
         "usage" => usage::run(tools, rest),
         _ => return None,
     })

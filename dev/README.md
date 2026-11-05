@@ -193,6 +193,10 @@ in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item 
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
 the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`).
 
+`run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
+item and asks about each one it names. It never folds. While `dev/queue/rust/` holds an item, `queue-add` refuses a
+tools or app item with neither `Speeds:` nor `Placed: last` (DECISIONS 2026-11-03 22:30). `--force` skips it.
+
 Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
 one order of a list (pinned first, then turns over size, S S S M M L, and an item over 3 days old goes after the pinned
 ones). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
@@ -333,7 +337,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eight of its own commands (`gate-set`, `session-window`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `usage` (every form) and `follow`, which a Session window runs, run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Eight of its own commands (`gate-set`, `session-window`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `overlap`, `usage` (every form) and `follow`, which a Session window runs, run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

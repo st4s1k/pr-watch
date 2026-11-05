@@ -142,15 +142,14 @@ pub(super) fn vip_titles(kept: &mut Kept, state: &Path, moved: bool, (id, name):
 }
 
 /// The rows with the VIP ones (`vip`: the ids the marks lift, needs first, vipneeds.rs) moved up to the first places after the
-/// one being built, in that order; an id that is not in the list changes nothing
+/// one being built, in that order; the one being built stays first and is flagged when its id is lifted; an id that is not in
+/// the list changes nothing
 fn with_vips(rows: Vec<QueueRow>, vip: &[String]) -> Vec<QueueRow> {
     let marked: Vec<usize> = vip.iter().filter_map(|id| rows.iter().position(|r| !r.building && r.id == *id)).collect();
-    if marked.is_empty() {
-        return rows;
-    }
+    let building = rows.iter().filter(|r| r.building).map(|r| QueueRow { vip: vip.contains(&r.id), ..r.clone() });
     let vips = marked.iter().map(|i| QueueRow { vip: true, ..rows[*i].clone() });
     let rest = rows.iter().enumerate().filter(|(i, r)| !r.building && !marked.contains(i)).map(|(_, r)| r.clone());
-    rows.iter().filter(|r| r.building).cloned().chain(vips).chain(rest).collect()
+    building.chain(vips).chain(rest).collect()
 }
 
 /// The lane's item being built, as a row: from its file in the lane's folder, else in done/ (it may have moved there already);

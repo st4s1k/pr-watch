@@ -125,7 +125,7 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
     let mut all = vec![build, check, stages::push(&own, at_push, u.push)?, stages::release(&own, next.as_deref(), u.release)?];
     mark(c, &mut all, ship.and_then(|s| stuck_ship(c, u, s)));
     let release_eta = release_eta(&own, &all[1], t, u, c.now);
-    let (size, kind, md) = item_file(kept, c, &item);
+    let (size, kind, md, vip) = item_file(kept, c, &item);
     let sized = (size.map_or("", Size::word), kind.as_ref().map_or("", Kind::word));
     Ok(Flight {
         item: parts::in_flight(&dots_off(&item), &md, Some(&title)),
@@ -139,5 +139,6 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
         since: String::new(),
         by: None,
         release_eta,
+        vip,
     })
 }

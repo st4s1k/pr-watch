@@ -20,6 +20,7 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         since: since.into(),
         by: None,
         release_eta: String::new(),
+        vip: false,
     }
 }
 

@@ -23,7 +23,7 @@ fn part(number: u64) -> String {
 
 pub fn batch(numbers: &[u64]) -> String {
     let parts: String = numbers.iter().map(|number| part(*number)).collect();
-    format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ {parts}}} }}")
+    format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name }} {parts}}} }}")
 }
 
 /// The REST call that lists a repo's open PRs, their numbers one per line.

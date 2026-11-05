@@ -119,10 +119,14 @@ fn read_with(
         let answer = ask(name, query::graphql(&repo.repo, batch))?;
         let body: Value = serde_json::from_str(&answer)
             .map_err(|why| format!("reading {} gave no JSON: {why}", repo.name))?;
+        let main = body["data"]["repository"]["defaultBranchRef"]["name"]
+            .as_str()
+            .unwrap_or_default();
         for number in batch {
             let node = &body["data"]["repository"][format!("pr{number}")];
             if node.is_object() {
-                let (picture, who) = read::picture(&repo.name, &repo.me, node);
+                let (mut picture, who) = read::picture(&repo.name, &repo.me, node);
+                picture.main = main.into();
                 if picture.mine {
                     hide_old_notes(repo, node, picture.merged);
                 }

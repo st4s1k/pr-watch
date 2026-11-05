@@ -54,10 +54,17 @@ fn waits(card: &Card) -> Option<String> {
         .map(|(_, text)| text)
 }
 
-/// `{kind, text}`: merged, refused (with GitHub's why), held, waits, or ready. `auto` is the global Auto-merge switch.
+/// `{kind, text}`: merged, base (the PR is into another branch than the repo's default one), refused (with GitHub's
+/// why), held, waits, or ready. `auto` is the global Auto-merge switch.
 pub fn line(card: &Card, auto: bool) -> Value {
     if card.state == "merged" {
         return json!({"kind": "merged", "text": "merged"});
+    }
+    if card.pic.main.is_empty() {
+        return json!({"kind": "waits", "text": "waits for the next check"});
+    }
+    if !card.pic.into_main() {
+        return json!({"kind": "base", "text": format!("not merged: its base is {}", card.pic.base)});
     }
     if card.state == "merge_refused" {
         return json!({"kind": "refused", "text": format!("not merged: {}", card.refused)});

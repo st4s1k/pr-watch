@@ -7,11 +7,12 @@ use prw_pr::engine::Ctx;
 
 use crate::{ask, checks, merge};
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+/// `unread`: the repos this check could not read; nothing is merged there.
+pub fn run(ctx: &mut Ctx, state_dir: &Path, unread: &[String]) {
     let done = ask::run(ctx, state_dir)
         .and_then(|()| checks::rerun(ctx, state_dir))
         .and_then(|()| checks::sessions(ctx, state_dir))
-        .and_then(|()| merge::run(ctx, state_dir));
+        .and_then(|()| merge::run(ctx, state_dir, unread));
     if let Err(why) = done {
         log::action(&format!("merge: {}", why.line));
     }

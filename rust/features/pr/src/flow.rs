@@ -108,10 +108,12 @@ pub fn pick(picture: &Picture) -> Pr {
     }
 }
 
-/// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a job waits for its done.
+/// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a job
+/// waits for its done. A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the
+/// next check: it moves on when the picture no longer says merge.
 pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
-        Pr::WaitsForGitHub => Some(pick(picture)).filter(|to| *to != state),
+        Pr::WaitsForGitHub | Pr::Merging => Some(pick(picture)).filter(|to| *to != state),
         Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
         Pr::InReview => (!picture.mine && !picture.pass_active && !picture.reviewed())
             .then_some(Pr::WaitsForGitHub),
@@ -124,7 +126,6 @@ pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
         | Pr::ConflictsWithMain
         | Pr::CheckFailing
         | Pr::Reworking
-        | Pr::Merging
         | Pr::MergeRefused
         | Pr::Merged
         | Pr::Closed => None,
@@ -230,6 +231,8 @@ mod tests {
         Picture {
             mine: true,
             head: "h".into(),
+            base: "main".into(),
+            main: "main".into(),
             reviews: vec![Review {
                 mine: true,
                 head: "h".into(),
@@ -360,6 +363,42 @@ mod tests {
     }
 
     #[test]
+    fn a_pr_into_another_branch_or_before_the_default_branch_is_read_is_never_picked_to_merge() {
+        let ready = Picture {
+            approvals: 1,
+            ..mine()
+        };
+        assert_eq!(pick(&ready), Pr::Merging);
+        for (base, main) in [("release/1.0", "main"), ("main", "")] {
+            let held = Picture {
+                base: base.into(),
+                main: main.into(),
+                ..ready.clone()
+            };
+            assert_eq!(pick(&held), Pr::WaitsForGitHub, "{base} into {main:?}");
+        }
+    }
+
+    #[test]
+    fn a_pr_left_in_merging_is_compared_again_at_the_next_check() {
+        let ready = Picture {
+            approvals: 1,
+            ..mine()
+        };
+        assert_eq!(takes(Pr::Merging, &ready), None, "still ready: it stays");
+        let behind = Picture {
+            behind_main: true,
+            ..ready.clone()
+        };
+        assert_eq!(takes(Pr::Merging, &behind), Some(Pr::BehindMain));
+        let off = Picture {
+            hold_merge: true,
+            ..ready
+        };
+        assert_eq!(takes(Pr::Merging, &off), Some(Pr::WaitsForGitHub));
+    }
+
+    #[test]
     fn only_a_state_that_waits_acts_on_the_picture() {
         let picture = Picture {
             findings: 1,
@@ -367,7 +406,7 @@ mod tests {
         };
         for state in Pr::ALL {
             let acts = takes(*state, &picture);
-            let want = if *state == Pr::WaitsForGitHub {
+            let want = if matches!(state, Pr::WaitsForGitHub | Pr::Merging) {
                 Some(Pr::Fixing)
             } else if *state == Pr::Staged {
                 Some(Pr::Pushing)

@@ -191,7 +191,7 @@ pub fn once(
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
     progress(Progress::Cards { cards: found.len() });
-    let mut lines = act(&mut ctx, state_dir);
+    let mut lines = act(&mut ctx, state_dir, &failed);
     lines.extend(
         answers
             .iter()
@@ -241,12 +241,14 @@ pub fn once(
 }
 
 /// The switches act, each on its own so its log is its own: (rebase, reviews, merge, push), and what they did as lines.
-fn act(ctx: &mut Ctx, state_dir: &std::path::Path) -> Vec<acts::Said> {
+/// `failed`: the repos this check could not read, with why.
+fn act(ctx: &mut Ctx, state_dir: &std::path::Path, failed: &[(String, String)]) -> Vec<acts::Said> {
+    let unread: Vec<String> = failed.iter().map(|(repo, _)| repo.clone()).collect();
     let (_, push) = log::captured(|| prw_push::act::run(ctx, state_dir));
     let (_, rebase) = log::captured(|| prw_rebase::act::run(ctx, state_dir));
     prw_fix::act::run(ctx, state_dir);
     let (_, reviews) = log::captured(|| prw_reviews::act::run(ctx, state_dir));
-    let (_, merge) = log::captured(|| prw_merge::act::run(ctx, state_dir));
+    let (_, merge) = log::captured(|| prw_merge::act::run(ctx, state_dir, &unread));
     let queued = prw_reviews::act::queued(ctx);
     acts::lines(&[rebase, reviews, merge, push], queued)
 }

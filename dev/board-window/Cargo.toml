@@ -24,3 +24,10 @@ reqwest = { version = "0.13.5", default-features = false, features = ["blocking"
 
 [dev-dependencies]
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot"] }
+
+[profile.dev]
+# No debug info (also the test profile). On macOS it keeps one .o file per code unit next to each program and cargo never
+# deletes the old ones: on 2026-11-05 board-window/target/debug/deps held 15,331 .o files in the main checkout and 10,457
+# in the tools folder, growing with every build (the same cause made rust/'s folder 870,634 files). A panic still names its
+# file and line; only RUST_BACKTRACE frames lose them.
+debug = 0

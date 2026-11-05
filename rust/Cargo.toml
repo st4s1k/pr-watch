@@ -103,6 +103,13 @@ prw-updates = { path = "features/updates" }
 prw-usage = { path = "features/usage" }
 prw-writing = { path = "features/writing" }
 
+[profile.dev]
+# No debug info (also the test profile, which inherits dev). On macOS, debug info keeps one .o file per code unit next to
+# each program and cargo never deletes the old ones: on 2026-11-05 rust-fix/rust/target/debug/deps held 870,634 files
+# (863,023 of them .o, from 1,774 builds), and each of the 31 rustdoc runs read the whole folder (about 70 s each, 17 min
+# of one check). A panic still names its file and line; only RUST_BACKTRACE frames lose them.
+debug = 0
+
 [profile.release]
 lto = true
 codegen-units = 1

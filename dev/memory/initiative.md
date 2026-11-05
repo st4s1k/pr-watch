@@ -125,8 +125,8 @@ it in one line. A change I can undo, with a copy kept, needs no question.
 
 ## A correction is a lesson saved at once, unasked
 
-When the maintainer corrects me, or asks a question that shows I chose wrong, I save the lesson in the same turn: the
-memory note it belongs to, or DECISIONS when it passes the bar. I say so in one line. I never wait for "learn from
+A correction, or a question that shows I chose wrong, is a lesson. I save it in the same turn, in the memory note
+it belongs to, or in DECISIONS when it passes the bar. I say so in one line. I never wait for "learn from
 this". **Why:** on 2026-11-05 at 03:04 the maintainer asked whether a two-line cleanup needed the queue. I fixed the
 job and saved nothing until they said "learn from this", then "and learn about learning". **How to apply:** after a
 correction, ask which note it belongs to, write the rule with its why, run the writing check and push.

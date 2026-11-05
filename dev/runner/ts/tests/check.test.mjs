@@ -96,7 +96,8 @@ test('every part runs unless some are named, --no-update never looks; a failed t
     let r = c.run(['--no-update'])
     assert.equal(r.code, 0, r.out)
     assert.deepEqual(r.calls.filter((l) => !l.startsWith('tsc --version')), [`claude plugin test ${c.board}`,
-      `tsc -p ${c.board} --noEmit`, `claude plugin validate ${c.board}`, `node --no-warnings --test ${c.runnerTest}`,
+      `claude plugin test ${c.root}/settle-mod`, `tsc -p ${c.board} --noEmit`, `claude plugin validate ${c.board}`,
+      `claude plugin validate ${c.root}/settle-mod`, `node --no-warnings --test ${c.runnerTest}`,
       `cargo test --manifest-path ${c.root}/board-window/Cargo.toml`])
     assert.ok(r.out.includes('ok    readers') && r.out.includes('ALL BOARD CHECKS PASSED (TypeScript 7.0.2)'), r.out)
     r = c.run(['--no-update', 'runner'])

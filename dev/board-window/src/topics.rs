@@ -1,14 +1,13 @@
 // `prw-dev topics prompt <tools>`: the UserPromptSubmit hook, a prompt naming one open topic titles the chat.
 // `prw-dev topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
-// Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear it also has
-// "resume" typed into the chat (settle.rs send), so the maintainer types only /clear. Reading a topic file names the
+// Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear the settle
+// mod (dev/settle-mod) sends "resume", so the maintainer types only /clear. Reading a topic file names the
 // chat after it (the devboard hook). The maintainer (2026-11-01): "notes could be split in separate files by
 // topics/threads"; (2026-11-02) "Cut it to what /settle lacks". Any error: nothing printed, exit 0.
 use serde_json::{json, Value};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// One open topic: its file name, its one line and its state
 pub struct Topic {
@@ -59,40 +58,7 @@ pub fn list(topics: &[Topic]) -> String {
     lines.join("\n")
 }
 
-/// The chat's name from Claude Code's records: by its id, else the record of the nearest parent process
-pub fn own_name(sessions_dir: &Path, session_id: &str, ancestors: &[u32]) -> String {
-    let records: Vec<Value> = fs::read_dir(sessions_dir)
-        .map(|d| d.flatten().filter_map(|e| serde_json::from_str(&fs::read_to_string(e.path()).ok()?).ok()).collect())
-        .unwrap_or_default();
-    let name_of = |r: &Value| r["name"].as_str().unwrap_or("").to_string();
-    if let Some(r) = records.iter().find(|r| !session_id.is_empty() && r["sessionId"] == session_id) {
-        return name_of(r);
-    }
-    ancestors
-        .iter()
-        .find_map(|pid| records.iter().find(|r| r["pid"].as_u64() == Some(*pid as u64)))
-        .map(name_of)
-        .unwrap_or_default()
-}
-
-/// Claude Code's session records folder
-pub fn sessions_dir() -> PathBuf {
-    crate::cmds::files::claude_dir().join("sessions")
-}
-
-/// This hook's parent processes, nearest first: the Claude chat that ran it is one of them
-pub fn ancestors() -> Vec<u32> {
-    let mut found = Vec::new();
-    let mut pid = unsafe { libc::getppid() } as u32;
-    while pid > 1 && found.len() < 12 {
-        found.push(pid);
-        let out = Command::new("/bin/ps").args(["-o", "ppid=", "-p", &pid.to_string()]).output();
-        pid = out.ok().and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse().ok()).unwrap_or(0);
-    }
-    found
-}
-
-const RESUME_WORDS: &str = "The maintainer ran /clear; this hook types \"resume\" for them in a moment. This chat's \
+const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settle mod sends \"resume\" in a moment. This chat's \
 crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
 then go on.";
 
@@ -120,12 +86,6 @@ fn start(tools: &Path) -> Option<()> {
     let text = context(source, &handover, &open(tools));
     println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
     let _ = fs::remove_file(&handover_file);
-    if source == "clear" {
-        let name = own_name(&sessions_dir(), hook["session_id"].as_str().unwrap_or(""), &ancestors());
-        if !name.is_empty() {
-            crate::settle::spawn_send("resume", &name);
-        }
-    }
     Some(())
 }
 

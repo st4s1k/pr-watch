@@ -6,6 +6,11 @@
       "name": "devboard",
       "source": "./devboard",
       "description": "The dev board's TypeScript reader and its tests."
+    },
+    {
+      "name": "settle-mod",
+      "source": "./settle-mod",
+      "description": "Clears the chat after /settle and sends resume"
     }
   ]
 }

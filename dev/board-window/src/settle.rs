@@ -1,22 +1,15 @@
-// `prw-dev settle save|stop|send <tools>`: /settle's own part (skills/settle/SKILL.md). The maintainer
+// `prw-dev settle save|stop <tools>`: /settle's own part (skills/settle/SKILL.md). The maintainer
 // (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
 //     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
 //                           no check a point is no path, or a carried "[Image #N]" has no saved copy; else the hand-over, the lessons' table, the done topic, the flag
-//     settle stop <tools>   the Stop hook: only when the flag is there, it drops it and starts `settle send`, detached,
-//                           for the chat named in the hook's JSON (its session_id, topics::own_name); no name: nothing typed
-//     settle send <text> <name>   waits SETTLE_DELAY s (2), then types the text into the Ghostty terminal titled with
-//                           the name; topics.rs types "resume" the same way after /clear
-//
-// SETTLE_SENT=<file> makes `send` write "<text> <name>\n" there instead of typing (the tests): no osascript in a test.
+//     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
+//                           drops it and prints clear; the mod then runs /clear and sends "resume" (no key is typed)
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
-
-use crate::topics;
 
 /// The topic as /settle hands it over; a mistyped field is refused, never dropped
 #[derive(Serialize, Deserialize)]
@@ -53,14 +46,8 @@ pub enum Fix {
 }
 
 const FLAG: &str = "state/.settle-clear";
-const STALE_SECS: u64 = 300; // a flag older than this (its reply ended with no Stop hook, an Esc) types nothing
+const STALE_SECS: u64 = 300; // a flag older than this (its reply never ended) clears nothing
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
-
-// Types text (argv 1) + Enter into the Ghostty terminal titled with the session's name (argv 2), if exactly one is
-const SEND_SCRIPT: &str = "on run argv\n tell application \"Ghostty\"\n set hits to {}\n repeat with t in terminals\n \
-     if name of t contains (item 2 of argv) then set end of hits to t\n end repeat\n \
-     if (count of hits) is not 1 then return\n set t to item 1 of hits\n \
-     input text (item 1 of argv) to t\n delay 0.3\n send key \"enter\" to t\n end tell\nend run";
 
 /// A point is `path[:line|#anchor]`, no spaces, its file there under the repo
 fn is_path(point: &str, repo: &Path) -> bool {
@@ -93,7 +80,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
         said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its DECISIONS line and items"));
     }
     for n in image_numbers(&s.carried) {
-        let copy = format!("topics/images/{n}.png");
+        let copy = format!("topics/images/{}-{n}.png", s.topic);
         if !s.points.iter().any(|p| p.ends_with(&copy) && is_path(p, repo)) {
             said.push(format!("[Image #{n}]: no saved copy; copy it to dev/{copy} and put that path in points"));
         }
@@ -163,52 +150,13 @@ fn save(tools: &Path) -> Result<(), String> {
     write(&tools.join(FLAG), "")
 }
 
-/// The Stop hook: the flag, set by `save`, is taken once; a detached `send` types /clear after the reply ends
+/// Run at each reply's end: the flag, set by `save`, is taken once and clear is printed; the mod runs /clear
 fn stop(tools: &Path) {
-    let mut input = String::new();
-    let _ = std::io::stdin().read_to_string(&mut input); // the hook's JSON: the chat's session_id
     let flag = tools.join(FLAG);
     let age = fs::metadata(&flag).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-    if fs::remove_file(&flag).is_err() || age.is_none_or(|a| a.as_secs() > STALE_SECS) {
-        return;
+    if fs::remove_file(&flag).is_ok() && age.is_some_and(|a| a.as_secs() <= STALE_SECS) {
+        println!("clear");
     }
-    let id = serde_json::from_str::<serde_json::Value>(&input).ok().and_then(|h| h["session_id"].as_str().map(String::from));
-    let name = topics::own_name(&topics::sessions_dir(), &id.unwrap_or_default(), &topics::ancestors());
-    if !name.is_empty() {
-        spawn_send("/clear", &name);
-    }
-}
-
-/// Starts `settle send <text> <name>` detached: it outlives the hook
-pub fn spawn_send(text: &str, name: &str) {
-    if let Ok(me) = std::env::current_exe() {
-        use std::os::unix::process::CommandExt;
-        let _ = Command::new(me)
-            .args(["settle", "send", text, name])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0) // its own group: it outlives the hook
-            .spawn();
-    }
-}
-
-fn send(text: &str, name: &str) {
-    let delay = std::env::var("SETTLE_DELAY").ok().and_then(|d| d.parse::<f64>().ok()).unwrap_or(2.0);
-    std::thread::sleep(std::time::Duration::from_secs_f64(delay.max(0.0)));
-    if let Ok(file) = std::env::var("SETTLE_SENT") {
-        use std::io::Write;
-        if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(file) {
-            let _ = f.write_all(format!("{text} {name}\n").as_bytes());
-        }
-        return;
-    }
-    let _ = Command::new("/usr/bin/osascript")
-        .args(["-e", SEND_SCRIPT, text, name])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
 }
 
 pub fn main(args: &[String]) -> i32 {
@@ -228,12 +176,8 @@ pub fn main(args: &[String]) -> i32 {
             stop(tools);
             0
         }
-        (Some("send"), Some(_)) if args.len() > 2 => {
-            send(&args[1], &args[2]);
-            0
-        }
         _ => {
-            eprintln!("usage: prw-dev settle save|stop <tools> | settle send <text> <name>");
+            eprintln!("usage: prw-dev settle save|stop <tools>");
             2
         }
     }

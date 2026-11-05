@@ -17,7 +17,7 @@ use prw_sessions::options::Job;
 use prw_sessions::{end, record::Record};
 
 use crate::message::{self, Open};
-use crate::{autofix, claim, tell};
+use crate::{autofix, claim, nudge, tell};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     let done = fixing(ctx, state_dir)
@@ -71,6 +71,15 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             );
             if let Err(why) = told {
                 log::action(&format!("{key}: {} was not told: {why}", session.id));
+            }
+            let reminded = nudge::run(
+                ctx.conn,
+                (state_dir, ctx.now),
+                &key,
+                (&session, &open.ids()),
+            );
+            if let Err(why) = reminded {
+                log::action(&format!("{key}: {} was not reminded: {why}", session.id));
             }
         }
         let taken = tell::holder(ctx.conn, &key).is_some();

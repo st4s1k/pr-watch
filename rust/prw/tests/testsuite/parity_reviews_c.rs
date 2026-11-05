@@ -142,7 +142,6 @@ fn the_review_has_no_word_to_answer_a_handed_change_and_the_fix_session_has() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-words: a session that has not answered in 10 minutes gets no reminder and the card has no nudged time"]
 fn a_session_that_has_not_answered_in_ten_minutes_is_reminded_once() {
     let w = told();
     let before = told_lines(&w);
@@ -153,8 +152,15 @@ fn a_session_that_has_not_answered_in_ten_minutes_is_reminded_once() {
         "no reminder after 12 minutes: {} lines",
         told_lines(&w)
     );
-    let owner = my_card(&w, LATE)["thread"]["owners"]["t-1"].clone();
-    assert!(owner["nudged"].is_string(), "{owner}");
+    let reminded = told_lines(&w);
+    assert_eq!(at(&w, STUCK, &["check", "--once"]).code, 0);
+    assert_eq!(told_lines(&w), reminded, "a second reminder was sent");
+    let owner = my_card(&w, STUCK)["thread"]["owners"]["t-1"].clone();
+    assert_eq!(
+        (owner["kind"].as_str(), owner["nudged"].as_str()),
+        (Some("stuck"), Some(LATE)),
+        "{owner}"
+    );
 }
 
 #[test]

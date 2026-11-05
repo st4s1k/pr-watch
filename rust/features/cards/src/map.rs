@@ -7,6 +7,7 @@ use prw_core::{clock, store::Connection};
 use serde_json::{json, Value};
 
 use crate::read::{self, PR};
+use crate::rounds;
 
 pub enum Which {
     /// A PR of yours: its own states.
@@ -81,11 +82,19 @@ pub fn map(
         let into: Vec<_> = moves.iter().filter(|row| row.to == **id).collect();
         let (first, last) = (into.first(), into.last());
         let owner = table.state(id).map_or(Owner::Nobody, |state| state.owner);
-        done.push(json!({
+        let mut row = json!({
             "table": part, "state": word(table, id), "label": word(table, id), "kind": kind(owner),
             "first": first.map(|row| row.at.clone()), "last": last.map(|row| row.at.clone()), "count": into.len(),
             "by": last.map(|row| row.by.clone()), "why": last.map(|row| row.why.clone()),
-        }));
+        });
+        if matches!(which, Which::Review) {
+            row["rounds"] = json!(if *id == "running" {
+                rounds::of(&moves)
+            } else {
+                Vec::new()
+            });
+        }
+        done.push(row);
     }
     let taken: Vec<String> = moves
         .iter()

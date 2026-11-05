@@ -158,7 +158,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 565 | netpasses, pausepass, pausedstart, netpause | missing (rest in Rust) | `a_pass_cut_off_by_the_network_drop_is_paused`: after "API Error: Unable to connect" and a drop, the pass is not paused (`background.paused` null); the loop pause is in Rust (loop group) | rust-parity-pause-rules |
 | 566 | newerreview | not a Rust thing | a review pass is always a new session, never a reopened one (existing `review_now_starts_a_new_session_with_the_whole_prompt_and_full`), so no reopened session can undo a newer review | - (question 2) |
 | 567 | refusals | missing | `a_step_refused_to_a_background_session_is_in_the_errors_panel`: the guard refuses with one line to the session, Errors stays empty | rust-parity-errors-panel-reports |
-| 574 | answers, closedpr, answerclock, reviewowes, openlist | missing (rest in Rust) | red after 20 minutes: existing `the_session_told_and_who_is_on_each_item_as_the_card_reads_them` ("stuck"). `a_session_that_has_not_answered_in_ten_minutes_is_reminded_once`: no reminder at 12 minutes (one line told), no `nudged` | rust-parity-session-words |
+| 574 | answers, closedpr, answerclock, reviewowes, openlist | in Rust | red after 20 minutes: existing `the_session_told_and_who_is_on_each_item_as_the_card_reads_them` ("stuck"). `a_session_that_has_not_answered_in_ten_minutes_is_reminded_once`: one reminder at 12 minutes, none at the next check, `nudged` on the stuck line (fix/src/nudge.rs) | - |
 | 575 | owners, ownerclash, needsyou, promptwait | not a Rust thing (ownerclash); promptwait in Rust | `a_session_held_by_a_prompt_waits_for_you_and_is_not_called_stuck`: owner "approval" at 29 minutes, not "stuck". ownerclash: one state table owns each PR, no separate parts (grants, hands, session list) that can disagree | - (question 3) |
 | 580 | settlefinding, settle | missing | `the_review_gives_its_verdict_on_your_sessions_answer`: `prw review settle` is "not how prw review is written" | rust-parity-settle-verdicts |
 | 582 | reporttell | missing | `a_report_of_a_private_review_reaches_the_story_s_session`: the report is a record, the story's session hears nothing | rust-parity-session-words |
@@ -168,7 +168,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 662 | levelWhy | missing | `a_card_of_anothers_pr_has_its_level_and_why_the_rule_gave_it`: with a rule "bob: Not reviewed" the card has `level` null and `levelWhy` null (level is not built either) | rust-parity-page-fields |
 | 670 | planUntil | different | `usageWait {limit, until, prompt}` is in Rust (existing usage.rs test); `planUntil` (the plan limit met by a pass) is never set: same gap as line 564 | rust-parity-plan-limit-pass |
 | 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
-| 684 | thread.owners/tell, owner.nudged | missing (owners, tell in Rust) | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` never exists (see line 574) | rust-parity-session-words |
+| 684 | thread.owners/tell, owner.nudged | in Rust | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` is on a stuck owner (see line 574) | - |
 | 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `unpushed`, `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
 | 690 | merged[] | missing | `a_merged_pr_lists_the_pr_built_on_its_branch`: PR 168 built on merged 167's branch, `usedBy` is `[]`; `newCommits` `[]` and `refused` null (nothing reads the branch) | rust-parity-page-fields |
 | 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
@@ -314,6 +314,8 @@ Part 3 found no new question: the one gap (cards) has an old behaviour that is c
 - `claudeupdate` and `clonetidy` (Claude Code update, tidy of clones): keep?
 - The keep-going nudge for a lone Opus session: keep?
 - The `label` (LaunchAgent name) setting: retired with the LaunchAgent?
+- Map rows `notRecorded` ("not recorded" for the steps before the first one kept): not built. Rust keeps no history from before
+  it began (rule 2) and a ticket's step table starts at Reading, Planning or Waits, so no step is ever unrecorded. Drop it?
 - The Ticket chat has its own session in Rust instead of borrowing the ticket's: in Rust: own session, no borrow (DECISIONS 2026-10-27). Settled.
 - The 20 Oct support bundle: its files (`review-count.json`, `refs.json`, `health.json`, `update.json`) are old-app
   state; nothing carries them over (history starts empty by rule 2). Right?
@@ -937,8 +939,8 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing (part 2): review.head, review.fixed, review.carried, review.ticket: the keys exist elsewhere in Rust but not on this object.
 - in Rust: behindMain.forked, behind ("lacks N commits"), pr and main (the base's short head), from one compare per PR of yours, test cards_pills.rs. Not kept per head: asked at each check.
 - missing: conflict record `suggestions` and `suggestedAt` (the "Suggested resolution" box under a conflict, ui/rebase).
-- missing (part 2): thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line)
-  is not built (missing for that one word). myPrs[].calls/handed/unpushed/settle/solve/edited/changedSince/startsByItself
+- in Rust: thread.owners/tell are filled by fix/src/thread.rs on_cards; owner.nudged ("nudged at HH:MM" on a Stuck line) is
+  the time of the one reminder (fix/src/nudge.rs, test parity_reviews_c.rs). myPrs[].calls/handed/unpushed/settle/solve/edited/changedSince/startsByItself
   are fixed stubs in status.rs (null, [] or false): missing (part 2) whether another layer fills them.
 
 ### Merged lists (ui/merged, ui/mergedlist)
@@ -950,12 +952,13 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing: waits[].missing (part 2) (without it a posted reply always reads "replied").
 
 ### Stages map (ui/statemap)
-- missing: map rows `rounds` (the grey lines under "Reviewing now" in a review's map) and `notRecorded` ("not recorded"
-  for a stage PR Watch did not keep). Rest of /api/map, /api/map/review, mapticket: in Rust (shape).
+- in Rust: map rows `rounds` (the grey lines under the review map's Running row: when, kind, how it ended; cards/src/rounds.rs,
+  test cards_rounds.rs). `notRecorded` is not built, a question below. Rest of /api/map, /api/map/review, mapticket: in Rust (shape).
 
 ### My tickets (ui/mytickets, ticketcard, questions)
-- missing: row.onPrs (the jump from a ticket row to its card on My PRs), question.unsent (a draft kept after a reload),
-  card.untested (the "untested" note under Steps).
+- in Rust: row.onPrs (the jump from a ticket row to its card on My PRs, tickets_on_prs.rs) and question.unsent (your words
+  back in the box when the session did not get them, the question stays open, tickets_unsent.rs).
+- missing: card.untested (the "untested" note under Steps).
 - different (part 2): top-level `questions` ("Questions for others") is `[]` in tickets/src/view.rs base; words.rs builds questions
   with parts but the fields pickWhy, case, copies, role are not confirmed in the answer.
 - missing (part 2): ui/cover reads g.triedAt (last try of the page's own health); not built.

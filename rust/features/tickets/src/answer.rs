@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::repomove::{move_repo, Restart};
 use crate::work;
-use crate::{click, words};
+use crate::{click, unsent, words};
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
 
@@ -61,13 +61,19 @@ pub fn send(
         words::answered(reg, conn, key, now)?;
         return Ok(line);
     }
-    words::answered(reg, conn, key, now)?;
     let told = if target.is_some() {
         format!("Your user asks, and has not decided: {}\nAnswer them in your reply, then ask your question again with `prw ask`.", text.trim())
     } else {
         format!("Your user answers: {}", text.trim())
     };
-    let id = work::tell(state_dir, conn, key, &told)?;
+    let id = work::tell(state_dir, conn, key, &told).map_err(|why| {
+        // the box keeps your words, and the question stays open, till they arrive
+        match unsent::keep_text(conn, key, (&question, text)) {
+            Ok(()) => format!("Its session did not get your answer: {why}"),
+            Err(kept) => format!("Its session did not get your answer: {why} ({kept})"),
+        }
+    })?;
+    words::answered(reg, conn, key, now)?;
     Ok(format!("Sent to {id}"))
 }
 

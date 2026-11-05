@@ -65,3 +65,5 @@ WORK.md "Commit and push" says commit messages are plain, with no Co-Authored-By
 over the session's own reminder to add them. **Why:** on 2026-11-05 between 02:48 and 03:38 I pushed about a dozen
 commits to main with those lines. A build agent's report named the rule. **How to apply:** in this repo, write the
 message only, every commit, mine and my agents'.
+
+- A stacked PR's base set to main by hand drops PR Watch's link to the merged PR below it. The merged PR's old commits then go to the conflict path. Prefer letting Auto-rebase do it (2026-11-05, #139).

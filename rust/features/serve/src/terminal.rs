@@ -90,7 +90,7 @@ fn ok() -> Response {
     Json(json!({"ok": true})).into_response()
 }
 
-/// The session a request names: by its id (`session`), its PR (`repo` and `pr`) or its ticket; the newest.
+/// The session a request names: by its id or its Claude id (`session`), its PR (`repo` and `pr`) or its ticket; the newest.
 fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
     let pr = match (request["repo"].as_str(), &request["pr"]) {
         (Some(repo), Value::Number(number)) => format!("{repo}#{number}"),
@@ -104,7 +104,7 @@ fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
     let all = record::all(conn).map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
     all.into_iter()
         .find(|one| {
-            (!session.is_empty() && one.id == session)
+            (!session.is_empty() && (one.id == session || one.claude == session))
                 || (session.is_empty() && !pr.is_empty() && one.pr == pr)
                 || (session.is_empty()
                     && pr.is_empty()

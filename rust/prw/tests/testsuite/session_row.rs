@@ -67,9 +67,14 @@ fn a_row_opens_and_exports_its_own_session_by_its_id() {
         term.head
     );
 
-    // the row's Claude id names no record: it found nothing, which Export sent before the page sent the id
-    let lost = export(&claude);
-    assert_eq!(lost.code, 404, "{}", lost.body);
+    // the Claude id (a PR card's closed-session Export, the terminal panel's Export) finds that exact record too, though
+    // the fix is newer on the same PR
+    let by_claude = export(&claude);
+    assert_eq!(by_claude.code, 200, "{}", by_claude.body);
+    let path = by_claude.json()["path"].as_str().unwrap().to_string();
+    assert!(path.ends_with(&format!("{REVIEW}.md")), "{path}");
+    let none = export("no-such-session");
+    assert_eq!(none.code, 404, "{}", none.body);
     server.stop();
 }
 

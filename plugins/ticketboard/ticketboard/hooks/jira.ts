@@ -1,25 +1,42 @@
-// The Jira card's own read (the reader's jiraOnly): on a 2-minute timer of its own (Jira's answers cached), never
-// holding up the board's read, since a cold Jira takes about 15 s; and its "mark read" button, whose record is kept in
-// $.store for every session. register.tsx asks for a read through wire.refreshJira after a pick, and a fresh one on Refresh.
+// The Jira card's own read (the reader's jiraOnly), never holding up the board's read, since a cold Jira takes about
+// 15 s; and its "mark read" button, whose record is kept in $.store for every session. register.tsx asks for a read
+// through wire.refreshJira after a pick, and a fresh one on Refresh.
+//
+// The timer is a probe, not a read (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you
+// can optimize, please do"). Every 30 s one search asks Jira the `updated` of the card's tickets and of the story's
+// subtasks, never from the cache. The same keys and times as at the last read: nothing more. Else one full read, past the
+// cache. So a change shows within 30 s + the read's 15 s, not up to 4 minutes (the 2-minute timer met a 2-minute cache
+// written a second after its tick: every other tick got the old answer).
+// Jira calls per hour, for one story and one session: 120 probes + a full read of 21 calls for each change (about 6 an
+// hour) = 246; the 2-minute timer made 15 full reads = 315. So the timer reads in full only as that count leaves room:
+// every 20th minute (3 an hour, 63 calls: 309), for what the probe cannot see, a linked ticket's PRs on GitHub; and a
+// card that failed asks again every 2 minutes, as its words say. A read on every 4th tick would put the count over today's.
 import type { EngineInterface, On } from 'claude-code'
 import { statusLine } from './lines.ts'
 import type { Jira } from './model.ts'
 import { jiraOnly } from './reader/build.ts'
+import { stampsDiffer, stampsOf } from './reader/jira.ts'
 import { makeFacts } from './reader/real.ts'
 import { board, jira, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 
-const JIRA_EVERY_MS = 2 * 60 * 1000
+const PROBE_EVERY_MS = 30 * 1000
+const BACKSTOP_TICKS = 40                     // 20 minutes
+const RETRY_TICKS = 4                         // a card that failed asks again every 4th tick: 2 minutes, as its words say
 const SEEN_KEY = 'jiraSeen'
 
 const failed = (text: string): Jira => ({ ok: false, why: 'The board could not read Jira (' + text + '). It asks again in 2 minutes.', tickets: [], events: [], new: 0 })
 
-let fresh = false                            // Refresh pressed: the next read skips the 2-minute cache
+let fresh = false                            // Refresh pressed, or the probe saw a change: the next read skips the 2-minute cache
+let probed: Record<string, string> | null = null   // what the probe saw, for the read it asked for (jira.stamps)
+let ticks = 0
 
 async function readJira($: EngineInterface) {
   const asked = board.pinned
   const skip = fresh
   fresh = false
+  jira.stamps = probed                           // a read the probe did not ask for compares with its own card next time
+  probed = null
   try {
     const card = await jiraOnly(makeFacts(wire.io!, skip), board.cwd, board.pinned, board.tickets, jira.seen)
     if (asked !== board.pinned) return         // a pick came meanwhile: this answer is the last story's
@@ -29,6 +46,28 @@ async function readJira($: EngineInterface) {
   }
   $.ui.status(board.problem || statusLine(board.data, jira.last))
   $.ui.invalidate('ui.render')
+}
+
+// One probe tick. A card that failed has nothing to compare with: it reads again on every 4th tick, as its words say.
+async function probe($: EngineInterface) {
+  ticks += 1
+  const card = jira.last
+  const story = card?.tickets.find((t) => t.rel === 'story')
+  if (!board.known || jira.inflight) return
+  if (ticks % BACKSTOP_TICKS === 0) return void refreshJira($, true)
+  const retry = () => { if (ticks % RETRY_TICKS === 0) void refreshJira($) }
+  if (!card?.ok || !story) return retry()
+  let seen: Record<string, string>
+  try {
+    seen = await makeFacts(wire.io!).jiraProbe(card.tickets.map((t) => t.key), story.key)
+  } catch {
+    return retry()                               // Jira does not answer: the full read shows why, in 2 minutes
+  }
+  if (jira.inflight || card !== jira.last || !stampsDiffer(jira.stamps ?? stampsOf(card), seen)) return
+  // The card's subtasks come from the story's saved export, so a subtask new in Jira is not on the card after the read:
+  // the next probe compares with this answer, not with the card, or it would read at every tick
+  probed = seen
+  void refreshJira($, true)
 }
 
 function refreshJira($: EngineInterface, now = false) {
@@ -50,7 +89,7 @@ export function registerJira(on: On) {
       // none kept yet
     }
     wire.refreshJira = (now = false) => { void refreshJira($, now) }
-    $.clock.every(JIRA_EVERY_MS, () => { if (board.known) void refreshJira($) })
+    $.clock.every(PROBE_EVERY_MS, () => { void probe($) })
     if (board.known) $.clock.after(3000, () => refreshJira($))
     return result
   })

@@ -122,6 +122,15 @@ export async function jiraCard(facts: Facts, storyKey: string, subKeys: string[]
   }
 }
 
+// The card's keys with their `updated`, as the change probe (hooks/jira.ts) compares them with its own answer
+export const stampsOf = (card: Jira): Record<string, string> => Object.fromEntries(card.tickets.map((t) => [t.key, t.updated]))
+
+// Whether the probe's answer differs from the known: a key more or fewer, or an `updated` that moved
+export function stampsDiffer(known: Record<string, string>, probed: Record<string, string>): boolean {
+  const keys = Object.keys(known)
+  return keys.length !== Object.keys(probed).length || keys.some((k) => known[k] !== probed[k])
+}
+
 // The <updated> of a ticket's export in the story folder, as an ISO time: when the story was last synced
 export function xmlUpdated(text: string | null): string {
   const m = text ? /<item>[\s\S]*?<updated>([\s\S]*?)<\/updated>/.exec(text) : null

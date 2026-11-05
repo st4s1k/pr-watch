@@ -42,6 +42,7 @@ export const jira = {
   seen: {} as Record<string, string>,  // the person's own "seen": ticket key → Jira updated; in $.store, for every session
   inflight: null as Promise<void> | null,
   again: false,                        // as board.again, for the Jira read
+  stamps: null as Record<string, string> | null,   // the keys and `updated` the change probe last saw when it asked for the read now on the card; none: compare with the card
 }
 
 // The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>

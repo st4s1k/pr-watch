@@ -64,10 +64,16 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<String, Strin
         start::keep_now(ctx, &git, &folder, key, (&picture.head, &upstream))
             .map_err(|why| why.line)?;
         if attempt::start(&git, &folder, &upstream, None)? == Attempt::Clean {
-            let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job);
+            let ran = rebase::ended(
+                ctx,
+                (state_dir, &repo),
+                &git,
+                (&folder, &picture),
+                ("conflict", &job, None),
+            );
             return match ran.map_err(|why| why.line)? {
                 Ran::Done(_, said) => Ok(format!("git replayed the resolution: {said}")),
-                Ran::Waits(why) => Ok(why),
+                Ran::Waits(why) | Ran::Skipped(why) => Ok(why),
             };
         }
     }
@@ -135,7 +141,13 @@ pub fn solved(
         checkouts::clone_fetch(&git, state_dir, &repo, &[&base]).map_err(usage)?;
     }
     let picture = ctx.picture(&key)?;
-    let ran = rebase::ended(ctx, &git, (&folder, &picture), "conflict", &job)?;
+    let ran = rebase::ended(
+        ctx,
+        (state_dir, &repo),
+        &git,
+        (&folder, &picture),
+        ("conflict", &job, None),
+    )?;
     let head = git
         .run(&folder, &["rev-parse", "--short", "HEAD"])
         .unwrap_or_default();
@@ -147,7 +159,8 @@ pub fn solved(
         Ran::Done(_, "no start head") => {
             "not pushed: this rebase began before PR Watch kept its start head; the next check rebases again\n".into()
         }
-        Ran::Done(..) | Ran::Waits(_) => {
+        Ran::Waits(why) | Ran::Skipped(why) => format!("not pushed: {why}\n"),
+        Ran::Done(..) => {
             "not pushed: someone pushed to the branch meanwhile, PR Watch asks your user\n".into()
         }
     })

@@ -5,7 +5,7 @@
 //! when the page asks.
 use crate::common;
 
-use common::ghworld::{answer, main_checks, mine, open_prs_with};
+use common::ghworld::{answer, main_checks, mine, open_prs_with, ticket_session};
 use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
 use common::server::Server;
 use common::World;
@@ -15,7 +15,7 @@ use testkit::Sandbox;
 pub(crate) const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_merge": {"on": true}}"#;
 
-fn check(s: &Sandbox) {
+pub(crate) fn check(s: &Sandbox) {
     let run = s.prw(&["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
 }
@@ -32,12 +32,12 @@ fn calls(s: &Sandbox, word: &str) -> Vec<String> {
         .collect()
 }
 
-fn asked(s: &Sandbox) -> Vec<String> {
+pub(crate) fn asked(s: &Sandbox) -> Vec<String> {
     calls(s, "requested_reviewers")
 }
 
 /// The merged PRs' reviewers GitHub's search gives: ann and bob review, a bot and you do not count.
-fn search() -> Value {
+pub(crate) fn search() -> Value {
     let reviewer =
         |login: &str, kind: &str| json!({"author": {"__typename": kind, "login": login}});
     answer(
@@ -50,7 +50,7 @@ fn search() -> Value {
     )
 }
 
-fn post() -> Value {
+pub(crate) fn post() -> Value {
     answer(
         &["api", "-X", "POST"],
         &["requested_reviewers"],
@@ -58,11 +58,11 @@ fn post() -> Value {
     )
 }
 
-fn review(by: &str, state: &str, head: &str) -> Value {
+pub(crate) fn review(by: &str, state: &str, head: &str) -> Value {
     json!({"author": {"login": by}, "state": state, "commit": {"oid": head}})
 }
 
-fn thread(id: &str, by: &str, last: &str) -> Value {
+pub(crate) fn thread(id: &str, by: &str, last: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
         "comments": {"nodes": [{"author": {"login": by, "name": by}, "body": "why?", "url": "u", "createdAt": "t"}]},
         "last": {"nodes": [{"author": {"login": last}}]}})
@@ -72,6 +72,9 @@ fn thread(id: &str, by: &str, last: &str) -> Value {
 fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
     let s = Sandbox::new(common::PRW);
     s.config(CONFIG);
+    // PR Watch's sessions worked on both tickets
+    ticket_session(&s, "ORD-5");
+    ticket_session(&s, "ORD-6");
     let first = mine(167, ("h167", BRANCH, "main"), "clean");
     // GitHub asked ann for this one already (a code owner): nobody more is asked, now or later
     let (_, mut owned) = mine(169, ("h169", "feature/z-169", "main"), "clean");

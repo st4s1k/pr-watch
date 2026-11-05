@@ -8,9 +8,11 @@ use prw_core::git::Git;
 use prw_core::log;
 use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
+use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 
-use crate::github;
+use crate::guards::Skip;
+use crate::{github, result};
 
 /// The merged PR under a stranded one, and the branch the stranded one now has as its base.
 pub struct Under {
@@ -37,12 +39,13 @@ fn default_branch(git: &Git, folder: &Path) -> String {
 
 /// The PR is on the branch of a PR of yours that merged into main (the branch may be deleted or live on): its base is
 /// set to main now, and the merged PR is returned. None: nothing to change (it is on main, its base is open or someone
-/// else's, or no merged PR of yours was under it).
+/// else's, or no merged PR of yours was under it). A base GitHub refuses to change stays, and the card says why: it is
+/// tried again once the PR's head or main's moves. Nothing is written while gh posts as another account.
 pub fn stranded(
-    git: &Git,
-    folder: &Path,
-    repo: &Repo,
-    picture: &Picture,
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (git, folder): (&Git, &Path),
+    (repo, picture): (&Repo, &Picture),
 ) -> Result<Option<Under>, Failure> {
     let default = default_branch(git, folder);
     if picture.base.is_empty() || picture.base == default {
@@ -58,12 +61,22 @@ pub fn stranded(
         return Ok(None);
     };
     let (_, own) = prw_push::split(&picture.key)?;
-    github::set_base(repo, own, &default).map_err(|why| {
-        refused(format!(
-            "{}: #{number} merged, but its base stays {}: {why}",
+    if !prw_errors::login::confirmed(state_dir, repo) {
+        return Err(refused(format!(
+            "{}: #{number} merged, but gh does not post as you: its base stays {}",
             picture.key, picture.base
-        ))
-    })?;
+        )));
+    }
+    if let Err(why) = github::set_base(repo, own, &default) {
+        let text = format!(
+            "#{number} merged, but its base stays {}: {why}",
+            picture.base
+        );
+        let mut skip = Skip::new("base", text.clone());
+        skip.detail = why;
+        result::skipped(ctx, state_dir, picture, &skip)?;
+        return Err(refused(format!("{}: {text}", picture.key)));
+    }
     log::action(&format!(
         "{}: base set to {default} after #{number} merged",
         picture.key

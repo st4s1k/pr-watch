@@ -8,7 +8,7 @@ pub mod checkout;
 pub mod fixes;
 pub mod hide;
 pub mod lease;
-mod local;
+pub mod local;
 mod nopush;
 pub mod note;
 pub mod post;

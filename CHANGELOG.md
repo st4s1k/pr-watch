@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Rebase in Rust keeps the old app's guards, comment and tell
+
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then Auto-rebase keeps the old guards. It
+  skips a branch with someone else's commits or with unpushed work in your own checkout, and runs the repo's
+  `auto_rebase.check` before it pushes.
+- **Added** Auto-rebase runs only inside the working hours and never pushes while `gh` is logged in as another account.
+  A skipped PR shows `not rebased: <why>` and is tried again once its head or main moves.
+- **Added** The rebase comment says whether the patches changed. When none did, the private review moves to the new
+  head and nobody is asked to review again. The card shows the last result and the last five pushes.
+- **Changed** The ticket's session hears one line for each rebase or skip, and one rebase runs at a time. Ask for
+  reviewers asks only for the PR of a ticket PR Watch worked on. Ask again follows its switch and the working hours.
+
 ### Push words: the review reads a fix first, handed changes close, a fix with no commit
 
 - **Changed** Auto-push now waits until your private review has read the fixes of its own findings. The card shows In review meanwhile,

@@ -59,8 +59,10 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         .map(|(number, _)| format!("{number}\n"))
         .collect();
     let mut answers = more;
+    answers.extend(before_a_push(
+        &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
+    ));
     answers.extend([
-        answer(&["api", "user"], &[], "me\n".into()),
         thread_quiet(),
         answer(
             &["api", "graphql"],
@@ -79,6 +81,18 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         ),
     ]);
     s.world(&json!({ "answers": answers }).to_string());
+}
+
+/// What a rebase asks before it pushes: who gh posts as (you), and who made the commits of each PR (one, by you).
+pub fn before_a_push(numbers: &[u32]) -> Vec<Value> {
+    let commits =
+        json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}}]);
+    let mut answers = vec![answer(&["api", "user"], &[], "me\n".into())];
+    answers.extend(numbers.iter().map(|number| {
+        let path = format!("repos/acme/orders/pulls/{number}/commits?per_page=100");
+        answer(&["api", &path], &[], commits.to_string())
+    }));
+    answers
 }
 
 /// Your PR `number` at `head` on `branch`, built on `base`; `merge` is what GitHub says of it: `clean`, `behind` or
@@ -108,4 +122,19 @@ pub fn thread_quiet() -> Value {
             {"createdAt": "2020-01-01T00:00:00Z", "author": {"login": "ann"}}]}}}})
         .to_string(),
     )
+}
+
+/// PR Watch has worked on `ticket`: its plan session is in the database (ended), so a PR of the ticket is one of its
+/// own, not one you opened by hand.
+pub fn ticket_session(s: &testkit::Sandbox, ticket: &str) {
+    // the first command makes the database
+    let run = s.prw(&["state", "list", "pr", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    db.execute(
+        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+         VALUES (?1, 'plan', ?2, '', '', '', '', 1, 'ended')",
+        [&format!("plan-{ticket}"), ticket],
+    )
+    .unwrap();
 }

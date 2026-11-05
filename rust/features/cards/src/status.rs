@@ -44,6 +44,24 @@ fn behind_main(pic: &Picture) -> Value {
     })
 }
 
+/// What the last rebase did to the PR, while it is about the PR's head: a push that made this head, or a skip of it.
+fn rebase(card: &Card) -> Value {
+    let last = &card.rebase;
+    let about = match last["state"].as_str() {
+        Some("rebased") => last["newHead"] == card.pic.head,
+        Some("skipped") => last["head"] == card.pic.head,
+        _ => false,
+    };
+    if !about {
+        return Value::Null;
+    }
+    let mut shown = last.clone();
+    if let Some(fields) = shown.as_object_mut() {
+        fields.retain(|name, _| !["head", "main", "newHead"].contains(&name.as_str()));
+    }
+    shown
+}
+
 /// A card's facts as the cards read them, and the owner's words.
 fn facts(card: &Card, host: &str, repo: &str) -> Value {
     let pic = &card.pic;
@@ -58,7 +76,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
         "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
-        "behindMain": behind_main(pic),
+        "behindMain": behind_main(pic), "rebase": rebase(card),
         "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
@@ -84,6 +102,8 @@ fn fix_push(card: &Card) -> Value {
         push["holding"] = json!(true);
         push["says"] = json!(says);
         push["line"] = json!({"text": says, "needs": true});
+    } else if !card.push_lost.is_empty() && card.push_lost == card.pic.head {
+        push["line"] = json!({"text": "not pushed: pushed meanwhile", "needs": false});
     } else if let Some(sha) = card.pushed["sha"]
         .as_str()
         .filter(|sha| *sha == card.pic.head)
@@ -106,6 +126,23 @@ fn finding(item: &read::Item) -> Value {
     })
 }
 
+/// The private review moved to the head a rebase pushed because no patch changed: the head it was on, the base and
+/// its head. Null for any other head.
+fn carried(card: &Card) -> Value {
+    let last = &card.rebase;
+    let here =
+        last["state"] == "rebased" && last["carried"] == true && last["newHead"] == card.pic.head;
+    if !here {
+        return Value::Null;
+    }
+    let short = |name: &str| {
+        last[name]
+            .as_str()
+            .map(|sha| sha.chars().take(7).collect::<String>())
+    };
+    json!({"from": short("head"), "base": last["base"], "main": short("main")})
+}
+
 /// The private review as the card reads it: its findings, the head it read and when it ended, the findings fixed,
 /// and the ticket the PR is for. A head the review did not read is null.
 fn review(card: &Card, findings: &[Value]) -> Value {
@@ -124,7 +161,7 @@ fn review(card: &Card, findings: &[Value]) -> Value {
         })
         .collect();
     json!({
-        "findings": findings, "text": "", "head": head, "fixed": fixed,
+        "findings": findings, "text": "", "head": head, "fixed": fixed, "carried": carried(card),
         "reviewedAt": (!card.reviewed_at.is_empty()).then_some(&card.reviewed_at),
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
     })

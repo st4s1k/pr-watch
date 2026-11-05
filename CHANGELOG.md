@@ -25,6 +25,7 @@ shows it before an update and in "What's new". The sections from before the firs
 ## v1.294.0 · 2026-11-05
 
 ### The rest of the old Settings page is back
+- **Changed** The Effort lists of Model per kind of session say the effort Claude Code runs at, such as "Default · High", read from its settings.
 - **Added** General shows the theme tiles and a Mode control again. A theme and Reduce animations apply at once, with
   no Save.
 - **Added** Groups are a list with Edit and Remove. The Effective settings cells light up on hover or focus and name

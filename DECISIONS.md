@@ -4525,8 +4525,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   open was refused and dropped, and the ticket stayed in PR open for a week while Jira said Closed.
   Then (2026-10-28, "all yes"): refusal for every move is switched on by a release after the flow watch reports 3
   clean days and the maintainer says yes, never by itself; the fixed branch order (bin/branchhold/record.py ORDER,
-  rebase before fixes) goes, the owner asks for each job; Draft, Held and Your call stay owned by the maintainer; a
-  check sends only Merged and Closed as moves, every other fact is an event to the owner (today any row,
+  rebase before fixes) goes, the owner asks for each job; Draft, Held and Your call stay owned by the maintainer, but the
+  check moves Draft out once GitHub says ready (2026-11-05, as the old app followed isDraft: copy rule); a check sends
+  only Merged and Closed as moves otherwise, every other fact is an event to the owner (today any row,
   bin/core/statemachine.py allowed()). The spec's new step 4 has seven parts, riskiest first (dev/specs/state-machine.md).
   Then (2026-10-29): when an owner is done and the picture holds several things to do, a fixed priority picks one, the
   highest: (1) merged or closed, which ends it; (2) a conflict with main, solved first; (3) staged fixes, pushed; (4)

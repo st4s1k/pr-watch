@@ -1,5 +1,6 @@
 //! `prw state pictures`: every PR's whole picture in one call. Each is kept as the latest; a check sends only Merged
-//! and Closed as moves and the first state of a PR it sees for the first time; the rest is what the state takes now.
+//! and Closed as moves, a draft's leaving Draft once it is ready, and the first state of a PR it sees for the first
+//! time; the rest is what the state takes now.
 use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{door, keep};
@@ -85,6 +86,7 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
             Some((end.to(), Who::Check))
         }
         Some(_) => None,
+        None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
         None => takes(state, &derived).map(|to| (to, Who::App)),
     };
     if let Some((to, who)) = step {
@@ -96,6 +98,17 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         crate::done::take_waiting(ctx, key, &mut answer)?;
     }
     Ok(answer)
+}
+
+/// A draft GitHub now says is ready leaves Draft: yours never reviewed is reviewed, the rest waits for GitHub.
+fn ready(picture: &Picture) -> Option<Pr> {
+    if picture.draft {
+        None
+    } else if picture.mine && !picture.reviewed() {
+        Some(Pr::InReview)
+    } else {
+        Some(Pr::WaitsForGitHub)
+    }
 }
 
 /// A PR prw sees for the first time gets its first state from its facts, once: draft; reviewed (your review at the

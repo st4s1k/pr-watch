@@ -145,6 +145,7 @@ fn moves() -> Vec<Move<Pr>> {
         (Pr::Pushing, "push_refused", Pr::YourCall, APP),
         (Pr::YourCall, "fix_again", Pr::Fixing, YOU),
         (Pr::YourCall, "review_again", Pr::InReview, YOU),
+        (Pr::YourCall, "rebase_again", Pr::BehindMain, YOU),
         (Pr::Held, "release", Pr::InReview, YOU),
         (Pr::BehindMain, "rebased", Pr::InReview, APP),
         (Pr::BehindMain, "conflicts", Pr::ConflictsWithMain, APP),

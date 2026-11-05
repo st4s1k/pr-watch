@@ -106,6 +106,10 @@ fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
 
 /// What `ensure` says of a worktree with changes that no session works in.
 pub const UNSAVED: &str = "Unsaved changes left from an earlier session";
+/// How the reason of a PR in Your call starts when a fix start failed 3 times, or a rebase was stopped: the card's
+/// Throw away reads them to know where the PR goes on.
+pub const FIX_STOPPED: &str = "The fix session did not start";
+pub const REBASE_STOPPED: &str = "Auto-rebase stopped";
 
 /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
 /// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a

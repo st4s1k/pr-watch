@@ -512,3 +512,20 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   story and one session: 105 probes + 15 timed reads x 21 + 6 changes x 21 = 546 (0.38.1: 309; before 0.38.1: 315).
   Accepted: Jira's points quota does not apply to API-token traffic ("API token-based traffic is not affected"), only the
   burst limits do (GET 100 a second per tenant); the board makes under 1 call a second.
+- **0.39.0 A new comment is told to the session** (pr-watch-dev, 2026-11-05; the maintainer, through the story's own session:
+  "update ticketboard to notify chat when there's a new comment to be addressed asap instead of me asking you"). A
+  teammate's thread on a PR of the story reached the story's session 41 minutes late, only because PR Watch's fix session
+  forwarded it. Now the board that already tells a merge tells a comment too: hooks/comments.ts (pure) decides, notices.ts's
+  timer sends. Nothing new is asked of GitHub or Jira: `PR_QUERY` grows by the threads' text, the PR's conversation comments
+  and its reviews (reader/says.ts sorts them), and the Jira comments are the card's events. Four kinds: review thread,
+  conversation comment, review (asks for changes, or text over PR Watch's word limits: 4 for a comment review, 8 for an
+  approval), Jira comment by someone else on the story or a subtask. Once per comment: the key of the last comment of a
+  thread, so a reply is news again, kept in $.store `comments:<session id>` (500 at most). Left out: the PR author's own
+  (PR Watch's posts carry that login), bots, hidden and resolved ones, one the author answered since, a replaced review, a
+  closed or merged PR, a linked ticket's comment. The first read of a session with no store tells the open ones once, 8 at
+  most, then "and N more"; the PR read and the Jira card come apart, so that is one message each. A session named plan- or
+  build- is PR Watch's own and is told nothing: its fix session answers each PR (pr-watch DECISIONS: each PR gets a fix
+  session of its own), so a board message would send two sessions to one comment. A hand-opened session is told, as the
+  maintainer asked ("either way"). A board that only looks tells nothing. Differs from the pick: a CHANGES_REQUESTED review is
+  told whatever its text (PR Watch's rule drops one of 4 words); a review the same person replaced by a later approval or
+  change request is not.

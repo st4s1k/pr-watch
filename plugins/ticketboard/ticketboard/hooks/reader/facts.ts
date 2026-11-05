@@ -2,14 +2,17 @@
 // clock. The mod's own Facts (hooks/facts.ts) answers through $; the tests answer from the fixture (tests/fakefacts.ts).
 // The reader never sees $. Types only.
 
+import type { PrSay } from '../model.ts'
+
 // A PR as `gh pr list --json` gives it
 export type GhPr = {
   number: number; state: string; headRefName: string; baseRefName: string; url: string; title: string
   headRefOid?: string; mergedAt?: string; base?: string
 }
 export type Check = { name: string; bucket: string; required?: boolean }
-// A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer
-export type Review = { checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number }
+// A PR's checks, review decision, approvals, change requests, unresolved threads and the comments to answer;
+// said: each comment of someone else that waits for an answer
+export type Review = { checks: Check[]; decision: string; approvals: number; changes: number; threads: number; comments: number; said: PrSay[] }
 export type Run = {
   databaseId?: number; status?: string; conclusion?: string; workflowName?: string; headSha?: string; event?: string
   createdAt?: string; url?: string

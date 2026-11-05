@@ -8,11 +8,14 @@
 // - a linked ticket's PR, in any repo (ABC-4766-pricing, 2026-10-13: a blocker's code merges in another team's repo and
 //   its deploy puts it in dev, while its Jira status says so late or never): one that opens, merges or closes, and a
 //   merged one's deploy run on its base that ends green or red.
-// The first read only learns, so a reload or a pick tells nothing old. Sent from this file's own timer, because a read
+// - a new comment that waits for an answer, on the story's PRs or in Jira (comments.ts; 2026-11-05): the first read of a
+//   session tells the open ones once, a reload with its store only the new ones.
+// The first read of the merges and the linked tickets only learns, so a reload or a pick tells nothing old. Sent from this file's own timer, because a read
 // can run inside /ticketboard's command hook.
 import type { EngineInterface, On } from 'claude-code'
+import { commentNews } from './comments.ts'
 import type { Data, Jira, LinkedPr } from './model.ts'
-import { board, jira, wire } from './state.ts'
+import { board, jira, sessionOf, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
 
@@ -96,6 +99,10 @@ export function registerNotices(on: On) {
     let open = new Set<string>()
     let card: Jira | null = null
     let known: Known = { story: '', status: new Map(), prs: new Map() }
+    let told: string[] | null = null                   // the comments told to this session, from $.store comments:<session id>
+    let loaded = ''                                    // the session whose list that is
+    let heard: [Data | null, Jira | null] = [null, null]
+    let hearing = false
     wire.tell = (text) => tell($, text)                // checks.ts tells through it
     $.clock.every(TICK_MS, async () => {
       if (board.away) return                           // a session that only looks at the story is not told
@@ -111,6 +118,24 @@ export function registerNotices(on: On) {
         const found = moves(known, card)
         known = found.known
         said.push(...found.said)
+      }
+      const id = sessionOf()
+      if (id && !hearing && (loaded !== id || board.data !== heard[0] || jira.last !== heard[1])) {
+        hearing = true                                 // a tick comes every second; the store is read once, then this runs alone
+        try {
+          if (loaded !== id) {
+            const saved = await $.store.get('comments:' + id).catch(() => null)
+            told = Array.isArray(saved) ? saved.map(String) : null
+            loaded = id
+          }
+          heard = [board.data, jira.last]
+          const found = commentNews(board.data, jira.last, told)
+          if (found.told && found.told.length !== told?.length) await $.store.set('comments:' + id, found.told).catch(() => {})
+          told = found.told
+          if (found.text) said.push(found.text)
+        } finally {
+          hearing = false
+        }
       }
       for (const text of said) await tell($, text)
     })

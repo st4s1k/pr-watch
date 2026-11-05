@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings loads its look again
+- **Fixed** Settings and the first run show the dashboard's fonts, spacing, buttons and folds again. The page's security rule
+  (`style-src`) now allows `/look.css` from the app's own address with `'self'`.
+
 ### A ticket someone is already on never gets a plan session
 
 - **Fixed** A subtask whose sibling is done now goes to Not yours when a PR of yours already names it. Before, it went

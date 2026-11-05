@@ -109,14 +109,17 @@ pub fn pick(picture: &Picture) -> Pr {
 }
 
 /// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a job
-/// waits for its done. A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the
+/// waits for its done (In review also leaves when no pass is left to end it). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the
 /// next check: it moves on when the picture no longer says merge.
 pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
         Pr::WaitsForGitHub | Pr::Merging => Some(pick(picture)).filter(|to| *to != state),
         Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
-        Pr::InReview => (!picture.mine && !picture.pass_active && !picture.reviewed())
-            .then_some(Pr::WaitsForGitHub),
+        // With no pass queued, running or paused, nothing will end this state: another's PR waits; yours leaves once
+        // its head is reviewed (a pass that ended on it, or a rebase that kept it), where the picture sends it.
+        Pr::InReview => (!picture.pass_active && (!picture.mine || picture.reviewed()))
+            .then(|| pick(picture))
+            .filter(|to| *to != state),
         Pr::Draft
         | Pr::Fixing
         | Pr::Pushing
@@ -406,7 +409,8 @@ mod tests {
         };
         for state in Pr::ALL {
             let acts = takes(*state, &picture);
-            let want = if matches!(state, Pr::WaitsForGitHub | Pr::Merging) {
+            // In review leaves too: the head is reviewed and no pass is left to end the state
+            let want = if matches!(state, Pr::WaitsForGitHub | Pr::Merging | Pr::InReview) {
                 Some(Pr::Fixing)
             } else if *state == Pr::Staged {
                 Some(Pr::Pushing)
@@ -415,5 +419,31 @@ mod tests {
             };
             assert_eq!(acts, want, "{state:?}");
         }
+    }
+
+    #[test]
+    fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
+        let reviewed = mine();
+        assert_eq!(takes(Pr::InReview, &reviewed), Some(Pr::WaitsForGitHub));
+        let running = Picture {
+            pass_active: true,
+            ..reviewed.clone()
+        };
+        assert_eq!(takes(Pr::InReview, &running), None, "a pass is left");
+        let new_head = Picture {
+            head: "new".into(),
+            ..reviewed.clone()
+        };
+        assert_eq!(takes(Pr::InReview, &new_head), None, "a pass is still due");
+        let theirs = Picture {
+            mine: false,
+            ..new_head
+        };
+        assert_eq!(takes(Pr::InReview, &theirs), Some(Pr::WaitsForGitHub));
+        let ready = Picture {
+            approvals: 1,
+            ..reviewed
+        };
+        assert_eq!(takes(Pr::InReview, &ready), Some(Pr::Merging));
     }
 }

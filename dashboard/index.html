@@ -1007,6 +1007,10 @@ function mineReviewState(pr) {                          // {kind, word, colour, 
 }
 function hoursStart() { return ((state.autoReview || {}).hours || {}).from || "the start of the hours"; }
 const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !queueRow.limited(q) ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
+const BLOCKED = {working: "working", waits_for_approval: "waits for approval", waits_for_answer: "waits for your answer", open_in_terminal: "open in a terminal"};
+function blockedText(b) {                              // "Review waits for fix-x-1 to close (working, last heard 15:03)": a session of the PR that the review cannot close
+  return `Review waits for ${b.session} to close (${BLOCKED[b.state] || b.state}, last heard ${when(b.at)})`;
+}
 function queueLineText(q, queue = "mine") {              // "Queued · 2nd": where a PR waits, in its card's words
   const pushing = q.pushes && q.quietUntil && !queueRow.limited(q);   // a limit holds every start: it says so
   if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `Queued · starts at ${hoursStart()}`;
@@ -1014,6 +1018,7 @@ function queueLineText(q, queue = "mine") {              // "Queued · 2nd": whe
   const free = queueStart.free(state, queue);
   return (queueRow.limited(q) ? `Queued · ${queueRow.planWait(q)}` : q.why === "hours" ? `Queued · starts at ${hoursStart()}`
     : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
+    : q.blockedBy ? `Queued · ${blockedText(q.blockedBy)}`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote(queue)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
 const mineFold = scrollHold.kept("mineFold"), foldKind = (s, pr) => (w => w.kind + " " + w.word.replace(/ · stuck \d+ min$/, ""))(pr && mineMove.row(pr, s) || s) + (s.needs ? " needs" : "");   // "api#199": {kind, open}: your click, kept until its row's word changes (not its minutes stuck)

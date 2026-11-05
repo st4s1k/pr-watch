@@ -505,7 +505,7 @@ fn prw_serve_gives_the_cards() {
     assert_eq!(from["count"], 3);
     assert_eq!(from["threads"].as_array().unwrap().len(), 3);
     assert_eq!(from["threads"][0]["path"], "src/a.rs");
-    assert_eq!(from["threads"][0]["comments"][0]["body"], "Why?");
+    assert_eq!(from["threads"][0]["comments"][0]["text"], "Why?");
     assert_eq!(from["groups"][0]["by"], "lena");
     assert_eq!(from["groups"][0]["count"], 2);
     assert_eq!(from["groups"][1]["by"], "omar");

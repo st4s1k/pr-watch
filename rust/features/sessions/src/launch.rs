@@ -239,6 +239,18 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
     env
 }
 
+/// The folders a session may only read: a plan or build session, the skills; a fix session, the rules file of
+/// pr-implement that its own skill sends it to (`../pr-implement/references/rules.md`).
+fn read_folders(kind: Kind, on_ticket: bool) -> Vec<&'static str> {
+    if on_ticket {
+        vec!["~/.claude/skills"]
+    } else if matches!(kind, Kind::Fix) {
+        vec!["~/.claude/skills/pr-implement/references"]
+    } else {
+        Vec::new()
+    }
+}
+
 /// The `--settings` of a launch: the guard before every tool call, the hooks that tell prw what the session does
 /// (`prw event`), what the kind's table allows, the attribution off
 /// (no "Co-Authored-By" in a commit, no "Generated with" line in a PR) and no suggested prompt.
@@ -250,7 +262,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
     let limits = json!({
         "kind": options.words.spec().name,
         "folders": folders,
-        "read": if on_ticket { vec!["~/.claude/skills"] } else { Vec::new() },
+        "read": read_folders(options.words, on_ticket),
         "jira_keys": [job.ticket],
         "tickets_dir": settings::setting(state_dir, "tickets_dir").as_str().unwrap_or(""),
         "prw": prw,
@@ -297,6 +309,16 @@ mod tests {
         assert_eq!(tickets_folder(&set, Kind::Build), None);
         assert_eq!(tickets_folder("", Kind::Review), None);
         assert_eq!(tickets_folder("/no/such/folder-prw", Kind::Review), None);
+    }
+
+    #[test]
+    fn a_fix_session_reads_the_rules_file_of_pr_implement_and_a_review_reads_nothing_extra() {
+        assert_eq!(
+            read_folders(Kind::Fix, false),
+            ["~/.claude/skills/pr-implement/references"]
+        );
+        assert_eq!(read_folders(Kind::Build, true), ["~/.claude/skills"]);
+        assert!(read_folders(Kind::Review, false).is_empty());
     }
 
     #[test]

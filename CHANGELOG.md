@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A fix session can read the shared rules file of pr-implement
+
+- **Fixed** A fix session now reads `../pr-implement/references/rules.md`, the file its `pr-fix` skill sends it to.
+  The guard refused it as outside the session's folders. Only that `references` folder opens to read, nothing else of the skill.
+
 ### My tickets in Rust, part 6: a story's unassigned subtasks sorted and yours assigned to you
 
 - **Added** Nothing changes for you yet, the Rust app is not released. After each read of Jira, one Claude turn sorts

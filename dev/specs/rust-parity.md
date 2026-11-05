@@ -25,7 +25,7 @@ From part 2: rust-parity-errors-panel-reports, rust-parity-pause-rules, rust-par
 rust-parity-updates-look, rust-parity-export-log, rust-parity-author-names, rust-parity-chat-attachments, rust-parity-your-sessions,
 rust-parity-rebase-tell, rust-parity-team-comments-2, rust-parity-waits, rust-parity-fix-sessions, rust-parity-review-news,
 rust-parity-settle-verdicts, rust-parity-private-review, rust-parity-session-words, rust-parity-plan-limit-pass,
-rust-parity-review-tools, rust-parity-page-fields, rust-parity-ticket-chat-borrow, rust-parity-question-copies,
+rust-parity-review-tools, rust-parity-page-fields, rust-parity-question-copies,
 rust-parity-story-row, rust-parity-session-instructions, rust-parity-session-end, rust-parity-needed-told,
 rust-parity-subtask-order; from part 3: rust-parity-card-recency (the first check's rust-parity-push-notes, -short-passes and -tickets-start also have ignored tests).
 An item that needs the maintainer's choice first says `Decision first` and parks with that question until it is answered.
@@ -195,7 +195,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 587 | skillsync | cannot run cheaply (settle with the editing session, skilltaken); copies and clash in Rust | copies and the clash kept next to yours as `.new`, said once in Errors: existing `an_update_is_found_held_checked_swapped_and_its_skills_merged` (updates.rs). Settling with the session that edited needs a fake release plus a session whose tool event edited the skill (more than 60 lines). Reading only: Rust keeps no author of an edit and no `.taken.json`. A real item would test: a clash, then the editing session told, and a release listing the edited file's hash taking the release's copy quietly | - |
 | 601 | hooks | in Rust | nowhook: existing `a_session_keeps_its_line_and_a_turn_with_a_run_and_no_line_is_sent_back_once` (session_now.rs); SessionStart hook: session_page.rs (as 579). The events watch (`watch-events.sh`, a Monitor on events.log) is not a Rust thing: sessions are told by message | - |
 | 602 | sessionguard | missing | words refresh by design (`prw guard` is the running prw, the kind table is in the program; existing jobs.rs, guard.rs). `a_ticket_session_may_comment_on_a_subtask_read_after_it_started`: a plan session of ORD-5 started before the check read its subtask ORD-6; its guard allows a Jira comment on ORD-5 and refuses ORD-6 (limits fixed at launch) | rust-parity-fix-sessions |
-| 451 | ticketchat | different | `the_ticket_chat_borrows_the_tickets_session_and_starts_nothing`: opening a Ticket chat starts its own session (`chat-<id>`), `borrowed` is false; the old one borrowed the ticket's and started nothing | rust-parity-ticket-chat-borrow |
+| 451 | ticketchat | in Rust: own session, no borrow (DECISIONS 2026-10-27) | opening a Ticket chat starts its own session (`chat-<id>`), `borrowed` is false; the old one borrowed the ticket's and started nothing. Settled; no test | - |
 | 452 | ticketchat | in Rust | `typing_in_the_ticket_chat_under_an_open_question_answers_it_as_the_card_does`: the ticket's own session gets the text and the row stops asking (the old test comment in `chats.rs` claimed it without proof; this one reads the session's screen) | - |
 | 506 | tickets/answer,drafts | in Rust (Send, Copy of drafts); long answer missing | existing `tickets_choose.rs` (draft listed by file name), `tickets_instructions.rs` (draft read from the ticket's folder alone); `a_long_answer_on_the_card_goes_in_a_file_of_the_tickets_folder`: a 2800-character answer goes into the message, no `answer.md` | rust-parity-question-copies |
 | 508 | tickets/storywork | missing | `a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it`: Start on a story starts a session, it asks under the subtask's key, the story row shows no question | rust-parity-story-row |
@@ -314,7 +314,7 @@ Part 3 found no new question: the one gap (cards) has an old behaviour that is c
 - `claudeupdate` and `clonetidy` (Claude Code update, tidy of clones): keep?
 - The keep-going nudge for a lone Opus session: keep?
 - The `label` (LaunchAgent name) setting: retired with the LaunchAgent?
-- The Ticket chat has its own session in Rust instead of borrowing the ticket's: a settled change?
+- The Ticket chat has its own session in Rust instead of borrowing the ticket's: in Rust: own session, no borrow (DECISIONS 2026-10-27). Settled.
 - The 20 Oct support bundle: its files (`review-count.json`, `refs.json`, `health.json`, `update.json`) are old-app
   state; nothing carries them over (history starts empty by rule 2). Right?
 
@@ -341,7 +341,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (pushes) A wait mark on a merged PR stays. Should it go by itself (line 476)?
 - (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
 - (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
-- (tickets) Ticket chat with a session of its own: stay (Rust now), or borrow the ticket's session as before (line 451)?
+- (tickets) Ticket chat with a session of its own: in Rust: own session, no borrow (DECISIONS 2026-10-27) (line 451). Settled.
 - (tickets) A build session ends when its PR opens, and comes back at the merge. Fine, or keep it until the merge plus the stay-open time (line 528)?
 - (tickets) The ticket-states docs page and picture are drawn by a Python script from the old tables. Redraw them from Rust, or drop the page (line 540)?
 - (tickets) The next subtask waits for the merge of the one before. Keep, or start it when the PR is open (line 529)?
@@ -396,7 +396,7 @@ chat | Idle end after 30 min, thread kept, next session starts with thread so fa
 chat | Session words say/ask/changed/working plus spec kinds, --file, --old/--new/--undo, --source | in Rust: chat/src/words.rs, prw/src/chatwords.rs | flags parsed
 chat | Secrets cut from what you paste and from attached text files, with a status line "Cut from ..." | partial: chat/src/clean.rs cuts lines and private keys and says so | wording not compared
 chat | Usage limit holds a chat start and the thread says which limit and until when | missing | sessions/src/usage.rs:`if kind == Kind::Chat return None` (chat never waits)
-chat | Ticket chat borrows the ticket's own session; "No session runs for this ticket." | missing (changed) | spec.rs "borrowed": false; chat/src/mirror.rs mirrors instead; Ticket chat has its own session
+chat | Ticket chat borrows the ticket's own session; "No session runs for this ticket." | in Rust: own session, no borrow (DECISIONS 2026-10-27) | spec.rs "borrowed": false; chat/src/mirror.rs mirrors instead; Ticket chat has its own session
 chat | Attachments kept per message, session reads them by path | missing (part 2) | no attach folder code found; only `file` field of a say message
 chatreads | `code <repo> <pattern>` / `code <repo> show <path>` at origin main, fetched first | in Rust: features/reads/src/github.rs `code`, `show` | origin/main grep, clone_fetch
 chatreads | `board [open|words]` | in Rust: features/reads/src/jira.rs | JQL open / text search
@@ -699,7 +699,7 @@ thread | Tell about a rebase of the PR or its skip | missing (part 2) | see reba
 
 ## ticketchat
 ticketchat | Chat button on ticket card; chat is the generic chat part with a spec | in Rust: chat/src/spec.rs TICKET | spec.rs
-ticketchat | Chat borrows the ticket's own session, starts nothing, ends nothing | different (part 2): Rust Ticket chat has its own session (started on open, ends after 30 idle min), `"borrowed": false` | chat/src/session.rs line 2
+ticketchat | Chat borrows the ticket's own session, starts nothing, ends nothing | in Rust: own session, no borrow (DECISIONS 2026-10-27): Rust Ticket chat has its own session (started on open, ends after 30 idle min), `"borrowed": false` | chat/src/session.rs line 2
 ticketchat | While the session has a question open, typing answers it (same mark as My tickets) | in Rust (part 2): ask.rs has "answer while its ask is open" for chat's own session | chat/src/ask.rs
 ticketchat | Session's ask, step planned, step pr, ticket-needed show as question, plan card (Build it), PR card, Open a ticket / Chat about it / Not needed; unask and build start as lines | in Rust: chat/src/mirror.rs | mirror.rs doc
 

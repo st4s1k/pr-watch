@@ -45,3 +45,7 @@ was refused. Topic files are not committed, so they may keep the names.
 Since 2026-11-05 19:16 the topic-check hook's line starts with the time, from date, and says a note's time comes from
 date. **Why:** that evening I wrote 19:20 and 19:21 into review-now-empty's notes at 19:05. The hook line then held no
 time, so the 2026-11-03 line above was no longer true.
+
+Run date in a call of its own, then write the note with the time it printed. **Why:** on 2026-11-05 and 6 I put date
+and the note in one command. So I typed a guessed time, and six notes came out one to three minutes late (22:27 for
+22:24, 00:18 for 00:16).

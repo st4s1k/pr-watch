@@ -103,6 +103,11 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Paused, from any state, back where it was after: outside the working hours (automatic moves only), usage limit,
   network down, a crashed session (restarted once, then Stopped), a push refused because someone pushed meanwhile
   (back to In review).
+- Two moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Fixing to Your call
+  comes when a fix session did not start 3 times in a row. A start that works clears the count. The card says why, for
+  example "Unsaved changes left from an earlier session. Keep or Throw away". Pushing to Your call comes when git or
+  GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
+  push that fails on the network (offline, down, rate limit, login) is tried again at the next check.
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.

@@ -302,8 +302,8 @@ try:
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
         box.processes.append(served)
         base, token = served.stdout.readline().strip().split("/?t=")
-        sent = urllib.request.Request(f"{base}/settings/general/save?t={token}", data=b"ui.theme=" + THEME.encode(), method="POST",
-                                      headers={"Origin": base, "HX-Request": "true"})
+        sent = urllib.request.Request(f"{base}/api/ui?t={token}", data=json.dumps({"theme": THEME}).encode(), method="POST",
+                                      headers={"Origin": base, "Content-Type": "application/json"})
         urllib.request.urlopen(sent, timeout=30).read()      # the pictures' theme, kept as Settings keeps it
         folds = ("(() => { const fold = document.querySelector('details.advanced:not([open]) > summary'); if (fold) fold.click();"
                  " return !document.querySelector('details.advanced:not([open])'); })()")
@@ -319,10 +319,10 @@ try:
             settled(f"/settings/{key}")
             shot("settings-" + name, 1240, None, "true", header=False)
         settled("/settings/repos")                           # a rule typed in: one change on the bar
-        page.js("document.querySelector('.rr-add').click(); const row = document.querySelector('.rr-new .ruleline:last-child');"
-                " row.querySelector('[name=\"rules.repo\"]').value = 'web'; row.querySelector('[name=\"rules.who\"]').value = 'pixel-lee';"
-                " row.querySelector('[name=\"rules.review_level\"]').value = 'none';"
-                " row.querySelector('[name=\"rules.review_level\"]').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.js("document.querySelector('#rules-box .rr-add').click(); const row = document.querySelector('.rr-new .ruleline:last-child');"
+                " const set = (name, value) => { const field = row.querySelector(`[name=\"${name}\"]`); field.value = value;"
+                " field.dispatchEvent(new Event('change', {bubbles: true})); };"
+                " set('rules.repo', 'web'); set('rules.who', 'pixel-lee'); set('rules.review_level', 'none'); 0")
         page.wait("document.querySelector('.actions .count') && document.querySelector('.actions .count').textContent.startsWith('1 change')")
         shot("settings-new-rule", 1240, None, "true", header=False)
         fresh(f"{base}/setup?t={token}")                     # the first run, at its first screen

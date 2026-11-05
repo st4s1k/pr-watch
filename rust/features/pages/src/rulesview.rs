@@ -148,10 +148,51 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
         .collect();
     View {
         rules: json!({"groups": zones, "fresh": fresh, "next": rows.len(), "fixed": fixed(&expanded(&edited)),
-            "repos": table["grid"]["repos"], "authors": raw["groups"].as_object().map_or(vec![], |g| g.keys().cloned().collect()),
+            "repos": table["grid"]["repos"], "authors": authors(raw), "logins": logins(raw), "group_names": groups_json(raw),
             "refused": rules::refusals().to_string()}),
         grid: table["grid"].clone(),
     }
+}
+
+/// The names of the groups, as JSON for the page's script (it tells a group from a login).
+fn groups_json(raw: &Value) -> String {
+    json!(raw["groups"]
+        .as_object()
+        .map_or(vec![], |g| g.keys().cloned().collect::<Vec<_>>()))
+    .to_string()
+}
+
+/// The logins the page knows: the members of the groups, then those a rule names.
+fn logins(raw: &Value) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    let named = raw["groups"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(_, members)| members.as_array().cloned().unwrap_or_default());
+    let by_rule = raw["rules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|rule| rule["author"].as_str().map(|a| json!(a)));
+    for login in named
+        .chain(by_rule)
+        .filter_map(|v| v.as_str().map(String::from))
+    {
+        if !all.contains(&login) {
+            all.push(login);
+        }
+    }
+    all
+}
+
+/// What the author's list offers: the groups first, then the logins.
+fn authors(raw: &Value) -> Vec<String> {
+    let mut all: Vec<String> = raw["groups"]
+        .as_object()
+        .map_or(vec![], |g| g.keys().cloned().collect());
+    all.extend(logins(raw));
+    all
 }
 
 /// The built-in rules as read-only lines: how each repo's PRs are reviewed by its Auto review switch, and Everyone's by

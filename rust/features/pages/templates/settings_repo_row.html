@@ -3,7 +3,7 @@
   <div class="rrow">
     <div class="rid"><b class="rname">{{ r.name }}</b><div class="rfull">{{ r.repo }}</div></div>
     <input type="hidden" name="repos.auto_review" value="0">
-    <div class="rsw"><label class="switch small"><input type="checkbox" name="repos.auto_review" value="1" aria-label="Auto review {{ r.repo }}"{% if r.on %} checked{% endif %}><span class="track"></span> Auto review</label></div>
+    <div class="rsw{% if rp.review_off %} off{% endif %}"{% if rp.review_off %} title="Automatic review is off for all repos: turn it on in Settings › Automation"{% endif %}><label class="switch small"><input type="checkbox" name="repos.auto_review" value="1" aria-label="Auto review {{ r.repo }}"{% if r.on %} checked{% endif %}><span class="track"></span> Auto review</label></div>
   </div>
   <details class="rdetails"{% if r.open %} open{% endif %}>
     <summary class="rmore" title="Details" aria-label="Details of {{ r.repo }}">⋯</summary>

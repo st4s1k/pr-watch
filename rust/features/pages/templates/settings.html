@@ -2,7 +2,7 @@
 {% block title %}{{ section.label }} · Settings · PR Watch{% endblock %}
 {% block body %}
 <div class="wrap">
-<div class="cfgsheet{{ " picked" if picked else "" }}{{ " searching" if find else "" }}" id="settings">
+<div class="cfgsheet{{ " picked" if picked else "" }}{{ " searching" if find else "" }}" id="settings" data-token="{{ token }}">
   <header class="cfghead">
     <h2>Settings</h2>
     <form class="search" method="get" action="/settings/{{ section.key }}">
@@ -37,5 +37,11 @@
   </div>
 </div>
 </div>
+<dialog id="undo-dialog" class="sheetdlg" aria-labelledby="undo-title"></dialog>
+<dialog id="leave-dialog" class="sheetdlg" aria-labelledby="leave-title">
+  <h3 class="dtitle" id="leave-title">Save changes?</h3>
+  <p class="dsub">This section has changes you have not saved.</p>
+  <div class="dbtns"><button type="button" data-keep autofocus>Keep editing</button><button type="button" data-leave data-href="">Discard</button><button type="button" class="primary" data-leave-save>Save</button></div>
+</dialog>
 <script src="/settings/page.js?t={{ token }}"></script>
 {% endblock %}

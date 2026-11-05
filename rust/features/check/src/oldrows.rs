@@ -1,5 +1,6 @@
-//! A repo's old long name (`acme/orders#202`) is not a row's name any more: at the start of a check each such row
-//! folds into the row under the repo's short name (`orders#202`), so one PR has one row.
+//! A repo's old long name (`acme/team-orders#202`, or without the owner `team-orders#202`) is not a row's name any
+//! more: at the start of a check each such row folds into the row under the repo's short name (`orders#202`), so one PR
+//! has one row.
 use prw_core::door;
 use prw_core::fold::fold;
 use prw_core::settings::Repo;
@@ -9,15 +10,56 @@ use prw_pr::engine::{Ctx, PR};
 /// Fold every row under a watched repo's long name into the short-name row.
 pub fn fold_all(ctx: &mut Ctx, repos: &[Repo]) -> Result<(), Failure> {
     let kept = door::list(ctx.conn, ctx.reg, Some(PR))?;
-    for repo in repos.iter().filter(|repo| repo.repo != repo.name) {
-        let prefix = format!("{}#", repo.repo);
-        for old in kept.iter().filter_map(|row| row.key.strip_prefix(&prefix)) {
-            fold(
-                ctx.conn,
-                &format!("{prefix}{old}"),
-                &format!("{}#{old}", repo.name),
-            )?;
+    for repo in repos {
+        for prefix in old_prefixes(repo) {
+            for old in kept.iter().filter_map(|row| row.key.strip_prefix(&prefix)) {
+                fold(
+                    ctx.conn,
+                    &format!("{prefix}{old}"),
+                    &format!("{}#{old}", repo.name),
+                )?;
+            }
         }
     }
     Ok(())
+}
+
+/// The key starts a repo's old rows can have: `owner/name#` and `name#`, but never the short name's own.
+fn old_prefixes(repo: &Repo) -> Vec<String> {
+    let bare = repo.repo.rsplit('/').next().unwrap_or(&repo.repo);
+    let mut starts = vec![format!("{}#", repo.repo), format!("{bare}#")];
+    starts.dedup();
+    starts.retain(|start| *start != format!("{}#", repo.name));
+    starts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo(long: &str, name: &str) -> Repo {
+        Repo {
+            repo: long.into(),
+            name: name.into(),
+            host: String::new(),
+            me: String::new(),
+            folder: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_long_name_folds_with_and_without_its_owner() {
+        assert_eq!(
+            old_prefixes(&repo("acme/team-orders", "orders")),
+            ["acme/team-orders#", "team-orders#"]
+        );
+    }
+
+    #[test]
+    fn the_short_name_is_never_an_old_row() {
+        assert_eq!(
+            old_prefixes(&repo("acme/orders", "orders")),
+            ["acme/orders#"]
+        );
+    }
 }

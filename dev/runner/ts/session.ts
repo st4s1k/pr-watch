@@ -11,7 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, poolsOf, refusalLine, refused, refusalUntil, tokensLine, type Pool } from './agy.ts'
+import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -42,7 +42,9 @@ export type SessionWorld = WaitsWorld & {
   // conversation id for agy), its pid in <answer>.pid
   source(pool: Pool): string                        // what this lane's sessions run on now (settings --source), read each run
   agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
-  agyRefused(words: string, until: number, pool: Pool): void   // a pool of Antigravity refused: it rests until then (seconds since 1970), said once
+  agyRefused(words: string, until: number, pool: Pool, left?: number): void   // a pool of Antigravity refused (at <left> % when the last read said): it rests until then (seconds since 1970), said once
+  agyQuota(pool: Pool): Quota | null                // the pool's last quota read (agy.ts quotaOf)
+  agySkipped(pool: Pool, q: Quota): void            // a pool with under TOO_LOW % left: it rests until its refill, said once
   agyMissed(pool: Pool): number                     // a session on it ended with no result and no refusal: how many in a row
   agyOk(pool: Pool): void                           // a session on it answered
   creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
@@ -242,13 +244,18 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     sid = nextSid
     sidAgy = false                                  // both go on as Claude
   }
+  const lowPool = (p: Pool) => {                    // under TOO_LOW % left: it rests (the next look finds it resting)
+    const q = w.agyQuota(p)
+    if (q && q.percent < TOO_LOW) w.agySkipped(p, q)
+    return !!q && q.percent < TOO_LOW
+  }
   for (;;) {
     if (!ready(w, opts.ends ?? '', w.held, true, opts.over)) {  // a STOP while paused: what the item left stays
       w.say(opts.over?.() ? `  ${label} session: not started, its item ended while it waited`
         : `  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
-    while (at < pools.length && w.source(pools[at]!) !== 'antigravity') at++   // a pool resting or off is passed over
+    while (at < pools.length && (w.source(pools[at]!) !== 'antigravity' || lowPool(pools[at]!))) at++   // a pool resting, off or nearly spent is passed over
     pool = pools[Math.min(at, pools.length - 1)]!
     onAgy = at < pools.length
     if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
@@ -296,7 +303,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     if (refused(err) || w.agyMissed(pool) >= 2) {       // a refusal, or two ends in a row with none: it rests
       const line = refusalLine(err) || 'two sessions in a row ended with no result'
       outTill = refusalUntil(line, w.now())
-      w.agyRefused(line, outTill, pool)
+      w.agyRefused(line, outTill, pool, w.agyQuota(pool)?.percent)
     }
     at++                                            // the next pool, else Claude Code: this pool's rest holds only itself
     let next = at                                   // what runs next, as the top of the loop will pick it

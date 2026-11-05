@@ -69,7 +69,7 @@ pub fn run(
             why,
             (args.flag("--reply"), folder),
         ),
-        ("change", [what]) => hand::change(&mut ctx, state_dir, on, what),
+        ("change", [what]) => hand::change(&mut ctx, state_dir, on, (what, args.flag("--finding"))),
         ("change-done", [id, did]) => hand::done(&mut ctx, on, id, did, folder),
         ("claim", []) => claim::take(&mut ctx, on),
         ("unclaim", []) => claim::give_back(&mut ctx, on),

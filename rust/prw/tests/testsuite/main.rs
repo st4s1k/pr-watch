@@ -16,6 +16,7 @@ mod act_post_reply;
 mod act_push_lease;
 mod act_rebase_guards;
 mod act_rebase_lease;
+mod act_rebase_once;
 mod act_review_post;
 mod act_rules_write;
 mod act_switch;

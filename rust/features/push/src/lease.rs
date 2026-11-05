@@ -36,8 +36,10 @@ pub fn push(git: &Git, folder: &Path, branch: &str, read: &str) -> Result<Leased
     }
 }
 
-/// The PR's head is what was just pushed: the kept picture says so until the next check reads GitHub.
-pub fn moved(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
+/// The PR's head is what was just pushed: the kept picture says so until the next check reads GitHub. A rebase's push
+/// (`level`) also leaves the PR level with its base, so a review that ends before then does not send it back to
+/// Behind main.
+pub fn moved(ctx: &mut Ctx, key: &str, head: &str, level: bool) -> Result<(), Failure> {
     let Some(facts) = keep::picture(ctx.conn, PR, key)? else {
         return Ok(());
     };
@@ -45,6 +47,7 @@ pub fn moved(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
         return Ok(());
     };
     picture.head = head.into();
+    picture.behind_main &= !level;
     let at = keep::picture_at(ctx.conn, PR, key)?.unwrap_or(ctx.now);
     let kept = serde_json::to_string(&picture).unwrap_or(facts);
     keep::put_picture(ctx.conn, PR, key, at, &kept)

@@ -22,6 +22,10 @@ export const pane = (columns: number, offset = 0) => ({
   props: { title: 'Ticket board', isFocused: false, bodyColumns: columns, placement: 'inline', scroll: { offset, bodyRows: 45 }, view: {} },
 }) as const
 
+// The store of a session that was told the fixture's one Jira comment (ABC-102, QA passed on dev) already, or the first
+// read of every test would tell it (comments.ts); a test of comments.test.ts that wants it new gives an empty store
+export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']]])
+
 type Options = {
   fake?: FakeFacts; state?: string; messages?: object[]
   placed?: boolean; store?: Map<string, unknown>; sendFails?: string
@@ -69,7 +73,7 @@ export function stubs(on: On, opts: Options = {}) {
     return (opts.sendFails ? { isDelivered: false, reason: opts.sendFails } : { isDelivered: true }) as never
   })
   on('session.receive', ($, e) => ({ text: e.text }) as never)
-  const saved = opts.store || new Map<string, unknown>()
+  const saved = opts.store || told()
   on('store.get', ($, e) => ({ value: saved.get(e.key) }) as never)
   on('store.set', ($, e) => {
     saved.set(e.key, e.value)

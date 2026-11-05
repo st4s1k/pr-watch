@@ -1,14 +1,17 @@
 // A PR's CI and reviews: GitHub's answer as plain facts, the CI line, and the word a PR gets, worst first. Pure.
 import type { Tone } from '../model.ts'
 import type { Check, GhPr, Review, Run } from './facts.ts'
+import { prSays } from './says.ts'
 
-export const NO_REVIEW: Review = { checks: [], decision: '', approvals: 0, changes: 0, threads: 0, comments: 0 }
+export const NO_REVIEW: Review = { checks: [], decision: '', approvals: 0, changes: 0, threads: 0, comments: 0, said: [] }
 
 // The GraphQL query the mod's Facts asks for one PR
 export const PR_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
 pullRequest(number:$number){author{login} reviewDecision
 latestOpinionatedReviews(first:30){nodes{state author{login}}}
-reviewThreads(first:100){nodes{isResolved comments(last:1){nodes{author{login}}}}}
+reviewThreads(first:100){nodes{id isResolved path line originalLine comments(last:1){nodes{id url body isMinimized author{login __typename}}}}}
+comments(last:50){nodes{id url createdAt body isMinimized author{login __typename}}}
+reviews(last:30){nodes{id url state body submittedAt author{login __typename}}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename
 ... on CheckRun{name status conclusion isRequired(pullRequestNumber:$number)}
 ... on StatusContext{context state isRequired(pullRequestNumber:$number)}}}}}}}}}}`
@@ -41,7 +44,7 @@ export function prInfo(raw: Raw | null): Review {
     checks, decision: p.reviewDecision || '',
     approvals: reviews.filter((r) => r.state === 'APPROVED').length,
     changes: reviews.filter((r) => r.state === 'CHANGES_REQUESTED').length,
-    threads: threads.length, comments: threads.filter((t) => last(t) !== me).length,
+    threads: threads.length, comments: threads.filter((t) => last(t) !== me).length, said: prSays(p),
   }
 }
 

@@ -7,11 +7,17 @@ export type StepState = 'done' | 'now' | 'failed' | 'todo'
 
 export type Step = { name: string; state: StepState; fact: string }
 
+// A comment of someone else on an open PR that waits for an answer (reader/says.ts). key: the comment's own id, what is
+// told once; id: what to answer by (a thread's id for a reply); kind: thread, comment, review, or changes (a review
+// that asks for them); where: file and line, '' on a comment or a review
+export type PrSay = { key: string; id: string; kind: 'thread' | 'comment' | 'review' | 'changes'; by: string; where: string; text: string; url: string }
+
 export type Pr = {
   number: number; url: string; state: string; title: string; follow: boolean
   ci: string; ci_state: string; ci_failed: string[]; ci_optional: number
   branch: string; base: string; status: string; tone: Tone; todo: string
   approvals: number; changes: number; comments: number; threads: number
+  said?: PrSay[]                               // absent when none
 }
 
 // A subtask in one repo: `id` is its key, or key@repo for a key whose Where names several repos

@@ -5073,6 +5073,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   or blank rows; the Queue head says "5 VIP" (tools item devboard-vip-bar-and-tint). Was: the divider "VIP · N" and a
   blank row per group. Why: the maintainer, on the Rust Queue: "are those multiple stacked tables?"; quiz on
   dev/mockups/board-window/vip-looks.png, "1 Bar and tint (Recommended)".
+  Then (2026-11-05): In flight shows a VIP item with a VIP pill right of its title and a violet progress bar, also on
+  the "Building" line; found by title in the lane's queue rows (dev/mockups/board-window/vip-in-flight.png). The "no
+  label" rule is about queue rows only. Why: the maintainer asked to see at once that a VIP item is building; by hand,
+  the comfort pause lifted for this one change.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

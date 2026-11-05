@@ -5,7 +5,7 @@
 // row has no buttons: its Park, VIP and Pause here are its right-click menu (rowmenu.rs). A click on a row opens it in
 // place, keeping its first line; its text goes under the row, across the table from the Title column, one row open on
 // the whole board; a second click folds it (the maintainer, 2026-10-29, quiz "Expand in place": no window over the
-// board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). The row where builds pause is amber with a pause mark, and it and the rows
+// board). A VIP row has a violet bar at its left edge and a faint violet tint (rowmenu.rs). In flight shows it by a VIP pill and a violet bar (flight.rs). The row where builds pause is amber with a pause mark, and it and the rows
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};

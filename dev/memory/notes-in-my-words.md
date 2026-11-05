@@ -41,3 +41,7 @@ A committed note never names a job repo, a job session or a person from the job.
 and the note then sits uncommitted. Write "#139", "a job session" or "the stacked PR" instead. **Why:** on 2026-11-05
 a settle's DECISIONS line and two memory lines named the job repo, and they stayed uncommitted until the next commit
 was refused. Topic files are not committed, so they may keep the names.
+
+Since 2026-11-05 19:16 the topic-check hook's line starts with the time, from date, and says a note's time comes from
+date. **Why:** that evening I wrote 19:20 and 19:21 into review-now-empty's notes at 19:05. The hook line then held no
+time, so the 2026-11-03 line above was no longer true.

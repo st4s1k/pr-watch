@@ -1,6 +1,12 @@
 {% if item.line %}
 <div class="field jira-line" id="{{ item.id }}" data-name="{{ item.name }}"><span class="name">{{ item.name }}</span><div class="controls"><span class="meta">Needs Jira.</span><a class="button" href="/settings/jira?t={{ token }}">Jira</a></div></div>
+{% elif item.grid %}
+{% if item.head %}<div class="agroup">{{ item.head }}</div>{% endif %}
+<div class="ugrid" id="{{ item.id }}" role="group" aria-label="PR Watch's usage limits"><span></span><span class="uhead">5-hour window</span><span class="uhead">Week</span>
+{% for row in item.rows %}{% set iname = row.name %}<div class="field urow{% if row.failed %} bad{% endif %}" id="{{ row.id }}" data-name="{{ row.name }}"><span class="uname">{{ row.name }}{{ tip(row.help, docs, section.doc) }}</span>{% for p in row.parts %}<div class="ucell">{% include "settings_part.html" %}</div>{% endfor %}</div>
+{% endfor %}</div>
 {% else %}
+{% set iname = item.name %}
 {% if item.head %}<div class="agroup">{{ item.head }}</div>{% endif %}
 {% if item.first_model %}<div class="mhead" aria-hidden="true"><span>Model</span><span>Effort</span></div>{% endif %}
 {% set only = item.parts | length == 1 %}
@@ -13,16 +19,8 @@
   <div class="controls">
     {% for p in item.parts %}
     <div class="control">
-      {% if p.label and p.kind != "action" %}<label class="plabel" for="f-{{ p.fid }}">{{ p.label }}</label>{% endif %}
-      {% if p.kind == "rules" %}{% set rl = p.rules %}{% include "settings_rules.html" %}
-      {% elif p.kind == "repos" %}{% set rp = p.repos %}{% include "settings_repos.html" %}
-      {% elif p.kind == "tool" %}{% set data = p.data %}{% include "tool_" ~ p.template ~ ".html" %}
-      {% elif p.kind == "switch" %}<input type="hidden" name="{{ p.key }}" value="0"><label class="switch small"><input type="checkbox" id="f-{{ p.fid }}" name="{{ p.key }}" value="1" aria-label="{{ p.label or item.name }}"{% if p.on %} checked{% endif %}><span class="track"></span></label>
-      {% elif p.kind == "action" %}<button type="button" id="f-{{ p.fid }}" hx-post="{{ p.url }}?t={{ token }}" hx-params="none" hx-target="#a-{{ p.fid }}" hx-swap="innerHTML">{{ p.label }}</button><span id="a-{{ p.fid }}" class="result" aria-live="polite"></span>
-      {% elif p.kind == "pick" %}<select id="f-{{ p.fid }}" name="{{ p.key }}">{% for c in p.choices %}<option value="{{ c.v }}"{% if c.on %} selected{% endif %}>{{ c.l }}</option>{% endfor %}</select>
-      {% elif p.kind == "lines" %}<textarea id="f-{{ p.fid }}" name="{{ p.key }}" rows="{{ p.rows }}" spellcheck="false">{{ p.value }}</textarea>
-      {% else %}<input type="{{ 'number' if p.kind == 'number' else 'text' }}" id="f-{{ p.fid }}" name="{{ p.key }}" value="{{ p.value }}"{% if p.placeholder %} placeholder="{{ p.placeholder }}"{% endif %} autocomplete="off">{% endif %}
-      {% if p.kind != "rules" and p.kind != "tool" %}<div class="err" id="e-{{ p.fid }}">{{ p.error }}</div>{% endif %}
+      {% if p.label and p.kind != "action" and not p.unit %}<label class="plabel" for="f-{{ p.fid }}">{{ p.label }}</label>{% endif %}
+      {% include "settings_part.html" %}
     </div>
     {% endfor %}
   </div>

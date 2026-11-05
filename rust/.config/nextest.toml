@@ -15,6 +15,16 @@ leak-timeout = "200ms"
 filter = 'test(=guard::a_refusal_answers_in_under_twenty_milliseconds)'
 threads-required = "num-cpus"
 
+# A page test runs the page in headless Chrome (prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
+# because a cold Chrome under the full suite's load took 80 s to start (2026-11-05).
+[test-groups]
+browser = { max-threads = 2 }
+
+[[profile.default.overrides]]
+filter = 'test(/^settings_(controls|pieces)::/)'
+test-group = 'browser'
+slow-timeout = { period = "120s", terminate-after = 3 }
+
 # The fakes (fake-gh, fake-claude...) build once and start once before any test starts (testkit's warm-fakes: the first
 # start of a new program waits on the system's check), and no test builds them again (testkit sandbox.rs build_fakes).
 # Not inside a test's time limit: on a cold

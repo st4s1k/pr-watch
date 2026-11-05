@@ -11,6 +11,12 @@ pub enum Kind {
     Switch,
     Text,
     Number,
+    /// An interval kept in seconds, drawn as "a preset, or a number and a unit" (`interval.rs`): the kind of presets.
+    Time(&'static str),
+    /// A Jira status of the project, or "—" for none: a pick whose choices the statuses read from Jira fill.
+    Status,
+    /// A time of day, 24 h text (`HH:MM`), never a native time field (DECISIONS "Working hours").
+    Clock,
     /// A list of values (numbers when they read as one); the first of its kind is what the key takes when left empty.
     Pick(Choices),
     /// One entry per line: plain, or the groups (`name: logins`).
@@ -36,6 +42,8 @@ pub struct Part {
     pub label: &'static str,
     pub key: &'static str,
     pub kind: Kind,
+    /// The switch (a key) that must be on for this part to be live; else it is grey and not sent.
+    pub gate: &'static str,
 }
 
 pub struct Setting {
@@ -52,7 +60,17 @@ pub struct Setting {
 }
 
 const fn part(label: &'static str, key: &'static str, kind: Kind) -> Part {
-    Part { label, key, kind }
+    Part {
+        label,
+        key,
+        kind,
+        gate: "",
+    }
+}
+
+/// A part that is live only while the switch `gate` is on.
+const fn gated(part: Part, gate: &'static str) -> Part {
+    Part { gate, ..part }
 }
 
 /// A setting of one key, with no label of its own.
@@ -69,6 +87,27 @@ macro_rules! one {
                 label: "",
                 key: $key,
                 kind: $kind,
+                gate: "",
+            }],
+        }
+    };
+}
+
+/// A setting of one number, its unit after the field: "(min)".
+macro_rules! counted {
+    ($name:expr, $section:expr, $advanced:expr, $key:expr, $unit:expr, $help:expr) => {
+        Setting {
+            name: $name,
+            section: $section,
+            advanced: $advanced,
+            group: "",
+            jira: false,
+            help: $help,
+            parts: &[Part {
+                label: $unit,
+                key: $key,
+                kind: Kind::Number,
+                gate: "",
             }],
         }
     };
@@ -88,47 +127,6 @@ const fn grouped(setting: Setting, group: &'static str, jira: bool) -> Setting {
     }
 }
 
-const CHECK: Choices = &[
-    ("0", "Manual"),
-    ("30", "30 seconds"),
-    ("60", "1 minute"),
-    ("120", "2 minutes"),
-    ("300", "5 minutes"),
-    ("600", "10 minutes"),
-    ("1800", "30 minutes"),
-    ("3600", "1 hour"),
-];
-const AFTER: Choices = &[
-    ("0", "Manual"),
-    ("60", "1 minute"),
-    ("600", "10 minutes"),
-    ("1800", "30 minutes"),
-    ("3600", "1 hour"),
-    ("7200", "2 hours"),
-];
-const WAIT: Choices = &[
-    ("0", "Off"),
-    ("300", "5 minutes"),
-    ("600", "10 minutes"),
-    ("900", "15 minutes"),
-    ("1800", "30 minutes"),
-    ("3600", "1 hour"),
-];
-const MERGED: Choices = &[
-    ("0", "Off"),
-    ("3600", "1 hour"),
-    ("21600", "6 hours"),
-    ("86400", "1 day"),
-    ("259200", "3 days"),
-    ("604800", "7 days"),
-];
-const UPDATES: Choices = &[
-    ("0", "Off"),
-    ("3600", "1 hour"),
-    ("21600", "6 hours"),
-    ("43200", "12 hours"),
-    ("86400", "1 day"),
-];
 const SHARES: Choices = &[
     ("", "No limit"),
     ("5", "5 %"),
@@ -190,7 +188,7 @@ macro_rules! model_row {
 macro_rules! jira_moves {
     ($($when:literal $label:literal),*; $extra:expr) => {
         &[$(
-            part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Text),
+            part(concat!($label, " · status"), concat!("tickets.jira_moves.", $when, ".status"), Kind::Status),
             part(concat!($label, " · how"), concat!("tickets.jira_moves.", $when, ".how"), Kind::Pick(HOW)),
         )* $extra]
     };
@@ -217,8 +215,8 @@ pub static SETTINGS: &[Setting] = &[
         help: "Off by default. Turns the moving parts of the page still.",
         parts: &[part("", "ui.motion", Kind::Switch)],
     },
-    one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Pick(MERGED), "A PR that merged stays on the page this long. Off: it goes at once."),
-    one!("Keep logs for", "general", true, "keep_logs_days", Kind::Number, "Days. Each log holds today; older days are kept packed this long. 1 to 90."),
+    one!("Merged PRs stay for", "general", true, "merged_keep", Kind::Time("merged"), "A PR that merged stays on the page this long. Off: it goes at once."),
+    counted!("Keep logs for", "general", true, "keep_logs_days", "(days)", "Days. Each log holds today; older days are kept packed this long. 1 to 90."),
     // GitHub
     one!("Host", "github", false, "github_host", Kind::Text, "github.com, or your Enterprise host."),
     one!("Your login", "github", false, "me", Kind::Text, "The account gh is signed in as. A wrong one would post reviews under another name."),
@@ -232,7 +230,7 @@ pub static SETTINGS: &[Setting] = &[
         parts: &[part("Check", "github.access", Kind::Action("/settings/github/access"))],
     },
     // Checking
-    one!("Check PRs every", "checking", false, "check_interval", Kind::Pick(CHECK), "How often the watcher looks at your PRs. Manual: only when you press Check now."),
+    one!("Check PRs every", "checking", false, "check_interval", Kind::Time("check"), "How often the watcher looks at your PRs. Manual: only when you press Check now."),
     switch!("Notifications", "checking", false, "notifications.on", "A notification for each new PR event and for an error."),
     Setting {
         name: "Working hours",
@@ -242,13 +240,13 @@ pub static SETTINGS: &[Setting] = &[
         jira: false,
         help: "On: checks slow down and reviews wait outside these hours. Local time, 24 h (HH:MM). A window across midnight works.",
         parts: &[
-            part("On", "working_hours.on", Kind::Switch),
-            part("From", "working_hours.from", Kind::Text),
-            part("To", "working_hours.to", Kind::Text),
+            part("", "working_hours.on", Kind::Switch),
+            gated(part("From", "working_hours.from", Kind::Clock), "working_hours.on"),
+            gated(part("to", "working_hours.to", Kind::Clock), "working_hours.on"),
         ],
     },
-    one!("Outside the hours", "checking", true, "after_hours_interval", Kind::Pick(AFTER), "Time between checks outside the hours. No notifications then. Manual: none by itself."),
-    one!("Still failing after", "checking", true, "errors.still_failing_minutes", Kind::Number, "Minutes. An error that goes on notifies again after this long. 0: only the first time."),
+    one!("Outside the hours", "checking", true, "after_hours_interval", Kind::Time("after"), "Time between checks outside the hours. No notifications then. Manual: none by itself."),
+    counted!("Still failing after", "checking", true, "errors.still_failing_minutes", "(min)", "Minutes. An error that goes on notifies again after this long. 0: only the first time."),
     // Automation
     grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
     grouped(switch!("Build by itself", "automation", false, "tickets.auto_build", "A ready plan is built, with a test per criterion and a PR."), "", true),
@@ -271,14 +269,14 @@ pub static SETTINGS: &[Setting] = &[
     one!("What a review may do", "reviews", false, "review_level", Kind::Pick(LEVELS), "Comments only: comments and a lock while it runs, never an approval or a change request. Full review: also its verdict."),
     one!("Auto review up to (lines)", "reviews", false, "auto_review.max_lines", Kind::Number, "Bigger PRs only notify you. Empty: no limit."),
     one!("Auto reviews per day", "reviews", false, "auto_review.max_per_day", Kind::Number, "After this many in a day, events only notify you until tomorrow. Empty: no limit."),
-    one!("Wait while the author answers", "reviews", true, "auto_review.quiet_minutes", Kind::Number, "Minutes. A background review waits while the author works through your comments, so their changes get one review."),
-    one!("Goes first after waiting", "reviews", true, "auto_review.max_wait", Kind::Pick(WAIT), "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting."),
+    counted!("Wait while the author answers", "reviews", true, "auto_review.quiet_minutes", "(min)", "Minutes. A background review waits while the author works through your comments, so their changes get one review."),
+    one!("Goes first after waiting", "reviews", true, "auto_review.max_wait", Kind::Time("wait"), "A big PR goes first once it has waited this long, so smaller ones cannot keep it waiting."),
     one!("PR review workers", "reviews", true, "auto_review.at_once.prs", Kind::Number, "How many of other people's PRs are reviewed side by side, 1 to 8. Each uses usage at the same time."),
     one!("My PRs workers", "reviews", true, "auto_review.at_once.mine", Kind::Number, "How many private reviews of your own PRs run side by side, 1 to 8, in a queue of their own."),
     one!("When every worker is busy", "reviews", true, "auto_review.when_busy", Kind::Pick(WHEN_BUSY), "What a Review now or Resume does while every worker of that queue is busy."),
     switch!("Review in the background", "reviews", true, "auto_review.background", "The watcher starts a Claude Code session for each PR to review, one per worker."),
-    one!("Time limit per pass", "reviews", true, "auto_review.session_minutes", Kind::Number, "Minutes. A background review still running after this is stopped and its lock comes off."),
-    one!("Open for questions", "reviews", true, "auto_review.stay_open_minutes", Kind::Number, "Minutes. After its pass a review session stays open this long for your questions. 0: it closes at once."),
+    counted!("Time limit per pass", "reviews", true, "auto_review.session_minutes", "(min)", "Minutes. A background review still running after this is stopped and its lock comes off."),
+    counted!("Open for questions", "reviews", true, "auto_review.stay_open_minutes", "(min)", "Minutes. After its pass a review session stays open this long for your questions. 0: it closes at once."),
     grouped(model_row!("full", "Full review of others' PRs"), "Model per kind of session", false),
     model_row!("recheck", "Recheck of others' PRs"),
     model_row!("mine_first", "Your first private review"),
@@ -310,8 +308,8 @@ pub static SETTINGS: &[Setting] = &[
         jira: false,
         help: "PR Watch's own share of your plan. The week's share is spread over the week.",
         parts: &[
-            part("5-hour window", "usage.window", Kind::Pick(SHARES)),
-            part("Week", "usage.week", Kind::Pick(SHARES)),
+            gated(part("5-hour window", "usage.window", Kind::Pick(SHARES)), "usage.read"),
+            gated(part("Week", "usage.week", Kind::Pick(SHARES)), "usage.read"),
         ],
     },
     Setting {
@@ -322,8 +320,8 @@ pub static SETTINGS: &[Setting] = &[
         jira: false,
         help: "Counts everything: your sessions, the web, the phone. A pass starts only if it fits under each.",
         parts: &[
-            part("5-hour window", "usage.stop_window", Kind::Pick(STOPS)),
-            part("Week", "usage.stop_week", Kind::Pick(STOPS)),
+            gated(part("5-hour window", "usage.stop_window", Kind::Pick(STOPS)), "usage.read"),
+            gated(part("Week", "usage.stop_week", Kind::Pick(STOPS)), "usage.read"),
         ],
     },
     Setting {
@@ -352,7 +350,7 @@ pub static SETTINGS: &[Setting] = &[
     },
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),
     one!("Sessions at once", "tickets", true, "tickets.at_once", Kind::Number, "How many sessions on your tickets plan or build at the same time, 1 to 4."),
-    one!("Remind after", "tickets", true, "tickets.remind_hours", Kind::Number, "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
+    counted!("Remind after", "tickets", true, "tickets.remind_hours", "(h)", "Hours. A state that waits for you reminds you once after this long. 1 to 168."),
     one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "The row's ⋯ menu on My tickets then opens your own session with this skill on that ticket; you drive it. It has your settings and permissions, in your folder of the repo. PR Watch keeps off the ticket."),
     // Repos & rules
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
@@ -382,7 +380,7 @@ pub static SETTINGS: &[Setting] = &[
     switch!("Install updates automatically", "updates", false, "auto_update", "Installs a new release by itself when it is safe, and tells you what changed."),
     switch!("Beta updates", "updates", true, "update_beta", "Get each version as soon as it is built, before its full tests have run."),
     switch!("Show What's new", "updates", true, "update_show_whats_new", "Opens the list of changes once after each update."),
-    one!("Look for updates every", "updates", true, "update_check_interval", Kind::Pick(UPDATES), "How often the watcher looks for a new release. Off: only Check for updates."),
+    one!("Look for updates every", "updates", true, "update_check_interval", Kind::Time("update"), "How often the watcher looks for a new release. Off: only Check for updates."),
     // Claude Code
     one!("Review skills", "claude", false, "tools.review_skills", Kind::Tool("review_skills"), "The skills Claude reviews, fixes and rebases with. Your copy: your edits stay and an update merges them. On while Automatic review is on."),
     one!("Show waiting PRs when you start Claude", "claude", false, "tools.waiting_prs", Kind::Tool("waiting_prs"), "A Claude session in a repo's folder lists that repo's PRs that wait for you. Adds a hook to ~/.claude/settings.json after a backup."),

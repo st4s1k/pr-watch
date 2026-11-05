@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings controls work as they did before the redesign
+- **Changed** Every choice in Settings and in the first-run setup is our own list. It shows as a word with a dotted
+  underline and a small caret, with no box. Arrow keys, Enter, Esc and typing to narrow work as before.
+- **Changed** Intervals are a preset, or a number and a unit again. A value with no preset reads Other.
+- **Changed** The Jira moves pick their status from the project's statuses, and Usage limits are one grid. Working
+  hours are two 24 h fields that step with the arrow keys and grey while the switch is off.
+- **Changed** A model and an effort say what runs ("Default · Opus 5.5", "Default · High"). The headings, names,
+  fields and help lines each have one size, and a name is never bigger than its heading.
+
 ### My tickets in Rust, part 4: Start in my session, and who is on a ticket
 
 - **Added** In the Rust app, a ticket's ⋯ menu offers Start in my session once you pick a skill in Settings. The press

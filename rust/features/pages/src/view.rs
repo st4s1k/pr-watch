@@ -3,6 +3,8 @@
 use prw_settings::defaults::empty;
 use serde_json::{json, Map, Value};
 
+use crate::claudedefault::Claude;
+use crate::interval;
 use crate::repos;
 use crate::rules;
 use crate::rulesview;
@@ -21,6 +23,8 @@ pub struct Ask<'a> {
     pub edited: &'a Value,
     /// What the tools list: `{presets: [...], mine: {...}}`.
     pub tools: &'a Value,
+    /// Claude Code's own model and effort: what the Default choices of a model row say.
+    pub claude: &'a Claude,
 }
 
 pub struct View {
@@ -36,6 +40,9 @@ pub struct View {
     pub rule_rows: Vec<Value>,
     pub grid: Value,
 }
+
+/// The settings that share one grid: PR Watch's share of the plan, and where it stops.
+const GRID: [&str; 2] = ["PR Watch may use", "Stop PR Watch when I'm at"];
 
 fn matches(setting: &Setting, find: &str) -> bool {
     let hay = format!(
@@ -91,6 +98,37 @@ fn template(tool: &str) -> &str {
     }
 }
 
+/// What the form sent for `key`, else what is saved, as the page's text: a gate's or a row's other part's value.
+fn current(ask: &Ask, key: &str) -> String {
+    let part = table::SETTINGS
+        .iter()
+        .flat_map(|s| s.parts)
+        .find(|p| p.key == key);
+    let Some(part) = part else {
+        return String::new();
+    };
+    let typed = ask.sent.iter().rev().find(|(name, _)| name == key);
+    typed.map_or_else(
+        || shown(ask.doc, ask.defaults, part),
+        |(_, text)| canon(part, text),
+    )
+}
+
+/// The choices of a Model or Effort cell: Default says what Claude Code runs (`claudedefault.rs`); the effort's follows
+/// the row's model.
+fn named(ask: &Ask, key: &str) -> Option<Vec<(String, String)>> {
+    let rest = key.strip_prefix("auto_review.models.")?;
+    let (kind, field) = rest.rsplit_once('.')?;
+    match field {
+        "model" => Some(ask.claude.models()),
+        "effort" => Some(
+            ask.claude
+                .efforts(&current(ask, &format!("auto_review.models.{kind}.model"))),
+        ),
+        _ => None,
+    }
+}
+
 fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, bool) {
     let saved = shown(ask.doc, ask.defaults, part);
     let typed = ask
@@ -108,12 +146,27 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Kind::Switch => ("switch", vec![]),
         Kind::Text => ("text", vec![]),
         Kind::Number => ("number", vec![]),
+        Kind::Time(_) => ("time", vec![]),
+        Kind::Clock => ("clock", vec![]),
         Kind::Lines(_) => ("lines", vec![]),
         Kind::Repos => ("repos", vec![]),
         Kind::Action(_) => ("action", vec![]),
         Kind::Rules => ("rules", vec![]),
         Kind::Tool(_) => ("tool", vec![]),
+        Kind::Status => {
+            let mut all = vec![json!({"v": "—", "l": "— (no move)", "on": value == "—"})];
+            if value != "—" {
+                all.push(json!({"v": value, "l": value, "on": true}));
+            }
+            ("pick", all)
+        }
         Kind::Pick(listed) => {
+            let listed: Vec<(String, String)> = named(ask, part.key).unwrap_or_else(|| {
+                listed
+                    .iter()
+                    .map(|(v, l)| (v.to_string(), l.to_string()))
+                    .collect()
+            });
             let mut all: Vec<Value> = listed
                 .iter()
                 .map(|(v, l)| json!({"v": v, "l": l, "on": *v == value}))
@@ -134,14 +187,27 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
-        "value": value, "on": on, "choices": choices, "error": match part.kind {
+        "value": value, "on": on, "choices": choices, "unit": part.label.starts_with('('), "gate": "", "off": false, "statuses": false, "follows": "", "error": match part.kind {
             Kind::Rules | Kind::Tool(_) => "",
             Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
             _ => error_of(ask.errors, part.key).unwrap_or(""),
         },
-        "placeholder": if matches!(part.kind, Kind::Text | Kind::Number) && !empty(default) { placeholder } else { String::new() },
+        "placeholder": if matches!(part.kind, Kind::Text | Kind::Number | Kind::Clock) && !empty(default) { placeholder } else { String::new() },
         "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
     });
+    if let Kind::Time(of) = part.kind {
+        shown_part["time"] = interval::view(of, &value);
+    }
+    if matches!(part.kind, Kind::Status) {
+        shown_part["statuses"] = json!(true);
+    }
+    if part.key.starts_with("auto_review.models.") && part.key.ends_with(".effort") {
+        shown_part["follows"] = json!(ask.claude.follows().to_string());
+    }
+    if !part.gate.is_empty() {
+        shown_part["gate"] = json!(part.gate);
+        shown_part["off"] = json!(current(ask, part.gate) != "1");
+    }
     match (part.kind, seen) {
         (Kind::Rules, Some(seen)) => shown_part["rules"] = seen.rules.clone(),
         (Kind::Repos, _) => shown_part["repos"] = repo_rows(ask, &value),
@@ -203,7 +269,7 @@ fn item(
         .any(|(view, _)| view["error"] != json!("") || view["repos"]["failed"] == json!(true));
     (
         json!({
-            "line": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
+            "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
             "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
             "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
@@ -252,12 +318,24 @@ pub fn build(section: &str, ask: &Ask) -> View {
         view["first_model"] = json!(models && !models_before[at]);
         models_before[at] = models;
         forced_open |= setting.advanced && failed;
-        if setting.advanced {
+        let list = if setting.advanced {
             &mut advanced
         } else {
             &mut first
+        };
+        if GRID.contains(&setting.name) {
+            // the limits are one grid (heads over two columns, a row each), as the old page drew them
+            let rows = list.last_mut().filter(|last| last["grid"] == json!(true));
+            if let Some(grid) = rows {
+                if let Some(rows) = grid["rows"].as_array_mut() {
+                    rows.push(view);
+                }
+                continue;
+            }
+            view = json!({"line": false, "grid": true, "id": view["id"], "name": view["name"], "head": view["head"],
+                "first_model": false, "failed": view["failed"], "rows": [view]});
         }
-        .push(view);
+        list.push(view);
     }
     forced_open |= !ask.find.trim().is_empty() && !advanced.is_empty();
     View {

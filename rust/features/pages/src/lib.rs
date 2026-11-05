@@ -1,6 +1,8 @@
 //! The setup screens and Settings as HTML and CSS with htmx: minijinja templates (read from their folder while
 //! developing, packed in a release), the live reload of the open page and the page's small memory.
 mod claude;
+mod claudedefault;
+mod interval;
 mod jiralogin;
 mod jirastatuses;
 mod look;

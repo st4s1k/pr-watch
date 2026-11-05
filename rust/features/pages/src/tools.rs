@@ -15,7 +15,11 @@ use crate::{
     claude, jiralogin, jirastatuses, phone, presetedit, refsbox, reposearch, usagenumbers, yours,
 };
 
-const SCRIPT: &str = include_str!("../static/settings.js");
+const SCRIPT: &str = concat!(
+    include_str!("../static/pick.js"),
+    include_str!("../static/controls.js"),
+    include_str!("../static/settings.js")
+);
 
 pub fn routes() -> Router<Pages> {
     Router::new()

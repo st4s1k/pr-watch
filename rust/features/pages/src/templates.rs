@@ -66,7 +66,15 @@ impl Templates {
     }
 
     pub fn render(&self, name: &str, context: &Value) -> Result<String, String> {
-        let said = |why: minijinja::Error| format!("template {name}: {why:#}");
+        let said = |why: minijinja::Error| {
+            let mut text = format!("template {name}: {why:#}");
+            let mut cause = std::error::Error::source(&why);
+            while let Some(next) = cause {
+                text.push_str(&format!("\ncaused by: {next}"));
+                cause = next.source();
+            }
+            text
+        };
         let env = self.reloader.acquire_env().map_err(said)?;
         env.get_template(name)
             .and_then(|template| template.render(context))

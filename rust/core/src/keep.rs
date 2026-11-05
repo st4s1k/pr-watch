@@ -369,6 +369,21 @@ pub fn replies_due(conn: &mut Connection, key: &str) -> Result<(), Failure> {
     .map_err(broken)
 }
 
+/// One written reply is due now, with no push to wait for.
+pub fn reply_due(conn: &mut Connection, id: i64) -> Result<(), Failure> {
+    conn.execute(
+        "UPDATE replies SET status = ?2 WHERE id = ?1 AND status = ?3",
+        params![id, DUE, WRITTEN],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+/// The replies of a PR written and waiting for a push, in the order they were written.
+pub fn written_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
+    replies_in(conn, key, WRITTEN)
+}
+
 /// The push was lost: the replies written told about fixes that were not pushed.
 pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
     conn.execute(
@@ -381,13 +396,17 @@ pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
 
 /// The replies of a PR due and not posted yet, in the order they were written.
 pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
+    replies_in(conn, key, DUE)
+}
+
+fn replies_in(conn: &Connection, key: &str, status: i64) -> Result<Vec<Reply>, Failure> {
     let mut query = conn
         .prepare(
             "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id",
         )
         .map_err(broken)?;
     let rows = query
-        .query_map(params![key, DUE], |row| {
+        .query_map(params![key, status], |row| {
             Ok(Reply {
                 id: row.get(0)?,
                 thread: row.get(1)?,

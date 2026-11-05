@@ -100,6 +100,30 @@ fn finding(item: &read::Item) -> Value {
     })
 }
 
+/// The private review as the card reads it: its findings, the head it read and when it ended, the findings fixed,
+/// and the ticket the PR is for. A head the review did not read is null.
+fn review(card: &Card, findings: &[Value]) -> Value {
+    let pic = &card.pic;
+    let head = [&pic.private_head, &pic.ended_head]
+        .into_iter()
+        .find(|head| !head.is_empty());
+    let fixed: Vec<Value> = card
+        .items
+        .iter()
+        .filter(|item| item.kind == "finding")
+        .filter(|item| ["done", "fixed locally"].contains(&prw_pr::items::mark_of(&item.state)))
+        .map(|item| {
+            let said = |name: &str| item.detail[name].clone();
+            json!({"id": item.id, "file": said("file"), "line": said("line"), "problem": said("problem")})
+        })
+        .collect();
+    json!({
+        "findings": findings, "text": "", "head": head, "fixed": fixed,
+        "reviewedAt": (!card.reviewed_at.is_empty()).then_some(&card.reviewed_at),
+        "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
+    })
+}
+
 /// A PR of yours: its steps, ready lines, findings, threads, teammates' comments and what it waits for.
 fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) -> Value {
     let mut card_json = facts(card, host, repo);
@@ -111,7 +135,7 @@ fn mine(card: &Card, host: &str, repo: &str, (steps, auto): (Vec<Value>, bool)) 
         .collect();
     let extra = json!({
         "commits": (card.pic.commits > 0).then_some(card.pic.commits),
-        "review": {"findings": findings, "text": ""}, "current": card.pic.reviewed(), "edited": false,
+        "review": review(card, &findings), "current": card.pic.reviewed(), "edited": false,
         "changedSince": (!card.changed_since.is_empty()).then_some(&card.changed_since), "startsByItself": false, "ready": ready::ready(card),
         "thread": {"owners": [], "tell": null}, "calls": [], "handed": [], "unpushed": null, "merge": mergeline::line(card, auto),
         "autoFix": json!({"on": card.auto_fix}), "fixPush": fix_push(card), "settle": null, "solve": null, "wait": mergeline::wait(card),

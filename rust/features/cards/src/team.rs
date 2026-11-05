@@ -49,6 +49,7 @@ pub fn from_reviewers(card: &Card) -> Value {
                 "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": false,
                 "outdated": t.outdated, "answered": t.answered,
                 "comments": [{"by": t.by, "mine": false, "body": t.body, "at": t.at, "url": t.url}],
+                "said": card.said[&t.id],
             })
         })
         .collect();

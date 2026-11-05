@@ -2,7 +2,7 @@
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
-use prw_pr::engine::PRIVATE;
+use prw_pr::engine::{PASS_ENDED_AT, PRIVATE, QUESTIONS};
 use prw_pr::items::DETAIL;
 use prw_pr::picture::Picture;
 
@@ -74,6 +74,12 @@ pub struct Card {
     pub dropped: Option<String>,
     /// The last push prw made to the PR: `{sha, ids}` (the push crate's note `pushed`).
     pub pushed: serde_json::Value,
+    /// When the last review pass of the PR ended (a stamp); empty before one did.
+    pub reviewed_at: String,
+    /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
+    pub questions: Vec<String>,
+    /// What your session said of each teammate's comment, by thread (see `said.rs`).
+    pub said: serde_json::Value,
 }
 
 impl Card {
@@ -131,7 +137,13 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             })
         });
         let held = prw_pr::waits::held(conn, &pic)?;
+        let pushed: serde_json::Value = keep::note_get(conn, "pushed", &kept.key)?
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
         cards.push(Card {
+            questions: blocking_questions(conn, &pic.ticket),
+            said: crate::said::of(conn, &kept.key, &pic.threads, &pushed)?,
+            reviewed_at: keep::note_get(conn, PASS_ENDED_AT, &kept.key)?.unwrap_or_default(),
             repo: repo.into(),
             number: number.parse().unwrap_or(0),
             ended: table
@@ -167,9 +179,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             offered_at: keep::note_get(conn, OFFERED_AT, &kept_key)?.unwrap_or_default(),
             lock_live: keep::note_get(conn, LOCK, &kept_key)?.is_some(),
             dropped: keep::note_get(conn, DROPPED, &kept_key)?,
-            pushed: keep::note_get(conn, "pushed", &kept_key)?
-                .and_then(|text| serde_json::from_str(&text).ok())
-                .unwrap_or_default(),
+            pushed,
         });
     }
     Ok(cards)
@@ -183,4 +193,22 @@ fn picture_at(conn: &prw_core::store::Connection, key: &str) -> i64 {
         |row| row.get(0),
     )
     .unwrap_or(0)
+}
+
+/// Who decides each question of `ticket` for others that blocks it and has no answer yet.
+fn blocking_questions(conn: &prw_core::store::Connection, ticket: &str) -> Vec<String> {
+    if ticket.is_empty() {
+        return Vec::new();
+    }
+    keep::note_get(conn, QUESTIONS, ticket)
+        .ok()
+        .flatten()
+        .and_then(|text| serde_json::from_str::<Vec<serde_json::Value>>(&text).ok())
+        .unwrap_or_default()
+        .iter()
+        .filter(|one| {
+            !matches!(one["blocks"].as_str(), None | Some("" | "none")) && one["answer"].is_null()
+        })
+        .map(|one| one["for"].as_str().unwrap_or_default().to_string())
+        .collect()
 }

@@ -96,7 +96,6 @@ fn a_thread_resolved_on_github_shows_muted_and_is_not_counted() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-team-comments-2: the session's word on a comment (fixed, your call, not changed) is kept but the card's thread carries no `said` for the page to draw"]
 fn a_word_on_a_comment_shows_under_it_on_the_card() {
     let w = World::new(CONFIG);
     let remote = remote(&w.s);

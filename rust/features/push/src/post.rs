@@ -1,12 +1,13 @@
 //! The replies due of a PR, each posted once in its thread as a comment: never a review, never a verdict.
 use std::time::Duration;
 
+use prw_core::clock;
 use prw_core::footer;
-use prw_core::gh::Gh;
+use prw_core::gh::{Failed, Gh};
 use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::settings::Repo;
-use prw_pr::engine::Ctx;
+use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named;
 use prw_pr::picture::Thread;
 
@@ -55,12 +56,20 @@ pub fn one(ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<(), S
         return Err(why);
     }
     let number = key.rsplit_once('#').map_or("0", |(_, number)| number);
-    gh.call(
+    let at = format!("{key}/{}", reply.thread);
+    if let Err(why) = gh.call(
         &repo.host,
         &post_args(repo, number, reply, thread.as_ref()),
         LIMIT,
-    )
-    .map_err(|why| format!("{why:?}"))?;
+    ) {
+        if matches!(why, Failed::TimedOut) {
+            keep::note_put(ctx.conn, REPLY_UNSURE, &at, "1").map_err(|why| why.line)?;
+        }
+        return Err(format!("{why:?}"));
+    }
+    keep::note_del(ctx.conn, REPLY_UNSURE, &at).map_err(|why| why.line)?;
+    keep::note_put(ctx.conn, REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))
+        .map_err(|why| why.line)?;
     keep::posted_reply(ctx.conn, reply.id).map_err(|why| why.line)
 }
 

@@ -1,9 +1,9 @@
 //! A pass in the `pass` table: its moves through the door, the session that runs it, the head it ended on.
 use prw_core::door::{self, Call, Moved};
-use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::wire::Failure;
+use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 
@@ -86,6 +86,12 @@ pub fn by_hand(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
 /// The pass ended on `head`: it does not start again by itself for that head.
 pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
     keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
+    keep::note_put(
+        ctx.conn,
+        prw_pr::engine::PASS_ENDED_AT,
+        key,
+        &clock::stamp(ctx.now),
+    )?;
     keep::note_del(ctx.conn, RESUME, key)
 }
 

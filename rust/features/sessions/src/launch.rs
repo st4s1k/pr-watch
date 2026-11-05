@@ -102,7 +102,7 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
 }
 
 /// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.
-fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
+pub(crate) fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
     Path::new(folder)
         .file_name()
         .and_then(|name| name.to_str())

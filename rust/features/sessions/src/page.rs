@@ -50,6 +50,20 @@ fn stamp(at: i64) -> Value {
     }
 }
 
+/// The repo of a job with no PR yet (a plan or build session): a part's key names it (`<KEY>@<repo>`), else the
+/// ticket's folder does (`.../tickets/<repo>-<KEY>`); a build's id can lack it. Null when neither does.
+fn repo_of_ticket(record: &Record) -> Value {
+    let repo = record.key.split_once('@').map_or_else(
+        || crate::launch::repo_of_ticket_folder(&record.folder, &record.key),
+        |(_, repo)| repo,
+    );
+    if repo.is_empty() {
+        Value::Null
+    } else {
+        json!(repo)
+    }
+}
+
 /// What the session says it does: its own line (`prw now`), else the last thing it said.
 fn said(record: &Record) -> &str {
     if record.line.doing.is_empty() {
@@ -71,7 +85,10 @@ fn doing(record: &Record) -> String {
 
 /// A session's row. `live`: its host answers and its record has not ended.
 fn of_record(record: &Record, live: bool) -> Value {
-    let (repo, number) = split(&record.pr);
+    let (mut repo, number) = split(&record.pr);
+    if record.pr.is_empty() {
+        repo = repo_of_ticket(record);
+    }
     let state = match (live, record.state.as_str()) {
         (false, _) => "ended",
         (true, "idle") => "open",
@@ -81,21 +98,22 @@ fn of_record(record: &Record, live: bool) -> Value {
         .then(|| crate::closes_at(&record.state, record.event_at.max(record.began)))
         .flatten();
     let ended = state == "ended" && record.event == "end";
-    let has_pr = !record.pr.is_empty();
+    // a job with a ticket and no PR yet (a plan or build session) opens and exports like a fix session
+    let has_job = !record.pr.is_empty() || !record.key.is_empty();
     json!({
         "id": record.id, "tmux": record.host, "pid": null, "session": record.claude, "kind": record.kind,
         "repo": repo, "pr": number, "job": words(&record.kind).0, "head": null, "key": record.key,
-        "startedAt": clock::stamp(record.since), "endedAt": if ended { stamp(record.event_at) } else { Value::Null },
+        "startedAt": clock::stamp(record.began), "endedAt": if ended { stamp(record.event_at) } else { Value::Null },
         "why": "", "detail": doing(record), "state": state, "until": closed.map_or(Value::Null, stamp), "owes": false,
         "rogue": "", "own": "", "model": null, "actions": null, "units": null,
         "can": {
-            "term": live && has_pr,
+            "term": live && has_job,
             "end": match (live && record.kind == "review", state) {
                 (true, "running") => "review-stop",
                 (true, _) => "review-close",
                 (false, _) => "",
             },
-            "export": has_pr, "endIt": false,
+            "export": has_job, "endIt": false,
         },
     })
 }
@@ -268,4 +286,89 @@ pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), String> {
         .flatten()
         .for_each(put);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(id: &str, kind: &str, key: &str, pr: &str, folder: &str) -> Record {
+        Record {
+            id: id.into(),
+            kind: kind.into(),
+            key: key.into(),
+            pr: pr.into(),
+            folder: folder.into(),
+            host: id.into(),
+            since: 1_000_000,
+            began: 1_000_000,
+            state: "working".into(),
+            ..Record::default()
+        }
+    }
+
+    #[test]
+    fn a_restarted_session_row_shows_its_latest_start() {
+        let mut review = record("review-payouts-138", "review", "", "payouts#138", "");
+        review.began = 1_200_000;
+        let row = of_record(&review, true);
+        assert_eq!(row["startedAt"], clock::stamp(1_200_000), "{row}");
+    }
+
+    #[test]
+    fn a_plan_row_names_its_repo_from_its_folder_and_has_both_links() {
+        let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5012";
+        let plan = record("plan-ABC-5012-payouts", "plan", "ABC-5012", "", folder);
+        let row = of_record(&plan, true);
+        assert_eq!(
+            (
+                row["repo"].as_str(),
+                row["pr"].as_u64(),
+                row["key"].as_str()
+            ),
+            (Some("payouts"), None, Some("ABC-5012")),
+            "{row}"
+        );
+        assert_eq!(row["job"], "plan session");
+        assert_eq!(row["can"]["term"], true, "{row}");
+        assert_eq!(row["can"]["export"], true, "{row}");
+        let ended = of_record(&plan, false);
+        assert_eq!(ended["can"]["term"], false, "an ended one opens no window");
+        assert_eq!(ended["can"]["export"], true, "{ended}");
+    }
+
+    #[test]
+    fn a_build_row_takes_its_repo_from_the_folder_when_its_id_lacks_it() {
+        let folder = "/h/.pr-watch/checkouts/tickets/payouts-ABC-5011";
+        let build = record("plan-ABC-5011", "build", "ABC-5011", "", folder);
+        assert_eq!(of_record(&build, true)["repo"], "payouts");
+        let part = record(
+            "build-ABC-5011-orders",
+            "build",
+            "ABC-5011@orders",
+            "",
+            folder,
+        );
+        assert_eq!(
+            of_record(&part, true)["repo"],
+            "orders",
+            "a part names its repo"
+        );
+    }
+
+    #[test]
+    fn a_row_with_no_repo_to_find_stays_without_one_and_a_chat_gets_no_links() {
+        let plan = record("plan-API-4849", "plan", "API-4849", "", "");
+        let row = of_record(&plan, true);
+        assert_eq!(
+            (&row["repo"], row["can"]["term"].as_bool()),
+            (&Value::Null, Some(true))
+        );
+        let chat = record("chat-1", "chat", "", "", "");
+        let row = of_record(&chat, true);
+        assert_eq!(
+            (row["can"]["term"].as_bool(), row["can"]["export"].as_bool()),
+            (Some(false), Some(false))
+        );
+    }
 }

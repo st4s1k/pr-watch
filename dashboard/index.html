@@ -1605,7 +1605,7 @@ async function openTerminal(button) {
   let answer;
   try {
     answer = await fetch("/api/terminal/open" + Q, {method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({repo, pr: Number(pr), ticket: button.dataset.ticket, mine: !!button.dataset.mine, dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
+      body: JSON.stringify({repo, pr: Number(pr), ticket: button.dataset.ticket, session: button.dataset.session, mine: !!button.dataset.mine, dev: now.dev, cols: term.cols, rows: term.rows}), signal: now.abort.signal});
   } catch (failure) { if (termNow === now) termSay(`Not connected: ${failure.message}`, true); return; }
   if (!answer.ok) {
     let data = {};

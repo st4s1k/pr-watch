@@ -9,6 +9,7 @@ mod endpass;
 mod findings;
 mod github;
 mod holds;
+mod hung;
 pub use prw_settings::level;
 mod limit;
 mod lock;
@@ -69,11 +70,12 @@ const YOU: &[Who] = &[Who::You];
 
 const FIRST: [First<Pass>; 1] = [("queue", Pass::Queued, APP)];
 
-const MOVES: [Move<Pass>; 9] = [
+const MOVES: [Move<Pass>; 10] = [
     (Pass::Queued, "start", Pass::Running, APP),
     (Pass::Queued, "drop", Pass::Ended, APP),
     (Pass::Running, "done", Pass::Ended, SESSION),
     (Pass::Running, "stop", Pass::Ended, YOU),
+    (Pass::Running, "hung", Pass::Ended, APP),
     (Pass::Running, "pause", Pass::Paused, APP_OR_YOU),
     (Pass::Paused, "resume", Pass::Running, APP_OR_YOU),
     (Pass::Paused, "stop", Pass::Ended, YOU),

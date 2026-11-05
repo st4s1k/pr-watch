@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A review that hangs now ends by itself
+
+- **Fixed** A review whose session went idle, or that ran past `auto_review.session_minutes`, now ends. It frees
+  its worker, so other reviews start and updates no longer wait on it.
+- **Changed** The first stop at the time limit tries the pass once more, last in line. A second stop, or a Stop you
+  press, does not. Review now starts another.
+- **Fixed** Stop now ends a pass whose PR was merged or closed meanwhile, instead of saying it is not an open PR.
+
 ### A pass that ends early says where it stopped on GitHub
 
 - **Fixed** A review that ends early no longer says "Reviewed" on the PR's lock. The lock now says "Stopped at step N · not reviewed". The steps from N on stay grey, not green. This covers `prw review end-pass --no-mark`, `prw review release` and `prw review tidy`. Before, a pass cut short by GitHub timeouts showed "Reviewed 38e4bda · nothing to fix" with no diff read.

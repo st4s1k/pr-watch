@@ -19,7 +19,8 @@ const sessionSheet = (() => {
 
   function name(row) {                                  // its PR, its job, its head; a window or a process without one
     if (row.own) return [row.own, row.tmux ? `tmux ${row.tmux}` : `process ${row.pid}`].join(" · ");
-    const where = row.repo && row.pr ? `${row.repo} #${row.pr}` : row.tmux ? `tmux ${row.tmux}` : `process ${row.pid}`;
+    const ticket = !row.rogue && row.key && [row.repo, row.key.split("@")[0]].filter(Boolean).join(" ");   // a plan or build session: no PR yet
+    const where = row.repo && row.pr ? `${row.repo} #${row.pr}` : ticket || (row.tmux ? `tmux ${row.tmux}` : `process ${row.pid}`);
     return [where, row.job, row.head && row.head.slice(0, 7)].filter(Boolean).join(" · ");
   }
   function facts(row, when) {                           // what it is now, when it started, what it did and used
@@ -28,12 +29,12 @@ const sessionSheet = (() => {
       row.model, row.actions != null && plural(row.actions, "action"), units(row.units)].filter(Boolean).join(" · ");
   }
   function actions(row, local, onEndIt) {              // the ones that apply to it
-    const key = `${row.repo}#${row.pr}`, can = row.can || {};
+    const key = row.pr ? `${row.repo}#${row.pr}` : row.id, can = row.can || {};   // each button names its own session: the row's id
     return html`<span class="sacts">
-      ${local && can.term && html`<button class="linkbtn" data-term=${key} data-dev=${row.dev ? "1" : undefined} title="Its window in a terminal here: type into it; Close leaves it running">Open terminal</button>`}
+      ${local && can.term && html`<button class="linkbtn" data-term=${key} data-session=${row.id} data-title=${row.pr ? undefined : name(row)} data-dev=${row.dev ? "1" : undefined} title="Its window in a terminal here: type into it; Close leaves it running">Open terminal</button>`}
       ${can.end === "review-stop" && html`<button class="linkbtn" data-bg=${key} data-bg-act="review-stop" data-mine=${row.mine ? "" : undefined} title="Ends its pass now: asks first">Stop</button>`}
       ${can.end === "review-close" && html`<button class="linkbtn" data-bg=${key} data-bg-act="review-close" title="The review is done; this ends its session early. Nothing changes on GitHub.">End session</button>`}
-      ${local && can.export && html`<button class="linkbtn" data-export=${key} data-session=${row.session} title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>`}
+      ${local && can.export && html`<button class="linkbtn" data-export=${key} data-session=${row.id} title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>`}
       ${can.endIt && html`<button class="danger" onClick=${() => onEndIt(row)} title="Closes its window, or stops its process, now">End it</button>`}
     </span>`;
   }

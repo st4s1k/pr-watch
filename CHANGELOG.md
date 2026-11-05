@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Sessions list: the latest start, plan rows and a button for its own row
+
+- **Fixed** A restarted session shows its latest start in "started", not its first.
+- **Added** A plan or build session reads "payouts ABC-5012 · plan session" and has Open terminal (while it
+  lives) and Export, like the fix rows. Before, it read "tmux plan-ABC-5012-payouts" with no buttons.
+- **Fixed** Open terminal and Export open the session of their own row. Before, Open terminal opened the newest
+  session of the PR (the review on a fix row's PR) and Export found no session.
+
 ### A claimed ticket's PRs get no rebase, conflict, fix or check session
 
 - **Added** Claim a ticket with `prw claim-ticket <KEY>` and PR Watch starts no Auto-rebase, conflict session, fix

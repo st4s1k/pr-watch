@@ -95,7 +95,7 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
     ctx.row(key)
         .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
-        && ctx.picture(key).is_ok_and(|p| !p.draft)
+        && ctx.picture(key).is_ok_and(|p| !p.draft || p.mine)
 }
 
 /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
@@ -150,9 +150,15 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
         let (kept, state) = ctx.row(&key)?;
         let in_review = state == Pr::InReview && kept.job.starts_with("review-");
-        let waiting = state == Pr::WaitsForGitHub
-            && !ctx.picture(&key)?.mine
-            && !ctx.picture(&key)?.reviewed();
+        let picture = ctx.picture(&key)?;
+        // another's PR waits on GitHub; yours, whatever it does now (while no session works on it), has a private
+        // review of each head it never met
+        let waiting = !picture.reviewed()
+            && if picture.mine {
+                start::holder(ctx, &key)?.is_none()
+            } else {
+                state == Pr::WaitsForGitHub
+            };
         if !in_review && !waiting {
             continue;
         }

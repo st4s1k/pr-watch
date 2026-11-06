@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rust starts the private review of a PR of yours it has not met
+
+- **Changed** A PR of yours that PR Watch meets for the first time, a draft too, gets its private review by itself.
+  They start one at a time, newest first. The card says "Private review runs", and the merge line says
+  "waits for its private review".
+- **Fixed** A PR of yours in Fixing or Conflicts with main no longer waits unreviewed. Its review starts once no
+  session works on it.
+
 ## v1.310.0 · 2026-11-06
 
 ### Time worked is logged on Jira subtasks by PR Watch itself

@@ -177,16 +177,15 @@ fn review(card: &Card, findings: &[Value]) -> Value {
     shown
 }
 
-/// Whether the check that read the card queues its private review at its end: it is In review with no review of this
-/// head (a card in Fixing waits for its fixes), none in line or running or held back, and the switches (Automatic review, the repo's own, Private review) are on.
+/// Whether the check that read the card queues its private review at its end: no review of this head (a draft or a
+/// card in Fixing too), none in line or running or held back, and the switches (Automatic review, the repo's own,
+/// Private review) are on.
 fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
     let review = &setup["auto_review"];
     let on = |switch: &Value| switch.as_bool().unwrap_or(true);
     on(&review["on"])
         && on(&review["mine"]["on"])
         && automatic_review(setup, repo)
-        && card.state == "in_review"
-        && !card.pic.draft
         && !card.pic.reviewed()
         && ["queued", "background", "notStarted"]
             .iter()

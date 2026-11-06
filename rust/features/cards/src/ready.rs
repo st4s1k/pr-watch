@@ -128,7 +128,7 @@ fn missing(card: &Card) -> Vec<Value> {
         "you".to_string()
     };
     let mut found = Vec::new();
-    if card.lock_live {
+    if card.review_waits() {
         found.push(plain(1, "reviewing", "Private review runs", "the review"));
     } else if !pic.reviewed() {
         found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));

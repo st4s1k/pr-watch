@@ -56,8 +56,20 @@ impl Sandbox {
     }
 
     /// Replace the sandbox's config.json. Its repos count as looked at before (a first look starts no review; the
-    /// tests of that one call `first_look`) and as swept for the old guard's holds (`unswept`).
+    /// tests of that one call `first_look`) and as swept for the old guard's holds (`unswept`). A PR of yours gets no
+    /// private review by itself (`auto_review.mine.on` false) unless the config says otherwise: a test of anything
+    /// else does not see a review start under it.
     pub fn config(&self, json: &str) {
+        let json = match serde_json::from_str::<Value>(json) {
+            Ok(mut config) if config.is_object() && !config["auto_review"].is_boolean() => {
+                if config["auto_review"]["mine"]["on"].is_null() {
+                    config["auto_review"]["mine"]["on"] = Value::Bool(false);
+                }
+                config.to_string()
+            }
+            _ => json.to_string(),
+        };
+        let json = json.as_str();
         fs::write(self.state().join("config.json"), json).expect("config.json");
         let repos: Vec<String> = serde_json::from_str::<Value>(json)
             .ok()

@@ -8,9 +8,6 @@
   .cfgout { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
   .cfgout[hidden] { display: none; }
   .cfgline { border-top: 1px solid var(--line); margin-top: 4px; }
-  .uninstall summary { cursor: default; color: var(--muted); padding: 4px 0; }   /* the first press opens; the red button is the second */
-  .uninstall form { display: flex; flex-direction: column; gap: var(--space-s); margin-top: var(--space-xs); font-size: var(--size-small); }
-  .uninstall #cfgUninstall { margin-top: var(--space-xs); }
   #cfgUninstall { width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-m); background: var(--red); color: var(--on-red);
     font-weight: 650; box-shadow: none; }
   #cfgUninstall:hover { filter: brightness(1.08); }

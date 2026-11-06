@@ -60,6 +60,9 @@ dialog.sheetdlg::backdrop { background: rgb(0 0 0 / .4); }
 .dtitle { margin: 0 0 4px; font-size: var(--size-heading); font-weight: 650; }
 .dsub { margin: 0 0 var(--space-s); color: var(--muted); font-size: var(--size-body); }
 .dbtns { display: flex; justify-content: flex-end; gap: var(--space-s); margin-top: var(--space-m); }
+.sheetdlg ul.plain { margin: 0 0 var(--space-s); padding-left: 18px; line-height: 1.4; }
+.sheetdlg .keep { display: flex; align-items: flex-start; gap: var(--space-s); margin-top: var(--space-s); }
+.sheetdlg .keep .hint { display: block; color: var(--muted); font-size: var(--size-small); }
 .undolist { list-style: none; margin: 10px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
 .undolist li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.4; }
 .undolist li:last-child { border-bottom: 0; }

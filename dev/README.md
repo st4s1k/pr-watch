@@ -302,7 +302,7 @@ each fix is its own commit, and a commit whose tests still fail goes back to be 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,
 different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `runner/ts/stop.ts`; `specs/stop-start.md`)
 ends every loop and runner session (`run-queue.sh stop` is the same Stop, after the current items); Start (`run-queue.sh start`) starts everything again, and interrupted items build
-again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions.
+again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends.
 
 ## The Rust runner (2026-10-29)
 

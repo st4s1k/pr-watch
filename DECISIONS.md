@@ -3489,6 +3489,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   our team. Why: on 2026-11-03 the maintainer saw a story of their own team filed as external. They said the parent
   ticket of the subtasks is what counts, because an epic can hold several teams. Item
   `rust-jira-sync-files-by-the-story`.
+- **Every dangerous action asks first (2026-11-06).** A button that cannot be taken back asks before it acts. So does a
+  switch that makes PR Watch send to GitHub on its own from then on. The question is the dashboard's `ask()`, Settings'
+  `sheetdlg` or the devboard's `egui::Modal`. Cancel is focused and the button is red. One plain line says what goes, and
+  whether it can be undone. Seven were added. End it on the Sessions sheet. Stop on a My tickets row, with the words of the
+  My PRs card's Stop. Auto-merge and Auto-rebase when turned on; turned off they ask nothing. × on Your instructions, where
+  a text one says its file is deleted. Uninstall PR Watch, one press and the dialog. Delete a preset, in Settings' own
+  dialog in place of the system's confirm. The devboard's Stop now, which names the sessions it ends. These stay without a
+  question. Approve, Approve again, Post and Create it each show the exact text right above the button, and the head is
+  pinned. End session on a done review, Review now and Go first lose nothing, as decided before. Clear, Acknowledge and the
+  devboard's Park, Pause and Clear done lose only a mark or a finished record. Throw away becomes Set aside, with its own
+  dialog, in its own item. A test holds the rule. Every `danger` button in `dashboard/ui` is bound to an ask. The reason
+  is the maintainer's words on 2026-11-06 at 10:13, "all dangerous actions should have a confirmation dialog". The seven
+  were picked in the dev chat at 10:27, from the table in `dev/topics/confirm-dangerous.md`.
 
 ## How we build
 
@@ -6578,17 +6591,21 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sessions plz", then of the fold "▼ 1 other Claude session on this Mac": "inconsistent spoiler, plz use a chevron and
   not white text"; the sheet dev/mockups/sessions-gap/sheet.png, quiz "A + gap above fold" (tools item
   sessions-gap-chevron).
-- **Settings' tools: rules are rows, a preset saves at once, Uninstall is two presses (2026-10-31).** Rules are rows in
+- **Settings' tools: rules are rows, a preset saves at once, Uninstall is one press and a dialog (2026-10-31).** Rules are rows in
   the groups Repo + author, Authors and Each repo (a row moves only inside its kind; a drop elsewhere is refused with the
   reason), Everyone is one line, and the form posts the rows in page order: config.json keeps them lowest first, a new row
   on top of its kind. The built-in per-repo rows of the old page are not drawn: a repo's switch stays in Repos. Effective
   settings and the findings under a rule come from `prw_settings::effective`, the one port of the resolution. A team
   preset's Use saves at once through Settings' checks (Undo last save puts it back) and waits with "Save your changes
   first" while the form has an unsaved change; Start in my session is kept at once, never a change for Save, as Your
-  instructions are. Uninstall sits in the frame behind a fold: opening it is the first press, the red button the second;
-  it keeps your settings unless "Keep my settings" is unticked. A fold opens for a link or the tour through the page's
-  script (`window.prwatchReveal(id)`, and the address's `#setting`), never through the page's memory. Why: the item
+  instructions are. Uninstall is a red button in the frame. One press opens a dialog with the old Uninstall dialog's
+  words and Keep my settings in it. It keeps your settings unless that is ticked off. A fold opens for a link or the
+  tour through the page's script (`window.prwatchReveal(id)`). It also opens for the address's `#setting`, never through
+  the page's memory. Why: the item
   rust-install, part 5; the old page's tools, with the least code that keeps every feature.
+  Then (2026-11-06, added by the dev chat). Uninstall is one press and a dialog, not two presses. The fold is gone. The
+  dialog asks as every dangerous action does (see "Every dangerous action asks first"). Was "Uninstall sits in the frame
+  behind a fold. Opening it is the first press, the red button the second."
 - **Settings › Jira and Claude Code act at once, and only on this computer (2026-10-31).** Work email and API token are
   not config.json keys: Test asks Jira who the token belongs to and saves nothing; Save keeps the pair where `prw jira
   login` keeps it. An empty token keeps the saved one; the email field holds the saved email and an empty one is refused.

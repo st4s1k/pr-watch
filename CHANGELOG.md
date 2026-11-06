@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Every dangerous action asks first
+
+- **Added** Seven buttons now ask before they act, each in one plain line that says what goes and whether it can be undone.
+  They are End it on the Sessions sheet, Stop on a My tickets row, Auto-merge and Auto-rebase when turned on, and × on Your instructions.
+  The others are Uninstall PR Watch and Delete a preset. Turning a switch off asks nothing.
+- **Changed** Uninstall PR Watch is one red button in Settings' sidebar. One press opens the dialog, with Keep my settings in it. The fold is gone.
+  Delete and Hide on a preset ask in Settings' own dialog, no longer in the system's.
+
 ### Next skips the PRs you have seen, and new ones carry a green New label
 
 - **Changed** After a round ends, Next stays away until two or more PRs are new. A PR a finished round passed is seen, also when you skipped it or it got a new push. One new PR beside seen ones has no Next.

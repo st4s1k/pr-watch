@@ -156,8 +156,8 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
   your hours, interval and Jira team.
 - **Edit** changes one of yours: its title, host, Jira team, hours, interval, and its repos with their switches and
   evidence. It is checked like Settings; no other preset may have its title.
-- A built-in preset never changes. **Duplicate** makes one of yours from it. **Delete** only hides it on this Mac;
-  **Restore built-ins** brings back every one you hid.
+- A built-in preset never changes. **Duplicate** makes one of yours from it. **Hide** (on a built-in) only hides it on this Mac, and
+  **Restore built-ins** brings back every one you hid. **Delete** (on one of yours) removes it for good. Both ask first.
 - Each change is saved at once. A preset another tab changed or deleted since you opened it is not saved over without
   asking.
 

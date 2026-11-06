@@ -36,7 +36,8 @@ Open it with ⚙, or the link `#settings/tickets`.
 
 Your own rules on top of PR Watch's own skill, `pr-implement`, which always runs when PR Watch's session plans and
 builds one of your tickets. A plain list: where it applies (**Every repo**, or one repo), its kind, what it is,
-**Edit** and **×**. Each change counts at once: no **Save** needed.
+**Edit** and **×**. Each change counts at once, so there is no **Save**. **×** asks first. It cannot be undone, and a
+text instruction's file is deleted.
 
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
   start, so an edit counts from the next one.

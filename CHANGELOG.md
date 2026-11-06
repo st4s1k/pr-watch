@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.307.3 · 2026-11-06
 
+### A running review card shows its step, time and actions again
+
+- **Fixed** The card of a review that runs shows its time, its action count, the model line, the step list and "What it
+  did" again, and its heading no longer ends in "step 3 of 6".
+
 ### A PR of yours says on its card what the old app said
 
 - **Changed** The merge line on a PR of yours shows only while Merge is on. It says "waits for an approval" before the

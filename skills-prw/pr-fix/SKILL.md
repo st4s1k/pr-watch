@@ -115,7 +115,8 @@ first, never `git -C`. The list:
 
 - Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
   where there are some, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
-- The skills pr-fix, tests, diagnose, check-reference and writing-std. No other skill loads.
+- The skills pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes, and your user's verify-changes when it exists
+  (its rules win over prw-verify-changes where they differ). No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm` and `git mv`. No `git commit` and no `git push`: PR Watch folds and pushes.
@@ -156,6 +157,8 @@ another way, or say in your reply why it waits.
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
 6. **Test.** A test by the `tests` skill (`../tests/SKILL.md`); a cause you do not know yet: the `diagnose` skill
    (`../diagnose/SKILL.md`) first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
+   Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's `verify-changes` when it exists, its rules on top: the smallest
+   sufficient check, run once, read from its output, not its exit code.
    Never your own `while pgrep` loop to wait for another build: it matches its own shell. Why: the maintainer,
    2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it

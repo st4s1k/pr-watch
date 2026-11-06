@@ -105,13 +105,14 @@ fn the_page_lists_the_sessions_and_opens_a_terminal_that_reaches_the_program() {
     assert_eq!(action(&server, "end-rogue", "rogue1"), 200);
     assert!(wait(|| one(&server, "rogue1").is_none()), "ended");
 
-    // The log as Markdown.
+    // The Claude log as Markdown.
+    w.plant_turns(ID);
     let export = json!({"repo": "orders", "pr": 121, "session": ID});
     let exported = server.api("POST", "/api/terminal/export", &export);
     assert_eq!(exported.code, 200, "{}", exported.body);
     let text = std::fs::read_to_string(exported.json()["path"].as_str().unwrap()).unwrap();
     assert!(
-        text.contains("ready") && text.contains("got: hello"),
+        text.contains("Fix the thing") && text.contains("Done."),
         "{text}"
     );
 

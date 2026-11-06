@@ -2,10 +2,10 @@
 //! state counts, red or green: running, no checks, never read and a read that failed keep the last one. So a run again
 //! that fails again is no turn, and neither is main's first sight.
 use prw_core::settings::Repo;
+use prw_core::when::{span, when};
 use serde_json::{json, Value};
 
 use crate::ci::secs;
-use crate::when::{span, when};
 use crate::BRANCH;
 
 /// One notification: `subtitle` under the title, `message`, the `url` a click opens, and the `group` it shares with

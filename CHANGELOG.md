@@ -8,6 +8,18 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Chat files and export
+
+- **Added** A file or pasted text you send with a chat message is kept now, and the session reads it. Before, `prw` dropped them.
+  The message names each file, and the session is told its path.
+- **Changed** Export on a session saves the turns of its Claude Code log as Markdown. It has your prompts, Claude's answers, and each
+  command with its result, folded after six lines. Before, it saved only the terminal screen. Each export keeps its own file in `exports/`.
+- **Added** The Sessions list shows the Claude sessions you open yourself, with their name and folder, as it did before the switch.
+- **Added** While a session of yours is on a ticket, PR Watch starts no Auto-rebase, conflict session, check session or fix
+  session on its PRs. Your session is on it when its name carries the ticket key. It is also on it when its folder has the PR's
+  branch checked out. The hold ends with your session.
+- **Fixed** Export no longer says "Export failed" after it saved the file. It says "Saved <file>" and shows the file.
+
 ### A teammate's PR reads as the old app read it: turn, reason and the lock's own line
 
 - **Changed** A teammate's PR you have not reviewed here now says "New PR by <name>" and waits in your turn, as before the

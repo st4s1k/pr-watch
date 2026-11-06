@@ -2,7 +2,6 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
-use prw_core::claimed;
 use prw_core::door::Kept;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -10,6 +9,7 @@ use prw_core::{checkouts, door, keep, log, settings};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::open_keys;
 use prw_pr::pr::Pr;
+use prw_sessions::owner;
 
 use crate::rebase::By;
 use crate::unsaved;
@@ -103,8 +103,12 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let behind = kept.state == "behind_main" && kept.job.starts_with("rebase-");
         let conflict = kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-");
         if behind || conflict {
-            let ticket = ctx.picture(&key)?.ticket;
-            if let Some(claim) = claimed::held(ctx.conn, &ticket) {
+            let picture = ctx.picture(&key)?;
+            if let Some(claim) = owner::held(
+                ctx.conn,
+                state_dir,
+                (&key, &picture.ticket, &picture.branch),
+            ) {
                 log::action(&format!("{key}: left alone: {claim}"));
                 continue;
             }

@@ -97,6 +97,15 @@ impl Repo {
             &self.host
         }
     }
+
+    /// The address of PR `number` on its host.
+    pub fn pr_url(&self, number: u64) -> String {
+        format!(
+            "https://{}/{}/pull/{number}",
+            self.host_or_default(),
+            self.repo
+        )
+    }
 }
 
 /// The global Auto-push switch (`auto_push.on`): on unless the config says off.

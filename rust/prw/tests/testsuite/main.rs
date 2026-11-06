@@ -99,6 +99,7 @@ mod push_refused;
 mod rebase_unsaved;
 mod reply_answered;
 mod reply_drop;
+mod reviews_background_off;
 mod reviews_ended_head_reviewed;
 mod reviews_fold_old;
 mod reviews_hung_pass;

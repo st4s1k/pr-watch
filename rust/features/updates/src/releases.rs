@@ -38,10 +38,15 @@ fn full(entry: &Value) -> bool {
     entry["draft"] != true && entry["prerelease"] != true && entry["tag_name"].is_string()
 }
 
+/// The address of the release list.
+pub fn list_path(repo: &str) -> String {
+    format!("repos/{repo}/releases?per_page=30")
+}
+
 /// The newest 30 releases of `repo` (drafts and pre-releases too). When they hold no full release (betas piled up),
 /// GitHub's Latest goes after them: the newest full release, which an update with Beta updates off takes.
 pub fn list(host: &str, repo: &str) -> Result<Vec<Value>, String> {
-    let mut entries = api(host, &format!("repos/{repo}/releases?per_page=30"))?
+    let mut entries = api(host, &list_path(repo))?
         .as_array()
         .cloned()
         .unwrap_or_default();

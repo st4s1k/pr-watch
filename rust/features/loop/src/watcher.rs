@@ -11,9 +11,10 @@ use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 
 use crate::chip::{self, Facts};
-use crate::net::Place;
+use crate::pause::Pause;
 use crate::round::{self, Outcome};
 use crate::schedule::{self, Timing};
+use crate::stuck;
 
 /// How often, in the clock's seconds, the settings and the power are looked at.
 const SLICE: f64 = 5.0;
@@ -28,8 +29,7 @@ struct Mark {
     last_end: Option<Instant>,
     /// When the last check ended and what it said.
     last: Option<(i64, String, bool)>,
-    /// Since when, and for what, a place cannot be reached.
-    paused: Option<(i64, Place)>,
+    paused: Option<Pause>,
     daily: String,
 }
 
@@ -120,32 +120,38 @@ impl Watcher {
         }
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, registry) = (self.state_dir.clone(), self.registry.clone());
-        let work = tokio::task::spawn_blocking(move || round::run(&state_dir, &registry));
-        let outcome = match tokio::time::timeout(limit(), work).await {
+        let mut work = tokio::task::spawn_blocking(move || round::run(&state_dir, &registry));
+        let outcome = match tokio::time::timeout(limit(), &mut work).await {
             Ok(Ok(outcome)) => outcome,
             Ok(Err(_)) => Outcome::failed("a check panicked".into()),
             Err(_) => {
                 let said = format!("check: stopped after {} s, its limit", limit().as_secs());
                 log::action(&said);
                 round::reported(&self.state_dir, None, &said);
+                stuck::end(work).await;
                 Outcome::failed(said)
             }
         };
         let now = clock::now();
         {
             let mut mark = self.mark();
-            match (outcome.paused, mark.paused) {
+            match (outcome.paused, mark.paused.take()) {
                 (Some(place), None) => {
-                    log::action(&place.text());
-                    mark.paused = Some((now, place));
+                    // it begins now; the log says "paused" once it shows (a minute old)
+                    log::action(&format!("no network: waiting for {}", place.name()));
+                    mark.paused = Some(Pause::begin(now, place));
                     uncounted::paused(true, now);
                 }
-                (None, Some((_, place))) => {
-                    log::action(&format!("{} answers again", place.name()));
-                    mark.paused = None;
+                (None, Some(pause)) => {
+                    log::action(&format!("{} answers again", pause.place.name()));
                     uncounted::paused(false, now);
                 }
-                _ => {}
+                (_, kept) => mark.paused = kept,
+            }
+            if let Some(pause) = mark.paused.as_mut() {
+                if pause.tell_now() {
+                    log::action(&pause.place.text());
+                }
             }
             mark.running = false;
             mark.last_end = Some(Instant::now());
@@ -239,7 +245,7 @@ impl Watcher {
             off: self.off.load(Ordering::SeqCst),
             asked: self.asked.load(Ordering::SeqCst),
             checking: mark.running,
-            paused: mark.paused,
+            paused: mark.paused.as_ref().and_then(Pause::seen),
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };

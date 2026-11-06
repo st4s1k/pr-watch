@@ -1,10 +1,28 @@
 //! Running an outside program with a limit: a call that goes past it is killed. The gh and git adapters share it.
 use std::io::Read;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 const LOOK: Duration = Duration::from_millis(20);
+
+static HALTED: AtomicBool = AtomicBool::new(false);
+
+/// Ends what runs: while halted, every call fails at once and a program that runs is killed. The loop halts a check
+/// that ran past its limit, so what it started stops with it, and lets go once the check has unwound.
+pub fn halt(on: bool) {
+    HALTED.store(on, Ordering::SeqCst);
+}
+
+/// True while calls are halted: what runs is the check that was stopped, unwinding.
+pub fn is_halted() -> bool {
+    HALTED.load(Ordering::SeqCst)
+}
+
+fn halted(name: &str) -> Failed {
+    Failed::Said(format!("{name} was stopped: its check ran past its limit"))
+}
 
 /// One call's answer and how long it took.
 #[derive(Debug)]
@@ -21,8 +39,43 @@ pub enum Failed {
     Said(String),
 }
 
+/// What gh says when the network is gone.
+const NETWORK: [&str; 11] = [
+    "error connecting",
+    "dial tcp",
+    "no such host",
+    "could not resolve",
+    "connection refused",
+    "connection reset",
+    "network is unreachable",
+    "i/o timeout",
+    "timed out",
+    "tls handshake",
+    "unable to connect",
+];
+
+/// True when a failure's words say the network is gone: a timeout, DNS, a refused or reset connection. A pause, not an
+/// error.
+pub fn says_network(why: &str) -> bool {
+    let why = why.to_lowercase();
+    NETWORK.iter().any(|words| why.contains(words))
+}
+
+impl Failed {
+    /// True when the call failed because the network is gone.
+    pub fn is_network(&self) -> bool {
+        match self {
+            Failed::TimedOut => true,
+            Failed::Said(why) => says_network(why),
+        }
+    }
+}
+
 /// Run `command` (its program, arguments and environment set by the adapter), killed after `limit`.
 pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, Failed> {
+    if is_halted() {
+        return Err(halted(name));
+    }
     let began = Instant::now();
     let mut child = command
         .stdin(Stdio::null())
@@ -35,6 +88,11 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, F
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
+            Ok(None) if is_halted() => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(halted(name));
+            }
             Ok(None) if began.elapsed() >= limit => {
                 let _ = child.kill();
                 let _ = child.wait();

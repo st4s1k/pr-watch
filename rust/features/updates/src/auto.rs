@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use crate::here::Here;
 use crate::hold;
 use crate::time::{self, Window};
-use crate::{apply, look, notes, saved};
+use crate::{apply, look, notes, quick, saved};
 
 /// The first bullet of the newest release's changelog section, without its Added/Changed/Fixed tag.
 fn first_change() -> String {
@@ -155,6 +155,9 @@ pub fn tick(state_dir: &Path) -> bool {
     let checked = kept["checkedAt"].as_str().and_then(clock::parse);
     if time::due(cfg.interval, checked, !kept["error"].is_null(), now) {
         look::check(state_dir, false);
+        quick::mark();
+    } else {
+        quick::run(state_dir, cfg.interval);
     }
     cfg.auto
         && !prw_loop::check_running(state_dir, now)

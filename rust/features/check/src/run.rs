@@ -4,7 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::thread;
 use std::time::Duration;
 
-use prw_core::gh::Gh;
+use prw_core::gh::{says_network, Gh};
+use prw_core::process;
 use prw_core::settings::{self, Repo};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
@@ -17,7 +18,7 @@ use serde_json::{json, Value};
 
 use crate::progress::{Progress, RepoRead};
 use crate::repo::{self, Call};
-use crate::{acts, merged, oldrows, settled};
+use crate::{acts, faillog, merged, oldrows, settled};
 
 const LIMIT_SECS: u64 = 240;
 
@@ -142,6 +143,10 @@ pub fn once(
             })
             .collect()
     });
+    // stopped at its limit while it read: it writes and starts nothing more
+    if process::is_halted() {
+        return Err(usage("the check was stopped at its limit"));
+    }
     let (mut found, mut names, mut failed) = (Vec::<Picture>::new(), Vec::new(), Vec::new());
     let (mut timed, mut unread) = (Vec::<RepoRead>::new(), Vec::new());
     for ((repo, known), (took, read)) in repos.iter().zip(&numbers).zip(reads) {
@@ -158,9 +163,14 @@ pub fn once(
                 one.prs = read.pictures.len();
                 found.extend(read.pictures);
                 names.extend(read.names);
+                if let Some(line) = faillog::worked(ctx.conn, &repo.name) {
+                    log::action(&line);
+                }
             }
             Err(why) => {
-                log::action(&why);
+                if let Some(line) = faillog::failed(ctx.conn, &repo.name, &why, now) {
+                    log::action(&line);
+                }
                 unread.extend(
                     known
                         .iter()
@@ -224,6 +234,7 @@ pub fn once(
     let jira = prw_tickets::check(state_dir, ctx.reg, ctx.conn, now);
     prw_chat::session::sweep(state_dir, ctx.conn, now);
     prw_errors::oldstate::look(state_dir, ctx.conn, now);
+    crate::rogue::check(ctx.conn, state_dir);
     prw_sessions::usage::keep_series(ctx.conn, state_dir, now);
     let calls: Vec<&Call> = timed.iter().flat_map(|one| &one.calls).collect();
     let report = Report {
@@ -265,7 +276,8 @@ fn act(ctx: &mut Ctx, state_dir: &std::path::Path, failed: &[(String, String)]) 
     let (_, push) = log::captured(|| prw_push::act::run(ctx, state_dir));
     let (_, rebase) = log::captured(|| prw_rebase::act::run(ctx, state_dir));
     prw_fix::act::run(ctx, state_dir);
-    let (_, reviews) = log::captured(|| prw_reviews::act::run(ctx, state_dir));
+    let offline = failed.iter().any(|(_, why)| says_network(why));
+    let (_, reviews) = log::captured(|| prw_reviews::act::run(ctx, state_dir, offline));
     let (_, merge) = log::captured(|| prw_merge::act::run(ctx, state_dir, &unread));
     let queued = prw_reviews::act::queued(ctx);
     acts::lines(&[rebase, reviews, merge, push], queued)

@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_settings::fields::FIELDS;
 
 /// Fields nothing reads yet. It may only shrink: a field leaves it when code reads it (the test says so).
-const UNREAD: &[&str] = &["update_branch"];
+const UNREAD: &[&str] = &[];
 
 /// Fields the settings crate reads itself (its rules resolve them) and others get by calling it: the field and the
 /// call that code outside settings/ makes to read it.

@@ -12,14 +12,16 @@ use prw_sessions::{end, record};
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
 use crate::{
-    claim, closes, holds, hung, level, pass, plan, refschange, short, shortlook, start, textpass,
-    ticketprint, view,
+    claim, closes, holds, hung, lacking, level, netcut, pass, plan, refschange, short, shortlook,
+    start, textpass, ticketprint, view,
 };
 
 /// The note of why a PR gets no pass by itself (its size).
 pub const NOT_STARTED: &str = "notstarted";
 
-pub fn run(ctx: &mut Ctx, state_dir: &Path) {
+/// `offline`: this check could not reach GitHub, so a pass its network drop cut off is paused.
+pub fn run(ctx: &mut Ctx, state_dir: &Path, offline: bool) {
+    lacking::run(state_dir);
     crate::session::sweep(ctx, state_dir);
     let done = closes::run(ctx, state_dir)
         .and_then(|()| settle(ctx, state_dir))
@@ -29,7 +31,22 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) {
         .and_then(|()| discover(ctx, state_dir))
         .and_then(|()| shortlook::run(ctx, state_dir))
         .and_then(|()| start::next(ctx, state_dir))
+        .and_then(|()| {
+            if offline {
+                netcut::run(ctx, state_dir)
+            } else {
+                Ok(())
+            }
+        })
         .and_then(|()| view::write(ctx, state_dir));
+    if let Err(why) = done {
+        log::action(&format!("review: {}", why.line));
+    }
+}
+
+/// While GitHub or Claude cannot be reached, nothing is checked; the passes the drop cut off are paused.
+pub fn offline(ctx: &mut Ctx, state_dir: &Path) {
+    let done = netcut::run(ctx, state_dir).and_then(|()| view::write(ctx, state_dir));
     if let Err(why) = done {
         log::action(&format!("review: {}", why.line));
     }

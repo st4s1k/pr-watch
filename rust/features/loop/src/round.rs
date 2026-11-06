@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use prw_core::table::Registry;
-use prw_core::{clock, log, paths, store};
+use prw_core::{clock, log, paths, process, store};
 use prw_errors::Report;
 
 use crate::net::{self, Place};
@@ -37,6 +37,9 @@ pub fn reported(state_dir: &Path, repo: Option<&str>, why: &str) {
 
 pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
     if let Some(place) = net::waiting_for(state_dir) {
+        if let Ok(mut conn) = store::open(&paths::db(state_dir)) {
+            prw_check::pause_cut_passes(state_dir, registry, &mut conn, clock::now());
+        }
         return Outcome {
             said: place.text(),
             paused: Some(place),
@@ -59,6 +62,11 @@ pub fn run(state_dir: &Path, registry: &Registry) -> Outcome {
             .map_err(|failure| failure.line)
         });
     match report {
+        // stopped at its limit: the loop has said so, this one is only the unwinding
+        Err(why) if process::is_halted() => {
+            steps::failed(state_dir, &why, clock::now());
+            Outcome::failed(why)
+        }
         Err(why) => {
             log::action(&format!("check: failed: {why}"));
             reported(state_dir, None, &why);

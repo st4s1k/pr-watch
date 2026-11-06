@@ -28,7 +28,8 @@ impl Job<'_> {
     }
 
     /// `<job>-<ticket>-<repo>-<pr>`: no PR yet, no PR part; no ticket, no ticket part. The ticket keeps its case. A
-    /// part of a ticket in another repo (`<KEY>@<repo>`) names its repo once.
+    /// part of a ticket in another repo (`<KEY>@<repo>`) names its repo once. A space, `.` or `:` becomes `-`: tmux
+    /// refuses them in a name.
     pub fn name(&self) -> String {
         let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
@@ -37,7 +38,7 @@ impl Job<'_> {
         parts
             .iter()
             .filter(|part| !part.is_empty())
-            .map(|part| part.replace(' ', "-"))
+            .map(|part| part.replace([' ', '.', ':'], "-"))
             .collect::<Vec<_>>()
             .join("-")
     }

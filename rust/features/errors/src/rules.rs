@@ -3,12 +3,16 @@
 use prw_core::{clock, settings};
 use std::path::Path;
 
+use crate::text;
+
 pub const SEVERITIES: [&str; 4] = ["info", "warning", "error", "critical"];
 /// An acknowledged error this long quiet comes back when it happens again (unless its caller says when it works again).
 pub const REOPEN_AFTER: i64 = 60 * 60;
 /// An announced error fixed this long is announced as working again; one back before that goes on in the same stretch.
 pub const STAYS_FIXED: i64 = 10 * 60;
 const STILL_FAILING_MINUTES: i64 = 30;
+/// Errors with one cause announced this close (seconds) are one notification.
+pub const SAME_CAUSE: i64 = 10 * 60;
 
 /// What the rules need of a record.
 pub struct Facts<'a> {
@@ -50,6 +54,23 @@ pub fn next_notice(facts: &Facts, now: i64, every_minutes: i64) -> Option<&'stat
         return None;
     }
     (now - told >= every_minutes * 60).then_some("still")
+}
+
+/// What errors must share to be one notification: the failure itself, whatever repo, step or gh command met it
+/// ("orders watch failed: gh: HTTP 401" and "web watch failed: gh: HTTP 401" are gh logged out, once).
+pub fn cause(message: &str) -> String {
+    let said = message
+        .split_once(" failed: ")
+        .map_or(message, |(_, why)| why);
+    text::key("", without_gh_command(said), None)
+}
+
+/// A failure without the `gh pr list: ` gh puts in front of it.
+fn without_gh_command(said: &str) -> &str {
+    said.strip_prefix("gh ")
+        .and_then(|rest| rest.split_once(": "))
+        .filter(|(command, _)| !command.contains(':'))
+        .map_or(said, |(_, failure)| failure)
 }
 
 /// (text, subtitle) of an announcement.
@@ -120,6 +141,22 @@ mod tests {
             next_notice(&warning, 0, 30),
             None,
             "a warning shows only in the panel"
+        );
+    }
+
+    #[test]
+    fn one_failure_met_by_two_repos_is_one_cause() {
+        assert_eq!(
+            cause("orders watch failed: gh: HTTP 401: Bad credentials"),
+            cause("web watch failed: gh: HTTP 401: Bad credentials")
+        );
+        assert_eq!(
+            cause("web watch failed: gh pr list: HTTP 502"),
+            cause("orders: GitHub read failed: gh api repos/acme/orders: HTTP 502")
+        );
+        assert_ne!(
+            cause("web watch failed: HTTP 401"),
+            cause("web watch failed: HTTP 404")
         );
     }
 

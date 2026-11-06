@@ -87,6 +87,31 @@ impl Here {
         place(&url)
     }
 
+    /// (remote, branch, ref) a checkout updates from, e.g. ("origin", "main", "origin/main"): `wanted` is the setting
+    /// `update_branch` (`main` or `origin/main`); empty, the branch this copy tracks.
+    pub fn track(&self, git: &Git, wanted: &str) -> Result<(String, String, String), String> {
+        let run = |args: &[&str]| git.run(&self.dir, args).map_err(said);
+        let remotes = run(&["remote"])?;
+        let wanted = if wanted.is_empty() {
+            run(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).map_err(|_| {
+                "the current branch has no upstream; set update_branch (e.g. main)".to_string()
+            })?
+        } else {
+            wanted.to_string()
+        };
+        if let Some((head, rest)) = wanted.split_once('/') {
+            if !rest.is_empty() && remotes.split_whitespace().any(|remote| remote == head) {
+                return Ok((head.into(), rest.into(), wanted.clone()));
+            }
+        }
+        let current = run(&["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
+        let remote = run(&["config", &format!("branch.{current}.remote")])
+            .ok()
+            .filter(|remote| !remote.is_empty())
+            .unwrap_or_else(|| "origin".into());
+        Ok((remote.clone(), wanted.clone(), format!("{remote}/{wanted}")))
+    }
+
     pub fn changelog(&self) -> String {
         fs::read_to_string(self.dir.join("CHANGELOG.md")).unwrap_or_default()
     }

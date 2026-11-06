@@ -6183,6 +6183,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   last heard, never "starts next". Was: any session not ended held the PR, so an idle fix session whose job had ended
   stopped the review for 30 minutes. Why: on 2026-11-05 a card sat at "Queued · starts next" for over 10 minutes. The
   review retried every 80 seconds, and nothing on the card said what it waited for.
+  Then (2026-11-06, the dev chat added it): the ticket's row and button follow the record. A plan or build session
+  that ended with no done, with the step still read, plan, build or test, is started again once by the check (Plan by
+  itself on). The end word's own start counts as that once. After a second end the row says "Its session ended" in
+  amber with Resume, and Errors holds one record. Resume gives the session its one start again. Was: nothing at the
+  ticket's level looked at an ended session, so API-4849 sat at plan with no words and no button.
 - **The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).** A check starts at once, then
   `check_interval` seconds after the last one ended (60 by default, 30 at least); outside the working hours it waits
   `after_hours_interval` (3600, 60 at least); 0 is Manual in both, and then only Check now checks. The hours are read in

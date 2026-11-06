@@ -6583,6 +6583,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   dashboard when the window shows another page of the same server. General's Title is shown first, so 39 settings show
   first, not 38. Why: the item "Settings in Rust" part 1 (the maintainer, 2026-10-31: "settings is not the same"; General
   said "Your name on this page" and showed no field; 2026-11-03: the only way back was the menu bar app).
+  Then (2026-11-06): the title in the dashboard's header renames in place. A double-click makes it a field in the title's
+  own font, size and colour, with the dotted underline of the one-line fields; what you type shows as the title. Enter
+  saves through this setting's save (Undo last save works), Escape puts the old title back, a click away saves, as
+  Finder's rename does, and an empty title keeps the old one. The hover says "Double-click to rename". The maintainer:
+  "double click from main page on the title should make it an input, editable with an underline, but keep the font
+  style and size as it was when not editable, out would be like a preview before hitting enter and saving"; on a
+  click away: "no keep it as in finder".
 - **The Sessions card's groups have air above them, and its fold looks like the devboard's other folds (2026-10-31).**
   Runners, Your pr-watch sessions and the fold of the other Claude sessions each have 6 px more above them (the sheet's
   other try, 10 px, was not chosen); a heading stays 3 px above its first row, and rows stay 22 px. The fold has the

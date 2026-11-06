@@ -66,6 +66,33 @@ pub fn line(ctx: &Ctx, key: &str, row: &ItemRow) -> Result<String, Failure> {
     ))
 }
 
+/// The lines that tell a pass which findings your session answered and has not heard the review's verdict on, with
+/// its answer; empty when none is in Debating.
+pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+    let rows = prw_pr::debate::debating(ctx, key)?;
+    if rows.is_empty() {
+        return Ok(String::new());
+    }
+    let (repo, number) = prw_push::split(key)?;
+    let mut text = String::from(
+        "debating: your session answered these findings. Check each answer as you checked the code, then give your verdict on each:\n",
+    );
+    for (id, _) in rows {
+        let found = detail(ctx, key, &id)?;
+        let said = keep::note_get(ctx.conn, "said", &format!("{key}/{id}"))?.unwrap_or_default();
+        text.push_str(&format!(
+            "{id} {} {}: your session said: {}\n",
+            found.place(),
+            found.title,
+            said.split_whitespace().collect::<Vec<_>>().join(" ")
+        ));
+    }
+    text.push_str(&format!(
+        "settle each with `prw review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)\n"
+    ));
+    Ok(text)
+}
+
 fn check(at: usize, one: &Found) -> Result<(), Failure> {
     let which = at + 1;
     if one.title.trim().is_empty() || one.problem.trim().is_empty() {

@@ -6891,6 +6891,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   answers it no more, and the review's verdicts refuse it; only your pick on the card settles it. The review's other
   verdicts are agreed, not a problem and left as is. A finding whose fix only narrows the problem (`"closes": false`)
   is refused by `self-end`, as the old app did. Why: the parity check found findings that stayed Debating for ever.
+  Then (2026-11-06, the dev chat added it from the old app, no new yes) your session's answer wakes the review. The old
+  app did this. `prw reply` on a finding sets a note that the answer is unread. The PR is then In review before Fixing.
+  A private pass is queued, and it names each Debating finding with the answer and asks for `prw review settle`.
+  The verdict takes the note away. So does the end of a pass that began after the answer. A pass that gives no verdict
+  is then not started again for the same answer. The fix session is not told a Debating finding. A PR with one is never
+  picked to merge. A card counts the review's unmarked findings, Debating included, as point 1 of the ready check. One
+  sent to you is point 7. The card then reads Not ready and its fold draws the finding with its mark box.
+  Why: orders#180's finding f3 sat in Debating for 39 minutes with no review, and its card said "Ready to merge".
 - **A telling is claimed before it is sent (2026-11-06).** `tell::once` takes the note of what a session heard in one
   write, then sends, and gives the note back if the send fails. Two checks at the same moment used to tell the session
   twice whenever one ran slightly behind the other; the test `two_checks_at_the_same_moment_tell_the_session_once` only

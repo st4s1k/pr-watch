@@ -127,16 +127,16 @@ fn missing(card: &Card) -> Vec<Value> {
         found.push(plain(1, "reviewing", "Private review runs", "the review"));
     } else if !pic.reviewed() {
         found.push(json!({"point": 1, "kind": "unreviewed", "say": "No private review of this head", "owner": "the review"}));
-    } else if pic.findings > 0 {
+    } else if card.open_findings() > 0 {
         found.push(counted(
             point(
                 1,
                 "findings",
-                &plural(pic.findings, "finding"),
+                &plural(card.open_findings(), "finding"),
                 &owner,
                 Some("Send to my session"),
             ),
-            pic.findings,
+            card.open_findings(),
         ));
     }
     if !card.lock_live && pic.reviewed() && card.state == "staged" {
@@ -221,7 +221,9 @@ fn missing(card: &Card) -> Vec<Value> {
         );
         item["act"] = json!("Set aside or Keep, in the ⋯ menu");
         found.push(item);
-    } else if ["your_call", "merge_refused"].contains(&card.state.as_str()) {
+    } else if ["your_call", "merge_refused"].contains(&card.state.as_str())
+        || card.finding_for_you()
+    {
         found.push(point(
             7,
             "calls",

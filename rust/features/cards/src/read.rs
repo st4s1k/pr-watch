@@ -130,6 +130,32 @@ impl Card {
     pub fn open(&self) -> bool {
         !self.ended
     }
+
+    /// The review's own findings with no mark (open, asked, debating, agreed, your call): the merge waits on each.
+    pub fn unsettled(&self) -> u32 {
+        let own = self.items.iter().filter(|item| {
+            item.kind == "finding" && prw_pr::items::mark_of(&item.state).is_empty()
+        });
+        self.pic.findings + u32::try_from(own.count()).unwrap_or(u32::MAX)
+    }
+
+    /// The findings point 1 counts: your threads not resolved and the review's unmarked findings. One gone to you is
+    /// point 7, one fixed locally is only not pushed.
+    pub fn open_findings(&self) -> u32 {
+        let for_you = self
+            .items
+            .iter()
+            .filter(|item| item.kind == "finding" && item.state == "your_call")
+            .count();
+        self.unsettled() - u32::try_from(for_you).unwrap_or(0)
+    }
+
+    /// A finding of the review went to you: it waits for your pick.
+    pub fn finding_for_you(&self) -> bool {
+        self.items
+            .iter()
+            .any(|item| item.kind == "finding" && item.state == "your_call")
+    }
 }
 
 /// Every PR prw keeps, by key.

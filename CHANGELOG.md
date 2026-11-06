@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A finding the review has not settled keeps the card from saying ready
+
+- **Fixed** A PR with an open, asked, debating or agreed finding of the private review read "Ready to merge · all clear". The fold with the finding's mark box stayed shut. The card now counts those findings, reads Not ready and lists them. A finding sent to you counts under your call.
+- **Fixed** The Merge step on the card waits for those findings too.
+
 ### A double-click renames the title in the header
 
 - **Added** A double-click on the title at the top of the dashboard turns it into a field. It keeps the title's font and size, with a dotted line under it. What you type shows as the title.

@@ -112,6 +112,9 @@ fn a_prs_state_is_kept_and_owned() {
 
 fn the_door() {
     let s = Sandbox::new(PRW);
+    for number in 170..=176 {
+        common::auto_on(&s, &format!("orders#{number}"));
+    }
     // Auto-merge is off until the config says on: a PR approved and green is Merging only with it on
     s.config(r#"{"auto_merge": {"on": true}}"#);
 

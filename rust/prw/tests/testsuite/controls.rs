@@ -310,6 +310,9 @@ fn the_controls_built_for_the_switch_work() {
     assert_eq!(config()["working_hours"]["from"], "09:00", "nothing saved");
 
     // Auto-push: the card's own switch, which needs the card's Auto-fix
+    let fix_on =
+        press(json!({"action": "thread-autofix", "repo": "orders", "pr": 167, "on": true}));
+    assert_eq!(fix_on.code, 200, "{}", fix_on.body);
     let pushed =
         press(json!({"action": "thread-autopush", "repo": "orders", "pr": 167, "on": false}));
     assert_eq!(pushed.code, 200, "{}", pushed.body);

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A PR of yours first met starts with Auto-fix and Auto-push off
+
+- **Fixed** A PR of yours that PR Watch meets for the first time now has Auto-fix and Auto-push off. Its card shows
+  both for you to turn on. Before, the Rust app turned both on, so a fix session could start and push by itself.
+- **Changed** A switch you turned on or off by hand is kept. The global Enable Auto-fix stays on by default.
+
 ### A ticket Jira shows as deployed or verified is not "Its session ended"
 
 - **Fixed** A ticket in Verified on Dev whose plan session had ended showed "Its session ended" in amber, with Resume. The same held for any status named "deployed" or "verified". Its PR had merged before PR Watch kept PRs, so only the status said it was delivered. Such a ticket now stays quiet, like one in testing.

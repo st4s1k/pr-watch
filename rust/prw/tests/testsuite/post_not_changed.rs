@@ -42,6 +42,7 @@ fn check(w: &World, now: &str) {
 /// A PR in Fixing whose only open thread has a written "not changed" reply, nothing staged.
 fn written(config: &str) -> (World, Remote) {
     let w = World::new(config);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, threads(None));
     check(&w, T0);

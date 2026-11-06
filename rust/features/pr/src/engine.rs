@@ -176,7 +176,7 @@ impl Ctx<'_> {
         picture.staged_unread =
             picture.staged_fixes && keep::note_get(self.conn, STAGED_UNREAD, key)?.is_some();
         picture.hold_push =
-            !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(true));
+            !(self.auto_push && keep::switch(self.conn, key, "auto_push")?.unwrap_or(false));
         self.merge_facts(&mut picture)?;
         Ok(picture)
     }

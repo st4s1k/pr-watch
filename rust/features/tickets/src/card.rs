@@ -57,14 +57,14 @@ pub fn of(
         .filter_map(|one| question_of(state_dir, conn, one))
         .collect();
     let plan = plan::of(state_dir, key);
-    let said = say::of(conn, key, &plan, prs);
+    let said = say::of(state_dir, conn, key, &plan, prs);
     let criteria: Vec<Value> = plan
         .criteria
         .iter()
         .map(|one| json!({"text": one.text, "status": if one.status == "planned" { "" } else { &one.status }}))
         .collect();
     let planning = matches!(
-        stage::of(conn, key, None, false)
+        stage::of(state_dir, conn, key, None, false)
             .and_then(|one| one["state"].as_str().map(String::from))
             .as_deref(),
         None | Some("read" | "plan")

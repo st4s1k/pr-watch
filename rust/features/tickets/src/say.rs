@@ -1,6 +1,8 @@
 //! A ticket card's owner line, the words the page prints under a subtask and on a story's group card: where PR Watch's
 //! work on the ticket is and whose move it is. `owner` is "You:" while it waits for you, else "Nothing for you now:";
 //! `say` goes lowercase-first after it; `tone` is "you", "run", or "" once the delivery is done.
+use std::path::Path;
+
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
@@ -65,7 +67,7 @@ fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
 
 /// The card's {"say", "owner", "tone"} for `key`: the delivery's end first, then what waits for you (Claude Code's
 /// dialog, a question), then the step it is on.
-pub fn of(conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
+pub fn of(state_dir: &Path, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
     let step = work::step_of(conn, key);
     let step = step.as_deref();
     let (say, yours) = if step == Some("done") {
@@ -75,7 +77,7 @@ pub fn of(conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
             "you stopped it. Resume goes on from its plan.".to_string(),
             true,
         )
-    } else if ended::of(conn, key).is_some() {
+    } else if ended::of(state_dir, conn, key).is_some() {
         (
             "its session ended. Resume goes on from its plan.".to_string(),
             true,

@@ -118,6 +118,10 @@ pub fn ended_on(ctx: &mut Ctx, key: &str, head: &str) -> Result<(), Failure> {
         return keep::note_del(ctx.conn, crate::short::NOTE, key);
     }
     keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key)?;
+    let began = keep::note_get(ctx.conn, prw_pr::engine::PASS_MARK, key)?
+        .and_then(|mark| serde_json::from_str::<prw_pr::picture::Mark>(&mark).ok())
+        .map(|mark| mark.at);
+    prw_pr::debate::pass_ended(ctx.conn, key, began.as_deref())?;
     keep::note_put(ctx.conn, prw_pr::engine::PASS_ENDED, key, head)?;
     keep::note_put(
         ctx.conn,

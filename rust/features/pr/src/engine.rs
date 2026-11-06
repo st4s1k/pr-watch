@@ -163,6 +163,9 @@ impl Ctx<'_> {
         picture.findings = picture
             .findings
             .max(crate::items::open_findings(self, key)?);
+        let debating = crate::debate::debating(self, key)?;
+        picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
+        picture.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
         picture.pass_active = door::read(self.conn, PASS, key)?
             .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused"));

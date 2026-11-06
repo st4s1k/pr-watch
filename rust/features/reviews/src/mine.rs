@@ -208,6 +208,7 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
             said.push_str(&format!("{}\n", findings::line(ctx, key, row)?));
         }
     }
+    said.push_str(&findings::debating_lines(ctx, key)?);
     if let Some((false, ref line)) = refs_due {
         said.push_str(&format!("{line}\n"));
     }

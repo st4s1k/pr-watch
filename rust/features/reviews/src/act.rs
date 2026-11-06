@@ -166,7 +166,8 @@ fn queue_if_needed(
     let out_of_date = ticketprint::marked(ctx.conn, key).is_some()
         || refschange::marked(ctx.conn, key).is_some()
         || textpass::marked(ctx.conn, key).is_some()
-        || picture.staged_unread;
+        || picture.staged_unread
+        || picture.debate_unread;
     let news = picture.news();
     if !out_of_date
         && news.is_empty()
@@ -175,7 +176,8 @@ fn queue_if_needed(
         return Ok(());
     }
     if !by_itself(ctx, state_dir, rules, key) {
-        // no review will read the staged fixes: they go on
+        // no review will read the staged fixes or the answers: they go on
+        prw_pr::debate::forget(ctx.conn, key)?;
         return keep::note_del(ctx.conn, prw_pr::engine::STAGED_UNREAD, key);
     }
     if let Some(why) = rules.too_big(picture.size) {

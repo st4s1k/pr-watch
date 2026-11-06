@@ -122,6 +122,7 @@ pub fn verdict(
     let row = waiting(ctx, key, id)?;
     let (by, job) = (format!("session:{session}"), ctx.row(key)?.0.job);
     let at = format!("{key}/{id}");
+    debate::read(ctx.conn, (key, id))?;
     let ends = |ctx: &mut Ctx, event: &str| {
         items::mov(ctx, key, id, event, &by, &job, None)?;
         keep::note_put(ctx.conn, SAID, &at, &texts[0])

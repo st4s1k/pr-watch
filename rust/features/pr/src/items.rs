@@ -81,15 +81,9 @@ pub fn mov(
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
 }
 
-/// The states of a finding that still wait for a fix: the review's, the fix session's and yours.
-pub const OPEN_FINDING: [&str; 6] = [
-    "open",
-    "asked",
-    "debating",
-    "agreed",
-    "fixed_locally",
-    "your_call",
-];
+/// The states of a finding that still wait for a fix: the review's, the fix session's and yours. Debating is the
+/// review's (its answer to your session), so it holds the merge but not the fix session (`picture.debating`).
+pub const OPEN_FINDING: [&str; 5] = ["open", "asked", "agreed", "fixed_locally", "your_call"];
 
 /// How many findings of the PR (items of kind finding) still wait for a fix.
 pub fn open_findings(ctx: &Ctx, pr: &str) -> Result<u32, Failure> {

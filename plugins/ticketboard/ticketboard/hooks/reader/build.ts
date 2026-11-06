@@ -139,7 +139,7 @@ export async function build(facts: Facts, ask: Ask): Promise<Data> {
   return data
 }
 
-// Only the Jira card, for the board's own 2-minute Jira read: a cold Jira (about 15 s) never holds up the board
+// Only the Jira card, for the board's own Jira read, asked by the 30 s probe: a cold Jira (about 15 s) never holds up the board
 export async function jiraOnly(facts: Facts, cwd: string, key: string, tickets: string, seen: Record<string, string>): Promise<Jira & { story?: string }> {
   const at = await locate(facts, cwd, key, tickets)
   if (!at.ok) return { ok: false, why: at.why, tickets: [], events: [], new: 0 }

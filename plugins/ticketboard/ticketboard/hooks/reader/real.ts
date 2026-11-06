@@ -227,6 +227,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
     },
     nowMs: () => io.now(),
     config,
+    jiraSync: async (story, cwd) => (await ran([join(await home(), '.local/bin/prw'), 'jira', 'sync', story], cwd, 120000)) !== null,
     ...jiraFacts(io, cached, config, home),
   }
 }

@@ -68,6 +68,8 @@ export interface Facts {
   nowMs(): Promise<number>
   // the pr-watch config (tickets_dir, state_dir, jira_site); '' when it cannot say
   config(key: string): Promise<string>
+  // one `prw jira sync <story>` in the repo; true when it exited 0
+  jiraSync(story: string, cwd: string): Promise<boolean>
   // Jira; each rejects with JiraError when Jira cannot be read
   jiraSite(): Promise<string>
   jiraIssues(keys: string[]): Promise<JiraIssue[]>

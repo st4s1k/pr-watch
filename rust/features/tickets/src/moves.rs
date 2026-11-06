@@ -300,7 +300,7 @@ pub fn follow(
         read::all(read)
             .into_iter()
             .find(|row| row["key"] == key)
-            .and_then(|row| row["parent"]["key"].as_str())
+            .and_then(|row| points::story_of(row))
             .unwrap_or("")
             .to_string()
     };
@@ -330,7 +330,7 @@ pub fn follow(
             let story = read::all(read)
                 .into_iter()
                 .find(|row| row["key"] == key.as_str())
-                .and_then(|row| row["parent"]["key"].as_str().map(String::from))
+                .and_then(|row| points::story_of(row).map(String::from))
                 .unwrap_or_else(|| key.clone());
             match qa_cannot(jira, &story) {
                 Ok(true) => status = "Closed".into(),

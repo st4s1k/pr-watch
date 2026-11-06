@@ -14,6 +14,11 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** The fix session is no longer told a finding that is in Debating again and again. A PR with such a finding is never picked to merge.
 - **Changed** A pass that ends without a verdict is not started again for the same answer. The finding stays in Debating, and the card says so.
 
+### A Task under an epic is a lone ticket for Jira moves
+
+- **Fixed** A Task whose parent is an epic was read as a subtask of that epic, so PR Watch wrote nothing to it. Its merge now takes the story row, so it moves, or asks, as Settings says. A ticket whose status comment says QA cannot test it goes to Closed, never Ready to Test.
+- **Fixed** The ticket workflow skill now says the same for a ticket that QA cannot test.
+
 ### A finding the review has not settled keeps the card from saying ready
 
 - **Fixed** A PR with an open, asked, debating or agreed finding of the private review read "Ready to merge · all clear". The fold with the finding's mark box stayed shut. The card now counts those findings, reads Not ready and lists them. A finding sent to you counts under your call.

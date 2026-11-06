@@ -41,9 +41,12 @@ jobs:
       - name: Rust
         run: |
           # bin/prw (rust/prw) is built here for both CPUs: rustup if the runner has none (as dev/setup.sh rust)
-          command -v cargo > /dev/null || [ -x "$HOME/.cargo/bin/cargo" ] \
+          # The runner may have cargo with no rustup (a Homebrew Rust): the second CPU target needs rustup, so it is
+          # installed whenever rustup is missing, and its cargo goes first on PATH
+          command -v rustup > /dev/null || [ -x "$HOME/.cargo/bin/rustup" ] \
             || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
-          "$HOME/.cargo/bin/rustup" target add aarch64-apple-darwin x86_64-apple-darwin
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Tests

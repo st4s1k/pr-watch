@@ -47,7 +47,7 @@ const ticketSubs = (() => {
       <span class="s2t" title=${s.title}>${s.title}</span>
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
       ${own(s, busy, onSub)}
-      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${move(s, busy, onMove)}</span>
+      <span class=${"s2nx" + (asked(s) ? " asking" : "")}><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${move(s, busy, onMove)}</span>
     </div>`;
   };
 

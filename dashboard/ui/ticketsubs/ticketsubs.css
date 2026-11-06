@@ -10,15 +10,16 @@
   .s2cnt { font-weight: 400; }
   .s2list { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content; column-gap: var(--fold-gap);
     margin: 0 calc(-1 * var(--space-s)); }   /* the columns are the list's, one set for every line: they fit their widest content */
-  .s2 { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; grid-template-rows: minmax(24px, auto); row-gap: 0; align-items: center;
+  .s2 { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; grid-template-rows: minmax(26px, auto); row-gap: 0; align-items: center;
     margin: 0 0 var(--space-s); padding: var(--space-xs) var(--space-s) var(--space-xs) calc(var(--space-s) + var(--space-m)); font-size: var(--size-small); }   /* the step in under the story's key */
   .s2 .tkey { font-size: var(--size-small); }
   .s2t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
-  .s2st { grid-column: 3; grid-row: 1; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s2st { grid-column: 3; grid-row: 1; margin-left: var(--space-xs); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .s2st:not(:empty)::before { content: "●"; margin-right: var(--fold-gap); font-size: var(--size-dot); vertical-align: 1px; }
   .s2st.prog { color: var(--blue); } .s2st.rev { color: var(--merged); } .s2st.block { color: var(--red); }
   .s2st.done { color: color-mix(in srgb, var(--green) 80%, var(--text)); }
   .s2nx { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-m); min-height: 24px; color: var(--muted); }
+  .s2nx.asking { padding-top: var(--space-xs); }   /* room above Move and Not now: 7 px from the first row's text, as the words have */
   .s2nx .says { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .s2nx .says.you { color: var(--tk-amber, var(--amber)); }
   .s2.theirs .s2t, .s2.theirs .tkey, .s2.theirs .s2st { color: var(--muted); }   /* someone else's: grey whatever its status */
@@ -27,7 +28,7 @@
   @container (max-width: 420px) {
     .s2list { display: block; margin: 0; }
     .s2 { grid-template-columns: 70px minmax(0, 1fr); grid-column: auto; margin: 0 calc(-1 * var(--space-s)) var(--space-s); padding-left: var(--space-s); }
-    .s2st { grid-column: 2; grid-row: 2; }
+    .s2st { grid-column: 2; grid-row: 2; margin-left: 0; }
     .s2nx { grid-column: 2; grid-row: 3; }
     .s2act { grid-column: 2; grid-row: 4; }
   }

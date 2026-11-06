@@ -4779,6 +4779,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-06, 12:55): the ticket board plugin moves its logic (reading Jira, syncing, sorting) to `prw` commands.
   Its pane and the hooks Claude Code must load stay JavaScript. See "The empty Rust lane first clears the way for the
   Python's end".
+  Then (2026-11-06, 13:16): a second TypeScript exception, the mode band. A local mod outside the repo, in
+  `~/Workspace/mods/mode-indicator`, shows the dev mode as buttons above the prompt. It adds the no-turn commands
+  mode-off, mode-remote, mode-night and mode-backpack. It reads `~/.pr-watch/dev-mode.json` and calls `mode.sh set`.
+  The mode skill stays the way to set it from the phone. The mod is local only, like `mode.sh`, and ships with
+  nothing. Why: the maintainer said yes at 13:16 to option 3 of the topic "mode-indicator". Claude Code loads only
+  JavaScript or TypeScript mods.
 
 - **The Rust plan's last calls (2026-10-30).** (1) Four new crates: reqwest with rustls (Jira and the usage read over
   HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's

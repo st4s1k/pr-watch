@@ -1,6 +1,8 @@
 """The reads Rust's check makes of a repo, answered from the fixtures the old app's tests use (fakegh.py), so one
 fixture folder feeds the old app and `prw` alike (the parity run, rust/prw/tests/testsuite/parity_both.rs):
   gh api repos/<o>/<n>/pulls?state=open&per_page=100 --paginate --jq .[].number   the open PRs' numbers, one a line
+  gh api repos/<o>/<n>/pulls/<N> --jq <...>                      one PR as REST shapes it (rest_pull)
+  gh api graphql -f query=<refs(refPrefix: "refs/heads/") ...>  the repo's branches: its PRs' (`$key` narrows to the ones naming it)
   gh api graphql -f query=<defaultBranchRef and pr<N>: pullRequest(number: N) ...>  the PRs' nodes (query.rs)
 A PR's optional fixture keys on top of the old ones: "headRefName", "body", "mergeStateStatus". Its "reviewRequests" are
 the old app's own: gh's objects, {"login": ...}.
@@ -54,6 +56,25 @@ def thread(item):
              for c in seen]
     return {"isOutdated": False, "line": None, "resolvedBy": None, **item,
             "comments": {"nodes": plain[:1]}, "last": {"nodes": plain[-3:]}}
+
+
+def branches(fields, expr):
+    """The repo's branches, as its open PRs' heads (the fixture's "headRefName", else `pr<number>`); with a `$key` only
+    the ones that name it, in any case."""
+    data = fakegh.repo(f"{fields.get('owner')}/{fields.get('name')}")
+    names = [pr.get("headRefName") or f"pr{pr['number']}" for pr in data.get("prs", [])]
+    key = fields.get("key", "").lower()
+    found = [{"name": name} for name in names if key in name.lower()]
+    refs = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": found}
+    return fakegh.emit({"data": {"repository": {"refs": refs}}}, expr)
+
+
+def rest_pull(pr):
+    """GET repos/<o>/<n>/pulls/<N> as the REST API shapes it: the state in lower case, the head's sha, the author's login,
+    the base branch (the fixture's PRs are shaped as gh's CLI says them)."""
+    author = pr["author"]["login"] if isinstance(pr["author"], dict) else pr["author"]
+    return {"number": pr["number"], "state": pr["state"].lower(), "head": {"sha": pr["headRefOid"]},
+            "user": {"login": author}, "base": {"ref": pr["baseRefName"]}, "title": pr.get("title", "")}
 
 
 def node(data, full, number):

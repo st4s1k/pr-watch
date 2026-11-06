@@ -16,12 +16,21 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox  # noqa: E402
+import parity_screens  # noqa: E402
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake-gh"))
+import fakejira  # noqa: E402
+
+tempfile.tempdir = "/tmp"          # a short sandbox: a session's socket path holds 104 bytes, macOS' own temp folder uses 82 of them
+
+PASS = {"FAKE_CLAUDE": "two", "FAKE_VERDICT": "comment"}   # a review session does the pass as the skill runs it: start it, end it with a comment
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures")
 CYCLE = ["/usr/bin/python3", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "pr-watchd.py")]
@@ -32,11 +41,11 @@ SUMMARY_FIELDS = ("configured", "off", "paused", "manual", "yourTurn", "needsYou
 
 
 def scenario(name):
-    """(fixture folder, config patch) of a scenario: a name of tests/fixtures/parity-scenarios.json (a fixture and the
-    switches it runs with), else a fixture folder by itself."""
+    """(fixture folder, config patch, pushes) of a scenario: a name of tests/fixtures/parity-scenarios.json (a fixture,
+    the switches it runs with, and the PRs pushed to before a second check), else a fixture folder by itself."""
     with open(os.path.join(FIXTURES, "parity-scenarios.json")) as known:
         found = json.load(known).get(name)
-    return (found["fixture"], found.get("config", {})) if found else (name, {})
+    return (found["fixture"], found.get("config", {}), found.get("push")) if found else (name, {}, None)
 
 
 def merged(into, patch):
@@ -47,10 +56,26 @@ def merged(into, patch):
             into[key] = value
 
 
-def prepare(box, patch):
-    """The scenario's switches, in the one config both apps read. Background sessions need a pr-review skill (a stub:
-    the fake claude does the pass), as the old tests' background_on() has it."""
+def jira_of(fixture):
+    """The fake Jira of a fixture that has a jira.json (fake-gh/fakejira.py), else None."""
+    path = os.path.join(FIXTURES, fixture, "jira.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as rules:
+        return fakejira.Jira(json.load(rules))
+
+
+def prepare(box, patch, jira=None):
+    """The scenario's switches, in the one config both apps read; with a fake Jira, its site and a login for it.
+    Background sessions need a pr-review skill (a stub: the fake claude does the pass), as the old tests'
+    background_on() has it."""
     box.edit_config(lambda config: merged(config, patch))
+    if jira:
+        box.edit_config(lambda config: config.update(jira_site=jira.url))
+        folder = os.path.join(box.home, ".config", "jira")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "credentials"), "w") as login:
+            login.write("JIRA_EMAIL=me@example.test\nJIRA_TOKEN=secret-token\n")
     if patch.get("auto_review", {}).get("background"):
         skill = os.path.join(box.home, ".claude", "skills", "pr-review")
         os.makedirs(skill, exist_ok=True)
@@ -71,9 +96,9 @@ def mine_fields(row):
             "autoFix": (row.get("autoFix") or {}).get("on")}
 
 
-def view(base, token, box):
+def view(base, token, box, jira=None):
     """What the screens say, the same shape for both apps: every PR's row, the header's numbers, the sessions listed,
-    the notices, and every call that changes GitHub."""
+    the notices, every call that changes GitHub (and Jira), and the other screens (tests/parity_screens.py)."""
     status, summary, sessions = (get(base, token, route) for route in ("status", "summary", "sessions"))
     prs = {}
     for repo in status["repos"]:
@@ -94,20 +119,49 @@ def view(base, token, box):
             "notices": [notice if isinstance(notice, str) else json.dumps(notice, sort_keys=True)
                         for notice in status["notices"]],
             "writes": writes,
-            "unanswered": sorted({" ".join(call.get("args") or [str(call.get("path"))])[:100] for call in box.unhandled()})}
+            "unanswered": sorted({" ".join(call.get("args") or [str(call.get("path"))])[:100] for call in box.unhandled()}),
+            "jira": {"writes": jira.writes(), "unanswered": sorted(set(jira.unanswered))} if jira else {},
+            "screens": parity_screens.read_all(base, token, box, jira)}
 
 
-def old_view(fixture, patch):
+def push(box, pushes):
+    """A scenario's `push` ({"acme/api": [302]}): a new head on each of these PRs, as a teammate's push leaves them."""
+    for full, numbers in pushes.items():
+        def change(data, numbers=numbers):
+            for pr in data["prs"]:
+                if pr["number"] in numbers:
+                    pr["headRefOid"] = "fe" + pr["headRefOid"][2:]
+                    pr["additions"] = pr.get("additions", 0) + 5
+        box.repo(full, change)
+
+
+def old_view(fixture, patch, pushes=None):
+    jira = jira_of(fixture)
     with sandbox.Sandbox(fixture, seed=False, at=AT) as box:
-        prepare(box, patch)
-        box.run(CYCLE, env={"PR_WATCH_BEAT": "3600"})         # the watcher's check: what it posts, merges and starts
+        prepare(box, patch, jira)
+        box.run(CYCLE, env={"PR_WATCH_BEAT": "3600", **PASS})  # the watcher's check: what it posts, merges and starts
         box.read_cards()
         proc, base, token = box.start_server(cards=False)
         try:
             box.settled(base, token)
-            return view(base, token, box)
+            seen = view(base, token, box, jira)
+            if pushes:                                       # the second check, after the push
+                box.stop(proc)
+                push(box, pushes)
+                box.run(CYCLE, env={"PR_WATCH_BEAT": "3600", **PASS})
+                box.read_cards()
+                proc, base, token = box.start_server(cards=False)
+                box.settled(base, token)
+                seen["afterPush"] = view(base, token, box, jira)
+            return seen
         finally:
             box.stop(proc)
+            stop_jira(jira)
+
+
+def stop_jira(jira):
+    if jira:
+        jira.stop()
 
 
 def end_sessions(env, prw):
@@ -125,10 +179,25 @@ def end_sessions(env, prw):
                 pass
 
 
-def rust_view(fixture, patch, prw):
+def quiet(box, still=4.0, most=40.0):
+    """Waits until the sessions `prw` started have stopped writing to GitHub: no new call for `still` seconds (the old
+    app's run waits for its passes by itself)."""
+    until, last, since = time.time() + most, -1, time.time()
+    while time.time() < until:
+        now = len(box.mutations())
+        if now != last:
+            last, since = now, time.time()
+        elif time.time() - since >= still:
+            return
+        time.sleep(0.5)
+
+
+def rust_view(fixture, patch, prw, pushes=None):
+    jira = jira_of(fixture)
     with sandbox.Sandbox(fixture, seed=False, at=AT) as box:
-        prepare(box, patch)
-        env = dict(box.env, PRW_STATE_DIR=box.state, PRW_UPDATE_TICK="off", CLAUDE_CONFIG_DIR=box.home + "/.claude")
+        prepare(box, patch, jira)
+        env = dict(box.env, PRW_STATE_DIR=box.state, PRW_UPDATE_TICK="off", CLAUDE_CONFIG_DIR=box.home + "/.claude",
+                   PATH=f"{os.path.dirname(prw)}:{box.env['PATH']}", **PASS)   # `prw` for the session's own calls
         server = subprocess.Popen([prw, "serve"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                   start_new_session=True)
         try:
@@ -140,11 +209,18 @@ def rust_view(fixture, patch, prw):
             until = time.time() + 60
             while time.time() < until and get(base, token, "status").get("loading", True):
                 time.sleep(0.25)
-            time.sleep(1.5)                           # the first check's passes have started what they start
-            return view(base, token, box)
+            quiet(box)                                # the first check's passes have written what they write
+            seen = view(base, token, box, jira)
+            if pushes:                                # the second check, after the push: asked for at once
+                push(box, pushes)
+                subprocess.run([prw, "check", "--once"], env=env, capture_output=True, timeout=120)
+                quiet(box)
+                seen["afterPush"] = view(base, token, box, jira)
+            return seen
         finally:
             end_sessions(env, prw)
             os.killpg(server.pid, signal.SIGTERM)
+            stop_jira(jira)
 
 
 def differences(old, rust, where=""):
@@ -166,8 +242,8 @@ def differences(old, rust, where=""):
 
 
 def main(name, prw):
-    fixture, patch = scenario(name)
-    old, rust = old_view(fixture, patch), rust_view(fixture, patch, os.path.abspath(prw))
+    fixture, patch, pushes = scenario(name)
+    old, rust = old_view(fixture, patch, pushes), rust_view(fixture, patch, os.path.abspath(prw), pushes)
     json.dump({"scenario": name, "old": old, "rust": rust, "differences": differences(old, rust)},
               sys.stdout, indent=1, sort_keys=True)
     print()

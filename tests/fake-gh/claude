@@ -7,7 +7,8 @@ $HOME/.fake-gh/claude.log, then does the pass FAKE_CLAUDE names, with the comman
 reads them: a path with a space is quoted):
     pass (default)  claim, post the "reviewing" lock, mark, dismiss the lock, release; then it waits, open for questions
     two             start-pass (with --full when the prompt's command has it: Review now), then end-pass --verdict
-                    approve: the pass's bookkeeping as the skill does it; then waits
+                    approve: the pass's bookkeeping as the skill does it; then waits (a session `prw` started the same:
+                    its prompt "PR Watch started this session to review <repo>#<n>.", the commands of `prw`)
     start           start-pass, then it waits: a pass with its status loop that runs past its time limit
     hang            claim and post the lock, then it waits: a pass that runs past its time limit
     ask             it waits before it does anything: a question on the screen (trust this folder?)
@@ -34,6 +35,7 @@ import time
 
 ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
 ARGS = sys.argv[1:]
+VERDICT = os.environ.get("FAKE_VERDICT", "approve")   # what the two mode ends the pass with
 LATER = "-later"                                        # <mode>-later: <mode> once the test writes its cue
 
 
@@ -119,6 +121,8 @@ def main():
         return wait()
     if mode == "ask" or "--resume" in ARGS or ARGS[0].startswith("pr-watch brings "):
         return wait()
+    if ARGS[-1].startswith("PR Watch started this session to review "):   # `prw`'s: flags first, the prompt last
+        return rust_pass(ARGS[-1], mode)
     prompt = ARGS[0]
     if prompt.startswith(("Review your own PR ", "Recheck your own PR ", "Check the title and description of your own PR ")):
         return private(prompt, mode)
@@ -130,7 +134,7 @@ def main():
         started = run("start-pass", ["/usr/bin/python3", watch, "start-pass", name, number, session, *flag])
         if started.returncode == 0 and mode == "two":
             [head] = found(r"head: ([0-9a-f]{40}) ", started.stdout)
-            run("end-pass", ["/usr/bin/python3", watch, "end-pass", name, number, session, head, "--verdict", "approve"])
+            run("end-pass", ["/usr/bin/python3", watch, "end-pass", name, number, session, head, "--verdict", VERDICT])
         return wait()
     head = run("head", ["gh", "pr", "view", number, "-R", full, "--json", "headRefOid", "-q", ".headRefOid"]).stdout.strip()
     if run("claim", ["/usr/bin/python3", watch, "claim", name, number, head, session]).returncode != 0:
@@ -144,6 +148,19 @@ def main():
         run("mark", ["/usr/bin/python3", watch, "mark", name, number, head])
         run("release", ["/usr/bin/python3", watch, "release", name, number, session])
     wait()
+
+
+def rust_pass(prompt, mode):
+    """A review `prw` started: the pass as the skill runs it, its two calls (`prw`, on the PATH): the start-pass the
+    prompt gives, then (mode two) the end-pass at the head with $FAKE_VERDICT (approve), as the old app's two mode does."""
+    prw = "prw"
+    [command] = found(r"Run a new pass: `(.+?)`", prompt)
+    [head] = found(r"The PR is at head ([0-9a-f]{40})", prompt)
+    started = run("start-pass", [prw, *shlex.split(command)[1:]])
+    if started.returncode == 0 and mode == "two":
+        *_, name, number = shlex.split(command)
+        run("end-pass", [prw, "review", "end-pass", name, number, "--head", head, "--verdict", VERDICT])
+    return wait()
 
 
 def private(prompt, mode):

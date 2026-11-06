@@ -18,8 +18,11 @@ Method: one fixture folder of `tests/fixtures/` (what the old Python tests use) 
 claude and fake tmux, with the same clock. The old app is read as its tests read it (the cards' read, then
 `dashboard/server.py`); `prw` is read through its own `serve`, once its first check is done. Both answer the same
 addresses, so the same views are cut from each: every PR's row (turn, reason, check state, draft, lines, author, title),
-the header's numbers, the sessions listed, the notices and every call that changes GitHub. A place only one app has is a
-difference too (`(absent)` on the other side). The old app wins every difference.
+the header's numbers, the sessions listed, the notices and every call that changes GitHub (and, with a fake Jira, Jira). Part 3
+adds the screens (`tests/parity_screens.py`: Settings' data `/api/config`, Activity, the panel `/api/summary`, Health, Usage,
+What's new, My tickets), cleaned of what differs by run alone (the sandbox's folder, its id, clock readings, the fake Jira's
+port), and a second check after a push. A place only one app has is a difference too (`(absent)` on the other side). The old
+app wins every difference.
 
 Run it: `tests/parity_run.py <scenario> <prw>` (JSON with both views and `differences`). A scenario is a fixture folder, or a
 name of `tests/fixtures/parity-scenarios.json` (a fixture and the switches it runs with, set in the one config both apps
@@ -41,37 +44,58 @@ Scenarios (all one repo `acme/api` unless said; "mine" = your PRs):
 | `parity-mine-auto` | six PRs of yours (changes requested with a thread, waiting, conflicting, failing, a question and a running build, a draft); background on, Merge on | test_conflicts, test_checkrerun, test_sessions |
 | `parity-reviewed-quiet` | seven teammates' PRs with your GitHub history (approved at head, change request on an older head, change request at head, your comment and the author's answer, asked for review, a draft you commented on, someone else's approval); Auto review off | test_watcher, test_sessions |
 | `parity-reviewed-auto` | the same seven; background on | the same |
+| `parity-tickets` | `parity-quiet` with your PR #199 named `API-7`, and a fake Jira (`jira.json`, answered by `tests/fake-gh/fakejira.py`: the sprint's story, its subtask, two more stories) | test_mytickets, test_jira |
+| `parity-reviewed-push` | the seven again, background on; then a teammate's push to #302 and #303, and the second check | test_watcher, test_sessions |
 
-Not run, and why: **My tickets and Jira writes**: the old app reaches Jira through `acli` and the tests fake it inside the
-Python process (`tests/fakes.py`), so no fake Jira answers a started `bin/` program; a scenario needs a fake `acli` in
-`tests/fake-gh/` first (part 3). **Git pushes and rebases**: the old tests build a local remote per test
-(`Sandbox.reference_repo`); a fixture folder cannot hold it (part 3). **A second check after a push**: the old app's
-first look reviews nothing and the next push does; `prw serve` checks every minute, so a scenario that changes the fixture
-and waits for the second check is part 3. **The old app's memory** (`state-seed/`: its events and claims have no Rust side):
-a scenario carries what GitHub shows (your earlier reviews), so the old app's words for a teammate's PR are the words of a
-PR it has just met. Settings, Activity and the panel: part 3.
+Part 3 kit changes (so a difference is never the kit's gap): a fake Jira over HTTP (both apps reach Jira at the config's
+`jira_site` with the login file, so the item's "fake `acli`" was the wrong fake: `acli` is only in `bin/guard`); a short
+sandbox folder (`/tmp`: a session's socket path holds 104 bytes and macOS' temp folder used 82 of them, so every session
+`prw` started died at once, which hid Rust's review writes); the fake claude now does the pass for a session `prw` started
+(`prw review start-pass`, then `end-pass`, the old app's "two" mode) with a comment verdict for both apps; the fake gh answers
+one PR's REST read (`gh api repos/<o>/<n>/pulls/<N>`), the branch list `prw` reads to find a ticket's branch, and the
+`[.a,.b]|@tsv` form of `--jq`; Rust's sessions are waited for until they stop writing.
 
-What comes out **the same** in all six: every PR's title, lines, draft flag and author; the notices (none); the merge of
-#199 and no merge of #201 to #204; the rerun of the failed run of #203 and #313 (once the kit answered Rust's
-`gh run list`); no write and no session with Auto review off.
+**Not run, and why.** *Git pushes and rebases*: a PR whose head is a real commit on a local remote needs the fixture to
+carry a git repo and the config a local folder for each repo (`Sandbox.reference_repo`); both apps then push, rebase and
+force-push into it, and the run would compare the remote's refs. That is a kit of its own, not a scenario: queued as
+`rust-parity-git-scenarios`. *Settings, rendered*: the old page draws its rows in JavaScript from `/api/config`, `prw`'s
+`/settings` is server HTML with its own rows; their data is compared (below), their rows only by two browser runs, which this
+item leaves to the `settings-vs-docs` topic (the page against `docs/configuration`). *The old app's memory* (`state-seed/`):
+as in part 2. *Jira moves with a session*: the scenario has no session on a ticket.
 
-What differs, by group (the old app wins each):
+## The table: each scenario, what differs, and the item (2026-11-06)
 
-| Group | Scenarios | Old app | Rust | Item |
-|---|---|---|---|---|
-| Check state of a PR with no checks | all | `none` (no dot); words `green`, `red`, `running` | `success` (a green dot); words `success`, `failure`, `pending` (the page reads `red`, `amber`, `green`) | rust-parity-ci-no-checks |
-| Sessions with background off | `default` | none by itself ("a session you open follows the events") | a review pass for each of the 7 teammates' PRs | rust-parity-background-off |
-| First look at a repo | `parity-reviewed-auto` | reviews nothing: the card says "from the next push (repo just added)", no queue, no session | queues and starts a review for the 4 PRs that need one; "your turn" 4 where the old says 6 | rust-parity-first-look |
-| Turn and reason of a teammate's PR | `default`, `parity-reviewed-*` | turn `me`, reason "New PR by <name>"; a standing lock reads "Reviewing · step 4 of 6 · Find" (turn `reviewing`) | turn `queued` or `author`, "Needs your review · <login>" or "Waits for GitHub · GitHub"; the lock text is not read | rust-parity-turn-words |
-| Auto-fix on the card of a PR first met | all with PRs of yours | off (DECISIONS: new PRs of yours start with Fix and Push off) | on | rust-parity-card-switches-off |
-| Words on a PR's card | `parity-merge`, `parity-mine-auto`, `default` | merge line only while Merge is on and says "waits for an approval" or "waits: a check failed"; a failing check reads "build failed · you" | a merge line always, "waits for its private review"; "1 required check failing · GitHub" | rust-parity-mine-card-words |
-| A stale hold of the old guard | `default` (web#80) | the first check dismisses a standing hold of the Stale-main guard and folds it away (`PUT .../reviews/8002/dismissals`, one `graphql`) | nothing | rust-parity-guard-hold-released |
-| Private review of a PR of yours never met | `parity-mine-auto` | queues one for each, starts the first (`review-api-315`, "private review") and its timer; the card says "Private review runs" | none; the card says "No private review of this head" | rust-fold-review-words (it holds rust-parity-private-review) |
+All eight scenarios run on the build at `3894ae8d4`. "Same" lines are the proof that a done item holds.
 
-Queued Rust items checked against the scenarios: none leaves the queue. `rust-fold-review-words` is the one the table
-points at (its scenario `parity-mine-auto` still differs). `rust-fold-watcher` (pause rules, stuck check ends, errors
-panel, small state, updates look), `rust-fold-ticket-rows`, `rust-fold-chat-export` and `rust-maps-old-look` are about
-screens and flows no scenario here reaches yet (tickets, chats, Errors, Stages maps): part 3 or a scenario of their own.
+| Scenario | What differs | Item |
+|---|---|---|
+| `parity-quiet` | screens only (rows below) | the screen items |
+| `default` | screens only. PR rows, writes, sessions and notices are the same: no check-state words differ, no review pass by itself with background off, turn and reason words alike, Auto-fix off on a new PR, no stale-guard write | done and proven: rust-parity-ci-no-checks, -background-off, -turn-words, -card-switches-off, -guard-hold-released |
+| `parity-merge` | screens only. The merge of #199, no other merge, the merge line and what is missing alike | done and proven: rust-parity-mine-card-words |
+| `parity-reviewed-quiet` | screens only. No session, no write, the PR with your change request listed | same |
+| `parity-reviewed-auto` | screens only. No review by itself on a repo's first look, "your turn" 6 on both | done and proven: rust-parity-first-look |
+| `parity-mine-auto` | the old app starts the private review of each PR of yours it has not met (`review-api-315`, "Private review runs", queued `auto`) and its timer window; `prw` starts none ("No private review of this head"); the merge line follows ("waits for its private review" against "waits for an approval") | rust-parity-private-review-start |
+| `parity-reviewed-push` | after the push, both lock #302 and no other PR; the card words differ: "Reviewed at fe20000" against the whole 40-letter head, and #303 "New PR by <name>" against "Waits for a free worker · <name>"; the old app edits the lock one more time; the old app has the `pr-watch-timer` window, `prw` none; the session names differ (below) | rust-parity-second-check-words |
+| `parity-tickets` | Jira: `prw` moves API-7 to Pending (`POST /rest/api/3/issue/API-7/transitions`), the old app writes nothing and shows a Start button; the sprint's note counts 3 (with the subtask), `prw` 2; the group id has the sprint's name in it; `assignee` is empty; `decisions`, `stage` and `checking` exist only in `prw`; "read from Jira 16:56" against "as of 16:56" | rust-parity-tickets-rows, rust-parity-jira-move |
+
+Screens, in every scenario (the same eight times):
+
+| Screen | What differs | Item |
+|---|---|---|
+| Panel (`/api/summary`) | the old app has `interval` (60) and `presets` (manual, 1 min, 5 min, 15 min, 30 min, 1 h) for the header's check buttons; `prw` has neither; `update` is null on the old app, an object on `prw` (its update line, here "the current branch has no upstream") | rust-parity-panel-and-activity |
+| Activity | the old app lists the kinds `config`, `guard`, `review`, `update` and no item on a fresh install; `prw` lists `pass`, `push`, `reply` and a line for its own check ("checked 1 repos, 7 PRs") | rust-parity-panel-and-activity |
+| Health | the old app's checks are `watcher`, `repo:<name>`, `login:<host>`, `background`, `state`, … with a red Watcher "not installed" in a sandbox; `prw`'s are `gh`, `config`, `login`, `repo`, `claude`, `folder`, `check`, `session`, … all "ok"; `ok` and `problems` (with a line and a detail each) exist only on the old app | rust-parity-health-ids |
+| Settings (`/api/config`) | the old app sends `rules` and `defaults` for the Model and Effort of each of 10 kinds of session and the permission rules of its watcher; `prw` sends neither (its page draws its own rows). The config, the state folder and the other rules are the same | none: no reader after `python-goes`; the page's rows are for `settings-vs-docs` |
+| Usage, What's new | the same | same |
+| Session names | `review-api-302` on the old app, `review-BRANCH-302-api-302` on `prw`. DECISIONS (2026-11-03/04) records names that go scope first (`<ticket>-<pr>-<state>`), so the order stays; the word `BRANCH` where a PR names no ticket is asked in rust-parity-second-check-words | rust-parity-second-check-words |
+
+Queued Rust items that leave the queue: none was waiting. The eleven items the part 2 table named (`rust-parity-first-look`,
+`-background-off`, `-ci-no-checks`, `-turn-words`, `-card-switches-off`, `-mine-card-words`, `-guard-hold-released`,
+`-tickets-start`, `-settings-keep`, `-settings-screen`, `-health-and-claude`) are in `done/`, and the scenarios above come out
+the same for the words they fixed. `python-goes` and `jira-worklog-auto` are about other things.
+
+New Rust items, one per group: `rust-parity-private-review-start`, `rust-parity-second-check-words`, `rust-parity-jira-move`,
+`rust-parity-tickets-rows`, `rust-parity-panel-and-activity`, `rust-parity-health-ids`, `rust-parity-git-scenarios`.
 
 ## Queued items (one per group of gaps)
 

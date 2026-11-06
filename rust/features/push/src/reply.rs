@@ -6,6 +6,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
+use prw_pr::seen;
 
 pub fn write(
     ctx: &mut Ctx,
@@ -17,8 +18,11 @@ pub fn write(
     let key = crate::key_of(repo, number);
     ctx.row(&key)?;
     let picture = ctx.picture(&key)?;
-    if !picture.threads.iter().any(|open| open.id == thread) {
+    let Some(open) = picture.threads.iter().find(|open| open.id == thread) else {
         return Err(refused(format!("{key} has no open comment {thread}")));
+    };
+    if !seen::read(ctx.conn, &key, open) {
+        return Err(refused(seen::unread(open)));
     }
     keep::put_reply(ctx.conn, &key, thread, text, ctx.now)?;
     Ok(format!(

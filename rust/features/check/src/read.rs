@@ -144,6 +144,7 @@ fn last_comments(thread: &Value, is_me: &impl Fn(&str) -> bool) -> Vec<Say> {
             text: text(one, &["body"]).into(),
             at: text(one, &["createdAt"]).into(),
             url: text(one, &["url"]).into(),
+            id: one["databaseId"].as_u64().unwrap_or(0),
         })
         .collect()
 }

@@ -7,9 +7,11 @@ use prw_core::{clock, keep};
 use prw_pr::debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SAID};
+use prw_pr::picture::Thread;
+use prw_pr::seen;
 use prw_push::key_of;
 
-use crate::{finding, fix_job, place, staged};
+use crate::{finding, fix_job, message, place, staged};
 
 /// The states of an item the session can still answer.
 pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
@@ -56,13 +58,17 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     }
     for thread in &picture.threads {
         lines.push_str(&format!(
-            "{} comment by {} on {}:{}: {}\n",
+            "{} comment by {} at {} on {}:{}: {}\n",
             thread.id,
-            thread.by,
+            message::author(thread),
+            thread.at,
             thread.path,
             thread.line,
-            thread.body.split_whitespace().collect::<Vec<_>>().join(" ")
+            message::fold(&thread.body)
         ));
+        for later in message::later(thread) {
+            lines.push_str(&format!("  {later}\n"));
+        }
         if let Some(draft) = keep::draft_reply(ctx.conn, key, &thread.id)? {
             lines.push_str(&format!("  Your drafted reply: {}\n", cut(&draft.body)));
         }
@@ -89,16 +95,21 @@ pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
     };
     for id in &asked {
         let known = rows.iter().any(|row| &row.item == id)
-            || picture.threads.iter().any(|thread| &thread.id == id);
+            || picture.threads.iter().any(|thread| thread.named(id));
         if !known {
             return Err(refused(format!("{key} has no open {id}")));
         }
     }
     for id in &asked {
+        let mark = picture
+            .threads
+            .iter()
+            .find(|thread| thread.named(id))
+            .map_or_else(|| id.clone(), Thread::mark);
         keep::note_put(
             ctx.conn,
-            "read",
-            &format!("{key}/{id}"),
+            seen::READ,
+            &format!("{key}/{mark}"),
             &ctx.now.to_string(),
         )?;
     }
@@ -115,7 +126,7 @@ pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<Str
         picture
             .threads
             .iter()
-            .find(|thread| thread.id == id || picture.label(&thread.id) == id)
+            .find(|thread| thread.named(id) || picture.label(&thread.id) == id)
             .map(|thread| thread.id.clone())
     };
     let (threads, ids): (Vec<&str>, Vec<&str>) = ids.iter().partition(|id| thread_of(id).is_some());
@@ -155,6 +166,9 @@ pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<Str
             &format!("{key}/{id}"),
             &format!("not changed: {why}"),
         )?;
+        if let Some(thread) = picture.threads.iter().find(|thread| thread.id == id) {
+            seen::said_for(ctx.conn, key, thread)?;
+        }
         closed.push(id);
     }
     Ok(format!("{key}: {} not mine\n", closed.join(", ")))

@@ -6,6 +6,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::items;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
+use prw_pr::seen;
 
 use crate::finding;
 
@@ -39,13 +40,14 @@ impl Open {
     /// The same work without the comments the session already gave a word (`prw comment`, or `prw not-mine` with the
     /// comment's id), posted or not: the automatic telling and the reminder leave them out. The card's Send does not.
     pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
-        let said = |thread: &Thread| {
-            keep::note_get(ctx.conn, "said", &format!("{key}/{}", thread.id))
-                .is_ok_and(|said| said.is_some())
-        };
         Open {
             items: self.items.clone(),
-            threads: self.threads.iter().filter(|t| !said(t)).cloned().collect(),
+            threads: self
+                .threads
+                .iter()
+                .filter(|thread| !seen::holds(ctx.conn, key, thread))
+                .cloned()
+                .collect(),
         }
     }
 
@@ -53,6 +55,14 @@ impl Open {
     pub fn ids(&self) -> String {
         let mut ids: Vec<&str> = self.items.iter().map(|(id, _)| id.as_str()).collect();
         ids.extend(self.threads.iter().map(|thread| thread.id.as_str()));
+        ids.sort_unstable();
+        ids.join(",")
+    }
+
+    /// The ids of the work as a session hears them: a comment by its mark, so a newer reply is work again.
+    pub fn heard(&self) -> String {
+        let mut ids: Vec<String> = self.items.iter().map(|(id, _)| id.clone()).collect();
+        ids.extend(self.threads.iter().map(Thread::mark));
         ids.sort_unstable();
         ids.join(",")
     }
@@ -75,17 +85,52 @@ fn unanswered(threads: &[Thread]) -> Vec<Thread> {
         .collect()
 }
 
-fn comment(thread: &Thread) -> String {
-    let who = if thread.name.is_empty() {
+/// A comment's text as one line.
+pub(crate) fn fold(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The later comments of a thread (its first one is not among them), each as `<id> <who> at <when>: <text>`.
+pub(crate) fn later(thread: &Thread) -> impl Iterator<Item = String> + '_ {
+    thread
+        .comments
+        .iter()
+        .filter(|say| say.url != thread.url)
+        .map(|say| {
+            format!(
+                "{} {} at {}: {}",
+                say.id,
+                say.who(),
+                say.at,
+                fold(&say.text)
+            )
+        })
+}
+
+/// The one who wrote the first comment of a thread.
+pub(crate) fn author(thread: &Thread) -> &str {
+    if thread.name.is_empty() {
         &thread.by
     } else {
         &thread.name
-    };
-    let body = thread.body.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!(
-        "{} by {who} on {}:{}: {body}",
-        thread.id, thread.path, thread.line
-    )
+    }
+}
+
+/// A thread as one line: its first comment with who and when, then the later ones.
+pub(crate) fn comment(thread: &Thread) -> String {
+    let mut line = format!(
+        "{} by {} at {} on {}:{}: {}",
+        thread.id,
+        author(thread),
+        thread.at,
+        thread.path,
+        thread.line,
+        fold(&thread.body)
+    );
+    for later in later(thread) {
+        line.push_str(&format!("; then {later}"));
+    }
+    line
 }
 
 /// What a finding says, or what a change asks.

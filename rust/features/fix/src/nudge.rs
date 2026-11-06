@@ -28,7 +28,11 @@ pub fn when(conn: &Connection, key: &str, id: &str, told: i64) -> Option<i64> {
 }
 
 fn words(ids: &[&str], told: i64) -> String {
-    let (items, verb) = match ids {
+    let ids: Vec<&str> = ids
+        .iter()
+        .map(|id| id.split('@').next().unwrap_or(id))
+        .collect();
+    let (items, verb) = match ids.as_slice() {
         [one] => (one.to_string(), "waits"),
         [rest @ .., last] => (format!("{} and {last}", rest.join(", ")), "wait"),
         [] => (String::new(), "wait"),

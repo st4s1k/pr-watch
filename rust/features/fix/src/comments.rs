@@ -4,6 +4,8 @@ use prw_core::keep;
 use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Thread;
+use prw_pr::seen;
 use prw_push::key_of;
 
 use crate::place;
@@ -13,18 +15,13 @@ const WORDS: [&str; 3] = ["fixed", "your call", "not changed"];
 /// The longest mark the card keeps.
 const MARK: usize = 40;
 
-fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<(), Failure> {
+fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<Thread, Failure> {
     ctx.row(key)?;
-    if ctx
-        .picture(key)?
+    ctx.picture(key)?
         .threads
-        .iter()
-        .any(|open| open.id == thread)
-    {
-        Ok(())
-    } else {
-        Err(refused(format!("{key} has no open comment {thread}")))
-    }
+        .into_iter()
+        .find(|open| open.id == thread)
+        .ok_or_else(|| refused(format!("{key} has no open comment {thread}")))
 }
 
 /// `prw comment <thread> fixed|"your call"|"not changed" <why> [--reply <text>] [--folder <path>]`.
@@ -37,7 +34,7 @@ pub fn comment(
     (reply, folder): (Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    open_thread(ctx, &key, thread)?;
+    let open = open_thread(ctx, &key, thread)?;
     if !WORDS.contains(&word) {
         return Err(refused(format!(
             "{word} is not a word for a comment: {}",
@@ -47,12 +44,16 @@ pub fn comment(
     if word == "fixed" {
         place(folder)?;
     }
+    if reply.is_some() && !seen::read(ctx.conn, &key, &open) {
+        return Err(refused(seen::unread(&open)));
+    }
     keep::note_put(
         ctx.conn,
         "said",
         &format!("{key}/{thread}"),
         &format!("{word}: {why}"),
     )?;
+    seen::said_for(ctx.conn, &key, &open)?;
     let posted = match reply {
         Some(text) => {
             keep::put_reply(ctx.conn, &key, thread, text, ctx.now)?;

@@ -106,7 +106,7 @@ pub fn send(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let ids = open.ids();
     match tell::send(state_dir, &session, &text) {
         Ok(()) => {
-            let _ = tell::heard(ctx.conn, (&session.id, &key), &ids, ctx.now);
+            let _ = tell::heard(ctx.conn, (&session.id, &key), &open.heard(), ctx.now);
             (
                 true,
                 format!(
@@ -309,10 +309,9 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
                     .filter(|f| !f.is_empty())
                     .map(String::as_str),
             );
-            let ids = open.ids();
             match tell::send(state_dir, &session, &text) {
                 Ok(()) => {
-                    let _ = tell::heard(ctx.conn, (&session.id, &key), &ids, ctx.now);
+                    let _ = tell::heard(ctx.conn, (&session.id, &key), &open.heard(), ctx.now);
                     (true, format!("{toast}: given to {}", session.id))
                 }
                 Err(why) => (

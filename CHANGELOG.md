@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Your session's answer to a finding wakes the private review
+
+- **Fixed** A finding your session answered stayed in Debating with nobody to read the answer. The PR is now In review first, and a private pass starts. Its start lines name the finding with the answer and ask for the review's verdict.
+- **Fixed** The fix session is no longer told a finding that is in Debating again and again. A PR with such a finding is never picked to merge.
+- **Changed** A pass that ends without a verdict is not started again for the same answer. The finding stays in Debating, and the card says so.
+
 ### A finding the review has not settled keeps the card from saying ready
 
 - **Fixed** A PR with an open, asked, debating or agreed finding of the private review read "Ready to merge · all clear". The fold with the finding's mark box stayed shut. The card now counts those findings, reads Not ready and lists them. A finding sent to you counts under your call.

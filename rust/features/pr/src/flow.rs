@@ -99,6 +99,9 @@ pub fn pick(picture: &Picture) -> Pr {
         Pr::Reworking
     } else if picture.checks.failing > 0 && !picture.rerun_due && !picture.main_red {
         Pr::CheckFailing
+    } else if picture.debate_unread {
+        // your session answered a finding: the review reads the answer before the fix session hears more
+        Pr::InReview
     } else if picture.findings > 0 || picture.teammate_comments > 0 || picture.handed > 0 {
         Pr::Fixing
     } else if !picture.reviewed() {
@@ -370,6 +373,48 @@ mod tests {
             pick(&p),
             Pr::Reworking,
             "the merge holds while a change is open"
+        );
+    }
+
+    #[test]
+    fn an_answer_the_review_has_not_read_is_picked_before_fixing_and_a_debate_holds_the_merge() {
+        let unread = Picture {
+            findings: 1,
+            debating: 1,
+            debate_unread: true,
+            approvals: 1,
+            ..mine()
+        };
+        assert_eq!(
+            pick(&unread),
+            Pr::InReview,
+            "the review reads the answer first"
+        );
+        let read = Picture {
+            debate_unread: false,
+            findings: 0,
+            ..unread.clone()
+        };
+        assert_eq!(
+            pick(&read),
+            Pr::WaitsForGitHub,
+            "a finding under debate is not ready to merge"
+        );
+        let settled = Picture {
+            debating: 0,
+            ..read
+        };
+        assert_eq!(pick(&settled), Pr::Merging);
+        let fix_too = Picture {
+            findings: 1,
+            debating: 0,
+            debate_unread: false,
+            ..unread
+        };
+        assert_eq!(
+            pick(&fix_too),
+            Pr::Fixing,
+            "an open finding is still the fix session's"
         );
     }
 

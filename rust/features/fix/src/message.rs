@@ -9,8 +9,8 @@ use prw_pr::picture::{Picture, Thread};
 
 use crate::finding;
 
-/// The states of an item that still wait for the fix session.
-pub(crate) const OPEN: [&str; 4] = ["open", "asked", "debating", "agreed"];
+/// The states of an item that still wait for the fix session. A finding in Debating waits for the review.
+pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
 
 /// The work of a PR that is not done: items by id and kind, and the open comments of teammates.
 pub struct Open {

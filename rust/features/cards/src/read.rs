@@ -109,6 +109,13 @@ pub struct Card {
 }
 
 impl Card {
+    /// The private review runs or waits in line (the old app's "reviewing"), as the lock, the pass or the queue say.
+    pub fn review_waits(&self) -> bool {
+        self.lock_live
+            || self.review["background"]["phase"] == "reviewing"
+            || !self.review["queued"].is_null()
+    }
+
     /// The owner as people read it.
     pub fn owner_name(&self) -> String {
         match self.owner.as_str() {

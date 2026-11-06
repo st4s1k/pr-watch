@@ -16,7 +16,7 @@ reads them: a path with a space is quoted):
     <mode>-later    waits until $HOME/.fake-gh/claude.<mode> exists, then does <mode> (fail-later, pass-later): a
                     session that dies, or a pass that ends, between two checks (the check starts a pass right after
                     its repo's look: bin/startsoon.py)
-A private review (My PRs: "Review your own PR ...", "Recheck your own PR ..." after the first, or "Check the title and
+A private review `prw` started ("Start with `prw review self-start ...`"): rust_private(). A private review (My PRs: "Review your own PR ...", "Recheck your own PR ..." after the first, or "Check the title and
 description of your own PR ..." for a pass on its text alone): self-start (its status file then says step 4), then
 (pass) the findings file written from $FAKE_FINDINGS (a JSON list; default one finding on src/app.py:3) and self-end;
 hang: self-start, then it waits.
@@ -154,12 +154,34 @@ def rust_pass(prompt, mode):
     """A review `prw` started: the pass as the skill runs it, its two calls (`prw`, on the PATH): the start-pass the
     prompt gives, then (mode two) the end-pass at the head with $FAKE_VERDICT (approve), as the old app's two mode does."""
     prw = "prw"
+    if "prw review self-start " in prompt:
+        return rust_private(prompt, mode)
     [command] = found(r"Run a new pass: `(.+?)`", prompt)
     [head] = found(r"The PR is at head ([0-9a-f]{40})", prompt)
     started = run("start-pass", [prw, *shlex.split(command)[1:]])
     if started.returncode == 0 and mode == "two":
         *_, name, number = shlex.split(command)
         run("end-pass", [prw, "review", "end-pass", name, number, "--head", head, "--verdict", VERDICT])
+    return wait()
+
+
+def rust_private(prompt, mode):
+    """A private review `prw` started: `prw review self-start`, the findings file it names ($FAKE_FINDINGS as private()
+    reads it), then `prw review self-end`; hang: self-start, then it waits."""
+    prw = "prw"
+    time.sleep(1)                                      # a real session takes seconds to begin: the app's own bookkeeping of its start lands first
+    [command] = found(r"Start with `(prw review self-start .+?)`", prompt)
+    started = run("self-start", [prw, *shlex.split(command)[1:]])
+    if started.returncode != 0 or mode == "hang":
+        return wait()
+    [head] = found(r"head: ([0-9a-f]{40})", started.stdout)
+    [draft] = found(r"findings file: (.+)", started.stdout)
+    findings = json.loads(os.environ.get("FAKE_FINDINGS") or json.dumps([
+        {"file": "src/app.py", "line": 3, "title": "Retry loop", "severity": "minor", "problem": "The retry never stops.", "fix": "for _ in range(3):"}]))
+    with open(draft, "w") as out:
+        json.dump({"head": head, "summary": "one pass", "findings": findings, "fixed": []}, out)
+    *_, name, number = shlex.split(command)
+    run("self-end", [prw, "review", "self-end", name, number])
     return wait()
 
 

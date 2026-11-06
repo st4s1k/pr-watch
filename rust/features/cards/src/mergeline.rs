@@ -26,7 +26,10 @@ fn waits(card: &Card) -> Option<String> {
     let pic = &card.pic;
     let rows = [
         (pic.draft, "waits: it is a draft".to_string()),
-        (card.lock_live, "waits for its private review".to_string()),
+        (
+            card.review_waits(),
+            "waits for its private review".to_string(),
+        ),
         (
             card.unsettled() > 0,
             format!("waits for {}", plural(card.unsettled(), "open finding")),

@@ -1,4 +1,4 @@
-//! A repo's first look starts no review: each open PR it lists waits for its next push or its next word, as the old
+//! A repo's first look starts no review of another's PR: each open one it lists waits for its next push or its next word, as the old
 //! app did ("from the next push (repo just added)"). A repo counts as looked at once a check read it, or once it
 //! had PRs in the state (the old app's, folded in).
 use std::collections::HashSet;
@@ -52,7 +52,11 @@ pub fn mark(
             continue;
         }
         let prefix = format!("{repo}#");
-        for picture in found.iter().filter(|one| one.key.starts_with(&prefix)) {
+        // yours wait for no push: a PR of yours never met gets its private review at once
+        for picture in found
+            .iter()
+            .filter(|one| one.key.starts_with(&prefix) && !one.mine)
+        {
             keep::note_put(ctx.conn, HELD, &picture.key, &signature(picture))?;
             keep::note_put(ctx.conn, NOT_STARTED, &picture.key, NEXT_PUSH)?;
         }

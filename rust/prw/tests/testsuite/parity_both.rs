@@ -187,6 +187,52 @@ fn a_pr_of_yours_says_the_merge_line_and_what_is_missing_in_the_old_words() {
 }
 
 #[test]
+fn a_pr_of_yours_the_app_has_not_met_gets_its_private_review_one_at_a_time_as_in_the_old_app() {
+    let run = run("parity-mine-auto");
+    let (old, rust) = (&run["old"], &run["rust"]);
+    let differs = |wanted: &dyn Fn(&str) -> bool| {
+        run["differences"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .any(|found| wanted(found["where"].as_str().unwrap_or_default()))
+    };
+    // the newest PR (a draft too) starts at once, the other five wait in line, as the old app has it
+    assert_eq!(at(rust, "sessions.review-api-315.pr"), 315);
+    assert_eq!(at(old, "sessions.review-api-315.pr"), 315);
+    for number in 310..=314 {
+        let queued = format!("prs.api#{number} mine.queued");
+        assert_eq!(at(rust, &queued), "auto", "{queued}");
+        assert_eq!(at(old, &queued), at(rust, &queued), "{queued}");
+        let merge = format!("prs.api#{number} mine.merge");
+        assert_eq!(at(old, &merge), "waits: waits for its private review");
+        assert_eq!(at(rust, &merge), at(old, &merge), "{merge}");
+        let missing = at(rust, &format!("prs.api#{number} mine.missing"));
+        assert_eq!(missing[0], "reviewing: Private review runs · the review");
+        assert_eq!(
+            missing[0],
+            at(old, &format!("prs.api#{number} mine.missing"))[0]
+        );
+    }
+    // only the one review runs: no other session
+    let sessions: Vec<&String> = rust["sessions"]
+        .as_object()
+        .expect("a map")
+        .keys()
+        .collect();
+    assert_eq!(sessions, ["review-api-315"]);
+    assert!(!differs(&|path| path.ends_with("mine.queued")));
+    assert!(!differs(&|path| path.ends_with("mine.merge")));
+    // the review of the draft ended with its finding: the card names it
+    assert!(at(rust, "prs.api#315 mine.missing")[0]
+        .as_str()
+        .is_some_and(|line| line.starts_with("findings: 1 finding")));
+    assert!(at(rust, "writes").as_array().is_some_and(|writes| writes
+        .iter()
+        .all(|call| !call.as_str().unwrap_or_default().contains("reviews"))));
+}
+
+#[test]
 fn with_auto_review_off_neither_app_starts_a_session_or_writes_on_a_history_of_your_reviews() {
     let run = run("parity-reviewed-quiet");
     for side in ["old", "rust"] {

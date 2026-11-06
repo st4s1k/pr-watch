@@ -94,3 +94,12 @@ pub fn held(
 pub fn session(conn: &Connection, state_dir: &Path, pr: (&str, &str, &str)) -> Option<String> {
     found(conn, state_dir, pr).map(|one| called(&one).to_string())
 }
+
+/// The session of yours that holds the PR's ticket while it runs, when no claim holds it: PR Watch tells it what waits
+/// on the PR, and its fix session may take the PR from it (see `prw_fix::holder`).
+pub fn holder(conn: &Connection, state_dir: &Path, pr: (&str, &str, &str)) -> Option<Listed> {
+    if claimed::held(conn, pr.1).is_some() {
+        return None;
+    }
+    found(conn, state_dir, pr)
+}

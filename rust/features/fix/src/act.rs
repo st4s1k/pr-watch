@@ -20,7 +20,7 @@ use prw_sessions::owner;
 use prw_sessions::record::Record;
 
 use crate::message::{self, Open};
-use crate::{autofix, claim, nudge, tell};
+use crate::{autofix, claim, holder, nudge, tell};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
     let done = fixing(ctx, state_dir)
@@ -61,15 +61,25 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             nothing_to_fix(ctx, &key, &kept, &picture)?;
             continue;
         }
-        let held = owner::held(
-            ctx.conn,
-            state_dir,
-            (&key, &picture.ticket, &picture.branch),
+        let place = (
+            key.as_str(),
+            picture.ticket.as_str(),
+            picture.branch.as_str(),
         );
+        let held = owner::held(ctx.conn, state_dir, place);
+        let yours = owner::holder(ctx.conn, state_dir, place);
+        holder::hold(ctx, &key, yours.as_ref())?;
+        let unsaid = open.unsaid(ctx, &key);
+        if let Some(one) = &yours {
+            holder::tell(ctx, state_dir, &key, (&picture, &unsaid), one);
+        }
+        // your session told and silent for 10 minutes: its round is the fix session's now, unless it waits at a prompt
+        let silent =
+            yours.is_some() && holder::silent(ctx.conn, &key, &holder::open_ids(&unsaid), ctx.now);
         // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
-        let beside = |session: &Record| held.is_some() && session.kind == "fix";
+        let beside = |session: &Record| held.is_some() && !silent && session.kind == "fix";
         if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
-            let open = open.unsaid(ctx, &key);
+            let open = unsaid;
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
             let text = message::work(ctx, &key, &picture, &open, folder);
             let told = tell::once(
@@ -96,7 +106,8 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let taken = tell::holder(ctx.conn, &key).is_some();
         if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
         {
-            if let Some(claim) = held {
+            let takes = silent && yours.as_ref().is_some_and(|one| !one.waiting);
+            if let Some(claim) = held.filter(|_| !takes) {
                 log::action(&format!("{key}: left alone: {claim}"));
                 continue;
             }

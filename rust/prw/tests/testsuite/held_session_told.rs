@@ -1,0 +1,166 @@
+//! A session of yours that holds a PR is told each new comment once, by the messenger (a `claude -p` run to the
+//! session's socket), with the words to answer. With no ack, reply or not-mine in 10 minutes PR Watch's fix session
+//! takes the PR, never while your session waits at a prompt. The card says who holds it, since when, and when it was told.
+use crate::common;
+
+use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10, T9};
+use common::gitworld::{remote, Remote};
+use common::server::Server;
+use common::{tag_env, World};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use testkit::Run;
+
+const HELD: &str = "ORD-5 void flag";
+const SOCKET: &str = "/run/claude/mine-1.sock";
+
+fn thread(id: &str, body: &str) -> Value {
+    json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 3,
+        "comments": {"nodes": [{"author": {"login": "cy", "name": "CY"}, "body": body,
+            "url": format!("https://github.com/acme/orders/pull/167#{id}"), "createdAt": "2026-11-02T09:00:00Z"}]}})
+}
+
+/// Your session of the ticket, as Claude Code lists it with `status` ("idle", "busy" or "waiting").
+fn holder(w: &World, status: &str) -> PathBuf {
+    let listed = w.s.home().join(".claude/sessions");
+    std::fs::create_dir_all(&listed).unwrap();
+    let file = listed.join(format!("{}.json", std::process::id()));
+    let one = json!({"pid": std::process::id(), "sessionId": "mine-1", "name": HELD, "status": status,
+        "cwd": w.folder("elsewhere"), "messagingSocketPath": SOCKET,
+        "startedAt": 1_793_000_000_000u64, "updatedAt": 1_793_000_100_000u64});
+    std::fs::write(&file, one.to_string()).unwrap();
+    file
+}
+
+/// `prw <words>` at `now`; the messenger's run answers SENT.
+fn at(w: &World, now: &str, words: &[&str]) -> Run {
+    let answer = w.log("messenger-answer");
+    std::fs::write(&answer, "SENT\n").unwrap();
+    *w.now.borrow_mut() = now.into();
+    let (args, log) = (w.log("fix-args"), w.log("fix"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.push(("FAKE_CLAUDE_ANSWER", answer.to_str().unwrap()));
+    w.run(&env, "", words)
+}
+
+fn check(w: &World, now: &str) {
+    let run = at(w, now, &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+}
+
+/// PR 167 in Fixing with Auto-fix on, your session holding the ticket; the comments t-1 "why?" and t-2 "and this?".
+fn held(status: &str) -> (World, Remote, PathBuf) {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    check(&w, T0);
+    let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    assert_eq!(on.code, 0, "{}", on.err);
+    let file = holder(&w, status);
+    (w, remote, file)
+}
+
+/// The texts the messenger was asked to send, oldest first.
+fn sent(w: &World) -> Vec<String> {
+    std::fs::read_to_string(w.log("fix-args"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|run| run["args"][0] == "-p")
+        .map(|run| run["args"][1].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+#[test]
+fn each_new_comment_goes_to_the_session_that_holds_the_pr_once_with_the_words_to_answer() {
+    let (w, remote, _) = held("idle");
+    check(&w, T0);
+    check(&w, T9);
+    let first = sent(&w);
+    assert_eq!(first.len(), 1, "told once, not twice: {first:?}");
+    for want in [
+        format!("uds:{SOCKET}"),
+        "why?".into(),
+        "and this?".into(),
+        "prw ack".into(),
+        "prw not-mine".into(),
+        "prw reply".into(),
+    ] {
+        assert!(first[0].contains(&want), "{want}: {}", first[0]);
+    }
+    let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
+    github(&w, &remote, json!({"reviewThreads": threads}));
+    check(&w, T9);
+    check(&w, T9);
+    let all = sent(&w);
+    assert_eq!(all.len(), 2, "the new comment alone, once: {all:?}");
+    assert!(
+        all[1].contains("new one?") && !all[1].contains("why?"),
+        "{}",
+        all[1]
+    );
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+}
+
+#[test]
+fn ten_minutes_with_no_answer_the_fix_session_takes_the_pr() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    check(&w, T9);
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    check(&w, T10);
+    assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+}
+
+#[test]
+fn the_fix_session_never_takes_the_pr_while_your_session_waits_at_a_prompt() {
+    let (w, _, file) = held("waiting");
+    check(&w, T0);
+    check(&w, T10);
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    std::fs::remove_file(file).unwrap();
+    holder(&w, "idle");
+    check(&w, T10);
+    assert!(
+        w.session(FIX).is_some(),
+        "it takes the PR once the prompt is answered"
+    );
+}
+
+#[test]
+fn an_ack_and_a_not_mine_stop_the_clock() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    let ack = at(&w, T9, &["ack", "orders", "167", "t-1"]);
+    assert_eq!(ack.code, 0, "{}", ack.err);
+    let no = at(
+        &w,
+        T9,
+        &["not-mine", "orders", "167", "the board has it", "t-2"],
+    );
+    assert_eq!(no.code, 0, "{}", no.err);
+    check(&w, T10);
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+}
+
+#[test]
+fn the_card_says_who_holds_the_pr_since_when_and_when_it_was_told() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    let server = Server::start(&w.s, &[("PRW_NOW", T9)]);
+    let said = server.api("GET", "/api/status", &json!({}));
+    server.stop();
+    let card = said.json()["myPrs"]
+        .as_array()
+        .and_then(|cards| cards.iter().find(|one| one["number"] == 167).cloned())
+        .unwrap();
+    let owner = &card["thread"]["owners"]["c1"];
+    assert_eq!(owner["kind"], "holds", "{owner}");
+    assert_eq!(owner["who"], HELD, "{owner}");
+    for field in ["since", "told"] {
+        assert!(
+            owner[field].as_str().is_some_and(|at| at.contains("10:00")),
+            "{field}: {owner}"
+        );
+    }
+}

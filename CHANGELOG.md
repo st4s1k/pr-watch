@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Your session that holds a PR is told what waits on it
+
+- **Added** When one of your sessions holds a PR's ticket, it gets each new comment once, with its text. The message
+  gives the words to answer: `prw ack`, `prw not-mine` or `prw reply`. The card says "held by <session>, since
+  <time>" and "told <time> · no answer".
+- **Changed** If the session gives no ack, reply or not-mine for 10 minutes, the fix session takes the PR. It never
+  does while your session waits at a prompt.
+
 ### A quiet review is slow and stuck at the old times
 
 - **Fixed** A review that goes quiet shows "slow" after 5 minutes and "stuck" after 10 again, not after 2 and 5. A

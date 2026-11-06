@@ -1,0 +1,78 @@
+//! The messenger: one message to one of your Claude sessions, through Claude Code's session messaging. One short
+//! `claude -p` run sends it with a fixed prompt to the session's own socket (`uds:<socket>`), never to a name that two
+//! sessions may share, and prints SENT, HELD (a message held for an approval) or FAILED and why. It has SendMessage
+//! and nothing else, runs in the state folder and ends within `LIMIT`: no session stays open for it. A session that
+//! takes no messages is not sent to.
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+use prw_core::process::{self, Failed};
+use prw_core::session::env;
+
+use crate::listed::Listed;
+
+/// Seconds a send may take.
+const LIMIT: u64 = 120;
+const TOOLS: &str = "SendMessage,ToolSearch";
+
+fn prompt(to: &Listed, text: &str) -> String {
+    format!(
+        "You are pr-watch's messenger. Do only this. Send exactly the message between the two lines of dashes below, \
+         unchanged, with SendMessage to \"uds:{}\" (the Claude session {}, session id {}, folder {}); use that address \
+         as it is, never a name. Load SendMessage with ToolSearch first when it is deferred. Then print one line and \
+         nothing else: SENT; or HELD and the delivery notice, when it says the message waits for an approval; or FAILED \
+         and why.\n-----\n{text}\n-----",
+        to.socket,
+        if to.name.is_empty() { "an unnamed session" } else { &to.name },
+        to.session,
+        to.folder
+    )
+}
+
+/// The last line of the run's answer that starts with SENT, HELD or FAILED: Ok for the first two, else why not.
+fn verdict(out: &str) -> Result<(), String> {
+    let said = out
+        .lines()
+        .rev()
+        .map(|line| line.trim().trim_matches(['*', '`']));
+    for line in said {
+        if line.starts_with("SENT") || line.starts_with("HELD") {
+            return Ok(());
+        }
+        if let Some(why) = line.strip_prefix("FAILED") {
+            return Err(why.trim_start_matches([':', ' ', '-']).to_string());
+        }
+    }
+    Err("the messenger said neither SENT nor FAILED".into())
+}
+
+/// Send `text` to the session of yours `to`.
+pub fn send(state_dir: &Path, to: &Listed, text: &str) -> Result<(), String> {
+    if to.socket.is_empty() {
+        return Err(format!("{} takes no session messages", to.name));
+    }
+    let mut run = Command::new(env::claude()?);
+    run.current_dir(state_dir)
+        .args(["-p", &prompt(to, text), "--name"])
+        .arg(format!("PR Watch · to {}", to.name))
+        .args([
+            "--tools",
+            TOOLS,
+            "--allowedTools",
+            "SendMessage",
+            "ToolSearch",
+        ])
+        .args([
+            "--permission-mode",
+            "dontAsk",
+            "--strict-mcp-config",
+            "--safe-mode",
+        ]);
+    let reply =
+        process::run(run, "claude", Duration::from_secs(LIMIT)).map_err(|why| match why {
+            Failed::TimedOut => format!("the send took more than {LIMIT} s"),
+            Failed::Said(said) => said,
+        })?;
+    verdict(&reply.out)
+}

@@ -26,7 +26,8 @@ const mineOwners = (() => {
     waits: {tone: "amber", head: () => "waits for a session", clock: () => ""},
     "on it": {tone: "blue", head: onIt, clock: onIt},
     sent: {tone: "blue", head: (o, v) => `told ${v.when(o.at)}`, clock: (o, v) => `told ${v.when(o.at)}`},
-    holds: {tone: "blue", head: () => "holds the ticket, this round is its", clock: () => ""},   // your own session holds the ticket: PR Watch tells its fix session nothing
+    holds: {tone: "blue", head: (o, v) => `held by ${o.who}${o.since ? `, since ${v.when(o.since)}` : ""}`,      // your own session holds the ticket: its round, until it stays silent for 10 min
+      clock: (o, v) => o.told ? `told ${v.when(o.told)}${o.answered ? "" : " · no answer"}` : ""},
   };
   const URGENT = Object.keys(KINDS);
   const RANK = {red: 0, amber: 1, blue: 2};

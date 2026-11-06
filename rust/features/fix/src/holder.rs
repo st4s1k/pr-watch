@@ -1,0 +1,96 @@
+//! Your session that holds a PR (`prw_sessions::owner::holder`) is told what waits on it, each item once by its own id,
+//! with the words to answer. An item told and not answered (`prw ack`, `prw not-mine` or a reply) in 10 minutes lets the
+//! fix session take the PR, never while your session waits at a prompt: it cannot answer before you do.
+use std::path::Path;
+
+use prw_core::store::Connection;
+use prw_core::wire::Failure;
+use prw_core::{keep, log};
+use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
+use prw_sessions::listed::Listed;
+use prw_sessions::messenger;
+
+use crate::message::{self, Open};
+
+/// Seconds an item told has to be answered before the fix session takes the PR.
+const WAIT: i64 = 10 * 60;
+/// When an item was told to the holder (key: `<pr>/<id>`).
+pub const TOLD: &str = "holdtold";
+/// When the PR was first seen held by a session of yours (key: the PR).
+pub const SINCE: &str = "holdsince";
+const ANSWER: &str = " Answer within 10 minutes, one command each: `prw ack`, `prw not-mine \"<why>\"` or `prw reply`. \
+No answer, and PR Watch's own session takes the PR.";
+
+fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
+    keep::note_get(conn, kind, key).ok()??.parse().ok()
+}
+
+/// The ids of the open items and comments.
+pub fn open_ids(open: &Open) -> Vec<String> {
+    let items = open.items.iter().map(|(id, _)| id.clone());
+    items
+        .chain(open.threads.iter().map(|thread| thread.id.clone()))
+        .collect()
+}
+
+/// When the item was told to the holder.
+pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
+    at(conn, TOLD, &format!("{key}/{id}"))
+}
+
+/// When the PR was first seen held by a session of yours.
+pub fn since(conn: &Connection, key: &str) -> Option<i64> {
+    at(conn, SINCE, key)
+}
+
+/// Whether the holder answered the item: `prw ack` reads it.
+pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
+    keep::note_get(conn, "read", &format!("{key}/{id}")).is_ok_and(|read| read.is_some())
+}
+
+/// Whether an item told to the holder waited its 10 minutes with no answer at `now`.
+pub fn silent(conn: &Connection, key: &str, open: &[String], now: i64) -> bool {
+    open.iter().any(|id| {
+        told(conn, key, id).is_some_and(|at| now - at >= WAIT) && !answered(conn, key, id)
+    })
+}
+
+/// The PR is held by `one` (none: no longer): the time it was first seen is kept for the card.
+pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>) -> Result<(), Failure> {
+    match (one, since(ctx.conn, key)) {
+        (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string()),
+        (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key),
+        _ => Ok(()),
+    }
+}
+
+/// Tell `one` the open items it was not told yet, once each.
+pub fn tell(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    key: &str,
+    (picture, open): (&Picture, &Open),
+    one: &Listed,
+) {
+    let new: Vec<String> = open_ids(open)
+        .into_iter()
+        .filter(|id| told(ctx.conn, key, id).is_none())
+        .collect();
+    if new.is_empty() {
+        return;
+    }
+    let text = message::work(ctx, key, picture, &open.clone().only(&new, picture), None) + ANSWER;
+    let now = ctx.now.to_string();
+    for id in &new {
+        if let Err(why) = keep::note_put(ctx.conn, TOLD, &format!("{key}/{id}"), &now) {
+            return log::action(&format!("{key}: {}", why.line));
+        }
+    }
+    if let Err(why) = messenger::send(state_dir, one, &text) {
+        log::action(&format!("{key}: {} was not told: {why}", one.name));
+        for id in &new {
+            let _ = keep::note_del(ctx.conn, TOLD, &format!("{key}/{id}"));
+        }
+    }
+}

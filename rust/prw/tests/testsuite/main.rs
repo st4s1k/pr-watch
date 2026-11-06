@@ -42,6 +42,7 @@ mod errors_health;
 mod errors_release;
 mod fakes_build;
 mod first_run;
+mod fix_beside_ticket;
 mod fix_start_fails;
 mod fix_threads;
 mod ground_and_door;

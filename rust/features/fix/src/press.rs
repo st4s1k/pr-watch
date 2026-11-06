@@ -11,7 +11,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_push::checkout::{self, Press};
 use prw_push::key_of;
-use prw_sessions::record;
+use prw_sessions::{owner, record};
 use serde_json::Value;
 
 use crate::message::{self, Open};
@@ -179,7 +179,8 @@ pub fn push_switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
 }
 
 /// Keep or Throw away the unsaved changes of the PR's checkout. Keep then starts the fix session in that folder; a
-/// clash starts none.
+/// clash starts none. While your session holds the PR's ticket neither starts one: the next check does, once the hold
+/// is gone.
 fn unsaved_press(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -192,8 +193,15 @@ fn unsaved_press(
     if let Err(why) = checkout::press(ctx, state_dir, (repo, number), how) {
         return (false, format!("{toast}: {}", why.line));
     }
-    let Press::Keep = how else {
-        return thrown(ctx, state_dir, (key, toast, picture));
+    let held = owner::held(ctx.conn, state_dir, (key, &picture.ticket, &picture.branch));
+    let (Press::Keep, None) = (how, &held) else {
+        let done = match how {
+            Press::Keep => format!("{toast}: changes kept"),
+            Press::Throw => {
+                format!("{toast}: unsaved changes thrown away, the checkout is at the PR's head")
+            }
+        };
+        return moved_on(ctx, state_dir, (key, picture), (done, held));
     };
     let Ok(open) = Open::read(ctx, key, picture) else {
         return (false, format!("{toast}: its items are not readable"));
@@ -204,11 +212,20 @@ fn unsaved_press(
     }
 }
 
-/// Throw away done: a PR in Your call because of these unsaved changes goes on as Keep would send it, on the clean
-/// copy: after a failed fix start the fix session starts at the head, after a blocked rebase the PR is Behind main so
-/// the next check rebases it. A PR in any other state or for another reason only has its copy cleaned.
-fn thrown(ctx: &mut Ctx, state_dir: &Path, (key, toast, picture): (&str, &str, &Picture)) -> Said {
-    let clean = format!("{toast}: unsaved changes thrown away, the checkout is at the PR's head");
+/// Throw away done (and Keep, under a hold): a PR in Your call because of these unsaved changes goes on as Keep would
+/// send it, on the clean copy: after a failed fix start the fix session starts at the head (not while `held`: the next
+/// check starts it once the hold is gone), after a blocked rebase the PR is Behind main so the next check rebases it. A
+/// PR in any other state or for another reason only has its copy cleaned. `done` says what was done to the copy.
+fn moved_on(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (key, picture): (&str, &Picture),
+    (done, held): (String, Option<String>),
+) -> Said {
+    let clean = match &held {
+        Some(line) => format!("{done}; {line}"),
+        None => done,
+    };
     let Ok((kept, Pr::YourCall)) = ctx.row(key) else {
         return (true, clean);
     };
@@ -225,6 +242,12 @@ fn thrown(ctx: &mut Ctx, state_dir: &Path, (key, toast, picture): (&str, &str, &
         return (
             true,
             format!("{clean}; back in Behind main: the next check rebases it"),
+        );
+    }
+    if held.is_some() {
+        return (
+            true,
+            format!("{clean}; back in Fixing: its fix session starts once your session is gone"),
         );
     }
     let Ok(open) = Open::read(ctx, key, picture) else {

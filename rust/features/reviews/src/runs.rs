@@ -215,18 +215,14 @@ fn progress(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
     })))
 }
 
-/// A "reviewing" lock with no update for this long is slow, then stuck (the old server's `with_progress`).
-const LOCK_SLOW: i64 = 300;
-const LOCK_STUCK: i64 = 600;
-
 /// The card's `lock` of a pass this Mac runs: its progress under the lock's names, with how long it has been quiet.
 /// The lock's link and time on GitHub are not kept here, so `url` stays out.
 fn lock_of(progress: &Value, now: i64) -> Value {
     let changed = progress["changedAt"].as_str().unwrap_or_default();
     let age = clock::parse(changed).map_or(0, |at| (now - at).max(0));
     let state = match age {
-        age if age >= LOCK_STUCK => "stuck",
-        age if age >= LOCK_SLOW => "slow",
+        age if age >= clock::LOCK_STUCK => "stuck",
+        age if age >= clock::LOCK_SLOW => "slow",
         _ => "ok",
     };
     let mut lock = json!({"changedAt": changed, "age": age, "state": state, "local": true});

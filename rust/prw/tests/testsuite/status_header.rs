@@ -208,3 +208,15 @@ fn auto_rebase_running_lists_each_pr_whose_conflict_session_lives() {
     }
     assert_eq!(status(&server)["autoRebase"]["running"], json!([]));
 }
+
+/// The old server's numbers (`LOCK_SLOW`, `LOCK_STUCK`, `AGE_OLD`): a quiet review lock is slow after 5 minutes and
+/// stuck after 10, a card's age turns amber after 3 hours.
+#[test]
+fn the_status_sends_the_old_server_s_limits() {
+    let w = World::new(CONFIG);
+    let server = Server::start(&w.s, &WORKING);
+    let limits = &status(&server)["limits"];
+    assert_eq!(limits["lockSlow"], 300, "{limits}");
+    assert_eq!(limits["lockStuck"], 600, "{limits}");
+    assert_eq!(limits["ageOld"], 10800, "{limits}");
+}

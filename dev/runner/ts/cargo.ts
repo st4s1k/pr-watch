@@ -12,7 +12,7 @@ export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-w
   'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/rust-fix. Your item moves one piece of PR Watch ' +
   "into `prw` (rust/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
   'through PATH. Before READY, in rust/: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
-  'test <each test you wrote, by name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac), and `tests/run.sh --changed` too; the runner checks the same before it ships. Windows and Linux run ' +
+  'test <each test you wrote, by name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run ' +
   "once a day on main's head (runner/ts/systemsday.ts), never before a ship; if you must test on Linux, only through " +
   "`run-queue.sh linux-test <your build folder>` (one named container, always removed), never your own `docker run`. " +
   'Build straight from the part of the spec your item names (the maintainer, 2026-10-30: "No plan or review sessions", "One end-to-end test each"): step 4, the review, is ' +

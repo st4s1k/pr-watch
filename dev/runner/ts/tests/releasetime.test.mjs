@@ -1,5 +1,5 @@
-// The files a release would give users, read from git (runner/ts/releasetime.mjs shippedSince) in a made-up repo with a
-// stand-in releasefiles.py: those changed since the newest tag and kept by `shipped`; all of them when python cannot say.
+// The files a release would give users, read from git (runner/ts/releasetime.mjs shippedSince) in a made-up repo:
+// those changed since the newest tag and kept by `shipped`.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -15,12 +15,11 @@ const put = (repo, path, text) => {
   mkdirSync(dirname(join(repo, path)), { recursive: true })
   writeFileSync(join(repo, path), text)
 }
-const world = (check) => {
+const world = () => {
   const repo = mkdtempSync(join(tmpdir(), 'releasetime.'))
   git(repo, 'init', '-q')
   put(repo, 'dashboard/a.js', '1')
   put(repo, 'dev/a.ts', '1')
-  if (check) put(repo, 'bin/updates/releasefiles.py', 'def shipped(path):\n    return path.startswith("dashboard/")\n')
   git(repo, 'add', '-A')
   git(repo, 'commit', '-qm', 'first')
   git(repo, 'tag', 'v1.0.0')
@@ -33,7 +32,7 @@ const change = (repo, ...paths) => {
 }
 
 test('only dev/ changed since the newest tag: no file; an app file too: just that one', () => {
-  const repo = world(true)
+  const repo = world()
   try {
     change(repo, 'dev/a.ts')
     assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), [])
@@ -44,11 +43,13 @@ test('only dev/ changed since the newest tag: no file; an app file too: just tha
   }
 })
 
-test('a repo whose releasefiles.py cannot say: every changed file counts, no release is lost', () => {
-  const repo = world(false)
+test('the tests, the dev tools, the plugins and the notes for sessions ship nothing; the app, the program and the skills do', () => {
+  const repo = world()
   try {
-    change(repo, 'dev/a.ts')
-    assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), ['dev/a.ts'])
+    change(repo, 'tests/looks/a.png', 'dev/b.ts', 'plugins/x/y.md', 'WORK.md', 'DECISIONS.md')
+    assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), [])
+    change(repo, 'rust/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md', 'README.md')
+    assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), ['README.md', 'rust/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md'])
   } finally {
     rmSync(repo, { recursive: true, force: true })
   }

@@ -2,10 +2,10 @@
 // --json` (never its files or code: the board and the runners depend on PR Watch one way), and the tests
 // job's run, which a wait stops: the run's process group gets TERM, then KILL after 10 s.
 import { spawn } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { POLL, waitsOf } from './macwait.ts'
-import { exited, logLines, ownEnv, PRW, prwJson } from './world.mjs'
+import { exited, logLines, noPythonTests, ownEnv, PRW, prwJson } from './world.mjs'
 
 const ASK_LIMIT = 10                                // seconds the mac-waits command has
 const KILL_AFTER = 10                               // seconds a stopped run has to end before its group is killed
@@ -30,6 +30,10 @@ const ENDS = ['SIGHUP', 'SIGTERM', 'SIGINT']        // how the job ends: its tmu
 // job itself ends the run is stopped too: it never goes on alone, outside the watchdog's view
 export async function runYielding(log, folder, tests, extra, waits, every = POLL) {
   mkdirSync(dirname(log), { recursive: true })
+  if (!existsSync(join(folder, 'tests', 'run.sh'))) {
+    noPythonTests(log)
+    return logLines(log)
+  }
   const fd = openSync(log, 'w')
   const child = spawn('tests/run.sh', tests, { cwd: folder, env: ownEnv(extra), stdio: ['ignore', fd, fd], detached: true })
   closeSync(fd)

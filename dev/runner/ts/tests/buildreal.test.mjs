@@ -48,7 +48,7 @@ async function loopHome(it) {
 
 test('an item built from the queue folder on main, shipped beside; STOP ends the loop once the ship ended', async (it) => {
   const h = await loopHome(it)
-  h.plan('build tool.py')
+  h.plan('build docs/tool.txt')
   const log = await h.loop()
   const [call] = h.calls()
   assert.ok(call.argv[1].includes(`build on commit ${h.base}, not origin/main`))
@@ -56,7 +56,7 @@ test('an item built from the queue folder on main, shipped beside; STOP ends the
   const built = h.shipped()
   assert.equal(h.git(h.repo, 'rev-parse', `${built}^`), h.base)   // the item on main as it was: no queue commit
   assert.equal(h.main(), built)
-  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, built), 'tool.py')   // WORK.md, tests-work.md: untouched
+  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, built), 'docs/tool.txt')   // WORK.md, tests-work.md: untouched
   assert.deepEqual(h.released(), ['v1.3.0'])
   assert.match(log, new RegExp(SAID + `  pushed ${built.slice(0, 7)} to main\n`))
   assert.ok(log.endsWith('stopped (STOP file)\n'), log)   // after the ship's lines
@@ -72,7 +72,7 @@ test('what the build folder has uncommitted goes on a branch before the build, s
   const h = await loopHome(it)
   write(join(h.dev, 'part5.py'), 'left = 1\n')     // an earlier build's leftovers
   write(join(h.dev, 'README.md'), 'changed\n')
-  h.plan('build tool.py')
+  h.plan('build docs/tool.txt')
   const log = await h.loop()
   assert.equal(h.calls()[0].dirty, '')             // the build met a clean folder
   const branch = h.git(h.dev, 'branch', '--list', 'stopped/*', '--format=%(refname:short)')

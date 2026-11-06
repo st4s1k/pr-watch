@@ -18,6 +18,7 @@ export function pickWorld(test) {
       return ran.status === 0 ? splitLines(ran.stdout ?? '') : null
     },
     covering: (changed) => {                        // it failing: every test, so nothing is skipped by mistake
+      if (!existsSync(join(test, 'tests', 'changed.py'))) return []   // the Python tests are gone: none covers a file
       const ran = spawnSync('/usr/bin/python3', ['tests/changed.py', ...changed],
         { cwd: test, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
       return ran.status === 0 ? splitLines(ran.stdout ?? '') : ['ALL']

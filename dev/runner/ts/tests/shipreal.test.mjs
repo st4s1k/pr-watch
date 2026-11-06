@@ -46,7 +46,7 @@ const shipHome = (it) => {
 
 test('a build that parses is pushed, released and marked shipped, under the ship lock; no session', async (it) => {
   const h = shipHome(it)
-  const sha = h.commit({ 'tool.py': 'print(1)\n', 'run.sh': 'echo hi\n' })
+  const sha = h.commit({ 'docs/tool.txt': 'print(1)\n', 'run.sh': 'echo hi\n' })
   await h.ok(h.runQueue(['ship', sha]))
   assert.equal(h.main(), sha)
   assert.equal(h.shipped(), sha)
@@ -95,19 +95,19 @@ test('still failing after the fix session: its item parked in dev/queue/parked/a
 test('a ship moves the item to done/<lane>/ and touches neither file', async (it) => {
   const h = shipHome(it)
   await h.queueItems('First item.', 'Second item.')
-  const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.')
+  const sha = h.commit({ 'docs/tool.txt': 'print(1)\n' }, 'First item. Built.')
   await h.ok(h.runQueue(['ship', sha, '', 'First item.']))
   const done = read(join(h.t, 'queue', 'done', 'app', 'first-item.json'))
   assert.equal(JSON.parse(done).done.sha, sha.slice(0, 7), done)
   assert.ok(!existsSync(join(h.t, 'queue', 'app', 'first-item.json')))
   assert.ok(existsSync(join(h.t, 'queue', 'app', 'second-item.json')))
-  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, h.main()), 'tool.py')   // WORK.md, tests-work.md: not in it
+  assert.equal(h.git(h.repo, 'diff', '--name-only', h.base, h.main()), 'docs/tool.txt')   // WORK.md, tests-work.md: not in it
 })
 
 test('a main that moved is replayed over', async (it) => {
   const h = shipHome(it)
   h.mainMoves({ 'other.txt': 'theirs\n' })
-  const sha = h.commit({ 'tool.py': 'print(1)\n' })
+  const sha = h.commit({ 'docs/tool.txt': 'print(1)\n' })
   await h.ok(h.runQueue(['ship', sha]))
   const head = h.main()
   assert.deepEqual(h.git(h.repo, 'log', '--format=%s', '-2', head).split('\n'), ['First item. Built.', 'Another item. On main.'])
@@ -117,18 +117,18 @@ test('a main that moved is replayed over', async (it) => {
 
 test('a clash is settled by one session, even when Stop now came after the push took the ship lock', async (it) => {
   const h = shipHome(it)
-  h.mainMoves({ 'app.py': 'x = 2\n' })
-  const sha = h.commit({ 'app.py': 'x = 3\n' })
+  h.mainMoves({ 'app/app.txt': 'x = 2\n' })
+  const sha = h.commit({ 'app/app.txt': 'x = 3\n' })
   const stopped = h.state('STOPPED')               // Stop now pressed at the first checkout: after the push took the lock
   write(join(h.repo, '.git', 'hooks', 'post-checkout'),
     `#!/bin/bash\n[ -f "${stopped}" ] || echo "2026-10-07T18:02:00 now" > "${stopped}"\n`, 0o755)
   h.plan('settle')
   await h.ok(h.runQueue(['ship', sha]))
   assert.ok(existsSync(stopped))
-  assert.equal(h.git(h.repo, 'show', 'origin/main:app.py'), 'x = 2\nx = 3')
+  assert.equal(h.git(h.repo, 'show', 'origin/main:app/app.txt'), 'x = 2\nx = 3')
   const [call] = h.calls()
   assert.ok(afterCharter(call.argv[1]).startsWith(`A rebase stopped with conflicts in ../pr-watch-work/fix: the queue item ${sha}`))
-  assert.match(h.log(), new RegExp(SAID + `  ${sha.slice(0, 7)} clashes with main \\(app\\.py\\): a short session settles it\n`))
+  assert.match(h.log(), new RegExp(SAID + `  ${sha.slice(0, 7)} clashes with main \\(app/app\\.txt\\): a short session settles it\n`))
   assert.match(h.log(), /  rebase session: the READY sha [0-9a-f]{39} is not a commit, its folder's HEAD [0-9a-f]{40} starts the same: used\n/)
 })
 
@@ -139,7 +139,7 @@ test('park by hand with no build; push by hand', async (it) => {
   const parked = read(join(h.t, 'queue', 'parked', 'app', 'second-item.json'))
   assert.ok(parked.includes('the look is not settled'), parked)
   assert.equal(h.git(h.repo, 'show', 'origin/main:WORK.md'), WORK.trim())
-  const sha = h.commit({ 'tool.py': 'print(1)\n' }, 'First item. Built.', h.main())
+  const sha = h.commit({ 'docs/tool.txt': 'print(1)\n' }, 'First item. Built.', h.main())
   await h.ok(h.runQueue(['push', sha]))
   assert.equal(h.main(), sha)
   assert.deepEqual(h.released(), ['v1.3.0'])

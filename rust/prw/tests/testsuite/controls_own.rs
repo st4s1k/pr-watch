@@ -16,8 +16,8 @@ use common::{wait, World, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const CONFIG: &str =
-    r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#;
+const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "check_interval": 0, "auto_merge": {"on": true}}"#;
 
 #[test]
 fn wait_for_someone_holds_the_pr_and_says_who() {

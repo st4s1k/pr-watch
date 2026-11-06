@@ -11,7 +11,8 @@ use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
 use crate::{
-    auto, button, card, flow, moves, mysession, others, read, stage, triage, waiting, who,
+    auto, button, card, flow, moves, mysession, order, others, prstand, read, stage, storywork,
+    triage, waiting, who,
 };
 
 const NOBODY: &str = "Nobody";
@@ -90,6 +91,9 @@ struct Kept<'a> {
     queued: Option<(usize, usize)>,
     /// What the sorting of its story's subtasks says of it ("For devops"), in place of "Nobody".
     sorted: Option<&'a str>,
+    /// A story's subtasks (none for any other row) and the line of where their PRs stand.
+    family: &'a [String],
+    stand: Option<String>,
 }
 
 /// One row as the tab draws it.
@@ -143,11 +147,14 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key, kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
-        "stage": stage_line.unwrap_or(Value::Null),
+        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "stage": storywork::stage(kept.conn, (key, kept.family), stage_line, kept.stand.clone()).unwrap_or(Value::Null),
     });
     if theirs {
         drawn["theirs"] = json!(true);
+    }
+    if storywork::has_steps(kept.conn, key, kept.family) {
+        drawn["map"] = json!(true);
     }
     if let Some(link) = card::on_prs(kept.conn, key, row["parent"]["key"].as_str()) {
         drawn["onPrs"] = json!(link);
@@ -407,6 +414,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let said = moves::said(conn, clock::now());
     let prs = prs::by_ticket(conn);
     let steps = flow::steps_of(conn, &all);
+    let needs = order::needs(conn, &all);
     let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
     let heads: HashSet<&str> = all
         .iter()
@@ -414,10 +422,12 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
         .collect();
     let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
     let sorted = triage::words(conn, &data);
+    let families = storywork::families(&all);
     let lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
+            let family = families.get(&key).map_or(&[][..], Vec::as_slice);
             let kept = Kept {
                 head: heads.contains(key.as_str()),
                 nested: row["parent"]["key"]
@@ -426,13 +436,15 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                 state_dir,
                 conn,
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
-                blocker: flow::blocker(&all, &steps, &key),
+                blocker: order::blocker(&all, (&steps, &needs), &key),
                 by_itself: flow["build"] == true,
                 queued: queue
                     .iter()
                     .position(|one| *one == key)
                     .map(|at| (at + 1, most)),
                 sorted: sorted.get(&key).map(String::as_str),
+                family,
+                stand: prstand::line(conn, family, &prs),
             };
             (key.clone(), line(row, said.get(&key), &kept))
         })
@@ -473,7 +485,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     } else {
         String::new()
     };
-    let (questions, decisions) = others::tab(conn, &keys);
+    let (questions, decisions) = others::tab(conn, &keys, &site);
     let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
         "points": data["points"] == true, "groups": shown, "versions": versions,

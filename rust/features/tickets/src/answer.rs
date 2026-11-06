@@ -11,9 +11,11 @@ use serde_json::Value;
 
 use crate::repomove::{move_repo, Restart};
 use crate::work;
-use crate::{click, unsent, words};
+use crate::{click, longanswer, unsent, words};
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
+/// A longer answer, in the ticket's folder.
+const FILE: &str = "answer.md";
 
 /// The repo a "Move to <repo>?" question asks about.
 fn move_target(question: &str) -> Option<String> {
@@ -61,18 +63,22 @@ pub fn send(
         words::answered(reg, conn, key, now)?;
         return Ok(line);
     }
-    let told = if target.is_some() {
-        format!("Your user asks, and has not decided: {}\nAnswer them in your reply, then ask your question again with `prw ask`.", text.trim())
-    } else {
-        format!("Your user answers: {}", text.trim())
-    };
-    let id = work::tell(state_dir, conn, key, &told).map_err(|why| {
-        // the box keeps your words, and the question stays open, till they arrive
-        match unsent::keep_text(conn, key, (&question, text)) {
-            Ok(()) => format!("Its session did not get your answer: {why}"),
-            Err(kept) => format!("Its session did not get your answer: {why} ({kept})"),
-        }
-    })?;
+    let id = longanswer::carried(state_dir, key, FILE, text.trim())
+        .and_then(|said| {
+            let told = if target.is_some() {
+                format!("Your user asks, and has not decided: {said}\nAnswer them in your reply, then ask your question again with `prw ask`.")
+            } else {
+                format!("Your user answers: {said}")
+            };
+            work::tell(state_dir, conn, key, &told)
+        })
+        .map_err(|why| {
+            // the box keeps your words, and the question stays open, till they arrive
+            match unsent::keep_text(conn, key, (&question, text)) {
+                Ok(()) => format!("Its session did not get your answer: {why}"),
+                Err(kept) => format!("Its session did not get your answer: {why} ({kept})"),
+            }
+        })?;
     words::answered(reg, conn, key, now)?;
     Ok(format!("Sent to {id}"))
 }

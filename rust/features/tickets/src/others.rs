@@ -70,24 +70,39 @@ fn all_decisions(conn: &Connection, keys: &[&str]) -> Value {
     Value::Object(shown)
 }
 
-/// The questions for others of the tickets in `keys`, newest first, each with its ticket.
-fn questions(conn: &Connection, keys: &[&str]) -> Vec<Value> {
+/// One question as the list draws it: its ticket, its kind ("blocks" while it stops the ticket, else "built"), the title,
+/// who decides, when it was asked, what it blocks ("" for nothing) and the two copy texts. `site` is Jira's address.
+fn listed(mut one: Value, key: &str, site: &str) -> Value {
+    one["key"] = json!(key);
+    let blocks = words::blocks_of(&one).to_string();
+    one["kind"] = json!(if blocks.is_empty() { "built" } else { "blocks" });
+    one["blocks"] = json!(blocks);
+    one["title"] = one["parts"]["title"].clone();
+    one["role"] = one["for"].clone();
+    one["at"] = one["asked"].clone();
+    one["copies"] = crate::questioncopy::copies(&one, site);
+    one
+}
+
+/// The questions for others of the tickets in `keys`, newest first, each with its ticket. One whose answer its session
+/// has read leaves the list (it stays kept, whole).
+fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
     let mut found: Vec<Value> = keys
         .iter()
         .flat_map(|key| {
-            words::questions(conn, key).into_iter().map(move |mut one| {
-                one["key"] = json!(key);
-                one
-            })
+            words::questions(conn, key)
+                .into_iter()
+                .filter(|one| one["decided"].is_null())
+                .map(move |one| listed(one, key, site))
         })
         .collect();
     found.sort_by(|a, b| b["asked"].as_str().cmp(&a["asked"].as_str()));
     found
 }
 
-/// The tab's `questions` and `decisions`, for the tickets the read holds.
-pub fn tab(conn: &Connection, keys: &[&str]) -> (Vec<Value>, Value) {
-    (questions(conn, keys), all_decisions(conn, keys))
+/// The tab's `questions` and `decisions`, for the tickets the read holds. `site` is Jira's address.
+pub fn tab(conn: &Connection, keys: &[&str], site: &str) -> (Vec<Value>, Value) {
+    (questions(conn, keys, site), all_decisions(conn, keys))
 }
 
 fn checked(text: &str, link: &str) -> Result<(String, String), String> {
@@ -150,8 +165,9 @@ pub fn answer(
         .find(|one| one["id"] == id)
         .ok_or_else(|| format!("{key} has no question {id}"))?;
     let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
+    let said = crate::longanswer::carried(state_dir, key, &format!("answer-{id}.md"), &text)?;
     let told = format!(
-        "Your user answered question {id} for the {} ({title}): {text}\nWhere it was decided: {link}\nRead it, then \
+        "Your user answered question {id} for the {} ({title}): {said}\nWhere it was decided: {link}\nRead it, then \
          say what you read with `prw decided {key} {id} \"<what you read>\"`.",
         one["for"].as_str().unwrap_or("others")
     );

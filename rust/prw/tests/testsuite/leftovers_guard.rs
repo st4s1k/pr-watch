@@ -135,3 +135,31 @@ fn tempfile_free(s: &testkit::Sandbox) -> String {
     fs::create_dir_all(&apart).unwrap();
     apart.to_string_lossy().into_owned()
 }
+
+#[test]
+fn a_gh_api_read_with_a_pipe_in_its_quoted_filter_is_one_command_and_a_dollar_in_double_quotes_is_told_apart(
+) {
+    let (s, folder) = world();
+    let guard = limits("review", &folder, &[]);
+    let run = |command: &str| bash(&s, &guard, &folder, command);
+    for allowed in [
+        "gh api repos/o/r/pulls/1/comments --jq '.[] | .id'",
+        "gh api repos/o/r/pulls/1/comments --jq \".[] | .id\"",
+    ] {
+        let told = run(allowed);
+        assert_eq!(told.code, 0, "{allowed}: {}", told.err);
+    }
+    let piped = run("gh api repos/o/r/pulls/1/comments | grep y");
+    assert!(
+        refused(&piped) && piped.err.contains("no pipe"),
+        "{}",
+        piped.err
+    );
+    let dollar = run("gh api x --jq \".[] | select(.id == $n)\"");
+    assert!(refused(&dollar), "{}", dollar.err);
+    assert!(
+        dollar.err.contains("$") && !dollar.err.contains("no pipe"),
+        "{}",
+        dollar.err
+    );
+}

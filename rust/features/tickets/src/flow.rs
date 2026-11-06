@@ -16,7 +16,7 @@ use prw_sessions::record::Record;
 use serde_json::Value;
 
 use crate::prs::{self, Pr};
-use crate::{claims, read, work};
+use crate::{claims, order, read, work};
 
 pub const TABLE: &str = "step";
 const BY: &str = "check";
@@ -24,8 +24,6 @@ const BY: &str = "check";
 const WORKING: [&str; 7] = ["read", "plan", "waits", "plan_ready", "build", "test", "pr"];
 /// The steps after the last PR step, where the PRs decide.
 const AFTER_PR: [&str; 3] = ["pr", "finishing", "over"];
-/// The steps that end a subtask's turn: its sibling may start.
-const ENDED: [&str; 2] = ["done", "over"];
 
 /// What a ticket's picture holds for its step.
 pub struct Facts<'a> {
@@ -82,24 +80,6 @@ pub fn steps_of(conn: &Connection, rows: &[&Value]) -> HashMap<String, (String, 
             (!kept.state.is_empty()).then(|| (key.to_string(), (kept.state, kept.version)))
         })
         .collect()
-}
-
-/// The key of the sibling `key` waits for: the first before it in Jira's rank, under the same story, yours, that is
-/// neither Done in Jira nor done or over in its step.
-pub fn blocker<'a>(
-    rows: &[&'a Value],
-    steps: &HashMap<String, (String, i64)>,
-    key: &str,
-) -> Option<&'a str> {
-    let parent = rows.iter().find(|row| row["key"] == key)?["parent"]["key"].as_str()?;
-    rows.iter()
-        .take_while(|row| row["key"] != key)
-        .filter(|row| row["parent"]["key"] == parent && row["mine"] == true)
-        .find(|row| {
-            let kept = steps.get(row["key"].as_str().unwrap_or(""));
-            !read::done(row) && !kept.is_some_and(|(step, _)| ENDED.contains(&step.as_str()))
-        })
-        .and_then(|row| row["key"].as_str())
 }
 
 /// The plan and build sessions alive now, of any ticket.
@@ -175,6 +155,7 @@ fn pass(
     now: i64,
 ) -> Vec<String> {
     let steps = steps_of(conn, rows);
+    let needs = order::needs(conn, rows);
     let prs = prs::by_ticket(conn);
     let mut lines = Vec::new();
     for row in rows {
@@ -186,7 +167,7 @@ fn pass(
             mine: row["mine"] == true,
             done: read::done(row),
             prs: prs.get(key).map_or(&[], Vec::as_slice),
-            blocker: blocker(rows, &steps, key),
+            blocker: order::blocker(rows, (&steps, &needs), key),
             claimed: claims::held(conn, key).is_some(),
             on_it: None,
         };

@@ -119,6 +119,13 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
         .reader()
         .map_err(|why| why.to_string())
         .and_then(|conn| {
+            // a story's map lists its subtasks; any other ticket's is its own steps
+            if let Some(story) = ask
+                .get("ticket")
+                .and_then(|ticket| prw_tickets::story_map(&conn, ticket))
+            {
+                return Ok(Some(story));
+            }
             prw_cards::map(&conn, &shared.registry, &key, &which).map_err(|why| why.line)
         });
     match read {

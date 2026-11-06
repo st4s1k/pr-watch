@@ -18,7 +18,8 @@ use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
 use crate::{
-    branches, button, claims, click, left, pick, pickcode, prs, read, sprintmove, startfiles, who,
+    branches, button, claims, click, left, others, pick, pickcode, prs, read, sprintmove,
+    startfiles, who,
 };
 
 const NOTE: &str = "ticket-work";
@@ -476,16 +477,19 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
     Ok(format!("{key}: building, session {} goes on", session.id))
 }
 
-/// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it).
+/// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it). A subtask
+/// with no session of its own is worked by its story's, which hears it.
 pub fn tell(
     state_dir: &Path,
     conn: &mut Connection,
     key: &str,
     text: &str,
 ) -> Result<String, String> {
-    let session = last_session(conn, key).ok_or_else(|| format!("{key} has no session"))?;
+    let session = last_session(conn, key)
+        .or_else(|| last_session(conn, &others::story_of(conn, key)))
+        .ok_or_else(|| format!("{key} has no session"))?;
     let text = &prw_sessions::story::added(state_dir, &session, text);
-    if live_sessions_of(conn, key)
+    if live_sessions_of(conn, &session.key)
         .iter()
         .any(|one| one.id == session.id)
     {

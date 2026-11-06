@@ -7,7 +7,9 @@ use prw_core::store::Connection;
 use serde_json::{json, Value};
 
 use crate::prs::Pr;
-use crate::{autofix, dialog, drafts, flow, plan, round, say, stage, unsent, words, work};
+use crate::{
+    autofix, dialog, drafts, flow, plan, round, say, stage, storywork, unsent, words, work,
+};
 
 /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
 pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
@@ -15,34 +17,44 @@ pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<Strin
         .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
 }
 
-/// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs.
-pub fn of(state_dir: &Path, conn: &Connection, key: &str, prs: &[Pr]) -> Value {
+/// The open question of `key` as the card lists it (with the drafts it names), none when it asks nothing.
+fn question_of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Value> {
+    let text = words::asked(conn, key)?;
+    let mut one = if let Some(Value::Object(mut one)) = round::shown(conn, key) {
+        one.extend([
+            ("key".into(), json!(key)),
+            ("text".into(), json!(text)),
+            ("answer".into(), Value::Null),
+        ]);
+        Value::Object(one)
+    } else {
+        let (named, found) = drafts::named(state_dir, key, &text);
+        let mut one = json!({"key": key, "text": named, "answer": null});
+        if !found.is_empty() {
+            one["drafts"] = json!(found);
+        }
+        one
+    };
+    if let Some(unsent) = unsent::of(conn, key, &text) {
+        one["unsent"] = json!(unsent);
+    }
+    Some(one)
+}
+
+/// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs. A story's card lists the
+/// questions its session asked under its `family`'s keys too, each under its key.
+pub fn of(
+    state_dir: &Path,
+    conn: &Connection,
+    (key, family): (&str, &[String]),
+    prs: &[Pr],
+) -> Value {
     let Some(work) = work::work_of(conn, key) else {
         return Value::Null;
     };
-    let questions: Vec<Value> = words::asked(conn, key)
-        .map(|text| {
-            let mut one = if let Some(Value::Object(mut one)) = round::shown(conn, key) {
-                one.extend([
-                    ("key".into(), json!(key)),
-                    ("text".into(), json!(text)),
-                    ("answer".into(), Value::Null),
-                ]);
-                Value::Object(one)
-            } else {
-                let (named, found) = drafts::named(state_dir, key, &text);
-                let mut one = json!({"key": key, "text": named, "answer": null});
-                if !found.is_empty() {
-                    one["drafts"] = json!(found);
-                }
-                one
-            };
-            if let Some(unsent) = unsent::of(conn, key, &text) {
-                one["unsent"] = json!(unsent);
-            }
-            one
-        })
-        .into_iter()
+    let questions: Vec<Value> = storywork::keys(key, family)
+        .iter()
+        .filter_map(|one| question_of(state_dir, conn, one))
         .collect();
     let plan = plan::of(state_dir, key);
     let said = say::of(conn, key, &plan, prs);

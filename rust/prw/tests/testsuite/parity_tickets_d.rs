@@ -24,7 +24,6 @@ fn family() -> [serde_json::Value; 3] {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-story-row: a story row has no stage line"]
 fn a_storys_row_says_where_its_subtasks_prs_stand() {
     let jira = jira_of(&family());
     let w = world(&jira);
@@ -41,7 +40,6 @@ fn a_storys_row_says_where_its_subtasks_prs_stand() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-story-row: /api/map?ticket=<story> answers Nothing is kept"]
 fn the_map_of_a_story_lists_its_subtasks_with_their_steps() {
     let jira = jira_of(&family());
     let w = world(&jira);
@@ -80,7 +78,6 @@ fn needed_world() -> (World, FakeJira) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-needed-told: the session is told only that KEY was created for your ask, not to put it under Waiting on"]
 fn a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_comment() {
     let (w, _jira) = needed_world();
     let server = serve_at(&w, "nt", T0);

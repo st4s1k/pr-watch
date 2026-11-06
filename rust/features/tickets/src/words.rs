@@ -203,6 +203,21 @@ pub fn keep_questions(conn: &mut Connection, key: &str, all: &[Value]) -> Result
     )
 }
 
+/// What a question stops, as the person wrote it: "" for nothing ("none", "nothing" or no words).
+fn blocks_text(blocks: &str) -> &str {
+    let text = blocks.trim();
+    if matches!(text.to_lowercase().as_str(), "" | "none" | "nothing") {
+        ""
+    } else {
+        text
+    }
+}
+
+/// What the kept question `one` stops: "" when it stops nothing and is built as the ticket says.
+pub(crate) fn blocks_of(one: &Value) -> &str {
+    blocks_text(one["blocks"].as_str().unwrap_or(""))
+}
+
 /// Keep a question for `role` on `key`, its id returned. `pr`: the PR it is about; `decision`: the decision of the
 /// story a private review found the architecture against (its answer settles that one).
 pub(crate) fn add_question(
@@ -214,7 +229,7 @@ pub(crate) fn add_question(
 ) -> Result<String, String> {
     let mut all = questions(conn, key);
     let id = format!("q{}", all.len() + 1);
-    let mut one = json!({"id": id, "for": role, "blocks": blocks, "parts": parts, "pr": pr,
+    let mut one = json!({"id": id, "for": role, "blocks": blocks_text(blocks), "parts": parts, "pr": pr,
         "asked": clock::stamp(now), "decided": null});
     if let Some(decision) = decision {
         one["decision"] = json!(decision);
@@ -247,10 +262,9 @@ pub fn question(
             serde_json::from_str(&text).map_err(|why| format!("{file} is not JSON: {why}"))
         })?;
     let id = add_question(conn, key, (role, blocks, &parts), (flag("--pr"), None), now)?;
-    let blocking = if blocks == "none" {
-        "it blocks nothing".to_string()
-    } else {
-        format!("it blocks {blocks}")
+    let blocking = match blocks_text(blocks) {
+        "" => "it blocks nothing".to_string(),
+        text => format!("it blocks {text}"),
     };
     Ok(format!(
         "{key}: question {id} for {role} kept; {blocking}: go on with the rest"

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ticket rows: a story's PRs and questions, told tickets, question copies and subtask turns
+
+- **Added** A story's row says where its subtasks' PRs stand, such as `PRs open · 1 of 2 merged · #168 in review`. It also shows a question
+  its session asked under a subtask's key, and the card lists that question under the subtask's key. Your answer reaches the story's session.
+- **Added** The Stages map of a story lists its subtasks, each with its step or "not started". A row whose ticket has a step kept shows its Steps link.
+- **Changed** The session that asked for a new ticket now hears more once the ticket exists. It is told the story and that it is assigned
+  to you. It is also told to put the key under "Waiting on" in the story's status comment. Before, it heard only that `KEY was created for your ask`.
+- **Added** Each question for others shows its kind, title, who decides and when it was asked. Copy and Copy for Jira work again. A question
+  whose answer its session has read leaves the list. A block of `nothing` counts as `none`.
+- **Changed** An answer longer than 2000 characters goes in `answer.md` in the ticket's folder, or `answer-<id>.md` for a question for others.
+  The message names the file. Before, the whole answer went in the message.
+- **Changed** A subtask now starts once the one before it has its PR open, not merged. Waiting subtasks go by what each needs first, an open
+  "is blocked by" link or the sorting's "after", then by Jira's rank.
+
 ## v1.304.0 · 2026-11-06
 
 ### Chat files and export

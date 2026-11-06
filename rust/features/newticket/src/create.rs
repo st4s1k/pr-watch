@@ -145,8 +145,23 @@ fn finish(
     }
 }
 
+/// What the asking session hears once its ticket exists: the key, the ask it answers, the story it is a subtask of, whether
+/// it is yours, and where to put it.
+fn told(key: &str, ask: &Value, yours: bool) -> String {
+    let field = |name: &str| ask[name].as_str().unwrap_or("");
+    let owner = if yours { ", assigned to your user" } else { "" };
+    format!(
+        "PR Watch: {key} is created for your ask {} \"{}\": a subtask of {}{owner}. Put it in the story's status comment \
+         under Waiting on; its work starts from My tickets in its own repo. Go on with yours.",
+        field("id"),
+        field("what"),
+        field("story"),
+    )
+}
+
 /// The ticket the asking session is told about: the ask of that chat is created, and its session hears the key.
-fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, key: &str) {
+/// `yours`: the new ticket is assigned to you.
+fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, (key, yours): (&str, bool)) {
     let Some(ask) = prw_tickets::asks::all(conn)
         .into_iter()
         .find(|one| one["chat"] == chat && one["state"] == "chat")
@@ -164,8 +179,7 @@ fn asked_for(state_dir: &Path, conn: &mut Connection, chat: &str, key: &str) {
         .filter(|one| one.state != "ended")
         .map(|one| one.host);
     if let Some(host) = host {
-        let said = format!("PR Watch: {key} was created for your ask {id}.");
-        if client::send(state_dir, &host, &said).is_ok() {
+        if client::send(state_dir, &host, &told(key, &ask, yours)).is_ok() {
             prw_tickets::asks::edit(conn, id, &[], |one| one["told"] = json!(true));
         }
     }
@@ -213,8 +227,8 @@ pub fn create(
         Err(refused) => return refused,
     };
     let sent = send(state_dir, &jira, &found);
-    let key = match sent {
-        Ok(key) => key,
+    let (key, yours) = match sent {
+        Ok(made) => made,
         Err(refused) => {
             release(conn, chat);
             return refused;
@@ -226,7 +240,7 @@ pub fn create(
         &key,
         given["links"].as_array().map_or(&[][..], Vec::as_slice),
     );
-    asked_for(state_dir, conn, chat, &key);
+    asked_for(state_dir, conn, chat, (&key, yours));
     let more = if undone.is_empty() {
         String::new()
     } else {
@@ -246,8 +260,9 @@ pub fn create(
     )
 }
 
-/// The one create: the project's screen, the sibling, the draft's own values, then one POST.
-fn send(state_dir: &Path, jira: &Jira, found: &Value) -> Result<String, (u16, Value)> {
+/// The one create: the project's screen, the sibling, the draft's own values, then one POST. The key it made, and whether
+/// the ticket is assigned to you.
+fn send(state_dir: &Path, jira: &Jira, found: &Value) -> Result<(String, bool), (u16, Value)> {
     let said = |why: String| answer(409, &why, json!({}));
     let given = &found["fields"];
     let project = given["project"].as_str().unwrap_or("");
@@ -291,8 +306,9 @@ fn send(state_dir: &Path, jira: &Jira, found: &Value) -> Result<String, (u16, Va
             json!({"missing": names}),
         ));
     }
+    let yours = draft["fields"]["assignee"] == "me";
     jira.post("/rest/api/3/issue", &json!({"fields": fields}))
-        .map(|made| made["key"].as_str().unwrap_or("").to_string())
+        .map(|made| (made["key"].as_str().unwrap_or("").to_string(), yours))
         .map_err(|fail| failed(state_dir, &fail, "the new ticket"))
 }
 

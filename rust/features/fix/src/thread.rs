@@ -110,12 +110,18 @@ fn owner(
         return waits;
     };
     let who = &told.session.id;
-    let read = keep::note_get(conn, "read", &format!("{key}/{}", one.id))
+    // a comment is heard and read by its mark (`id@comment`): the newest reply of a teammate
+    let heard = told
+        .heard
+        .iter()
+        .find(|heard| heard.split('@').next() == Some(one.id.as_str()))
+        .unwrap_or(&one.id);
+    let read = keep::note_get(conn, "read", &format!("{key}/{heard}"))
         .ok()
         .flatten()
         .and_then(|at| at.parse::<i64>().ok());
     let waiting = told.session.event == "approval";
-    let mut owner = match (read, told.at.filter(|_| told.heard.contains(&one.id))) {
+    let mut owner = match (read, told.at.filter(|_| told.heard.contains(heard))) {
         (Some(since), _) if waiting => {
             json!({"kind": "approval", "who": who, "since": stamp(since)})
         }

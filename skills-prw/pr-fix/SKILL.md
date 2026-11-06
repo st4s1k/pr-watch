@@ -42,7 +42,9 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
 4. **Answer every message.** Take what PR Watch told you with `prw ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
    change-done, reply or ack on an item you have not read, read it word for word with `prw open $REPO $PR`, never
-   from a summary. Why: the maintainer's session, 2026-10-19, closed h1-h3 against a summary and guessed h2.
+   from a summary. A reply to a comment is refused until you have `prw ack`ed the thread's newest comment; a teammate's
+   new reply in a thread you answered is told again, once. Why: the maintainer's session, 2026-10-19, closed h1-h3
+   against a summary and guessed h2.
 5. **Write every reply, comment and note by the writing-std skill**: plain, short, the point first. PR Watch adds the AI note to every GitHub comment it
    posts, so write none yourself.
    A reply on GitHub is public: it never names a session, a folder or a tool. It says what changes ("Fixed in the next push")
@@ -195,7 +197,7 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The review's findings (f1, f2, …) | what PR Watch told you | a reply per finding, naming the folder of the fix | `prw reply $REPO $PR <id> "<text>" --folder "$PWD"`, in the PR's worktree |
-| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree; handed back: `prw not-mine $REPO $PR "<why>" <c-id>`; a draft that must not post: `prw reply $REPO $PR <c-id> --drop` |
+| Teammates' comments (c<id>) | the comment, its thread, its file and line at the head | your word and the reply you draft, a fix naming its folder; nothing posted or resolved before the push | `prw comment $REPO $PR <c-id> fixed\|"your call"\|"not changed" "<why>" --reply "<text>" --folder "$PWD"`, in the PR's worktree; handed back: `prw not-mine $REPO $PR "<why>" <c-id>` (the thread's id or a comment's id); a draft that must not post: `prw reply $REPO $PR <c-id> --drop` |
 | Changes handed to you (h<n>) | what the ticket's session asks, through PR Watch | the change made and staged, then your word that it is done, naming its folder | `prw change-done $REPO $PR <h-id> "<what you did>" --folder "$PWD"`, in the PR's worktree |
 | After the push | PR Watch's word that it pushed and posted your replies | fixed threads resolved, the others kept open with a reply saying why; a reply PR Watch says it could not post, posted again | `prw threads $REPO $PR` and `prw resolve $REPO <thread id>`; `prw open $REPO $PR`; `prw post-replies $REPO $PR` |
 | Failing checks (check:<name>) | the failed job's log: `gh run view <run> --log-failed` | your word first, then a fix staged as for a finding, or a reply when it needs no change (it goes to no review). Only when PR Watch sends one (your press on the card): a red required check has its own session (pr-check), PR Watch runs a flaky one again | `prw ack $REPO $PR check:<name>`, `prw not-mine $REPO $PR "<why>" check:<name>`, or `prw reply $REPO $PR check:<name> "noted, no change: <why>"` |

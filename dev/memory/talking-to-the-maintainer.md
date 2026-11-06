@@ -210,3 +210,10 @@ failed at 21:06. Read the session's state and its last report in the sessions ta
 The button itself too. On 2026-11-05 I asked the maintainer to press Stop on a subtask's card. Its state row and its
 plan session said Stop would work, but the page drew no Stop at all, and they sent three screenshots. Before naming a
 button, check that the page draws it on that row, from the code that draws it.
+
+## A UX check runs on the final picture
+
+A ux-check covers only the picture it was given. On 2026-11-06 at 13:20 the maintainer asked why the check missed
+the cramped Move / Not now row. The check had run on the 12:48 picture. The build that followed moved that row on
+its own, and nothing checked the new picture. So every build brief that changes a screen ends with a ux-check on
+its own final picture, and I look at that picture before showing it.

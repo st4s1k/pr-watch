@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { CARGO_MISSING, failedTests } from './cargo.ts'
 import { queueFlakes } from './bugitems.ts'
 import { hold } from './hold.ts'
+import { rustRoot } from './rustroot.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { bugWorld, ownEnv, sayer } from './world.mjs'
 
@@ -52,7 +53,7 @@ function rerunAlone(fix, tests, log, cargo) {
   appendFileSync(log, `rerunning ${tests.length} failed test(s) alone, ${JOBS} at a time (see ${again})\n`)
   const fd = openSync(again, 'w')
   const ran = spawnSync(cargo, ['nextest', 'run', '--no-fail-fast', '--test-threads', String(JOBS), '-E', filter],
-    { cwd: join(fix, 'rust'), env: ownEnv({}), stdio: ['ignore', fd, fd] })
+    { cwd: rustRoot(fix), env: ownEnv({}), stdio: ['ignore', fd, fd] })
   closeSync(fd)
   if (ran.status === 0) return []
   const still = failedTests(readFileSync(again, 'utf8'))
@@ -73,7 +74,7 @@ export function runCargo(fix, log, cargo = CARGO, around = (run) => run(), onFla
     appendFileSync(log, `$ cargo ${args.join(' ')} (${clock()})\n`)
     const began = Date.now()
     const fd = openSync(log, 'a')
-    const ran = spawnSync(cargo, args, { cwd: join(fix, 'rust'), env: ownEnv({}), stdio: ['ignore', fd, fd] })
+    const ran = spawnSync(cargo, args, { cwd: rustRoot(fix), env: ownEnv({}), stdio: ['ignore', fd, fd] })
     closeSync(fd)
     appendFileSync(log, `${took(Date.now() - began)}\n`)
     if (ran.error) appendFileSync(log, `${cargo}: ${ran.error.message}\n`)

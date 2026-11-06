@@ -1,8 +1,9 @@
 // The LinuxWorld of runner/ts/linuxtest.ts, for real: docker through spawn (so a signal reaches this code while the test
-// runs), the image built once from rust:1, the folder's rust/ mounted read-only with the build output in the container.
+// runs), the image built once from rust:1, the folder's Rust workspace mounted read-only with the build output in the container.
 import { spawn, spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { IMAGE } from './linuxtest.ts'
+import { rustRoot } from './rustroot.mjs'
 
 const ASK_SECONDS = 30
 const BUILD_MINUTES = 15
@@ -12,7 +13,7 @@ const DOCKERFILE = 'FROM rust:1\nRUN apt-get update && apt-get install -y --no-i
 const docker = (args, options = {}) => spawnSync('docker', args, { encoding: 'utf8', timeout: ASK_SECONDS * 1000, ...options })
 
 export function linuxWorld(folder, name, say = console.log) {
-  const rust = resolve(folder, 'rust')
+  const rust = rustRoot(resolve(folder))
   return {
     dockerUp: () => docker(['info'], { stdio: 'ignore' }).status === 0,
     hasImage: () => docker(['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0,

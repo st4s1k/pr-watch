@@ -1,0 +1,116 @@
+//! A ticket card's owner line, the words the page prints under a subtask and on a story's group card: where PR Watch's
+//! work on the ticket is and whose move it is. `owner` is "You:" while it waits for you, else "Nothing for you now:";
+//! `say` goes lowercase-first after it; `tone` is "you", "run", or "" once the delivery is done.
+use prw_core::store::Connection;
+use serde_json::{json, Value};
+
+use crate::plan::Plan;
+use crate::prs::Pr;
+use crate::{dialog, flow, words, work};
+
+const YOU: &str = "You:";
+const NOT_YOU: &str = "Nothing for you now:";
+
+/// How many acceptance criteria: "1 criterion", "4 criteria".
+fn criteria(number: usize) -> String {
+    match number {
+        1 => "1 criterion".into(),
+        many => format!("{many} criteria"),
+    }
+}
+
+/// When a question is asked: before the plan, before the build, or while it builds.
+fn when(step: Option<&str>) -> &'static str {
+    match step {
+        None | Some("read" | "plan" | "waits") => "before it plans the build",
+        Some("plan_ready") => "before the build",
+        Some(_) => "while it builds",
+    }
+}
+
+fn building(plan: &Plan) -> String {
+    let done = plan
+        .criteria
+        .iter()
+        .filter(|one| one.status == "done")
+        .count();
+    if plan.criteria.is_empty() {
+        "it builds the change.".into()
+    } else {
+        format!(
+            "it builds the change, {done} of {}.",
+            criteria(plan.criteria.len())
+        )
+    }
+}
+
+fn opened(prs: &[Pr]) -> String {
+    prs.iter()
+        .find(|pr| pr.open())
+        .map_or("it opens the PR.".into(), |pr| {
+            format!("PR #{} is open.", pr.number)
+        })
+}
+
+fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
+    let session = flow::live_sessions_of(conn, key)
+        .into_iter()
+        .next()
+        .map_or("no session".to_string(), |one| one.job);
+    match prs.iter().find(|pr| pr.merged) {
+        Some(pr) => format!("#{} merged · after-merge waits · {session}", pr.number),
+        None => format!("its PR merged · after-merge waits · {session}"),
+    }
+}
+
+/// The card's {"say", "owner", "tone"} for `key`: the delivery's end first, then what waits for you (Claude Code's
+/// dialog, a question), then the step it is on.
+pub fn of(conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
+    let step = work::step_of(conn, key);
+    let step = step.as_deref();
+    let (say, yours) = if step == Some("done") {
+        return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
+    } else if step == Some("stopped") {
+        (
+            "you stopped it. Resume goes on from its plan.".to_string(),
+            true,
+        )
+    } else if step == Some("not_yours") {
+        (
+            "it is not yours now: PR Watch leaves it alone.".to_string(),
+            true,
+        )
+    } else if dialog::of(conn, key).is_some() {
+        ("pick an answer in its window.".to_string(), true)
+    } else if words::asked(conn, key).is_some() {
+        let many = words::questions(conn, key).len();
+        let words = if many > 1 {
+            format!("answer its {many} questions.")
+        } else {
+            format!("answer its question {}.", when(step))
+        };
+        (words, true)
+    } else {
+        match step {
+            None | Some("read") => (
+                "it reads the ticket and writes the plan.".to_string(),
+                false,
+            ),
+            Some("plan") => ("it writes the plan.".to_string(), false),
+            Some("waits") => ("it waits for a subtask to finish.".to_string(), false),
+            Some("plan_ready") => (
+                format!(
+                    "its plan is ready, {}. Build it starts the build.",
+                    criteria(plan.criteria.len())
+                ),
+                true,
+            ),
+            Some("build") => (building(plan), false),
+            Some("test") => ("it runs the repo's tests.".to_string(), false),
+            Some("pr") => (opened(prs), false),
+            Some("finishing") => (finishing(conn, key, prs), false),
+            Some(_) => ("the delivery is over.".to_string(), false),
+        }
+    };
+    json!({"say": say, "owner": if yours { YOU } else { NOT_YOU }, "tone": if yours { "you" } else { "run" }})
+}

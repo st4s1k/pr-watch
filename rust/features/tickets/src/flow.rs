@@ -99,11 +99,26 @@ pub fn blocker<'a>(
         .and_then(|row| row["key"].as_str())
 }
 
+/// The plan and build sessions alive now, of any ticket.
+fn is_work(one: &Record) -> bool {
+    one.kind == "build" || one.kind == "plan"
+}
+
 pub fn live_sessions_of(conn: &Connection, key: &str) -> Vec<Record> {
     record::live(conn)
         .unwrap_or_default()
         .into_iter()
-        .filter(|one| one.key == key && (one.kind == "build" || one.kind == "plan"))
+        .filter(|one| one.key == key && is_work(one))
+        .collect()
+}
+
+/// The ticket keys (a subtask's too) a plan or build session is alive on.
+pub fn live_keys(conn: &Connection) -> Vec<String> {
+    record::live(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(is_work)
+        .map(|one| one.key)
         .collect()
 }
 

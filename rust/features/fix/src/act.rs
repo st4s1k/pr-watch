@@ -87,7 +87,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 (state_dir, ctx.now),
                 &session,
                 &key,
-                &open.ids(),
+                &open.heard(),
                 &text,
             );
             if let Err(why) = told {
@@ -97,7 +97,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 ctx.conn,
                 (state_dir, ctx.now),
                 &key,
-                (&session, &open.ids()),
+                (&session, &open.heard()),
             );
             if let Err(why) = reminded {
                 log::action(&format!("{key}: {} was not reminded: {why}", session.id));
@@ -212,7 +212,7 @@ pub fn start(
     };
     match launch::start(state_dir, &job)? {
         Started::Started(id) => {
-            tell::heard(ctx.conn, (&id, key), &open.ids(), ctx.now).map_err(|why| why.line)?;
+            tell::heard(ctx.conn, (&id, key), &open.heard(), ctx.now).map_err(|why| why.line)?;
             Ok(format!("the fix session {id} started"))
         }
         Started::Has(id) => Ok(format!("{id} holds it already")),
@@ -239,7 +239,7 @@ fn merged(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             (state_dir, ctx.now),
             &session,
             &kept.key,
-            &open.ids(),
+            &open.heard(),
             &text,
         )
         .map_err(usage)?;

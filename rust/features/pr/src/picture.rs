@@ -100,6 +100,19 @@ pub struct Say {
     pub text: String,
     pub at: String,
     pub url: String,
+    /// GitHub's id of the comment (0 in a picture kept before it was read).
+    pub id: u64,
+}
+
+impl Say {
+    /// The name the comment is shown by.
+    pub fn who(&self) -> &str {
+        if self.name.is_empty() {
+            &self.by
+        } else {
+            &self.name
+        }
+    }
 }
 
 /// A teammate's thread on your PR: its first comment, and its last three.
@@ -123,6 +136,36 @@ pub struct Thread {
     pub approved: bool,
     /// The last three comments of the thread, oldest first; none in a picture kept before they were read.
     pub comments: Vec<Say>,
+}
+
+impl Thread {
+    /// The id of the newest comment of a teammate in the last three (0: none, or ids not read).
+    pub fn newest(&self) -> u64 {
+        self.comments
+            .iter()
+            .filter(|say| !say.mine)
+            .map(|say| say.id)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// What a word, a telling and a read hold on: the thread's id with its newest teammate comment (`id@comment`);
+    /// the plain id while no comment id is known.
+    pub fn mark(&self) -> String {
+        match self.newest() {
+            0 => self.id.clone(),
+            newest => format!("{}@{newest}", self.id),
+        }
+    }
+
+    /// Whether `id` names this thread: its id, or one of its comments' ids (`103` or `c103`).
+    pub fn named(&self, id: &str) -> bool {
+        let number = id.strip_prefix('c').unwrap_or(id);
+        self.id == id
+            || number
+                .parse::<u64>()
+                .is_ok_and(|n| n != 0 && self.comments.iter().any(|say| say.id == n))
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -348,6 +391,24 @@ impl Picture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mark_names_the_newest_teammate_comment() {
+        let say = |id, mine| Say {
+            id,
+            mine,
+            ..Say::default()
+        };
+        let mut thread = Thread {
+            id: "t-1".into(),
+            ..Thread::default()
+        };
+        assert_eq!(thread.mark(), "t-1");
+        thread.comments = vec![say(101, false), say(103, false), say(104, true)];
+        assert_eq!(thread.mark(), "t-1@103");
+        assert!(thread.named("t-1") && thread.named("103") && thread.named("c101"));
+        assert!(!thread.named("999") && !thread.named("0"));
+    }
 
     fn reviewed_at_nine() -> Picture {
         Picture {

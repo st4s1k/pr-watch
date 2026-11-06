@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's reply in an old thread is shown and counts as new
+
+- **Fixed** A teammate's reply in a thread we answered is now shown to the fix session with who wrote it and when.
+  It is told once, and an old word no longer covers it. `prw open`, the message to a session and the card's Send print the
+  first comment and the last three.
+- **Fixed** A reply to a comment the session has not read is refused with one line saying so. `prw ack` allows it.
+- **Fixed** `prw not-mine` takes a comment's id (or `c<id>`), kept as "not changed" with nothing posted.
+
 ## v1.308.0 · 2026-11-06
 
 ### Your session that holds a PR is told what waits on it

@@ -43,6 +43,10 @@ impl Job<'_> {
     }
 }
 
+/// Last line of a plan or build prompt: one refused command (a path outside its folders, say) ended a plan session that
+/// took it for a shut shell (API-4849, 2026-11-05).
+const REFUSED: &str = "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.";
+
 /// The model and the effort of a session; "" is Claude Code's own (no flag).
 pub struct Model {
     pub name: String,
@@ -103,6 +107,10 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
     }
     prompt.push('\n');
     prompt.push_str(&prw_guard::block(job.kind));
+    if job.kind.on_ticket() {
+        prompt.push_str(REFUSED);
+        prompt.push('\n');
+    }
     Options {
         prompt,
         system: skills_file(job, state_dir),

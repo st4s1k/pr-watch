@@ -14,7 +14,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("queue-edit", "an edit to a file under dev/queue/ is lost: use run-queue.sh queue-add"),
     ("agent-model", "an agent with no model runs on Opus: name sonnet, or opus for a hard bug"),
     ("quiz-decisions", "a quiz whose words match DECISIONS.md lines is held once, with the lines (held.rs)"),
-    ("quiz-away", "a quiz in mode night, remote, backpack or away, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
+    ("quiz-away", "a quiz in mode night, remote or backpack, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
 ];

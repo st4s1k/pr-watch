@@ -127,7 +127,7 @@ pub(crate) fn yours(w: &World, name: &str, folder: &Path) -> PathBuf {
 }
 
 /// A clone of the watched repo on `branch`, as a folder of yours is.
-fn clone_on(w: &World, branch: &str) -> PathBuf {
+pub(crate) fn clone_on(w: &World, branch: &str) -> PathBuf {
     let folder = w.folder("mine-orders");
     let git = |args: &[&str]| {
         let run = std::process::Command::new("git")

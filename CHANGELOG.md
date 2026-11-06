@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A PR with no checks shows no check dot
+
+- **Fixed** A PR with no checks shows no check dot again, as before the switch to `prw`. It showed a green dot.
+- **Changed** `prw` now sends the check state in the page's words, `green`, `red`, `running` and `none`, not `success`, `failure` and `pending`.
+
 ### A subtask's buttons are one column at the right
 
 - **Changed** The buttons of a subtask line (Resume, Start, Build it, Move, Not now) now sit in one column at the right, just left of the status, the same place on every line. A line with none keeps the column empty.

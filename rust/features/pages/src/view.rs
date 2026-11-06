@@ -198,7 +198,11 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Value::Number(number) => number.to_string(),
         _ => String::new(),
     };
-    let placeholder = if placeholder.is_empty() { example(part.key).to_string() } else { placeholder };
+    let placeholder = if placeholder.is_empty() {
+        example(part.key).to_string()
+    } else {
+        placeholder
+    };
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },

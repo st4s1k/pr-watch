@@ -55,10 +55,10 @@ pub fn held(
         claimed::story_of(conn, ticket),
         claimed::story_label(conn, ticket),
     ]
-        .into_iter()
-        .flatten()
-        .filter(|key| !key.is_empty())
-        .collect();
+    .into_iter()
+    .flatten()
+    .filter(|key| !key.is_empty())
+    .collect();
     let ours = record::all(conn).ok()?;
     let one = listed::yours(&ours)
         .into_iter()

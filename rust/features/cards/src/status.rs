@@ -66,10 +66,12 @@ fn rebase(card: &Card) -> Value {
 fn facts(card: &Card, host: &str, repo: &str) -> Value {
     let pic = &card.pic;
     let url = format!("https://{host}/{repo}/pull/{}", card.number);
-    let ci = match (pic.checks.failing, pic.checks.pending) {
-        (0, 0) => "success",
-        (0, _) => "pending",
-        _ => "failure",
+    // the page reads green, red, running and none (ui/minesay), not GitHub's words; none is no dot
+    let ci = match (pic.checks.total, pic.checks.failing, pic.checks.pending) {
+        (0, 0, 0) => "none",
+        (_, 0, 0) => "green",
+        (_, 0, _) => "running",
+        _ => "red",
     };
     json!({
         "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,

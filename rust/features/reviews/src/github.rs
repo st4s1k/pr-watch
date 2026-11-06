@@ -219,6 +219,38 @@ pub fn hide(repo: &Repo, number: u64, review: &str) -> Result<(), String> {
     prw_push::hide::minimize(repo, node.trim())
 }
 
+/// Every review of the PR as the REST list gives it (the first 100).
+pub fn listed(repo: &Repo, number: u64) -> Result<Vec<Value>, String> {
+    let path = format!("repos/{}/pulls/{number}/reviews?per_page=100", repo.repo);
+    let out = call(repo, &["api", &path])?;
+    serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))
+}
+
+const NODES: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state isMinimized body author { login } } } comments(last: 100) { nodes { id databaseId isMinimized body author { login } } } } } }";
+
+/// The last 100 reviews and comments of the PR as GraphQL gives them: `{"reviews": {"nodes"}, "comments": {"nodes"}}`.
+pub fn nodes(repo: &Repo, number: u64) -> Result<Value, String> {
+    let (owner, name) = repo.repo.split_once('/').unwrap_or_default();
+    let out = call(
+        repo,
+        &[
+            "api",
+            "graphql",
+            "-f",
+            &field("query", NODES),
+            "-f",
+            &field("owner", owner),
+            "-f",
+            &field("name", name),
+            "-F",
+            &field("number", &number.to_string()),
+        ],
+    )?;
+    let data: Value =
+        serde_json::from_str(&out).map_err(|why| format!("GitHub's reviews: {why}"))?;
+    Ok(data["data"]["repository"]["pullRequest"].clone())
+}
+
 /// How the head `to` stands to the head `from`, GitHub's word for it: "ahead" (only commits added), "identical",
 /// "diverged" (a rebase or a rewrite) or "behind".
 pub fn compare(repo: &Repo, from: &str, to: &str) -> Result<String, String> {

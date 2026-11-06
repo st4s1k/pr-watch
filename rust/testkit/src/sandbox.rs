@@ -56,7 +56,7 @@ impl Sandbox {
     }
 
     /// Replace the sandbox's config.json. Its repos count as looked at before (a first look starts no review; the
-    /// tests of that one call `first_look`).
+    /// tests of that one call `first_look`) and as swept for the old guard's holds (`unswept`).
     pub fn config(&self, json: &str) {
         fs::write(self.state().join("config.json"), json).expect("config.json");
         let repos: Vec<String> = serde_json::from_str::<Value>(json)
@@ -66,11 +66,14 @@ impl Sandbox {
             .iter()
             .filter_map(|repo| repo["name"].as_str().map(String::from))
             .collect();
-        fs::write(
-            self.state().join("looked-repos.json"),
-            serde_json::to_string(&repos).unwrap_or_default(),
-        )
-        .expect("looked-repos.json");
+        let repos = serde_json::to_string(&repos).unwrap_or_default();
+        fs::write(self.state().join("looked-repos.json"), &repos).expect("looked-repos.json");
+        fs::write(self.state().join("tidied-repos.json"), &repos).expect("tidied-repos.json");
+    }
+
+    /// Forget which repos the first check swept for the old Stale-main guard's holds: the next check does it.
+    pub fn unswept(&self) {
+        let _ = fs::remove_file(self.state().join("tidied-repos.json"));
     }
 
     /// Forget which repos were looked at: the next check is every repo's first.

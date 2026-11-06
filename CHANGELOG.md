@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The first check releases a hold the old Stale-main guard left standing
+
+- **Added** On its first check of a repo, PR Watch dismisses a change request the old Stale-main guard left standing on a
+  teammate's PR ("released: the Stale-main guard left pr-watch"). A teammate's PR is no longer blocked for ever after the switch.
+- **Added** The same check folds away a released hold, a released review lock or an old note of the guard. It never touches
+  a finding, another reviewer's request, a hold on top of your own change request, or a hold under a running review.
+
 ## v1.306.0 · 2026-11-06
 
 ### Watcher rules in Rust: the network pause, stuck checks, Errors reports and update looks

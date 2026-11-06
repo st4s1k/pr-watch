@@ -216,6 +216,11 @@ pub fn once(
         .collect();
     prw_reviews::firstlook::mark(&mut ctx, state_dir, &looked, &seen, &found)?;
     progress(Progress::Cards { cards: found.len() });
+    let read_well: Vec<&Repo> = repos
+        .iter()
+        .filter(|repo| !failed.iter().any(|(name, _)| *name == repo.name))
+        .collect();
+    prw_reviews::oldguard::sweep(state_dir, &read_well, &found);
     // the story's PRs' state first: a message told in this check carries it as it is now
     prw_tickets::storyline::write(state_dir, ctx.conn);
     let mut lines = act(&mut ctx, state_dir, &failed);

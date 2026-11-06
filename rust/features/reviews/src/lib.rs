@@ -26,6 +26,7 @@ mod lockqa;
 pub mod mark;
 pub mod mine;
 mod netcut;
+pub mod oldguard;
 mod pass;
 mod passsteps;
 mod plan;

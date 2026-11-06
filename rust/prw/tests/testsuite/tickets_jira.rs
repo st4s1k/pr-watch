@@ -375,7 +375,10 @@ fn a_task_under_an_epic_is_a_lone_ticket_and_can_qa_test_it_no_closes_it() {
             let shown = tab(&s);
             let asked = &row(&shown, "API-2")["jira"];
             assert!(
-                asked["text"].as_str().unwrap().ends_with("Move it to Closed?"),
+                asked["text"]
+                    .as_str()
+                    .unwrap()
+                    .ends_with("Move it to Closed?"),
                 "{shown:#}"
             );
         }

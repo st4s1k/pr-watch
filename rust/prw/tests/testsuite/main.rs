@@ -57,6 +57,7 @@ mod guard_own_output;
 mod handed_closed;
 mod health_flow;
 mod health_stream;
+mod held_session_told;
 mod install;
 mod jira_words;
 mod jobs;

@@ -13,6 +13,7 @@ use crate::finding;
 pub(crate) const OPEN: [&str; 3] = ["open", "asked", "agreed"];
 
 /// The work of a PR that is not done: items by id and kind, and the open comments of teammates.
+#[derive(Clone)]
 pub struct Open {
     pub items: Vec<(String, String)>,
     pub threads: Vec<Thread>,

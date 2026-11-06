@@ -7,6 +7,7 @@ pub mod end;
 pub mod event;
 pub mod launch;
 pub mod listed;
+pub mod messenger;
 pub mod mine;
 pub mod now;
 pub mod options;

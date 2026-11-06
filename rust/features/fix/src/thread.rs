@@ -13,6 +13,7 @@ use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
 use crate::autofix;
+use crate::holder;
 use crate::items::SAID_AT;
 use crate::message::OPEN;
 use crate::nudge;
@@ -94,7 +95,12 @@ fn owner(
 ) -> Value {
     let waits = json!({"kind": "waits"});
     if let Some(who) = beside {
-        let mut owner = json!({"kind": "holds", "who": who});
+        let mut owner =
+            json!({"kind": "holds", "who": who, "since": holder::since(conn, key).map(stamp)});
+        if let Some(at) = holder::told(conn, key, &one.id) {
+            owner["told"] = json!(stamp(at));
+            owner["answered"] = json!(holder::answered(conn, key, &one.id));
+        }
         if one.comment {
             owner["comment"] = json!(true);
         }
@@ -208,11 +214,17 @@ fn thread(
     };
     let work = open_work(card);
     let leftovers = leftovers(state_dir, live, &key, card);
-    // a fix session of PR Watch is beside your session that holds the ticket: the card names yours
-    let beside = told
-        .as_ref()
-        .filter(|told| told.session.kind == "fix")
-        .and_then(|_| {
+    // your session holds the ticket: the card names it, and the round is its, until it stays silent and the fix session
+    // takes the PR
+    let silent = holder::silent(
+        conn,
+        &key,
+        &work.iter().map(|one| one.id.clone()).collect::<Vec<_>>(),
+        now,
+    );
+    let beside = Some(())
+        .filter(|()| !silent && told.as_ref().is_none_or(|told| told.session.kind == "fix"))
+        .and_then(|()| {
             let ticket = card["ticket"].as_str().unwrap_or_default();
             let branch = card["branch"].as_str().unwrap_or_default();
             owner::session(conn, state_dir, (&key, ticket, branch))

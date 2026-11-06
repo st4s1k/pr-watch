@@ -105,10 +105,21 @@ pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
     Ok(format!("{key}: read {}\n", asked.join(", ")))
 }
 
-/// `prw not-mine`: the findings (all the open ones when none is named) are not for this PR.
+/// `prw not-mine`: the findings (all the open ones when none is named) are not for this PR. A comment of a teammate
+/// goes back by its id (or the card's label, `c1`): it is kept as not changed with the why, and nothing is drafted for
+/// GitHub.
 pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<String, Failure> {
     let job = fix_job(ctx, key)?;
-    let asked: Vec<String> = if ids.is_empty() {
+    let picture = ctx.picture(key)?;
+    let thread_of = |id: &str| {
+        picture
+            .threads
+            .iter()
+            .find(|thread| thread.id == id || picture.label(&thread.id) == id)
+            .map(|thread| thread.id.clone())
+    };
+    let (threads, ids): (Vec<&str>, Vec<&str>) = ids.iter().partition(|id| thread_of(id).is_some());
+    let asked: Vec<String> = if ids.is_empty() && threads.is_empty() {
         items::list(ctx, key)?
             .into_iter()
             .filter(|row| CLOSABLE.contains(&row.state.as_str()))
@@ -117,7 +128,7 @@ pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<Str
     } else {
         ids.iter().map(ToString::to_string).collect()
     };
-    if asked.is_empty() {
+    if asked.is_empty() && threads.is_empty() {
         return Err(refused(format!("{key} has no open item to close")));
     }
     for id in &asked {
@@ -136,7 +147,17 @@ pub fn not_mine(ctx: &mut Ctx, key: &str, why: &str, ids: &[&str]) -> Result<Str
         items::mov(ctx, key, id, "not_relevant", &by(&job), &job, None)?;
         keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), why)?;
     }
-    Ok(format!("{key}: {} not mine\n", asked.join(", ")))
+    let mut closed = asked;
+    for id in threads.iter().filter_map(|id| thread_of(id)) {
+        keep::note_put(
+            ctx.conn,
+            "said",
+            &format!("{key}/{id}"),
+            &format!("not changed: {why}"),
+        )?;
+        closed.push(id);
+    }
+    Ok(format!("{key}: {} not mine\n", closed.join(", ")))
 }
 
 /// An item fixed in the worktree: Open, Asked and Debating agree first.

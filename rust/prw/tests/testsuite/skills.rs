@@ -296,6 +296,23 @@ fn the_shared_rules_file_holds_the_optional_comment_rule() {
     }
 }
 
+/// The maintainer, 2026-11-06 (fix-beside-ticket): a public reply on the PR never names a session; it says what changes
+/// or why not. A comment that is not this PR's goes back with `not-mine` and its id.
+#[test]
+fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_by_its_id() {
+    for tree in both_trees() {
+        let text = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        for phrase in [
+            "A reply on GitHub is public: it never names a session",
+            "\"Fixed in the next push\"",
+            "not-mine $REPO $PR \"<why>\" <c-id>",
+        ] {
+            assert!(flat.contains(phrase), "{}: {phrase}", tree.display());
+        }
+    }
+}
+
 #[test]
 fn new_skills_are_short_and_loadable() {
     for tree in both_trees() {

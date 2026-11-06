@@ -13,6 +13,15 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** A review that goes quiet shows "slow" after 5 minutes and "stuck" after 10 again, not after 2 and 5. A
   card's age turns amber after 3 hours again, not after a day.
 
+### Fix, check and build sessions load the build-and-test rules
+
+- **Added** The shipped skill `prw-verify-changes` holds the general rules for a build or a test run. Run the smallest
+  sufficient check once, into a log of its own. Read the log, not the exit code. Start no second run at once.
+  An update installs it beside your other skills. Your own `verify-changes` loads it first and keeps what is only true
+  for your repos.
+- **Changed** The fix, check and build sessions may load `prw-verify-changes` and your `verify-changes`. The pr-fix,
+  pr-check and pr-implement skills point their test step at them. Sessions already running keep their old list.
+
 ## v1.307.4 · 2026-11-06
 
 ### A fix session reads the code-style-rules skill

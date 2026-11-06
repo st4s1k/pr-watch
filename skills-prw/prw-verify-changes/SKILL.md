@@ -1,0 +1,140 @@
+---
+name: prw-verify-changes
+description: 'How to check a change builds and its tests pass, and read the result right: the smallest sufficient check, run once, read the log not the exit code (Maven, surefire, cargo nextest). Loaded by your own verify-changes, or by PR Watch''s sessions directly.'
+metadata:
+  skill-docs-version: "9"
+---
+
+<!-- From PR Watch. This is your copy: edits made here stay. An update merges them with the new release; when
+     both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
+     dashboard's Errors panel. Your team's and your repos' details live in your own verify-changes skill, which
+     loads this one first and wins where they differ. For everyone: change this skill in the pr-watch repository. -->
+
+# Verifying a change
+
+The general rules for a build or a test run. A repo's own commands and traps stay in its docs and in your own
+`verify-changes` skill, and win.
+
+## 1. Pick the smallest sufficient check
+
+Ask what can actually break. Do not run the full suite by reflex. It is the slowest check, and the most likely to fail
+for a reason that is not yours.
+
+| Change | Run |
+|---|---|
+| A comment, a doc line, a log message | Nothing: it cannot break. |
+| Logic inside one unit | That unit's tests, then its module's. |
+| A signature or type change across layers | A compile of everything with tests, then the affected modules. |
+| Persistence, messaging, wiring, config, yaml | The full build. Only the wide tests exercise those. |
+| Deleting a class or a method | A compile of everything with tests. The risk is an orphaned caller, not behaviour. |
+
+A behaviour change also needs a test that is not vacuous. The `tests` skill (`../tests/SKILL.md`) says how to prove it.
+
+## 2. Run it once
+
+Keep the whole output of the run and read it from there. Do not run the same code state again to see more.
+
+```bash
+LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "$LOG")"
+./mvnw test [-Dtest=<Class>] -Dsurefire.failIfNoSpecifiedTests=false > "$LOG" 2>&1
+```
+
+- **A log file with a name of its own.** A fixed name such as `/tmp/build.log` is clobbered by a parallel session.
+  Delete your old logs when you are done. They grow to megabytes.
+- **Where you may not redirect.** A session that runs one plain command per call has no `>`. Run the command alone,
+  in the background if it is long. Its task keeps the output. Read that output for the same lines.
+- **A repo with no wrapper** (`./mvnw` missing) is run with plain `mvn`. An absent wrapper may write an empty log and
+  exit 0, which reads as a pass. An empty log is no result.
+- **Never two test runs at once** on one machine. Test containers, ports and databases are shared, and the second run
+  fails for the first one's sake. To wait for another run, wait for its own end notice. Never write your own
+  `while pgrep` loop. It matches its own shell and waits for nothing.
+- **Run `clean` after a branch switch or a migration rename.** Old compiled classes give failures that are not real.
+
+## 3. Read the result right
+
+**Read the log, not the exit code.** A wrapper, a pipe or a following `echo` reports the last command, not the build.
+Confirm in the log:
+
+```bash
+grep -E "BUILD SUCCESS|BUILD FAILURE" "$LOG" | tail -1
+grep -A 14 "Reactor Summary" "$LOG" | grep -E "SUCCESS|FAILURE"
+```
+
+When a build fails after every test passed, read the `[ERROR] Failed to execute goal ...` line before you name the
+cause. Style checks and image builds run after the tests and fail the build alone.
+
+**Surefire reports are stale.** `target/surefire-reports/*.txt` survives from earlier runs, other branches included.
+Trust the current log, or `clean` first.
+
+**You may be on the wrong branch.** A rebase or checkout can leave you on another branch or mid-rebase. Before you
+build, confirm:
+
+```bash
+git rev-parse --abbrev-ref HEAD && git status --porcelain | head -3
+```
+
+A build on a conflicted or mid-rebase tree measures nothing.
+
+**The local branch may be behind the PR.** Before you change code for a PR comment, `git fetch` and compare
+`git rev-parse HEAD` with the PR's head (`gh pr view <n> --json headRefOid`). Otherwise the fix is tested on an old
+commit.
+
+**`-rf` (resume) and `-pl` without `-am` run against stale jars.** They take the modules before the named one from the
+SNAPSHOT jars in `~/.m2`, which `verify` never refreshes. A resumed run then fails on a method the branch just
+added. Use `-pl <module> -am`, or rerun the whole reactor.
+
+## 4. Don't edit the tree while a build runs
+
+The build reads files as it goes. An edit mid-run gives a result for a tree that never existed. Wait, or stop the
+build first.
+
+## 5. Useful greps
+
+Maven and surefire:
+
+```bash
+grep -E "^\[(INFO|ERROR)\] Tests run:.*Skipped:" "$LOG" | tail -3     # totals
+grep -E "\.java:\[" "$LOG" | head                                     # compile errors
+grep -E "Tests run:.*(Failures: [1-9]|Errors: [1-9])" "$LOG"          # real failures
+```
+
+Per-module totals:
+
+```bash
+grep -hoE "Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+" \
+  <module>/target/surefire-reports/*.txt \
+  | awk -F'[:,]' '{t+=$2;f+=$4;e+=$6} END {printf "Tests=%s Fail=%s Err=%s\n", t,f,e}'
+```
+
+Filter the noise. JVM and Unsafe deprecation, Mockito self-attach, native library and SSH warnings are not failures.
+
+## 6. Long builds
+
+Run a long build in the background and poll its log, rather than block. A run far past its usual time is stuck (often
+a test container or an embedded broker that never shut down). Kill it. Its result is worthless.
+
+## 7. Rust: cargo nextest
+
+Run `cargo nextest run`, and `cargo test --doc` for doctests, which nextest does not run. Run the changed package,
+then a name filter, never the whole workspace by reflex.
+
+```bash
+LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/nextest-$(date +%H%M%S).log; mkdir -p "$(dirname "$LOG")"
+cargo nextest run -p <crate> [-E 'test(<name part>)'] --no-fail-fast > "$LOG" 2>&1
+cargo test --doc -p <crate> >> "$LOG" 2>&1
+```
+
+Use `--no-fail-fast`. Without it nextest stops at the first failure and says nothing about the rest.
+
+```bash
+grep -E "^ +Summary " "$LOG"                        # "N tests run: N passed, M failed, K skipped"
+grep -E "^ +(FAIL|TIMEOUT|LEAK) " "$LOG" | sort -u  # each failed, stopped or leaky test, once
+grep -E "^error(\[E[0-9]+\])?:" "$LOG" | head       # compile errors
+grep -E "^test result: " "$LOG"                     # the doctest totals
+```
+
+- **A timeout under load is not yet a failure.** A slow test is stopped at its limit when the machine is busy. Run
+  that one test alone before you call it broken.
+- **The first run is slow.** Setup scripts and builds come before any test. That time is not a test's.
+- **No retries.** A flaky test fails as before. A rerun that passes means flaky, not fixed. Name it.
+- **Never two full runs at once.** A second run doubles the load and the timeouts.

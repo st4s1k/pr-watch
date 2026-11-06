@@ -39,7 +39,7 @@ The list holds the build and test commands of its repos, read from their build f
 note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question` and
 `decided`. PR Watch's own commands read and resolve the threads, and the ticket is
-printed by its fetch. Only pr-fix, tests, diagnose, check-reference and writing-std load as skills. A command it needs and is refused,
+printed by its fetch. Only pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes load as skills, and your own verify-changes when you have one. A command it needs and is refused,
 it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
 
 The old message skill moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.

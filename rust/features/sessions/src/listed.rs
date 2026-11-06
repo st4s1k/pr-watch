@@ -21,6 +21,10 @@ pub struct Listed {
     pub folder: String,
     /// It works on a request now; false: it waits for you.
     pub busy: bool,
+    /// A prompt in its window holds it (its file says "waiting"): it cannot answer before you do.
+    pub waiting: bool,
+    /// Where it takes Claude Code's session messages (`uds:<socket>`); empty: it takes none.
+    pub socket: String,
     /// When its process started and when its file last changed, in seconds.
     pub started: i64,
     pub updated: i64,
@@ -42,6 +46,11 @@ fn read(file: &Value) -> Option<Listed> {
         busy: file["status"]
             .as_str()
             .is_some_and(|status| status != "idle"),
+        waiting: file["status"] == "waiting",
+        socket: file["messagingSocketPath"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
         started: ms("startedAt"),
         updated: ms("updatedAt"),
     })

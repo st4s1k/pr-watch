@@ -7,6 +7,7 @@ pub mod claim;
 pub mod comments;
 mod finding;
 pub mod hand;
+pub mod holder;
 pub mod items;
 mod message;
 mod nudge;

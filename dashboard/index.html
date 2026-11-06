@@ -653,7 +653,7 @@ function panelChip(h, w, checking, updating) {   // the panel's state, short: "C
 
 function renderHeader() {
   const w = state.watcher;
-  if (state.title) { $("title").textContent = state.title; document.title = state.title; }
+  if (state.title) { if (!$("title").classList.contains("renaming")) $("title").textContent = state.title; document.title = state.title; }
   renderChip();
   const o = state.watchOwner, bg = state.background || {};   // the one session that follows the events: live = a heartbeat in the last 3 min
   const said = bgLine.line(bg, {when, setup: `/setup${Q}`});   // the watcher starts the sessions: nobody needs to watch
@@ -1811,6 +1811,7 @@ pickMenu.mount($("everyMenu"), putHours, (seconds, after) => { closeEveryMenu(tr
 document.querySelectorAll("button[data-action]").forEach(a => a.onclick = () => act(a.dataset.action, a));
 document.querySelector("#chip .hand").innerHTML = ICON.hand;
 $("coffeeBtn").onclick = showCoffee;
+if (!PANEL) titleRename.mount($("title"), {toast, saved: title => { if (state) state.title = title; document.title = title; }});   // ui/titlerename/
 if (!PANEL) headerFit.mount(document.querySelector("header"), {busy: () => $("ring").classList.contains("checking")});   // ui/headerfit/
 
 // ---------- the interval: the header's picker and its menu (ui/pickmenu); a pick does what a preset does ----------

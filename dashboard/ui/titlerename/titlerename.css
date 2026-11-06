@@ -1,0 +1,10 @@
+/* The header's title while it is renamed (ui/titlerename/titlerename.js): a field with the title's own font, size, weight
+   and colour, so only the dotted underline of the one-line fields (ui/settingsframe/) tells it is a field. It sits
+   where the text was: no padding, and the underline's pixel is taken from below. Flat selectors: the app's lowest macOS
+   (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  header h1 { cursor: text; }
+  header h1 input.titlein { font: inherit; letter-spacing: inherit; line-height: inherit; color: inherit; background: none;
+    border: 0; border-bottom: 1px dotted var(--muted); border-radius: 0; margin: 0 0 -1px; padding: 0; outline: none;
+    field-sizing: content; min-width: 4ch; max-width: 100%; }
+}

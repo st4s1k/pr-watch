@@ -146,7 +146,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     w.say('stopping: two items parked in a row')
     return false
   }
-  const finish = async () => {                      // the item being shipped, waited for; false: the runner stops
+  const finish = async (onIt = false) => {         // the item being shipped, waited for; false: the runner stops
     if (!shipping) return true
     const shipped = await shipping
     shipping = null
@@ -157,7 +157,10 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       base = ''
       start = ''                                    // a base with the held item in it is no base
     }
-    else if (shipped === 'parked') return parked()
+    else if (shipped === 'parked') {                // its commit is not on main: no base for an item not built yet
+      if (!onIt) { base = ''; start = '' }
+      return parked()
+    }
     else if (shipped === 'retried') {}              // back at the top to be built alone: no count toward MOST_PARKS
     else {                                          // the push named when it was the push (2026-10-14)
       w.say(`stopping: ${shipped === 'unpushed' ? 'the push could not land' : 'the item being tested failed'}`)
@@ -183,7 +186,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   }
   const shipReady = async (built: string, item: string, vipItem = '') => {   // a built commit, shipped beside the next build
     let sha = built                                 // (false: the runner stops)
-    if (!(await finish())) return false
+    if (!(await finish(true))) return false
     if (held) {                                     // the item before it waits for Bugs: this one, built on it, waits too
       held = false
       w.say(`  ${short(sha)} kept, not shipped: the item before it waits for the Bugs queue`)

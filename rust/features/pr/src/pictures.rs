@@ -35,6 +35,9 @@ impl CheckMove {
     }
 }
 
+/// The note of a ticket one PR of yours merged for, which outlives the PR's picture: its value is the PR's key.
+pub const MERGED_NOTE: &str = "ticket-merged";
+
 /// Keep the pictures and settle each key. Then every key past its state's time limit parks with one line.
 pub fn apply(ctx: &mut Ctx, pictures: &[Picture]) -> Result<Vec<Answer>, Failure> {
     let mut answers = Vec::new();
@@ -42,6 +45,9 @@ pub fn apply(ctx: &mut Ctx, pictures: &[Picture]) -> Result<Vec<Answer>, Failure
         let facts =
             serde_json::to_string(picture).map_err(|why| prw_core::wire::usage(why.to_string()))?;
         keep::put_picture(ctx.conn, PR, &picture.key, ctx.now, &facts)?;
+        if picture.mine && picture.merged && !picture.ticket.is_empty() {
+            keep::note_put(ctx.conn, MERGED_NOTE, &picture.ticket, &picture.key)?;
+        }
         answers.push(settle(ctx, picture)?);
     }
     for key in open_keys(ctx)? {

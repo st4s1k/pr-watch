@@ -6,6 +6,7 @@ use prw_core::keep;
 use prw_core::store::Connection;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_pr::pictures::MERGED_NOTE;
 
 /// One PR of a ticket.
 #[derive(Clone, Debug)]
@@ -85,7 +86,20 @@ pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
     found.into_iter().next()
 }
 
-/// True when a PR of yours that names `key` exists in any state (open, merged or closed): the old app's `who.first`.
+/// True when a PR of yours that names `key` merged, kept or long forgotten (the check notes the ticket when it sees
+/// one merged).
+pub fn delivered(conn: &Connection, key: &str) -> bool {
+    by_ticket(conn)
+        .get(key)
+        .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
+        || keep::note_get(conn, MERGED_NOTE, key)
+            .ok()
+            .flatten()
+            .is_some()
+}
+
+/// True when a PR of yours that names `key` exists in any state (open, merged or closed), or one merged and is
+/// forgotten: the old app's `who.first`.
 pub fn has_any(conn: &Connection, key: &str) -> bool {
-    by_ticket(conn).get(key).is_some_and(|prs| !prs.is_empty())
+    by_ticket(conn).get(key).is_some_and(|prs| !prs.is_empty()) || delivered(conn, key)
 }

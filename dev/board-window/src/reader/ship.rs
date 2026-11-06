@@ -81,10 +81,41 @@ fn pushed(l: &str) -> bool {
     pushed_sha(l).is_some()
 }
 
-/// The middle length, in minutes, of the last 10 pushes (check passed, to pushed) and releases (pushed to released)
-pub fn medians(log: &[String]) -> (f64, f64) {
-    let (mut push, mut release) = (Vec::new(), Vec::new());
-    let (mut passed_at, mut pushed_at) = (None, None);
+/// The lane tag of a log line ("[bugs]" in "2026-11-06 12:03 [bugs]  ..."), "" when it has none
+fn lane_tag(l: &str) -> &str {
+    l.get(17..).and_then(|r| r.split_whitespace().next()).filter(|w| w.starts_with('[')).unwrap_or("")
+}
+
+/// Each Release's length in minutes: a push to its "released v", or to a "main moved" recut, which ends one cut and starts
+/// the next. Each lane's cuts are kept apart
+fn release_times(log: &[String]) -> Vec<f64> {
+    let mut cut_from: Vec<(&str, i64)> = vec![];
+    let mut took = vec![];
+    for l in log {
+        let Some(at) = stamp(l) else { continue };
+        let tag = lane_tag(l);
+        let ends = l.contains("  released v") || l.contains("  main moved during the cut");
+        if pushed(l) {
+            cut_from.retain(|(t, _)| *t != tag);
+            cut_from.push((tag, at));
+        } else if ends {
+            if let Some(i) = cut_from.iter().position(|(t, _)| *t == tag) {
+                took.push((at - cut_from[i].1) as f64 / 60.0);
+                if l.contains("main moved") {
+                    cut_from[i].1 = at;
+                } else {
+                    cut_from.remove(i);
+                }
+            }
+        }
+    }
+    took
+}
+
+/// The middle length, in minutes, of the last 10 pushes (check passed, to pushed) and releases (pushed to released). A lane
+/// with no Release of its own takes the Releases of every lane in `all` (the whole log)
+pub fn medians(log: &[String], all: &[String]) -> (f64, f64) {
+    let (mut push, mut passed_at) = (Vec::new(), None);
     for l in log {
         let Some(at) = stamp(l) else { continue };
         if passed(l) {
@@ -93,12 +124,11 @@ pub fn medians(log: &[String]) -> (f64, f64) {
             if let Some(p) = passed_at.take() {
                 push.push((at - p) as f64 / 60.0);
             }
-            pushed_at = Some(at);
-        } else if l.contains("  released v") {
-            if let Some(p) = pushed_at.take() {
-                release.push((at - p) as f64 / 60.0);
-            }
         }
+    }
+    let mut release = release_times(log);
+    if release.is_empty() {
+        release = release_times(all);
     }
     let middle = |xs: &[f64], least: f64| {
         if xs.is_empty() {

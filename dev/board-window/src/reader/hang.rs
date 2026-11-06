@@ -225,8 +225,8 @@ pub struct Usual {
     pub release: f64,
 }
 
-pub fn usuals(lines: &[String]) -> Usual {
-    let (push, release) = medians(lines);
+pub fn usuals(lines: &[String], all: &[String]) -> Usual {
+    let (push, release) = medians(lines, all);
     Usual {
         build: build_minutes(lines).filter(|m| *m != 0.0).unwrap_or(30.0),
         check: check_minutes(lines),

@@ -19,7 +19,8 @@
 #         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, the settle mod (/clear and resume after /settle), the open-choice check (dev-open-question), and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
-#         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
+#         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer,
+#         pre-push holds a push to main while the ship lock is held
 # rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
 # mirror  where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease
 #         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up

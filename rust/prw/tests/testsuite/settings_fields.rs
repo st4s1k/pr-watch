@@ -1,4 +1,4 @@
-//! A one-line text or number field on Settings and setup is a value on a dotted underline, like the dropdowns (the
+//! A one-line text or number field on Settings and setup is a value on a thin solid line (dotted is for a dropdown) (the
 //! maintainer, 2026-11-06: "build it now"): no fill and no box at rest, a soft box on hover and on focus, a grey
 //! example when empty, a click on the value side focuses it, and control text is 14 px. The search and a box of several
 //! lines keep their box. Each runs in headless Chrome against the real server (`common/browser.rs`).
@@ -40,7 +40,7 @@ fn script() -> String {
   const clear = 'rgba(0, 0, 0, 0)';
   const list = fields();
   out.names = list.map(el => el.name);
-  out.boxed = list.filter(el => {{ const r = rest(el); return r.fill !== clear || r.sides.some(c => c !== clear) || !r.bottom.startsWith('dotted 1'); }}).map(el => el.name);
+  out.boxed = list.filter(el => {{ const r = rest(el); return r.fill !== clear || r.sides.some(c => c !== clear) || !r.bottom.startsWith('solid 1'); }}).map(el => el.name);
   out.size = [...new Set(list.map(el => rest(el).size))];
   out.focus = list.filter(el => {{ const f = lit(el); return f.fill === clear || f.sides.some(c => c === clear); }}).map(el => el.name);
   out.hoverRule = [...document.styleSheets].some(s => [...s.cssRules].some(r => r.cssText.includes('input') && r.cssText.includes(':hover') && r.cssText.includes('background')));
@@ -58,7 +58,7 @@ fn script() -> String {
 }
 
 #[test]
-fn a_one_line_field_is_a_value_on_a_dotted_underline_with_a_soft_box_on_hover_and_focus() {
+fn a_one_line_field_is_a_value_on_a_solid_underline_with_a_soft_box_on_hover_and_focus() {
     let (_s, server) = started();
     let Some(got) = browser::run(&server, "/settings/jira", &script()) else {
         return;
@@ -67,7 +67,7 @@ fn a_one_line_field_is_a_value_on_a_dotted_underline_with_a_soft_box_on_hover_an
     assert_eq!(
         got["boxed"],
         json!([]),
-        "no box, no fill, a dotted bottom line at rest: {got}"
+        "no box, no fill, a solid bottom line at rest: {got}"
     );
     assert_eq!(got["focus"], json!([]), "a soft box on focus: {got}");
     assert_eq!(got["size"], json!(["14px"]), "control text is 14px: {got}");

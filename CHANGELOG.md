@@ -17,6 +17,20 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** Nothing changes in the app. The release's README pictures failed since v1.303.0 and stayed old. The pictures script waited for a PR card that the page now draws as a one-line row. It now waits for the row.
 - **Fixed** The `my-tickets` picture waited for a gallery state that was renamed, "a story opened: its subtasks in its card". It now uses the new name.
 
+### Settings › General: one left edge, a bar at the bottom, a line you can see
+
+- **Fixed** The custom minutes field in "Merged PRs stay for" shows the grey example "custom". The bar with Undo last save
+  sat mid-pane with empty room under it. It now ends the sheet, and "Config file" names the path above it.
+- **Changed** A typed value (Title, minutes, Keep logs) starts where a dropdown's word, the switch and the tiles do. The
+  sidebar has one left edge for the chosen section, Take the tour, Re-run setup and Uninstall. Reduce animations' switch is
+  level with its name.
+- **Changed** A typed field has a thin solid line, a pick keeps its dotted one. The typed line reaches 3:1 against the
+  panel in every theme. On hover and focus the line or box takes the theme's accent (green in Spring, amber in
+  Steampunk). Both number fields show their arrows only on hover and focus. The title you rename in the header uses
+  the same line.
+- **Changed** Mode's chosen segment wears the theme's accent, as the sidebar and the tiles do, not blue. The page's fold
+  on General is called "More options"; the sidebar keeps "Advanced".
+
 ## v1.307.1 · 2026-11-06
 
 ### A subtask line gives the title more room, steps in under its story and has a one-line head

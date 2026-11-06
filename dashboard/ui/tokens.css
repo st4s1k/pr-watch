@@ -72,6 +72,7 @@
     radial-gradient(circle at 70% 64%, #e9d5ff 0 1px, transparent 1.6px), linear-gradient(135deg, #1b1e38 0 45%, #5b63c9 45% 72%, #715cb4 72% 100%);
   --sw-steampunk: linear-gradient(135deg, #2a3135 0 46%, #d89841 46% 53%, #b26e41 53% 78%, #63806a 78% 100%);
   --sw-spring: linear-gradient(135deg, #ffffff 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
+  --field-line: color-mix(in srgb, var(--muted) 75%, var(--panel));   /* a typed field's line at rest: 3:1 against the panel in every theme (WCAG 1.4.11) */
   --sw-springnight: linear-gradient(135deg, #23292d 0 50%, #80ea6e 50% 58%, #6db33f 58% 80%, #5fa134 80% 100%);
 }
 /* every button's look (ui/button/): on the button, so a part's own --line reaches it */

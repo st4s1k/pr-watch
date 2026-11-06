@@ -96,10 +96,21 @@ def mine_fields(row):
             "autoFix": (row.get("autoFix") or {}).get("on")}
 
 
+def health_view(health):
+    """What Health lists: its check ids with their levels (the wording is each app's own), and the rule of each problem."""
+    dropped = ("watcher",)                      # DECISIONS: `prw serve` is the watcher, so Health has no Watcher check
+    return {"ok": health.get("ok"),
+            "checks": {line["id"]: line["level"] for line in health["checks"] if line["id"] not in dropped},
+            "problems": sorted(one["rule"] for one in health["problems"] if one["rule"] not in dropped)}
+
+
 def view(base, token, box, jira=None):
     """What the screens say, the same shape for both apps: every PR's row, the header's numbers, the sessions listed,
     the notices, every call that changes GitHub (and Jira), and the other screens (tests/parity_screens.py)."""
     status, summary, sessions = (get(base, token, route) for route in ("status", "summary", "sessions"))
+    screens = parity_screens.read_all(base, token, box, jira)
+    if isinstance(screens.get("health"), dict):          # Health: its check ids and levels, not each app's wording
+        screens["health"] = health_view(screens["health"])
     prs = {}
     for repo in status["repos"]:
         for list_name, rows in (("reviews", repo["prs"]), ("mine", status["myPrs"])):
@@ -121,7 +132,7 @@ def view(base, token, box, jira=None):
             "writes": writes,
             "unanswered": sorted({" ".join(call.get("args") or [str(call.get("path"))])[:100] for call in box.unhandled()}),
             "jira": {"writes": jira.writes(), "unanswered": sorted(set(jira.unanswered))} if jira else {},
-            "screens": parity_screens.read_all(base, token, box, jira)}
+            "screens": screens}
 
 
 def push(box, pushes):

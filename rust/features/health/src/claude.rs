@@ -7,5 +7,5 @@ use crate::Problem;
 
 pub fn problem(state_dir: &Path) -> Option<Problem> {
     claudenet::login_problem(state_dir)
-        .map(|why| Problem::new("claude", format!("Claude Code cannot be used: {why}")))
+        .map(|why| Problem::new("background", format!("Claude Code cannot be used: {why}")))
 }

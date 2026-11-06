@@ -65,7 +65,7 @@ pub fn problems(state_dir: &std::path::Path) -> Vec<Problem> {
                         .err()
                         .map(|why| {
                             Problem::new(
-                                &format!("repo:{}", repo.repo),
+                                &format!("repo:{}", repo.name),
                                 format!("{}: cannot read {} ({})", repo.name, repo.repo, said(why)),
                             )
                         })

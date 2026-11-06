@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Health lists the checks the old app listed, with their ids
+
+- **Changed** Health shows a line per repo and per host (`repo:<name>`, `login:<host>`), and `config`, `state`,
+  `background` and `updates`. Its answer carries `ok`. The Watcher line is gone, as `prw serve` is the watcher.
+
 ## v1.308.3 · 2026-11-06
 
 ### The parity run reads the screens, My tickets with a fake Jira and a second check after a push

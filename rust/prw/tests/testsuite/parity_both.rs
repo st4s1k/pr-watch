@@ -82,6 +82,34 @@ fn lookup<'a>(view: &'a Value, path: &str) -> Option<&'a Value> {
     })
 }
 
+#[test]
+fn health_lists_a_line_per_repo_and_host_and_both_apps_answer_ok() {
+    let run = run("parity-quiet");
+    let health = at(&run["rust"], "screens.health");
+    assert_eq!(health["ok"], true);
+    for id in ["config", "login:github.com", "repo:api", "state"] {
+        assert_eq!(
+            health["checks"][id], "green",
+            "{id} is a green line of Health"
+        );
+    }
+    let found: Vec<&Value> = run["differences"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter(|found| {
+            found["where"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("screens.health")
+        })
+        .collect();
+    assert!(
+        found.is_empty(),
+        "Health differs from the old app: {found:?}"
+    );
+}
+
 /// Every difference is a difference of the views, each side's own value (or absent), and none is reported twice.
 fn differences_are_the_views_own(run: &Value) {
     let found = run["differences"].as_array().expect("a list");

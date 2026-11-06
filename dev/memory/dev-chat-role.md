@@ -290,6 +290,7 @@ The list changes all at once, not per file. On 2026-11-05 it changed at about 20
 waited an hour, and those of 20:15 waited nine minutes. Until then the Agent tool refuses the new name, and its error
 lists the types it knows.
 On 2026-11-06 the four types written at 01:28, two minutes after a clear, were still not listed at 02:30. Types
-written before that clear were listed. The docs promise a watcher that loads a new file in seconds (sub-agents page,
-"Live detection"). Claude Code 2.1.318 did not do that here. After an hour I started the re-check as plain `dig`, and
-said so in one line.
+written before that clear were listed. The cause is in the docs (sub-agents page, "Live detection"). The file watcher
+covers only folders that existed when Claude Code started. This Claude started on 2026-11-04 at 18:14, and
+.claude/agents/ was made on 2026-11-05 at 02:44. So new types seem to load only at a clear, until Claude Code restarts.
+After an hour I started the re-check as plain `dig`, and said so in one line.

@@ -2184,6 +2184,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: on 2026-10-13, as a session you open (`acceptEdits`), one ticket's sessions stopped on a prompt at nearly
   every step: its skill, PR Watch's command, the ticket's fetch, a loop. Asked auto mode or a fixed list, the
   maintainer: "yes, auto mode".
+  Then (2026-11-06) the exception is gone. The Rust app starts every session in don't-ask mode, ticket sessions too.
+  A plan session gets a fixed list of reads. A build session may run any command, and the guard checks each one. A
+  plan or build session also gets its ticket's notes folder (`$WORK`) with `--add-dir`, made first if it is missing
+  (`ticket_work()` in `rust/features/sessions/src/launch.rs`). Its first prompt says one refused command does not shut
+  the shell.
+  Why: the Rust launch moved ticket sessions to don't-ask in v1.267.0, and nobody wrote it down. On 2026-11-05 one
+  `ls` of API-4849's notes folder was refused, and its plan session stopped. Since 2026-11-01, outside reviews,
+  don't-ask refused only that folder, one skill and two IDE searches. Auto mode stops a session on a prompt after 3
+  blocked steps in a row. The maintainer picked "Keep don't-ask" in a quiz on 2026-11-06.
 - **A hook of your own that rewrites Bash commands stays on in a background session; its lists hold the rewritten
   spelling too.** At each launch PR Watch asks each Bash hook in your settings what it does to a few sample commands
   and adds every Bash rule of the allowed and of the denied list once more behind what the hook puts in front

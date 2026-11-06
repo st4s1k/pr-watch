@@ -1,19 +1,19 @@
 /* A story's subtasks in its opened card on My tickets (ui/ticketsubs/ticketsubs.js): the head line, then a box per
    subtask in two lines (values from mockups/subtask-rows/noexpand/extra.css, the "no expand" sections, v2 and v3): key,
-   title, buttons, status; then where it is. The buttons (a Jira move's Move and Not now, a subtask's own Resume) are a column
-   of their own at the right, just left of the status, top-aligned with the first row, empty when a line has none. The status by its kind, a
+   title, status, buttons; then where it is. The buttons (a Jira move's Move and Not now, a subtask's own Resume) are a column
+   of their own at the far right, after the status, top-aligned with the first row, empty when a line has none. The status by its kind, a
    dot before it and the kind's colour (view.py TONES; mockups/ticket-colors, C). A box never opens: the hover is the
-   wash, a picked one (.chosen) the blue tint, as a ticket row's (ui/mytickets/). Narrow, as on a phone, the status and
-   where it is go under the title. Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest
+   wash, a picked one (.chosen) the blue tint, as a ticket row's (ui/mytickets/). Under 420 px (a phone), the status and
+   where it is go under the title; the card of the app's left column (about 550 px) keeps the one row, the title cut. Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest
    macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .s2head { color: var(--muted); font-size: var(--size-small); margin-bottom: 4px; }
   .s2head a { font-size: var(--size-small); }
-  .s2 { display: grid; grid-template-columns: 82px minmax(0, 1fr) 140px 110px; grid-template-rows: minmax(24px, auto); column-gap: var(--fold-gap); row-gap: 1px; align-items: center;
+  .s2 { display: grid; grid-template-columns: 82px minmax(0, 1fr) 110px 84px; grid-template-rows: minmax(24px, auto); column-gap: var(--fold-gap); row-gap: 1px; align-items: center;
     margin: 0 calc(-1 * var(--space-s)) var(--space-s); padding: 5px var(--space-s); font-size: var(--size-small); }
   .s2 .tkey { font-size: var(--size-small); }
   .s2t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
-  .s2st { grid-column: 4; grid-row: 1; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s2st { grid-column: 3; grid-row: 1; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .s2st:not(:empty)::before { content: "●"; margin-right: 6px; font-size: var(--size-dot); vertical-align: 1px; }
   .s2st.prog { color: var(--blue); } .s2st.rev { color: var(--merged); } .s2st.block { color: var(--red); }
   .s2st.done { color: color-mix(in srgb, var(--green) 80%, var(--text)); }
@@ -21,8 +21,8 @@
   .s2nx .says { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .s2nx .says.you { color: var(--tk-amber, var(--amber)); }
   .s2.theirs .s2t, .s2.theirs .tkey, .s2.theirs .s2st { color: var(--muted); }   /* someone else's: grey whatever its status */
-  .s2act { grid-column: 3; grid-row: 1; align-self: start; justify-self: end; display: flex; gap: var(--space-s); margin: 0; }
-  @container (max-width: 760px) {
+  .s2act { grid-column: 4; grid-row: 1; align-self: start; justify-self: end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-s); margin: 0; }
+  @container (max-width: 420px) {
     .s2 { grid-template-columns: 70px minmax(0, 1fr); }
     .s2st { grid-column: 2; grid-row: 2; }
     .s2nx { grid-column: 2; grid-row: 3; }

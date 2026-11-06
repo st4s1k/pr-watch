@@ -214,33 +214,76 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js("[done, ticketSide.chosenKey() === 'API-51']"), [[["API-51", "start", None]], False],
                          "the press names the subtask and does not pick its line")
 
-    def test_a_subtasks_buttons_are_one_column_at_the_right_just_before_its_status(self):
-        """The maintainer, 2026-11-06: "buttons are chaotically placed, unpredictable, should be aligned right". The
-        buttons followed the words, so each line had them at its own x. Now one column, right edge equal on every
-        line, left of the status; a line with none keeps the status where the others have it."""
+    def lines_in_a_card(self, width):
+        """The page with a story API-60 opened, its four subtask lines, in a My tickets card `width` css px wide (the
+        card's width, not the window's, decides the layout): one with Resume and a long title, one with Build it, one with
+        none, one with a Jira move asked. Each line's boxes: its key, status, buttons, title and the card's right edge."""
         page = self.rows()
         page.js("(() => { const line = (key, more) => Object.assign({key, title: key, url: '#', status: 'To Do',"
                 " tone: 'todo', points: '', priority: '', ptone: '', hover: '', now: null, button: null, menu: []}, more);"
                 " const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'col'}),"
-                " document.body.firstChild);"
+                " document.body.firstChild); frame.style.width = '" + str(width) + "px';"
                 " myTickets.draw(frame, {opened: ['API-60'], onAct: async () => ({ok: true}),"
-                " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {},"
-                " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-60', {subtasks: ["
-                " line('API-61', {button: {act: 'start', label: 'Resume'}, card: {owner: 'You:', say: 'its session ended, a long sentence of words.'}}),"
-                " line('API-62', {button: {act: 'build', label: 'Build it', primary: true}}),"
+                " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {}, groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-60', {subtasks: ["
+                " line('API-61', {title: '[BE] Obtain Compliance confirmation that market_result is not 7-year evidence', status: 'Pending',"
+                " button: {act: 'start', label: 'Resume'}, card: {owner: 'You:', say: 'its session ended. Resume goes on from its plan.'}}),"
+                " line('API-62', {status: 'In Progress', tone: 'prog', button: {act: 'build', label: 'Build it', primary: true}}),"
                 " line('API-63'),"
                 " line('API-64', {jira: {text: 'its PR opened. Move it to Pending?', ask: {point: 'pr'}, failed: false}})]})]}]}}); })(); 0")
         page.wait("!!document.querySelector('#col .s2 .s2act')")
-        got = page.js("[...document.querySelectorAll('#col .s2')].map(l => { const a = l.querySelector('.s2act'),"
-                      " st = l.querySelector('.s2st').getBoundingClientRect(), t = l.getBoundingClientRect().top;"
-                      " return [l.dataset.key, a ? Math.round(a.getBoundingClientRect().right) : null,"
-                      " Math.round(st.left), a ? a.getBoundingClientRect().right <= st.left : true,"
-                      " a ? Math.abs(a.getBoundingClientRect().top - l.querySelector('.tkey').getBoundingClientRect().top) < 8 : true]; })")
-        rights = {g[1] for g in got if g[1] is not None}
-        self.assertEqual(len(rights), 1, f"every button group ends at the same x: {got}")
-        self.assertEqual(len({g[2] for g in got}), 1, f"every status starts at the same x: {got}")
-        self.assertTrue(all(g[3] for g in got), f"the buttons end before the status: {got}")
-        self.assertTrue(all(g[4] for g in got), f"the buttons sit on the line's first row: {got}")
+        return page.js("[...document.querySelectorAll('#col .s2')].map(l => { const a = l.querySelector('.s2act'),"
+                       " st = l.querySelector('.s2st').getBoundingClientRect(), L = l.getBoundingClientRect(),"
+                       " pad = parseFloat(getComputedStyle(l).paddingRight), A = a && a.getBoundingClientRect(),"
+                       " k = l.querySelector('.tkey').getBoundingClientRect(), t = l.querySelector('.s2t');"
+                       " return {key: l.dataset.key, right: A && Math.round(A.right), edge: Math.round(L.right - pad),"
+                       " status: Math.round(st.left), afterStatus: A ? A.left >= st.right : true,"
+                       " statusRow: Math.abs(st.top - k.top) < 8, buttonRow: A ? A.bottom <= l.querySelector('.s2nx').getBoundingClientRect().top + 1 : true,"
+                       " cut: t.scrollWidth > t.clientWidth, title: Math.round(t.getBoundingClientRect().width)}; })")
+
+    def test_a_subtasks_buttons_are_one_column_at_the_far_right_after_its_status(self):
+        """The maintainer, 2026-11-06: "buttons are chaotically placed, unpredictable, should be aligned right", then
+        "all the way to the right, after the status (key | title | status | buttons)". The buttons followed the words, so
+        each line had them at its own x. Now one column at the card's right edge, after the status; the statuses are one
+        column too, with or without a button."""
+        got = self.lines_in_a_card(1200)
+        self.assertEqual(len({g["right"] for g in got if g["right"] is not None}), 1, f"one right edge: {got}")
+        self.assertTrue(all(g["right"] == g["edge"] for g in got if g["right"] is not None), f"at the line's right edge: {got}")
+        self.assertEqual(len({g["status"] for g in got}), 1, f"every status starts at the same x: {got}")
+        self.assertTrue(all(g["afterStatus"] for g in got), f"the buttons come after the status: {got}")
+        self.assertTrue(all(g["statusRow"] and g["buttonRow"] for g in got), f"status and buttons on the line's first row, above its words: {got}")
+
+    def test_a_subtask_line_stays_on_one_row_in_the_real_card_width_and_cuts_its_title(self):
+        """The maintainer's app, 2026-11-06 12:42: the left column's card is about 550 css px, and the line stacked (title,
+        status under it, Resume alone at the bottom). At that width the line is one row: key | title | status | buttons,
+        the long title cut with an ellipsis. Only a card under 420 px stacks the status under the title."""
+        got = self.lines_in_a_card(550)
+        self.assertTrue(all(g["statusRow"] and g["buttonRow"] for g in got), f"status and buttons on the first row: {got}")
+        self.assertEqual(len({g["right"] for g in got if g["right"] is not None}), 1, f"one right edge: {got}")
+        self.assertEqual(len({g["status"] for g in got}), 1, f"one status column: {got}")
+        self.assertTrue(got[0]["cut"] and got[0]["title"] >= 120, f"the long title is cut, and still readable: {got}")
+        narrow = self.lines_in_a_card(380)
+        self.assertFalse(any(g["statusRow"] for g in narrow), f"under 420 px the status goes under the title: {narrow}")
+
+    def test_the_label_of_a_small_button_is_centred_in_it(self):
+        """The maintainer, 2026-11-06: "the text inside the button is not centered". The label's ink (not its font box,
+        which holds the descender's room) sits within half a pixel of the button's centre, both ways, for the three
+        labels of a subtask line. One style (ui/button/button.css, button.small), no per button fix."""
+        page = self.rows()
+        page.js("(() => { const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'ctr'}),"
+                " document.body.firstChild); frame.innerHTML = ['Resume', 'Start', 'Build it'].map((t, i) =>"
+                " `<button class=\"small${i == 2 ? ' primary' : ''}\">${t}</button>`).join(''); })(); 0")
+        got = page.js("[...document.querySelectorAll('#ctr button')].map(b => { const cs = getComputedStyle(b), B = b.getBoundingClientRect(),"
+                      " r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(),"
+                      " c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 240; c.height = 60;"
+                      " x.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; const m = x.measureText(b.textContent);"
+                      " const base = t.top + (t.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;"
+                      " const top = base - m.actualBoundingBoxAscent, bot = base + m.actualBoundingBoxDescent,"
+                      " left = t.left - m.actualBoundingBoxLeft, right = t.left + m.actualBoundingBoxRight;"
+                      " return [b.textContent, +(((top + bot) / 2) - (B.top + B.height / 2)).toFixed(2),"
+                      " +(((left + right) / 2) - (B.left + B.width / 2)).toFixed(2)]; })")
+        for label, dy, dx in got:
+            self.assertLessEqual(abs(dy), 0.5, f"{label}: the ink is {dy}px off the button's vertical centre: {got}")
+            self.assertLessEqual(abs(dx), 0.5, f"{label}: the ink is {dx}px off the button's horizontal centre: {got}")
 
     def test_start_on_a_card_asks_how_far_first_as_the_row_does(self):
         page = self.rows()

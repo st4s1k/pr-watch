@@ -34,7 +34,7 @@ impl World {
         s.config(config);
         s.install("fake-tty", "claude");
         let release = s.root().join("release");
-        for name in ["pr-fix", "write-ticket", "prw-ticket-workflow"] {
+        for name in ["pr-review", "pr-fix", "write-ticket", "prw-ticket-workflow"] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
             let text = if name == "prw-ticket-workflow" {
@@ -311,13 +311,13 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
     );
 
     // Review skills: --skills. A folder of your own stays as it is.
-    fs::create_dir_all(link("pr-fix")).unwrap();
-    fs::write(link("pr-fix").join("SKILL.md"), "mine\n").unwrap();
+    fs::create_dir_all(link("pr-review")).unwrap();
+    fs::write(link("pr-review").join("SKILL.md"), "mine\n").unwrap();
     let html = w.switch("review_skills", true);
     assert!(on(&html, "review_skills"));
     assert!(link("write-ticket").is_symlink(), "linked to its copy");
     assert_eq!(
-        fs::read_to_string(link("pr-fix").join("SKILL.md")).unwrap(),
+        fs::read_to_string(link("pr-review").join("SKILL.md")).unwrap(),
         "mine\n"
     );
     assert!(
@@ -339,7 +339,7 @@ fn each_claude_code_switch_does_its_install_flag_and_off_undoes_it() {
     w.switch("review_skills", false);
     assert!(!link("write-ticket").exists(), "off takes the link out");
     assert!(
-        link("pr-fix").is_dir() && !link("pr-fix").is_symlink(),
+        link("pr-review").is_dir() && !link("pr-review").is_symlink(),
         "your folder is never touched"
     );
     assert!(

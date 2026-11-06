@@ -123,7 +123,7 @@ impl First {
         fs::remove_file(s.state().join("config.json")).unwrap();
         s.world(world);
         let release = s.root().join("release");
-        for name in ["pr-fix", "write-ticket", "prw-ticket-workflow"] {
+        for name in ["pr-review", "write-ticket", "prw-ticket-workflow"] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
             fs::write(
@@ -534,7 +534,7 @@ fn start_watching_saves_installs_checks_and_ends_with_what_can_wait() {
         .home()
         .join(".claude")
         .join("skills")
-        .join("pr-fix")
+        .join("pr-review")
         .exists());
 
     // a re-run shows the saved repos ticked and the switch as saved

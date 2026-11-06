@@ -215,6 +215,7 @@ fn an_update_installs_the_skills_new_in_its_release_and_removes_the_retired() {
     gh_world(s, &put_archive(&s.root().join("assets"), false));
     assert_eq!(up.prw(&["install", "--skills"]).code, 0);
     let links = s.home().join(".claude/skills");
+    fs::create_dir_all(&links).unwrap();
     let state = s.state();
     // A retired skill still installed, and a folder of your own named like a skill the release brings.
     for top in ["skills", "skills-base"] {

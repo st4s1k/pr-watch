@@ -3,10 +3,12 @@
 //! release's files the copy came from wait in `<state>/skills-base/<name>`: the base an update merges against.
 //! A folder of your own is never replaced unless you say so; a write-ticket you already have stays yours and is used.
 //! The ticket skill is PR Watch's `prw-ticket-workflow`; a `ticket-workflow` of your own is never read, moved or linked.
+//! Four skills (`paths::SESSION_ONLY`) are for the sessions PR Watch starts only: their copy is the same, but their link
+//! is in the plugin folder `<state>/session-skills/skills/<name>`, which those sessions get with `--plugin-dir`.
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::{claude, clock};
+use prw_core::{claude, clock, paths};
 
 use crate::release;
 
@@ -44,14 +46,18 @@ fn base_dir(state_dir: &Path, name: &str) -> PathBuf {
     state_dir.join("skills-base").join(name)
 }
 
-fn link_path(name: &str) -> Result<PathBuf, String> {
+/// Where the link of skill `name` is: `~/.claude/skills/<name>`, or the plugin folder for a session-only skill.
+fn link_path(state_dir: &Path, name: &str) -> Result<PathBuf, String> {
+    if paths::SESSION_ONLY.contains(&name) {
+        return Ok(paths::session_skills(state_dir).join("skills").join(name));
+    }
     claude::skills_folder()
         .map(|folder| folder.join(name))
         .ok_or_else(|| "your home folder is not known".into())
 }
 
 fn state(state_dir: &Path, name: &str) -> Result<Link, String> {
-    let target = link_path(name)?;
+    let target = link_path(state_dir, name)?;
     let Ok(meta) = fs::symlink_metadata(&target) else {
         return Ok(Link::Missing);
     };
@@ -132,7 +138,7 @@ fn move_aside(name: &str, at: &Path) -> Result<PathBuf, String> {
 }
 
 fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Result<String, String> {
-    let (at, now) = (link_path(name)?, state(state_dir, name)?);
+    let (at, now) = (link_path(state_dir, name)?, state(state_dir, name)?);
     let yours = matches!(now, Link::Folder | Link::Elsewhere(_));
     if yours && KEPT.contains(&name) {
         return Ok(format!(
@@ -177,7 +183,23 @@ fn install_one(state_dir: &Path, release: &Path, name: &str, ask: &Ask) -> Resul
             .and_then(|()| link(&copy, &at))
             .map_err(fail)?;
     }
+    if paths::SESSION_ONLY.contains(&name) {
+        write_plugin(state_dir).map_err(fail)?;
+    }
     Ok(format!("{said}skill {name} installed"))
+}
+
+/// The plugin folder's description, which Claude Code needs to load its `skills/`; written once.
+fn write_plugin(state_dir: &Path) -> std::io::Result<()> {
+    let manifest = paths::session_skills(state_dir).join(".claude-plugin/plugin.json");
+    if manifest.is_file() {
+        return Ok(());
+    }
+    fs::create_dir_all(manifest.parent().unwrap_or(&manifest))?;
+    fs::write(
+        manifest,
+        "{\"name\":\"prw\",\"version\":\"1.0.0\",\"description\":\"PR Watch's session-only skills\"}\n",
+    )
 }
 
 /// Skills a release no longer ships: taken out of an install once (their text moved into another skill).
@@ -224,7 +246,7 @@ fn retire_one(
     into: &str,
     dry: bool,
 ) -> Result<Option<String>, String> {
-    let at = link_path(name)?;
+    let at = link_path(state_dir, name)?;
     let copy = copy_dir(state_dir, name);
     let now = state(state_dir, name)?;
     let ours_elsewhere =
@@ -265,11 +287,34 @@ fn retire_one(
     Ok(Some(said))
 }
 
-/// The summary lines of the retired skills taken out.
+/// The link an earlier install made in `~/.claude/skills` for a session-only skill, taken out once. A link to
+/// anything else, and a real folder, are yours; the copy and its edits stay.
+fn unlink_old(state_dir: &Path, name: &str, dry: bool) -> Result<Option<String>, String> {
+    let Some(at) = claude::skills_folder().map(|folder| folder.join(name)) else {
+        return Ok(None);
+    };
+    if fs::read_link(&at).ok() != Some(copy_dir(state_dir, name)) {
+        return Ok(None);
+    }
+    if dry {
+        return Ok(Some(format!(
+            "skill {name}: would be unlinked from ~/.claude/skills (PR Watch's sessions load it)"
+        )));
+    }
+    unlink(&at).map_err(|why| format!("skill {name}: the link is not removed: {why}"))?;
+    Ok(Some(format!(
+        "skill {name}: unlinked from ~/.claude/skills (PR Watch's sessions load it)"
+    )))
+}
+
+/// The summary lines of the retired skills taken out, and of the session-only links of an earlier install.
 fn retire(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
     let mut lines = Vec::new();
     for (name, into) in RETIRED {
         lines.extend(retire_one(state_dir, name, into, dry)?);
+    }
+    for name in paths::SESSION_ONLY {
+        lines.extend(unlink_old(state_dir, name, dry)?);
     }
     Ok(lines)
 }
@@ -300,8 +345,9 @@ pub fn retire_installed(state_dir: &Path) -> Result<usize, String> {
     Ok(retire(state_dir, false)?.len())
 }
 
-/// An update installs each review skill of the release that has no copy and no link yet: how many. An optional skill,
-/// a folder of your own and a link elsewhere stay as they are.
+/// An update installs each review skill of the release that has no copy and no link yet: how many. A session-only
+/// skill whose copy is there but whose plugin link is not (an install before the plugin folder) is linked. An optional
+/// skill, a folder of your own and a link elsewhere stay as they are.
 pub fn install_new(state_dir: &Path, release: &Path) -> Result<usize, String> {
     let ask = Ask {
         force: false,
@@ -313,7 +359,8 @@ pub fn install_new(state_dir: &Path, release: &Path) -> Result<usize, String> {
     for name in names(release) {
         let new = !OPTIONAL.contains(&name.as_str())
             && matches!(state(state_dir, &name)?, Link::Missing)
-            && !copy_dir(state_dir, &name).is_dir();
+            && (!copy_dir(state_dir, &name).is_dir()
+                || paths::SESSION_ONLY.contains(&name.as_str()));
         if new {
             install_one(state_dir, release, &name, &ask)?;
             installed += 1;
@@ -423,7 +470,11 @@ mod tests {
         if mine {
             fs::write(state.join("skills").join(name).join("SKILL.md"), "mine\n").unwrap();
         }
-        link(&state.join("skills").join(name), &link_path(name).unwrap()).unwrap();
+        link(
+            &state.join("skills").join(name),
+            &link_path(state, name).unwrap(),
+        )
+        .unwrap();
     }
 
     #[test]
@@ -436,7 +487,7 @@ mod tests {
             lines,
             ["skill simple-message: removed (moved into writing-std)"]
         );
-        assert!(fs::symlink_metadata(link_path("simple-message").unwrap()).is_err());
+        assert!(fs::symlink_metadata(link_path(&state, "simple-message").unwrap()).is_err());
         assert!(!state.join("skills/simple-message").exists());
         assert!(!state.join("skills-base/simple-message").exists());
         assert!(installed(&state, "pr-review"), "the other skills stay");
@@ -460,7 +511,7 @@ mod tests {
             fs::read_to_string(kept[0].path().join("SKILL.md")).unwrap(),
             "mine\n"
         );
-        assert!(fs::symlink_metadata(link_path("simple-message").unwrap()).is_err());
+        assert!(fs::symlink_metadata(link_path(&state, "simple-message").unwrap()).is_err());
         let _ = fs::remove_dir_all(home);
     }
 }

@@ -131,6 +131,43 @@ fn skill_link(w: &World, name: &str) -> std::path::PathBuf {
 }
 
 #[test]
+fn an_earlier_link_of_a_session_only_skill_is_removed_once_and_its_copy_stays() {
+    let w = World::new(&signed_in());
+    let first = w.prw(&["install", "--skills", "--repo", "acme/api"]);
+    assert_eq!(first.code, 0, "{}{}", first.out, first.err);
+    // an install before the plugin folder: the link in ~/.claude/skills, the copy edited
+    let copy = w.s.state().join("skills/pr-fix");
+    fs::write(copy.join("SKILL.md"), "edited by me\n").unwrap();
+    fs::remove_dir_all(w.s.state().join("session-skills")).unwrap();
+    std::os::unix::fs::symlink(&copy, skill_link(&w, "pr-fix")).unwrap();
+    // a link of your own to somewhere else stays
+    let own = w.s.root().join("mine");
+    fs::create_dir_all(&own).unwrap();
+    std::os::unix::fs::symlink(&own, skill_link(&w, "pr-check")).unwrap();
+
+    let again = w.prw(&["install", "--skills"]);
+    assert_eq!(again.code, 0, "{}{}", again.out, again.err);
+    assert!(
+        again.out.contains("pr-fix: unlinked from ~/.claude/skills"),
+        "{}",
+        again.out
+    );
+    assert!(fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err());
+    assert_eq!(fs::read_link(skill_link(&w, "pr-check")).unwrap(), own);
+    assert_eq!(
+        fs::read_to_string(copy.join("SKILL.md")).unwrap(),
+        "edited by me\n",
+        "the edit stays in the copy"
+    );
+    assert_eq!(
+        fs::read_link(w.s.state().join("session-skills/skills/pr-fix")).unwrap(),
+        copy
+    );
+    let third = w.prw(&["install", "--skills"]);
+    assert!(!third.out.contains("unlinked"), "once: {}", third.out);
+}
+
+#[test]
 fn install_and_uninstall_change_what_they_say_and_nothing_else() {
     install_writes_the_config_and_the_skills_once();
     the_check_names_what_is_missing_and_changes_nothing();
@@ -156,9 +193,20 @@ fn install_writes_the_config_and_the_skills_once() {
     assert_eq!(config["me"], "octo");
     assert_eq!(config["github_host"], "github.com");
     assert_eq!(config["repos"][0]["repo"], "acme/api");
+    // a session-only skill is not in ~/.claude/skills: PR Watch's sessions get it from the plugin folder
+    assert!(
+        fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err(),
+        "pr-fix is not linked for your own sessions"
+    );
+    let plugin = w.s.state().join("session-skills");
     assert_eq!(
-        fs::read_link(skill_link(&w, "pr-fix")).unwrap(),
+        fs::read_link(plugin.join("skills/pr-fix")).unwrap(),
         w.s.state().join("skills").join("pr-fix")
+    );
+    assert!(
+        fs::read_to_string(plugin.join(".claude-plugin/plugin.json"))
+            .unwrap()
+            .contains("\"name\":\"prw\"")
     );
     assert!(w
         .s
@@ -372,7 +420,7 @@ fn the_hook_comes_with_a_backup_and_goes_with_uninstall() {
     assert!(w.s.state().join("config.json").is_file());
     assert!(w.s.state().join("skills").join("pr-fix").is_dir());
     assert!(
-        fs::symlink_metadata(skill_link(&w, "pr-fix")).is_err(),
+        fs::symlink_metadata(skill_link(&w, "tests")).is_err(),
         "the link is gone"
     );
 

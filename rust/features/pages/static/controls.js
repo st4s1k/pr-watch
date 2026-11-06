@@ -1,7 +1,7 @@
 // The small controls of Settings the old page had (ui/timefield/, pickmenu's clock field, jiramoves, reviewmodels):
 // an interval as "a preset, or a number and a unit" that keeps seconds; a time of day as 24 h text that steps with the
 // arrow keys (never a native time field: it shows AM or PM on a 12 h Mac); the Jira moves' statuses filled from the
-// statuses read; the effort's Default following the row's model; a part that is live only while its switch is on.
+// statuses read; a click on a row's value side focuses its field; the effort's Default following the row's model; a part that is live only while its switch is on.
 (() => {
   const tell = (el) => el.dispatchEvent(new Event("prw:sync", { bubbles: true }));
   const near = (el, selector) => el.closest?.(selector);
@@ -84,6 +84,12 @@
     if (!word) return;
     effort.querySelector("option[value=default]").textContent = `Default · ${word}`;
     tell(effort);
+  });
+
+  // ----- a click on the empty part of a row's value side focuses its one-line field (the field is a line, a small target)
+  document.addEventListener("click", (e) => {
+    if (!e.target.matches?.(".field .controls, .field .control")) return;
+    e.target.closest(".controls").querySelector("input[type=text]:not(:disabled), input[type=number]:not(:disabled), input[type=password]:not(:disabled)")?.focus();
   });
 
   // ----- a part that is live only while its switch is on: grey and not sent while it is off

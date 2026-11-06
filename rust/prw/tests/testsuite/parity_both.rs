@@ -67,6 +67,21 @@ fn the_two_apps_read_one_scenario_and_the_run_names_where_their_screens_differ()
     differences_are_the_views_own(&run);
 }
 
+/// The value at `path` of a view, where a name of the path may hold dots of its own (a setting's key); None where nothing is.
+fn lookup<'a>(view: &'a Value, path: &str) -> Option<&'a Value> {
+    if path.is_empty() {
+        return Some(view);
+    }
+    view.as_object()?.iter().find_map(|(name, inside)| {
+        let rest = path.strip_prefix(name.as_str())?;
+        match rest.strip_prefix('.') {
+            Some(deeper) => lookup(inside, deeper),
+            None if rest.is_empty() => Some(inside),
+            None => None,
+        }
+    })
+}
+
 /// Every difference is a difference of the views, each side's own value (or absent), and none is reported twice.
 fn differences_are_the_views_own(run: &Value) {
     let found = run["differences"].as_array().expect("a list");
@@ -75,12 +90,12 @@ fn differences_are_the_views_own(run: &Value) {
         let path = one["where"].as_str().expect("a place");
         assert!(!seen.contains(&path), "{path} reported twice");
         seen.push(path);
-        assert_eq!(one["old"], *at(&run["old"], path), "{path}: the old side");
-        assert_eq!(
-            one["rust"],
-            *at(&run["rust"], path),
-            "{path}: the Rust side"
-        );
+        for (side, shown) in [("old", &one["old"]), ("rust", &one["rust"])] {
+            let own = lookup(&run[side], path)
+                .cloned()
+                .unwrap_or_else(|| Value::from("(absent)"));
+            assert_eq!(*shown, own, "{path}: the {side} side");
+        }
     }
 }
 
@@ -186,7 +201,7 @@ fn a_scenario_name_gives_its_fixture_and_its_switches_and_a_bare_fixture_name_gi
     let found: Value = serde_json::from_slice(&done.stdout).expect("JSON");
     assert_eq!(found[0][0], "parity-mine");
     assert_eq!(found[0][1]["auto_merge"]["on"], true);
-    assert_eq!(found[1], serde_json::json!(["parity-quiet", {}]));
+    assert_eq!(found[1], serde_json::json!(["parity-quiet", {}, null]));
     assert_eq!(
         found[2],
         serde_json::json!({"auto_review": {"on": false, "max_lines": 400}}),
@@ -252,4 +267,182 @@ fn a_thing_only_one_app_shows_or_does_is_a_difference_both_ways() {
     assert!(back
         .iter()
         .any(|one| one["where"] == "prs.y" && one["rust"] == "(absent)"));
+}
+
+/// The keys of the tickets a view's My tickets lists, rows and subtasks, sorted.
+fn ticket_keys(view: &Value) -> Vec<String> {
+    let mut keys = Vec::new();
+    for group in view["screens"]["tickets"]["groups"]
+        .as_array()
+        .expect("groups")
+    {
+        for row in group["rows"].as_array().expect("rows") {
+            keys.push(row["key"].as_str().expect("a key").to_string());
+            for sub in row["subtasks"].as_array().into_iter().flatten() {
+                keys.push(sub["key"].as_str().expect("a key").to_string());
+            }
+        }
+    }
+    keys.sort();
+    keys
+}
+
+#[test]
+fn both_apps_read_my_tickets_from_one_fake_jira_and_every_call_that_changes_jira_is_listed() {
+    let run = run("parity-tickets");
+    for side in ["old", "rust"] {
+        assert_eq!(
+            ticket_keys(&run[side]),
+            ["API-11", "API-7", "API-8", "API-9"],
+            "{side} lists the sprint's tickets and a subtask"
+        );
+        assert_eq!(
+            run[side]["jira"]["unanswered"],
+            serde_json::json!([]),
+            "{side} asked Jira nothing the fake could not answer"
+        );
+        assert!(
+            run[side]["jira"]["writes"].is_array(),
+            "{side} lists the calls that change Jira"
+        );
+    }
+    differences_are_the_views_own(&run);
+}
+
+#[test]
+fn a_scenario_with_no_jira_has_no_jira_calls_and_the_screens_are_read_from_both_apps_cleaned_of_the_run(
+) {
+    let run = run("parity-quiet");
+    for side in ["old", "rust"] {
+        assert_eq!(
+            run[side]["jira"],
+            serde_json::json!({}),
+            "{side}: no fake Jira"
+        );
+        for screen in [
+            "settings", "activity", "panel", "health", "usage", "whatsnew", "tickets",
+        ] {
+            assert!(
+                run[side]["screens"][screen].is_object(),
+                "{side} serves the {screen} screen"
+            );
+        }
+        let all = run[side]["screens"].to_string();
+        assert!(
+            !all.contains("pr-watch-sandbox"),
+            "{side}: the sandbox's folder is scrubbed"
+        );
+    }
+    // what both say alike is not reported
+    assert_eq!(
+        at(&run["old"], "screens.settings.config.me"),
+        at(&run["rust"], "screens.settings.config.me")
+    );
+    assert!(!run["differences"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .any(|found| found["where"] == "screens.settings.config.me"));
+    differences_are_the_views_own(&run);
+}
+
+#[test]
+fn after_a_push_both_apps_check_again_and_review_the_pushed_pr_alone() {
+    let run = run("parity-reviewed-push");
+    for side in ["old", "rust"] {
+        let after = &run[side]["afterPush"];
+        let made = writes(after);
+        assert!(
+            made.contains(&"POST repos/acme/api/pulls/302/reviews"),
+            "{side} locks #302 after its push: {made:?}"
+        );
+        for other in [301, 304, 305, 307] {
+            assert!(
+                !made
+                    .iter()
+                    .any(|call| call.contains(&format!("/pulls/{other}/"))),
+                "{side} leaves #{other} alone: {made:?}"
+            );
+        }
+        assert!(
+            after["sessions"]
+                .as_object()
+                .expect("sessions")
+                .values()
+                .any(|session| session["pr"] == 302 && session["job"] == "review"),
+            "{side} started the review session of #302"
+        );
+    }
+    // the first look wrote nothing on either side: the second check is the push's
+    for side in ["old", "rust"] {
+        assert!(
+            writes(&run[side]).is_empty(),
+            "{side}: nothing before the push"
+        );
+    }
+    differences_are_the_views_own(&run);
+}
+
+#[test]
+fn the_fake_jira_answers_by_rule_keeps_every_call_and_lists_the_writes_alone() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .expect("the repo's root");
+    let script = r#"
+import json, sys, urllib.request
+sys.path.insert(0, 'tests/fake-gh')
+import fakejira
+j = fakejira.Jira([
+    {'method': 'GET', 'path': '/rest/api/3/myself', 'body': {'accountId': 'me'}},
+    {'method': 'POST', 'path': '/rest/api/3/search/jql', 'contains': 'mine', 'body': {'issues': [1]}},
+    {'method': 'GET', 'path': '/x.xml', 'text': '<rss/>'},
+    {'method': 'POST', 'path': '/rest/api/3/issue/A-1/transitions', 'body': {}}])
+def ask(method, path, body=None):
+    return urllib.request.urlopen(urllib.request.Request(j.url + path, data=body, method=method))
+out = [ask('GET', '/rest/api/3/myself').read().decode(),
+       ask('POST', '/rest/api/3/search/jql', b'mine').read().decode(),
+       ask('POST', '/rest/api/3/search/jql', b'other').read().decode(),
+       ask('GET', '/x.xml').read().decode(),
+       ask('POST', '/rest/api/3/issue/A-1/transitions', b'{}').status]
+try:
+    ask('GET', '/nope')
+except Exception as failure:
+    out.append(str(failure))
+print(json.dumps([out, j.writes(), j.unanswered, len(j.seen)]))
+j.stop()
+"#;
+    let done = Command::new("/usr/bin/python3")
+        .args(["-B", "-c", script])
+        .current_dir(root)
+        .output()
+        .expect("python3 runs");
+    assert!(
+        done.status.success(),
+        "{}",
+        String::from_utf8_lossy(&done.stderr)
+    );
+    let found: Value = serde_json::from_slice(&done.stdout).expect("JSON");
+    assert_eq!(
+        found[0][0], "{\"accountId\": \"me\"}",
+        "the first rule that fits"
+    );
+    assert_eq!(
+        found[0][1], "{\"issues\": [1]}",
+        "a search by a piece of its body"
+    );
+    assert_eq!(
+        found[0][2], "{\"issues\": [], \"isLast\": true}",
+        "a search no rule fits is empty"
+    );
+    assert_eq!(found[0][3], "<rss/>", "a text rule");
+    assert_eq!(found[0][4], 200);
+    assert!(found[0][5].as_str().expect("an error").contains("404"));
+    assert_eq!(
+        found[1].as_array().expect("writes").len(),
+        1,
+        "a POST that is no search is a write"
+    );
+    assert_eq!(found[2], serde_json::json!(["GET /nope"]));
+    assert_eq!(found[3], 6, "every call is kept");
 }

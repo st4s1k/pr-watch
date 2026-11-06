@@ -38,5 +38,23 @@
     "quiet_minutes": 0
    }
   }
+ },
+ "parity-tickets": {
+  "fixture": "parity-tickets"
+ },
+ "parity-reviewed-push": {
+  "fixture": "parity-reviewed",
+  "config": {
+   "auto_review": {
+    "background": true,
+    "quiet_minutes": 0
+   }
+  },
+  "push": {
+   "acme/api": [
+    302,
+    303
+   ]
+  }
  }
 }

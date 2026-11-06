@@ -155,7 +155,8 @@ def need_login():
 
 
 def jq(value, expr):
-    """The --jq forms the code uses: .a.b, {k: .a.b, ...}, [.a[]?.b] (each item's b) and [.a[] | {k: .b, ...}]."""
+    """The --jq forms the code uses: .a.b, {k: .a.b, ...}, [.a[]?.b] (each item's b), [.a[] | {k: .b, ...}] and
+    [.a, .b]|@tsv (tab-separated, as `prw` reads a PR's facts)."""
     def path(obj, dotted):
         each = re.fullmatch(r"\[(\.[\w.]*)\[\]\??(\.[\w.]*)\]", dotted.strip())
         if each:
@@ -171,6 +172,9 @@ def jq(value, expr):
             out[key.strip()] = path(obj, dotted)
         return out
     expr = expr.strip()
+    table = re.fullmatch(r"\[(\.[\w.,\s]*)\]\s*\|\s*@tsv", expr)
+    if table:
+        return "\t".join(str(path(value, dotted)) for dotted in table.group(1).split(","))
     mapped = re.fullmatch(r"\[(\.[\w.]*)\[\]\s*\|\s*(\{.*\})\s*\]", expr)
     if mapped:
         return json.dumps([picked(item, mapped.group(2)) for item in path(value, mapped.group(1)) or []])
@@ -381,7 +385,8 @@ def api():
         return emit(found, expr)
     pull = re.match(r"^/pulls/(\d+)$", rest)
     if pull:
-        return emit(pr_object(data, full, int(pull.group(1))), expr)
+        import rustreads                               # `prw` reads the PR as the REST API shapes it
+        return emit(rustreads.rest_pull(pr_object(data, full, int(pull.group(1)))), expr)
     die(f"fake gh: no fixture for GET {target}", kind="api")
 
 
@@ -404,6 +409,9 @@ def graphql(fields, expr):
     if "defaultBranchRef" in query and ALIAS.search(query):
         import rustreads                               # the check of `prw`, not of the old app
         return rustreads.batch(fields, expr)
+    if "refs(refPrefix:" in query:
+        import rustreads                               # `prw` looking for a branch that names a ticket
+        return rustreads.branches(fields, expr)
     if last and "statusCheckRollup" in query and ALIAS.search(query):
         return batch(fields, expr, int(last.group(1)))
     if "statusCheckRollup" in query:

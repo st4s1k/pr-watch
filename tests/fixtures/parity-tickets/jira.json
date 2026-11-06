@@ -1,0 +1,257 @@
+[
+ {
+  "method": "GET",
+  "path": "/rest/api/3/myself",
+  "body": {
+   "accountId": "me-id",
+   "displayName": "Me"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/rest/api/3/field",
+  "body": [
+   {
+    "id": "customfield_10020",
+    "name": "Sprint",
+    "schema": {
+     "custom": "com.pyxis.greenhopper.jira:gh-sprint"
+    }
+   },
+   {
+    "id": "customfield_10016",
+    "name": "Story point estimate",
+    "schema": {
+     "custom": "com.pyxis.greenhopper.jira:jsw-story-points"
+    }
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "/rest/api/3/status",
+  "body": []
+ },
+ {
+  "method": "GET",
+  "path": "/rest/api/3/project/API/statuses",
+  "body": [
+   {
+    "statuses": [
+     {
+      "name": "To Do"
+     },
+     {
+      "name": "In Progress"
+     },
+     {
+      "name": "In Review"
+     },
+     {
+      "name": "Done"
+     },
+     {
+      "name": "Pending"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "/rest/api/3/search/jql",
+  "contains": "currentUser()",
+  "body": {
+   "issues": [
+    {
+     "key": "API-7",
+     "fields": {
+      "summary": "Retry the payment call",
+      "status": {
+       "name": "In Progress",
+       "statusCategory": {
+        "key": "indeterminate"
+       }
+      },
+      "issuetype": {
+       "name": "Story",
+       "subtask": false
+      },
+      "priority": {
+       "name": "High"
+      },
+      "issuelinks": [],
+      "assignee": {
+       "accountId": "me-id",
+       "displayName": "Me"
+      },
+      "customfield_10020": [
+       {
+        "id": 42,
+        "name": "Sprint 42",
+        "state": "active",
+        "startDate": "2026-10-26T09:00:00.000Z",
+        "endDate": "2026-11-09T09:00:00.000Z"
+       }
+      ],
+      "customfield_10016": 3
+     }
+    },
+    {
+     "key": "API-8",
+     "fields": {
+      "summary": "Name the export by date",
+      "status": {
+       "name": "To Do",
+       "statusCategory": {
+        "key": "new"
+       }
+      },
+      "issuetype": {
+       "name": "Story",
+       "subtask": false
+      },
+      "priority": {
+       "name": "Medium"
+      },
+      "issuelinks": [],
+      "assignee": {
+       "accountId": "me-id",
+       "displayName": "Me"
+      },
+      "customfield_10020": [
+       {
+        "id": 42,
+        "name": "Sprint 42",
+        "state": "active",
+        "startDate": "2026-10-26T09:00:00.000Z",
+        "endDate": "2026-11-09T09:00:00.000Z"
+       }
+      ],
+      "customfield_10016": 2
+     }
+    },
+    {
+     "key": "API-9",
+     "fields": {
+      "summary": "Audit log for limits",
+      "status": {
+       "name": "To Do",
+       "statusCategory": {
+        "key": "new"
+       }
+      },
+      "issuetype": {
+       "name": "Story",
+       "subtask": false
+      },
+      "priority": {
+       "name": "Low"
+      },
+      "issuelinks": [],
+      "assignee": {
+       "accountId": "me-id",
+       "displayName": "Me"
+      },
+      "customfield_10020": [
+       {
+        "id": 43,
+        "name": "Sprint 43",
+        "state": "future"
+       }
+      ],
+      "customfield_10016": 5
+     }
+    },
+    {
+     "key": "API-11",
+     "fields": {
+      "summary": "Retry in the client",
+      "status": {
+       "name": "To Do",
+       "statusCategory": {
+        "key": "new"
+       }
+      },
+      "issuetype": {
+       "name": "Sub-task",
+       "subtask": true
+      },
+      "priority": {
+       "name": "Medium"
+      },
+      "issuelinks": [],
+      "assignee": {
+       "accountId": "me-id",
+       "displayName": "Me"
+      },
+      "customfield_10020": [
+       {
+        "id": 42,
+        "name": "Sprint 42",
+        "state": "active",
+        "startDate": "2026-10-26T09:00:00.000Z",
+        "endDate": "2026-11-09T09:00:00.000Z"
+       }
+      ],
+      "customfield_10016": 1,
+      "parent": {
+       "key": "API-7",
+       "fields": {
+        "summary": "Payouts"
+       }
+      }
+     }
+    }
+   ],
+   "isLast": true
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/rest/api/3/issue/API-7",
+  "body": {
+   "key": "API-7",
+   "fields": {
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "issuetype": {
+     "name": "Story",
+     "subtask": false
+    },
+    "project": {
+     "key": "API"
+    }
+   }
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/rest/api/3/issue/API-7/transitions",
+  "body": {
+   "transitions": [
+    {
+     "id": "31",
+     "name": "Pending",
+     "to": {
+      "name": "Pending"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "method": "POST",
+  "path": "/rest/api/3/issue/API-7/transitions",
+  "body": {}
+ },
+ {
+  "method": "GET",
+  "path": "/si/jira.issueviews:issue-xml/API-7/API-7.xml",
+  "text": "<rss version=\"0.92\"><channel><item><key>API-7</key><title>[API-7] Retry the payment call</title></item></channel></rss>"
+ }
+]

@@ -35,7 +35,7 @@ Four side states can happen in states 4 to 10:
 |---|---|---|---|
 | Asks you | "Asks you: …" | the session asks a question | your move: amber at once, no Errors record |
 | Stopped | "You stopped it" | your Stop | none, because Resume is yours |
-| Ended | "Its session ended" | the session ends without your Stop | Plan on: started again once (item 50). A second end: amber and one record at once |
+| Ended | "Its session ended" | the session ends without your Stop, on a ticket not in testing, deployed, verified or Done, not Left, and with no merged PR kept | Plan on: started again once (item 50). A second end: amber and one record at once |
 | Could not start | "Could not start: …" | the start fails | Plan tries again in 1 h. A second failure: amber and one record |
 
 The clock, for every state:

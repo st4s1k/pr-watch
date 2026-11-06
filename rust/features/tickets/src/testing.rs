@@ -34,6 +34,14 @@ pub fn named(name: &str, extra: &[String]) -> bool {
             || extra.iter().any(|one| one.to_lowercase() == text))
 }
 
+/// True for a status name of delivered work: a testing one (`named`), or one that says "deployed" or "verified"
+/// (Deployed on DEV, Verified on Dev, Verified on Stage). Only a row's words use it: such a ticket's PR may be one this
+/// store never kept (it merged before the store began), so the status is all there is to go by.
+pub fn delivered(name: &str, extra: &[String]) -> bool {
+    let text = name.trim().to_lowercase();
+    named(name, extra) || text.contains("deployed") || text.contains("verified")
+}
+
 /// Jira's status names of `site`, kept for a day.
 fn statuses(conn: &mut Connection, jira: &Jira, now: i64) -> Vec<String> {
     let kept: Value = keep::serve_get(conn, KEPT)

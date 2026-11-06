@@ -64,15 +64,29 @@ fn a_one_line_field_is_a_value_on_a_dotted_underline_with_a_soft_box_on_hover_an
         return;
     };
     assert!(got["names"].as_array().unwrap().len() >= 3, "{got}");
-    assert_eq!(got["boxed"], json!([]), "no box, no fill, a dotted bottom line at rest: {got}");
+    assert_eq!(
+        got["boxed"],
+        json!([]),
+        "no box, no fill, a dotted bottom line at rest: {got}"
+    );
     assert_eq!(got["focus"], json!([]), "a soft box on focus: {got}");
     assert_eq!(got["size"], json!(["14px"]), "control text is 14px: {got}");
     assert_eq!(got["hoverRule"], true, "hovering shows the box: {got}");
-    assert_eq!(got["noExample"], json!([]), "an empty field shows an example: {got}");
+    assert_eq!(
+        got["noExample"],
+        json!([]),
+        "an empty field shows an example: {got}"
+    );
     assert_eq!(got["grey"], json!([]), "the example is grey: {got}");
     assert_eq!(got["search"][0], "1px", "the search keeps its box: {got}");
-    assert_ne!(got["search"][1], "rgba(0, 0, 0, 0)", "the search keeps its fill: {got}");
-    assert_eq!(got["clicked"][0], got["clicked"][1], "a click on the value side focuses the field: {got}");
+    assert_ne!(
+        got["search"][1], "rgba(0, 0, 0, 0)",
+        "the search keeps its fill: {got}"
+    );
+    assert_eq!(
+        got["clicked"][0], got["clicked"][1],
+        "a click on the value side focuses the field: {got}"
+    );
 }
 
 #[test]
@@ -82,7 +96,10 @@ fn an_interval_number_and_the_hours_are_underline_fields_too() {
         return;
     };
     let names = got["names"].to_string();
-    assert!(names.contains("working_hours.from") && names.contains("still_failing"), "{got}");
+    assert!(
+        names.contains("working_hours.from") && names.contains("still_failing"),
+        "{got}"
+    );
     assert_eq!(got["boxed"], json!([]), "{got}");
     assert_eq!(got["focus"], json!([]), "{got}");
     assert_eq!(got["size"], json!(["14px"]), "{got}");

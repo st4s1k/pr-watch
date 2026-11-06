@@ -185,6 +185,10 @@ fn checks(node: &Value) -> Checks {
         &node["commits"]["nodes"][0],
         &["commit", "statusCheckRollup", "contexts", "nodes"],
     ) {
+        let name = check_name(context);
+        if !name.is_empty() && !name.eq_ignore_ascii_case("stale main") {
+            checks.total += 1;
+        }
         if !context["isRequired"].as_bool().unwrap_or(false) {
             continue;
         }
@@ -228,20 +232,25 @@ fn checks(node: &Value) -> Checks {
     checks
 }
 
+/// A check's name: a status context's or a check run's, trimmed.
+fn check_name(context: &Value) -> &str {
+    ["context", "name"]
+        .iter()
+        .map(|key| text(context, &[key]))
+        .find(|found| !found.is_empty())
+        .unwrap_or_default()
+        .trim()
+}
+
 /// The repo's own "Stale main" check of the last commit (a status or a check run of that name), never CI.
 fn stale_main(node: &Value) -> Option<StaleMain> {
     let contexts = list(
         &node["commits"]["nodes"][0],
         &["commit", "statusCheckRollup", "contexts", "nodes"],
     );
-    let context = contexts.iter().find(|context| {
-        let name = ["context", "name"]
-            .iter()
-            .map(|key| text(context, &[key]))
-            .find(|found| !found.is_empty())
-            .unwrap_or_default();
-        name.trim().eq_ignore_ascii_case("stale main")
-    })?;
+    let context = contexts
+        .iter()
+        .find(|context| check_name(context).eq_ignore_ascii_case("stale main"))?;
     let (status, conclusion, state) = (
         text(context, &["status"]),
         text(context, &["conclusion"]),

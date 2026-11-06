@@ -6001,6 +6001,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   once, as today. Why: Argon's week was 100 % left and Antigravity's Claude week 1 %. Argon trails Claude by 3 to 8
   points on coding boards, far above Flash (dev/topics/antigravity-argon.md). The maintainer: "nah, I want some coding
   tasks building, why not?", then "every build on Argon first" (tools item builds-on-argon).
+  Then (2026-11-06): with both switches on, a session goes down one order: API credit, Antigravity's Claude models,
+  Antigravity's Argon (builds and fixes only; plans stay off it), the subscription. A used-up source is skipped, never
+  switched off: API credit's switch stays on when the credit runs out, and pressing Antigravity's switch no longer
+  wipes its wait. A source comes back as soon as it can: Antigravity at its refill time, read from its quota; API
+  credit an hour after its refusal, by the next session trying it (a refused call costs no tokens, so no probe). The
+  runner's Source dropdown stays, so a runner can still be held to one source. "Argon" means the strongest Gemini for
+  coding Antigravity offers, not a fixed name. Why: the maintainer, "I want to be able to switch both of those, to keep
+  them on, but the fallback still would work", "as soon as available use those", "API > Antigravity (Claude) >
+  Antigravity (Argon - or latest strongest for coding) > Subscription", quiz "It stays", "if it can be code only, no
+  token usage, then hourly is ok", "Keep plan off Argon" (tools item source-order).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they

@@ -865,3 +865,10 @@ test("the Rust note names the folders of the builder that reads it", () => {
   assert.ok(second.includes('build folder is ../pr-watch-work/rust-2 wherever') && second.includes('fix folder is ../pr-watch-work/rust-2-fix.'))
   assert.doesNotMatch(second, /pr-watch-work\/rust(?!-2)/)
 })
+
+test('a parked item that shipped first leaves no base: the next item builds on main', async () => {
+  const w = world({ items: ['B.', ''], sessions: [ready('b')], ships: ['parked'], gates: [false] })
+  const end = await buildLoop(w, 'first0')
+  assert.equal(end, 'done', w.said.join('|'))
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base b'])   // main's head, not 'base first0'
+})

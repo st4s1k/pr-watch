@@ -154,7 +154,7 @@ pub fn unread(flights: &[(&'static str, Result<InFlight, String>)]) -> Vec<Strin
 }
 
 fn lane(kept: &mut Kept, c: &Ctx) -> Result<InFlight, String> {
-    let u = hang::usuals(c.lines);
+    let u = hang::usuals(c.lines, c.with.log);
     let ship = c.runner.ship.as_ref();
     let (testing, rerun) = if c.row.key == "queue" { own_suites(c)? } else { (None, None) };
     // A pushed item that only waits for its release is a line, not the flight, once the lane builds a newer one

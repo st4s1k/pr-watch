@@ -267,6 +267,35 @@ fn pr_implement_and_pr_fix_read_one_rules_file() {
     }
 }
 
+/// The maintainer, 2026-11-06: an optional comment ("nit", "optional", "could", "consider") is done when small, else
+/// answered, never skipped. A fix session reads the rule in the shared rules file.
+#[test]
+fn the_shared_rules_file_holds_the_optional_comment_rule() {
+    for tree in both_trees() {
+        let text = fs::read_to_string(tree.join("pr-implement/references/rules.md")).unwrap();
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let rule = flat
+            .split("- **")
+            .find(|one| one.starts_with("An optional comment on an approved PR:**"))
+            .unwrap_or_else(|| panic!("no optional comment rule in {}", tree.display()));
+        let rule = rule.split(" - ").next().unwrap();
+        for word in ["\"nit\"", "\"optional\"", "\"could\"", "\"consider\""] {
+            assert!(rule.contains(word), "{}: {word}", tree.display());
+        }
+        for phrase in [
+            "small and inside the ticket",
+            "folded into the one commit and pushed as any fix",
+            "Ask again asks the reviewer again, and Merge waits for it",
+            "`\"not changed\"`",
+            "the follow-up named",
+            "the approval stands",
+            "Never skipped without a reply",
+        ] {
+            assert!(rule.contains(phrase), "{}: {phrase}", tree.display());
+        }
+    }
+}
+
 #[test]
 fn new_skills_are_short_and_loadable() {
     for tree in both_trees() {

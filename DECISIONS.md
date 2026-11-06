@@ -3371,6 +3371,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (`tests/test_mergestep.py` Facts). The maintainer, 2026-10-16: "sometimes devs approve and leave comments at the
   same time, first address the comments then the approve, some optional fixes might be worth implementing and asking
   for a re-approve".
+  Then (2026-11-06) the maintainer said: "I prefer addressing comments, and if even a nit is a valid suggestion, to be
+  implemented rather than ignored". The rule above already says it. It now sits in the shared rules file
+  (`skills/pr-implement/references/rules.md`, and `skills-prw/` beside it) that a fix session reads through pr-fix's
+  "The shared rules" line. The Rust test `the_shared_rules_file_holds_the_optional_comment_rule`
+  (`rust/prw/tests/testsuite/skills.rs`) holds that file to the rule's words in both trees; the Python test
+  `tests/test_settlebyrule.py` is not kept up.
   Why: the maintainer, 2026-10-13, a thought experiment of a ticket going from assigned to merged with nobody
   touching it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated",
   then "if session has to ask me something, it should be rare, because most of the cases it asks can be robust good

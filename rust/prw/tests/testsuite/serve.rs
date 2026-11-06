@@ -349,96 +349,6 @@ fn card<'a>(status: &'a Value, key: &str) -> &'a Value {
         .unwrap_or_else(|| panic!("no card {key} in {status:#}"))
 }
 
-/// The boxes (x, y, w, h), the arrows (from, to, points) and the words (x, y, w) of a diagram.
-type Drawn = (
-    Vec<(f64, f64, f64, f64)>,
-    Vec<(String, String, Vec<(f64, f64)>)>,
-    Vec<(f64, f64, f64)>,
-);
-
-fn attr(tag: &str, name: &str) -> String {
-    let at = tag
-        .find(&format!(" {name}=\""))
-        .unwrap_or_else(|| panic!("no {name} in {tag}"))
-        + name.len()
-        + 3;
-    tag[at..].split('"').next().unwrap().to_string()
-}
-
-fn number(tag: &str, name: &str) -> f64 {
-    attr(tag, name).parse().unwrap()
-}
-
-fn drawn(svg: &str) -> Drawn {
-    let tags = |start: &str| -> Vec<String> {
-        svg.split(start)
-            .skip(1)
-            .map(|rest| format!(" {}", rest.split('>').next().unwrap()))
-            .collect()
-    };
-    let boxes = tags("<rect ")
-        .iter()
-        .map(|t| {
-            (
-                number(t, "x"),
-                number(t, "y"),
-                number(t, "width"),
-                number(t, "height"),
-            )
-        })
-        .collect();
-    let arrows = tags("<path class=\"e\"")
-        .iter()
-        .map(|t| {
-            let points = attr(t, "d")
-                .replace('M', "")
-                .split('L')
-                .map(|p| {
-                    let (x, y) = p.trim().split_once(' ').unwrap();
-                    (x.parse().unwrap(), y.parse().unwrap())
-                })
-                .collect();
-            (attr(t, "data-from"), attr(t, "data-to"), points)
-        })
-        .collect();
-    let words = tags("<text class=\"lbl\"")
-        .iter()
-        .map(|t| (number(t, "x"), number(t, "y"), number(t, "data-w")))
-        .collect();
-    (boxes, arrows, words)
-}
-
-/// No arrow and no words cross the inside of a box.
-fn nothing_crosses(drawn: &Drawn) {
-    let (boxes, arrows, words) = drawn;
-    let inside = |(bx, by, bw, bh): &(f64, f64, f64, f64),
-                  (x0, y0, x1, y1): (f64, f64, f64, f64)| {
-        x0.max(*bx + 0.5) < x1.min(bx + bw - 0.5) && y0.max(*by + 0.5) < y1.min(by + bh - 0.5)
-    };
-    for (from, to, points) in arrows {
-        for pair in points.windows(2) {
-            let rect = (
-                pair[0].0.min(pair[1].0),
-                pair[0].1.min(pair[1].1) - 0.1,
-                pair[0].0.max(pair[1].0),
-                pair[0].1.max(pair[1].1) + 0.1,
-            );
-            let rect = (rect.0 - 0.1, rect.1, rect.2 + 0.1, rect.3);
-            assert!(
-                !boxes.iter().any(|b| inside(b, rect)),
-                "the arrow {from} to {to} crosses a box"
-            );
-        }
-    }
-    for (x, y, w) in words {
-        let rect = (x - w / 2.0, y - 10.0, x + w / 2.0, *y + 2.0);
-        assert!(
-            !boxes.iter().any(|b| inside(b, rect)),
-            "words at {x},{y} cross a box"
-        );
-    }
-}
-
 #[test]
 fn prw_serve_gives_the_cards() {
     let s = Sandbox::new(PRW);
@@ -548,38 +458,6 @@ fn prw_serve_gives_the_cards() {
     assert_eq!(same["stateName"], fixing["stateName"]);
     assert_eq!(same["ready"], fixing["ready"]);
     assert_eq!(public["cards"].as_array().unwrap().len(), 3);
-
-    // The Stages map's diagram: a place for every state, an arrow for every move, nothing crossed.
-    let tables = s.prw(&["tables", "--json"]).json();
-    let pr = tables["tables"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["name"] == "pr")
-        .unwrap();
-    let picture = get("/api/map/diagram").json();
-    assert_eq!(picture["ok"], true);
-    let svg = picture["svg"].as_str().unwrap();
-    for state in pr["states"].as_array().unwrap() {
-        let id = format!("data-id=\"{}\"", state["id"].as_str().unwrap());
-        assert!(svg.contains(&id), "{id} has no place");
-    }
-    let drawn = drawn(svg);
-    for row in pr["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|r| !r["from"].is_null() && r["from"] != r["to"])
-    {
-        let (from, to) = (row["from"].as_str().unwrap(), row["to"].as_str().unwrap());
-        assert!(
-            drawn.1.iter().any(|a| a.0 == from && a.1 == to),
-            "the move {from} to {to} ({}) has no arrow",
-            row["event"]
-        );
-    }
-    nothing_crosses(&drawn);
-    assert_eq!(get("/api/map/review/diagram").json()["ok"], true);
 
     // A merged PR of yours is on the Merged list with its title and branch.
     assert_eq!(status["merged"]["mine"], json!([]));

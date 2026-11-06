@@ -98,6 +98,16 @@ const WAITS_OR_RUNS: [Pr; 10] = [
     Pr::Merging,
 ];
 
+/// The app's picks the picture draws: the ways in and out of Waits for GitHub, and from Pushing, that the old picture
+/// drew. Every other pick (66 of them) is left out: the box a PR is in says where it goes next.
+const DRAWN_PICKS: [(Pr, Pr); 5] = [
+    (Pr::WaitsForGitHub, Pr::Fixing),
+    (Pr::WaitsForGitHub, Pr::InReview),
+    (Pr::WaitsForGitHub, Pr::Merging),
+    (Pr::Pushing, Pr::WaitsForGitHub),
+    (Pr::Pushing, Pr::Fixing),
+];
+
 const CHECK: &[Who] = &[Who::Check];
 const APP: &[Who] = &[Who::App];
 const YOU: &[Who] = &[Who::You];
@@ -112,7 +122,8 @@ const FIRST: [First<Pr>; 3] = [
     ("seen_reviewed", Pr::WaitsForGitHub, CHECK),
 ];
 
-fn moves() -> Vec<Move<Pr>> {
+/// The moves, and apart from them those the picture leaves out.
+fn moves() -> (Vec<Move<Pr>>, Vec<Move<Pr>>) {
     let mut rows: Vec<Move<Pr>> = vec![
         (Pr::Draft, "marked_ready", Pr::InReview, CHECK),
         (
@@ -173,19 +184,25 @@ fn moves() -> Vec<Move<Pr>> {
     }
     // The app picks the next state from the picture: from a state that runs a job (its done) or waits for GitHub,
     // any state the priority can pick.
+    let mut quiet = Vec::new();
     for from in WAITS_OR_RUNS {
         for to in PICKS {
             let event = entering(to);
             if from != to && !rows.iter().any(|row| row.0 == from && row.1 == event) {
-                rows.push((from, event, to, APP));
+                let row = (from, event, to, APP);
+                if DRAWN_PICKS.contains(&(from, to)) {
+                    rows.push(row);
+                } else {
+                    quiet.push(row);
+                }
             }
         }
     }
     for state in Pr::ALL.iter().filter(|state| !def(**state).end) {
-        rows.push((*state, "merged", Pr::Merged, CHECK));
-        rows.push((*state, "closed", Pr::Closed, CHECK));
+        quiet.push((*state, "merged", Pr::Merged, CHECK));
+        quiet.push((*state, "closed", Pr::Closed, CHECK));
     }
-    rows
+    (rows, quiet)
 }
 
 /// The word the db keeps for a state.
@@ -209,7 +226,10 @@ const THEN_FINISHING: Expect = Expect {
 };
 
 pub fn table() -> TableDef {
-    let table = build("pr", Pr::ALL, def, &FIRST, &moves())
+    let (told, quiet) = moves();
+    let table = build("pr", Pr::ALL, def, &FIRST, &told)
+        .quiet(def, &quiet)
+        .undraw(|row| row.from.is_none())
         .expecting(id(Pr::Merged), THEN_FINISHING)
         .true_while(&[id(Pr::WaitsForGitHub)], &["open"])
         .true_while(&[id(Pr::Merging)], &["open", "merged", "gone"])

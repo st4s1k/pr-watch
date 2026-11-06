@@ -28,8 +28,8 @@ fn waits(card: &Card) -> Option<String> {
         (pic.draft, "waits: it is a draft".to_string()),
         (!pic.reviewed(), "waits for its private review".to_string()),
         (
-            pic.findings > 0,
-            format!("waits for {}", plural(pic.findings, "open finding")),
+            card.unsettled() > 0,
+            format!("waits for {}", plural(card.unsettled(), "open finding")),
         ),
         (
             pic.teammate_comments > 0,

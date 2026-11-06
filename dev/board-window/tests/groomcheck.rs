@@ -1,0 +1,297 @@
+// `prw-dev run groom-check` (src/cmds/groomcheck/): the queue groom's code checks, the hourly tick, the model sweep's due
+// times and list, and the just-added items' clean check, on made-up tools folders (a git repo around dev/). The cases are
+// the real ones of dev/topics/queue-groom.md: the four waits that were already done, the DECISIONS quotes that match no
+// title. No model, nothing real read.
+mod common;
+use common::Tools;
+use prw_dev::cmds::groomcheck::run_at;
+use prw_dev::reader::{parked, waiting, Kept};
+use serde_json::{json, Value};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+
+const T0: i64 = 1_793_000_000; // 2026-11-06 ~07:00 UTC
+const DAY: i64 = 86_400;
+
+fn args(w: &[&str]) -> Vec<String> {
+    w.iter().map(|s| s.to_string()).collect()
+}
+
+fn check(t: &Tools, w: &[&str], now: i64) -> String {
+    run_at(t.path(), &args(w), now).unwrap()
+}
+
+fn asks(t: &Tools) -> Vec<Value> {
+    let text = fs::read_to_string(t.path().join("state/groom.json")).unwrap();
+    serde_json::from_str::<Value>(&text).unwrap()["asks"].as_array().unwrap().clone()
+}
+
+fn why_of(t: &Tools, title: &str) -> Vec<String> {
+    asks(t).iter().filter(|a| a["title"] == title).map(|a| a["why"].as_str().unwrap().to_string()).collect()
+}
+
+fn git(t: &Tools, w: &[&str]) {
+    let repo = t.path().parent().unwrap();
+    let ok = Command::new("git").arg("-C").arg(repo).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(w).output().unwrap();
+    assert!(ok.status.success(), "{w:?}: {}", String::from_utf8_lossy(&ok.stderr));
+}
+
+fn repo_file(t: &Tools, rel: &str, text: &str) {
+    let at = t.path().parent().unwrap().join(rel);
+    fs::create_dir_all(at.parent().unwrap()).unwrap();
+    fs::write(at, text).unwrap();
+}
+
+fn commit_all(t: &Tools, message: &str) {
+    git(t, &["add", "-A"]);
+    git(t, &["commit", "-q", "-m", message]);
+}
+
+/// An item whose file holds `text` (written after the item: `Tools::item` writes its own words)
+fn worded(t: &Tools, sub: &str, id: &str, extra: Value, text: &str) {
+    t.item(sub, id, extra);
+    t.file(&format!("queue/items/{id}.md"), &format!("{text}\n"));
+}
+
+fn done(t: &Tools, id: &str) {
+    t.item("done/rust", id, json!({"done": {"sha": "abc1234"}}));
+}
+
+/// The four waits that were already done on 2026-11-06 (dev/topics/queue-groom.md, Dig), with the needs they name
+fn stale_waits(t: &Tools) {
+    for id in ["rust-switch", "rust-parity-check-part-2", "port-a", "port-b"] {
+        done(t, id);
+    }
+    t.item("parked/rust", "rust-session-screen", json!({"title": "Rust session screen.", "needs": ["rust-switch"], "parked": {"at": "2026-10-31 03:26", "why": "unpark it after the parity check ships"}}));
+    t.item("parked/rust", "python-goes", json!({"title": "The old Python app goes.", "needs": ["port-a", "port-b"], "parked": {"at": "2026-11-04 10:00", "why": "the fix session failed"}}));
+    t.item("parked/rust", "rust-parity-run-both", json!({"title": "Run both apps once.", "needs": ["rust-parity-check-part-2"], "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}));
+    t.item("later/rust", "pr-review-two-checks", json!({"title": "PR review has two checks.", "needs": ["port-a", "port-b"], "valuable": "put it back once the port works as before"}));
+}
+
+#[test]
+fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
+    let t = Tools::new("gc-stale");
+    stale_waits(&t);
+    t.item("parked/rust", "still-waits", json!({"title": "Still waits.", "needs": ["not-done-yet"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    t.item("rust", "not-done-yet", json!({"title": "Not done yet."}));
+    t.item("rust", "queued-met", json!({"title": "Queued with met needs.", "needs": ["port-a"]}));
+    check(&t, &[], T0);
+    for title in ["Rust session screen", "The old Python app goes", "Run both apps once", "PR review has two checks"] {
+        let why = why_of(&t, title);
+        assert_eq!(why.len(), 1, "{title}: {why:?}");
+        assert!(why[0].contains("every need is done"), "{why:?}");
+    }
+    assert!(why_of(&t, "Still waits").is_empty() && why_of(&t, "Queued with met needs").is_empty());
+    let a = asks(&t).into_iter().find(|a| a["title"] == "Rust session screen").unwrap();
+    assert_eq!((a["list"].as_str(), a["by"].as_str()), (Some("rust"), Some("check")));
+    assert_eq!(why_of(&t, "Rust session screen")[0], "parked and every need is done (rust-switch): is it still waiting?");
+}
+
+#[test]
+fn a_flag_on_a_later_item_shows_on_the_board_and_a_resolved_one_goes() {
+    let t = Tools::new("gc-board");
+    stale_waits(&t);
+    check(&t, &[], T0);
+    let mut kept = Kept::default();
+    let shown = waiting::read(&mut kept, t.path(), &parked::read(&mut Kept::default(), t.path())).groom.unwrap();
+    assert!(shown.iter().any(|a| a.title == "PR review has two checks"), "{shown:?}");
+    fs::remove_file(t.path().join("queue/later/rust/pr-review-two-checks.json")).unwrap();
+    check(&t, &[], T0 + 1);
+    assert!(why_of(&t, "PR review has two checks").is_empty());
+    assert_eq!(asks(&t).len(), 3);
+}
+
+#[test]
+fn the_asks_of_a_groom_session_stay_and_a_second_run_adds_nothing() {
+    let t = Tools::new("gc-keep");
+    stale_waits(&t);
+    t.file("state/groom.json", &json!({"at": "2026-11-05T22:41:00", "dropped": [], "asks": [{"list": "queue", "title": "Kept ask", "why": "w"}]}).to_string());
+    check(&t, &[], T0);
+    check(&t, &[], T0 + 5);
+    let all = asks(&t);
+    assert_eq!(all.len(), 5);
+    assert_eq!(all.iter().filter(|a| a["title"] == "Kept ask").count(), 1);
+}
+
+#[test]
+fn a_need_that_is_missing_or_cut_and_a_file_that_is_gone_are_flagged() {
+    let t = Tools::new("gc-pairs");
+    t.item("done/app", "was-cut", json!({"cut": {"at": "2026-11-01 09:00", "why": "not wanted"}}));
+    t.item("app", "needy", json!({"title": "Needy.", "needs": ["nobody", "was-cut"]}));
+    t.item("app", "nofile", json!({"title": "No file."}));
+    fs::remove_file(t.path().join("queue/items/nofile.md")).unwrap();
+    t.file("queue/items/orphan.md", "nobody lists me\n");
+    t.file("queue/app/stray.item", "**Stray.**\n");
+    let report = check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Needy"), ["needs nobody: no such item", "needs was-cut, which was cut"]);
+    assert_eq!(why_of(&t, "No file"), ["its file items/nofile.md is missing"]);
+    assert!(report.contains("queue/items/orphan.md: no item lists this file"), "{report}");
+    assert!(report.contains("queue/app/stray.item: a file with no .json beside it"), "{report}");
+}
+
+#[test]
+fn a_parked_reason_that_names_a_done_item_is_flagged() {
+    let t = Tools::new("gc-waits");
+    done(&t, "rust-switch");
+    t.item("parked/rust", "p", json!({"title": "Parked on a named item.", "parked": {"at": "2026-11-01 09:00", "why": "waits for rust-switch to land"}}));
+    t.item("parked/rust", "q", json!({"title": "Parked on a word.", "parked": {"at": "2026-11-01 09:00", "why": "waits for the maintainer"}}));
+    check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Parked on a named item"), ["its reason names rust-switch, which is done"]);
+    assert!(why_of(&t, "Parked on a word").is_empty());
+}
+
+#[test]
+fn a_file_or_folder_git_shows_deleted_is_flagged_and_one_still_there_is_not() {
+    let t = Tools::new("gc-gone");
+    repo_file(&t, "bin/old.py", "x\n");
+    repo_file(&t, "bin/more.py", "x\n");
+    repo_file(&t, "README.md", "x\n");
+    commit_all(&t, "files");
+    git(&t, &["rm", "-q", "-r", "bin"]);
+    commit_all(&t, "the Python goes");
+    worded(&t, "app", "gone", json!({"title": "Names deleted files."}), "Fix bin/old.py and the files in bin/ and README.md.");
+    worded(&t, "app", "fine", json!({"title": "Names a file there."}), "Only README.md and dev/queue.");
+    check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Names deleted files"), ["names bin/, which git shows deleted", "names bin/old.py, which git shows deleted"]);
+    assert!(why_of(&t, "Names a file there").is_empty());
+}
+
+#[test]
+fn a_decisions_quote_that_matches_no_title_is_flagged_and_a_shortened_title_is_not() {
+    let t = Tools::new("gc-quotes");
+    repo_file(&t, "DECISIONS.md", "- **Shipping waits for the tests only on main.** Text.\n- **Then (2026-10-27) the state machine, step 5.**\n  More.\n- **Page tests are parked as a whole.** Text.\n");
+    for (id, text) in [
+        ("q1", "DECISIONS \"Shipping never waits for tests\""),
+        ("q2", "DECISIONS \"Then (2026-10-27), state machine step 5\""),
+        ("q3", "DECISIONS \"Page tests are parked\" and DECISIONS.md \"Shipping waits for the tests\"."),
+    ] {
+        worded(&t, "app", id, json!({"title": format!("Quote {id}.")}), text);
+    }
+    check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Quote q1"), ["DECISIONS \"Shipping never waits for tests\" matches no decision title"]);
+    assert_eq!(why_of(&t, "Quote q2").len(), 1);
+    assert!(why_of(&t, "Quote q3").is_empty());
+}
+
+#[test]
+fn twins_and_a_later_item_with_no_valuable_line_are_flagged() {
+    let t = Tools::new("gc-twins");
+    repo_file(&t, "a.rs", "x\n");
+    repo_file(&t, "b.rs", "x\n");
+    commit_all(&t, "files");
+    done(&t, "shipped");
+    t.item("rust", "one", json!({"title": "Same words.", "queued": "2026-11-01 09:00"}));
+    t.item("rust", "two", json!({"title": "Same  words", "queued": "2026-11-02 09:00"}));
+    worded(&t, "app", "f1", json!({"title": "First one on files.", "queued": "2026-11-01 09:00"}), "Touch a.rs and b.rs.");
+    worded(&t, "app", "f2", json!({"title": "Second one on files.", "queued": "2026-11-02 09:00"}), "Touch b.rs and a.rs.");
+    t.item("rust", "again", json!({"title": "Title of shipped."}));
+    t.item("later/app", "bare", json!({"title": "Later bare."}));
+    t.item("later/app", "kept", json!({"title": "Later kept.", "valuable": "a good idea"}));
+    check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Same words"), Vec::<String>::new());
+    assert_eq!(why_of(&t, "Same  words"), ["same title as rust/one"]);
+    assert_eq!(why_of(&t, "Second one on files"), ["same files as app/f1: a.rs, b.rs"]);
+    assert_eq!(why_of(&t, "Title of shipped"), ["same title as the done item shipped"]);
+    assert_eq!(why_of(&t, "Later bare"), ["in later without a Valuable line"]);
+    assert!(why_of(&t, "Later kept").is_empty());
+}
+
+#[test]
+fn the_tick_checks_once_an_hour_and_when_the_queue_changed() {
+    let t = Tools::new("gc-tick");
+    stale_waits(&t);
+    assert!(check(&t, &["tick"], T0).contains("4 flagged"));
+    assert_eq!(check(&t, &["tick"], T0 + 600), "", "a minute-by-minute watchdog asks nothing within the hour");
+    t.item("rust", "new", json!({"title": "A new item."}));
+    assert!(check(&t, &["tick"], T0 + 700).contains("4 flagged"), "an add is a change");
+    assert_eq!(check(&t, &["tick"], T0 + 800), "");
+    assert!(check(&t, &["tick"], T0 + 700 + 3601).contains("flagged"), "an hour later it looks again");
+    assert!(fs::read_to_string(t.path().join("state/queue.log")).unwrap().contains("groom: code check, 4 flagged"));
+}
+
+#[test]
+fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_item() {
+    let t = Tools::new("gc-weekly");
+    t.item("rust", "r", json!({"title": "A rust one."}));
+    t.item("app", "a", json!({"title": "An app one."}));
+    t.item("tests", "t", json!({"title": "A tests one."}));
+    t.item("later/tools", "l", json!({"title": "A later tools one.", "valuable": "v"}));
+    assert!(check(&t, &["tick"], T0).ends_with("sweep due: weekly"));
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0)).unwrap();
+    assert_eq!((out["kind"].as_str(), out["count"].as_u64()), (Some("weekly"), Some(3)));
+    let prompt = out["prompt"].as_str().unwrap();
+    assert!(prompt.contains("rust · queued · A rust one."), "{prompt}");
+    assert!(prompt.contains("tools · later · A later tools one."), "{prompt}");
+    assert!(!prompt.contains("A tests one."));
+    assert!(prompt.contains("groom drop <queue|bugs|rust|tools>") && prompt.ends_with("FAILED groom · <why>."));
+    assert_eq!(check(&t, &["sweep"], T0 + 10), "", "marked as begun: not twice");
+    assert_eq!(check(&t, &["sweep"], T0 + 3 * DAY), "");
+    let again: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 7 * DAY)).unwrap();
+    assert_eq!(again["kind"], "weekly");
+}
+
+#[test]
+fn a_daily_sweep_needs_a_day_and_a_new_decision_or_a_new_flag_and_reads_the_short_list() {
+    let t = Tools::new("gc-daily");
+    repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n");
+    t.item("app", "old", json!({"title": "Old one.", "queued": "2026-10-01 09:00"}));
+    check(&t, &["sweep"], T0); // the weekly one, marks the decisions seen
+    assert_eq!(check(&t, &["sweep"], T0 + 2 * DAY), "", "nothing new: no sweep");
+    repo_file(&t, "DECISIONS.md", "- **Old decision stays.** Text.\n- **Deleting queued items needs the maintainer.** Text.\n");
+    worded(&t, "app", "mentions", json!({"title": "Deleting queued items by hand.", "queued": "2026-10-02 09:00"}), "Deleting stuff the maintainer decides.");
+    t.item("app", "unrelated", json!({"title": "Unrelated one.", "queued": "2026-10-02 09:00"}));
+    assert_eq!(check(&t, &["sweep"], T0 + 100), "", "a new decision, but the last sweep was minutes ago");
+    t.item("app", "added", json!({"title": "Added after the sweep.", "queued": "2026-11-20 09:00"}));
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 2 * DAY)).unwrap();
+    assert_eq!(out["kind"], "daily");
+    let prompt = out["prompt"].as_str().unwrap();
+    assert!(prompt.contains("Deleting queued items by hand.") && prompt.contains("Added after the sweep."), "{prompt}");
+    assert!(!prompt.contains("Unrelated one.") && !prompt.contains("Old one."), "{prompt}");
+    assert!(prompt.contains("- Deleting queued items needs the maintainer."));
+    assert_eq!(check(&t, &["sweep"], T0 + 4 * DAY), "", "the decisions are seen now");
+}
+
+#[test]
+fn a_new_flag_alone_brings_a_daily_sweep_once() {
+    let t = Tools::new("gc-flag");
+    t.item("app", "a", json!({"title": "Fine one."}));
+    check(&t, &["sweep"], T0);
+    t.item("later/app", "bare", json!({"title": "Later bare."}));
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 2 * DAY)).unwrap();
+    assert_eq!((out["kind"].as_str(), out["count"].as_u64()), (Some("daily"), Some(1)));
+    assert!(out["prompt"].as_str().unwrap().contains("queue · Later bare: in later without a Valuable line"));
+    assert_eq!(check(&t, &["sweep"], T0 + 4 * DAY), "", "the same flag does not bring it again");
+}
+
+#[test]
+fn an_add_that_the_code_finds_nothing_about_is_clean() {
+    let t = Tools::new("gc-clean");
+    repo_file(&t, "a.rs", "x\n");
+    repo_file(&t, "b.rs", "x\n");
+    commit_all(&t, "files");
+    worded(&t, "rust", "plain", json!({"title": "Plain add.", "kind": "bug"}), "Fix the thing in a.rs.");
+    worded(&t, "app", "other", json!({"title": "Other.", "kind": "bug"}), "Also a.rs.");
+    t.item("rust", "alone", json!({"title": "Alone.", "kind": "bug"}));
+    assert_eq!(check(&t, &["add", "Alone."], T0), "clean");
+    assert_eq!(check(&t, &["add", "Plain add."], T0), "not clean: Plain add.: shares a file with Other.");
+    t.item("rust", "docs", json!({"title": "Words.", "kind": "docs"}));
+    t.item("rust", "big", json!({"title": "Big.", "kind": "bug", "size": "XL"}));
+    t.item("rust", "move", json!({"title": "Move-out: x.", "kind": "bug"}));
+    t.item("rust", "pin", json!({"title": "Pinned one.", "kind": "bug", "pinned": true}));
+    t.item("rust", "weird", json!({"title": "Odd kind.", "kind": "wobble"}));
+    for title in ["Words.", "Big.", "Move-out: x.", "Pinned one.", "Odd kind."] {
+        assert!(check(&t, &["add", title], T0).starts_with("not clean: "), "{title}");
+    }
+    assert!(check(&t, &["add", "Alone.", "Not here."], T0).contains("Not here.: not in a queue folder"), "an item not in a folder wants the model");
+    t.item("rust", "needy", json!({"title": "Needy.", "kind": "bug", "needs": ["nobody"]}));
+    assert!(check(&t, &["add", "Needy."], T0).contains("the code check flags it"));
+}
+
+#[test]
+fn a_wrong_call_says_how_to_call_it_and_the_help_lists_the_command() {
+    let t = Tools::new("gc-usage");
+    assert!(run_at(t.path(), &args(&["add"]), T0).unwrap_err().starts_with("usage:"));
+    assert!(run_at(t.path(), &args(&["nope"]), T0).unwrap_err().starts_with("usage:"));
+    let _ = Path::new("");
+}

@@ -6140,7 +6140,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   park only non-item waits". It fixes: alive-readers stayed parked after alive-one-check shipped; sm-step6-3 had to be
   parked by hand because the runner ignores `Needs:` lines.
 - **"Groom the queue" means checking every queued item against the latest decisions; order is not grooming
-  (2026-10-13, updated 2026-10-27).** An item that disagrees with a decision is merged into the item it belongs to,
+  (2026-10-13, updated 2026-11-06).** An item that disagrees with a decision is merged into the item it belongs to,
   moved to later if it is valuable, or deleted (git keeps it), as in "Queued, parked, later, deleted". The order is
   the groom's own work (`run-queue.sh groom`), by the queue's turns, and the groom runs by itself after each add: the
   app and bugs lanes together, the tools lane only when a tools item is added. No grooming by hand after an add. Why:
@@ -6152,6 +6152,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2026-10-27): "never fully drop items, make sure they're archived or something" (the tools groom had dropped "click a
   day on the usage chart" and nobody could find it); a cut item now goes to later or is deleted, per the lifecycle
   entry above.
+  Then (2026-11-06): the Rust lane is groomed with the app and bugs lanes, and a code check runs by the clock. The
+  maintainer's ask, 2026-11-06 10:27: "I need a scheduled or conditional grooming sweep of all queue items, in all
+  quques, for consistency and relevance, it should be in rust in the devboard app". `prw-dev run groom-check` reads
+  every lane, parked and later, with no model. It writes its flags as asks into `state/groom.json` and drops nothing.
+  The watchdog runs it at most once an hour and when the queue changes. Then the maintainer, 2026-11-06 10:37: "yes to
+  both groom questions". (1) A model sweep on Opus, high, on a short list. It runs at most once a day, when DECISIONS
+  gained a title or the check flagged something new. Once a week it reads every live item. The weekly read costs about
+  0.2 % of a week. (2) An add starts no model session when the code check finds nothing about it. That saves about
+  1.5 % of a week. Was: the groom ran after every add, for the app and bugs lanes together.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,

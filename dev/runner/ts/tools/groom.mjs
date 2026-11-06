@@ -14,6 +14,7 @@
 //                                          it); shipped, done or replaced leaves outright
 //   groom ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
 //   groom summary <queues|tools>           what that scope's session did, in one line for queue.log
+//   groom sweep                          the model sweep, when prw-dev run groom-check says one is due (the watchdog starts it)
 //   groom <queues|tools>                   the groom session for what is wanted (runner/ts/groom.ts; nothing wanted:
 //                                          none)
 //
@@ -34,7 +35,7 @@ import { chop, folders } from '../world.mjs'
 
 export const USAGE = {
   args: `turn <folder> <queue|bugs> <title> | begin <queues|tools> | drop <${LISTS.join('|')}> <title start> <why> | ` +
-    `ask <${LISTS.join('|')}> <title start> <why> | summary <queues|tools> | <queues|tools>`,
+    `ask <${LISTS.join('|')}> <title start> <why> | summary <queues|tools> | sweep | <queues|tools>`,
   help: 'the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). turn: a runner started that item, its\n' +
     "list's turn moves on. begin, <queues|tools>: a groom session starts, or runs. drop: it drops an item it proved shipped or there twice. ask: a question\n" +
     'for the maintainer on the board. summary: what the session did, in one line for state/queue.log.',
@@ -113,7 +114,7 @@ export function drop(lane, start, why) {
 export function begin(scope) {
   update(at.record, EMPTY, (r) => {                 // under the records lock: the other scope's session may write
     r.at = isoSeconds(at.now())
-    for (const kind of ['dropped', 'asks']) r[kind] = (r[kind] ?? []).filter((x) => !SCOPES[scope].includes(x.list))
+    for (const kind of ['dropped', 'asks']) r[kind] = (r[kind] ?? []).filter((x) => x.by === 'check' || !SCOPES[scope].includes(x.list))   // the code check's asks stay
   })
 }
 
@@ -134,6 +135,10 @@ export async function main(args) {
     note('asks', rest[0], find(rest[0], rest[1]) ?? rest[1], rest[2])
   } else if (how === 'summary' && rest.length === 1 && scope(rest[0])) {
     console.log(summaryOf(rest[0]))
+  } else if (how === 'sweep' && !rest.length) {     // the model sweep, when the Rust code check says one is due (the watchdog starts this)
+    const { sweepOn } = await import('../groom.ts')
+    const { groomWorld } = await import('../groomworld.mjs')
+    await sweepOn(groomWorld(f, 'queues'))
   } else if (scope(how) && !rest.length) {          // the groom session (it was the runner's part groom)
     const { groomOn } = await import('../groom.ts')
     const { groomWorld } = await import('../groomworld.mjs')

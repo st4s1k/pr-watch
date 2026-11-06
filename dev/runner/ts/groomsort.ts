@@ -9,8 +9,8 @@ import { titleOf } from './queuedir.ts'
 import type { Block } from './queuefile.ts'
 
 const state = (id: LaneId) => laneBy('id', id)!.state!      // a lane's name in queue-turns.json and the groom record (lanetable.ts)
-export const LISTS = [state('app'), state('bugs'), state('tools')]
-export const SCOPES: Record<string, string[]> = { queues: [state('app'), state('bugs')], tools: [state('tools')] }   // the lists
+export const LISTS = [state('app'), state('bugs'), state('rust'), state('tools')]
+export const SCOPES: Record<string, string[]> = { queues: [state('app'), state('bugs'), state('rust')], tools: [state('tools')] }   // the lists
                                                     // one groom session looks at
 export type Turns = { [key: string]: unknown }
 export const EMPTY_TURNS = Object.fromEntries(RUNNERS.map((r) => [r.id, 0]))   // keyed by id (read by id or old name: keyed)

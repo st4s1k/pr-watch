@@ -72,7 +72,7 @@ const helpBlock = (prefix, name, { args, help }) =>
   [`${prefix} ${name} ${args}`.trimEnd(), ...help.split('\n').map((l) => `      ${l}`)].join('\n')
 const HELP = { args: '', help: 'every command, part and tool and what it does; <name> --help: that one alone.' }
 // The devboard's own commands are Rust's (board-window/src/cmds/): run-queue.sh forwards them, this names them
-const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, overlap and prw-dev run in Rust\n' +
+const MOVED = { args: '', help: 'gate-set, lane-mark, endsession, set-setting, api-credit, antigravity, usage, overlap, groom-check and prw-dev run in Rust\n' +
   'and are not listed here: run-queue.sh forwards them to prw-dev run <command>, which says what each does.' }
 
 // Every block: the commands, the parts, the tools

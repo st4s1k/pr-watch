@@ -84,7 +84,7 @@ fn state(kept: &mut Kept, tools: &Path, name: &str) -> Result<Option<Value>, Str
     serde_json::from_str(&text).map(Some).map_err(|e| format!("state/{name} does not parse: {e}"))
 }
 
-/// The groom's asks whose item is still queued or parked in any lane (matched by the start of its title)
+/// The groom's asks whose item is still queued, parked or in later in any lane (matched by the start of its title)
 fn groom(kept: &mut Kept, tools: &Path) -> Result<Vec<Ask>, String> {
     let Some(json) = state(kept, tools, "groom.json")? else { return Ok(vec![]) };
     if json["at"].as_str().and_then(iso).is_none() {
@@ -95,6 +95,7 @@ fn groom(kept: &mut Kept, tools: &Path) -> Result<Vec<Ask>, String> {
     for (dir, _) in lanes() {
         there.extend(titles(kept, &queue, dir));
         there.extend(titles(kept, &queue, &format!("parked/{dir}")));
+        there.extend(titles(kept, &queue, &format!("later/{dir}")));
     }
     let text = |a: &Value, key: &str| a[key].as_str().unwrap_or("").to_string();
     let asks = json["asks"].as_array().into_iter().flatten().filter(|a| a["title"].is_string());

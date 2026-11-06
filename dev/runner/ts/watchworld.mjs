@@ -8,6 +8,7 @@ import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { PS, psLines } from '../../devboard/hooks/reader/procs.ts'
+import { programOf } from './boardread.mjs'
 import { codeStamp, mtime } from './codestamp.mjs'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
@@ -61,6 +62,8 @@ export function watchWorld(given) {
     ...controlWorld(f),
     ...flowWorld(f),
     ...releaseClock(f.repo),
+    groomTick: () => spawnSync(programOf(f.t), ['run', 'groom-check', 'tick'],
+      { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_REPO: f.repo } }).stdout ?? '',   // not built: ''
     parkFacts,
     sortParked: () => by('the watchdog', () => sortParked(SORT)),
     unparkAll: (back) => by('the watchdog', () => unparkAll(back)),

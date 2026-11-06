@@ -6,6 +6,7 @@
 pub mod endsession;
 pub mod files;
 pub mod gateset;
+pub mod groomcheck;
 pub mod lanemark;
 pub mod overlap;
 pub mod restart;
@@ -17,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 10] = [
+const HELP: [(&str, &str, &str); 11] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
@@ -27,6 +28,7 @@ const HELP: [(&str, &str, &str); 10] = [
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
     ("overlap", "<item id | title start>", "each queued item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
+    ("groom-check", "[tick | add <title>... | sweep]", "the queue groom's code checks over every lane, parked and later, no model: its flags written as asks into state/groom.json (nothing dropped). tick: the watchdog's call, at most hourly and on a queue change; add: whether just-added items need the model; sweep: the model sweep's task when one is due."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
 
@@ -48,6 +50,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "antigravity" => switches::antigravity(tools, rest),
         "prw-dev" | "board-window" => restart::run(tools, rest),
         "overlap" => overlap::run(tools, rest),
+        "groom-check" => groomcheck::run(tools, rest),
         "usage" => usage::run(tools, rest),
         _ => return None,
     })

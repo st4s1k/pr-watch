@@ -23,11 +23,14 @@ export type GroomWorld = {
   groomed(): void                                   // state/.groomed: the last groom began now
   begin(): void                                     // groom begin <scope>: that scope's record afresh
   summary(): string                                 // groom summary <scope>: what the session did, in one line
+  clean(titles: string[]): boolean                  // prw-dev run groom-check add: the code finds nothing about these items, no session
+  sweepTask(): { kind: string; count: number; prompt: string } | null   // groom-check sweep: the task of a sweep that is due (marked as
+                                                    // begun by asking), else null
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
 }
 
-const NAMES: Record<string, string> = { Queue: 'the Queue', Bugs: 'Bugs', tools: "the tools' queue" }
+const NAMES: Record<string, string> = { Queue: 'the Queue', Bugs: 'Bugs', Rust: 'the Rust lane', tools: "the tools' queue" }
 
 // What started the groom, from the "<list>\t<title>" lines: "1 added to the Queue, 2 to Bugs"
 export function startedBy(lines: string[]): string {
@@ -44,13 +47,13 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 // fold is done the same in both scopes: queue-add for the merged item, groom drop for each part (their queues are the
 // folders dev/queue/<lane>/)
 function foldRules(t: string, repo: string, scope: Scope): string {
-  const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item]'
-  const drop = scope === 'tools' ? 'tools' : '<queue|bugs>'
+  const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item, --lane rust for a Rust item]'
+  const drop = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
   const how = 'To fold: put the merged item in a file and run ' +
     `${t}/run-queue.sh queue-add <name> <file> ${lane} --force, then for each part still queued ${t}/run-queue.sh groom ` +
     `drop ${drop} "<part title start>" "folded into <the merged title>"` +
     (scope === 'tools' ? '.' : ' (a part still pending in the inbox: delete its file instead).')
-  const ask = scope === 'tools' ? 'tools' : '<queue|bugs>'
+  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
     '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
@@ -90,17 +93,17 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
     `started by the runner; nobody is watching. ${news} The lists: the item files of the app queue (${t}/queue/app/), ` +
-    `the Bugs (${t}/queue/bugs/) and the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
-    `${t}/queue/parked/bugs/; ask about one, never drop it), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
+    `the Bugs (${t}/queue/bugs/), the Rust lane (${t}/queue/rust/) and the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
+    `${t}/queue/parked/bugs/, ${t}/queue/parked/rust/; ask about one, never drop it), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
     `${t}/inbox/bugs/*.item). ` +
     'Read the new items first. ' + overlap + 'Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
     'origin/main:DECISIONS.md, its lines starting "- **") and the newest decisions (git -C ' + repo + ' log -5 -p ' +
     'origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main ' +
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
-    `proven: ${t}/run-queue.sh groom drop <queue|bugs> "<title start>" "<the proof in a few words: the commit, ` +
+    `proven: ${t}/run-queue.sh groom drop <queue|bugs|rust> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
-    `${t}/run-queue.sh groom ask <queue|bugs> "<title start>" "<the decision or the other item, in a few ` +
+    `${t}/run-queue.sh groom ask <queue|bugs|rust> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
 }
 
@@ -115,10 +118,15 @@ export async function groomOn(w: GroomWorld, list: string, added: string[]): Pro
     try {
       const lines = w.take()
       if (!lines.length) break                      // the holder before us took them
+      const titles = lines.map((l) => l.split('\t')[1] ?? l)
+      if (w.clean(titles)) {                        // the code check finds nothing (the maintainer, 2026-11-06 10:37: "yes to both
+        w.say(`groom: ${startedBy(lines)}: the code check found nothing, no session`)   // groom questions"): the model is skipped
+        continue
+      }
       w.groomed()
       w.begin()
       w.say(`groom: ${startedBy(lines)}`)
-      const end = await w.session(groomPrompt(w.t, w.repo, w.scope, lines.map((l) => l.split('\t')[1] ?? l)), 'groom')
+      const end = await w.session(groomPrompt(w.t, w.repo, w.scope, titles), 'groom')
       w.say(`groom: ${w.summary()}`)
       if (end.limited || end.offline || end.login) {   // cut by the usage limit, the network or the login: wanted again, the next
         w.want(lines)                               // pass tries it (no loop here: it would spin)
@@ -130,4 +138,23 @@ export async function groomOn(w: GroomWorld, list: string, added: string[]): Pro
     }
   }
   return ran
+}
+
+// The model sweep (the maintainer, 2026-11-06 10:37): when the Rust code check says one is due (a short list once a day, every
+// live item once a week; board-window/src/cmds/groomcheck/), one session reads the list it built. The scope's lock keeps it
+// from an add's groom; a held lock asks for nothing, so nothing is marked as begun. A sweep cut by the usage limit waits for
+// the next day's. Whether a session ran
+export async function sweepOn(w: GroomWorld): Promise<boolean> {
+  if (!w.lock()) return false
+  try {
+    const task = w.sweepTask()
+    if (!task) return false
+    w.groomed()
+    w.begin()
+    await w.session(task.prompt, 'groom')
+    w.say(`groom: ${w.summary()}`)
+    return true
+  } finally {
+    w.unlock()
+  }
 }

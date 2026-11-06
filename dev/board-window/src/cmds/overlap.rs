@@ -19,7 +19,7 @@ struct Queued {
 
 /// The files a text names that `tracked` holds: a word (letters, digits, `_ . / -`) with its closing `.` and leading `./`
 /// off; a tools item tries `dev/<word>` first, any other lane the bare word first
-fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeSet<String> {
+pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-'))) {
         let word = word.trim_end_matches('.');

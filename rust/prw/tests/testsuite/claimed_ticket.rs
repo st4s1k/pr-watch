@@ -184,6 +184,38 @@ fn a_session_of_yours_on_the_prs_branch_holds_the_rebase() {
     assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
 }
 
+/// The kept read of your tickets: ORD-5 is a subtask of a story titled "UPL-018: ...", as the ticket board reads it.
+fn story_read(w: &World) {
+    w.s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});
+    db.execute(
+        "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
+        [read.to_string()],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_session_the_ticket_board_named_for_the_story_holds_the_rebase_until_it_ends() {
+    let w = World::new(ON);
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "c.txt", "from main\n");
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    story_read(&w);
+    let session = yours(&w, "UPL-018-orders", &w.folder("elsewhere"));
+    check(&w);
+    assert_eq!(remote.branch_head(&w.s), remote.head, "nothing was pushed");
+    let log = actions(&w.s);
+    assert!(
+        log.contains("orders#167: left alone: ORD-5 is held by your session UPL-018-orders"),
+        "{log}"
+    );
+    std::fs::remove_file(session).unwrap();
+    check(&w);
+    assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
+}
+
 #[test]
 fn a_session_of_yours_on_another_branch_holds_nothing() {
     let w = World::new(ON);

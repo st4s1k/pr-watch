@@ -792,7 +792,8 @@ times while PR Watch said "Flaky, not this PR: re-run the job".
   move), unasked, with a short comment first saying why it is done: what merged, what it delivered, where it is (dev
   deploy running, in dev, a release). The story is never closed: once its last PR merged and the dev deploy succeeded,
   move it through the statuses TEAM.md names, to the one QA picks up, yourself (print the moves first), with the status
-  comment's For QA section up to date: that is the comment for QA. Say the story's status in the reply.
+  comment's For QA section up to date: that is the comment for QA. A ticket whose For QA says "Can QA test it: No"
+  goes to the closed status (TEAM.md names its move), never to Ready to Test. Say the story's status in the reply.
 - **A merged PR's branch is deleted, unasked, in the same step.** `git fetch -p`, then for the PR's branch:
   `git cherry -v main <branch>` must print only `-` lines (squash merges need this; `git branch -d` refuses them),
   not checked out in any `git worktree list` entry, then `git branch -D <branch>` and say its old sha in the reply.

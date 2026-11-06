@@ -320,6 +320,68 @@ fn can_qa_test_it_no_goes_to_closed_at_the_merge_never_ready_to_test() {
     }
 }
 
+/// A Task under an epic is a lone ticket, not a subtask of a story: its own comment says No, so it goes to Closed.
+#[test]
+fn a_task_under_an_epic_is_a_lone_ticket_and_can_qa_test_it_no_closes_it() {
+    for how in ["auto", "ask"] {
+        let mut task = issue(
+            "API-2",
+            "Add the thing",
+            "Task",
+            ("Pending", "indeterminate"),
+            Some("active"),
+        );
+        task["fields"]["parent"] = json!({"key": "API-4199", "fields": {"summary": "The epic"}});
+        let mut routes = base(&[task]);
+        routes.extend([
+            (
+                "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+                ticket_status("Pending", "indeterminate"),
+            ),
+            (
+                "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+                    .into(),
+                status_comment("No"),
+            ),
+            (
+                "GET /rest/api/3/issue/API-2/transitions".into(),
+                transitions(&[
+                    ("31", "Close", "Closed", "done"),
+                    ("41", "Test", "Ready to Test", "indeterminate"),
+                ]),
+            ),
+            (
+                "POST /rest/api/3/issue/API-2/transitions".into(),
+                String::new(),
+            ),
+        ]);
+        let jira = start(&routes);
+        let s = sandbox(
+            &jira,
+            moves(("—", "auto"), ("—", "auto"), ("Ready to Test", how)),
+        );
+        pr(&s, true);
+        check(&s);
+        if how == "auto" {
+            assert_eq!(
+                sent(&jira),
+                [(
+                    "/rest/api/3/issue/API-2/transitions".to_string(),
+                    "31".to_string()
+                )]
+            );
+        } else {
+            assert!(jira.writes().is_empty(), "Ask me sends nothing yet");
+            let shown = tab(&s);
+            let asked = &row(&shown, "API-2")["jira"];
+            assert!(
+                asked["text"].as_str().unwrap().ends_with("Move it to Closed?"),
+                "{shown:#}"
+            );
+        }
+    }
+}
+
 #[test]
 fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
     let build = |routes: &mut Vec<(String, String)>| {

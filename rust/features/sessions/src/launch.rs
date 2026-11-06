@@ -179,6 +179,9 @@ fn run(
     if let Some(dir) = tickets_folder(tickets.as_str().unwrap_or(""), options.words) {
         command.extend(["--add-dir".into(), dir.display().to_string()]);
     }
+    if let Some(plugin) = session_skills(state_dir, options.words) {
+        command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
+    }
     command.extend([
         "--settings".into(),
         settings_json(&prw, state_dir, options, job, id).to_string(),
@@ -199,6 +202,18 @@ fn run(
         pr: &session.pr,
     };
     start::run(state_dir, id, &label, &setup, &command)
+}
+
+/// The plugin folder of the session-only skills, for a kind whose skills include one of them; none while the folder
+/// is not there (Claude Code refuses a plugin folder it cannot find).
+fn session_skills(state_dir: &Path, kind: Kind) -> Option<PathBuf> {
+    let folder = paths::session_skills(state_dir);
+    let wanted = kind
+        .spec()
+        .skills
+        .iter()
+        .any(|skill| paths::SESSION_ONLY.contains(skill));
+    (wanted && folder.is_dir()).then_some(folder)
 }
 
 /// The `tickets_dir` a review may search (the guard's limits name it for a review only): Claude Code refuses a read
@@ -245,13 +260,15 @@ fn environment(state_dir: &Path, prw: &Path, job: &Job, id: &str) -> Vec<(String
     env
 }
 
-/// The folders a session may only read: a plan or build session, the skills; a fix session, the rules file of
-/// pr-implement that its own skill sends it to (`../pr-implement/references/rules.md`).
-fn read_folders(kind: Kind, on_ticket: bool) -> Vec<&'static str> {
+/// The folders a session may only read: a plan or build session, the skills (`~/.claude/skills`, and the copies the
+/// session-only ones are links to); a fix session, the rules file of pr-implement that its own skill sends it to
+/// (`../pr-implement/references/rules.md`).
+fn read_folders(state_dir: &Path, kind: Kind, on_ticket: bool) -> Vec<String> {
+    let copies = state_dir.join("skills");
     if on_ticket {
-        vec!["~/.claude/skills"]
+        vec!["~/.claude/skills".into(), copies.display().to_string()]
     } else if matches!(kind, Kind::Fix) {
-        vec!["~/.claude/skills/pr-implement/references"]
+        vec![copies.join("pr-implement/references").display().to_string()]
     } else {
         Vec::new()
     }
@@ -268,7 +285,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
     let limits = json!({
         "kind": options.words.spec().name,
         "folders": folders,
-        "read": read_folders(options.words, on_ticket),
+        "read": read_folders(state_dir, options.words, on_ticket),
         "jira_keys": [job.ticket],
         "keys_file": if on_ticket { paths::session_keys(state_dir, id) } else { PathBuf::new() },
         "tickets_dir": settings::setting(state_dir, "tickets_dir").as_str().unwrap_or(""),
@@ -327,12 +344,16 @@ mod tests {
 
     #[test]
     fn a_fix_session_reads_the_rules_file_of_pr_implement_and_a_review_reads_nothing_extra() {
+        let state = Path::new("/s");
         assert_eq!(
-            read_folders(Kind::Fix, false),
-            ["~/.claude/skills/pr-implement/references"]
+            read_folders(state, Kind::Fix, false),
+            ["/s/skills/pr-implement/references"]
         );
-        assert_eq!(read_folders(Kind::Build, true), ["~/.claude/skills"]);
-        assert!(read_folders(Kind::Review, false).is_empty());
+        assert_eq!(
+            read_folders(state, Kind::Build, true),
+            ["~/.claude/skills", "/s/skills"]
+        );
+        assert!(read_folders(state, Kind::Review, false).is_empty());
     }
 
     #[test]

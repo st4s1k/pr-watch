@@ -2,10 +2,11 @@
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
-use prw_pr::engine::{PASS_ENDED_AT, PRIVATE, QUESTIONS};
+use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
 use prw_pr::items::DETAIL;
 use prw_pr::moves::{CLOSED, WHAT};
-use prw_pr::picture::Picture;
+use prw_pr::picture::{Mark, Picture};
+use std::path::Path;
 
 pub const PR: &str = "pr";
 const ITEM: &str = "item";
@@ -96,6 +97,12 @@ pub struct Card {
     pub questions: Vec<String>,
     /// What your session said of each teammate's comment, by thread (see `said.rs`).
     pub said: serde_json::Value,
+    /// The head the last review pass of the PR ended on; empty before one did.
+    pub pass_head: String,
+    /// The author as people read them: the name GitHub gave, else the login.
+    pub author_name: String,
+    /// A rule says this author's PRs are not reviewed here (Settings, level `none`): nothing waits for you on it.
+    pub not_reviewed: bool,
 }
 
 impl Card {
@@ -133,6 +140,11 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             .and_then(|facts| serde_json::from_str(&facts).ok())
             .unwrap_or_default();
         pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
+        pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
+            .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
+            .filter(|mark| mark.head == pic.head)
+            .unwrap_or_default();
+        let author_name = keep::name_of(conn, &pic.author)?.unwrap_or_else(|| pic.author.clone());
         let kept_key = kept.key.clone();
         let prefix = format!("{}/", kept.key);
         let kinds = keep::items_of(conn, &kept.key)?;
@@ -163,6 +175,9 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             questions: blocking_questions(conn, &pic.ticket),
             said: crate::said::of(conn, &kept.key, &pic.threads, &pushed)?,
             reviewed_at: keep::note_get(conn, PASS_ENDED_AT, &kept.key)?.unwrap_or_default(),
+            pass_head: keep::note_get(conn, PASS_ENDED, &kept.key)?.unwrap_or_default(),
+            author_name,
+            not_reviewed: false,
             repo: repo.into(),
             number: number.parse().unwrap_or(0),
             ended: table
@@ -206,6 +221,20 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             dropped: keep::note_get(conn, DROPPED, &kept_key)?,
             pushed,
         });
+    }
+    Ok(cards)
+}
+
+/// `all`, with each card told whether a rule of Settings says its author's PRs are not reviewed here.
+pub fn all_in(
+    conn: &prw_core::store::Connection,
+    reg: &Registry,
+    state_dir: &Path,
+) -> Result<Vec<Card>, Failure> {
+    let mut cards = all(conn, reg)?;
+    for card in &mut cards {
+        card.not_reviewed =
+            prw_settings::level::of(state_dir, &card.repo, &card.pic.author).level == "none";
     }
     Ok(cards)
 }

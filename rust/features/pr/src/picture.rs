@@ -47,6 +47,8 @@ pub struct Review {
     pub url: String,
     /// When it was sent (GitHub's stamp).
     pub at: String,
+    /// What its body says when it is the lock of a review pass (`lockline`).
+    pub lock: Option<crate::lockline::Lock>,
 }
 
 /// A person's latest word on the PR after which your review may be out of date: a comment, a reply, a review with

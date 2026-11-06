@@ -52,7 +52,7 @@ fn one(card: &Card, place: &Place, used: &[u64]) -> Value {
     };
     json!({
         "repo": card.repo, "number": card.number, "title": pic.title, "url": place.url, "branch": pic.branch,
-        "author": pic.author, "authorName": pic.author, "mergedAt": prw_core::clock::stamp(card.since),
+        "author": pic.author, "authorName": card.author_name, "mergedAt": prw_core::clock::stamp(card.since),
         "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
         "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&place.me),
         "fork": pic.fork, "branchThere": pic.branch_there,

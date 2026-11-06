@@ -73,7 +73,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
     };
     json!({
         "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
-        "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": pic.author,
+        "head": pic.head, "lines": pic.size, "draft": pic.draft, "author": pic.author, "authorName": card.author_name,
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
         "ci": {"state": ci, "failing": failing(pic), "pending": pic.checks.pending},
         "behindMain": behind_main(pic), "rebase": rebase(card),
@@ -230,7 +230,7 @@ fn to_review(card: &Card, host: &str, (repo, state_dir): (&str, &Path)) -> Value
         .map(|_| &card.offered_at);
     let extra = json!({
         "turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null,
-        "liveLock": card.lock_live, "readyAt": ready_at, "level": level.pass(), "levelWhy": level.why,
+        "liveLock": card.lock_live || turn::lock(card).is_some(), "readyAt": ready_at, "level": level.pass(), "levelWhy": level.why,
         "approvalDropped": dropped,
     });
     card_json
@@ -254,7 +254,7 @@ pub fn status(
     reg: &Registry,
     now: i64,
 ) -> Result<Value, Failure> {
-    let cards = read::all(conn, reg)?;
+    let cards = read::all_in(conn, reg, state_dir)?;
     let watched = settings::watched(state_dir);
     let setup = config(state_dir);
     let mut repos = Vec::new();
@@ -352,7 +352,7 @@ pub fn summary(
     conn: &prw_core::store::Connection,
     reg: &Registry,
 ) -> Result<Value, Failure> {
-    let cards = read::all(conn, reg)?;
+    let cards = read::all_in(conn, reg, state_dir)?;
     let setup = config(state_dir);
     let open = cards.iter().filter(|card| card.open());
     let your_turn = open
@@ -379,7 +379,7 @@ pub fn public(
 ) -> Result<Value, Failure> {
     let watched = settings::watched(state_dir);
     let setup = config(state_dir);
-    let cards = read::all(conn, reg)?
+    let cards = read::all_in(conn, reg, state_dir)?
         .iter()
         .map(|card| -> Result<Value, Failure> {
             let repo = watched.iter().find(|repo| repo.name == card.repo);

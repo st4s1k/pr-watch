@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A teammate's PR reads as the old app read it: turn, reason and the lock's own line
+
+- **Changed** A teammate's PR you have not reviewed here now says "New PR by <name>" and waits in your turn, as before the
+  switch. Before, `prw` called it "Waits for GitHub" and showed the login (`james`) instead of the name.
+- **Changed** A PR with a review lock standing reads "Reviewing · step 4 of 6 · Find" under Reviewing now. Pushes and
+  replies after your last pass read "<name> pushed new commits" and "<names> replied".
+- **Fixed** The test fake of GitHub gave `prw` no author names, so a name never showed in a test.
+
 ### A repo's first look starts no review
 
 - **Added** Adding a repo, or the first check after the switch, starts no review by itself. Each open PR waits for its

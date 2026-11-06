@@ -215,6 +215,15 @@ pub fn put_names(
     Ok(usize::try_from(kept).unwrap_or(0))
 }
 
+/// The display name GitHub gave for `login` that a check kept (`put_names`); none while it kept none.
+pub fn name_of(conn: &Connection, login: &str) -> Result<Option<String>, Failure> {
+    conn.query_row("SELECT name FROM names WHERE login = ?1", [login], |row| {
+        row.get(0)
+    })
+    .optional()
+    .map_err(broken)
+}
+
 /// What `prw serve` keeps to start the same next time: its port and token, whether the phone's listener is on and the
 /// network it was turned on in, the look the pages keep (the theme).
 pub fn serve_get(conn: &Connection, name: &str) -> Result<Option<String>, Failure> {

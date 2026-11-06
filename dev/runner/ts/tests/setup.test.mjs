@@ -28,7 +28,8 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
       PreToolUse: [{ matcher: 'Workflow', hooks: [{ type: 'command', command: `/usr/bin/python3 ${old}/usage/usage.py --gate`,
         timeout: 60 }] }],
       UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo mine' }] },
-        { hooks: [{ type: 'command', command: `/usr/bin/python3 ${old}/hooks/session-size-reminder.py`, timeout: 10 }] }],
+        { hooks: [{ type: 'command', command: `/usr/bin/python3 ${old}/hooks/session-size-reminder.py`, timeout: 10 }] },
+        { hooks: [{ type: 'command', command: `${old}/board-window/target/release/prw-dev topics prompt ${old}`, timeout: 5 }] }],
       Stop: [{ hooks: [{ type: 'command', command: `SETTLE_SENT=/x ${old}/board-window/target/release/prw-dev settle stop ${old}`,
         timeout: 10 }] }],
       SessionStart: [{ matcher: 'clear', hooks: [{ type: 'command', command: `${old}/run-queue.sh resume-after-clear`, timeout: 10 }] }],
@@ -47,8 +48,7 @@ test('hooks: ours replace the old ones in their place, none doubled, yours kept;
     command: `${t}/board-window/target/release/dev-guard`, timeout: 10 }] })
   const prompt = settings.hooks.UserPromptSubmit.map((e) => e.hooks[0].command)
   assert.deepEqual(prompt.slice(0, 2), ['echo mine', `${t}/run-queue.sh session-size-reminder`])   // yours kept, ours in the old one's place
-  assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 4, prompt.join('\n'))
-  assert.equal(prompt[3], `${t}/board-window/target/release/prw-dev topics prompt ${t}`)
+  assert.ok(prompt[2].startsWith("echo 'Topic check:") && prompt.length === 3, prompt.join('\n'))   // no topics prompt hook: a prompt never renames the chat
   assert.deepEqual(hook('SessionStart'), { matcher: 'startup|clear', hooks: [{ type: 'command',
     command: `${t}/board-window/target/release/prw-dev topics start ${t}`, timeout: 10 }] })
   assert.deepEqual(settings.hooks.Stop, [{ hooks: [{ type: 'command',

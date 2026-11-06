@@ -210,7 +210,7 @@ put("PreToolUse", "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", ("de
 put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
     f"{tools}/run-queue.sh session-size-reminder", 10)
 put("UserPromptSubmit", None, ("Topic check:",), TOPIC_CHECK, 5)
-put("UserPromptSubmit", None, ("board-window topics prompt", "prw-dev topics prompt"), f"{tools}/board-window/target/release/prw-dev topics prompt {tools}", 5)
+drop("UserPromptSubmit", ("board-window topics prompt", "prw-dev topics prompt"))   # a prompt never renames the chat (2026-11-06)
 put("SessionStart", "startup|clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear", "board-window topics start", "prw-dev topics start"),
     f"{tools}/board-window/target/release/prw-dev topics start {tools}", 10)
 drop("Stop", ("board-window settle stop", "prw-dev settle stop"))   # the settle mod runs it now

@@ -82,6 +82,7 @@ fn a_claimed_ticket_gets_no_check_session_until_it_is_let_go() {
 #[test]
 fn a_claimed_ticket_gets_no_fix_session_until_it_is_let_go() {
     let w = World::new(crate::pr_fix::CONFIG);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
     let run = prw(&w, T0, &["check", "--once"]);
@@ -239,6 +240,7 @@ fn a_session_of_yours_on_the_ticket_holds_the_check_session_until_it_ends() {
 #[test]
 fn a_session_of_yours_on_the_ticket_holds_the_fix_session_until_it_ends() {
     let w = World::new(crate::pr_fix::CONFIG);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
     let run = prw(&w, T0, &["check", "--once"]);

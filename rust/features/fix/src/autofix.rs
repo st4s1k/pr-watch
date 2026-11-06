@@ -23,9 +23,9 @@ pub fn global(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
-/// Auto-fix on for `key`: the global switch and the card's own, which is on until its owner flips it.
+/// Auto-fix on for `key`: the global switch and the card's own, which is off until its owner flips it.
 pub fn on(conn: &Connection, state_dir: &Path, key: &str) -> Result<bool, Failure> {
-    Ok(global(state_dir) && keep::switch(conn, key, SWITCH)?.unwrap_or(true))
+    Ok(global(state_dir) && keep::switch(conn, key, SWITCH)?.unwrap_or(false))
 }
 
 #[cfg(test)]

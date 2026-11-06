@@ -4,7 +4,7 @@
 //! An answer with no link, or none, or a question that is not there, is refused and tells nothing.
 use crate::common;
 
-use common::ticketworld::{post, say, serve, setup, ticket};
+use common::ticketworld::{post, row_in, say, serve, setup, ticket};
 use serde_json::json;
 
 const LINK: &str = "https://chat.example.test/thread/42";
@@ -72,8 +72,9 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
         tab["questions"][0]["answer"]["text"],
         "No, it is not nullable"
     );
-    assert_eq!(tab["decisions"]["API-5121"][0]["link"], LINK);
-    assert_eq!(tab["decisions"]["API-5121"][0]["question"], "API-5121/q1");
+    let decided = row_in(&tab, "API-5121")["side"]["decisions"].clone();
+    assert_eq!(decided[0]["link"], LINK);
+    assert_eq!(decided[0]["question"], "API-5121/q1");
 
     // an agreement of your own: text and link, newest first
     let added = post(
@@ -82,17 +83,9 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
         &json!({"key": "API-5121", "text": "Ship it behind the flag", "link": LINK}),
     );
     assert_eq!(added["ok"], true, "{added}");
-    assert_eq!(
-        added["answer"]["decisions"]["API-5121"][0]["text"],
-        "Ship it behind the flag"
-    );
-    assert_eq!(
-        added["answer"]["decisions"]["API-5121"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    let decided = row_in(&added["answer"], "API-5121")["side"]["decisions"].clone();
+    assert_eq!(decided[0]["text"], "Ship it behind the flag");
+    assert_eq!(decided.as_array().unwrap().len(), 2);
     let bad = post(
         &server,
         "/api/tickets/decision",

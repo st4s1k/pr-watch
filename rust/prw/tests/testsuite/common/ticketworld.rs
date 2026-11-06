@@ -114,6 +114,11 @@ pub fn kept(w: &World, key: &str) -> Value {
 
 pub fn row(w: &World, key: &str) -> Value {
     let tab = w.run(&[], "", &["tickets", "--json"]).json();
+    row_in(&tab, key)
+}
+
+/// The row of `key` in a tab's answer.
+pub fn row_in(tab: &Value, key: &str) -> Value {
     tab["groups"]
         .as_array()
         .unwrap()

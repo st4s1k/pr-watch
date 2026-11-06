@@ -1,6 +1,7 @@
 //! Who holds a PR's ticket: a claim (`prw claim-ticket`), or a session of yours that is on it while it runs. PR Watch
 //! starts no rebase, conflict session, check session or fix session on a held ticket's PRs. A session of yours is on
-//! the ticket when its name carries the ticket's key, or when it works in a clone of a watched repo whose checked-out
+//! the ticket when its name carries the ticket's key, its story's key or its story's title number (the ticket board names its
+//! sessions so: "ORD-028-orders"), or when it works in a clone of a watched repo whose checked-out
 //! branch is the PR's own or carries the key. It is found as it runs: when it ends, the hold is gone, with nothing
 //! to clear.
 use std::path::Path;
@@ -49,7 +50,11 @@ pub fn held(
         return Some(claim);
     }
     let repo = key.split_once('#').map_or(key, |(repo, _)| repo);
-    let keys: Vec<String> = [Some(ticket.to_string()), claimed::story_of(conn, ticket)]
+    let keys: Vec<String> = [
+        Some(ticket.to_string()),
+        claimed::story_of(conn, ticket),
+        claimed::story_label(conn, ticket),
+    ]
         .into_iter()
         .flatten()
         .filter(|key| !key.is_empty())

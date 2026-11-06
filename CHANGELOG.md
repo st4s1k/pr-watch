@@ -29,6 +29,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** A ticket in Verified on Dev whose plan session had ended showed "Its session ended" in amber, with Resume. The same held for any status named "deployed" or "verified". Its PR had merged before PR Watch kept PRs, so only the status said it was delivered. Such a ticket now stays quiet, like one in testing.
 
+### A session the ticket board opened holds PR Watch's fix session off its ticket
+
+- **Fixed** PR Watch no longer starts a fix, rebase, conflict or check session on a ticket's PRs while your session
+  for that ticket is open. Before, a session named `ORD-028-orders` was missed. Its name carries the story's title
+  number and no ticket key. That number now counts. The hold ends when the session closes.
+
 ### A PR stuck on leftover files says where to act
 
 - **Changed** A PR in Your call because its fix session could not start, or its rebase stopped, over unsaved leftover files said "Answer it in its box". There is no box.

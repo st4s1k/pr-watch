@@ -25,6 +25,20 @@ pub fn story_of(conn: &Connection, key: &str) -> Option<String> {
         .and_then(|row| row["parent"]["key"].as_str().map(String::from))
 }
 
+/// The title number of a subtask's story ("ORD-028" in "ORD-028: Orders Retention"): the word the ticket board puts in the
+/// name of the session it opens for the story.
+pub fn story_label(conn: &Connection, key: &str) -> Option<String> {
+    let read: Value = serde_json::from_str(&keep::serve_get(conn, READ).ok().flatten()?).ok()?;
+    ["rows", "family"]
+        .iter()
+        .flat_map(|name| read[name].as_array().into_iter().flatten())
+        .find(|row| row["key"] == key)
+        .and_then(|row| row["parent"]["title"].as_str())
+        .and_then(|title| title.split_once(':'))
+        .map(|(label, _)| label.trim().to_string())
+        .filter(|label| !label.is_empty() && !label.contains(' '))
+}
+
 /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it or
 /// `key` is empty. No time limit.
 pub fn held(conn: &Connection, key: &str) -> Option<String> {
@@ -52,6 +66,17 @@ mod tests {
 
     fn conn() -> Connection {
         store::open(Path::new(":memory:")).expect("an in-memory db")
+    }
+
+    #[test]
+    fn a_subtask_names_its_storys_title_number() {
+        let mut conn = conn();
+        let read = r#"{"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}},
+            {"key": "ORD-6", "parent": {"key": "ORD-1", "title": "No number here"}}], "family": []}"#;
+        keep::serve_put(&mut conn, READ, read).expect("the read");
+        assert_eq!(story_label(&conn, "ORD-5").as_deref(), Some("UPL-018"));
+        assert_eq!(story_label(&conn, "ORD-6"), None);
+        assert_eq!(story_label(&conn, "ORD-9"), None);
     }
 
     #[test]

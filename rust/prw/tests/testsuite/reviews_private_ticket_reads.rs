@@ -6,7 +6,7 @@
 //! which the next review no longer reads.
 use crate::common;
 
-use common::ticketworld::{check, github, post, say, serve, setup_with_remote, ticket};
+use common::ticketworld::{check, github, post, row_in, say, serve, setup_with_remote, ticket};
 use common::wait;
 use serde_json::{json, Value};
 
@@ -198,7 +198,7 @@ fn an_against_verdict_is_asked_of_the_architect_once_and_the_answer_settles_the_
         &json!({"key": "ORD-5", "id": "q1", "text": "The architecture holds: no flag", "link": ADR}),
     );
     assert_eq!(answered["ok"], true, "{answered}");
-    let kept = answered["answer"]["decisions"]["ORD-5"]
+    let kept = row_in(&answered["answer"], "ORD-5")["side"]["decisions"]
         .as_array()
         .unwrap()
         .clone();

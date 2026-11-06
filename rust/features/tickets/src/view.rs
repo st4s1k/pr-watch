@@ -53,7 +53,7 @@ fn priority(name: &str) -> (String, &'static str) {
         })
 }
 
-fn side(row: &Value) -> Value {
+fn side(row: &Value, me: &str, decisions: Vec<Value>) -> Value {
     let parent = row["parent"].as_object().map(|parent| {
         let key = parent["key"].as_str().unwrap_or("");
         let base = row["url"]
@@ -64,7 +64,7 @@ fn side(row: &Value) -> Value {
         json!({"key": key, "title": parent["title"], "url": format!("{base}/{key}")})
     });
     let assignee = if row["mine"] == true {
-        Value::Null
+        json!(me)
     } else {
         json!(row["assignee"]
             .as_str()
@@ -73,7 +73,7 @@ fn side(row: &Value) -> Value {
     };
     json!({"type": row["type"], "sprint": row["sprint"]["name"].as_str().unwrap_or(""),
         "points": row["points"].as_f64().map_or(String::new(), |one| format!("{one}")),
-        "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"]})
+        "assignee": assignee, "parent": parent, "doc": row["descriptionDoc"], "decisions": decisions})
 }
 
 /// What a row knows beyond the Jira read: its PRs and the kept step.
@@ -83,6 +83,8 @@ struct Kept<'a> {
     nested: bool,
     state_dir: &'a std::path::Path,
     conn: &'a Connection,
+    /// Your Jira name: the assignee of your own rows.
+    me: &'a str,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
     /// Build by itself is on.
@@ -149,11 +151,21 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
-        "stage": storywork::stage(kept.conn, (key, kept.family), stage_line, kept.stand.clone()).unwrap_or(Value::Null),
+        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, others::shown(kept.conn, row["parent"]["key"].as_str().unwrap_or(key))),
     });
+    if let Some(stage) = storywork::stage(
+        kept.conn,
+        (key, kept.family),
+        stage_line,
+        kept.stand.clone(),
+    ) {
+        drawn["stage"] = stage;
+    }
     if theirs {
         drawn["theirs"] = json!(true);
+    }
+    if row["sprint"]["state"] == "future" && row["category"] == read::TODO {
+        drawn["later"] = json!(later(&row["sprint"]));
     }
     if storywork::has_steps(kept.conn, key, kept.family) {
         drawn["map"] = json!(true);
@@ -162,6 +174,15 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         drawn["onPrs"] = json!(link);
     }
     drawn
+}
+
+/// The card's muted line for a To Do ticket of a future sprint: Plan takes only an active sprint's.
+fn later(sprint: &Value) -> String {
+    let name = sprint["name"].as_str().unwrap_or("");
+    match day(&sprint["start"]) {
+        Some(when) => format!("Starts by itself when {name} begins, {when}."),
+        None => format!("Starts by itself when {name} begins."),
+    }
 }
 
 /// Where a ticket shows: (kind, its sprint).
@@ -182,6 +203,20 @@ fn place(row: &Value, began: bool) -> (&'static str, Option<Value>) {
     }
 }
 
+/// A sprint's id, its name when Jira gives none.
+fn ident(sprint: &Value) -> String {
+    let id = &sprint["id"];
+    if id.is_number() {
+        id.to_string()
+    } else {
+        id.as_str()
+            .filter(|id| !id.is_empty())
+            .or(sprint["name"].as_str())
+            .unwrap_or("")
+            .to_string()
+    }
+}
+
 fn day(text: &Value) -> Option<String> {
     DateTime::parse_from_rfc3339(text.as_str()?)
         .ok()
@@ -197,10 +232,14 @@ fn group(id: &str, title: &str, note: String, rows: Vec<Value>, fold: bool) -> V
     json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold})
 }
 
-fn count(units: &[&Unit], done: bool) -> usize {
+/// How many of your tickets, stories and subtasks, the units hold: the Done ones (`done`) or those not done.
+fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
     units
         .iter()
-        .filter(|unit| read::done(unit.head) == done)
+        .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
+        .filter(|row| {
+            lines[row["key"].as_str().unwrap_or("")]["theirs"] != true && read::done(row) == done
+        })
         .count()
 }
 
@@ -213,10 +252,7 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
     let mut found: Vec<(&str, String, Option<Value>, &Unit)> = Vec::new();
     for unit in units {
         let (kind, sprint) = place(unit.head, began(unit));
-        let id = sprint
-            .as_ref()
-            .map(|one| one["id"].to_string() + one["name"].as_str().unwrap_or(""))
-            .unwrap_or_default();
+        let id = sprint.as_ref().map(ident).unwrap_or_default();
         found.push((kind, id, sprint, unit));
     }
     let drawn = |unit: &Unit| {
@@ -295,7 +331,7 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
                     out.push(group(
                         &format!("active:{id}"),
                         name,
-                        format!("{when}{}", count(&open, false)),
+                        format!("{when}{}", count(&open, lines, false)),
                         open.iter().map(|u| drawn(u)).collect(),
                         false,
                     ));
@@ -322,7 +358,7 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
                     out.push(group(
                         &format!("{kind}:{id}"),
                         name,
-                        format!("{when}{}", held.len()),
+                        format!("{when}{}", count(&held, lines, kind == "past")),
                         held.iter().map(|u| drawn(u)).collect(),
                         true,
                     ));
@@ -336,7 +372,7 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
                     out.push(group(
                         kind,
                         title,
-                        held.len().to_string(),
+                        count(&held, lines, kind == "done").to_string(),
                         held.iter().map(|u| drawn(u)).collect(),
                         fold,
                     ));
@@ -345,6 +381,26 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
         }
     }
     out
+}
+
+/// A story's one button is on the story's row, as the old app had it: Resume when one of its subtasks would resume,
+/// else Start when one would start. Its subtasks have none.
+fn lift_buttons(units: &[Unit], lines: &mut HashMap<String, Value>) {
+    for unit in units.iter().filter(|unit| !unit.subtasks.is_empty()) {
+        let mut found = Value::Null;
+        for sub in &unit.subtasks {
+            let Some(line) = lines.get_mut(sub["key"].as_str().unwrap_or("")) else {
+                continue;
+            };
+            let button = line["button"].take();
+            if !button.is_null() && found["label"] != "Resume" {
+                found = button;
+            }
+        }
+        if let Some(head) = lines.get_mut(unit.head["key"].as_str().unwrap_or("")) {
+            head["button"] = found;
+        }
+    }
 }
 
 /// A rank for the lines of a group: a move asked of you or one Jira has no path for first, then a PR, then the rest.
@@ -425,7 +481,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let (queue, most) = (auto::queue(state_dir, conn, &data), auto::most(state_dir));
     let sorted = triage::words(conn, &data);
     let families = storywork::families(&all);
-    let lines: HashMap<String, Value> = all
+    let mut lines: HashMap<String, Value> = all
         .iter()
         .map(|row| {
             let key = row["key"].as_str().unwrap_or("").to_string();
@@ -437,6 +493,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                     .is_some_and(|parent| keys.contains(&parent)),
                 state_dir,
                 conn,
+                me: data["me"].as_str().unwrap_or(""),
                 prs: prs.get(&key).map_or(&[], Vec::as_slice),
                 blocker: order::blocker(&all, (&steps, &needs), &key),
                 by_itself: flow["build"] == true,
@@ -468,6 +525,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                 .collect(),
         })
         .collect();
+    lift_buttons(&units, &mut lines);
     let mut shown = groups(&units, &lines, &data);
     let versions: serde_json::Map<String, Value> = steps
         .iter()
@@ -487,11 +545,11 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     } else {
         String::new()
     };
-    let (questions, decisions) = others::tab(conn, &keys, &site);
+    let questions = others::questions(conn, &keys, &site);
     let answer = json!({"login": true, "kept": data["at"].is_string(), "lastRead": last_read(&data, signed), "note": note,
         "stale": failed && !rows.is_empty(), "refused": data["refused"] == true, "count": open,
         "points": data["points"] == true, "groups": shown, "versions": versions,
-        "questions": questions, "decisions": decisions});
+        "questions": questions});
     merged(base, &answer)
 }
 

@@ -57,17 +57,11 @@ pub fn decisions(conn: &Connection, story: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// {story: its standing decisions, newest first} for the stories that have any.
-fn all_decisions(conn: &Connection, keys: &[&str]) -> Value {
-    let mut shown = serde_json::Map::new();
-    for key in keys {
-        let mut found = crate::decisions::standing_of(decisions(conn, key));
-        if !found.is_empty() {
-            found.reverse();
-            shown.insert(key.to_string(), Value::Array(found));
-        }
-    }
-    Value::Object(shown)
+/// The standing decisions of `story`, newest first: the side column's list.
+pub fn shown(conn: &Connection, story: &str) -> Vec<Value> {
+    let mut found = crate::decisions::standing_of(decisions(conn, story));
+    found.reverse();
+    found
 }
 
 /// One question as the list draws it: its ticket, its kind ("blocks" while it stops the ticket, else "built"), the title,
@@ -84,9 +78,9 @@ fn listed(mut one: Value, key: &str, site: &str) -> Value {
     one
 }
 
-/// The questions for others of the tickets in `keys`, newest first, each with its ticket. One whose answer its session
-/// has read leaves the list (it stays kept, whole).
-fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
+/// The tab's questions for others of the tickets in `keys`, newest first, each with its ticket. One whose answer its
+/// session has read leaves the list (it stays kept, whole). `site` is Jira's address.
+pub fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
     let mut found: Vec<Value> = keys
         .iter()
         .flat_map(|key| {
@@ -98,11 +92,6 @@ fn questions(conn: &Connection, keys: &[&str], site: &str) -> Vec<Value> {
         .collect();
     found.sort_by(|a, b| b["asked"].as_str().cmp(&a["asked"].as_str()));
     found
-}
-
-/// The tab's `questions` and `decisions`, for the tickets the read holds. `site` is Jira's address.
-pub fn tab(conn: &Connection, keys: &[&str], site: &str) -> (Vec<Value>, Value) {
-    (questions(conn, keys, site), all_decisions(conn, keys))
 }
 
 fn checked(text: &str, link: &str) -> Result<(String, String), String> {

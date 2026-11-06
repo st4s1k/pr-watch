@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets in Rust: the rows, the sprint note and the Start button say what the old ones said
+
+- **Changed** My tickets reads as it did, row by row. A sprint's note counts its subtasks, as in `ends Mon 9 Nov · 3`.
+  The story carries the Start button, not its subtasks. Your own rows show your Jira name as assignee.
+  A To Do ticket of a future sprint says when it starts by itself.
+- **Changed** A sprint's group id is the sprint's number, `active:42`, not the number with its name. Each row's side
+  column carries the story's decisions in `side.decisions`. The tab's own `decisions` list is gone, as the page never read it.
+- **Fixed** A ticket's `stage` is sent only when it has one, as the old app sent none.
+
 ## v1.310.4 · 2026-11-06
 
 ### After a push, a card reads as it did in the old app

@@ -11,12 +11,12 @@ import { replay, type RebaseWorld } from './rebase.ts'
 import { bigger, LANE_KIND, releaseCut, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
-const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env]   // the lanes (LANE=) whose push is released at once (the maintainer, 2026-10-23)
-const RUST = laneBy('id', 'rust')!.env
-const SWITCH = /rust.switch/i                      // the one Rust item that releases (the maintainer, 2026-10-30: "No releases")
+// The lanes (LANE=) whose push is released at once: app, bugs (2026-10-23) and Rust (2026-11-06, the maintainer picked it:
+// the Rust app is the one people run)
+const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env, laneBy('id', 'rust')!.env]
 
-// Whether a push of <title> is released: the app's and bugs' always; a Rust piece only at the switch
-export const releases = (lane: string, title = '') => RELEASING.includes(lane) || (lane === RUST && SWITCH.test(title))
+// Whether a push is released: the app's, bugs' and Rust's; the cut itself skips when no shipped file changed
+export const releases = (lane: string) => RELEASING.includes(lane)
 
 export type PushWorld = RebaseWorld & ReleaseWorld & {
   lane: string                                      // '' (the queue), bugs, testfix: which runner pushes
@@ -80,12 +80,12 @@ export async function pushOnly(w: PushWorld, sha: string): Promise<boolean> {
 }
 
 // Under the ship lock: <sha> pushed, then main released (a Queue or Bugs item; a test fix only pushes); false when the push could not land
-export async function pushAndRelease(w: PushWorld, sha: string, title = ''): Promise<boolean> {
+export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean> {
   w.hold({ what: `push and release of ${short(sha)}`, next: `pushes ${short(sha)} and releases` })
   try {
     const pushed = await pushOnly(w, sha)
     if (!pushed) return false
-    if (releases(w.lane, title)) {                   // a test fix goes out with the next release (or the watchdog's cut)
+    if (releases(w.lane)) {                   // a test fix goes out with the next release (or the watchdog's cut)
       w.keepKind(bigger(w.kindLeft(), LANE_KIND[w.lane] ?? ''))   // the lane's bump, kept until a cut lands
       releaseCut(w)
     }

@@ -19,8 +19,8 @@ export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-w
   'skipped whatever the size. Tests: one end-to-end test that runs `prw` as a program with the fake gh. Also one test of ' +
   "its own for each irreversible act your item names (a git push with a lease, a rebase's force push, a merge, a GitHub " +
   "comment or review post, a Jira write), each written first and seen failing, as the item's Act tests list them. Write " +
-  'unit tests only for the state machine and time math. Your push is not released, no version bump; only the item named ' +
-  'rust-switch releases.'
+  'unit tests only for the state machine and time math. Your push is released at once, like an app push (the maintainer, 2026-11-06): when it changes ' +
+  'what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.'
 
 // The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
 export function failedTests(log: string): string[] {

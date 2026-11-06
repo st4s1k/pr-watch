@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket goes to Done when Jira shows a Done status, from any step
+
+- **Fixed** A ticket whose Jira status is of the Done category now reads Closed after the next check, from any step.
+  Tickets stuck in test, plan or Not yours under a Closed row are moved, and a closed ticket sends no more Not yours
+  reminders.
+- **Changed** The move to Done writes nothing to Jira or GitHub and clears a parked mark, as any move does. A ticket
+  already in Done, or whose Jira status is not of the Done category, stays as it is.
+
 ### PR Watch's session-only skills load only in its own sessions
 - **Changed** Four skills no longer show up in your own Claude sessions: `pr-check`, `pr-conflict`, `pr-fix` and `pr-implement`. Only the sessions PR Watch starts load them.
 - **Changed** `prw install` keeps their copies in the state folder and links them in `session-skills/`, a plugin folder. Fix, conflict, check, plan and build sessions get it with `--plugin-dir`.

@@ -44,6 +44,9 @@ pub struct Facts<'a> {
 /// The move the picture asks of the step table in `step`: (event, why), or none.
 pub fn event<'a>(step: &str, facts: &'a Facts) -> Option<(&'static str, &'a str)> {
     let ended = !facts.prs.is_empty() && facts.prs.iter().all(|pr| !pr.open());
+    if facts.done && step != "done" && !AFTER_PR.contains(&step) {
+        return Some(("all_merged", "Jira says Done"));
+    }
     if AFTER_PR.contains(&step) && ended {
         if facts.done {
             return Some(("all_merged", "Jira says Done and no PR is open"));
@@ -192,7 +195,7 @@ fn pass(
             "not_yours" => true,
             _ => false,
         };
-        if free && facts.mine && !facts.claimed {
+        if free && facts.mine && !facts.claimed && !facts.done {
             match work::found(state_dir, conn, key) {
                 Ok(found) => facts.on_it = found,
                 Err(why) => {
@@ -303,6 +306,8 @@ mod tests {
             "the session finishes it"
         );
         assert_eq!(event("pr", &facts(&[], true)), None, "no PR to read");
+        assert_eq!(event("plan", &facts(&[], true)).unwrap().0, "all_merged");
+        assert_eq!(event("done", &facts(&[], true)), None, "done stays");
     }
 
     #[test]

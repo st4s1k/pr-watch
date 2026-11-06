@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The README pictures are taken again
+
+- **Fixed** Nothing changes in the app. The release's README pictures failed since v1.303.0 and stayed old. The pictures script waited for a PR card that the page now draws as a one-line row. It now waits for the row.
+- **Fixed** The `my-tickets` picture waited for a gallery state that was renamed, "a story opened: its subtasks in its card". It now uses the new name.
+
 ## v1.307.1 · 2026-11-06
 
 ### A subtask line gives the title more room, steps in under its story and has a one-line head

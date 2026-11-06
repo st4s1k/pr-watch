@@ -32,7 +32,7 @@
 #     my-prs-map.png          A card's Map: "Where it is", a PR that waits for GitHub, from the gallery
 #     my-tickets-map.png      A ticket's Map: "Where it is", a ticket at Building, from the gallery
 #     cards-map.png           A teammate's PR's Map: "Where it is", a reviewed PR at Approved, from the gallery
-#     my-tickets.png          A story's card opened on My tickets, a subtask expanded, from the gallery
+#     my-tickets.png          A story's card opened on My tickets, its subtasks inside, from the gallery
 #     questions-for-others.png  Questions for others alone: a question that blocks, opened, with its copies and the
 #                                        answer box, from the gallery
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
@@ -467,7 +467,8 @@ try:
                        {"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": CHECK},
                        {"repo": "api", "pr": 199, "lines": 11, "why": "auto", "at": CHECK, "private": True}], file)
         fresh(f"{url}&theme={THEME}")
-        queued = cards + " && document.querySelectorAll('#lineList [data-line]').length >= 3"
+        queued = ("document.querySelectorAll('.card, .onerow').length && typeof state !== 'undefined' && state && state.update"   # a PR is a line until opened
+                  " && document.querySelectorAll('#lineList [data-line]').length >= 3")
         shot("cards", 1240, None, queued, header=False, clip=part("#prs"))
         shot("review-queue", 1240, None, queued, header=False, clip=part("#lineBox"))
         # a phone's column is narrow: the Queued band and the others show one line per PR, so no .card may be drawn
@@ -518,10 +519,10 @@ try:
                                       + " && document.querySelectorAll('.gstate[data-state=\"a reviewed PR at Approved\"] svg g.b').length > 0",
              header=False, clip=part('.gstate[data-state="a reviewed PR at Approved"] .statemap-frame', pad=0))
 
-        # A story's card on My tickets: its subtasks, one expanded, and its comments, from the gallery
+        # A story's card on My tickets: its subtasks inside, and its comments, from the gallery
         fresh(f"{base}/gallery?t={token}&only=mytickets&theme={THEME}")
-        shot("my-tickets", 1240, None, drawn("a story opened, a subtask expanded", "tickets-frame"),
-             header=False, clip=part('.gstate[data-state="a story opened, a subtask expanded"] .tickets-frame', pad=0))
+        shot("my-tickets", 1240, None, drawn("a story opened: its subtasks in its card", "tickets-frame"),
+             header=False, clip=part('.gstate[data-state="a story opened: its subtasks in its card"] .tickets-frame', pad=0))
 
         # Questions for others: the gallery's first state, a question that blocks, opened
         fresh(f"{base}/gallery?t={token}&only=questions&theme={THEME}")

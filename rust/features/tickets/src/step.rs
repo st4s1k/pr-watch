@@ -103,8 +103,9 @@ fn moves() -> Vec<Move<Step>> {
         (Step::NotYours, "back_on_it", Step::Plan, BACK),
         (Step::Stopped, "resume", Step::Read, RESUMERS),
     ];
-    for from in [Step::Pr, Step::Finishing, Step::Over] {
-        rows.push((from, "all_merged", Step::Done, CHECK));
+    // Jira's Done wins from every step but Done itself; after the PR steps the check also waits for no PR open.
+    for from in Step::ALL.iter().filter(|from| **from != Step::Done) {
+        rows.push((*from, "all_merged", Step::Done, CHECK));
     }
     for from in WORKING {
         rows.push((from, "reassigned", Step::NotYours, CHECK_OR_YOU));

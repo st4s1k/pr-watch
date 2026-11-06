@@ -154,6 +154,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-06): text and number fields are on the dotted underline too. No box and no fill at rest; a soft box on
   hover and focus. An empty one shows a grey example. A click on the value side focuses it. The search and a box of
   several lines keep their box. Control text goes back to 14 px. The dev chat added this, from the topic app-look-parity.
+  Then (2026-11-06): solid means type, dotted means pick. A typed field (text, number, password, the title you rename
+  in the header) has a thin solid line. It is neutral and at least 3:1 against the panel in every theme (WCAG 1.4.11,
+  the token `--field-line`). A dropdown keeps its dotted line; typed fields were dotted too. On hover and focus the
+  line, or the box, takes the theme's accent (`--hl`, green in Spring, amber in Steampunk). Both number fields show
+  their arrows on hover and focus only. Mode's chosen segment wears the accent too, not blue. A typed value starts
+  where a dropdown's word, the switch and the tiles do. The sidebar's chosen section, links and Uninstall share one
+  left edge. The bar with Undo last save is at the bottom of the sheet, whatever the content, and "Config file" names
+  the path above it. General's fold is called "More options"; the sidebar's page keeps "Advanced". The dev chat added
+  this, from the Settings › General look findings.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".
@@ -6606,7 +6615,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   first, not 38. Why: the item "Settings in Rust" part 1 (the maintainer, 2026-10-31: "settings is not the same"; General
   said "Your name on this page" and showed no field; 2026-11-03: the only way back was the menu bar app).
   Then (2026-11-06): the title in the dashboard's header renames in place. A double-click makes it a field in the title's
-  own font, size and colour, with the dotted underline of the one-line fields; what you type shows as the title. Enter
+  own font, size and colour, with the underline of the typed fields (dotted until 2026-11-06, solid now). What you type
+  shows as the title. Enter
   saves through this setting's save (Undo last save works), Escape puts the old title back, a click away saves, as
   Finder's rename does, and an empty title keeps the old one. The hover says "Double-click to rename". The maintainer:
   "double click from main page on the title should make it an input, editable with an underline, but keep the font

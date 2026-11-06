@@ -1,1 +1,1 @@
-<summary hx-post="/settings/{{ section.key }}/fold?t={{ token }}" hx-params="open" hx-vals='{"open": "{{ "0" if open else "1" }}"}' hx-swap="outerHTML" hx-target="this">Advanced</summary>
+<summary hx-post="/settings/{{ section.key }}/fold?t={{ token }}" hx-params="open" hx-vals='{"open": "{{ "0" if open else "1" }}"}' hx-swap="outerHTML" hx-target="this">{{ "More options" if section.key == "general" else "Advanced" }}</summary>

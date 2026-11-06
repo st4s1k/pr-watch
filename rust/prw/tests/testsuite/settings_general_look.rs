@@ -1,0 +1,268 @@
+//! Settings › General, after the maintainer's look findings (2026-11-06, the dev chat's UX pass): the custom minutes field
+//! has its example, the bar sits at the bottom of the sheet, typed values and dropdown values start at one left edge,
+//! the sidebar has one, the page's fold is "More options", a typed field has a thin solid line reaching 3:1 that turns
+//! to the theme's accent on hover and focus (a dropdown keeps its dotted line), both number fields show their arrows
+//! alike, and Mode's chosen segment wears the accent. Each runs in headless Chrome against the real server.
+use crate::common;
+
+use common::browser;
+use common::server::Server;
+use common::PRW;
+use serde_json::json;
+use testkit::Sandbox;
+
+const CONFIG: &str = r#"{"me": "me", "title": "Team PR watch", "repos": [{"repo": "acme/api", "name": "api"}], "check_interval": 90}"#;
+
+fn started() -> (Sandbox, Server) {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let server = Server::start(&s, &[]);
+    (s, server)
+}
+
+/// What the scripts share: a colour as numbers (a canvas reads `color-mix` too), the accent as the page's own tokens
+/// give it, the contrast of two colours (WCAG), and every style rule even inside a layer.
+const TOOLS: &str = r#"
+  document.querySelectorAll('details').forEach(d => { d.open = true; });
+  const px = c => { const k = document.createElement('canvas').getContext('2d'); k.fillStyle = '#000'; k.fillStyle = c; k.fillRect(0, 0, 1, 1); return [...k.getImageData(0, 0, 1, 1).data].slice(0, 3).join(','); };
+  const token = (name, prop = 'color') => { const i = document.createElement('i'); i.style[prop] = 'var(--' + name + ')'; document.body.append(i); const c = getComputedStyle(i)[prop]; i.remove(); return px(c); };
+  const lum = c => { const [r, g, b] = c.split(',').map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const rules = list => [...list].flatMap(r => r.cssRules && !r.selectorText ? rules(r.cssRules) : [r]);
+  const sheet = () => [...document.styleSheets].flatMap(s => rules(s.cssRules));
+  const typed = () => [...document.querySelectorAll('main input[type=text], main input[type=number]')].filter(el => !el.closest('.wp-in, #groupRows'));
+"#;
+
+#[test]
+fn the_custom_minutes_field_shows_a_grey_example() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const n = document.querySelector('.timefield .tnum');
+  const grey = token('muted');
+  return [n.placeholder, px(getComputedStyle(n, '::placeholder').color) === grey, n.value];"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert_eq!(got, json!(["custom", true, ""]), "{got}");
+}
+
+#[test]
+fn the_bar_is_at_the_bottom_of_the_sheet_and_the_path_says_what_it_is() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const bottom = el => el.getBoundingClientRect().bottom;
+  const path = document.querySelector('.cfgmain .path');
+  const file = path.lastElementChild || path;
+  return {{ gap: bottom(document.querySelector('#settings')) - bottom(document.querySelector('.actions')),
+    path: path.textContent.replace(/\s+/g, ' ').trim(), grey: px(getComputedStyle(file).color) === token('muted') }};"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert!(
+        got["gap"].as_f64().unwrap().abs() < 1.0,
+        "the bar ends the sheet: {got}"
+    );
+    assert!(
+        got["path"].as_str().unwrap().starts_with("Config file ")
+            && got["path"].as_str().unwrap().ends_with("config.json"),
+        "{got}"
+    );
+    assert_eq!(got["grey"], true, "the path is grey: {got}");
+}
+
+#[test]
+fn typed_values_dropdown_values_and_the_sheets_other_controls_start_at_one_left_edge() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const left = el => el.getBoundingClientRect().left;
+  const inner = el => {{ const s = getComputedStyle(el); return left(el) + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft); }};
+  const words = el => {{ const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; }};
+  const motion = document.querySelector('input[data-look=motion]').closest('.field');
+  const edge = left(document.querySelector('.field .controls'));
+  const at = {{
+    title: inner(document.querySelector('input[name=title]')),
+    keep: inner(document.querySelector('main input[type=number]:not(.tnum)')),
+    dropdown: words(document.querySelector('.timefield .tpick + .wp .wp-w')),
+    mode: words(document.querySelector('.tt-label')),
+    toggle: left(motion.querySelector('.track')),
+    tile: left(document.querySelector('.tt-tile')) }};
+  const off = Object.entries(at).filter(([, x]) => Math.abs(x - edge) > .6);
+  const nav = document.querySelector('.cfgnav a.here');
+  const box = [nav, ...document.querySelectorAll('.cfgfoot a'), document.getElementById('cfgUninstall')].map(left);
+  const label = [nav.querySelector('.nm'), ...document.querySelectorAll('.cfgfoot a')].map(words);
+  const name = motion.querySelector('.name'), track = motion.querySelector('.track');
+  const mid = r => (r.top + r.bottom) / 2;
+  const range = document.createRange(); range.selectNodeContents(name.firstChild);
+  return {{ edge, off, box, label, toggle: mid(track.getBoundingClientRect()), name: mid(range.getBoundingClientRect()) }};"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert_eq!(
+        got["off"],
+        json!([]),
+        "one left edge in the field column: {got}"
+    );
+    let same = |key: &str| {
+        let all: Vec<f64> = got[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        all.iter().all(|x| (x - all[0]).abs() < 0.6)
+    };
+    assert!(
+        same("box"),
+        "the pill, the links and Uninstall start together: {got}"
+    );
+    assert!(
+        same("label"),
+        "the labels and the links start together: {got}"
+    );
+    assert!(
+        (got["toggle"].as_f64().unwrap() - got["name"].as_f64().unwrap()).abs() < 1.0,
+        "the toggle is level with its label's middle: {got}"
+    );
+}
+
+#[test]
+fn the_pages_fold_is_more_options_and_the_sidebar_keeps_advanced() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  return [document.querySelector('details.advanced > summary').textContent.trim(),
+    document.querySelector('.cfgnav a[data-sec=advanced] .nm').textContent.trim()];"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert_eq!(got, json!(["More options", "Advanced"]), "{got}");
+    // the fold's own answer, and another section's fold, are as before
+    let page = |path: &str| {
+        server
+            .get(&format!(
+                "{path}{}t={}",
+                common::server::join(path),
+                server.token
+            ))
+            .body
+    };
+    assert!(page("/settings/checking").contains(">Advanced</summary>"));
+    assert!(page("/settings/general").contains(">More options</summary>"));
+}
+
+#[test]
+fn a_typed_field_has_a_thin_solid_line_reaching_3_to_1_and_a_dropdown_keeps_its_dotted_one() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const themes = ['light', 'dark', 'githublight', 'githubdark', 'ocean', 'cosmic', 'steampunk', 'spring', 'springnight'];
+  const out = {{ low: [], style: [], dotted: [] }};
+  for (const t of themes) {{
+    document.documentElement.dataset.theme = t;
+    const panel = px(getComputedStyle(document.querySelector('.cfgsheet')).backgroundColor);
+    for (const el of typed()) {{
+      const s = getComputedStyle(el);
+      if (s.borderBottomStyle !== 'solid' || s.borderBottomWidth !== '1px') out.style.push(t + ' ' + el.name);
+      const c = contrast(px(s.borderBottomColor), panel);
+      if (c < 3) out.low.push(t + ' ' + el.name + ' ' + c.toFixed(2));
+      out.min = Math.min(out.min || 99, c);
+    }}
+    const wp = getComputedStyle(document.querySelector('.wp'));
+    if (wp.borderBottomStyle !== 'dotted') out.dotted.push(t);
+  }}
+  out.count = typed().length;
+  return out;"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert!(got["count"].as_u64().unwrap() >= 3, "{got}");
+    assert_eq!(got["style"], json!([]), "a 1px solid line at rest: {got}");
+    assert_eq!(
+        got["low"],
+        json!([]),
+        "3:1 against the panel in every theme: {got}"
+    );
+    assert_eq!(
+        got["dotted"],
+        json!([]),
+        "a dropdown keeps its dotted line: {got}"
+    );
+}
+
+#[test]
+fn hover_and_focus_take_the_themes_accent_for_a_typed_field_and_a_dropdown() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const out = {{}};
+  const hits = (has) => sheet().filter(r => r.selectorText && r.selectorText.includes(':hover') && has(r.selectorText) && r.style.cssText.includes('var(--hl)'));
+  out.hoverField = hits(s => /input/.test(s) && !s.includes('.wp')).length > 0;
+  out.hoverWord = hits(s => /\.wp:hover/.test(s)).length > 0;
+  for (const t of ['spring', 'springnight', 'steampunk']) {{
+    document.documentElement.dataset.theme = t;
+    const accent = token('hl');
+    const bad = typed().filter(el => {{ el.focus(); const s = getComputedStyle(el); const c = [s.borderTopColor, s.borderLeftColor, s.borderRightColor, s.borderBottomColor].map(px); el.blur(); return c.some(x => x !== accent); }});
+    out['focus ' + t] = bad.map(el => el.name);
+    const on = document.querySelector('.tseg > label.on');
+    out['mode ' + t] = [px(getComputedStyle(on).color) === accent, px(getComputedStyle(on).backgroundColor) === token('hl-bg', 'backgroundColor')];
+  }}
+  return out;"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert_eq!(
+        got["hoverField"], true,
+        "hovering a field shows the accent: {got}"
+    );
+    assert_eq!(
+        got["hoverWord"], true,
+        "hovering a dropdown shows the accent: {got}"
+    );
+    for theme in ["spring", "springnight", "steampunk"] {
+        assert_eq!(
+            got[format!("focus {theme}")],
+            json!([]),
+            "focus is the accent in {theme}: {got}"
+        );
+        assert_eq!(
+            got[format!("mode {theme}")],
+            json!([true, true]),
+            "Mode's chosen segment is the accent in {theme}: {got}"
+        );
+    }
+}
+
+#[test]
+fn both_number_fields_hide_their_arrows_at_rest_and_show_them_on_hover_and_focus() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{TOOLS}
+  const numbers = [...document.querySelectorAll('main input[type=number]')];
+  const arrows = pick => sheet().filter(r => r.selectorText && r.selectorText.includes('spin-button') && pick(r.selectorText));
+  const shown = (r, opacity) => r.style.opacity === opacity && numbers.every(el => el.matches(r.selectorText.replace(/::?[-\w]*spin-button/g, '').replace(/:(hover|focus)/g, '')));
+  return {{ kinds: numbers.map(el => el.classList.contains('tnum') ? 'tnum' : el.name),
+    hidden: arrows(s => !/:(hover|focus)/.test(s)).some(r => shown(r, '0')),
+    shown: ['hover', 'focus'].map(on => arrows(s => s.includes(':' + on)).some(r => shown(r, '1'))),
+    appearance: numbers.map(el => getComputedStyle(el).appearance) }};"#
+    );
+    let Some(got) = browser::run(&server, "/settings/general", &script) else {
+        return;
+    };
+    assert_eq!(got["kinds"].as_array().unwrap().len(), 2, "{got}");
+    assert_eq!(got["hidden"], true, "no arrows at rest, in both: {got}");
+    assert_eq!(
+        got["shown"],
+        json!([true, true]),
+        "arrows on hover and on focus, in both: {got}"
+    );
+    assert_eq!(got["appearance"][0], got["appearance"][1], "{got}");
+}

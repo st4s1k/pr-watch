@@ -2,7 +2,7 @@
 // The maintainer, 2026-11-06: "double click from main page on the title should make it an input, editable with an
 // underline, but keep the font style and size as it was when not editable, out would be like a preview before hitting
 // enter and saving". A double-click turns the title into a field with the title's own look (titlerename.css adds the
-// dotted underline of the one-line fields), so what you type is the title as you see it. Enter saves, Escape puts the
+// solid underline of the typed fields), so what you type is the title as you see it. Enter saves, Escape puts the
 // old title back, and a click away saves, as Finder's rename does ("no keep it as in finder"). An empty title or the
 // same one saves nothing. The save is Settings' own for the Title setting (POST /settings/general/save), so Undo last
 // save lists it. mount(h1, {saved, toast}): saved(title) after a save lands.

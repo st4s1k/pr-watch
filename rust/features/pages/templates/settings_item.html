@@ -10,7 +10,7 @@
 {% if item.head %}<div class="agroup">{{ item.head }}</div>{% endif %}
 {% if item.first_model %}<div class="mhead" aria-hidden="true"><span>Model</span><span>Effort</span></div>{% endif %}
 {% set only = item.parts | length == 1 %}
-<div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}{% if item.models %} mrow{% endif %}{% if only and item.parts[0].kind == "switch" %} swf{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}">
+<div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}{% if item.models %} mrow{% endif %}{% if only and item.parts[0].kind in ["switch", "motion"] %} swf{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}">
   <div class="top">
     {% if item.wide %}<span class="name">{{ item.name }}</span>{% else %}<label class="name" for="f-{{ item.parts[0].fid }}">{{ item.name }}</label>{% endif %}
     {% if item.help %}{{ tip(item.help, docs, section.doc) }}{% endif %}

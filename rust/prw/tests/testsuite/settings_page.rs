@@ -93,7 +93,7 @@ fn a_field_shows_what_is_saved_is_checked_as_you_type_and_save_shows_after_a_cha
             .body
             .contains(r#"<option value="other" selected>Other</option>"#)
             && reply.body.contains(r#"<input type="hidden" name="check_interval" value="90">"#)
-            && reply.body.contains(r#"class="tnum" min="0" step="any" aria-label="Check PRs every, a number" value="1.5""#),
+            && reply.body.contains(r#"class="tnum" placeholder="custom" min="0" step="any" aria-label="Check PRs every, a number" value="1.5""#),
         "{}",
         reply.body
     );

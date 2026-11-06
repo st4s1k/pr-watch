@@ -1,7 +1,7 @@
 //! A double-click on the dashboard's title turns it into a field in place (the maintainer, 2026-11-06: "double click
 //! from main page on the title should make it an input, editable with an underline, but keep the font style and size as
 //! it was when not editable, out would be like a preview before hitting enter and saving"). The field has the title's
-//! font, size, weight and colour and the dotted underline of the one-line fields. Enter and a click away save through
+//! font, size, weight and colour and the solid underline of the typed fields. Enter and a click away save through
 //! Settings' save (the Title setting), Escape restores, an empty title keeps the old one (the maintainer, 2026-11-06:
 //! "no keep it as in finder"). Each runs in headless Chrome against the real server (`common/browser.rs`).
 use crate::common;
@@ -35,6 +35,8 @@ const SCRIPT: &str = r#"
   const s = getComputedStyle(field());
   out.during = look(field());
   out.underline = [s.borderBottomStyle, s.borderBottomWidth, s.borderTopStyle === 'none' || s.borderTopColor === 'rgba(0, 0, 0, 0)'];
+  const probe = document.createElement('i'); probe.style.color = 'var(--hl)'; document.body.append(probe);
+  out.accent = [document.activeElement === field(), s.borderBottomColor === getComputedStyle(probe).color];
   out.start = field().value;
   type('Harbour PR watch'); await sleep(20);
   out.preview = [field().value, calls.length];
@@ -68,8 +70,13 @@ fn a_double_click_on_the_title_edits_it_in_place_and_enter_or_a_click_away_saves
     );
     assert_eq!(
         got["underline"],
-        json!(["dotted", "1px", true]),
-        "a dotted underline, no box: {got}"
+        json!(["solid", "1px", true]),
+        "a solid underline, no box: {got}"
+    );
+    assert_eq!(
+        got["accent"],
+        json!([true, true]),
+        "its line is the theme's accent while it is focused: {got}"
     );
     assert_eq!(got["start"], "Team PR watch", "{got}");
     assert_eq!(

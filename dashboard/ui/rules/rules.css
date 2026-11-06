@@ -48,6 +48,7 @@
   .rr-s select, .rr-s input[type=text] { appearance: none; font: inherit; color: inherit; min-width: 0; width: auto; padding: 0 0 1px; margin: 0;
     border: 0; border-bottom: 1px dotted var(--muted); border-radius: 0; background: none; field-sizing: content; text-overflow: clip; }
   .rr-s select { background-image: none; }
+  .rr-s input[type=text] { border-bottom: 1px solid var(--field-line); }   /* typed is solid, picked is dotted */
   .rr-s input[type=text]::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
   .rr-s select:focus-visible, .rr-s input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-s); }
   .rr-s input::-webkit-calendar-picker-indicator { display: none; }

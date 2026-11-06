@@ -5,7 +5,7 @@
   <div class="secsub">{{ section.about }}</div>
   {% if broken %}
   <div class="problems" role="alert">{{ broken }}. Nothing is checked until it reads again. Undo last save puts back the version before the last save, or fix it by hand.</div>
-  <div class="path">{{ config_path }}</div>
+  <div class="path"><span class="plab">Config file</span> <span class="pfile">{{ config_path }}</span></div>
   <div class="actions" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
   {% else %}
   <form id="form-{{ section.key }}" hx-post="/settings/{{ section.key }}/check?t={{ token }}" hx-trigger="input changed delay:300ms, change, submit" hx-swap="none">
@@ -19,7 +19,7 @@
       {% for item in advanced %}{% include "settings_item.html" %}{% endfor %}
     </details>
     {% endif %}
-    <div class="path">{{ config_path }}</div>
+    <div class="path"><span class="plab">Config file</span> <span class="pfile">{{ config_path }}</span></div>
     <div class="actions" id="foot-{{ section.key }}">{% include "settings_foot.html" %}</div>
   </form>
   {% endif %}

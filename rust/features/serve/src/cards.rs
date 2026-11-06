@@ -27,13 +27,10 @@ pub fn routes() -> Router<App> {
             "/api/map/review",
             get(|app: State<App>, ask: Ask| map(app, ask, Which::Review)),
         )
-        .route(
-            "/api/map/diagram",
-            get(|app: State<App>| picture(app, Part::Pr)),
-        )
+        .route("/api/map/diagram", get(parted))
         .route(
             "/api/map/review/diagram",
-            get(|app: State<App>| picture(app, Part::Review)),
+            get(|app: State<App>| picture(app, Some(Part::Review))),
         )
 }
 
@@ -135,8 +132,17 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
     }
 }
 
-async fn picture(State(app): State<App>, part: Part) -> Response {
-    match prw_cards::diagram(&app.shared.registry, &part) {
+/// One part of the picture, `?part=pr` (the default) or `step`.
+async fn parted(app: State<App>, Query(ask): Ask) -> Response {
+    picture(
+        app,
+        Part::named(ask.get("part").map_or("pr", String::as_str)),
+    )
+    .await
+}
+
+async fn picture(State(app): State<App>, part: Option<Part>) -> Response {
+    match part.and_then(|part| prw_cards::diagram(&app.shared.registry, &part)) {
         Some((svg, css)) => Json(json!({"ok": true, "svg": svg, "css": css})).into_response(),
         None => (
             StatusCode::BAD_REQUEST,

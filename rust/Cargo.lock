@@ -1802,6 +1802,7 @@ dependencies = [
  "prw-mainred",
  "prw-pr",
  "prw-settings",
+ "prw-tickets",
  "serde_json",
 ]
 

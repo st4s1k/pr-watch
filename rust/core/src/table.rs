@@ -98,6 +98,8 @@ pub struct Row {
     pub event: &'static str,
     pub to: &'static str,
     pub by: &'static [Who],
+    /// False: the Stages picture leaves this row out (the check's merged and closed, the app's picks).
+    pub drawn: bool,
 }
 
 /// A move a state expects after a key enters it: the table `table` takes the key, or one tied to it, to one of
@@ -141,12 +143,14 @@ pub fn build<S: Copy>(
             event,
             to: def(to).id,
             by,
+            drawn: true,
         })
         .chain(moves.iter().map(|&(from, event, to, by)| Row {
             from: Some(def(from).id),
             event,
             to: def(to).id,
             by,
+            drawn: true,
         }))
         .collect();
     TableDef {
@@ -158,6 +162,25 @@ pub fn build<S: Copy>(
 }
 
 impl TableDef {
+    /// More moves, which the Stages picture does not draw: they are too many or say nothing a box does not.
+    pub fn quiet<S: Copy>(mut self, def: fn(S) -> StateDef, moves: &[Move<S>]) -> TableDef {
+        self.rows
+            .extend(moves.iter().map(|&(from, event, to, by)| Row {
+                from: Some(def(from).id),
+                event,
+                to: def(to).id,
+                by,
+                drawn: false,
+            }));
+        self
+    }
+
+    /// The rows `hide` names are left out of the Stages picture.
+    pub fn undraw(mut self, hide: impl Fn(&Row) -> bool) -> TableDef {
+        self.rows.iter_mut().for_each(|row| row.drawn &= !hide(row));
+        self
+    }
+
     /// A key entering `state` expects `expect` next.
     pub fn expecting(mut self, state: &'static str, expect: Expect) -> TableDef {
         self.expects.push((state, expect));
@@ -298,6 +321,7 @@ mod tests {
                 event: "go",
                 to: "fixing",
                 by: none,
+                drawn: true,
             }],
             ..TableDef::default()
         };
@@ -307,6 +331,7 @@ mod tests {
             event: "x",
             to: "gone",
             by: none,
+            drawn: true,
         });
         assert!(table.check().unwrap_err().contains("no state"));
     }

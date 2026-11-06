@@ -153,7 +153,10 @@ fn a_card_gives_the_time_its_pr_was_opened_beside_its_last_activity() {
     let server = serve(&s, &[]);
     let card = get(&server, "/api/status")["repos"][0]["prs"][0].clone();
     assert_eq!(card["createdAt"], "2026-11-03T08:00:00Z", "{card}");
-    assert!(card["activeAt"].is_string(), "its last activity stays: {card}");
+    assert!(
+        card["activeAt"].is_string(),
+        "its last activity stays: {card}"
+    );
 }
 
 #[test]

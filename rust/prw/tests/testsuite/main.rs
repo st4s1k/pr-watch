@@ -27,6 +27,7 @@ mod act_sprint_move;
 mod act_switch;
 mod act_triage_assign;
 mod cards_calls;
+mod cards_ci_dot;
 mod cards_comment_words;
 mod cards_pills;
 mod cards_ready;

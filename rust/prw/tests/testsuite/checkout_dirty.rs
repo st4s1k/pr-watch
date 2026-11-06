@@ -7,7 +7,7 @@ use common::gitworld::{git, picture, remote, send, Remote};
 use common::server::Server;
 use common::{wait, World, CONFIG};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The checkout at the PR's head with `b.txt` edited, then a teammate's push: the checkout is behind and dirty.
 fn behind_and_dirty(w: &World) -> (Remote, PathBuf, String) {
@@ -121,7 +121,7 @@ fn throw_away_leaves_a_clean_checkout_at_the_head() {
 }
 
 /// A new file beside the edit: both are left over.
-fn leave_a_new_file(folder: &PathBuf) {
+fn leave_a_new_file(folder: &Path) {
     std::fs::write(folder.join("notes.txt"), "scribbles\n").unwrap();
 }
 

@@ -1,7 +1,7 @@
 //! Where a ticket's work stands, as Jira moves see it: the points reached now, `(key, point, words)`, from the kept
-//! read and the PRs' kept pictures. pr: a ticket whose PR opened (or merged). merge: a ticket with a parent whose PRs
-//! all merged. story: a ticket with no parent whose PRs all merged, and a story each of whose subtasks is done or
-//! merged, one at least merged. Nothing under a story that is not yours.
+//! read and the PRs' kept pictures. pr: a ticket whose PR opened (or merged). merge: a subtask whose PRs
+//! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
+//! of whose subtasks is done or merged, one at least merged. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
 use prw_core::keep;
@@ -20,6 +20,14 @@ pub const WORDS: [(&str, &str); 4] = [
     ("story", "Its last subtask merged"),
 ];
 const OWN: &str = "Its PR merged";
+
+/// The story a ticket belongs to: its parent, only when the ticket is a real subtask. A Task under an epic is a lone
+/// ticket, as in the old app's `search.story`.
+pub fn story_of(row: &Value) -> Option<&str> {
+    row["parent"]["key"]
+        .as_str()
+        .filter(|_| row["subtask"] == true)
+}
 
 pub fn words(point: &str) -> &'static str {
     WORDS
@@ -48,7 +56,7 @@ pub fn foreign(read: &Value) -> HashSet<String> {
         .collect();
     all.iter()
         .filter(|row| row["mine"] == true)
-        .filter_map(|row| row["parent"]["key"].as_str())
+        .filter_map(|row| story_of(row))
         .filter(|story| !yours.contains(story))
         .map(String::from)
         .collect()
@@ -82,7 +90,7 @@ pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, Stri
             ours.iter().all(|one| one.merged || one.closed) && ours.iter().any(|one| one.merged);
         if finished {
             merged.insert(key.as_str());
-            out.push(if rows[key.as_str()]["parent"].is_object() {
+            out.push(if story_of(rows[key.as_str()]).is_some() {
                 ((*key).clone(), "merge", words("merge").to_string())
             } else {
                 ((*key).clone(), "story", OWN.to_string())
@@ -91,7 +99,7 @@ pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, Stri
     }
     let mut stories: HashMap<&str, Vec<&Value>> = HashMap::new();
     for row in rows.values() {
-        if let Some(story) = row["parent"]["key"].as_str() {
+        if let Some(story) = story_of(row) {
             stories.entry(story).or_default().push(row);
         }
     }

@@ -208,6 +208,24 @@ fn body(text: &str) -> &str {
 }
 
 #[test]
+fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed_in_both_trees() {
+    let line = "A ticket whose For QA says \"Can QA test it: No\"\n  goes to the closed status (TEAM.md names its move), never to Ready to Test.";
+    for tree in both_trees() {
+        let path = ["ticket-workflow", "prw-ticket-workflow"]
+            .iter()
+            .map(|name| tree.join(name).join("SKILL.md"))
+            .find(|path| path.exists())
+            .expect("the ticket workflow skill");
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(
+            text.contains(line),
+            "{} lacks the Can QA test it: No rule",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn only_the_tests_skill_says_red_first() {
     let phrases = [
         "see it fail",

@@ -172,3 +172,8 @@ test('took: seconds under a minute, minutes and seconds above', () => {
   assert.equal(took(59_400), 'took 59s')
   assert.equal(took(192_000), 'took 3m 12s')
 })
+
+test('the builder note says a Rust push is released at once, with CHANGELOG lines under Unreleased', () => {
+  assert.ok(!RUST_NOTE.includes('not released') && !RUST_NOTE.includes('only the item named'))
+  assert.ok(RUST_NOTE.includes('released at once') && RUST_NOTE.includes('## Unreleased'))
+})

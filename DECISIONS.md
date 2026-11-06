@@ -4713,6 +4713,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer, 2026-10-30: "I like native, and I feel icky about desktop apps being web apps", then quiz
   "Keep htmx + Tauri", "I also like hot reloading, no need for mockups", "egui is too limited, after all CSS and HTML
   are very documented and evolved style-wise".
+  Then (2026-11-06): a Rust lane push whose commit changes a file the app ships is released right away, like an app or
+  bugs push, with no "rust-switch" word needed. The Rust app is the one people run now (v1.304.0), so "no release, only
+  the switch releases" no longer holds for releases. Kept: the cut skips when no shipped file changed, and the watchdog's
+  cut 3 h after the newest tag as the backstop. The maintainer picked it on 2026-11-06 (topic release-not-cut). Why: a
+  Rust fix sat unreleased until the 3 h cut, though nothing in a release step spends Claude usage.
 
 - **Rust for everything but UI (2026-10-30).** PR Watch's backend and its dev tools are Rust. JavaScript or
   TypeScript stays only for UI: the page, and the Claude Code plugin behind /devboard (Claude Code loads only

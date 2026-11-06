@@ -189,7 +189,7 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
     w.say(`  ${short(each.sha)} not pushed: ${bugs} bugs queued`)
     return 'held'
   }
-  if (each.sha && !(await pushAndRelease(landing, each.sha, title))) return 'unpushed'
+  if (each.sha && !(await pushAndRelease(landing, each.sha))) return 'unpushed'
   if (each.sha) markShipped(w, (each.shipped ?? [title || w.subject(each.sha)]).filter(Boolean), each.sha)
   for (const p of each.parks) if (!park(w, p.sha, p.why, p.title)) return 'stopping'
   for (const r of each.retries ?? []) if (!retryAlone(w, r.title, r.why)) return 'stopping'

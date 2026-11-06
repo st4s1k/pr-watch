@@ -395,3 +395,43 @@ fn a_stopped_pass_keeps_what_it_did_so_far_and_says_it_was_stopped() {
     assert_eq!(run["did"], json!([["Code", "read `src/a.rs`", "", 1, ""]]));
     server.stop();
 }
+
+#[test]
+fn a_running_card_carries_the_lock_the_old_server_gave_it() {
+    let w = World::new(CONFIG);
+    github(&w);
+    check(&w, T1);
+    say(
+        &w,
+        "2026-11-02T10:00:10Z",
+        &["review", "start-pass", "orders", "201"],
+    );
+    beat(&w, "2026-11-02T10:02:00Z", "3", "reading the code");
+    tool(
+        &w,
+        "2026-11-02T10:02:10Z",
+        "Read",
+        json!({"file_path": "src/a.rs"}),
+    );
+
+    // seven minutes after its newest row: the lock is slow (300 s; stuck from 600 s), with the progress under the old names
+    let server = serve(&w, "2026-11-02T10:09:10Z");
+    let pr = pr_201(&get(&server, "/api/status"));
+    let (lock, progress) = (&pr["lock"], &pr["background"]["progress"]);
+    assert!(
+        lock.is_object(),
+        "a running pass fills the card's lock: {pr:#}"
+    );
+    for key in [
+        "step", "of", "name", "detail", "waiting", "actions", "steps", "did",
+    ] {
+        assert_eq!(lock[key], progress[key], "lock.{key}");
+    }
+    assert_eq!(lock["step"], 3);
+    assert_eq!(lock["detail"], "reading the code");
+    assert_eq!(lock["changedAt"], "2026-11-02T10:02:10Z");
+    assert_eq!(lock["age"], 420);
+    assert_eq!(lock["state"], "slow");
+    assert_eq!(lock["local"], true);
+    server.stop();
+}

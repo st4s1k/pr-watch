@@ -238,13 +238,16 @@ class TicketRows(unittest.TestCase):
         return page.js("[...document.querySelectorAll('#col .s2')].map(l => { const a = l.querySelector('.s2act'),"
                        " st = l.querySelector('.s2st').getBoundingClientRect(), L = l.getBoundingClientRect(),"
                        " pad = parseFloat(getComputedStyle(l).paddingRight), A = a && a.getBoundingClientRect(),"
-                       " k = l.querySelector('.tkey').getBoundingClientRect(), t = l.querySelector('.s2t');"
+                       " k = l.querySelector('.tkey').getBoundingClientRect(), t = l.querySelector('.s2t'), ask = l.querySelector('.s2ask'),"
+                       " first = Math.round(Math.max(k.bottom, st.bottom, t.getBoundingClientRect().bottom));"
                        " return {key: l.dataset.key, right: A && Math.round(A.right), edge: Math.round(L.right - pad),"
                        " status: Math.round(st.left), afterStatus: A ? A.left >= st.right : true,"
                        " statusRow: Math.abs(st.top - k.top) < 8, buttonRow: A ? A.bottom <= l.querySelector('.s2nx').getBoundingClientRect().top + 1 : true,"
                        " cut: t.scrollWidth > t.clientWidth, title: Math.round(t.getBoundingClientRect().width), tip: t.title,"
                        " keyX: Math.round(k.left), storyX: Math.round(document.querySelector('#col .tkrow .tkey').getBoundingClientRect().left),"
-                       " statusW: Math.round(st.width)}; })")
+                       " statusW: Math.round(st.width), "
+                       " height: Math.round(L.height), statusGap: Math.round(st.left - t.getBoundingClientRect().right),"
+                       " askGap: ask && Math.round(ask.getBoundingClientRect().top - first), wordsGap: Math.round(l.querySelector('.says').getBoundingClientRect().top - first)}; })")
 
     def test_a_subtasks_buttons_are_one_column_at_the_far_right_after_its_status(self):
         """The maintainer, 2026-11-06: "buttons are chaotically placed, unpredictable, should be aligned right", then
@@ -281,6 +284,22 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(len({g["status"] for g in got}), 1, f"every status starts at the same x: {got}")
         self.assertEqual(len({g["right"] for g in got if g["right"] is not None}), 1, f"one right edge: {got}")
         self.assertTrue(got[0]["cut"] and got[0]["tip"].startswith("[BE] Obtain Compliance confirmation that"), f"hover has the whole title: {got}")
+
+    def test_the_question_row_with_move_and_not_now_has_room_above_it(self):
+        """The maintainer, 2026-11-06 13:20, on the ux-check picture: the second row with the question and Move / Not now sits
+        tight under the first row. The buttons start 7 px or more under the first row's text (3 to 4 px before), as far as the words of
+        a line with no buttons start, so they never touch it."""
+        got = {g["key"]: g for g in self.lines_in_a_card(550)}
+        self.assertGreaterEqual(got["API-64"]["askGap"], 7, f"Move and Not now start 7 px or more under the first row: {got}")
+        self.assertGreaterEqual(got["API-64"]["askGap"], got["API-63"]["wordsGap"], f"as much room as the words of a line with no buttons have: {got}")
+
+    def test_the_lines_are_one_height_and_a_cut_title_keeps_off_the_status(self):
+        """The ux-check on the 13:20 picture: a line with a button was 2 px taller than one without (the button is 26 px, the
+        row 24), so the lines were 56 and 58 px apart; and a cut title's "..." was 6 px from the status dot. Every line
+        without a Jira question is one height, and the title ends 10 px or more before the status."""
+        got = self.lines_in_a_card(550)
+        self.assertEqual(len({g["height"] for g in got if g["key"] != "API-64"}), 1, f"one line height: {got}")
+        self.assertTrue(all(g["statusGap"] >= 10 for g in got), f"the title ends 10 px or more before the status: {got}")
 
     def test_a_subtask_line_is_indented_under_its_story_so_the_nesting_reads(self):
         """The maintainer, 2026-11-06 12:54: a subtask's key started at the story's key's x. It steps in 12 to 16 px."""

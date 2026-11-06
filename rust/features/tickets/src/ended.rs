@@ -40,9 +40,7 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
             row["status"].as_str().unwrap_or(""),
             &testing::given(state_dir),
         )
-        || prs::by_ticket(conn)
-            .get(key)
-            .is_some_and(|list| list.iter().any(|pr| pr.merged))
+        || prs::delivered(conn, key)
 }
 
 /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner

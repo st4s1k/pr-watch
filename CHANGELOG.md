@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket whose PR merged long ago no longer gets an "Its session ended" record
+
+- **Fixed** A ticket whose PR merged days ago no longer shows "Its session ended", gets no record in Errors and is
+  not started again. The ended check only saw PRs PR Watch still keeps, and a merged PR goes after a day.
+- **Changed** The check now notes the ticket when it sees one of your PRs merged (`ticket-merged`). Plan by itself and
+  Start count that note as a PR, so a delivered ticket is left alone.
+
 ## v1.307.0 · 2026-11-06
 
 ### The first check releases a hold the old Stale-main guard left standing

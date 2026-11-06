@@ -1,16 +1,17 @@
 // ---------- Subtasks · N: the part of a story's opened card on My tickets that lists its subtasks ----------
 // The maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of subtasks"
 // (specs/ticket-redesign.md): a story's row opens its one card, and its subtasks are this part of it, never rows under
-// the story. A head line, "6 closed, 1 not yours · 5 PRs merged", then a box per subtask, in two lines: key ↗ (the
+// the story. A one-line head, "Subtasks · 7 · 6 closed, 1 not yours · 5 PRs merged", then a box per subtask, in two lines: key ↗ (the
 // box's one link, to Jira), short title (the whole one on hover) and its status (a dot and the kind's colour); then where
 // it is (its session's sentence, else its owner line's words; "Nothing left" once it is closed; "· 2 comments" after).
 // A subtask never opens (the maintainer, 2026-10-25: "do we need expandable subtasks? what could be their content?"): a
 // click on its box but its key picks it for the side column (ui/ticketside/), where its comments, "My PRs" (ui/tabjump/)
 // and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now, and a
 // subtask's own button (its "button": Resume, Start, Build it) is there too (onSub(subtask)), in one column at the right of
-// the first row, after the status, at the card's right edge, the same x on every line (the maintainer, 2026-11-06:
-// "should be aligned right", then "all the way to the right, after the status");
-// a line with none keeps the column empty (onMove(subtask, yes)). comments: the one read of the story's card (jiraComments.useComments).
+// the first row, after the status, at the card's right edge, the same right edge on every line (the maintainer, 2026-11-06:
+// "should be aligned right", then "all the way to the right, after the status"); the columns fit their content, so a line
+// with no button gives its width to the title (2026-11-06 12:54), and the subtasks step in under the story's key. Move and
+// Not now are in the second row, at the right edge (onMove(subtask, yes)). comments: the one read of the story's card (jiraComments.useComments).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
 const ticketSubs = (() => {
@@ -25,12 +26,14 @@ const ticketSubs = (() => {
 
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask
   const stuck = s => s.jira && s.jira.stuck;           // a Jira move with no path: its words are the line's owner, amber in the row
-  // the subtask's own button (Resume, Start, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06) and its
-  // Jira move's Move and Not now, in one span: the column at the far right, after the status, the same x on every line
-  const acts = (s, busy, onMove, onSub) => (s.button || asked(s)) && html`<span class="s2act">${s.button && html`<button
-    class=${"small" + (s.button.primary ? " primary" : "")} disabled=${busy} onClick=${() => onSub(s)}>${s.button.label}</button>`}${asked(s) && html`<button
-    class="small primary" disabled=${busy} onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy}
-    onClick=${() => onMove(s, false)}>Not now</button>`}</span>`;
+  // the subtask's own button (Resume, Start, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06): the
+  // column at the far right, after the status, the same right edge on every line, no width on a line with none
+  const own = (s, busy, onSub) => s.button && html`<span class="s2act"><button class=${"small" + (s.button.primary ? " primary" : "")}
+    disabled=${busy} onClick=${() => onSub(s)}>${s.button.label}</button></span>`;
+  // a Jira move's Move and Not now: in the words row, at the right edge, beside the question they answer, so they take no width
+  // from the title in the first row (the maintainer, 2026-11-06 12:54: the columns fit their content)
+  const move = (s, busy, onMove) => asked(s) && html`<span class="s2ask"><button class="small primary" disabled=${busy}
+    onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></span>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
   // where a subtask is: the move asked of you, a failed one, its session's owner line, else the words of its row
   const words = s => asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
@@ -43,16 +46,15 @@ const ticketSubs = (() => {
       <a class="tkey" href=${s.url} target="_blank" rel="noopener">${s.key}<span class="tgo"> ↗</span></a>
       <span class="s2t" title=${s.title}>${s.title}</span>
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
-      ${acts(s, busy, onMove, onSub)}
-      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span></span>
+      ${own(s, busy, onSub)}
+      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${move(s, busy, onMove)}</span>
     </div>`;
   };
 
   function Part({r, busy = false, onMove = () => {}, onSub = () => {}, comments: got = null}) {
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
-    return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}</b>
-      <div class="s2head">${counts(subs, merged)}</div>
-      <div class="fpbody"><div class="fpin">${subs.map(s => line(s, busy, onMove, onSub, got))}</div></div>
+    return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}<span class="s2cnt"> · ${counts(subs, merged)}</span></b>
+      <div class="fpbody"><div class="fpin s2list">${subs.map(s => line(s, busy, onMove, onSub, got))}</div></div>
     </div>`;
   }
 

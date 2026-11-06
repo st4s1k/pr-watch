@@ -136,7 +136,7 @@
     "dashboard/ui/ticketgroups/ticketgroups.css": 7,
     "dashboard/ui/ticketneeded/ticketneeded.css": 7,
     "dashboard/ui/ticketside/ticketside.css": 16,
-    "dashboard/ui/ticketsubs/ticketsubs.css": 5,
+    "dashboard/ui/ticketsubs/ticketsubs.css": 0,
     "dashboard/ui/tourpick/tourpick.css": 3,
     "dashboard/ui/waitmark/waitmark.css": 5,
     "dashboard/ui/whatsnew/whatsnew.css": 6,

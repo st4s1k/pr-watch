@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The Stages maps look as before the switch
+
+- **Fixed** A PR's Stages map is the old hand-placed picture again, with its boxes, the OPEN frame and the bent arrows,
+  in the theme's colours. No label sits on another label any more, and every box can be read.
+- **Fixed** A teammate's PR shows its review pass (Queued, Running, Paused, Ended), lit by where the pass is. Its popup
+  names the repo, the number and the author, and no longer says "Kept from".
+- **Changed** A ticket's Stages map shows the ticket's own steps, with a new Stopped box. `/api/map/diagram` serves
+  `part=pr` and `part=step` again.
+
 ### The old app and Rust can be run on one scenario and compared
 
 - **Changed** Nothing changes for you, only a check of the move to Rust. `tests/parity_run.py <fixture> <prw>` reads one

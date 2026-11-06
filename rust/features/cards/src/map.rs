@@ -1,5 +1,6 @@
 //! The Stages map's data, GET /api/map?repo=&number=: where a PR stands, what it went through and what is left, from
-//! the moves and states prw keeps. A review's (`/api/map/review`) is the same from its pass.
+//! the moves and states prw keeps. A review's (`/api/map/review`) is the same from its pass, with the PR's `review`
+//! key, `repo`, `number` and `author` for its head.
 use prw_core::door;
 use prw_core::table::{Owner, Registry, TableDef};
 use prw_core::wire::Failure;
@@ -121,11 +122,13 @@ pub fn map(
         .map(|card| json!({"pr": card.key, "state": card.word, "label": card.say()}))
         .collect();
     let started = moves.first().map(|row| row.to.as_str());
-    let whole = match which {
-        Which::Ticket => ["read", "plan"],
-        _ => ["draft", "in_review"],
+    // A ticket's or PR's history that starts after it began is partial; a pass has no opening to be kept from.
+    let whole: &[&str] = match which {
+        Which::Ticket => &["read", "plan"],
+        _ => &["draft", "in_review"],
     };
-    Ok(Some(json!({
+    let partial = !matches!(which, Which::Review) && started.is_some_and(|id| !whole.contains(&id));
+    let mut answer = json!({
         "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null, "prs": prs,
         "done": done, "taken": taken, "toGo": going,
         "now": {
@@ -135,6 +138,14 @@ pub fn map(
             "running": !ended && !kept.parked && matches!(owner, Owner::Session(_) | Owner::App),
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
-        "partial": started.is_some_and(|id| !whole.contains(&id)),
-    })))
+        "partial": partial,
+    });
+    if matches!(which, Which::Review) {
+        let (repo, number) = key.split_once('#').unwrap_or((key, ""));
+        answer["review"] = json!(key);
+        answer["repo"] = json!(repo);
+        answer["number"] = json!(number.parse::<u64>().unwrap_or(0));
+        answer["author"] = json!(me.map_or("", |card| card.pic.author.as_str()));
+    }
+    Ok(Some(answer))
 }

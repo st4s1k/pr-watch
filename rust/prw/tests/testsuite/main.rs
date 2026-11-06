@@ -59,6 +59,7 @@ mod leftovers_guard;
 mod leftovers_locks;
 mod leftovers_pull;
 mod leftovers_story;
+mod maps_look;
 mod merged_list;
 mod newticket;
 mod nothing_real;

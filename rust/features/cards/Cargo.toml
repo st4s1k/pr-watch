@@ -13,6 +13,8 @@ prw-pr.workspace = true
 prw-settings.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+prw-tickets.workspace = true
+
 [lib]
-test = false
 doctest = false

@@ -91,7 +91,7 @@ fn table_json(table: &TableDef) -> Value {
     let rows: Vec<Value> = table
         .rows
         .iter()
-        .map(|r| json!({"from": r.from, "event": r.event, "to": r.to, "by": r.by.iter().map(|w| w.word()).collect::<Vec<_>>()}))
+        .map(|r| json!({"from": r.from, "event": r.event, "to": r.to, "by": r.by.iter().map(|w| w.word()).collect::<Vec<_>>(), "drawn": r.drawn}))
         .collect();
     json!({"name": table.name, "states": states, "rows": rows})
 }

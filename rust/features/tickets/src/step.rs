@@ -83,7 +83,12 @@ const WORKING: [Step; 7] = [
     Step::Pr,
 ];
 
-fn moves() -> Vec<Move<Step>> {
+/// The steps whose Done the picture draws: a late or delivered one, and the step a PR is open in. The rest says nothing
+/// the Done box does not.
+const DONE_DRAWN: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
+
+/// The moves, and apart from them those the picture leaves out.
+fn moves() -> (Vec<Move<Step>>, Vec<Move<Step>>) {
     let mut rows: Vec<Move<Step>> = vec![
         (Step::Read, "plan", Step::Plan, SESSION),
         (Step::Plan, "written", Step::PlanReady, SESSION),
@@ -104,8 +109,14 @@ fn moves() -> Vec<Move<Step>> {
         (Step::Stopped, "resume", Step::Read, RESUMERS),
     ];
     // Jira's Done wins from every step but Done itself; after the PR steps the check also waits for no PR open.
+    let mut quiet = Vec::new();
     for from in Step::ALL.iter().filter(|from| **from != Step::Done) {
-        rows.push((*from, "all_merged", Step::Done, CHECK));
+        let row = (*from, "all_merged", Step::Done, CHECK);
+        if DONE_DRAWN.contains(from) {
+            rows.push(row);
+        } else {
+            quiet.push(row);
+        }
     }
     for from in WORKING {
         rows.push((from, "reassigned", Step::NotYours, CHECK_OR_YOU));
@@ -114,7 +125,7 @@ fn moves() -> Vec<Move<Step>> {
     for from in [Step::Read, Step::Plan, Step::Build, Step::Test] {
         rows.push((from, "stop", Step::Stopped, STOPPERS));
     }
-    rows
+    (rows, quiet)
 }
 
 /// Jira's category for a ticket while its step is working: not done yet.
@@ -124,7 +135,9 @@ const DELIVERED_FACTS: &[&str] = &["indeterminate", "done"];
 
 pub fn table() -> TableDef {
     let ids: Vec<&str> = WORKING.iter().map(|state| def(*state).id).collect();
-    build("step", Step::ALL, def, &FIRST, &moves())
+    let (told, quiet) = moves();
+    build("step", Step::ALL, def, &FIRST, &told)
+        .quiet(def, &quiet)
         .true_while(&ids, WORKING_FACTS)
         .true_while(
             &[def(Step::Finishing).id, def(Step::Done).id],

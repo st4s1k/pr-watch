@@ -6,6 +6,7 @@ mod diagram;
 mod map;
 mod merged;
 mod mergeline;
+mod picture;
 mod read;
 mod ready;
 mod rounds;

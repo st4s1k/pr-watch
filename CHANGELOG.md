@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the failing-checks pass log command on an Enterprise repo
+
+- **Fixed** A failing-checks pass now prints `gh run view <run> -R <host>/<owner>/<repo> --log-failed`, so the session reads the log on your Enterprise host. Before, the command named no repo and got a 404 from github.com. On github.com it prints `-R <owner>/<repo>`.
+
 ### The guard tells a dollar in double quotes from a pipe
 
 - **Fixed** A session's `gh api … --jq '… | …'` read was refused as more than one command in one report. The pipe in

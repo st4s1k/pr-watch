@@ -1,7 +1,8 @@
 //! The settings prw reads from `config.json` (the same file and keys the page saves). It writes only the key a press
 //! on the page changes (`put`).
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::paths;
 
@@ -23,10 +24,7 @@ pub struct Repo {
 
 /// The repos prw watches and who you are on each (the repo's own `me`, else the config's), read only.
 pub fn watched(state_dir: &Path) -> Vec<Repo> {
-    let config: serde_json::Value = fs::read_to_string(paths::config(state_dir))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+    let config = config(state_dir);
     let text = |value: &serde_json::Value, key: &str| value[key].as_str().unwrap_or("").to_string();
     let (me, host) = (text(&config, "me"), text(&config, "github_host"));
     config["repos"]
@@ -219,10 +217,9 @@ pub fn merged_keep(state_dir: &Path) -> i64 {
 
 /// "Keep logs for N days": `keep_logs_days` (1 to 90), 7 when the file or the key is not there or not in range.
 pub fn keep_logs_days(state_dir: &Path) -> u32 {
-    fs::read_to_string(paths::config(state_dir))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .and_then(|config| config.get("keep_logs_days")?.as_u64())
+    config(state_dir)
+        .get("keep_logs_days")
+        .and_then(serde_json::Value::as_u64)
         .and_then(|days| u32::try_from(days).ok())
         .filter(|days| (1..=90).contains(days))
         .unwrap_or(KEEP_LOGS_DAYS)
@@ -261,11 +258,42 @@ pub fn setting(state_dir: &Path, key: &str) -> serde_json::Value {
     config(state_dir)[key].clone()
 }
 
+/// The last config.json of each state folder that parsed: a running prw goes on with it when the file is edited into
+/// one that does not parse, until it parses again (the Settings page says why it does not).
+static LAST_GOOD: Mutex<Vec<(PathBuf, serde_json::Value)>> = Mutex::new(Vec::new());
+
 fn config(state_dir: &Path) -> serde_json::Value {
-    fs::read_to_string(paths::config(state_dir))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    let Ok(text) = fs::read_to_string(paths::config(state_dir)) else {
+        remember(state_dir, None);
+        return serde_json::Value::default();
+    };
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(good) => {
+            remember(state_dir, Some(&good));
+            good
+        }
+        Err(_) => LAST_GOOD
+            .lock()
+            .ok()
+            .and_then(|known| {
+                known
+                    .iter()
+                    .find(|(folder, _)| folder == state_dir)
+                    .map(|(_, good)| good.clone())
+            })
+            .unwrap_or_default(),
+    }
+}
+
+/// Keep `good` as the folder's last good config; None: there is no config (the file is not there).
+fn remember(state_dir: &Path, good: Option<&serde_json::Value>) {
+    let Ok(mut known) = LAST_GOOD.lock() else {
+        return;
+    };
+    known.retain(|(folder, _)| folder != state_dir);
+    if let Some(good) = good {
+        known.push((state_dir.to_path_buf(), good.clone()));
+    }
 }
 
 /// `working_hours` as minutes of the day, `from` and `to`. None: always working (off, or not set). Off (`on` false) is

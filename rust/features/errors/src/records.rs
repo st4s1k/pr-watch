@@ -9,6 +9,7 @@ use prw_core::{clock, notify, paths, power, settings};
 use rusqlite::{params, Row};
 
 use crate::rules::{self, Facts, SEVERITIES};
+use crate::samecause;
 use crate::text;
 
 const DETAIL_MAX: usize = 4000;
@@ -189,7 +190,7 @@ pub fn report(state_dir: &Path, given: &Report) -> Option<(Record, bool)> {
         silent,
         release.as_deref(),
     )?;
-    if said {
+    if said && !samecause::shared_notice(&conn, &record) {
         announce(state_dir, &record);
     }
     Some((record, new))

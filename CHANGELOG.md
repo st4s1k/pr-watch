@@ -6,6 +6,25 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Watcher rules in Rust: the network pause, stuck checks, Errors reports and update looks
+
+- **Added** Nothing changes for you until the Rust app replaces the old one. Then a drop of GitHub or Claude under a minute shows nothing. A longer one shows the pause once.
+- **Added** A review pass the network drop cut off is paused as Pause pauses one. It goes on first, in its own session, once GitHub answers.
+- **Added** A check that runs past its limit now ends the `gh` and `git` commands it started. The next check starts clean.
+- **Added** Five more problems reach the Errors panel. They are a reviewer GitHub would not take, a rogue session, and a missing Claude Code while Automatic review is on. Also a failed reference repo fetch and a step the guard refused a session. The fetch record closes when it works again.
+- **Added** Two repos that fail with the same cause, such as gh logged out, send one notification, not two.
+- **Added** A repo whose read keeps failing is one line in `actions.log`, said again after 30 minutes. One more line says when it works again.
+- **Added** The phone switch writes `phone access on` or `phone access off` to `settings.log`.
+- **Added** A quick look every 5 minutes asks GitHub whether the release list changed. A release published minutes after the last look is offered within minutes.
+- **Added** A checkout update that finds an edited skill file keeps a copy in `skill-edits/<time>/` and goes on. The Errors panel and a notification say so.
+- **Added** A checkout updates from the branch in Settings, `update_branch`. It fetches that branch and installs the releases in its history. Empty, it uses the branch it tracks.
+- **Added** Two syncs of the reference repos never run at once. `prw paths` also lists these files. They are `checkouts/tickets/`, `looked-repos.json`, `skill-edits/`, `refs.json.lock` and the database's `-wal` and `-shm` files.
+- **Changed** A `config.json` that does not parse leaves the running app on the last good one, not on an empty list of repos.
+- **Changed** A repo name such as `api.v2` becomes `api-v2` in a session name, because tmux refuses `.` and `:`.
+- **Fixed** Nothing changes for you, only tests. The tests for asking reviewers, a missing Claude Code and the quick release look set up a world that could not pass. Each now sets up what it needs.
+
 ## v1.305.2 · 2026-11-06
 
 ### A PR with no checks shows no check dot

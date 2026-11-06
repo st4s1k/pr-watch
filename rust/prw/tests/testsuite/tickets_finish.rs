@@ -134,7 +134,18 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
         common::wait(|| w.state_of(&id) != "ended"),
         "told, so it runs"
     );
-    let errors = |w: &World| w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
+    // only the delivery's errors: the fake gh has no answer for the reviewers lookup
+    let errors = |w: &World| {
+        let all = w.run(&[], "", &["errors", "--json"]).json()["errors"].clone();
+        let ours: Vec<Value> = all
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["message"].as_str().unwrap().contains("API-2:"))
+            .cloned()
+            .collect();
+        Value::Array(ours)
+    };
 
     check_with(&w, "2026-11-02T11:01:00Z", "late");
     assert_eq!(errors(&w).as_array().unwrap().len(), 0, "not yet two hours");

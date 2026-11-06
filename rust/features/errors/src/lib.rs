@@ -5,6 +5,7 @@ pub mod login;
 pub mod oldstate;
 mod records;
 mod rules;
+mod samecause;
 pub mod text;
 
 pub use records::{

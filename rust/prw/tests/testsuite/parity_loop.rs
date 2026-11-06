@@ -69,7 +69,6 @@ pub(crate) fn world(slow_ms: u64, bad: Option<&str>) -> String {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-pause-rules: Rust shows the pause at once, the old app only once it is a minute old"]
 fn a_drop_under_a_minute_shows_no_pause() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -144,7 +143,6 @@ fn no_health_problem_while_paused_for_the_network() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-stuck-check-ends: Rust stops waiting at the limit but the check and its gh commands go on"]
 fn a_stuck_check_ends_the_commands_it_started() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#);
@@ -172,7 +170,6 @@ fn a_stuck_check_ends_the_commands_it_started() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: Rust notifies once per repo; the old app once per cause"]
 fn gh_logged_out_on_two_repos_is_one_notification() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -191,7 +188,6 @@ fn gh_logged_out_on_two_repos_is_one_notification() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: Rust logs the failing step at every check; the old app once, then again after 30 min"]
 fn a_failing_step_is_logged_once_in_half_an_hour() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -228,11 +224,12 @@ pub(crate) fn check_once(s: &Sandbox) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: an Ask for reviewers that gets no answer leaves only a log line"]
 fn ask_for_reviewers_that_gets_no_answer_goes_to_the_errors_panel() {
-    use common::ghworld::{mine, open_prs_with};
+    use common::ghworld::{mine, open_prs_with, ticket_session};
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+    // PR Watch's session worked on the ticket: its PR asks one reviewer
+    ticket_session(&s, "ORD-5");
     let reviewer = json!({"author": {"__typename": "User", "login": "ann"}});
     let search = answer(
         &["api", "graphql"],
@@ -264,7 +261,6 @@ fn ask_for_reviewers_that_gets_no_answer_goes_to_the_errors_panel() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: a rogue session is only a Health line, never an Errors record"]
 fn a_rogue_session_is_in_the_errors_panel_at_each_check() {
     use common::ghworld::open_prs;
     let w = common::World::new(CONFIG);
@@ -286,14 +282,16 @@ fn a_rogue_session_is_in_the_errors_panel_at_each_check() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: no Errors record when Claude Code is missing while background reviews are wanted"]
 fn claude_missing_while_background_reviews_are_wanted_is_in_the_errors_panel() {
     use common::ghworld::open_prs;
     let s = Sandbox::new(PRW);
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_review": {"on": true}}"#);
+    // a machine without Claude Code: not in the sandbox, and not on the real PATH behind it
     s.remove("claude");
     open_prs(&s, &[]);
-    check_once(&s);
+    let path = format!("{}:/usr/bin:/bin", s.bin().display());
+    let run = s.prw_with(&[("PATH", &path)], "", &["check", "--once"]);
+    assert_eq!(run.code, 0, "{}", run.err);
     let errors = open_errors(&s);
     assert!(
         errors
@@ -301,4 +299,8 @@ fn claude_missing_while_background_reviews_are_wanted_is_in_the_errors_panel() {
             .any(|one| one["message"].to_string().contains("Claude Code")),
         "{errors:?}"
     );
+    // it is installed: the record closes
+    s.install("fake-tty", "claude");
+    check_once(&s);
+    assert!(open_errors(&s).is_empty(), "works again");
 }

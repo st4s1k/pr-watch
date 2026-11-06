@@ -1,8 +1,6 @@
 //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the reference repos, the state folder, updates and skill edits.
 use crate::common;
 
-use std::time::Duration;
-
 use common::{wait, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -16,7 +14,6 @@ fn refs_config(folder: &std::path::Path) -> String {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: a failed fetch of a reference repo is only in refs.json, never in Errors"]
 fn a_failed_reference_fetch_is_in_the_errors_panel_and_its_recovery_is_told() {
     let s = Sandbox::new(PRW);
     let remote = common::gitworld::remote(&s);
@@ -44,14 +41,13 @@ fn a_failed_reference_fetch_is_in_the_errors_panel_and_its_recovery_is_told() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: two syncs run their git commands side by side, no lock"]
 fn two_syncs_of_the_reference_repos_never_run_at_once() {
     use std::os::unix::fs::PermissionsExt;
     let s = Sandbox::new(PRW);
     let remote = common::gitworld::remote(&s);
     s.config(&refs_config(&remote.teammate));
     let trace = s.home().join("git-trace.log");
-    let script = format!("#!/bin/sh\necho start >> {t}\nsleep 0.2\n/usr/bin/git \"$@\"\ncode=$?\necho end >> {t}\nexit $code\n", t = trace.display());
+    let script = format!("#!/bin/sh\necho \"start $1\" >> {t}\nsleep 0.2\n/usr/bin/git \"$@\"\ncode=$?\necho \"end $1\" >> {t}\nexit $code\n", t = trace.display());
     let wrapper = s.bin().join("git");
     std::fs::write(&wrapper, script).unwrap();
     std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -62,8 +58,13 @@ fn two_syncs_of_the_reference_repos_never_run_at_once() {
         }
     });
     let (mut open, mut most) = (0, 0);
-    for line in lines(trace) {
-        open += if line == "start" { 1 } else { -1 };
+    // the git commands of the sync only: the program's own (its version, its remote) are not its
+    for line in lines(trace).iter().filter(|line| {
+        ["rev-parse", "ls-remote", "fetch"]
+            .iter()
+            .any(|word| line.ends_with(word))
+    }) {
+        open += if line.starts_with("start") { 1 } else { -1 };
         most = most.max(open);
     }
     assert_eq!(most, 1, "git commands of two syncs ran side by side");
@@ -121,7 +122,6 @@ fn listed(row: &str, file: &str) -> bool {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: the table lacks checkouts/tickets/..., pr-watch.db-wal and pr-watch.db-shm"]
 fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
     use common::chatworld::{open, serve_at};
     use common::ticketworld::{post, setup, ticket, T0};
@@ -149,16 +149,19 @@ fn every_path_prw_leaves_in_the_state_folder_is_in_the_table() {
 }
 
 fn releases(tags: &[&str]) -> String {
+    // an update is a release with its app archive and the archive's checksum attached
+    let asset =
+        |name: String| json!({"name": name, "browser_download_url": "https://example.test/a"});
     let entry = |tag: &&str| {
         json!({"tag_name": tag, "draft": false, "prerelease": false, "published_at": "2026-10-30T10:00:00Z",
-        "body": "### News", "html_url": format!("https://example.test/{tag}"), "assets": []})
+        "body": "### News", "html_url": format!("https://example.test/{tag}"),
+        "assets": [asset(format!("PR-Watch-{tag}.zip")), asset(format!("PR-Watch-{tag}.zip.sha256"))]})
     };
     let list: Vec<Value> = tags.iter().map(entry).collect();
     json!({"answers": [{"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": json!(list).to_string()}]}).to_string()
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-updates-look: there is only the full look every 6 hours; no quick look with an ETag every 5 minutes"]
 fn a_release_published_minutes_after_the_last_look_is_found_by_a_quick_look() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -180,6 +183,8 @@ fn a_release_published_minutes_after_the_last_look_is_found_by_a_quick_look() {
         &[
             ("PRW_RELEASE_DIR", place.as_str()),
             ("PRW_UPDATE_TICK", "on"),
+            // five minutes of the quick look take 2.5 s
+            ("PRW_TIME_SCALE", "120"),
         ],
     );
     let looks = |s: &Sandbox| {
@@ -190,12 +195,15 @@ fn a_release_published_minutes_after_the_last_look_is_found_by_a_quick_look() {
     };
     assert!(wait(|| looks(&s) >= 1), "a look at the start");
     s.world(&releases(&["v1.1.0", "v1.0.0"]));
-    std::thread::sleep(Duration::from_secs(70));
-    let update = get(&server, "/api/status")["update"].clone();
-    assert_eq!(update["newVersion"], "v1.1.0", "{update}");
+    let found = || get(&server, "/api/status")["update"]["newVersion"] == "v1.1.0";
+    assert!(
+        wait(found),
+        "the quick look found it: {}",
+        get(&server, "/api/status")["update"]
+    );
 }
 
-fn git_in(dir: &std::path::Path, args: &[&str]) {
+pub(crate) fn git_in(dir: &std::path::Path, args: &[&str]) {
     let out = std::process::Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -214,7 +222,6 @@ fn git_in(dir: &std::path::Path, args: &[&str]) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-updates-look: a checkout update is refused over an edited skill file; the old app kept a copy in skill-edits and went on"]
 fn a_checkout_keeps_a_copy_of_the_skill_files_you_edited_before_the_release_replaces_them() {
     let s = Sandbox::new(PRW);
     let remote = testkit::git_remote(s.root());

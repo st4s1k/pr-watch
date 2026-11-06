@@ -136,7 +136,6 @@ fn a_health_line_has_its_owner_and_rule_and_an_old_error_its_time() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: a config that does not parse empties the repos of the running app; the old app kept the last good one"]
 fn a_config_that_does_not_parse_leaves_the_running_app_on_the_last_good_one() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

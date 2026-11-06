@@ -164,7 +164,6 @@ fn a_merged_pr_lists_the_pr_built_on_its_branch() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-pause-rules: a pass cut off by the network drop is not paused in Rust, only the loop is"]
 fn a_pass_cut_off_by_the_network_drop_is_paused() {
     let w = World::new(REVIEWS);
     github(&w);
@@ -185,11 +184,17 @@ fn a_pass_cut_off_by_the_network_drop_is_paused() {
     );
     let server = serve(&w, T1_5);
     let paused = card(&status(&server), 201)["background"]["paused"].clone();
-    server.stop();
     assert!(
         paused.is_string(),
         "the pass is paused by the drop: {paused}"
     );
+    // GitHub answers again: the next check lets it go on first, in its own session.
+    github(&w);
+    check(&w, T1_5);
+    let goes_on = card(&status(&server), 201)["background"].clone();
+    server.stop();
+    assert!(goes_on["paused"].is_null(), "it goes on: {goes_on}");
+    assert_eq!(running(&w), ["review-orders-201"], "in its own session");
 }
 
 #[test]
@@ -206,7 +211,6 @@ fn a_queued_pass_starts_from_the_serving_program_alone() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-errors-panel-reports: the guard refuses a step with one line to the session, the Errors panel hears nothing"]
 fn a_step_refused_to_a_background_session_is_in_the_errors_panel() {
     let s = Sandbox::new(common::PRW);
     let run = bash(&s, "gh pr merge 12");

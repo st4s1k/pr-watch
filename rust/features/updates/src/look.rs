@@ -25,6 +25,8 @@ const KEEP: [&str; 6] = [
 
 pub struct Cfg {
     pub interval: i64,
+    /// `update_branch`: the branch a checkout updates from; empty, the one it tracks.
+    pub branch: String,
     pub auto: bool,
     pub beta: bool,
     pub whats_new: bool,
@@ -36,6 +38,11 @@ pub fn cfg(state_dir: &Path) -> Cfg {
         interval: settings::setting(state_dir, "update_check_interval")
             .as_i64()
             .unwrap_or(21_600),
+        branch: settings::setting(state_dir, "update_branch")
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
         auto: flag("auto_update"),
         beta: flag("update_beta"),
         whats_new: settings::setting(state_dir, "update_show_whats_new").as_bool() != Some(false),
@@ -52,7 +59,7 @@ fn strings(list: &Value) -> Vec<String> {
 
 /// The network part of a look, what to keep of it: the app's releases, or a checkout's marks of its tags (nothing when
 /// the list cannot be read now: the last look's marks stay).
-pub fn fetch(here: &Here, git: Option<&Git>) -> Result<Value, String> {
+pub fn fetch(here: &Here, git: Option<&Git>, cfg: &Cfg) -> Result<Value, String> {
     let upstream = here.upstream(git);
     if here.app.is_some() {
         let (host, repo) = upstream.ok_or(NO_UPSTREAM)?;
@@ -60,8 +67,21 @@ pub fn fetch(here: &Here, git: Option<&Git>) -> Result<Value, String> {
         return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
     }
     let git = git.ok_or("git is not installed")?;
-    git.run(&here.dir, &["fetch", "--tags", "--quiet", "origin"])
-        .map_err(here::said)?;
+    // the branch and the release tags; a release tag moved upstream moves here too
+    let (remote, branch, _) = here.track(git, &cfg.branch)?;
+    let branch_ref = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
+    git.run(
+        &here.dir,
+        &[
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            &remote,
+            &branch_ref,
+            "+refs/tags/v*:refs/tags/v*",
+        ],
+    )
+    .map_err(here::said)?;
     let marks = upstream
         .and_then(|(host, repo)| releases::list(&host, &repo).ok())
         .map(|list| releases::marks(&list));
@@ -131,7 +151,13 @@ fn checkout_state(here: &Here, git: &Git, cfg: &Cfg, marks: &Value) -> Result<Va
             .as_array()
             .map(|_| strings(&marks["fullReleases"])),
     );
-    let tags = version::newest_first(run(&["tag", "--list", "v*"])?.lines().map(String::from));
+    // the releases in the history of the branch it updates from
+    let (_, _, upstream) = here.track(git, &cfg.branch)?;
+    let tags = version::newest_first(
+        run(&["tag", "--list", "v*", "--merged", &upstream])?
+            .lines()
+            .map(String::from),
+    );
     let newest = tags
         .iter()
         .find(|tag| releases::wanted(tag, cfg.beta, &betas, full.as_deref()));
@@ -216,7 +242,7 @@ pub fn check(state_dir: &Path, seen: bool) -> Value {
     };
     let outcome: Result<Value, String> = (|| {
         let git = here.git().ok();
-        let found = fetch(&here, git.as_ref())?;
+        let found = fetch(&here, git.as_ref(), &cfg)?;
         let mut info = local_state(state_dir, &here, git.as_ref(), &cfg, Some(&found))?;
         info.as_object_mut()
             .into_iter()

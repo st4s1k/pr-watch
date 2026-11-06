@@ -20,6 +20,18 @@ pub fn due(interval: i64, checked_at: Option<i64>, failed: bool, now: i64) -> bo
     now - last >= every
 }
 
+/// How often, in seconds, the quick look asks whether the release list changed.
+pub const QUICK_EVERY: f64 = 300.0;
+/// The Mac slept or PR Watch waited this many seconds since the last quick look: it looks again at once.
+const QUICK_AFTER_SLEEP: i64 = 60;
+
+/// The quick look is due when none ran yet, the last is `QUICK_EVERY` old (`since`, awake seconds), or the Mac slept or
+/// PR Watch paused since it (`slept` seconds): the network and the list may have changed meanwhile. Off with the full
+/// look (`interval` 0).
+pub fn quick_due(interval: i64, since: Option<f64>, slept: i64) -> bool {
+    interval > 0 && (since.is_none_or(|since| since >= QUICK_EVERY) || slept >= QUICK_AFTER_SLEEP)
+}
+
 /// What the automatic update does with a release now.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Window {
@@ -66,6 +78,16 @@ mod tests {
             due(600, Some(0), true, 600),
             "a short interval is not made longer"
         );
+    }
+
+    #[test]
+    fn the_quick_look_is_due_every_five_minutes_and_after_a_sleep() {
+        assert!(quick_due(21_600, None, 0), "none yet");
+        assert!(!quick_due(21_600, Some(299.0), 0));
+        assert!(quick_due(21_600, Some(300.0), 0));
+        assert!(quick_due(21_600, Some(10.0), 120), "the Mac slept since");
+        assert!(!quick_due(0, None, 0), "off with the full look");
+        assert!(!quick_due(0, Some(900.0), 900));
     }
 
     #[test]

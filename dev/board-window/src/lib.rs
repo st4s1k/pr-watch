@@ -33,6 +33,7 @@ mod gatewords;
 pub mod guard;
 pub mod notetime;
 pub mod held;
+pub mod away;
 pub mod openquestion;
 pub mod header;
 mod hold;

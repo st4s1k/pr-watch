@@ -18,6 +18,7 @@ mod act_old_guard_release;
 mod act_post_reply;
 mod act_push_lease;
 mod act_push_note;
+mod act_rebase_first_check;
 mod act_rebase_guards;
 mod act_rebase_lease;
 mod act_rebase_once;

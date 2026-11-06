@@ -6506,7 +6506,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   gone and the open-topics list no longer says the chat takes a topic's name. The notes files of the modes
   (dev/topics/away.md, overnight.md) are never listed as topics. Was: typing "away mode" renamed the chat "away".
   Why: the maintainer, 11:36: "never rename this session, you're pr-watch-dev".
-- **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-03).** Not in dev/setup.sh
+- **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-06).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard
   is a skill, only a chat shortcut: it installs the app when missing or broken, then opens it. The app reads the
@@ -6514,6 +6514,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   app", quiz "App, no DMG, but only by choice. I just wanted to exclude it from setup" (tools item devboard-app); then
   2026-11-03, "/devboard should install the dmg in applications or run the app if already installed", "the command is
   just a shortcut, a helper", quiz "Yes, local DMG", "/Applications", "Yes, skill" (tools item devboard-install).
+  Then (2026-11-06): the window restarts, and tells "Devboard updated", only when code the window runs changed. A
+  commit that changes only a dev command (the hooks, topics, groom-check, the guard, away, the moved commands in
+  cmds/ that the window does not import: `COMMAND_ONLY` in stamp.rs) builds the program quietly, with no restart and
+  no note; the window does it after each fetch (restart::rebuild). Was: any commit under src/ restarted the window.
+  Why: the maintainer's pick, 12:04, after the note "Devboard updated: 1 change" for a commit that changed only the
+  topics hook command.
 - **Status in the devboard's header (2026-10-31).** "Status" takes the place of "Nothing stuck": green, amber or red
   with the count of what wants a look; a click opens a popup with Stuck, Watchdog (its hover says what the watchdog
   is) and Read problems; the Watchdog row leaves the Runners card. It has a Builds row too, between Watchdog and Read:

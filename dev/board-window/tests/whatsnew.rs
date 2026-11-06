@@ -158,3 +158,16 @@ fn picture_of_the_note() {
     let frame = card(&h, "NOTIFICATIONS").frame;
     picture(&mut h, "devboard-update-notes", Some(frame));
 }
+
+#[test]
+fn a_commit_of_only_a_dev_command_is_no_update_note() {
+    let (t, first) = start("news-quiet");
+    t.file("state/.board-built", &first);
+    commit_files(&t, "The topics command changed", &[("dev/board-window/src/topics.rs", "x")]);
+    let built = program(&t, "Window words");
+    let mut h = window(&t, &built);
+    fold(&mut h, "Notifications");
+    h.get_by_label("Devboard updated: 1 change");
+    h.get_by_label("Window words");
+    assert!(h.query_by_label("The topics command changed").is_none());
+}

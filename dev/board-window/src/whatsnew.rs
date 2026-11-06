@@ -1,6 +1,6 @@
 // What the devboard tells after it updated (the maintainer, 2026-11-05: "would be nice to se what's chaged somewhere"). At
 // start the window reads the last commit it showed from state/.board-built, writes its own, and lists the subjects of the
-// program commits between them (the files stamp.rs counts) as one note in Notifications. A commit subject is the queue
+// program commits between them (the window files stamp.rs counts) as one note in Notifications. A commit subject is the queue
 // item's title. No file before is no note, as the app's first install has no What's new.
 use crate::stamp;
 use std::path::Path;
@@ -33,7 +33,7 @@ pub fn read(tools: &Path, built: Option<&str>) -> Option<News> {
         .arg("-C")
         .arg(tools.join("board-window"))
         .args(["log", "--format=%s", &format!("{before}..{built}"), "--"])
-        .args(stamp::BUILT_FROM)
+        .args(stamp::window_from())
         .output()
         .ok()
         .filter(|o| o.status.success())?;

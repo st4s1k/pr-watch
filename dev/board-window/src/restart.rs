@@ -121,3 +121,13 @@ pub fn let_go(pid_file: &Path, own: u32) {
         let _ = std::fs::remove_file(pid_file);
     }
 }
+
+/// Builds the program quietly, with no restart and no note, when main's newest program commit is not the one `last`
+/// built: a commit of only dev commands (stamp.rs COMMAND_ONLY) leaves the window as it is, but the hooks and `prw-dev
+/// run` need the new program. A window with newer code builds by its restart. `last` is kept even when the build fails,
+/// so a broken build is not repeated every fetch; the build's error comes back once
+pub fn rebuild(crate_dir: &Path, window_newer: bool, last: &mut Option<String>, build: impl FnOnce() -> Result<(), String>) -> Option<String> {
+    let main = stamp::newest_program(crate_dir, "main").filter(|m| !window_newer && last.as_ref() != Some(m))?;
+    *last = Some(main);
+    build().err().map(|said| crate::cmds::restart::last_error(&said))
+}

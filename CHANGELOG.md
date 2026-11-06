@@ -12,6 +12,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** While your own session holds the ticket, the card's comment and finding lines under "Not ready" name that session, for example "ORD-028-orders", with "holds the ticket, this round is its". They named PR Watch's idle fix session before, though that session was told nothing new and the round was not its.
 
+### A subtask's Move and Not now have room under the first row
+
+- **Changed** The question row of a subtask, "You: its PR opened. Move it to Done?", with Move and Not now, no longer sits tight under the line above: the buttons start 7 px under it, as far as the words of any other line.
+- **Changed** Every subtask line is now one height, with or without a button, and a cut title keeps 10 px from its status.
+
 ### The README pictures are taken again
 
 - **Fixed** Nothing changes in the app. The release's README pictures failed since v1.303.0 and stayed old. The pictures script waited for a PR card that the page now draws as a one-line row. It now waits for the row.

@@ -4,15 +4,16 @@
 // 2026-10-29, quiz "Two columns": the row is short enough for Usage beside it). Words as the terminal board's
 // (Runners.tsx, Now.tsx, Banner.tsx). The header bar is header.rs.
 use crate::cards::{part, section, Head};
-use crate::controls::{action, dot, menu_action, quiet, quiet_why, Kind};
+use crate::confirm::{self, Ask};
+use crate::controls::{action, dot, pick_way, quiet, quiet_why, Kind};
 use crate::icons::Icon;
 use crate::nosession;
 use crate::rowstate;
 use crate::parts::callout;
-use crate::read::{holds, lanes, runner as runner_of, runner_session, shares as shares_of, usage as usage_of};
+use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
 use crate::reader::lanes::GatePause;
 use crate::reader::shares::Shares;
-use crate::run::cmd;
+use crate::run::{cmd, Cmd};
 use crate::sessionview::Target;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
@@ -46,7 +47,12 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                     ("Stop now", cmd(&["stop-all", "now"])),
                     ("After the current items", cmd(&["stop-all", "after"])),
                 ];
-                menu_action(ui, b, Icon::Stop, "Stop all", Kind::Danger, ways);
+                match pick_way(ui, Icon::Stop, "Stop all", Kind::Danger, ways) {
+                    // Stop now cuts the builds off and they start again from scratch: it asks first (confirm.rs)
+                    Some((way, cmd)) if way == "Stop now" => confirm::ask(ui.ctx(), stop_now(b, cmd)),
+                    Some((way, cmd)) => b.press(way, cmd),
+                    None => {}
+                }
             } else {
                 action(ui, b, Icon::Play, "Start all", "", Kind::Plain, cmd(&["start"]));
             }
@@ -74,6 +80,19 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
             );
         },
     );
+}
+
+/// The question before Stop now: the runner sessions it ends, named as the Sessions card names them, and what is lost
+fn stop_now(b: &Board, cmd: Cmd) -> Ask {
+    let ending: Vec<String> =
+        sessions(&b.read).runner.iter().map(|x| format!("{} {}", x.lane, x.label).trim().to_string()).collect();
+    let ends = if ending.is_empty() {
+        "No runner session runs now.".to_string()
+    } else {
+        format!("It ends {}: {}.", if ending.len() == 1 { "this runner session" } else { "these runner sessions" }, ending.join(", "))
+    };
+    let lost = "Each item being built starts again from scratch; the time it took is lost. Work already saved is kept. Start all brings the runners back.";
+    Ask::new("Stop all runners now?", vec![ends, lost.into()], "Stop now", Icon::Stop, cmd)
 }
 
 /// A runner's share of the week as the Share column says it: its words, the bar's length, and why it is not known when it is

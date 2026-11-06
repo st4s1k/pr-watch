@@ -79,6 +79,9 @@ const sessionSheet = (() => {
     deps.toast(answer.message || "Export failed", !answer.ok);
   }
   async function endIt(row) {
+    const choice = await ask({title: `End ${name(row)}?`, sub: "Its window closes, or its process stops, now. Nothing of it is kept. This cannot be undone.",
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "End it", value: "end", danger: true}], focus: "cancel"});
+    if (choice !== "end") return;
     const answer = await api.post("/api/action", Object.assign({action: "end-rogue"}, row.pid ? {pid: row.pid} : {tmux: row.tmux}));
     deps.toast(answer.message || "End it failed", !answer.ok);
     void load();

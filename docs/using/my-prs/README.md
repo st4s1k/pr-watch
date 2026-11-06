@@ -686,7 +686,7 @@ The **Auto-rebase** switch at the right of the **My PRs** title (off by default;
 menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
 the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
-ever rebases your own PRs.
+ever rebases your own PRs. Turning it on asks first. Turning it off does not.
 
 - Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
   inside the working hours, not while shut down.

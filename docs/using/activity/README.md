@@ -44,7 +44,7 @@ and how much of your Claude usage it used, in units from its
 own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
 
-A **rogue** session is a red row with **End it**:
+**End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 
 - a window on PR Watch's tmux server that no record holds;
 - a Claude Code process PR Watch started whose session no record holds;

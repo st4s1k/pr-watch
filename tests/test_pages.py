@@ -1560,6 +1560,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[$('autoRebase').checked, $('rebaseSw').parentElement.tagName, !!document.querySelector('.rbnote')]"),
                          [False, "H2", False], "off by default, in the title")
         page.click("#autoRebase")
+        page.click("#dlgB1")                              # turning it on asks first
         rebasing = lambda: json.loads(box.read("config.json")).get("auto_rebase")
         self.assertEqual(box.wait_for(rebasing), {"on": True}, page.js("$('toastText').textContent"))
         page.wait("state.autoRebase.on && !locks.size")
@@ -1658,6 +1659,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(panel.js("$('panelRebaseSw').textContent.trim()"), "Auto-rebase?", "its name, then its ?")
         self.assertTrue(panel.js("panelPick = 'mine', renderPanel(), !!document.querySelector('#panelBody [data-rebasenow]')"))
         panel.click("#panelRebaseSw input")
+        panel.click("#dlgB1")                             # turning it on asks first
         self.assertTrue(box.wait_for(lambda: json.loads(box.read("config.json")).get("auto_rebase") == {"on": True}))
         panel.wait("state.autoRebase.on && !locks.size")   # the log line is written after config.json: wait for the answer
         self.assertIn("auto_rebase.on: false → true (panel: Auto-rebase switch)", box.state_file("settings.log"))
@@ -1741,6 +1743,7 @@ class Pages(unittest.TestCase):
                          [[True, True, False], False], "Fix on: Push may be turned, the lines between lit steps glow")
         merging = lambda: (json.loads(box.read("config.json")).get("auto_merge") or {}).get("on")   # noqa: E731
         page.click("[data-switch=auto-merge] + .track")
+        page.click("#dlgB1")                              # turning it on asks first
         self.assertTrue(box.wait_for(merging), page.js("$('toastText').textContent"))
         page.wait("state.autoMerge.on && !locks.size")
         self.assertIn("auto_merge.on: false → true (dashboard: Auto-merge switch)", box.state_file("settings.log"))

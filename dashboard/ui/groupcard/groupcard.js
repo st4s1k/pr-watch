@@ -50,15 +50,16 @@ const groupCard = (() => {
       prs ? "" : plan(c)}${buttons(c, key, p.local)}</section>`;
   }
 
-  const bind = (root, onStop) => root.querySelectorAll("[data-tgstop]").forEach(button => {   // Stop asks first, as a review's does
+  // Stop asks first, as a review's does; a My tickets row's Stop (ui/ticketcard/) asks the same
+  const askStop = async key => await ask({title: `Stop the session on ${key}?`, sub: "Its session ends. Its PRs stay open.",
+    buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"}) === "stop";
+  const bind = (root, onStop) => root.querySelectorAll("[data-tgstop]").forEach(button => {
     button.onclick = async () => {
       const key = button.dataset.tgstop;
-      const choice = await ask({title: `Stop the session on ${key}?`, sub: "Its session ends. Its PRs stay open.",
-        buttons: [{label: "Cancel", value: "cancel"}, {label: "Stop", value: "stop", danger: true}], focus: "cancel"});
-      if (choice !== "stop") return;
+      if (!await askStop(key)) return;
       button.disabled = true; onStop(key);
     };
   });
 
-  return {html, bind, terminal, stop, asked, chat};
+  return {html, bind, terminal, stop, asked, chat, askStop};
 })();

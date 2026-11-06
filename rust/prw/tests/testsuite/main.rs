@@ -36,6 +36,7 @@ mod check_loop;
 mod checkout_dirty;
 mod claimed_ticket;
 mod clone_protocol;
+mod confirm_dangerous;
 mod controls;
 mod controls_own;
 mod errors_health;

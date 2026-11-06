@@ -6,7 +6,7 @@
 // that one is off) and whether it sends to GitHub by itself (writes). title() draws the title's switch; step(action)
 // is a switch for the flow; writes() is true while one that writes is on; bind() shows every box
 // of a switch on the page (data-switch="<action>": the title's, the flow's and the panel's rows, ui/shell/) as the
-// state says and flips it: shown at once, the answer carries the state. The page's state and act.
+// state says and flips it: shown at once, the answer carries the state; turning on one that writes asks first (SURE). The page's state, act and ask.
 const mineSwitches = (() => {
   const SWITCHES = [
     {id: "auto_rebase", ids: ["rebaseSw", "autoRebase"], key: "autoRebase", action: "auto-rebase", byDefault: false, writes: true},
@@ -29,11 +29,19 @@ const mineSwitches = (() => {
     return {label: name(s), help: s.id, ids: s.ids, on: on(s), locked: locked(s), needs: s.needs}; };
   const writes = () => SWITCHES.some(s => s.writes && on(s));
 
+  const SURE = {   // what each switch that writes asks when it is turned on
+    auto_rebase: {title: "Rebase your PRs by itself?", sub: "Each later check rebases a PR of yours that is behind and force-pushes it. CI reruns and approvals may drop. Off stops more."},
+    auto_merge: {title: "Merge your approved PRs by itself?", sub: "Each later check merges a PR of yours that is approved and green. A merge cannot be undone. Off stops more."},
+  };
+  const sure = async s => await ask({...SURE[s.id], buttons: [{label: "Cancel", value: "cancel"}, {label: "Turn on", value: "go", danger: true}],
+    focus: "cancel"}) === "go";
+
   function bind() {
     document.querySelectorAll("[data-switch]").forEach(box => {
       const s = find(box.dataset.switch);
       box.checked = on(s); box.disabled = locked(s);
-      box.onchange = () => { const now = box.checked;
+      box.onchange = async () => { const now = box.checked;
+        if (now && s.writes && !await sure(s)) { box.checked = false; return; }   // on sends to GitHub by itself: it asks first, off does not
         act(`${s.action}-${now ? "on" : "off"}`, box.closest(".switch"), {}, () => state[s.key] = Object.assign({}, state[s.key], {on: now})); };
     });
   }

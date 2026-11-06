@@ -33,12 +33,56 @@ fn the_runners_card_stops_pauses_and_resumes() {
     click(&mut h, "Stop all", 0);
     h.get_by_label("Stop now").click();
     settle(&mut h);
+    h.get_by_label("Stop now").click(); // Stop now asks first: the question's red button
+    settle(&mut h);
     wait_for(&mut h, &rec, 2);
     click(&mut h, "Stop all", 0);
     h.get_by_label("After the current items").click();
     settle(&mut h);
     wait_for(&mut h, &rec, 3);
     assert_eq!(rec.calls(), ["pause", "stop-all now", "stop-all after"]);
+}
+
+/// The maintainer, 2026-11-06 10:27: Stop now under Stop all ends every runner session and builds each item again from
+/// scratch, so it asks first, naming the sessions it ends; After the current items needs none.
+#[test]
+fn stop_now_asks_first_naming_the_sessions_it_ends() {
+    let rec = Recorder::new();
+    let r = read();
+    let names: Vec<String> = r["sessions"]["runner"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| format!("{} {}", x["lane"].as_str().unwrap(), x["label"].as_str().unwrap()).trim().to_string())
+        .collect();
+    assert!(!names.is_empty(), "the saved read has runner sessions");
+    let mut h = running(r, &rec, WIDE);
+    click(&mut h, "Stop all", 0);
+    h.get_by_label("Stop now").click();
+    settle(&mut h);
+    h.get_by_label("Stop all runners now?");
+    common::picture(&mut h, "stop-now-asks", None);
+    for n in &names {
+        assert!(has(&h, n), "the question names {n}");
+    }
+    assert!(has(&h, "again from scratch"), "it says what is lost");
+    assert!(has(&h, "Start all"), "it says how to go on");
+    assert!(h.get_by_label("Cancel").accesskit_node().is_focused(), "Cancel is focused");
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(rec.calls().is_empty(), "nothing ran before the yes: {:?}", rec.calls());
+    h.get_by_label("Cancel").click();
+    settle(&mut h);
+    assert!(h.query_by_label("Stop all runners now?").is_none(), "Cancel closes it");
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(rec.calls().is_empty(), "Cancel runs nothing: {:?}", rec.calls());
+    click(&mut h, "Stop all", 0);
+    h.get_by_label("Stop now").click();
+    settle(&mut h);
+    h.get_by_label("Stop now").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["stop-all now"]);
+    assert!(h.query_by_label("Stop all runners now?").is_none(), "the yes closes it");
 }
 
 #[test]

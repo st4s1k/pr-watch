@@ -20,16 +20,9 @@
       <div class="cfgfoot">
         <a href="/?t={{ token }}#tour" id="take-the-tour">Take the tour</a>
         <a href="/setup?t={{ token }}" id="re-run-setup">Re-run setup</a>
-        <div class="cfgout">
+        <div class="cfgout" id="uninstall">
           <div class="cfgline" role="separator"></div>
-          <details class="uninstall" id="uninstall">
-            <summary>Uninstall</summary>
-            <form hx-post="/settings/uninstall?t={{ token }}" hx-target="#uninstall-result" hx-swap="innerHTML">
-              <label><input type="hidden" name="keep" value="0"><input type="checkbox" name="keep" value="1" checked> Keep my settings</label>
-              <button type="submit" class="danger" id="cfgUninstall">Uninstall PR Watch</button>
-            </form>
-            <div id="uninstall-result"></div>
-          </details>
+          <button type="button" class="danger" id="cfgUninstall">Uninstall PR Watch</button>
         </div>
       </div>
     </aside>
@@ -38,6 +31,25 @@
 </div>
 </div>
 <dialog id="undo-dialog" class="sheetdlg" aria-labelledby="undo-title"></dialog>
+<dialog id="ask-dialog" class="sheetdlg" aria-labelledby="ask-title">
+  <h3 class="dtitle" id="ask-title"></h3>
+  <p class="dsub"></p>
+  <div class="dbtns"><button type="button" data-ask-no autofocus>Cancel</button><button type="button" class="danger" data-ask-yes></button></div>
+</dialog>
+<dialog id="uninstall-dialog" class="sheetdlg" aria-labelledby="uninstall-title">
+  <form hx-post="/settings/uninstall?t={{ token }}" hx-target="this" hx-swap="innerHTML">
+    <h3 class="dtitle" id="uninstall-title">Uninstall PR Watch?</h3>
+    <p class="dsub">Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.</p>
+    <ul class="plain">
+      <li>The watcher, the review sessions and the dashboard stop.</li>
+      <li>The watcher, the skill links, the session hook and the login item are removed.</li>
+      <li>Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.</li>
+      <li>Your ticket notes and review records stay.</li>
+    </ul>
+    <label class="keep"><input type="hidden" name="keep" value="0"><input type="checkbox" name="keep" value="1" checked><span>Keep my settings <span class="hint">your settings, your own team presets, review marks and logs stay in the state folder, so a reinstall picks up where it left off. Unticked: those go too.</span></span></label>
+    <div class="dbtns"><button type="button" data-ask-no autofocus>Cancel</button><button type="submit" class="danger">Uninstall</button></div>
+  </form>
+</dialog>
 <dialog id="leave-dialog" class="sheetdlg" aria-labelledby="leave-title">
   <h3 class="dtitle" id="leave-title">Save changes?</h3>
   <p class="dsub">This section has changes you have not saved.</p>

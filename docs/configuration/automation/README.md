@@ -120,7 +120,7 @@ Key `solve_conflicts.on`, default `true`.
 
 ### Auto-merge
 
-Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
+Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Turning it on asks first, because a merge cannot be taken back. Turning it off does not ask. Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
 
 Key `auto_merge.on`, default `false`.
 

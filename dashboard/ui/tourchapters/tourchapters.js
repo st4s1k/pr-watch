@@ -152,7 +152,7 @@ const TOUR = (() => {
       {at: "#logsBtn", title: "Logs.", text: "What the watcher saw, what PR Watch did and every error, in one sheet."},
       {at: "#checkUpd", title: "Check for updates.", text: "It looks for a new release now."},
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},
-      {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started. A rogue one is red; End it closes it."},
+      {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started. A rogue one is red; End it closes it, after it asks."},
       {at: "#errorsBtn", title: "Errors.", text: "Every problem PR Watch ran into, once each, with what to do."},
       {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan and Build run by themselves while on; Fully automatic fixes and pushes their PRs.",
         example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true, build: true, full: true}),

@@ -79,17 +79,27 @@ pub fn menu_action(
     kind: Kind,
     ways: Vec<(&str, Cmd)>,
 ) {
+    if let Some((way, cmd)) = pick_way(ui, icon, words, kind, ways) {
+        b.press(way, cmd);
+    }
+}
+
+/// The same menu, giving the way picked (its words and command) for a caller that does not run it at once
+pub fn pick_way(
+    ui: &mut Ui,
+    icon: Icon,
+    words: &str,
+    kind: Kind,
+    ways: Vec<(&str, Cmd)>,
+) -> Option<(String, Cmd)> {
     let res = action_button(ui, icon, words, "", kind);
-    let picked = egui::Popup::menu(&res)
+    egui::Popup::menu(&res)
         .show(|ui| {
             ways.iter()
                 .find(|(way, _)| ui.button(*way).clicked())
                 .map(|(way, cmd)| (way.to_string(), cmd.clone()))
         })
-        .and_then(|r| r.inner);
-    if let Some((way, cmd)) = picked {
-        b.press(way, cmd);
-    }
+        .and_then(|r| r.inner)
 }
 
 /// A row's action that shows while the pointer is on the row: no frame until the pointer is on it

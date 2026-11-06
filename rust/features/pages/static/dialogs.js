@@ -1,5 +1,8 @@
-// Settings' two questions. Undo last save lists what it changes back (the list is the server's, swapped into
-// #undo-dialog) and asks with a red button. Leaving with a change asks "Save changes?" (Keep editing, Discard, Save),
+// Settings' questions. Undo last save lists what it changes back (the list is the server's, swapped into
+// #undo-dialog) and asks with a red button. A request that cannot be taken back (an hx-confirm: Remove an instruction,
+// Delete a preset) asks in #ask-dialog in place of the system's confirm, and Uninstall PR Watch in #uninstall-dialog (the
+// maintainer, 2026-11-06: "all dangerous actions should have a confirmation dialog"). Cancel is focused, the button is red.
+// Leaving with a change asks "Save changes?" (Keep editing, Discard, Save),
 // as the old page did (DECISIONS "Save is always in reach while there are changes"): a link of the sheet, or a search,
 // that would drop what was typed waits for the answer. A change is a form that differs from the one the page drew.
 (() => {
@@ -19,6 +22,28 @@
     });
     undo.addEventListener("click", (e) => { if (e.target === undo || e.target.closest("[data-close]")) undo.close(); });
   }
+
+  // ----- A question before a request: the title is the button's hx-confirm, its sub and red button's words data-ask-sub and data-ask-yes
+  const sure = document.getElementById("ask-dialog");
+  let pending = null;
+  document.addEventListener("htmx:confirm", (e) => {
+    if (!e.detail.question || !sure) return;
+    e.preventDefault();
+    const from = e.detail.elt.dataset;
+    sure.querySelector(".dtitle").textContent = e.detail.question;
+    sure.querySelector(".dsub").textContent = from.askSub || "";
+    sure.querySelector("[data-ask-yes]").textContent = from.askYes || "Yes";
+    pending = () => e.detail.issueRequest(true);
+    sure.showModal();
+  });
+  sure?.querySelector("[data-ask-yes]").addEventListener("click", () => { const run = pending; pending = null; sure.close(); run?.(); });
+  // Cancel and the backdrop close a question (Escape does by itself); Uninstall PR Watch opens its own
+  const uninstall = document.getElementById("uninstall-dialog");
+  document.getElementById("cfgUninstall")?.addEventListener("click", () => uninstall?.showModal());
+  for (const d of [sure, uninstall]) {
+    d?.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-ask-no], [data-close]")) d.close(); });
+  }
+  sure?.addEventListener("close", () => { pending = null; });
 
   // ----- Leaving with a change
   if (!leave) return;

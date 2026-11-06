@@ -69,6 +69,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
         let beside = |session: &Record| held.is_some() && session.kind == "fix";
         if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
+            let open = open.unsaid(ctx, &key);
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
             let text = message::work(ctx, &key, &picture, &open, folder);
             let told = tell::once(

@@ -152,3 +152,42 @@ fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
     let none = prw(&w, T10, &["not-mine", "orders", "167", "why", "t-9"]);
     assert_ne!(none.code, 0);
 }
+
+#[test]
+fn a_comment_the_session_gave_a_word_is_not_told_again_with_the_next_item() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    then_check(&w, T0);
+    let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    assert_eq!(on.code, 0, "{}", on.err);
+    then_check(&w, T10);
+    assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+    for (id, word) in [("t-1", "not changed"), ("t-2", "your call")] {
+        let said = prw(
+            &w,
+            T10,
+            &[
+                "comment",
+                "orders",
+                "167",
+                id,
+                word,
+                "the ticket's session has it",
+            ],
+        );
+        assert_eq!(said.code, 0, "{}", said.err);
+    }
+    let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?"), thread("t-3", "new one?")]});
+    github(&w, &remote, json!({"reviewThreads": threads}));
+    then_check(&w, LATER);
+    assert!(
+        wait(|| std::fs::read_to_string(w.log("fix")).is_ok_and(|log| log.contains("new one?"))),
+        "the new comment is told"
+    );
+    let log = std::fs::read_to_string(w.log("fix")).unwrap_or_default();
+    assert!(
+        !log.contains("why?") && !log.contains("and this?"),
+        "told again: {log}"
+    );
+}

@@ -35,6 +35,19 @@ impl Open {
         self.items.is_empty() && self.threads.is_empty()
     }
 
+    /// The same work without the comments the session already gave a word (`prw comment`, or `prw not-mine` with the
+    /// comment's id), posted or not: the automatic telling and the reminder leave them out. The card's Send does not.
+    pub fn unsaid(&self, ctx: &Ctx, key: &str) -> Open {
+        let said = |thread: &Thread| {
+            keep::note_get(ctx.conn, "said", &format!("{key}/{}", thread.id))
+                .is_ok_and(|said| said.is_some())
+        };
+        Open {
+            items: self.items.clone(),
+            threads: self.threads.iter().filter(|t| !said(t)).cloned().collect(),
+        }
+    }
+
     /// The ids of the work, to tell a session only what it has not heard.
     pub fn ids(&self) -> String {
         let mut ids: Vec<&str> = self.items.iter().map(|(id, _)| id.as_str()).collect();

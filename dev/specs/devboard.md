@@ -178,8 +178,7 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 (`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Stuck, Usage, Waiting, Sessions, Released.
-Then four headings, **Features**, **Bugs**, **Tests**, **Tools** (`hooks/lanegroups.ts`,
-`board-window/src/lane.rs`), each over its In flight card, its Queue, its Done and its Parked (the cards are
+Then four headings, **Features**, **Bugs**, **Tests**, **Tools** (`board-window/src/lane.rs`), each over its In flight card, its Queue, its Done and its Parked (the cards are
 titled In flight, Queue, Done and Parked). A heading is a line, "▾ FEATURES  ● building · 3 waiting · 4 done · 3 parked",
 and a dim rule under it.
 The state is "● building" (green) or "idle"; "paused" (by you) and "not running" (amber) or "stopped" (red) say so in
@@ -214,8 +213,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   "10-24 09:12  <title>  <why>", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
   says "0 parked"). The features, bugs and tests parks are the files in `dev/queue/parked/<lane>/` (`runner/ts/park.ts`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'
-  parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`;
-  `hooks/reader/lanepark.ts`). Waiting on the side has no Parked row any more. The window reads Parked itself, typed, from
+  parks are files in `dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `run-queue.sh queuedir park`). Waiting on the side has no Parked row any more. The window reads Parked itself, typed, from
   the item files (`board-window/src/reader/parked.rs`, with `items.rs` for the file and its checks): a cut item says
   "cut: <why>", a wait adds " · waits: <a>; <b>", or " · can't check '<text>'" for one it does not know. A file that fails its checks
   shows its reason in red where its row would be and counts in Status's Read row. The row
@@ -225,7 +223,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   <app|bugs|tests> <title> <file>` (its text queued at the queue rule's place). A queue row has Park in its right-click menu (not the item being
   built; the maintainer, 2026-10-30: "what if we keep only right click menu?"); picking it parks the row: tools through `run-queue.sh queuedir park
   tools <title> "parked by you"`, the others through `run-queue.sh park - "parked by you" <title>` (nothing built).
-  Either way the row moves at once (`hooks/parkio.ts`); an entry whose title is queued again (an Unpark half applied) is
+  Either way the row moves at once (`board-window/src/lanecmd.rs`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
 - Waiting on the side: Inbox, Groom and Docs are read by `reader/waiting.rs`, Doctors by `reader/watchdog.rs` (the doctors used
@@ -242,12 +240,12 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
 runner to run in parallel, and not pile up", yes to the mockup. The tests runner (tmux `pr-watch-testfix`, README "The
 tests runner") has a lane of its own, under the Bugs lane and above the Tools lane: its In flight
-card over its queue (since 2026-10-24 titled In flight and Queue, under the Tests heading) (`hooks/lanes-tests.ts`; the stages are the build lane's, its
+card over its queue (since 2026-10-24 titled In flight and Queue, under the Tests heading) (`board-window/src/lane.rs`; the stages are the build lane's, its
 stage keys `test-`). It is the bug runner's card in every way but its words: its state beside the title ("waiting for a
 test", "building", "stops after this test"), "No test queued. It looks at main every 5 min." with nothing to do,
 "No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS
 RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). The Mac's load never
-holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
+holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/runner.rs`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS has a "Tests runner" block as the others.
 SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov

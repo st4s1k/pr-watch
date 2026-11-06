@@ -3188,6 +3188,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The same look says what a subtask needs first ("after API-5159": tests after the code they test); Start takes
   your subtasks by that need, then blockers, then Jira's rank. Why: on API-5127 the tests subtask started first and
   neither subtask could finish; the maintainer: "Fix it, VIP".
+  Then (2026-11-06) a subtask's own button sits on its line (Resume, Start or Build it). Rust runs one session per
+  subtask, so the story has nothing to resume (`ticketsubs.js`; API-4849 had a Resume no screen drew). The ⋯ menu stays
+  on the story's row. The maintainer said yes at 11:38.
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; only on your yes to its ask or the name of a watched repo (a question gets an answer and the same ask again, the maintainer, 2026-10-29), it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

@@ -224,3 +224,26 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
     assert!(!all.contains("API-4934"), "{all}");
     server.stop();
 }
+
+/// API-4934 on 2026-11-06: its PR merged days ago and its picture is gone, so the ticket looked undelivered.
+#[test]
+fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() {
+    let (w, server, _jira) = planning();
+    common::ticketworld::github(&w, &[(167, KEY, "merged")]);
+    check_with(&w, AT, ID.1);
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    db.execute("DELETE FROM pictures WHERE tbl = 'pr'", [])
+        .unwrap();
+    common::ticketworld::github(&w, &[]);
+    for _ in 0..2 {
+        vanishes(&w);
+        assert_eq!(w.event(ID.1, ID.0, "end", "").code, 0);
+        check_with(&w, LATER, ID.1);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(w.state_of(ID.0), "ended");
+    assert_ne!(row(&w, KEY)["now"]["text"], "Its session ended");
+    assert_eq!(row(&w, KEY)["button"], Value::Null);
+    assert!(errors(&w).is_empty(), "{:?}", errors(&w));
+    server.stop();
+}

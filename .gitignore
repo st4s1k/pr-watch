@@ -14,3 +14,5 @@ dist/
 /bin/prw
 /bin/pr-watch-session
 /target/
+# Checkouts from before crates/ keep their old build output in rust/; git leaves it, so it is ignored here.
+/rust/

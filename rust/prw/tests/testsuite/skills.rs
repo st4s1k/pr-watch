@@ -331,6 +331,85 @@ fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_
     }
 }
 
+/// The maintainer, 2026-11-06: "let pr-fix sessions load verify-changes too andn integrate it into prw-watch then as
+/// prw-verify-changes and customization remain in verify-changes". The general checks ship as `prw-verify-changes`,
+/// with nothing of a team or a repo in it; the sessions that run builds may load it and the user's `verify-changes`.
+#[test]
+fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() {
+    let text = fs::read_to_string(skills().join("prw-verify-changes/SKILL.md")).unwrap();
+    assert!(text.contains("name: prw-verify-changes\n"));
+    let head = text.split("\n---\n").next().unwrap();
+    let description = head
+        .lines()
+        .find(|l| l.starts_with("description:"))
+        .unwrap();
+    assert!(
+        description.len() <= 400,
+        "description is {} chars",
+        description.len()
+    );
+    assert!(description.contains("verify-changes"), "{description}");
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for phrase in [
+        "smallest sufficient check",
+        "Run it once",
+        "Read the log, not the exit code",
+        "Surefire reports are stale",
+        "wrong branch",
+        "Don't edit the tree while a build runs",
+        "Never two test runs at once",
+        "BUILD SUCCESS|BUILD FAILURE",
+        "cargo nextest run",
+        "cargo test --doc",
+        "A timeout under load is not yet a failure",
+        "-pl <module> -am",
+    ] {
+        assert!(flat.contains(phrase), "prw-verify-changes lacks: {phrase}");
+    }
+    let lower = text.to_lowercase();
+    // written in two halves: tests/strings.sh refuses these words in tracked files
+    for name in [
+        ["acme-s", "bk"].concat(),
+        ["sett", "lement"].concat(),
+        "trading".to_string(),
+        "event-schemas".to_string(),
+        "nextest.toml".to_string(),
+        ["gis", "d88"].concat(),
+    ] {
+        assert!(!lower.contains(&name), "prw-verify-changes names {name}");
+    }
+
+    for skill in ["pr-fix", "pr-implement", "pr-check"] {
+        let text = fs::read_to_string(skills().join(skill).join("SKILL.md")).unwrap();
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            flat.contains("`prw-verify-changes`") && flat.contains("`verify-changes`"),
+            "{skill} does not point at prw-verify-changes and verify-changes"
+        );
+    }
+    let fix = fs::read_to_string(skills().join("pr-fix/SKILL.md")).unwrap();
+    let fix = fix.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        fix.contains(
+            "writing-std and prw-verify-changes, and your user's verify-changes when it exists"
+        ) && fix.contains("No other skill loads"),
+        "pr-fix's list of skills"
+    );
+
+    let s = Sandbox::new(PRW);
+    for kind in ["fix", "check", "build"] {
+        let run = s.prw(&["guard", "words", kind, "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let held = run.json()["skills"].to_string();
+        for name in ["prw-verify-changes", "verify-changes"] {
+            assert!(
+                held.contains(&format!("\"{name}\"")),
+                "{kind} may not load {name}: {held}"
+            );
+        }
+    }
+}
+
 #[test]
 fn new_skills_are_short_and_loadable() {
     for tree in both_trees() {

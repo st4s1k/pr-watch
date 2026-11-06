@@ -228,7 +228,8 @@ too; once your PR is open it ends it as well.
    gets one line of where you are, then you wait on.
    Never write your own `while pgrep` loop to wait for another build: it matches its own shell and waits for nothing.
    Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
-5. **Test.** `prw step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI
+5. **Test.** `prw step $KEY test`. Load `prw-verify-changes` (`../prw-verify-changes/SKILL.md`) first, and your user's
+   `verify-changes` when it exists, its rules on top. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
    Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line

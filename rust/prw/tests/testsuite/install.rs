@@ -47,6 +47,7 @@ impl World {
             ("pr-fix", None),
             ("tests", None),
             ("diagnose", None),
+            ("prw-verify-changes", None),
             ("write-ticket", None),
             ("prw-ticket-workflow", Some("TEAM.example.md")),
         ] {
@@ -215,7 +216,7 @@ fn install_writes_the_config_and_the_skills_once() {
         .join("pr-fix")
         .join("SKILL.md")
         .is_file());
-    for name in ["tests", "diagnose"] {
+    for name in ["tests", "diagnose", "prw-verify-changes"] {
         assert_eq!(
             fs::read_link(skill_link(&w, name)).unwrap(),
             w.s.state().join("skills").join(name)

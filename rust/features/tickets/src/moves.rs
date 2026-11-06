@@ -189,11 +189,7 @@ fn to_status(jira: &Jira, key: &str, status: &str, point: &str, why: &str) -> Re
 }
 
 fn send(jira: &Jira, key: &str, chosen: &Value) -> Result<(), Fail> {
-    jira.post(
-        &format!("{}/transitions", issue(key)),
-        &json!({"transition": {"id": chosen["id"]}}),
-    )
-    .map(|_| ())
+    prw_jira::send_transition(jira, key, chosen["id"].as_str().unwrap_or(""))
 }
 
 /// The transitions of `route` (status names, the target last), each step after the first read fresh from Jira; a step
@@ -256,6 +252,10 @@ fn make(
 ) -> String {
     let (key, point, words) = one;
     let what = format!("{key}: its move to {status} in Jira failed");
+    if point == "pr" {
+        // Jira refuses Pending on a subtask with no time: log what the live sessions worked so far first
+        prw_sessions::worked::log_live(conn, state_dir, jira, key);
+    }
     match to_status(jira, key, status, point, words) {
         Ok(said) => {
             prw_errors::recovered(state_dir, &source(key, point));

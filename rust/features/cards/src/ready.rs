@@ -202,12 +202,24 @@ fn missing(card: &Card) -> Vec<Value> {
             Some("Rebase now"),
         ));
     }
-    if card.state == "your_call"
-        && card.why.starts_with(checkouts::FIX_STOPPED)
-        && card.why.contains(checkouts::UNSAVED)
-    {
-        let mut item = plain(7, "calls", "Leftover files block the fix", "you");
-        item["act"] = json!("Throw away or Keep, in the ⋯ menu");
+    let blocked = [
+        (checkouts::FIX_STOPPED, "fix"),
+        (checkouts::REBASE_STOPPED, "rebase"),
+    ]
+    .into_iter()
+    .find(|(start, _)| card.why.starts_with(start));
+    if let (true, Some((_, what)), true) = (
+        card.state == "your_call",
+        blocked,
+        card.why.contains(checkouts::UNSAVED),
+    ) {
+        let mut item = plain(
+            7,
+            "calls",
+            &format!("Leftover files block the {what}"),
+            "you",
+        );
+        item["act"] = json!("Set aside or Keep, in the ⋯ menu");
         found.push(item);
     } else if ["your_call", "merge_refused"].contains(&card.state.as_str()) {
         found.push(point(

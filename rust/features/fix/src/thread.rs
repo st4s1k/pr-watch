@@ -142,15 +142,17 @@ fn menu(live: &[Record], repo: &str, told: Option<&Record>) -> Vec<Value> {
         .collect()
 }
 
-/// True when the card's checkout holds unsaved changes behind its head and no live session works in it.
-fn unsaved(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> bool {
+/// The files of the card's checkout that hold unsaved changes behind its head, with no live session working in it.
+fn leftovers(state_dir: &Path, live: &[Record], key: &str, card: &Value) -> Vec<String> {
     let (Ok((repo, number)), Ok(git)) = (prw_push::split(key), Git::find()) else {
-        return false;
+        return Vec::new();
     };
     let place = checkouts::worktree(state_dir, repo, number);
     let head = card["head"].as_str().unwrap_or_default();
-    !live.iter().any(|one| Path::new(&one.folder) == place)
-        && checkouts::unsaved(&git, state_dir, repo, number, head)
+    if live.iter().any(|one| Path::new(&one.folder) == place) {
+        return Vec::new();
+    }
+    checkouts::leftovers(&git, state_dir, repo, number, head)
 }
 
 /// Your session's word on each failing check, as a finding's thread the page draws under the check (`check:<name>`).
@@ -191,7 +193,7 @@ fn thread(
         (Some(_), true) => "telling",
     };
     let work = open_work(card);
-    let dirty = unsaved(state_dir, live, &key, card);
+    let leftovers = leftovers(state_dir, live, &key, card);
     let mut owners: BTreeMap<String, Value> = work
         .iter()
         .map(|one| (one.key.clone(), owner(conn, &key, now, told.as_ref(), one)))
@@ -225,7 +227,7 @@ fn thread(
         "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
         "branch": card["branch"], "ids": heard,
         "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
-        "menu": menu(live, repo, session.as_ref()), "dirty": dirty,
+        "menu": menu(live, repo, session.as_ref()), "leftovers": leftovers,
     });
     Ok(json!({"owners": owners, "tell": tell, "threads": threads}))
 }

@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::clock;
 use crate::gh::Gh;
 use crate::git::{said, Git};
 use crate::paths;
@@ -159,16 +160,26 @@ pub fn ensure(
     Ok(place)
 }
 
-/// True when the PR's worktree is not at `head` and holds unsaved changes: Keep or Throw away has something to move.
-pub fn unsaved(git: &Git, state_dir: &Path, repo: &str, number: u64, head: &str) -> bool {
+/// The files of the PR's worktree that hold unsaved changes while it is not at `head`: what Keep or Throw away has to
+/// move. Empty when there is nothing to move.
+pub fn leftovers(git: &Git, state_dir: &Path, repo: &str, number: u64, head: &str) -> Vec<String> {
     let place = worktree(state_dir, repo, number);
-    place.join(".git").exists()
-        && git
+    if !place.join(".git").exists()
+        || git
             .run(&place, &["rev-parse", "HEAD"])
-            .is_ok_and(|at| at != head)
-        && git
-            .run(&place, &["status", "--porcelain"])
-            .is_ok_and(|dirty| !dirty.is_empty())
+            .is_ok_and(|at| at == head)
+    {
+        return Vec::new();
+    }
+    let all = ["status", "--porcelain", "--untracked-files=all"];
+    // the answer as it is: its lines start with two status letters, which a trim would eat
+    let Ok((_, out)) = git.read(&place, &all, &[]) else {
+        return Vec::new();
+    };
+    out.lines()
+        .filter_map(|line| line.get(3..))
+        .map(String::from)
+        .collect()
 }
 
 /// The PR's worktree and the commit it is moved to, for a press on its unsaved changes.
@@ -221,7 +232,13 @@ pub fn keep(
     Ok(place)
 }
 
-/// Throw away: the unsaved changes are dropped and the worktree moves to `head`.
+/// The stash name of the PR's leftovers: the word `drop_leftovers` looks for, with its space so #16 never matches #167.
+fn leftovers_mark(repo: &str, number: u64) -> String {
+    format!("pr-watch: {repo}#{number} leftovers ")
+}
+
+/// Set aside (the card's Throw away): the unsaved changes are saved in a git stash of the PR's copy until its PR is
+/// merged (`remove`), then the worktree moves to `head`.
 pub fn throw_away(
     git: &Git,
     state_dir: &Path,
@@ -231,6 +248,23 @@ pub fn throw_away(
 ) -> Result<PathBuf, String> {
     let (place, target) = held(git, state_dir, repo, number, picture)?;
     let broken = |why| format!("{}: {}", repo.name, said(why));
+    let name = format!(
+        "{}{}",
+        leftovers_mark(&repo.name, number),
+        clock::stamp(clock::now())
+    );
+    git.run(
+        &place,
+        &[
+            "stash",
+            "push",
+            "--quiet",
+            "--include-untracked",
+            "-m",
+            &name,
+        ],
+    )
+    .map_err(broken)?;
     git.run(
         &place,
         &["checkout", "--quiet", "--force", "--detach", &target],
@@ -256,8 +290,9 @@ pub fn all(state_dir: &Path) -> Vec<(String, u64, PathBuf)> {
         .collect()
 }
 
-/// Remove the worktree of PR `number` of `repo`.
+/// Remove the worktree of PR `number` of `repo`, and the stashes Throw away made of its leftovers.
 pub fn remove(git: &Git, state_dir: &Path, repo: &Repo, number: u64) -> Result<(), String> {
+    drop_leftovers(git, &clone_dir(state_dir, repo), &repo.name, number)?;
     drop_worktree(
         git,
         state_dir,
@@ -305,6 +340,29 @@ pub fn remove_ticket(git: &Git, state_dir: &Path, repo: &Repo, key: &str) -> Res
         repo,
         &ticket_worktree(state_dir, &repo.name, key),
     )
+}
+
+/// Drop the stashes of the PR's leftovers. The clone holds every worktree's stashes; the highest number goes first so
+/// the others keep theirs.
+fn drop_leftovers(git: &Git, clone: &Path, repo: &str, number: u64) -> Result<(), String> {
+    if !clone.join(".git").exists() {
+        return Ok(());
+    }
+    let mark = leftovers_mark(repo, number);
+    let broken = |why| format!("{repo}: {}", said(why));
+    let list = git
+        .run(clone, &["stash", "list", "--format=%gd\t%gs"])
+        .map_err(broken)?;
+    let mine: Vec<&str> = list
+        .lines()
+        .filter(|line| line.contains(&mark))
+        .filter_map(|line| line.split('\t').next())
+        .collect();
+    for stash in mine.into_iter().rev() {
+        git.run(clone, &["stash", "drop", "--quiet", stash])
+            .map_err(broken)?;
+    }
+    Ok(())
 }
 
 fn drop_worktree(git: &Git, state_dir: &Path, repo: &Repo, place: &Path) -> Result<(), String> {

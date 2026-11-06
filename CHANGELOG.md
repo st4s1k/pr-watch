@@ -14,8 +14,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ### A PR stuck on leftover files says where to act
 
-- **Changed** A PR in Your call because its fix session could not start over unsaved leftover files said "Answer it in its box". There is no box.
-  Its card now reads "Leftover files block the fix: Throw away or Keep, in the ⋯ menu". Other reasons keep their words.
+- **Changed** A PR in Your call because its fix session could not start, or its rebase stopped, over unsaved leftover files said "Answer it in its box". There is no box.
+  Its card now reads "Leftover files block the fix" (or "the rebase"): "Set aside or Keep, in the ⋯ menu". Other reasons keep their words.
+
+### Throw away is now Set aside, asks first, and keeps the files
+
+- **Changed** The card's "Throw away" for leftover changes of an earlier session is now "Set aside". It asks first: "Set aside 3 leftover files of orders#180 and start the fix on a clean copy? They are kept in a git stash until the PR merges." The files are listed in the box.
+- **Fixed** Throw away deleted the leftover changes for good. They are now saved first in a git stash in the PR's copy (`pr-watch: orders#180 leftovers <time>`), and dropped when the PR's copy is removed after the merge.
 
 ## v1.305.0 · 2026-11-06
 

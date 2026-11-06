@@ -39,9 +39,10 @@ const tellingUi = (() => {
     return said ? {summary: `${n} other${n === 1 ? "" : "s"} on ${t.ticket ? "this ticket" : "this PR"} ${n === 1 ? "gets" : "get"} nothing`,
       text: `${said}: ${n === 1 ? "it is" : "they are"} told nothing about this PR.`} : null;
   }
+  const leftovers = t => t.leftovers || [];             // the files an earlier session left in the PR's copy
   function facts(t, view, timed) {                      // how it got the PR, when it was told (unless said), why it did not get it
     return [["telling", "not mine", "no messaging"].includes(t.state) && t.name && how(t, view.when),
-      t.dirty && "Unsaved changes left from an earlier session",
+      leftovers(t).length && "Unsaved changes left from an earlier session",
       !timed && t.told && !untold(t) && t.told.status !== "held" && `told ${view.when(t.told.at)}`, why(t)].filter(Boolean);
   }
 
@@ -49,9 +50,9 @@ const tellingUi = (() => {
     start: {label: "Start a new fix session", title: "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work"},
     stop: {label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"},
     keep: {label: "Keep in a fix session", title: "Unsaved changes left from an earlier session move onto the PR's head, are staged, and a fix session starts there"},
-    throw: {label: "Throw away", title: "Unsaved changes left from an earlier session are dropped and the checkout moves to the PR's head"},
+    throw: {label: "Set aside", title: "Leftover changes of an earlier session are set aside in a git stash of the PR's copy until the PR merges, and the fix starts on a clean copy at the PR's head"},
     again: {label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}};
-  const moves = t => [t.dirty && "keep", t.dirty && "throw", t.state === "ended" && !t.dirty && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
+  const moves = t => [leftovers(t).length && "keep", leftovers(t).length && "throw", t.state === "ended" && !leftovers(t).length && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
 
   // a name as its menu (title: its hover); the phone, and a name with nobody to switch to: the words alone
   function picker(t, local, onTell) {
@@ -100,7 +101,15 @@ const tellingUi = (() => {
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Send", value: "send", primary: true}]});
     if (choice === "send") send(pr, "switch", one, ids);
   }
-  const tell = (pr, what, one) => what === "switch" ? switchTo(pr, one) : send(pr, what, one);
+  async function setAside(pr, one) {                   // asks first: the files, and that a git stash keeps them until the PR merges
+    const files = leftovers(tellOf(pr)), n = files.length;
+    const choice = await ask({title: `Set aside ${n} leftover file${n === 1 ? "" : "s"} of ${pr.repo}#${pr.number} and start the fix on a clean copy?`,
+      sub: "They are kept in a git stash until the PR merges.",
+      body: `<ul class="mcommits">${files.map(file => `<li><code>${esc(file)}</code></li>`).join("")}</ul>`,
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "Set aside", value: "set", danger: true}], focus: "cancel"});
+    if (choice === "set") send(pr, "throw", one);
+  }
+  const tell = (pr, what, one) => what === "switch" ? switchTo(pr, one) : what === "throw" ? setAside(pr, one) : send(pr, what, one);
 
   return {picker, items, bind, note, tell, untold, onIt, status, hover, about, also, facts};
 })();

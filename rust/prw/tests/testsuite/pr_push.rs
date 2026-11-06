@@ -154,3 +154,46 @@ fn what_prw_does_to_a_pr_part_one() {
         "the merged PR's worktree is removed"
     );
 }
+
+#[test]
+fn a_merged_prs_leftover_stashes_are_dropped_with_its_worktree_and_no_others() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let remote = remote(&s);
+    github(&s, &remote, json!({}));
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
+    let clone = s.state().join("checkouts").join(".repos").join("orders");
+    // what Throw away saves, of this PR, of PR 16 (its number starts the same) and one of the maintainer's own
+    let stash = |name: &str, message: &str| {
+        let folder = checkout_dir(&s);
+        std::fs::write(folder.join(name), "left\n").unwrap();
+        git(
+            &s,
+            &folder,
+            &["stash", "push", "--include-untracked", "-m", message],
+        );
+    };
+    stash(
+        "one.txt",
+        "pr-watch: orders#16 leftovers 2026-11-06T09:00:00Z",
+    );
+    stash(
+        "two.txt",
+        "pr-watch: orders#167 leftovers 2026-11-06T10:00:00Z",
+    );
+    stash("three.txt", "my own idea");
+    stash(
+        "four.txt",
+        "pr-watch: orders#167 leftovers 2026-11-06T11:00:00Z",
+    );
+
+    github(&s, &remote, json!({"merged": true}));
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    assert!(!checkout_dir(&s).exists(), "the worktree is removed");
+    let left = git(&s, &clone, &["stash", "list"]);
+    assert_eq!(left.lines().count(), 2, "{left}");
+    assert!(left.contains("orders#16 leftovers"), "{left}");
+    assert!(left.contains("my own idea"), "{left}");
+    assert!(!left.contains("orders#167"), "{left}");
+}

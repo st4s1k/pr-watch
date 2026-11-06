@@ -7,7 +7,7 @@
     <span class="ik">{{ i.kind }}</span>
     <span class="iv{{ ' gone' if i.gone else '' }}"{% if i.gone %} title="{{ i.gone }}"{% endif %}>{{ i.shown }}</span>
     <button type="button" class="linkbtn" hx-get="/settings/claude/instructions?edit={{ i.id }}&amp;t={{ token }}" hx-target="#instructions-box" hx-swap="outerHTML">Edit</button>
-    <button type="button" class="xmark" aria-label="Remove {{ i.shown }}" hx-post="/settings/claude/instructions/remove?t={{ token }}" hx-vals='{"i_id": "{{ i.id }}"}' hx-target="#instructions-box" hx-swap="outerHTML">×</button>
+    <button type="button" class="xmark" aria-label="Remove {{ i.shown }}" hx-post="/settings/claude/instructions/remove?t={{ token }}" hx-vals='{"i_id": "{{ i.id }}"}' hx-target="#instructions-box" hx-swap="outerHTML" hx-confirm="Remove this instruction?" data-ask-yes="Remove" data-ask-sub="{{ 'It goes from every start and its text file is deleted. This cannot be undone.' if i.kind == 'Text' else 'It goes from every start; the ' ~ (i.kind|lower) ~ ' itself stays. This cannot be undone.' }}">×</button>
   </div>
   {% endif %}
   {% endfor %}

@@ -63,7 +63,7 @@ const ticketCard = (() => {
   // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
   // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
   const slot = (c, r, busy, onAct, onPress) => c && c.stop ? html`<button class="small danger" disabled=${busy}
-    onClick=${() => onAct("stop")}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
+    onClick=${async () => { if (await groupCard.askStop(r.key)) onAct("stop"); }}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
     disabled=${busy} onClick=${() => onPress()}>${r.button.label}</button>`;
 
   // what the card draws below: its Subtasks, the later line, or the session's parts while it is not on My PRs

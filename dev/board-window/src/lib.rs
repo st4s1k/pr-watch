@@ -15,6 +15,7 @@ mod cells;
 pub mod chart;
 mod clock;
 mod columns;
+mod confirm;
 mod controls;
 mod curve;
 mod daychart;
@@ -373,5 +374,6 @@ impl Board {
                         pin::pinned(ui, self); // last, over the cards
                     });
             });
+        confirm::show(ui, self); // a question over everything, while one waits
     }
 }

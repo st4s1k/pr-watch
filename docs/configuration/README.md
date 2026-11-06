@@ -76,8 +76,8 @@ Settings** and **Undo last save**; Errors has one critical record until then. Se
 form. A save over it keeps the broken file as `config.json.broken`; updates wait until it reads.
 
 The sidebar ends with **Take the tour** (the menu of the tour's chapters), **Re-run setup**, a line, then
-**Uninstall** (on the Mac only), which says what it stops and removes and asks first. On a phone they end the list of
-sections.
+**Uninstall PR Watch** (on the Mac only), a red button in view. One press opens a dialog that says what it stops and
+removes, with **Keep my settings** in it. On a phone they end the list of sections.
 
 ## The keys
 

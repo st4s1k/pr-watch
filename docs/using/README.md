@@ -88,7 +88,7 @@ edit's day), and the text as Jira shows it, with lists, tables, code and links. 
 Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
 *"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.
 A running ticket's card here has no session buttons: **Stop** and **Open terminal** (on the Mac) are on its My PRs card.
-Stop keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and
+Stop (it asks first, on either card) keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`

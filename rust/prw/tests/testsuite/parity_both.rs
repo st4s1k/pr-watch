@@ -465,6 +465,24 @@ fn after_a_push_both_apps_check_again_and_review_the_pushed_pr_alone() {
             "{side} started the review session of #302"
         );
     }
+    // the pass leaves one trail on GitHub: the lock's two edits and its one dismissal, the same words on the card, one name
+    let rust = writes(&run["rust"]["afterPush"]);
+    let count = |end: &str| rust.iter().filter(|call| call.ends_with(end)).count();
+    assert_eq!(count("/reviews/9001"), 2, "two edits of the lock: {rust:?}");
+    assert_eq!(
+        count("/reviews/9001/dismissals"),
+        1,
+        "one dismissal: {rust:?}"
+    );
+    assert_eq!(writes(&run["old"]["afterPush"]), rust);
+    assert!(run["differences"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .all(|found| !found["where"]
+            .as_str()
+            .is_some_and(|at| at.starts_with("afterPush.prs.") && at.ends_with(".reason"))));
+    assert!(run["rust"]["afterPush"]["sessions"]["review-api-302"].is_object());
     // the first look wrote nothing on either side: the second check is the push's
     for side in ["old", "rust"] {
         assert!(

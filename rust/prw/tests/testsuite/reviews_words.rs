@@ -169,8 +169,9 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
     ));
     let beat = calls(&s);
     let edits = with(&beat, "reviews/9001 -X PUT");
-    assert_eq!(edits.len(), 1, "{beat:?}");
-    let body = body_of(edits[0]);
+    // the start edited the lock once at once (step 1), the heartbeat is the second edit
+    assert_eq!(edits.len(), 2, "{beat:?}");
+    let body = body_of(edits[1]);
     assert!(
         body.contains("step 3 of 6") && body.contains("reading the code"),
         "{body}"

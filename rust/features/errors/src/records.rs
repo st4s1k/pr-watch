@@ -145,12 +145,16 @@ pub fn release_from(release: fn() -> String) {
     let _ = RELEASE.set(release);
 }
 
+/// The session whose environment names it, if this runs in one.
+pub fn session() -> Option<String> {
+    std::env::var("PR_WATCH_BACKGROUND")
+        .ok()
+        .filter(|id| !id.is_empty())
+}
+
 /// Who runs this: the session whose environment names it, else you.
 pub fn caller() -> String {
-    match std::env::var("PR_WATCH_BACKGROUND") {
-        Ok(id) if !id.is_empty() => format!("session {id}"),
-        _ => "you".into(),
-    }
+    session().map_or_else(|| "you".into(), |id| format!("session {id}"))
 }
 
 /// A stable short id for a key (FNV-1a, 12 hex digits).

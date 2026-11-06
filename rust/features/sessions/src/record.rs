@@ -212,6 +212,16 @@ pub fn of_ticket(conn: &Connection, ticket: &str) -> Result<Option<Record>, Stri
     .map_err(broken)
 }
 
+/// The story's session: the live plan or build session of the ticket, none for a ticket with no key or none running.
+pub fn story_of(conn: &Connection, ticket: &str) -> Result<Option<Record>, String> {
+    if ticket.is_empty() {
+        return Ok(None);
+    }
+    Ok(live(conn)?.into_iter().find(|session| {
+        ["plan", "build"].contains(&session.kind.as_str()) && session.key == ticket
+    }))
+}
+
 /// The live session that works on `pr`: the live session that holds it, a review session apart (it only reads).
 pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, String> {
     conn.query_row(

@@ -3,11 +3,13 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod act;
 pub mod approve;
+mod bestfix;
 mod busy;
 pub mod checkspass;
 mod claim;
 mod closes;
 pub mod conflictpass;
+mod criteria;
 mod endpass;
 mod findings;
 pub mod firstlook;
@@ -27,10 +29,13 @@ mod passsteps;
 mod plan;
 pub mod press;
 mod queue;
+mod recheck;
 mod refschange;
+pub mod reported;
 mod rules;
 pub mod runs;
 pub mod session;
+pub mod settle;
 mod short;
 mod shortlook;
 mod shortpost;

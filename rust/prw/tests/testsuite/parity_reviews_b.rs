@@ -11,9 +11,9 @@ use serde_json::{json, Value};
 use testkit::Run;
 
 const T0: &str = "2026-11-02T10:00:00Z";
-const T1: &str = "2026-11-02T10:01:00Z";
-const T2: &str = "2026-11-02T10:02:00Z";
-const T3: &str = "2026-11-02T10:03:00Z";
+pub const T1: &str = "2026-11-02T10:01:00Z";
+pub const T2: &str = "2026-11-02T10:02:00Z";
+pub const T3: &str = "2026-11-02T10:03:00Z";
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
 pub const REVIEW: &str = "review-ORD-5-orders-167";
@@ -119,7 +119,6 @@ pub fn world() -> (World, Remote) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-private-review: the findings file's acs rows are dropped, the card's review has no criteria table"]
 fn the_private_review_keeps_the_ticket_criterion_by_criterion() {
     let (w, remote) = world();
     let (_, file) = begin(&w, T1);
@@ -187,7 +186,6 @@ fn a_title_of_twelve_words_is_kept_whole_and_findings_get_the_next_ids() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-settle-verdicts: a finding whose fix only narrows the problem (closes false) is kept in Rust, the old self-end refused it"]
 fn a_finding_whose_fix_only_narrows_the_problem_is_refused() {
     let (w, remote) = world();
     let (_, file) = begin(&w, T1);
@@ -198,7 +196,6 @@ fn a_finding_whose_fix_only_narrows_the_problem_is_refused() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-private-review: a PR whose title was edited since the private review stays reviewed in Rust"]
 fn an_edited_title_marks_the_private_review_out_of_date() {
     let (w, remote) = world();
     let (_, file) = begin(&w, T1);
@@ -216,7 +213,6 @@ fn an_edited_title_marks_the_private_review_out_of_date() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-private-review: self-start of a recheck names no earlier head and prints no range"]
 fn a_recheck_is_told_what_changed_since_the_last_review() {
     let (w, remote) = world();
     let (_, file) = begin(&w, T1);
@@ -234,7 +230,6 @@ fn a_recheck_is_told_what_changed_since_the_last_review() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-words: a report of a private review is a record only, the story's session is told nothing"]
 fn a_report_of_a_private_review_reaches_the_story_s_session() {
     let (w, _) = world();
     let (_, _) = begin(&w, T1);

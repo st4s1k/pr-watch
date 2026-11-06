@@ -18,6 +18,14 @@ pub struct Found {
     pub title: String,
     pub problem: String,
     pub fix: String,
+    /// False when the fix only narrows the problem: `self-end` refuses it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closes: Option<bool>,
+    /// A smaller fix or a fallback, only beside the full fix; `stays` is what it leaves open.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fallback: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub stays: String,
     pub severity: String,
     /// The criterion of the ticket it is about, when it is about one.
     pub ac: String,
@@ -69,6 +77,9 @@ fn check(at: usize, one: &Found) -> Result<(), Failure> {
         return Err(refused(format!(
             "finding {which}: its severity is critical or minor"
         )));
+    }
+    if let Some(problem) = crate::bestfix::problem(one) {
+        return Err(refused(format!("finding {which}: {problem}")));
     }
     Ok(())
 }

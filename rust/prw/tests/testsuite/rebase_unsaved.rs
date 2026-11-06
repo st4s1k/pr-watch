@@ -16,7 +16,7 @@ const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "ac
 const WHY: &str = "Unsaved changes left from an earlier session";
 
 /// PR 167 behind main, its checkout behind the PR's head with an unsaved file; one check has run.
-fn dirty_and_behind() -> (Sandbox, PathBuf) {
+pub fn dirty_and_behind() -> (Sandbox, PathBuf) {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     let remote = remote(&s);

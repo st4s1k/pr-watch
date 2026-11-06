@@ -120,6 +120,63 @@ fn throw_away_leaves_a_clean_checkout_at_the_head() {
     );
 }
 
+/// A new file beside the edit: both are left over.
+fn leave_a_new_file(folder: &PathBuf) {
+    std::fs::write(folder.join("notes.txt"), "scribbles\n").unwrap();
+}
+
+#[test]
+fn throw_away_keeps_the_leftovers_in_a_stash_named_for_the_pr() {
+    let w = World::new(CONFIG);
+    let (_, folder, _) = behind_and_dirty(&w);
+    leave_a_new_file(&folder);
+    let run = w.s.prw(&["checkout-throw", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(git(&w.s, &folder, &["status", "--porcelain"]), "");
+    let list = git(&w.s, &folder, &["stash", "list"]);
+    assert_eq!(list.lines().count(), 1, "{list}");
+    assert!(list.contains("pr-watch: orders#167 leftovers 20"), "{list}");
+    let kept = git(
+        &w.s,
+        &folder,
+        &["stash", "show", "--include-untracked", "--name-only"],
+    );
+    assert_eq!(kept, "b.txt\nnotes.txt");
+    let back = git(&w.s, &folder, &["show", "stash@{0}:b.txt"]);
+    assert_eq!(back, "my fix");
+}
+
+#[test]
+fn throw_away_on_a_clean_checkout_makes_no_stash() {
+    let w = World::new(CONFIG);
+    let (_, folder, _) = behind_and_dirty(&w);
+    git(&w.s, &folder, &["checkout", "--", "b.txt"]);
+    let run = w.s.prw(&["checkout-throw", "orders", "167"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(git(&w.s, &folder, &["stash", "list"]), "");
+}
+
+#[test]
+fn the_card_names_the_leftover_files_for_the_dialog() {
+    let w = World::new(CONFIG);
+    let (_, folder, _) = behind_and_dirty(&w);
+    leave_a_new_file(&folder);
+    let server = Server::start(&w.s, &[]);
+    let said = server.api("GET", "/api/status", &json!({}));
+    server.stop();
+    assert_eq!(said.code, 200, "{}", said.body);
+    let state = said.json();
+    let card = state["myPrs"]
+        .as_array()
+        .and_then(|cards| cards.iter().find(|one| one["number"] == 167))
+        .unwrap_or_else(|| panic!("no PR 167 in {state:#}"));
+    assert_eq!(
+        card["thread"]["tell"]["leftovers"],
+        json!(["b.txt", "notes.txt"]),
+        "{card}"
+    );
+}
+
 /// The card's button as the page sends it.
 fn press(server: &Server, what: &str) -> serde_json::Value {
     let body = json!({"action": "thread-tell", "repo": "orders", "pr": 167, "do": what});

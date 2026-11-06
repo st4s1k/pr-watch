@@ -6809,13 +6809,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `RUST_BACKTRACE` frames lose them, and the checks read panic lines. The dig in `dev/topics/rust-item-folds.md` has the
   measurements.
 - **A refused push or a fix start that fails 3 times goes to Your call with the reason (2026-11-05).** After 3 failed
-  fix starts of one PR, the PR moves to Your call. Its card shows the start's text with Keep or Throw away. A push
+  fix starts of one PR, the PR moves to Your call. Its card shows the start's text with Keep or Set aside. A push
   that git or GitHub refuses (not the network) moves it at once. The card shows git's full answer, with every `!` and
   `remote:` line, as one line of 300 characters. A push that fails on the network (offline, down, rate limit, login) still
   retries at each check. The old app did the same for a push (bin/apppush/push.py). The two moves are in
   dev/specs/state-machine.md. PR Watch still pushes over https with the gh login. This only shows the refusal.
   Then (2026-11-06): Throw away on such a PR sends it on. The fix session starts at the head, or the PR goes back to
   Behind main. The dev chat added this overnight to match Keep, which already sent the PR on.
+  Then (2026-11-06): Throw away is now called Set aside, and it no longer loses anything. It asks first in the page's
+  dialog and names the files, in these words. "Set aside N leftover files of <repo>#<n> and start the fix on a clean
+  copy? They are kept in a git stash until the PR merges." The leftovers are saved with `git stash push
+  --include-untracked -m "pr-watch: <repo>#<n> leftovers <time>"` in the PR's copy, then the copy is reset as before.
+  When the PR's worktree
+  is removed after the merge (or the close), its stashes are dropped, and no other stash. The maintainer, 2026-11-06
+  10:13: "all dangerous actions should have a confirmation dialog". Keep in a fix session is unchanged.
   Why: the maintainer's quiz pick of 2026-11-05 22:20, for both starts and pushes. Two PRs retried a fix start every
   2 minutes for hours on unsaved changes left by an earlier session. A third sat in Pushing because the log kept
   only git's first line, and its second line named the missing `workflow` scope. The maintainer saw no need to

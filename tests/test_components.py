@@ -3680,6 +3680,40 @@ class Components(ReadOnly):
                          ["Give #74 to API-4950-mine?", "#74 goes to it from now on."], "no items, nobody told, no ticket")
         self.assertEqual(page.errors(), [])
 
+    def test_set_aside_asks_first_naming_the_leftover_files_and_keep_stays(self):
+        """Leftover changes of an earlier session: "Keep in a fix session" as before, and "Set aside" (it was "Throw away")
+        asks first in the page's dialog, naming the files: they are kept in a git stash until the PR merges. Cancel sends
+        nothing; Set aside sends the move."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.acted = []; window.asked = []; window.answer = 'cancel';
+          window.act = (what, control, body) => { acted.push([what, body.do]); };
+          window.ask = o => (asked.push(o), Promise.resolve(answer));
+          window.card = files => ({repo: 'orders', number: 180, thread: {tell: {state: 'off', number: 180, name: null, session: null,
+            menu: [], also: [], leftovers: files}}});
+          window.words = pr => tellingUi.items(pr, true).map(h => { const d = document.createElement('div'); d.innerHTML = h;
+            const b = d.firstChild; return [b.textContent, b.dataset.tellMore, b.title]; }); 0""")
+        self.assertEqual(page.js("words(card(['a.java', 'b.txt']))"),
+                         [["Keep in a fix session", "keep", "Unsaved changes left from an earlier session move onto the PR's head, are staged, and a fix session starts there"],
+                          ["Set aside", "throw", "Leftover changes of an earlier session are set aside in a git stash of the PR's copy until the PR merges, and the fix starts on a clean copy at the PR's head"]],
+                         "Keep as before; Throw away is now Set aside, its hover says what is kept and for how long")
+        self.assertEqual(page.js("words(card([]))"), [], "no leftovers: neither")
+        page.js("""tellingUi.tell(card(['a.java', 'dir/b.txt']), 'throw', {}); 0""")
+        page.wait("asked.length > 0")
+        self.assertEqual(page.js("[asked[0].title, asked[0].sub, asked[0].body, asked[0].buttons.map(b => [b.label, b.value, !!b.danger])]"),
+                         ["Set aside 2 leftover files of orders#180 and start the fix on a clean copy?",
+                          "They are kept in a git stash until the PR merges.",
+                          '<ul class="mcommits"><li><code>a.java</code></li><li><code>dir/b.txt</code></li></ul>',
+                          [["Cancel", "cancel", False], ["Set aside", "set", True]]])
+        self.assertEqual(page.js("acted"), [], "Cancel sends nothing")
+        page.js("asked.length = 0; answer = 'set'; tellingUi.tell(card(['only.txt']), 'throw', {}); 0")
+        page.wait("acted.length > 0")
+        self.assertEqual(page.js("[acted, asked[0].title]"),
+                         [[["thread-tell", "throw"]], "Set aside 1 leftover file of orders#180 and start the fix on a clean copy?"],
+                         "the move keeps its word on the wire; one file is singular")
+        page.js("acted.length = 0; asked.length = 0; tellingUi.tell(card([]), 'keep', {}); 0")
+        self.assertEqual(page.js("[acted, asked.length]"), [[["thread-tell", "keep"]], 0], "Keep asks nothing")
+        self.assertEqual(page.errors(), [])
+
     def test_the_sentence_says_whose_move_it_is_first(self):
         """Item: "My PRs' opened card says whose move it is", part 1 (specs/mycard-owners-accepted.png: #195 and #194).
         The first that holds speaks: a session stuck (red, "has not answered 4 findings for 49 min", Open terminal for

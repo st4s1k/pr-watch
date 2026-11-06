@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The parity run reads the screens, My tickets with a fake Jira and a second check after a push
+
+- **Changed** Nothing changes for you, only the test kit. `tests/parity_run.py` now also compares Settings' data,
+  Activity, the panel, Health and My tickets. It runs a second check after a push too.
+- **Changed** A fake Jira (`tests/fake-gh/fakejira.py`) answers both apps over HTTP. It lists every call that
+  changes Jira. The run found seven groups of differences. Each has a Rust item in the queue.
+
 ### A PR rebased by hand leaves Behind main at the next check
 
 - **Fixed** A PR in Behind main or Conflicts with main now leaves it at the next check once GitHub shows it level

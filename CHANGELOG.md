@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR stuck on leftover files says where to act
+
+- **Changed** A PR in Your call because its fix session could not start over unsaved leftover files said "Answer it in its box". There is no box.
+  Its card now reads "Leftover files block the fix: Throw away or Keep, in the ⋯ menu". Other reasons keep their words.
+
 ## v1.305.0 · 2026-11-06
 
 ### A ticket whose session ended is started again once, then yours

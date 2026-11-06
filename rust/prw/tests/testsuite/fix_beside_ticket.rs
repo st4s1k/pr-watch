@@ -233,3 +233,44 @@ fn a_comment_the_session_gave_a_word_is_not_told_again_with_the_next_item() {
         "told again: {log}"
     );
 }
+
+fn card(server: &Server) -> Value {
+    let said = server.api("GET", "/api/status", &json!({}));
+    assert_eq!(said.code, 200, "{}", said.body);
+    said.json()["myPrs"]
+        .as_array()
+        .and_then(|cards| cards.iter().find(|one| one["number"] == 167).cloned())
+        .unwrap_or_else(|| panic!("no PR 167 in {}", said.body))
+}
+
+#[test]
+fn the_cards_comment_lines_name_your_session_while_it_holds_the_ticket_not_the_idle_fix_session() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    then_check(&w, T0);
+    let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    assert_eq!(on.code, 0, "{}", on.err);
+    then_check(&w, T10);
+    assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+    let threads = json!({"nodes": [thread("t-1", "why?"), thread("t-2", "and this?")]});
+    github(&w, &remote, json!({"reviewThreads": threads}));
+    then_check(&w, LATER);
+    let server = Server::start(&w.s, &[("PRW_NOW", LATER)]);
+    let before = card(&server);
+    assert_eq!(before["thread"]["owners"]["c1"]["who"], FIX, "{before}");
+
+    // your session takes the ticket: the comments are its round now
+    let held = yours(&w, HELD, &w.folder("elsewhere"));
+    let after = card(&server);
+    for label in ["c1", "c2"] {
+        let owner = &after["thread"]["owners"][label];
+        assert_eq!(owner["who"], HELD, "{label}: {after}");
+        assert_eq!(owner["kind"], "holds", "{label}: {owner}");
+        assert_eq!(owner["comment"], true, "{label}: {owner}");
+    }
+    std::fs::remove_file(held).unwrap();
+    let gone = card(&server);
+    server.stop();
+    assert_eq!(gone["thread"]["owners"]["c1"]["who"], FIX, "{gone}");
+}

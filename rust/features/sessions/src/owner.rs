@@ -38,17 +38,13 @@ fn on(state_dir: &Path, one: &Listed, (repo, branch): (&str, &str), keys: &[Stri
         && ((there.name == repo && at == branch) || keys.iter().any(|key| names(&at, key)))
 }
 
-/// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does. `key` is
-/// the PR's (`<repo>#<number>`); its `ticket` may be empty (a PR that names none), then only its branch can find the
-/// session.
-pub fn held(
+/// The session of yours that is on the PR, as it runs: its name never the claim's. `key` is the PR's
+/// (`<repo>#<number>`); its `ticket` may be empty (a PR that names none), then only its branch can find the session.
+fn found(
     conn: &Connection,
     state_dir: &Path,
     (key, ticket, branch): (&str, &str, &str),
-) -> Option<String> {
-    if let Some(claim) = claimed::held(conn, ticket) {
-        return Some(claim);
-    }
+) -> Option<Listed> {
     let repo = key.split_once('#').map_or(key, |(repo, _)| repo);
     let keys: Vec<String> = [
         Some(ticket.to_string()),
@@ -60,17 +56,41 @@ pub fn held(
     .filter(|key| !key.is_empty())
     .collect();
     let ours = record::all(conn).ok()?;
-    let one = listed::yours(&ours)
+    listed::yours(&ours)
         .into_iter()
-        .find(|one| on(state_dir, one, (repo, branch), &keys))?;
-    let name = if one.name.is_empty() {
+        .find(|one| on(state_dir, one, (repo, branch), &keys))
+}
+
+fn called(one: &Listed) -> &str {
+    if one.name.is_empty() {
         "an unnamed session"
     } else {
         &one.name
-    };
+    }
+}
+
+/// The line saying whose a PR is when a claim or a session of yours holds its ticket, none when nobody does. `key` is
+/// the PR's (`<repo>#<number>`); its `ticket` may be empty (a PR that names none), then only its branch can find the
+/// session.
+pub fn held(
+    conn: &Connection,
+    state_dir: &Path,
+    (key, ticket, branch): (&str, &str, &str),
+) -> Option<String> {
+    if let Some(claim) = claimed::held(conn, ticket) {
+        return Some(claim);
+    }
+    let one = found(conn, state_dir, (key, ticket, branch))?;
     Some(format!(
-        "{} is held by your session {name} in {}: PR Watch's session stops here",
+        "{} is held by your session {} in {}: PR Watch's session stops here",
         if ticket.is_empty() { key } else { ticket },
+        called(&one),
         one.folder
     ))
+}
+
+/// The name of the session of yours that holds the PR's ticket while it runs; none when only a claim, or nobody, does.
+/// The card names it as the owner of the PR's open work.
+pub fn session(conn: &Connection, state_dir: &Path, pr: (&str, &str, &str)) -> Option<String> {
+    found(conn, state_dir, pr).map(|one| called(&one).to_string())
 }

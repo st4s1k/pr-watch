@@ -40,8 +40,7 @@ pub fn of(body: &str) -> Option<Lock> {
     let running = words.starts_with("reviewing:")
         || (heading.starts_with("**Reviewing**")
             && (step_of(first).is_some() || body.contains("\nUpdated ")));
-    let finished = words.starts_with("reviewed:") || heading.starts_with("**Reviewed**");
-    if !running && !finished {
+    if !running && !finished_heading(heading) {
         return None;
     }
     let (step, of) = step_of(first).unwrap_or((0, 6));
@@ -57,6 +56,18 @@ pub fn of(body: &str) -> Option<Lock> {
         })
         .unwrap_or_default();
     Some(Lock { step, of, name })
+}
+
+fn finished_heading(heading: &str) -> bool {
+    heading.to_lowercase().starts_with("reviewed:") || heading.starts_with("**Reviewed**")
+}
+
+/// A lock whose pass finished: its heading says "reviewed" (the record of what the pass did).
+pub fn finished(body: &str) -> bool {
+    let first = body.trim_start().lines().next().unwrap_or("");
+    finished_heading(first.trim_start_matches(|c: char| {
+        c == '#' || c.is_whitespace() || !c.is_alphanumeric() && c != '*'
+    }))
 }
 
 /// (step, of) from "step 4 of 6".

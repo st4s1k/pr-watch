@@ -14,6 +14,7 @@ mod act_jira_writes;
 mod act_merge;
 mod act_merge_guards;
 mod act_no_push;
+mod act_old_guard_release;
 mod act_post_reply;
 mod act_push_lease;
 mod act_push_note;

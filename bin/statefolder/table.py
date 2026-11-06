@@ -110,6 +110,7 @@ TABLE = [
     ("tell-unknown.json", "bin/reviews/", "kept"),
     ("ticketroots.json", "bin/tickets/", "kept"),
     ("ticketsessions.json", "bin/ticketsession.py", "kept"),
+    ("tidied-repos.json", "rust/features/reviews/", "kept"),
     ("update.json", "bin/updatestep.py", "kept"),
     ("usage/*", "bin/planusage/", "kept"),
     ("waits.json", "bin/waits/", "kept"),

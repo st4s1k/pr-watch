@@ -55,13 +55,22 @@ sandbox folder (`/tmp`: a session's socket path holds 104 bytes and macOS' temp 
 one PR's REST read (`gh api repos/<o>/<n>/pulls/<N>`), the branch list `prw` reads to find a ticket's branch, and the
 `[.a,.b]|@tsv` form of `--jq`; Rust's sessions are waited for until they stop writing.
 
-**Not run, and why.** *Git pushes and rebases*: a PR whose head is a real commit on a local remote needs the fixture to
-carry a git repo and the config a local folder for each repo (`Sandbox.reference_repo`); both apps then push, rebase and
-force-push into it, and the run would compare the remote's refs. That is a kit of its own, not a scenario: queued as
-`rust-parity-git-scenarios`. *Settings, rendered*: the old page draws its rows in JavaScript from `/api/config`, `prw`'s
+**Not run, and why.** *Git pushes and rebases* are run since item "The parity run gets a local git remote" (below). *Settings, rendered*: the old page draws its rows in JavaScript from `/api/config`, `prw`'s
 `/settings` is server HTML with its own rows; their data is compared (below), their rows only by two browser runs, which this
 item leaves to the `settings-vs-docs` topic (the page against `docs/configuration`). *The old app's memory* (`state-seed/`):
 as in part 2. *Jira moves with a session*: the scenario has no session on a ticket.
+
+## Git in the run (2026-11-06, item "The parity run gets a local git remote")
+
+A scenario of `parity-scenarios.json` may carry `git` (`tests/parity_git.py`): in each app's sandbox a bare remote with main, a
+branch for each PR (the fixture's head is set to its commit), a later commit on main that leaves them behind or in conflict, and
+the repo's `folder` pointed at a clone. After each app the view lists the remote's refs (`remote`): a commit's sha holds the clock,
+so a ref says its tree, its commits since main, whether main lies under it and whether it moved from the PR's head. A push, a
+rebase or a force push is then a difference of `remote.refs/heads/<branch>.*` and of `writes`. Scenario `parity-git-rebase`
+(about 25 s): #310 one commit behind main, #312 in conflict, Auto-rebase on. Differences: the old app rebases #310 and force-pushes
+it with a lease, posts its comment and asks for review again, `prw` does none (item rust-parity-git-rebase); the card of the
+conflicting #312 and its session (item rust-parity-git-conflict). Not yet a scenario: a fix pushed with a lease (needs a session
+that fixes; the push tests cover it).
 
 ## The table: each scenario, what differs, and the item (2026-11-06)
 

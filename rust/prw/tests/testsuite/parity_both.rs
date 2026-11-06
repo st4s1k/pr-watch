@@ -229,7 +229,10 @@ fn a_scenario_name_gives_its_fixture_and_its_switches_and_a_bare_fixture_name_gi
     let found: Value = serde_json::from_slice(&done.stdout).expect("JSON");
     assert_eq!(found[0][0], "parity-mine");
     assert_eq!(found[0][1]["auto_merge"]["on"], true);
-    assert_eq!(found[1], serde_json::json!(["parity-quiet", {}, null]));
+    assert_eq!(
+        found[1],
+        serde_json::json!(["parity-quiet", {}, null, null])
+    );
     assert_eq!(
         found[2],
         serde_json::json!({"auto_review": {"on": false, "max_lines": 400}}),
@@ -473,4 +476,38 @@ j.stop()
     );
     assert_eq!(found[2], serde_json::json!(["GET /nope"]));
     assert_eq!(found[3], 6, "every call is kept");
+}
+
+#[test]
+fn a_scenario_with_a_git_remote_lists_its_refs_after_each_app_and_the_old_app_rebases_the_pr_behind_main(
+) {
+    let run = run("parity-git-rebase");
+    for side in ["old", "rust"] {
+        let refs = &run[side]["remote"];
+        for name in ["main", "feature-310", "feature-312"] {
+            assert!(
+                refs[format!("refs/heads/{name}")].is_object(),
+                "{side} lists the remote's {name}"
+            );
+        }
+        assert_eq!(
+            refs["refs/heads/feature-312"]["moved"], false,
+            "{side} never pushes the PR that conflicts"
+        );
+        assert_eq!(
+            refs["refs/heads/main"]["moved"], false,
+            "{side} leaves main alone"
+        );
+        assert_eq!(
+            run[side]["unanswered"],
+            serde_json::json!([]),
+            "{side} asked the fake gh nothing it could not answer"
+        );
+    }
+    // the old app wins every difference: it rebases the PR behind main and force-pushes it with a lease
+    let old = &run["old"]["remote"]["refs/heads/feature-310"];
+    assert_eq!(old["moved"], true);
+    assert_eq!(old["onMain"], true);
+    assert_eq!(old["commits"], serde_json::json!(["change on feature-310"]));
+    differences_are_the_views_own(&run);
 }

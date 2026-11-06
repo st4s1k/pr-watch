@@ -56,5 +56,38 @@
     303
    ]
   }
+ },
+ "parity-git-rebase": {
+  "fixture": "parity-mine-feedback",
+  "config": {
+   "auto_rebase": {
+    "on": true
+   }
+  },
+  "git": {
+   "repo": "acme/api",
+   "main": {
+    "README.md": "api\n",
+    "app.txt": "one\ntwo\nthree\n"
+   },
+   "branches": {
+    "310": {
+     "branch": "feature-310",
+     "files": {
+      "feature.txt": "my change\n"
+     }
+    },
+    "312": {
+     "branch": "feature-312",
+     "files": {
+      "app.txt": "one\ntwo-pr\nthree\n"
+     }
+    }
+   },
+   "then_main": {
+    "app.txt": "one\ntwo-main\nthree\n",
+    "other.txt": "x\n"
+   }
+  }
  }
 }

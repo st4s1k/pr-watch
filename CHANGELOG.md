@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The parity run compares a local git remote
+
+- **Added** Nothing changes for you, only a test tool. A parity scenario can now carry a git repo (`tests/parity_git.py`) with the PRs' branches and a main that moved on. The run lists the remote's refs after each app. A push, a rebase or a force push shows as a difference. The scenario `parity-git-rebase` found two. `prw` does not rebase a PR behind main, and it starts a conflict session where the old app does not.
+
 ## v1.308.4 · 2026-11-06
 
 ### Health lists the checks the old app listed, with their ids

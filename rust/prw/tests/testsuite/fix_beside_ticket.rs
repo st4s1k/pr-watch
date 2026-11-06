@@ -3,7 +3,7 @@
 //! still starts one), a fix session that runs hears no new item, and `prw not-mine` hands a comment back by its id.
 use crate::common;
 
-use crate::claimed_ticket::yours;
+use crate::claimed_ticket::{clone_on, yours};
 use crate::fix_start_fails::{check, dirty, FIXING};
 use crate::pr_fix::{github, prw, CONFIG, FIX, T0, T10};
 use common::gitworld::{git, kept, remote};
@@ -151,6 +151,48 @@ fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
     assert_eq!(replies, 0, "nothing drafted for GitHub");
     let none = prw(&w, T10, &["not-mine", "orders", "167", "why", "t-9"]);
     assert_ne!(none.code, 0);
+}
+
+/// The kept read of your tickets: ORD-5 is a subtask of the story "UPL-018: ...", whose number names the session the
+/// ticket board opens for it ("UPL-018-orders").
+fn story_read(w: &World) {
+    w.s.prw(&["state", "list", "pr", "--json"]); // opens the db, with its tables
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});
+    db.execute(
+        "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
+        [read.to_string()],
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_session_the_board_named_for_the_story_keeps_the_hold_when_it_changes_branch() {
+    let (w, _, _) = dirty();
+    for _ in 0..3 {
+        check(&w);
+    }
+    story_read(&w);
+    let clone = clone_on(&w, "feature/API-9");
+    let held = yours(&w, "UPL-018-orders", &clone);
+    let server = Server::start(&w.s, &[]);
+    let said = press(&server, "throw");
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert!(w.sessions().is_empty(), "{:?}", w.sessions());
+    git(&w.s, &clone, &["checkout", "-q", "-b", "feature/API-10"]);
+    then_check(&w, LATER);
+    assert!(
+        w.sessions().is_empty(),
+        "held on the other branch: {:?}",
+        w.sessions()
+    );
+    std::fs::remove_file(held).unwrap();
+    then_check(&w, LATER);
+    assert!(
+        w.session(FIX).is_some(),
+        "it starts once the session is gone"
+    );
 }
 
 #[test]

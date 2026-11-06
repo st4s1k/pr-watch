@@ -857,3 +857,11 @@ test("a fold's build prompt says to run part-built for each part", () => {
   assert.match(foldNote(3), /fold of 3 parts/)
   assert.equal(foldNote(1), '')
 })
+
+test("the Rust note names the folders of the builder that reads it", () => {
+  const first = buildPrompt('P', 'b', '/w/pr-watch-work/rust', 'rust', '', 'X.')
+  assert.ok(first.includes('build folder is ../pr-watch-work/rust wherever') && first.includes('fix folder is ../pr-watch-work/rust-fix.'))
+  const second = buildPrompt('P', 'b', '/w/pr-watch-work/rust-2', 'rust', '', 'X.')
+  assert.ok(second.includes('build folder is ../pr-watch-work/rust-2 wherever') && second.includes('fix folder is ../pr-watch-work/rust-2-fix.'))
+  assert.doesNotMatch(second, /pr-watch-work\/rust(?!-2)/)
+})

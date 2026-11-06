@@ -117,7 +117,7 @@ fn errors_health_activity_and_logs_report_what_prw_did() {
     health_is_green_and_names_what_fails();
     health_answers_at_once_from_the_last_result();
     the_health_tab_gets_its_checks_and_claude_login();
-    activity_lists_the_pass_and_the_push();
+    activity_lists_the_old_kinds_and_not_the_checks_own_line();
     logs_open_and_the_bundle_holds_no_token();
     the_stream_prints_a_move_made_by_another_process();
 }
@@ -378,7 +378,7 @@ fn the_health_tab_gets_its_checks_and_claude_login() {
     assert_eq!(off.code, 0, "{}", off.out);
 }
 
-fn activity_lists_the_pass_and_the_push() {
+fn activity_lists_the_old_kinds_and_not_the_checks_own_line() {
     let s = Sandbox::new(PRW);
     s.config(QUIET);
     s.world(&quiet_world(0));
@@ -387,41 +387,43 @@ fn activity_lists_the_pass_and_the_push() {
         post(&server, "/api/action", json!({"action": "run"}))["ok"],
         true
     );
-    // The push is a line the check's act step writes; the sheet reads it from the actions log.
-    let actions = s.state().join("logs/actions.log");
-    let mut text = std::fs::read_to_string(&actions).unwrap();
-    text.push_str("2026-11-02T10:05:00Z orders#167: pushed\n");
-    std::fs::write(&actions, text).unwrap();
+    // A review of the old kind, as the actions log words it, and a Settings change from the settings log.
+    for (log, line) in [
+        ("actions", "2026-11-02T10:05:00Z orders PR 167: background review finished; tmux review-orders-167 · https://github.com/acme/orders/pull/167#pullrequestreview-9\n"),
+        ("settings", "2026-11-02T10:06:00Z config changed: check every 5 min (page)\n"),
+    ] {
+        let path = s.state().join(format!("logs/{log}.log"));
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+        text.push_str(line);
+        std::fs::write(&path, text).unwrap();
+    }
 
     let sheet = get(&server, "/api/activity");
-    let kinds: Vec<&str> = sheet["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| i["kind"].as_str().unwrap())
-        .collect();
-    assert!(
-        kinds.contains(&"pass") && kinds.contains(&"push"),
-        "{sheet}"
+    assert_eq!(
+        sheet["kinds"],
+        json!({"guard": 0, "review": 1, "update": 0, "config": 1})
     );
-    assert_eq!(sheet["kinds"]["push"], 1);
-    assert_eq!(sheet["repos"], json!(["orders"]));
-    let push = sheet["items"]
+    assert_eq!(
+        sheet["total"], 2,
+        "the check's own line is no item: {sheet}"
+    );
+    let review = sheet["items"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|i| i["kind"] == "push")
+        .find(|i| i["kind"] == "review")
         .unwrap();
     assert_eq!(
-        (push["repo"].as_str(), push["number"].as_u64()),
+        (review["repo"].as_str(), review["number"].as_u64()),
         (Some("orders"), Some(167))
     );
-    assert_eq!(push["url"], "https://github.com/acme/orders/pull/167");
+    assert_eq!(review["text"], "orders #167 review finished");
     assert_eq!(
-        (sheet["page"].clone(), sheet["pages"].clone()),
-        (json!(1), json!(1))
+        review["url"],
+        "https://github.com/acme/orders/pull/167#pullrequestreview-9"
     );
-    let only = get(&server, "/api/activity?kind=push&repo=orders");
+    assert_eq!(sheet["repos"], json!(["orders"]));
+    let only = get(&server, "/api/activity?kind=review&repo=orders");
     assert_eq!(only["items"].as_array().unwrap().len(), 1);
     server.stop();
 }

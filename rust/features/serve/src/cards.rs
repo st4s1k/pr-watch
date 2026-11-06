@@ -91,6 +91,20 @@ async fn add_update(app: &App, read: Result<Value, String>) -> Result<Value, Str
     })
 }
 
+/// The summary's `update`: the version on offer while one is, else null (the menu bar's badge).
+async fn add_offer(app: &App, read: Result<Value, String>) -> Result<Value, String> {
+    let dir = app.shared.state_dir.clone();
+    let update = tokio::task::spawn_blocking(move || prw_updates::status(&dir)).await;
+    read.map(|mut answer| {
+        let offered = update
+            .ok()
+            .filter(|info| info["behind"].as_u64().unwrap_or(0) > 0)
+            .map(|info| info["newVersion"].clone());
+        answer["update"] = offered.unwrap_or(Value::Null);
+        answer
+    })
+}
+
 async fn summary(State(app): State<App>) -> Response {
     let shared = &app.shared;
     let read = shared
@@ -99,7 +113,7 @@ async fn summary(State(app): State<App>) -> Response {
         .and_then(|conn| {
             prw_cards::summary(&shared.state_dir, &conn, &shared.registry).map_err(|why| why.line)
         });
-    answered(add_update(&app, read).await)
+    answered(add_offer(&app, read).await)
 }
 
 async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response {

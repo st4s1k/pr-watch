@@ -110,6 +110,21 @@ fn health_lists_a_line_per_repo_and_host_and_both_apps_answer_ok() {
     );
 }
 
+#[test]
+fn the_header_buttons_the_update_line_and_activity_say_what_the_old_app_said() {
+    let run = run("parity-quiet");
+    let found: Vec<&Value> = run["differences"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter(|found| {
+            let place = found["where"].as_str().unwrap_or("");
+            place.starts_with("screens.panel") || place.starts_with("screens.activity")
+        })
+        .collect();
+    assert!(found.is_empty(), "the panel or Activity differs: {found:?}");
+}
+
 /// Every difference is a difference of the views, each side's own value (or absent), and none is reported twice.
 fn differences_are_the_views_own(run: &Value) {
     let found = run["differences"].as_array().expect("a list");

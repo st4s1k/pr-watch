@@ -5,6 +5,7 @@ use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
 use prw_pr::picture::Picture;
+use prw_settings::actions::interval_text;
 use prw_settings::level;
 use serde_json::{json, Value};
 
@@ -355,6 +356,9 @@ fn timeline(conn: &prw_core::store::Connection) -> Result<Vec<Value>, Failure> {
         .collect())
 }
 
+/// The header's check buttons, in seconds (0 is manual).
+const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
+
 /// /api/summary: what the menu bar shows, with no GitHub call.
 pub fn summary(
     state_dir: &Path,
@@ -363,6 +367,7 @@ pub fn summary(
 ) -> Result<Value, Failure> {
     let cards = read::all_in(conn, reg, state_dir)?;
     let setup = config(state_dir);
+    let interval = setup["check_interval"].as_i64().unwrap_or(60);
     let open = cards.iter().filter(|card| card.open());
     let your_turn = open
         .clone()
@@ -375,7 +380,8 @@ pub fn summary(
         .count();
     Ok(json!({
         "configured": paths::config(state_dir).is_file(), "off": false, "paused": false, "since": null,
-        "manual": setup["check_interval"].as_u64() == Some(0), "checking": false, "critical": false,
+        "manual": interval == 0, "checking": false, "critical": false,
+        "interval": interval, "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
         "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
     }))
 }

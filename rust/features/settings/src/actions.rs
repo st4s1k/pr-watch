@@ -8,7 +8,8 @@ use crate::fields::{broken, field, whole};
 use crate::file::read_raw;
 use crate::{set, switches};
 
-fn interval_text(seconds: i64) -> String {
+/// 60 -> "1 min", 3600 -> "1 h", 0 -> "manual".
+pub fn interval_text(seconds: i64) -> String {
     match seconds {
         0 => "manual".into(),
         n if n % 3600 == 0 => format!("{} h", n / 3600),

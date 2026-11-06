@@ -4,14 +4,14 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSyn
 import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { CARGO_MISSING, failedTests } from './cargo.ts'
+import { CARGO_MISSING, failedTests, nextestFilter } from './cargo.ts'
 import { queueFlakes } from './bugitems.ts'
 import { hold } from './hold.ts'
 import { rustRoot } from './rustroot.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { bugWorld, ownEnv, sayer } from './world.mjs'
 
-const CARGO = join(homedir(), '.cargo', 'bin', 'cargo')
+export const CARGO = join(homedir(), '.cargo', 'bin', 'cargo')
 const FREE = [['fmt', ['fmt', '--check']], ['clippy', ['clippy', '--all-targets', '--', '-D', 'warnings']]]
 const LOCKED = [['test', ['nextest', 'run', '--no-fail-fast']], ['doctest', ['test', '--doc']]]   // the test steps, under the lock; nextest runs no doctests; --no-fail-fast: a failure never leaves tests unrun
 
@@ -48,7 +48,7 @@ const JOBS = 4                                      // the rerun's tests at once
 // The tests that failed in nextest's run, run once more alone, 4 at a time (the maintainer, 2026-11-02: a loaded Mac
 // failed 10 tests that passed alone); the ones that fail again. <tests> are "binary name" pairs
 function rerunAlone(fix, tests, log, cargo) {
-  const filter = tests.map((t) => t.split(' ')).map(([bin, name]) => `(binary_id(=${bin}) & test(=${name}))`).join(' | ')
+  const filter = tests.map((t) => nextestFilter(t.replace(' ', '::'))).join(' | ')
   const again = `${log}.rerun`
   appendFileSync(log, `rerunning ${tests.length} failed test(s) alone, ${JOBS} at a time (see ${again})\n`)
   const fd = openSync(again, 'w')

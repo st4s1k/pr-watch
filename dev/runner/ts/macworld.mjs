@@ -1,11 +1,11 @@
 // The ticket sessions' wait for the Mac (runner/ts/macwait.ts), read for real: PR Watch's own word, `prw mac-waits
 // --json` (never its files or code: the board and the runners depend on PR Watch one way), and the tests
-// job's run, which a wait stops: the run's process group gets TERM, then KILL after 10 s.
+// job's cargo nextest run, which a wait stops: the run's process group gets TERM, then KILL after 10 s.
 import { spawn } from 'node:child_process'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { appendFileSync, closeSync, mkdirSync, openSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { POLL, waitsOf } from './macwait.ts'
-import { exited, logLines, noPythonTests, ownEnv, PRW, prwJson } from './world.mjs'
+import { exited, logLines, ownEnv, PRW, prwJson } from './world.mjs'
 
 const ASK_LIMIT = 10                                // seconds the mac-waits command has
 const KILL_AFTER = 10                               // seconds a stopped run has to end before its group is killed
@@ -24,18 +24,15 @@ const signal = (pid, how) => {                      // to the run's whole group;
 
 const ENDS = ['SIGHUP', 'SIGTERM', 'SIGINT']        // how the job ends: its tmux session killed, the board's Stop
 
-// PR Watch's tests/run.sh <tests> in <folder> into <log>, with <extra> in its environment, as runTests does; every
-// <every> seconds <waits> is asked, and while it lists a session the run is stopped. The suite's lines, or { yielded:
-// the sessions that waited } when a wait stopped it. The run has its own process group (to stop it whole), so when the
-// job itself ends the run is stopped too: it never goes on alone, outside the watchdog's view
-export async function runYielding(log, folder, tests, extra, waits, every = POLL) {
+// <command> (a program and its arguments) in <folder> into <log> (afresh; with append, added to it), with <extra> in
+// its environment; every <every> seconds <waits> is asked, and while it lists a session the run is stopped. The
+// run's status and lines, or { yielded: the sessions that waited } when a wait stopped it. The run has its own process
+// group (to stop it whole), so when the job itself ends the run is stopped too: it never goes on alone, outside the
+// watchdog's view
+export async function runYielding(log, folder, command, extra, waits, { every = POLL, append = false } = {}) {
   mkdirSync(dirname(log), { recursive: true })
-  if (!existsSync(join(folder, 'tests', 'run.sh'))) {
-    noPythonTests(log)
-    return logLines(log)
-  }
-  const fd = openSync(log, 'w')
-  const child = spawn('tests/run.sh', tests, { cwd: folder, env: ownEnv(extra), stdio: ['ignore', fd, fd], detached: true })
+  const fd = openSync(log, append ? 'a' : 'w')
+  const child = spawn(command[0], command.slice(1), { cwd: folder, env: ownEnv(extra), stdio: ['ignore', fd, fd], detached: true })
   closeSync(fd)
   const dies = (how) => {                           // the job's end: the run's group first, then the job as it would end
     signal(child.pid, 'SIGTERM')
@@ -57,6 +54,6 @@ export async function runYielding(log, folder, tests, extra, waits, every = POLL
   ENDS.forEach((s) => process.removeListener(s, dies))
   clearInterval(look)
   clearTimeout(kill)
-  if (code === 127) appendFileSync(log, 'tests/run.sh: did not start\n')
-  return yielded ? { yielded } : logLines(log)
+  if (code === 127) appendFileSync(log, `${command[0]}: did not start\n`)
+  return yielded ? { yielded } : { status: code, lines: logLines(log) }
 }

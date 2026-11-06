@@ -4,16 +4,17 @@
 // Run by node's own test runner (devboard/check.sh runner): node --test runner/ts/tests/testbatch.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { aloneOf } from '../cargo.ts'
 import { batchNote, failingOf, flaky, pickBatch, planBatchNote, recheck, retried, testsOf } from '../testbatch.ts'
 
 const item = (n, size, tests = [], extra = '') => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(${size} · bug)* Found. ` +
-  tests.map((t) => `\`tests/run.sh ${t}\``).join('; ') + ` ${extra}\nQueued: 2026-10-24 10:00` })
+  tests.map((t) => `\`${aloneOf(t)}\``).join('; ') + ` ${extra}\nQueued: 2026-10-24 10:00` })
 const list = (...items) => items
-const X = (n) => `test_x.A.test_${n}`
+const X = (n) => `prw-core::x::test_${n}`
 
 test('testsOf: each test once, in order; none when none', () => {
-  assert.deepEqual(testsOf('Alone: `tests/run.sh a.B.test_c`; `tests/run.sh a.B.test_d`; `tests/run.sh a.B.test_c`.'),
-    ['a.B.test_c', 'a.B.test_d'])
+  assert.deepEqual(testsOf(`Alone: \`${aloneOf('a-b::c')}\`; \`${aloneOf('p::t::m::d')}\`; \`${aloneOf('a-b::c')}\`.`),
+    ['a-b::c', 'p::t::m::d'])
   assert.deepEqual(testsOf('no tests here'), [])
 })
 
@@ -29,18 +30,11 @@ test('an M item is never batched', () => {
 })
 
 test('five items at most, unless the next ones have the first one\'s test file', () => {
-  const other = list(...[1, 2, 3, 4, 5, 6].map((n) => item(n, 'S', [`t${n}.A.test_a`])))
+  const other = list(...[1, 2, 3, 4, 5, 6].map((n) => item(n, 'S', [`t${n}::a::test_a`])))
   assert.equal(pickBatch(other).length, 5)
   const same = list(...[1, 2, 3, 4, 5, 6, 7].map((n) => item(n, 'S', [X(n)])))
   assert.equal(pickBatch(same).length, 7)
   assert.deepEqual(pickBatch([]), [])
-})
-
-test('a page-test item goes alone, and a page test after the first ends the batch', () => {
-  const page = (n) => item(n, 'S', [`test_pages.A.test_${n}`])
-  assert.deepEqual(pickBatch(list(page(1), item(2, 'S', [X(2)]))).map((i) => i.title), ['Item 1.'])
-  assert.deepEqual(pickBatch(list(item(1, 'S', [X(1)]), item(2, 'S', [X(2)]), page(3), item(4, 'S', [X(4)])))
-    .map((i) => i.title), ['Item 1.', 'Item 2.'])
 })
 
 test('a Retry alone item goes alone and no batch takes one after the first', () => {
@@ -89,21 +83,21 @@ test('a run with no test counts as failing: never dropped', () => {
   assert.deepEqual(w.dropped, [])
 })
 
-test('failingOf: the tests of the log that failed; no Ran line is no run', () => {
-  const ran = (n) => `Ran ${n} tests in 1.0s`
-  const fail = 'FAIL: test_b (tests.mod.A)\nTraceback (most recent call last):\nAssertionError: x\n'
-  assert.deepEqual(failingOf(['mod.A.test_a', 'mod.A.test_b'], ['', fail, ran(2), 'FAILED (failures=1)'], 1), ['mod.A.test_b'])
-  assert.deepEqual(failingOf(['mod.A.test_a'], ['', ran(1), 'OK'], 0), [])
-  assert.equal(failingOf(['mod.A.test_a'], ['no such file'], 1), null)
-  assert.deepEqual(failingOf(['mod.A.test_a'], [ran(0), 'NO TESTS RAN'], 5), ['mod.A.test_a'])   // failed, none named: all
+test('failingOf: the tests of the nextest log that failed; no Summary line is no run', () => {
+  const fail = (n) => `        FAIL [   1.0s] (1/2) prw-core ${n}`
+  const sum = '     Summary [   2.0s] 2 tests run: 1 passed, 1 failed, 0 skipped'
+  assert.deepEqual(failingOf(['prw-core::a', 'prw-core::b'], [fail('b'), sum], 100), ['prw-core::b'])
+  assert.deepEqual(failingOf(['prw-core::a'], ['     Summary [   2.0s] 1 test run: 1 passed'], 0), [])
+  assert.equal(failingOf(['prw-core::a'], ['no such file'], 127), null)
+  assert.deepEqual(failingOf(['prw-core::a'], [sum], 100), ['prw-core::a'])   // failed, none named: all
 })
 
 test('the build prompt\'s part for a batch, and for one item with failing tests', () => {
   const items = pickBatch(list(item(1, 'S', [X(1)]), item(2, 'S', [X(2)]))).map((i) => ({ ...i, failing: i.tests }))
   const note = batchNote(items, 'abcdef0123')
-  assert.match(note, /Your items, in this order: 1\. Item 1\. \(still failing on main abcdef0: test_x\.A\.test_1\) 2\. Item 2\./)
+  assert.match(note, /Your items, in this order: 1\. Item 1\. \(still failing on main abcdef0: prw-core::x::test_1\) 2\. Item 2\./)
   assert.match(note, /Each commit's subject is its item's title exactly/)
-  assert.match(batchNote(items.slice(0, 1), 'abcdef0123'), /^\n\nOn main abcdef0 only these still fail: test_x\.A\.test_1/)
+  assert.match(batchNote(items.slice(0, 1), 'abcdef0123'), /^\n\nOn main abcdef0 only these still fail: prw-core::x::test_1/)
   assert.equal(batchNote([{ ...items[0], failing: undefined }], 'abcdef0123'), '')
   assert.match(planBatchNote(items), /Plan these 2 items as one; name each item's cause with file:line/)
   assert.equal(planBatchNote(items.slice(0, 1)), '')

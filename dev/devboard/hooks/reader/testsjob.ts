@@ -25,7 +25,7 @@ const OWN = /^tests( v\S+)?: /                    // the job's other lines (a st
 const BUG = /^  tests (v\S+): (.*)/
 const SUITE = /^  (suite|quick checks|changed tests) (\w{7})/
 const NONE = /: no test covers/                   // a changed run with no test to run: passed
-const FAIL = /^    (FAIL|ERROR) ([\w.]+): (.*)/
+const FAIL = /^    (FAIL|ERROR) ([\w.:/-]+): (.*)/
 const ADDED = /^[\w.]+: (bugs )?place \d|^[\w.]+: scrubbed \d/   // queue-add took it (not "not queued: ...")
 const FULL = /  suite \w{7}(?:: ALL CHECKS PASSED.*· (\d+) min$| \((\d+) min\): failed)/
 

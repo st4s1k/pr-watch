@@ -1,26 +1,23 @@
 // What the tests job runs on a release (the maintainer, 2026-10-13: "yes" to "test only what changed on each release
-// with the full suite nightly" and "the picture test nightly only"). The night's run: the full suite, once a night,
-// from 02:00 (the first look after it: on a new release, or on the newest one when none came). Else the tests of the
-// files changed since the last release tested, as PR Watch's tests/changed.py maps them (ALL: a file maps to no test,
-// so every test), test_pages.Pictures left out (the README pictures, 159 s: the night's run has them). Pure: the
-// checkout's git, tests/changed.py and test files come in as a PickWorld, the real one in testsworld.mjs.
+// with the full suite nightly"). The night's run: the whole workspace, once a night, from 02:00 (the first look after
+// it: on a new release, or on the newest one when none came). Else the crates the files changed since the last release
+// tested belong to, and the crates that depend on them, by `cargo nextest run -p`. Pure: the checkout's git and
+// `cargo metadata` come in as a PickWorld, the real one in pickworld.mjs.
 
 export type RunKind = 'changed' | 'nightly'
 export const NIGHT_HOUR = 2                         // the night's run is due from 02:00
-const ALL = 'ALL'                                   // tests/changed.py: a changed file maps to no test
-const PAGES = 'test_pages'
-const PICTURES = 'test_pages.Pictures'              // nightly only
+
+// A workspace package: its name, its folder from the workspace root, whether it has a lib (doctests), its dependencies' names
+export type Pkg = { name: string; dir: string; lib: boolean; deps: string[] }
 
 export type PickWorld = {
   changedSince(from: string, sha: string): string[] | null   // git diff --name-only <from>..<sha>; null: git could not
-  covering(files: string[]): string[]               // tests/changed.py's names for those files; [ALL] when it failed
-  everyTest(): string[]                             // each test module: tests/test_*.py, bin/<f>/tests/test_*.py
-  pageClasses(): string[]                           // test_pages's test classes
+  packages(): Pkg[] | null                          // cargo metadata's workspace packages; null: it could not
 }
 
-// One run: its kind, the tests it names ([] with nightly: all of them; [] with changed: no test covers the files) and
+// One run: its kind, the crates it takes (null: the whole workspace; [] with changed: no test covers the files) and
 // what the tests job says of it in queue.log ("tests vX: <said>, beside the builds")
-export type Plan = { kind: RunKind; tests: string[]; said: string }
+export type Plan = { kind: RunKind; packages: string[] | null; said: string }
 
 // The last 02:00 at or before <now>
 export function lastNight(now: Date): Date {
@@ -32,39 +29,36 @@ export function lastNight(now: Date): Date {
 // The night's run is due: none ran since the last 02:00 (none ever: due)
 export const nightDue = (now: Date, ran: Date | null) => !ran || ran < lastNight(now)
 
-// A test name's module: test_x of test_x.A.test_a, errors.tests.test_y of a feature's own
-const moduleOf = (name: string) => {
-  const parts = name.split('.')
-  return parts[1] === 'tests' ? parts.slice(0, 3).join('.') : parts[0]!
+// The crates <files> touch and the crates that depend on them, sorted; null: the whole workspace (the root Cargo.toml or
+// Cargo.lock changed, a file under crates/ is in no package, or the packages are not known). Files outside crates/ add none
+export function cratesOf(files: string[], pkgs: Pkg[] | null): string[] | null {
+  if (!pkgs) return null
+  const hit = new Set<string>()
+  for (const file of files) {
+    if (file === 'Cargo.toml' || file === 'Cargo.lock') return null
+    if (!file.startsWith('crates/')) continue
+    const owner = pkgs.find((p) => file === p.dir || file.startsWith(p.dir + '/'))
+    if (!owner) return null
+    hit.add(owner.name)
+  }
+  for (let grew = true; grew;) {                    // the dependents, as far as they go
+    grew = false
+    for (const p of pkgs) {
+      if (!hit.has(p.name) && p.deps.some((d) => hit.has(d))) hit.add(p.name), grew = true
+    }
+  }
+  return [...hit].sort()
 }
 
-// The names a release's run takes: <mapped>, tests/changed.py's lines (ALL: <every>, each test module); a test file
-// the release deleted left out (its name would fail to load and be queued as a bug); test_pages named by its classes,
-// Pictures left out (none read: test_pages whole, so nothing is skipped by mistake); [] when no test covers the files
-export function releaseTests(mapped: string[], every: string[], pages: string[]): string[] {
-  const known = new Set(every)
-  const names = (mapped.includes(ALL) ? every : mapped).filter((n) => !known.size || known.has(moduleOf(n)))
-  const others = pages.filter((c) => `${PAGES}.${c}` !== PICTURES).map((c) => `${PAGES}.${c}`)
-  return [...new Set(names.flatMap((n) => (n === PAGES && others.length ? others : [n])))]
-    .filter((n) => n !== PICTURES && !n.startsWith(PICTURES + '.'))
-}
-
-const EVERY = 'every test but the pictures'
-
-// The run of <sha>: the night's when it is due or nothing was tested yet (no release to diff against), else the tests
+// The run of <sha>: the night's when it is due or nothing was tested yet (no release to diff against), else the crates
 // of the files changed since <since>
 export function planRun(w: PickWorld, sha: string, since: string, night: boolean): Plan {
-  if (night || !since) return { kind: 'nightly', tests: [], said: "the full suite, the night's run" }
+  if (night || !since) return { kind: 'nightly', packages: null, said: "the full suite, the night's run" }
   const files = w.changedSince(since, sha)
   const head = "the changed files' tests"
-  if (!files) {
-    return { kind: 'changed', tests: releaseTests([ALL], w.everyTest(), w.pageClasses()),
-      said: `${head} (git could not tell what changed since ${since}: ${EVERY})` }
-  }
-  const mapped = files.length ? w.covering(files) : []
-  const all = mapped.includes(ALL)
-  const pages = mapped.includes(PAGES) || all ? w.pageClasses() : []
-  const tests = releaseTests(mapped, w.everyTest(), pages)
+  if (!files) return { kind: 'changed', packages: null, said: `${head} (git could not tell what changed since ${since}: the whole workspace)` }
+  const packages = cratesOf(files, w.packages())
   const count = `${files.length} file${files.length === 1 ? '' : 's'} since ${since}`
-  return { kind: 'changed', tests, said: `${head} (${count}${all ? `, one maps to no test: ${EVERY}` : ''})` }
+  const which = packages === null ? 'the whole workspace' : packages.join(' ')
+  return { kind: 'changed', packages, said: `${head} (${count}${packages?.length === 0 ? '' : ': ' + which})` }
 }

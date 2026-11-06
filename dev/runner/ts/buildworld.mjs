@@ -4,16 +4,18 @@
 // beside the next build, in a node of its own; the replay and the park (shipworld.mjs); what the build folder has
 // uncommitted kept on a branch before each build (keepwork.mjs). Its folders and its
 // STOP file: world.mjs's folders(); what else the lane has of its own (its list and queue folder) from LANE.
-import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { appendFileSync, closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { keyed, laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { order } from '../../devboard/hooks/reader/order.ts'
 import { takenBy } from './builders.ts'
+import { nextestFilter } from './cargo.ts'
+import { CARGO } from './cargoworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
 import { groomOn } from './groom.ts'
@@ -30,13 +32,14 @@ import { unmet } from '../../devboard/hooks/reader/needwait.ts'
 import { doneIds } from './item.mjs'
 import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
+import { rustRoot } from './rustroot.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { failingOf } from './testbatch.ts'
 import { agyOnAt } from './tools/settings.mjs'
 import { testsSection } from './testrules.ts'
 import { passWorld, vipWorld } from './waitsworld.mjs'
-import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, quietGit, readText, runTests, sayer, tool, toolLogged }
+import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, ownEnv, quietGit, readText, sayer, tool, toolLogged }
   from './world.mjs'
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
@@ -152,13 +155,18 @@ export function buildWorld(f, shipHow = undefined) {
     },
     subject: (sha) => gitOut(f.repo, 'log', '-1', '--format=%s', sha),
     subjects: (from, to) => splitLines(gitOut(f.repo, 'log', '--reverse', '--format=%s', `${from}..${to}`)),
-    // the tests runner's recheck: the item's tests alone in the build folder at <sha>; the ones still failing, null when no
+    // the tests runner's recheck: the item's tests alone (cargo nextest) in the build folder at <sha>; the ones still failing, null when no
     // test ran (a folder with leftovers is not touched)
     recheck: (sha, tests) => {
       if (gitOut(f.dev, 'status', '--porcelain') || !gitOk(f.dev, 'checkout', '-q', '--detach', sha)) return null
       const log = join(f.t, 'sessions', `recheck-${sha.slice(0, 7)}.log`)
-      const ran = runTests(log, f.dev, tests, { TEST_JOBS: '4' })
-      return existsSync(log) ? failingOf(tests, logLines(log), ran.status) : null
+      mkdirSync(dirname(log), { recursive: true })
+      const fd = openSync(log, 'w')
+      const ran = spawnSync(CARGO, ['nextest', 'run', '--no-fail-fast', '-E', tests.map(nextestFilter).join(' | ')],
+        { cwd: rustRoot(f.dev), env: ownEnv({}), stdio: ['ignore', fd, fd] })
+      closeSync(fd)
+      if (ran.error) appendFileSync(log, `${CARGO}: ${ran.error.message}\n`)
+      return failingOf(tests, logLines(log), ran.status)
     },
     dropItem: (title, why) => {                      // the queue folder takes it out
       toolLogged(f.log, 'queuedir', 'drop', fl, title, why)

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The old app and Rust can be run on one scenario and compared
+
+- **Changed** Nothing changes for you, only a check of the move to Rust. `tests/parity_run.py <fixture> <prw>` reads one
+  fixture with the old app and with `prw` on the same fake `gh`, and names every difference between their screens, both ways.
+- **Added** The tests' fake `gh` now answers the two reads of `prw`'s check (`tests/fake-gh/rustreads.py`). It uses the
+  fixtures of the old tests, so one fixture feeds both apps. Test: `parity_both.rs`.
+
 ### A plan or build session lists its ticket folder
 
 - **Fixed** A plan or build session could not list its ticket's notes folder (`~/.pr-watch/tickets/<KEY>`): Claude Code refused the `ls` as a path outside the session's folders, and one plan session took that for no shell at all and sat stuck until it was closed. The session now starts with that folder added, as a review has `tickets_dir`.

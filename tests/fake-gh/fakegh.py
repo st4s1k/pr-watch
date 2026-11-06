@@ -321,6 +321,9 @@ def api():
         return emit({"full_name": full, "default_branch": data.get("default_branch", "main"),
                      "permissions": data.get("permissions", {"push": True, "pull": True}),
                      "private": data.get("private", True)}, expr)
+    if rest == "/pulls" and params.get("state") == "open":   # `prw`'s list of the open PRs' numbers
+        import rustreads
+        return rustreads.open_numbers(full)
     branch = re.match(r"^/branches/(.+)$", rest)
     if branch:
         return emit({"name": branch.group(1), "commit": {"sha": data.get("branches", {}).get(branch.group(1), data["main_sha"])}}, expr)
@@ -396,6 +399,9 @@ def graphql(fields, expr):
     query = fields.get("query", "")
     first = re.search(r"reviewThreads\(first:\s*(\d+)", query)
     last = re.search(r"reviews\(last:\s*(\d+)", query)
+    if "defaultBranchRef" in query and ALIAS.search(query):
+        import rustreads                               # the check of `prw`, not of the old app
+        return rustreads.batch(fields, expr)
     if last and "statusCheckRollup" in query and ALIAS.search(query):
         return batch(fields, expr, int(last.group(1)))
     if "statusCheckRollup" in query:

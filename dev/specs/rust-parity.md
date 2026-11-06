@@ -12,6 +12,33 @@ Settings reset by the switch (found 2026-10-31): Rust's Save writes only what th
 so groups, rules, reference repos, per-repo switches and short names go when a form leaves them out; the switch's
 carry.rs copies only per-PR marks. Both are in item rust-parity-settings-keep.
 
+## The run of both apps (2026-11-06, item "Parity check, once")
+
+Method: one fixture folder of `tests/fixtures/` (what the old Python tests use) feeds both apps on the same fake gh, fake
+claude and fake tmux, with the same clock. The old app is read as its tests read it (the cards' read, then
+`dashboard/server.py`); `prw` is read through its own `serve`, once its first check is done. Both answer the same
+addresses, so the same views are cut from each: every PR's row (turn, reason, check state, draft, lines, author, title),
+the header's numbers, the sessions listed, the notices and every call that changes GitHub. A place only one app has is a
+difference too (`(absent)` on the other side). The old app wins every difference.
+
+Run it: `tests/parity_run.py <fixture> <prw>` (JSON with both views and `differences`). The test is
+`rust/prw/tests/testsuite/parity_both.rs`. The fake gh answers `prw`'s two reads of a repo from the same fixtures
+(`tests/fake-gh/rustreads.py`: the numbers of the open PRs and the batch of PR nodes), so no fixture is written twice.
+The old app runs cheaply: about 8 s a scenario, `prw` about 7 s.
+
+Not yet compared (parts 2 and 3): Settings, Activity, the panel, My tickets, Jira writes, git pushes, and any scenario that
+needs the old app's own memory (`state-seed/`: its events and claims have no Rust side; a scenario must carry what
+GitHub shows, such as your earlier reviews, or steps that make the app write them).
+
+| Scenario | What differs | Item |
+|---|---|---|
+| `parity-quiet` (your PR #199 and a draft #212, nothing else) | the check state of both PRs: old `none` (no checks), Rust `success` | rust-parity-ci-words |
+| `default` (the old kit's scenario, 8 PRs of 2 repos, no seed) | check state words: old `green`, `red`, `running`, `none`; Rust `success`, `failure`, `pending`, and `success` where the old app says `none` (api#199, #212, #214, web#81). The page's `ci` and `cidot` read `red`, `amber`, `green` | rust-parity-ci-words |
+| `default` | turn and reason of the 7 teammates' PRs without a lock: old `me`, "New PR by <name>"; Rust `queued`, "Needs your review · <login>". The #214 lock text ("Reviewing · step 4 of 6 · Find", turn `reviewing`) is not read either. The old app shows a name where Rust shows the login | rust-parity-turn-words (to queue after part 2 settles which are the scenario's seed) |
+| `default` | sessions started: old none (Auto review is on, background is off: "a session you open follows the events"); Rust starts a review pass for each of the 7 (`review-api-203` ... `review-web-81`), the live bug of 2026-11-03 22:12 | not-reviewed-pr-quiet family: rust-parity-background-off (to queue after part 2) |
+| `default` | the header's "your turn": old 0, Rust 7 (it counts the passes it started) | follows the line above |
+| every write call, GitHub (parts 1 and 3 of the earlier check) | none in either scenario above; the write scenarios come in part 2 | - |
+
 ## Queued items (one per group of gaps)
 
 rust-parity-settings-keep, rust-parity-settings-screen, rust-parity-health-and-claude, rust-parity-main-ci,

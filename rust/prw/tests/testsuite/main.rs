@@ -65,6 +65,7 @@ mod nothing_real;
 mod one_program;
 mod open_shows_draft;
 mod pages;
+mod parity_both;
 mod parity_loop;
 mod parity_loop_b;
 mod parity_loop_c;

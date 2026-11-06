@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Review words: verdicts, criteria, rechecks and a report that reaches the story's session
+
+- **Added** Every message to a story's session now carries the state of the story's PRs under it, for example `#167 1 finding`. A report from a private review reaches that session in one line: `ORD-5 review of #167 reported: ... (record <id>)`.
+- **Added** The review has a word for its verdict on your session's answer: `prw review settle <repo> <pr> <id> agreed`, `"not a problem"`, `"left as is"`, `round` or `repeated`. The third round, or a position said again, sends the finding to Your call.
+- **Added** A private review keeps the ticket criterion by criterion (`acs`), and the My PRs card shows the table. A recheck is told the head the last review read and the range to read (`pass:` and `range:` in `prw review self-start`).
+- **Changed** `prw review self-end` refuses a finding whose fix only narrows the problem (`"closes": false`). It also refuses a `fallback` with no full fix or no `stays`, and a criterion partly met or missed that no finding names.
+- **Fixed** Two checks at the same moment could tell a session the same work twice. The telling is now claimed in one write before it is sent.
+
 ### Ticket rows: a story's PRs and questions, told tickets, question copies and subtask turns
 
 - **Added** A story's row says where its subtasks' PRs stand, such as `PRs open · 1 of 2 merged · #168 in review`. It also shows a question

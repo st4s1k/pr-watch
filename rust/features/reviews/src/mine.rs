@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
 use prw_core::keep;
+use prw_core::settings;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_pr::done;
@@ -16,7 +17,9 @@ use prw_sessions::record;
 use serde::Deserialize;
 
 use crate::findings::Read;
-use crate::{closes, endpass, findings, refschange, runs, textpass, ticketprint};
+use crate::{
+    closes, criteria, endpass, findings, recheck, refschange, runs, textpass, ticketprint,
+};
 
 /// What a recheck is told when the ticket changed since the last review.
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
@@ -87,14 +90,7 @@ fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
 
 /// The session you answer to: the ticket's plan or build session that runs.
 fn yours(ctx: &Ctx, ticket: &str) -> String {
-    let found = record::live(ctx.conn)
-        .unwrap_or_default()
-        .into_iter()
-        .find(|session| {
-            !ticket.is_empty()
-                && ["plan", "build"].contains(&session.kind.as_str())
-                && session.key == ticket
-        });
+    let found = record::story_of(ctx.conn, ticket).ok().flatten();
     found.map_or_else(|| "nobody".into(), |session| session.id)
 }
 
@@ -173,6 +169,20 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         yours(ctx, &picture.ticket),
     );
     let repo = prw_push::split(key)?.0;
+    if !short {
+        if let Some(watched) = settings::repo(state_dir, repo) {
+            for line in recheck::lines(
+                &watched,
+                &picture.base,
+                (&picture.private_head, &picture.head),
+            ) {
+                said.push_str(&format!("{line}\n"));
+            }
+        }
+        for line in criteria::start_lines(ctx, key, &picture.ticket, changed.is_some()) {
+            said.push_str(&format!("{line}\n"));
+        }
+    }
     for line in prw_tickets::review_start_lines(state_dir, ctx.conn, &picture.ticket, repo) {
         said.push_str(&format!("{line}\n"));
     }
@@ -218,6 +228,16 @@ struct Written {
     summary: String,
     #[serde(default)]
     findings: Vec<findings::Found>,
+    /// The ticket's criteria, one by one (`criteria`): the rows, the heading the ticket gives them, the ticket they are
+    /// in and whether it numbers them.
+    #[serde(default)]
+    acs: Option<Vec<criteria::Row>>,
+    #[serde(default)]
+    acs_from: Option<String>,
+    #[serde(default)]
+    acs_key: String,
+    #[serde(default)]
+    acs_numbered: bool,
     /// Its verdict on each decision of the story: {id, verdict (agree, doc lag or against), says, link}.
     #[serde(default)]
     decisions: Vec<serde_json::Value>,
@@ -250,9 +270,30 @@ pub fn end(
         (false, true) => Read::References,
         (false, false) => Read::Code,
     };
-    findings::keep_all(ctx, key, &job, &written.findings, read)?;
-    textpass::finish(ctx, key)?;
     let ticket = ctx.picture(key)?.ticket;
+    let mut found = written.findings;
+    let table = match read {
+        Read::Code => criteria::next(
+            ctx,
+            key,
+            (&ticket, &head),
+            (
+                criteria::Draft {
+                    acs: written.acs,
+                    from: written.acs_from,
+                    key: written.acs_key,
+                    numbered: written.acs_numbered,
+                },
+                &mut found,
+            ),
+        )?,
+        Read::References | Read::Text => None,
+    };
+    findings::keep_all(ctx, key, &job, &found, read)?;
+    if let Some(table) = &table {
+        criteria::keep_table(ctx, key, table)?;
+    }
+    textpass::finish(ctx, key)?;
     let asked = prw_tickets::ask_architect(ctx.conn, &ticket, key, (&written.decisions, ctx.now));
     match asked {
         Ok(ids) if !ids.is_empty() => prw_core::log::action(&format!(

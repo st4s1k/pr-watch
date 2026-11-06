@@ -218,3 +218,10 @@ pub fn hide(repo: &Repo, number: u64, review: &str) -> Result<(), String> {
     let node = call(repo, &["api", &path, "--jq", ".node_id"])?;
     prw_push::hide::minimize(repo, node.trim())
 }
+
+/// How the head `to` stands to the head `from`, GitHub's word for it: "ahead" (only commits added), "identical",
+/// "diverged" (a rebase or a rewrite) or "behind".
+pub fn compare(repo: &Repo, from: &str, to: &str) -> Result<String, String> {
+    let path = format!("repos/{}/compare/{from}...{to}?per_page=1", repo.repo);
+    call(repo, &["api", &path, "--jq", ".status"]).map(|status| status.trim().to_string())
+}

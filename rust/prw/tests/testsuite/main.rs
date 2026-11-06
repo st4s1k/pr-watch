@@ -100,6 +100,7 @@ mod push_refused;
 mod rebase_unsaved;
 mod reply_answered;
 mod reply_drop;
+mod review_words;
 mod reviews_background_off;
 mod reviews_ended_head_reviewed;
 mod reviews_first_look;

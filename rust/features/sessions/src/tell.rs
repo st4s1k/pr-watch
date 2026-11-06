@@ -62,6 +62,7 @@ pub fn send(state_dir: &Path, session: &Record, text: &str) -> Result<(), String
 }
 
 /// Tell the session `text` about `heard` (the ids of the work in it) unless it heard just that already. Ok(true): sent.
+/// The telling is taken first, in one write, so two checks at the same moment tell once; a send that fails gives it back.
 pub fn once(
     conn: &mut Connection,
     (state_dir, now): (&Path, i64),
@@ -74,11 +75,16 @@ pub fn once(
         return Ok(false);
     }
     let note = format!("{}/{key}", session.id);
-    let known = keep::note_get(conn, TOLD, &note).map_err(|why| why.line)?;
-    if known.as_deref() == Some(heard) {
+    let Some(before) = keep::note_claim(conn, TOLD, &note, heard).map_err(|why| why.line)? else {
         return Ok(false);
+    };
+    if let Err(why) = send(state_dir, session, text) {
+        let undone = match before {
+            Some(ids) => keep::note_put(conn, TOLD, &note, &ids),
+            None => keep::note_del(conn, TOLD, &note),
+        };
+        return Err(undone.map_or_else(|failure| failure.line, |()| why));
     }
-    send(state_dir, session, text)?;
     self::heard(conn, (&session.id, key), heard, now).map_err(|why| why.line)?;
     Ok(true)
 }

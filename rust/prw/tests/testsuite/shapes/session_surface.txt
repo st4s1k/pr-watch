@@ -201,6 +201,7 @@ prompts-and-skills prw review end-pass --head --no-mark
 prompts-and-skills prw review release
 prompts-and-skills prw review self-end
 prompts-and-skills prw review self-start
+prompts-and-skills prw review settle
 prompts-and-skills prw review start-pass
 prompts-and-skills prw sessions
 prompts-and-skills prw step
@@ -248,6 +249,7 @@ review prw review resolve
 review prw review searched
 review prw review self-end
 review prw review self-start
+review prw review settle
 review prw review start-pass
 review prw review status
 review prw review threads

@@ -16,7 +16,7 @@ use prw_reviews::{
 
 use crate::fixwords::watched;
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
+const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|hide|post|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review tidy";
 
 pub fn run(state_dir: &Path, registry: &Registry, args: &Args, rest: &[&str]) -> Reply {
     let mut conn = store::open(&paths::db(state_dir)).map_err(usage)?;
@@ -94,6 +94,9 @@ fn on_pr(
         ("post", [file]) => session::post(ctx, repo, pr, id, file),
         ("release", []) => session::release(ctx, state_dir, repo, (pr, id)),
         ("end-pass", []) => end_pass(ctx, state_dir, args, (repo, pr), id),
+        ("settle", [finding, word, texts @ ..]) => {
+            prw_reviews::settle::verdict(ctx, &key_of(&repo.name, pr), id, (finding, word, texts))
+        }
         ("self-start", []) => prw_reviews::mine::start(ctx, state_dir, &key_of(&repo.name, pr), id),
         ("self-end", []) => prw_reviews::mine::end(
             ctx,

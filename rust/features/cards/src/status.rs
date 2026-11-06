@@ -160,11 +160,18 @@ fn review(card: &Card, findings: &[Value]) -> Value {
             json!({"id": item.id, "file": said("file"), "line": said("line"), "problem": said("problem")})
         })
         .collect();
-    json!({
+    let mut shown = json!({
         "findings": findings, "text": "", "head": head, "fixed": fixed, "carried": carried(card),
         "reviewedAt": (!card.reviewed_at.is_empty()).then_some(&card.reviewed_at),
         "ticket": (!pic.ticket.is_empty()).then_some(&pic.ticket),
-    })
+    });
+    // the ticket's criteria, as the review wrote them: the page draws the rows, the heading and the ticket they are in
+    for name in ["acs", "acs_from", "acs_key", "acs_numbered", "noCriteria"] {
+        if !card.criteria[name].is_null() {
+            shown[name] = card.criteria[name].clone();
+        }
+    }
+    shown
 }
 
 /// Whether the check that read the card queues its private review at its end: it is In review with no review of this

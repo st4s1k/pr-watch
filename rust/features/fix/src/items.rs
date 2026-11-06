@@ -4,17 +4,18 @@ use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
 use prw_core::{clock, keep};
+use prw_pr::debate;
 use prw_pr::engine::Ctx;
-use prw_pr::items::{self, ItemRow, FIXED_AT};
+use prw_pr::items::{self, ItemRow, FIXED_AT, SAID};
 use prw_push::key_of;
 
 use crate::{finding, fix_job, place, staged};
 
 /// The states of an item the session can still answer.
 pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"];
-/// The states a finding can be closed from as not this PR's.
 /// The note of when a word on a failing check was kept (key: `<pr>/<item>`).
 pub(crate) const SAID_AT: &str = "saidat";
+/// The states a finding can be closed from as not this PR's.
 const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
 
 /// How many characters of a drafted reply `prw open` shows.
@@ -232,17 +233,25 @@ pub fn reply(
         keep::note_put(ctx.conn, FIXED_AT, &format!("{key}/{id}"), &at)?;
         "fixed locally"
     } else {
-        let event = match row.state.as_str() {
-            "open" | "asked" => "debate",
-            "debating" => "round",
+        match row.state.as_str() {
+            "open" | "asked" | "debating" => {}
+            "your_call" => {
+                let why =
+                    keep::note_get(ctx.conn, SAID, &format!("{key}/{id}"))?.unwrap_or_default();
+                return Err(refused(format!(
+                    "{id} went to you ({why}): answer it no more, you pick on the card"
+                )));
+            }
             _ => {
                 return Err(refused(format!(
                     "{id} is {}: say where the fix is",
                     row.word
                 )))
             }
-        };
-        items::mov(ctx, &key, id, event, &by(&job), &job, None)?;
+        }
+        if let Some(why) = debate::answered(ctx, (&key, id), &row.state, (&by(&job), &job))? {
+            return Ok(format!("{key}: {id} goes to you ({why})\n"));
+        }
         "answered, the review reads it"
     };
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), text)?;

@@ -1,0 +1,158 @@
+//! The review's verdict on your session's answer about one finding of your PR's private review (`prw review settle`):
+//! the better fix wins, whoever proposed it, and each round must bring something new.
+//!
+//! ```text
+//! prw review settle <repo> <pr> <id> agreed "<the fix in a few words>"
+//! prw review settle <repo> <pr> <id> "not a problem" "<why>"
+//! prw review settle <repo> <pr> <id> "left as is" "<what stays open>"
+//! prw review settle <repo> <pr> <id> round|repeated "<the review's position>" "<your session's position>"
+//! ```
+//!
+//! agreed: your session builds, tests and stages it; the review reads the staged change. "not a problem" and "left as
+//! is" end the finding (a fallback taken is never fixed). round: no agreement yet. A repeated position, or the third
+//! round of your session's answers (`prw_pr::debate`), sends the finding to you. A finding that went to you, or that
+//! you marked on the card, takes no verdict.
+use prw_core::wire::{refused, usage, Failure};
+use prw_core::{keep, log};
+use prw_pr::debate;
+use prw_pr::engine::Ctx;
+use prw_pr::items::{self, ItemRow, SAID};
+
+/// A position or a why, in characters.
+const LIMIT: usize = 300;
+/// The states of a finding that still wait for the review's verdict.
+const WAITING: [&str; 3] = ["open", "asked", "debating"];
+/// The note of the positions one side took in earlier rounds (key: `<pr>/<item>/<side>`), each as `plain` reads it.
+const HEARD: &str = "heard";
+
+/// What each verdict takes, in order: the texts it names.
+const VERDICTS: [(&str, &[&str]); 5] = [
+    ("agreed", &["the fix in a few words"]),
+    ("not a problem", &["why it is not a problem"]),
+    ("left as is", &["what stays open"]),
+    (
+        "round",
+        &["the review's position", "your session's position"],
+    ),
+    (
+        "repeated",
+        &["the review's position", "your session's position"],
+    ),
+];
+const SIDES: [&str; 2] = ["review", "session"];
+
+/// A text on one line, cut at the limit.
+fn one_line(text: &str) -> String {
+    text.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(LIMIT)
+        .collect()
+}
+
+/// A position as compared: its words, lower case, nothing else (a repeat in other spacing is a repeat).
+fn plain(text: &str) -> String {
+    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn heard(ctx: &Ctx, at: &str, side: &str) -> Result<Vec<String>, Failure> {
+    Ok(keep::note_get(ctx.conn, HEARD, &format!("{at}/{side}"))?
+        .unwrap_or_default()
+        .lines()
+        .map(String::from)
+        .collect())
+}
+
+/// Whether either side said a position again; every position of this round is kept for the next.
+fn said_again(ctx: &mut Ctx, at: &str, texts: &[String]) -> Result<bool, Failure> {
+    let mut again = false;
+    for (side, text) in SIDES.iter().zip(texts) {
+        let mut before = heard(ctx, at, side)?;
+        let now = plain(text);
+        again |= before.contains(&now);
+        before.push(now);
+        keep::note_put(ctx.conn, HEARD, &format!("{at}/{side}"), &before.join("\n"))?;
+    }
+    Ok(again)
+}
+
+fn waiting(ctx: &Ctx, key: &str, id: &str) -> Result<ItemRow, Failure> {
+    let row = items::list(ctx, key)?
+        .into_iter()
+        .find(|row| row.item == id && row.kind == "finding")
+        .ok_or_else(|| refused(format!("{key} has no finding {id}")))?;
+    if row.state == "your_call" {
+        let why = keep::note_get(ctx.conn, SAID, &format!("{key}/{id}"))?.unwrap_or_default();
+        return Err(refused(format!(
+            "{id} went to you ({why}): you pick on the card"
+        )));
+    }
+    if !WAITING.contains(&row.state.as_str()) {
+        return Err(refused(format!(
+            "{id} is {}: it takes no verdict",
+            row.word
+        )));
+    }
+    Ok(row)
+}
+
+/// The verdict `word` with its `texts` on the finding `id` of the PR `key`, given by the review session `session`.
+pub fn verdict(
+    ctx: &mut Ctx,
+    key: &str,
+    session: &str,
+    (id, word, texts): (&str, &str, &[&str]),
+) -> Result<String, Failure> {
+    let (_, wants) = VERDICTS
+        .iter()
+        .find(|(name, _)| *name == word)
+        .ok_or_else(|| {
+            let names: Vec<&str> = VERDICTS.iter().map(|(name, _)| *name).collect();
+            usage(format!("not a verdict: {word} ({})", names.join(", ")))
+        })?;
+    let texts: Vec<String> = texts.iter().map(|text| one_line(text)).collect();
+    if texts.len() != wants.len() || texts.iter().any(String::is_empty) {
+        return Err(usage(format!("{word} takes {}", wants.join(" and "))));
+    }
+    let row = waiting(ctx, key, id)?;
+    let (by, job) = (format!("session:{session}"), ctx.row(key)?.0.job);
+    let at = format!("{key}/{id}");
+    let ends = |ctx: &mut Ctx, event: &str| {
+        items::mov(ctx, key, id, event, &by, &job, None)?;
+        keep::note_put(ctx.conn, SAID, &at, &texts[0])
+    };
+    let said = match word {
+        "agreed" => {
+            ends(ctx, "agree")?;
+            format!("agreed: {}", texts[0])
+        }
+        "not a problem" => {
+            ends(ctx, "not_relevant")?;
+            format!("not a problem: {}", texts[0])
+        }
+        "left as is" => {
+            ends(ctx, "leave")?;
+            format!("left as is: {}", texts[0])
+        }
+        _ => {
+            let again = said_again(ctx, &at, &texts)? || word == "repeated";
+            if again {
+                let why = "a position repeated";
+                debate::to_you(ctx, (key, id), why, (&by, &job))?;
+                format!("your call ({why}): it is yours now, answer it no more")
+            } else {
+                if row.state != "debating" {
+                    items::mov(ctx, key, id, "debate", &by, &job, None)?;
+                }
+                "debating".to_string()
+            }
+        }
+    };
+    log::action(&format!("{key}: the review settled {id}: {said}"));
+    Ok(format!("{key}: {id}: {said}\n"))
+}

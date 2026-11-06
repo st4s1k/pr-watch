@@ -9,5 +9,5 @@ pub mod text;
 
 pub use records::{
     acknowledge, announce_recovered, caller, forget_old, history, list, recovered, release_from,
-    report, summary, Occurrence, Record, Report,
+    report, session, summary, Occurrence, Record, Report,
 };

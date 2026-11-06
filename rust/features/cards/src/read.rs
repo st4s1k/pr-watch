@@ -3,7 +3,7 @@ use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
 use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
-use prw_pr::items::DETAIL;
+use prw_pr::items::{CRITERIA, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use prw_pr::picture::{Mark, Picture};
 use std::path::Path;
@@ -93,6 +93,9 @@ pub struct Card {
     pub push_lost: String,
     /// When the last review pass of the PR ended (a stamp); empty before one did.
     pub reviewed_at: String,
+    /// The ticket's criteria the private review wrote, criterion by criterion; null when it wrote none (see reviews'
+    /// `criteria`).
+    pub criteria: serde_json::Value,
     /// Who decides each question for others that blocks the PR's ticket and has no answer (`for` of each).
     pub questions: Vec<String>,
     /// What your session said of each teammate's comment, by thread (see `said.rs`).
@@ -175,6 +178,10 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             questions: blocking_questions(conn, &pic.ticket),
             said: crate::said::of(conn, &kept.key, &pic.threads, &pushed)?,
             reviewed_at: keep::note_get(conn, PASS_ENDED_AT, &kept.key)?.unwrap_or_default(),
+            criteria: keep::note_get(conn, CRITERIA, &kept.key)?
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .filter(|table: &serde_json::Value| table["ticket"] == pic.ticket.as_str())
+                .unwrap_or_default(),
             pass_head: keep::note_get(conn, PASS_ENDED, &kept.key)?.unwrap_or_default(),
             author_name,
             not_reviewed: false,

@@ -2,6 +2,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 pub mod change;
 pub mod conversation;
+pub mod debate;
 pub mod done;
 pub mod engine;
 pub mod flow;

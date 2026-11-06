@@ -14,6 +14,10 @@ pub const FIXED_AT: &str = "fixat";
 pub const DETAIL: &str = "finding";
 /// The note of the one line a private review said of the PR (key: the PR).
 pub const SUMMARY: &str = "reviewsummary";
+/// The note of what was last said of an item: your session's words, or the review's verdict (key: `<pr>/<item>`).
+pub const SAID: &str = "said";
+/// The note of the ticket's criteria, one by one, a private review wrote (key: the PR).
+pub const CRITERIA: &str = "criteria";
 
 /// The word the card's mark box shows for an item in `state`; "" while it is still open.
 pub fn mark_of(state: &str) -> &'static str {

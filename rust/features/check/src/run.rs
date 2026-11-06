@@ -206,6 +206,8 @@ pub fn once(
         .collect();
     prw_reviews::firstlook::mark(&mut ctx, state_dir, &looked, &seen, &found)?;
     progress(Progress::Cards { cards: found.len() });
+    // the story's PRs' state first: a message told in this check carries it as it is now
+    prw_tickets::storyline::write(state_dir, ctx.conn);
     let mut lines = act(&mut ctx, state_dir, &failed);
     lines.extend(
         answers

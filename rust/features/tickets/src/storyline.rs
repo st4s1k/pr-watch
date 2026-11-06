@@ -99,6 +99,8 @@ pub fn write(state_dir: &Path, conn: &Connection) {
                 .map(|number| format!("#{number} merged")),
         );
         if !lines.is_empty() {
+            // a fix session of the ticket works in its PR's folder: the ticket's own folder may not exist yet
+            let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
             let _ = std::fs::write(&path, lines.join("\n") + "\n");
         }
     }

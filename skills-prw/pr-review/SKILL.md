@@ -126,6 +126,9 @@ user is leaving themselves comments".
                "problem": "<plain words, one problem>", "fix": "<a small snippet>",
                "earlier": "<id of the earlier finding, when it is still there>",
                "severity": "critical", "ac": "<the criterion it is about, when it is about one>"}],
+ "acs": [{"ac": "3", "says": "<the ticket's own words>", "verdict": "met", "file": "src/app.ts", "line": 40,
+          "test": "<the test that shows it>"}],
+ "acs_from": "<their heading as the ticket writes it>", "acs_key": "<the ticket they are in>", "acs_numbered": true,
  "decisions": [{"id": "d1", "verdict": "agree", "says": "<for doc lag or against>", "link": "<for against>"}]}
 ```
 
@@ -137,6 +140,27 @@ user is leaving themselves comments".
   the text to put there; the page shows it under "The PR description".
   Why: a finding about the description anchored on a code line was shown under a file, and its fix (an edit of the
   description, no push) was never seen as one.
+- **Each fix closes the problem.** `fix` is your best fix, checked to close it: its other instances, transactions at
+  the same moment, retries, ordering, the ticket's own promise. One that only narrows it is not the fix (`"closes":
+  false`, which `self-end` refuses). A smaller fix or a fallback ("name it in the CHANGELOG", "out of scope") goes only
+  in `"fallback"`, beside the full fix, with `"stays"`: what it leaves open.
+  Why: a fix that only narrowed a problem was offered as the answer, and the problem came back on the next pass.
+- **The ticket, criterion by criterion, in `acs`:** each criterion is met, partly, missed or out of scope, with where
+  in the code it is met and the test that shows it. `says` is the ticket's own words; `ac` is the ticket's number, or
+  with none its place in the ticket's order. `acs_from` is their heading as the ticket writes it, `acs_key` the ticket
+  they are in, `acs_numbered` true only when the ticket numbers them. Neither lists any: `"acs": []` and `"acs_from":
+  ""`; the card then says the ticket has none. Each criterion partly met or missed needs a finding about the code that
+  names it as `ac`, or `self-end` refuses the file. On a recheck self-start prints the earlier table: write again only
+  the rows the change touches, and leave out `acs_from`, `acs_key` and `acs_numbered`. A fetch that failed: leave out
+  `acs` and `acs_from`; the next pass reads the ticket again.
+- **The pass:** self-start's `pass:` line says what this pass is. A recheck names the head the last review read and
+  prints the `range:` to read (`git diff <old>..<new>`, or `git range-diff` after a rebase or a rewrite). A full
+  review says why: the first one of the PR, or Review now at a head reviewed before. Review it all then.
+- **Settling a finding with your session:** your session may answer a finding with a better fix or with evidence.
+  Give your verdict on its answer with one command: `prw review settle <repo> <pr> <id> agreed "<the fix in a few
+  words>"`, or `"not a problem" "<why>"`, or `"left as is" "<what stays open>"`, or `round|repeated "<the review's
+  position>" "<your session's position>"` (no agreement yet). Each round must bring something new. A repeated position,
+  or the third round, goes to the person as "your call"; answer that finding no more.
 - **Each finding has a `title`:** its point in at most 8 words, the point first: "AC 3 not met: empty cap still
   refused", "The retry never stops on a 400". The My PRs card lists each finding by it; a finding named again with
   none keeps its earlier title.

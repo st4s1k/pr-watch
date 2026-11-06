@@ -14,6 +14,7 @@ export type World = {
   state?: string                                    // pr-watch's state folder, as `prw config` says it
   written: Map<string, { text: string; mtimeMs: number }>
   hold?: { run?: Promise<void>; http?: Promise<void> }   // the reader's or Jira's answers wait until the test lets go
+  syncFails?: boolean                                    // `prw jira sync` exits 1
   fetched?: string[]                                     // the URLs asked over http.fetch
 }
 
@@ -83,6 +84,7 @@ export function answerFrom(on: On, world: World, runs: string[][], now: () => nu
       const found = await f().processes((argv[6] || '').split(',').map(Number))
       return ran([...found].map(([p, x]) => `${String(p).padStart(5)} ${x.start}     ${x.stat}`).join('\n'))
     }
+    if (cmd === HOME + '/.local/bin/prw' && argv[1] === 'jira' && argv[2] === 'sync') return ran('', world.syncFails ? 1 : 0)
     if (cmd === HOME + '/.local/bin/prw' && argv[1] === 'config') {
       const value = { tickets_dir: TICKETS, state_dir: world.state || '' }[argv[2] || ''] || ''
       return value ? ran(value + '\n') : ran('', 1)

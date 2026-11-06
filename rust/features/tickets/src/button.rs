@@ -2,6 +2,8 @@
 //! none otherwise. Both press `start` (a stopped or ended ticket's Start is its Resume). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
 //! them; Start looks at the branches again when it is pressed).
+use std::path::Path;
+
 use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
@@ -30,6 +32,7 @@ pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
 /// The row's button, `null` for none. `step` is its kept step's state, `has_pr` that a PR of yours names it in any
 /// state, `head` that it is a story with subtasks (its subtasks are started, never the story).
 pub fn of(
+    state_dir: &Path,
     conn: &Connection,
     row: &Value,
     step: Option<&str>,
@@ -41,7 +44,9 @@ pub fn of(
     let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
     match step {
         Some("stopped") => button("Resume"),
-        Some(_) if ended::of(conn, row["key"].as_str().unwrap_or("")).is_some() => button("Resume"),
+        Some(_) if ended::of(state_dir, conn, row["key"].as_str().unwrap_or("")).is_some() => {
+            button("Resume")
+        }
         None if startable && nobody(conn, row["key"].as_str().unwrap_or(""), has_pr) => {
             button("Start")
         }

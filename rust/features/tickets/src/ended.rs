@@ -1,6 +1,7 @@
-//! A ticket whose session ended with no Stop of yours (dev/specs/ticket-states.md, side state Ended): its step is still
-//! reading, planning, building or testing, no plan or build session of PR Watch's runs on it and its owner reported no
-//! done. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation); the end
+//! A ticket whose session ended with no Stop of yours (dev/specs/ticket-states.md, side state Ended, which only states 4
+//! to 10 have): its step is still reading, planning, building or testing, no plan or build session of PR Watch's runs on
+//! it and its owner reported no done. A ticket Jira shows in testing (T4) or Done, one that is not yours, and one whose
+//! PR merged have none: the work is delivered or left. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation); the end
 //! word of the session's hook starts it again too, and either one spends the single start. After a second end the row
 //! says "Its session ended", goes amber with Resume, and one record in Errors names the ticket; Resume takes the
 //! conversation up again and gives it its one start again. The record clears once a session runs.
@@ -16,7 +17,7 @@ use serde_json::{json, Value};
 
 use crate::flow::live_sessions_of;
 use crate::work::{last_session, step_of};
-use crate::{auto, read, work};
+use crate::{auto, prs, read, testing, work};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
 const WORKING: [&str; 4] = ["read", "plan", "build", "test"];
@@ -25,20 +26,39 @@ const NOTE: &str = "session-ended";
 /// What the resumed session is told: its conversation has its first prompt already.
 const GO_ON: &str = "Go on where you stopped.";
 
-/// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on or its owner
-/// reported its done.
-pub fn of(conn: &Connection, key: &str) -> Option<Record> {
+/// True when Jira shows `key` in a testing status (T4) or Done, it is not yours, or a PR of it merged: states 11 to 13
+/// and the delivery, where no session is owed.
+fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+    let data = read::kept(conn);
+    let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
+        return true;
+    };
+    row["mine"] != true
+        || read::done(row)
+        || testing::named(
+            row["status"].as_str().unwrap_or(""),
+            &testing::given(state_dir),
+        )
+        || prs::by_ticket(conn)
+            .get(key)
+            .is_some_and(|list| list.iter().any(|pr| pr.merged))
+}
+
+/// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner
+/// reported its done or the ticket is over (`over`).
+pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
     step_of(conn, key).filter(|step| WORKING.contains(&step.as_str()))?;
     if !live_sessions_of(conn, key).is_empty() {
         return None;
     }
     last_session(conn, key)
         .filter(|one| one.state == "ended" && !record::done_since(conn, one).unwrap_or(true))
+        .filter(|_| !over(state_dir, conn, key))
 }
 
 /// The row's words for the ticket, none when its session did not end: amber, with the button Resume (button.rs).
-pub fn line(conn: &Connection, key: &str) -> Option<Value> {
-    of(conn, key).map(|_| {
+pub fn line(state_dir: &Path, conn: &Connection, key: &str) -> Option<Value> {
+    of(state_dir, conn, key).map(|_| {
         json!({"kind": "ended", "tone": "you", "text": "Its session ended",
             "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
     })
@@ -50,7 +70,8 @@ fn source(key: &str) -> String {
 
 /// Resume on a ticket whose session ended: the same conversation goes on, and a later end is started again once.
 pub fn resume(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
-    let session = of(conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
+    let session =
+        of(state_dir, conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
     if let Some(line) = work::on_it(state_dir, conn, key)? {
         return Err(line);
     }
@@ -66,7 +87,7 @@ pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -
     let _ = end::reap(conn, state_dir);
     let mut lines = Vec::new();
     for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
-        let Some(session) = of(conn, key) else {
+        let Some(session) = of(state_dir, conn, key) else {
             if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
                 prw_errors::recovered(state_dir, &source(key));
                 let _ = keep::note_del(conn, NOTE, key);

@@ -1,6 +1,8 @@
 //! A row's two grey lines from the kept state: the step's word with whose move it is ("Building · working"), and the
 //! ticket's PR ("#172 open · in review" while any PR is open; "#169 merged · after-merge waits" only once every PR is
 //! merged or closed and the ticket is finishing).
+use std::path::Path;
+
 use prw_core::door;
 use prw_core::store::Connection;
 use prw_core::table::Owner;
@@ -25,7 +27,13 @@ fn owner_word(owner: Owner) -> &'static str {
 /// question), "needed" (a ticket it asks for), "repo"}, none before any.
 /// `blocker`: the sibling a waiting subtask waits for.
 /// `by_itself`: Build by itself is on, so a plan that is ready says it builds by itself.
-pub fn of(conn: &Connection, key: &str, blocker: Option<&str>, by_itself: bool) -> Option<Value> {
+pub fn of(
+    state_dir: &Path,
+    conn: &Connection,
+    key: &str,
+    blocker: Option<&str>,
+    by_itself: bool,
+) -> Option<Value> {
     let kept = door::read(conn, "step", key)
         .ok()
         .flatten()
@@ -36,7 +44,7 @@ pub fn of(conn: &Connection, key: &str, blocker: Option<&str>, by_itself: bool) 
     let whose = match (kept.state.as_str(), blocker) {
         ("waits", Some(sibling)) => format!("waits for {sibling}"),
         _ if claimed => "you claimed it".to_string(),
-        _ if ended::of(conn, key).is_some() => "yours".to_string(),
+        _ if ended::of(state_dir, conn, key).is_some() => "yours".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
     let text = if kept.state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {

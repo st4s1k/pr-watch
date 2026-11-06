@@ -329,7 +329,7 @@ pub fn start_by(
     match step_of(conn, key).as_deref() {
         None => {}
         Some("stopped") if by == "you" => return resume(state_dir, reg, conn, key, version, now),
-        Some(_) if by == "you" && ended::of(conn, key).is_some() => {
+        Some(_) if by == "you" && ended::of(state_dir, conn, key).is_some() => {
             return ended::resume(state_dir, conn, key)
         }
         Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),

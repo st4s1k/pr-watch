@@ -114,7 +114,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let (shown, ptone) = priority(row["priority"].as_str().unwrap_or(""));
     let theirs = row["mine"] != true;
     let key = row["key"].as_str().unwrap_or("");
-    let stage_line = stage::of(kept.conn, key, kept.blocker, kept.by_itself);
+    let stage_line = stage::of(kept.state_dir, kept.conn, key, kept.blocker, kept.by_itself);
     let stage_state = stage_line
         .as_ref()
         .and_then(|one| one["state"].as_str().map(String::from));
@@ -125,7 +125,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             .or(kept.sorted)
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
-    } else if let Some(line) = ended::line(kept.conn, key) {
+    } else if let Some(line) = ended::line(kept.state_dir, kept.conn, key) {
         line
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
         stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
@@ -149,7 +149,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "button": button::of(kept.state_dir, kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, (key, kept.family), kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
         "stage": storywork::stage(kept.conn, (key, kept.family), stage_line, kept.stand.clone()).unwrap_or(Value::Null),
     });
     if theirs {

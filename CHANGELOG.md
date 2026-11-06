@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket Jira shows as deployed or verified is not "Its session ended"
+
+- **Fixed** A ticket in Verified on Dev (or any status with "deployed" or "verified" in its name) whose plan session had ended showed "Its session ended" in amber with Resume. Its PR had merged before PR Watch kept PRs, so only the status said it was delivered. Such a ticket now stays quiet, like one in testing.
+
 ### A PR stuck on leftover files says where to act
 
 - **Changed** A PR in Your call because its fix session could not start over unsaved leftover files said "Answer it in its box". There is no box.

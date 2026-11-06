@@ -26,8 +26,9 @@ const NOTE: &str = "session-ended";
 /// What the resumed session is told: its conversation has its first prompt already.
 const GO_ON: &str = "Go on where you stopped.";
 
-/// True when Jira shows `key` in a testing status (T4) or Done, it is not yours, or a PR of it merged: states 11 to 13
-/// and the delivery, where no session is owed.
+/// True when Jira shows `key` in a testing status (T4), a deployed or verified one, or Done, it is not yours, or a PR of
+/// it merged: states 11 to 13 and the delivery, where no session is owed. A merged PR is known only while its picture
+/// is kept: one that merged before the store began has none, so the status carries it (API-4934, Verified on Dev).
 fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
     let data = read::kept(conn);
     let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
@@ -35,7 +36,7 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
     };
     row["mine"] != true
         || read::done(row)
-        || testing::named(
+        || testing::delivered(
             row["status"].as_str().unwrap_or(""),
             &testing::given(state_dir),
         )

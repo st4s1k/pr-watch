@@ -18,7 +18,7 @@ import settings.api as settings_api  # noqa: E402
 
 VENDORED = ("vendor/preact-htm.js",)                   # Preact with its hooks and htm (MIT, Apache-2.0): ~5 KB gzip
 UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui/scrollhold/scrollhold.js", "ui/caret/caret.js", "ui/chat/chattext.js", "ui/foldlast/foldlast.js", "ui/pager/pager.js",   # each may use the ones before it
-         "ui/tipplace/tipplace.js", "ui/realinput/realinput.js", "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/bgline/bgline.js", "ui/bell/bell.js",
+         "ui/tipplace/tipplace.js", "ui/realinput/realinput.js", "ui/switchhelp/switchhelp.js", "ui/shell/shell.js", "ui/headerfit/headerfit.js", "ui/titlerename/titlerename.js", "ui/bgline/bgline.js", "ui/bell/bell.js",
          "ui/thememenu/thememenu.js", "ui/sidegrip/sidegrip.js",
          "ui/cidot/cidot.js", "ui/repos/repos.js", "ui/updatejobs/updatejobs.js",
          "ui/owner/owner.js", "ui/stalemain/stalemain.js", "ui/checkpills/checkpills.js", "ui/merged/merged.js", "ui/mergedlist/mergedlist.js", "ui/rebase/rebase.js",
@@ -37,7 +37,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/inplace/inplace.js", "ui
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/heldpass/heldpass.js")
-UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattext.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
+UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/chat/chattext.css", "ui/foldpiece/foldindent.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/titlerename/titlerename.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/cidot/cidot.css", "ui/repos/repos.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
           "ui/mergeline/mergeline.css", "ui/onecommit/onecommit.css",

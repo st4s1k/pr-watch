@@ -25,6 +25,11 @@ const api = {
     const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }
   },
+  async form(path, fields) {                            // a form post, as Settings' pages send it: the answer's HTML, "" when refused
+    const body = new URLSearchParams(fields).toString();
+    const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body});
+    return answer.ok ? answer.text() : "";
+  },
   listen(heard, opened) {                              // GET /api/stream: {start, stop}
     let source = null, again = 0;
     const start = () => {

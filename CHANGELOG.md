@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A double-click renames the title in the header
+
+- **Added** A double-click on the title at the top of the dashboard turns it into a field. It keeps the title's font and size, with a dotted line under it. What you type shows as the title.
+- **Added** Enter saves, as Settings › General › Title does, so Undo last save works. A click away saves too. Escape puts the old title back. An empty title changes nothing.
+
 ### Every dangerous action asks first
 
 - **Added** Seven buttons now ask before they act, each in one plain line that says what goes and whether it can be undone.

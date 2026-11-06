@@ -189,6 +189,7 @@ mod tickets_testing;
 mod tickets_unsent;
 mod tickets_waiting;
 mod tickets_work;
+mod title_rename;
 mod updates;
 mod usage;
 mod usage_chart;

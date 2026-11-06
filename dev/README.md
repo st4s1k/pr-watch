@@ -204,7 +204,18 @@ together, tools are another thing, groom it only when a tool item is added to th
 starts. It drops only what it proves shipped or duplicated and asks the maintainer about the rest. It carries out three
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
 S · docs items fold into one; small refactor items fold into a wave of at most 6 parts; a pin that puts a refactor ahead
-of a fix is moved.
+of a fix is moved. The Rust lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check
+finds nothing about (`prw-dev run groom-check add`: no flag, no shared file, no fold or pin rule) starts no session.
+
+The groom's code check (2026-11-06, the maintainer: "I need a scheduled or conditional grooming sweep of all queue items,
+in all quques, for consistency and relevance, it should be in rust in the devboard app"): `prw-dev run groom-check`
+reads every lane, parked and later, with no model, and writes what it finds as asks into `state/groom.json` (the
+devboard's "Waiting on the side"): a missing file, a need that is missing, cut or all done on a parked or later item, a
+parked reason that names a done item, a named file git shows deleted, a `DECISIONS "..."` quote that is no title, a
+twin by title or files, a later item with no Valuable line. It drops nothing. The watchdog runs `groom-check tick` at
+each look (at most hourly and when the queue changed, `runner/ts/groomtick.ts`). When it says a sweep is due, `run-queue.sh
+groom sweep` starts in a tmux session of its own: one Opus session reads the list the Rust command built, a short one once
+a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 
 The docs sweep (2026-10-13, the maintainer: "dont forget a docs sweep periodically to keep everything up to date,
 images docs etc"): once a day the feature runner starts one short session that checks the pages the new releases touch.
@@ -337,7 +348,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Seven of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `overlap`, `usage` (every form) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Seven of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `overlap`, `groom-check`, `usage` (every form) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

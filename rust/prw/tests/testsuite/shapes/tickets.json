@@ -12,7 +12,6 @@
  "startFull",
  "versions",
  "questions",
- "decisions",
  "groups[].id",
  "groups[].title",
  "groups[].note",
@@ -33,5 +32,6 @@
  "groups[].rows[].jira",
  "groups[].rows[].side.type",
  "groups[].rows[].side.sprint",
- "groups[].rows[].side.points"
+ "groups[].rows[].side.points",
+ "groups[].rows[].side.decisions"
 ]

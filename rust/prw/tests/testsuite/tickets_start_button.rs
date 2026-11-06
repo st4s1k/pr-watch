@@ -24,7 +24,7 @@ fn start() -> Value {
 }
 
 #[test]
-fn a_ticket_nothing_is_on_shows_start_and_one_with_a_pr_a_step_or_subtasks_shows_none() {
+fn a_ticket_nothing_is_on_shows_start_and_one_with_a_pr_or_a_step_shows_none() {
     let mut done = ticket("API-6", "Finished orders work");
     done["fields"]["status"] = json!({"name": "Done", "statusCategory": {"key": "done"}});
     let (w, _jira) = setup(&[
@@ -45,10 +45,10 @@ fn a_ticket_nothing_is_on_shows_start_and_one_with_a_pr_a_step_or_subtasks_shows
     assert_eq!(row(&w, "API-4")["button"], Value::Null, "a merged PR");
     assert_eq!(
         row(&w, "API-5")["button"],
-        Value::Null,
-        "a story's subtasks"
+        start(),
+        "a story whose subtask nobody is on: the story starts, as the old app had it"
     );
-    assert_eq!(row(&w, "API-51")["button"], start(), "a subtask");
+    assert_eq!(row(&w, "API-51")["button"], Value::Null, "a subtask");
     assert_eq!(row(&w, "API-6")["button"], Value::Null, "Done");
 
     // started: no button while it runs; stopped: Resume

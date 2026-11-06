@@ -2,6 +2,7 @@
 //! on the old kit's fake gh, and `tests/parity_run.py` puts out what each shows and where they differ, both ways
 //! (dev/specs/rust-parity.md, "The run of both apps"). Here it is run on a quiet scenario, and what it puts out is
 //! checked against itself: a difference is a difference of the two views, never of anything else.
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -399,6 +400,78 @@ fn both_apps_read_my_tickets_from_one_fake_jira_and_every_call_that_changes_jira
         );
     }
     differences_are_the_views_own(&run);
+}
+
+/// Every leaf of `view` by its path ("[0].rows[1].key"), arrays by position.
+fn leaves(view: &Value, path: String, into: &mut BTreeMap<String, Value>) {
+    match view {
+        Value::Object(all) => all
+            .iter()
+            .for_each(|(name, inside)| leaves(inside, format!("{path}.{name}"), into)),
+        Value::Array(all) => all
+            .iter()
+            .enumerate()
+            .for_each(|(at, inside)| leaves(inside, format!("{path}[{at}]"), into)),
+        leaf => {
+            into.insert(path, leaf.clone());
+        }
+    }
+}
+
+#[test]
+fn my_tickets_says_what_the_old_app_said_row_by_row_but_for_what_decisions_records() {
+    let run = run("parity-tickets");
+    let (old, rust) = (
+        at(&run["old"], "screens.tickets"),
+        at(&run["rust"], "screens.tickets"),
+    );
+    // the sprint's note counts the subtask, its id is the sprint's number
+    let (was, now) = (&old["groups"][0], &rust["groups"][0]);
+    assert_eq!(now["id"], "active:42");
+    assert_eq!(now["id"], was["id"]);
+    assert_eq!(now["note"], was["note"]);
+    // the story carries the Start button and its subtask none; your own rows name you; decisions are in the side
+    let story = &now["rows"][0];
+    assert_eq!(story["button"]["label"], "Start");
+    assert!(story["subtasks"][0]["button"].is_null());
+    assert_eq!(
+        story["side"]["assignee"],
+        was["rows"][0]["side"]["assignee"]
+    );
+    assert_eq!(story["side"]["decisions"], serde_json::json!([]));
+    assert!(
+        rust.get("decisions").is_none(),
+        "the page reads none: {rust}"
+    );
+    // what is left on the tab is what DECISIONS records ("My tickets shows the last list at once", 2026-10-30: `kept`,
+    // `checking`, "as of HH:MM")
+    let mut left: Vec<&str> = run["differences"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .filter_map(|found| found["where"].as_str())
+        .filter(|place| place.starts_with("screens.tickets") && *place != "screens.tickets.groups")
+        .collect();
+    left.sort_unstable();
+    assert_eq!(
+        left,
+        [
+            "screens.tickets.checking",
+            "screens.tickets.kept",
+            "screens.tickets.lastRead"
+        ]
+    );
+    // and the rows differ only where other items own it: the Jira move's line and the PR line of the ticket's steps
+    let (mut before, mut after) = (BTreeMap::new(), BTreeMap::new());
+    leaves(&old["groups"], String::new(), &mut before);
+    leaves(&rust["groups"], String::new(), &mut after);
+    let paths: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    let wrong: Vec<&&String> = paths
+        .iter()
+        .filter(|path| before.get(**path) != after.get(**path))
+        .filter(|path| !path.contains(".jira") && !path.ends_with(".now.text"))
+        .collect();
+    assert!(wrong.is_empty(), "My tickets differs at {wrong:?}");
 }
 
 #[test]

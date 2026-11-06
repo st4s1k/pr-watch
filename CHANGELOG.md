@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The header's check buttons, the update line and Activity say what the old ones said
+
+- **Changed** The header's check buttons are back, with manual, 1 min, 5 min, 15 min, 30 min and 1 h.
+  `/api/summary` sends `interval` and `presets` again.
+- **Changed** The update line shows only while a newer release is on offer, as before.
+- **Changed** Activity filters by `config`, `guard`, `review` and `update` again. The check's own "checked N repos"
+  line is gone from it, and the Settings log's changes are back.
+
 ## v1.310.2 · 2026-11-06
 
 ### Rust moves a ticket to Pending only after its session opened the PR

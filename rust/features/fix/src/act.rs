@@ -17,6 +17,7 @@ use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
+use prw_sessions::record::Record;
 
 use crate::message::{self, Open};
 use crate::{autofix, claim, nudge, tell};
@@ -60,7 +61,14 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             nothing_to_fix(ctx, &key, &kept, &picture)?;
             continue;
         }
-        if let Some(session) = tell::holder(ctx.conn, &key) {
+        let held = owner::held(
+            ctx.conn,
+            state_dir,
+            (&key, &picture.ticket, &picture.branch),
+        );
+        // a fix session of PR Watch hears nothing new once your session holds the ticket: it has the review round
+        let beside = |session: &Record| held.is_some() && session.kind == "fix";
+        if let Some(session) = tell::holder(ctx.conn, &key).filter(|session| !beside(session)) {
             let folder = Some(session.folder.as_str()).filter(|folder| !folder.is_empty());
             let text = message::work(ctx, &key, &picture, &open, folder);
             let told = tell::once(
@@ -87,11 +95,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let taken = tell::holder(ctx.conn, &key).is_some();
         if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
         {
-            if let Some(claim) = owner::held(
-                ctx.conn,
-                state_dir,
-                (&key, &picture.ticket, &picture.branch),
-            ) {
+            if let Some(claim) = held {
                 log::action(&format!("{key}: left alone: {claim}"));
                 continue;
             }

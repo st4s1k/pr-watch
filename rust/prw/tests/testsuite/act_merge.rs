@@ -101,7 +101,7 @@ fn auto_merge_off_merges_nothing_and_the_card_switch_holds_one_pr() {
     check(&s);
     assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
     assert_eq!(state(&s), "waits_for_github");
-    assert_eq!(line(&s)["text"], "waits: Auto-merge is off");
+    assert!(line(&s).is_null(), "no merge line while Merge is off");
 
     // on globally, but this card's switch is off
     let s = start(ON);

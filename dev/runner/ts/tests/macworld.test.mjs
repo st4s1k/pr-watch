@@ -51,12 +51,13 @@ test('a wait stops the run: its group gets TERM, the sessions that waited are th
   assert.equal(readFileSync(log, 'utf8').trim(), 'started')
 })
 
-test('a run that cannot start says so in its log', async (it) => {
+test('a run with no tests/run.sh passes with no test, saying why in its log: the Python tests are gone', async (it) => {
   const dir = tempDir(it, 'macworld')
   mkdirSync(dir, { recursive: true })
   const log = join(dir, 'sessions', 'suite.log')
   const lines = await runYielding(log, dir, [], {}, () => [], 0.05)
-  assert.deepEqual(lines.filter(Boolean), ['tests/run.sh: did not start'])
+  assert.match(lines[0], /^tests\/run\.sh is gone with the old Python app/)
+  assert.ok(lines.some((l) => l.startsWith('ALL CHECKS PASSED')))
 })
 
 const alive = (pid) => {

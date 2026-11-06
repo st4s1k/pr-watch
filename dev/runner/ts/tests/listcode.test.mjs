@@ -16,6 +16,7 @@ const ALLOWED = [
   ['runner/ts/buildworld.mjs', 'testsSection(', 'the build prompt\'s paste of WORK.md\'s rules'],
   ['runner/ts/fix.ts', "WORK.md's Rules for building", 'the fix prompt names the rules, no file is read'],
   ['devboard/hooks/reader/shipping.ts', "'WORK.md'", 'reads a commit\'s file names, not the file'],
+  ['runner/ts/releasetime.mjs', "'WORK.md'", 'the paths a release never ships, not the file'],
 ]
 
 const REMOVE = /remove-[\w<>*-]*\.txt/

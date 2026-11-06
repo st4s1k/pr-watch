@@ -66,11 +66,11 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
                         }
                     });
                     ui.end_row();
+                    if open && name == "Groom" {
+                        groomlist::rows(ui, &items);
+                    }
                 }
             });
-            if open {
-                groomlist::list(ui, &items);
-            }
         },
     );
 }

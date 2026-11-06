@@ -51,6 +51,14 @@ fn its_fold_opens_one_line_per_item_with_its_reasons_once_each() {
     h.get_by_label("Title of two");
     h.get_by_label("a DECISIONS quote that is no heading: Shipping never waits");
     h.get_by_label("same files as Title of two: a.rs, b.rs");
+    let y = |words: &str| h.get_by_label(words).rect().center().y;
+    let (groom, docs) = (y("Groom"), y("Docs"));
+    for t in ["Title of one", "Title of two", "Title of three"] {
+        assert!(groom < y(t) && y(t) < docs, "{t} is not between the Groom row and the Docs row");
+    }
+    assert!(y("Title of one") < y("Title of two") && y("Title of two") < y("Title of three"), "the items keep their order");
+    let (words, fold) = (h.get_by_label_contains("3 items").rect(), h.get_by_label("fold Groom").rect());
+    assert!(fold.min.x > words.min.x, "the fold is after the words: 5 · 3 items");
     assert_eq!(h.query_all_by_label("Title of one").count(), 1, "an item with several flags is one line");
     common::fold(&mut h, "Groom");
     assert!(h.query_by_label("Title of two").is_none(), "the fold shuts it again");

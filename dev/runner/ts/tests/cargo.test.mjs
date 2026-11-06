@@ -3,10 +3,10 @@
 //   node --no-warnings --test runner/ts/tests/cargo.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cargoCheck, CARGO_MISSING, failedTests, RUST_NOTE } from '../cargo.ts'
+import { cargoCheck, CARGO_MISSING, failedTests, RUST, RUST_NOTE } from '../cargo.ts'
 import { cargoFailing } from '../ship.ts'
 import { runCargo, took } from '../cargoworld.mjs'
 
@@ -176,4 +176,18 @@ test('took: seconds under a minute, minutes and seconds above', () => {
 test('the builder note says a Rust push is released at once, with CHANGELOG lines under Unreleased', () => {
   assert.ok(!RUST_NOTE.includes('not released') && !RUST_NOTE.includes('only the item named'))
   assert.ok(RUST_NOTE.includes('released at once') && RUST_NOTE.includes('## Unreleased'))
+})
+
+test('runCargo: cargo runs at the root when its Cargo.toml has [workspace], else in rust/', (t) => {
+  const k = standIn(t, 'nothing', 'echo "in $(pwd -P)"\n')
+  runCargo(k.fix, k.log, k.cargo)
+  assert.ok(readFileSync(k.log, 'utf8').includes(`in ${realpathSync(join(k.fix, 'rust'))}`), 'rust/ without a root workspace')
+  writeFileSync(join(k.fix, 'Cargo.toml'), '[workspace]\nmembers = ["crates/*"]\n')
+  runCargo(k.fix, k.log, k.cargo)
+  assert.ok(readFileSync(k.log, 'utf8').includes(`in ${realpathSync(k.fix)}\n`), 'the root with one')
+})
+
+test('a change under crates/ or at the root Cargo files starts the check', () => {
+  for (const f of ['crates/core/src/lib.rs', 'Cargo.toml', 'Cargo.lock']) assert.ok(RUST.test(f), f)
+  for (const f of ['dev/Cargo.toml', 'README.md']) assert.ok(!RUST.test(f), f)
 })

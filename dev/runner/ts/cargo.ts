@@ -1,11 +1,11 @@
-// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under rust/ ships only
+// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under rust/ or crates/ ships only
 // when cargo fmt, clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
 // Rust lane ships only what cargo accepts). A commit that changes nothing there runs nothing. Pure: the runner's world
 // comes in as a CargoWorld, the real one in shipworld.mjs.
 import { short } from './names.ts'
 
 export const CARGO_MISSING = 'cargo missing'      // the step cargo.cargo names when the program is not there
-export const RUST = /^rust\//                       // the files that start it
+export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under rust/ or crates/, the root Cargo.toml and Cargo.lock
 
 // The Rust runner's note, added to its build prompt (buildloop.ts's LANE_NOTE)
 export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-watch-work/rust wherever the steps say ' +
@@ -35,7 +35,7 @@ export function failedTests(log: string): string[] {
 export type CargoWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main
   fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
-  cargo(sha: string, log: string): string[]         // fmt, clippy, test in the fix folder's rust/, into <log>; the failing steps
+  cargo(sha: string, log: string): string[]         // fmt, clippy, test in the fix folder's Rust workspace, into <log>; the failing steps
   cargoLog(sha: string): string                     // sessions/cargo-<sha>.log
   say(line: string): void                           // a queue.log line
 }

@@ -46,12 +46,12 @@ login):
 
 - Linux tests (the maintainer, 2026-10-31): `run-queue.sh linux-test <folder>` is the one way a session tests on Linux.
   `runner/ts/linuxtest.ts` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
-  runs `cargo nextest run` and `cargo test --doc` of the folder's `rust/` with `--rm` and a 30 minute limit, and removes it on every way out, a stop
+  runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. The screen guard refuses a session's own `docker run`.
 
 The Rust lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Rust item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
-`run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `rust/` since the
+`run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `crates/` since the
 last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`runner/ts/systems.ts`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
@@ -308,7 +308,7 @@ again from scratch. Kept: the queues, the inbox, the logs, the branches. Never t
 
 The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-rust`) is the bug runner's loop on
 `dev/queue/rust/`; each item moves one piece of PR Watch into `prw` (`specs/rust-migration.md`). A commit that touches
-`rust/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
+`crates/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
 Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-rust` (folders `rust`, `rust-fix`) and

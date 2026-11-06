@@ -1,0 +1,122 @@
+[workspace]
+members = [
+    "crates/features/activity",
+    "crates/core",
+    "crates/host",
+    "crates/features/cards",
+    "crates/features/chat",
+    "crates/features/check",
+    "crates/features/errors",
+    "crates/features/firstrun",
+    "crates/features/fix",
+    "crates/features/guard",
+    "crates/features/health",
+    "crates/features/install",
+    "crates/features/jira",
+    "crates/features/libfile",
+    "crates/features/loop",
+    "crates/features/mainred",
+    "crates/features/merge",
+    "crates/features/pages",
+    "crates/features/newticket",
+    "crates/features/pr",
+    "crates/features/push",
+    "crates/features/rebase",
+    "crates/features/reads",
+    "crates/features/reviews",
+    "crates/features/serve",
+    "crates/features/settings",
+    "crates/features/switch",
+    "crates/features/sessions",
+    "crates/features/tickets",
+    "crates/features/updates",
+    "crates/features/usage",
+    "crates/features/writing",
+    "crates/prw",
+    "crates/testkit",
+]
+exclude = ["dev/board-window"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+version = "0.1.0"
+
+[workspace.dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "tokio", "json", "query"] }
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
+crossterm = { version = "0.29.0", default-features = false, features = ["windows"] }
+dirs = "7.0.0"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
+getrandom = "0.3.4"
+keyring = "4.2.0"
+libc = "0.2.191"
+minijinja = { version = "2.24.0", features = ["loader"] }
+minijinja-autoreload = "2.24.0"
+minijinja-embed = "2.24.0"
+portable-pty = "0.9.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "rustls"] }
+qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+rusqlite = { version = "0.41.1", features = ["bundled"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+tower-livereload = "0.10.3"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry"] }
+vt100 = "0.18.1"
+which = "8.0.6"
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Memory"] }
+winresource = "0.1.34"
+zip = { version = "9.1", default-features = false, features = ["deflate"] }
+
+prw-activity = { path = "crates/features/activity" }
+prw-cards = { path = "crates/features/cards" }
+prw-chat = { path = "crates/features/chat" }
+prw-check = { path = "crates/features/check" }
+prw-core = { path = "crates/core" }
+prw-errors = { path = "crates/features/errors" }
+prw-firstrun = { path = "crates/features/firstrun" }
+prw-fix = { path = "crates/features/fix" }
+prw-guard = { path = "crates/features/guard" }
+prw-health = { path = "crates/features/health" }
+prw-install = { path = "crates/features/install" }
+prw-switch = { path = "crates/features/switch" }
+prw-jira = { path = "crates/features/jira" }
+prw-libfile = { path = "crates/features/libfile" }
+prw-loop = { path = "crates/features/loop" }
+prw-mainred = { path = "crates/features/mainred" }
+prw-merge = { path = "crates/features/merge" }
+prw-pages = { path = "crates/features/pages" }
+prw-newticket = { path = "crates/features/newticket" }
+prw-pr = { path = "crates/features/pr" }
+prw-push = { path = "crates/features/push" }
+prw-rebase = { path = "crates/features/rebase" }
+prw-reads = { path = "crates/features/reads" }
+prw-reviews = { path = "crates/features/reviews" }
+prw-serve = { path = "crates/features/serve" }
+prw-settings = { path = "crates/features/settings" }
+prw-sessions = { path = "crates/features/sessions" }
+prw-tickets = { path = "crates/features/tickets" }
+prw-updates = { path = "crates/features/updates" }
+prw-usage = { path = "crates/features/usage" }
+prw-writing = { path = "crates/features/writing" }
+
+[profile.dev]
+# No debug info (also the test profile, which inherits dev). On macOS, debug info keeps one .o file per code unit next to
+# each program and cargo never deletes the old ones: on 2026-11-05 rust-fix/rust/target/debug/deps held 870,634 files
+# (863,023 of them .o, from 1,774 builds), and each of the 31 rustdoc runs read the whole folder (about 70 s each, 17 min
+# of one check). A panic still names its file and line; only RUST_BACKTRACE frames lose them.
+debug = 0
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
+opt-level = "s"

@@ -1,6 +1,6 @@
 // ---------- ticketstage: a My tickets row's grey stage line ----------
 // The kept step's word and whose move it is ("Building · working", "Waits for a subtask · waits for ABC-2"), read from
-// the row's `stage` (rust/features/tickets/src/stage.rs writes every word), and after it, once a state that waits for
+// the row's `stage` (crates/features/tickets/src/stage.rs writes every word), and after it, once a state that waits for
 // you stayed longer than Settings › Tickets "Remind after", "reminded 17:05" in amber. A row with no kept step has no
 // line. The row's own words are the owner line's (ui/mytickets/); this one is the step's.
 const ticketStage = (() => {

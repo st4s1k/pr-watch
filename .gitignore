@@ -1,7 +1,7 @@
 config.json
 *.tmp
 *.lock
-!/rust/Cargo.lock
+!/Cargo.lock
 state/
 *.log
 *.out
@@ -13,4 +13,4 @@ config.json.bak
 dist/
 /bin/prw
 /bin/pr-watch-session
-/rust/target/
+/target/

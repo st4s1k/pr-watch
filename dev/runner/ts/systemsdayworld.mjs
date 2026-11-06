@@ -21,11 +21,11 @@ export function systemsDayWorld(f) {
     seen,
     see: (sha) => writeFileSync(seenFile, sha + '\n'),
     now: () => new Date(),
-    // the files changed since the last daily run; none kept, or the kept one gone from git: every file of rust/ at <sha>
+    // the files changed since the last daily run; none kept, or the kept one gone from git: every Rust file at <sha>
     changed: (sha) => {
       const since = seen()
       const diff = /^[0-9a-f]{7,64}$/.test(since) ? git(f.repo, 'diff', '--name-only', since, sha) : null
-      return splitLines(diff?.status === 0 ? diff.stdout.trim() : gitOut(f.repo, 'ls-tree', '-r', '--name-only', sha, '--', 'rust'))
+      return splitLines(diff?.status === 0 ? diff.stdout.trim() : gitOut(f.repo, 'ls-tree', '-r', '--name-only', sha, '--', 'crates', 'Cargo.toml', 'Cargo.lock'))
     },
     systems: (sha, log) => runSystems(f.repo, sha, log),
     systemsLog: (sha) => join(f.t, 'sessions', `systems-${sha.slice(0, 7)}.log`),

@@ -32,9 +32,9 @@ test('the app builds test only pushes, merges, replies and state; the tools buil
   assert.match(read('prompt-tools.md'), /break stops a runner or loses work.*none for the board's or the runner's looks/)
 })
 
-test('new app code goes in its feature crate under rust/features/', () => {
+test('new app code goes in its feature crate under crates/features/', () => {
   for (const f of ['prompt.md', 'prompt-plan.md']) {
-    assert.match(read(f), /rust\/features\//, f)
+    assert.match(read(f), /crates\/features\//, f)
   }
 })
 

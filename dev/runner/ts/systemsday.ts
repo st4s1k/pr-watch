@@ -1,6 +1,6 @@
 // The three systems' daily run (the maintainer, 2026-10-29: "yes to all five and the split"; DECISIONS "PR Watch's
 // backend is rebuilt in Rust beside the old app", (1)): a Rust item ships when cargo passes on this Mac (cargo.ts), and
-// Windows and Linux run once a day on main's head. When that head changed a file under rust/ since the last daily run,
+// Windows and Linux run once a day on main's head. When that head changed a file under crates/ since the last daily run,
 // systemsCheck (systems.ts) runs on it. A system that fails is one queue.log line, which the dev board turns into a
 // notification (board-window/src/reader/systems.rs), and with QUEUE_FIX_ITEMS on also one fix item in the Rust lane,
 // titled with the system and the sha. A system that does not answer is a line and nothing more: a machine that is off is
@@ -35,11 +35,11 @@ export function fixItem(system: string, sha: string, log: string, at: string): I
   return { name: `systems-${system}-${short(sha)}`, title, text: text + '\n' }
 }
 
-// One daily run: nothing when main did not move since the last one, or changed nothing under rust/
+// One daily run: nothing when main did not move since the last one, or changed nothing under crates/
 export function systemsDay(w: DayWorld, fixItems = QUEUE_FIX_ITEMS): void {
   const head = w.head()
   if (!head || head === w.seen()) return            // main did not move since the last daily run: nothing to ask
-  const found = systemsCheck(w, head)               // says each system in queue.log; nothing under rust/ changed: no run, no word
+  const found = systemsCheck(w, head)               // says each system in queue.log; nothing under crates/ changed: no run, no word
   if (fixItems) {
     for (const system of found.bad) {
       const took = w.add(fixItem(system, head, found.log, ymdhm(w.now())), 'rust')

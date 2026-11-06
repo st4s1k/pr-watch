@@ -1,6 +1,6 @@
 # Controls list
 Every control of today's page, card by card: what it sends, the Rust item that built it, the test that covers it. Read from dashboard/ against prw serve on 2026-10-31 (part 1 of the switch item).
-The page reads /api/status, /api/stream and its parts from prw; Missing is what the page needs and prw does not give: the switch item builds it, one line at a time, and does not ship while it holds a line. `rust/prw/tests/controls.rs` reads this file: every address and action word of dashboard/ has a backticked request here, each line names a test file, and `prw serve` answers every backticked request under Cards.
+The page reads /api/status, /api/stream and its parts from prw; Missing is what the page needs and prw does not give: the switch item builds it, one line at a time, and does not ship while it holds a line. `crates/prw/tests/controls.rs` reads this file: every address and action word of dashboard/ has a backticked request here, each line names a test file, and `prw serve` answers every backticked request under Cards.
 
 ## Cards
 ### header

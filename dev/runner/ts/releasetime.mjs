@@ -8,7 +8,7 @@ import { git, gitOut as out } from './world.mjs'
 // The files a release gives users (it was bin/updates/releasefiles.py's `shipped`, which went with the old Python app):
 // a path of the app's or the jobs' lists that is not in NOT_SHIPPED. A folder ends in "/".
 const JOB_PATHS = ['bin/', 'skills-prw/']
-const APP_PATHS = ['dashboard/', 'presets/', 'app/', 'rust/', 'docs/', '.github/', '.claude-plugin/', '.gitignore',
+const APP_PATHS = ['dashboard/', 'presets/', 'app/', 'crates/', 'Cargo.toml', 'Cargo.lock', '.config/', 'docs/', '.github/', '.claude-plugin/', '.gitignore',
   'ARCHITECTURE.md', 'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md', 'DECISIONS.md', 'README.md', 'WORK.md',
   'config.example.json', 'support.json']
 const NOT_SHIPPED = ['tests/', 'dev/', 'plugins/', '.github/', 'AGENTS.md', 'ARCHITECTURE.md', 'CLAUDE.md', 'DECISIONS.md',

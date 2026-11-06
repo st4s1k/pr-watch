@@ -7,7 +7,7 @@
 #       from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
 #       Applications link: drag one onto the other), checked to open (hdiutil verify; a broken one stops the build)
 #       and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the SHA-256. The version is this copy's by default
-#       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon. Its bin/prw (PR Watch's commands, rust/prw) is built
+#       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon. Its bin/prw (PR Watch's commands, crates/prw) is built
 #       by cargo for each CPU and signed in the app; <out>/prw-vX.Y.Z and prw-vX.Y.Z.sha256 are that same file, for
 #       bin/release.sh to attach. No cargo: the build stops (install Rust from https://rustup.rs).
 #   bin/build-app.sh --link <path>.app
@@ -65,10 +65,10 @@ build_prw() {
     local built=()
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-      CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
-        --manifest-path "$REPO_DIR/rust/Cargo.toml" \
+      CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw -p prw-host --target "$triple" \
+        --manifest-path "$REPO_DIR/Cargo.toml" \
         || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
-      built+=("$REPO_DIR/rust/target/$triple/release/$name")
+      built+=("$REPO_DIR/target/$triple/release/$name")
     done
     if [ ${#built[@]} = 1 ]; then cp "${built[0]}" "$into/$name"; else lipo -create -output "$into/$name" "${built[@]}"; fi
   done

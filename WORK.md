@@ -70,16 +70,16 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
 - Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `dev/devboard/check.sh` for the dev
   board), never the whole suite: the runner's check runs it. The app has no Python tests any more
-  (`rust/prw/tests/testsuite/python_gone.rs` keeps it so).
+  (`crates/prw/tests/testsuite/python_gone.rs` keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
-  The runner's check does the same (`dev/runner/ts/cargo.ts`, `rust/.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
+  The runner's check does the same (`dev/runner/ts/cargo.ts`, `.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
-  (`rust/prw/tests/testsuite/session_surface.rs`). A new word in a kind's table or a prompt or skill: add it to the
+  (`crates/prw/tests/testsuite/session_surface.rs`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
   edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
 - A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
   connection under load; rerun it before calling it a failure.
-- Tests only with the fake gh (`rust/testkit`) in temporary HOMEs; nothing may reach real GitHub or the real
+- Tests only with the fake gh (`crates/testkit`) in temporary HOMEs; nothing may reach real GitHub or the real
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
   asks for a keychain on the user's screen).

@@ -134,7 +134,7 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
   team's (CODEOWNERS, the Jira Team field of the tickets in its PRs). The file's `_help` describes the format.
 - Your own are in `<state_dir>/presets.json` (`~/.pr-watch/presets.json`), in the same format. Each preset names its host; the
   evidence is optional.
-- An update never touches your file (the app's swaps only the app), and `./uninstall.sh` keeps it unless `--purge`,
+- An update never touches your file (the app's swaps only the app), and `prw uninstall --keep` keeps it,
   as **Uninstall PR Watch…** does with **Keep my settings** ticked. The app's **Import its settings** keeps the
   checkout's state folder, so its presets come along.
 

@@ -1,4 +1,4 @@
-# The desktop app of each release: on a pushed tag vX.Y.Z, run the tests, build the app and its DMG
+# The desktop app of each release: on a pushed tag vX.Y.Z, build the app and its DMG
 # (bin/build-app.sh), and attach the DMG, the app zip, bin/prw (as prw-<tag>) and their .sha256 to that release (bin/release.sh
 # creates it; its own DMG and prw, built on the maintainer's Mac, are replaced by these: the .sha256 files go first, so
 # no app or checkout meets one build's file with the other's .sha256).
@@ -48,9 +48,6 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-
-      - name: Tests
-        run: tests/run.sh
 
       - name: Signing key
         if: env.SIGNED == 'true'

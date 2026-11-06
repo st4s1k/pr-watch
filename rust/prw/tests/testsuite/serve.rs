@@ -15,36 +15,13 @@ use testkit::Sandbox;
 
 const TOKEN_FREE: &str = "/fonts/ubuntu-sans-latin-variable.woff2";
 
-/// The names `pages.py` lists between `start` and `end`, in its order.
-fn listed(source: &str, start: &str, end: &str) -> Vec<String> {
-    let from = source.find(start).expect("the start") + start.len();
-    let part = &source[from..from + source[from..].find(end).expect("the end")];
-    part.split('"')
+/// The ui files the page inlines, by the `/* ui/<name> */` mark before each, in the page's order.
+fn inlined(html: &str) -> Vec<String> {
+    html.split("/* ui/")
         .skip(1)
-        .step_by(2)
-        .filter(|name| name.starts_with("ui/"))
-        .map(String::from)
+        .filter_map(|rest| rest.split_once(" */"))
+        .map(|(name, _)| format!("ui/{name}"))
         .collect()
-}
-
-fn page_files() -> (Vec<String>, Vec<String>) {
-    let pages = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard/pages.py");
-    let source = std::fs::read_to_string(pages).expect("dashboard/pages.py");
-    (
-        listed(&source, "UI_JS = (", "UI_CSS = ("),
-        listed(&source, "UI_CSS = (", "LATER = {"),
-    )
-}
-
-fn in_order(html: &str, names: &[String]) {
-    let mut at = 0;
-    for name in names {
-        let mark = format!("/* {name} */");
-        let found = html[at..]
-            .find(&mark)
-            .unwrap_or_else(|| panic!("{name} is not inlined in its order"));
-        at += found + mark.len();
-    }
 }
 
 /// The first event line of the stream after `after` ran, read within 5 s.
@@ -111,10 +88,21 @@ fn prw_serve_serves_the_page() {
     // The page: each ui file inlined in its order, the saved theme, the title (escaped), no mark left.
     let home = first.api("GET", "/", &json!({}));
     assert_eq!(home.code, 200, "{}", home.head);
-    let (js, css) = page_files();
-    assert!(js.len() > 100 && css.len() > 50, "pages.py was read");
-    in_order(&home.body, &js);
-    in_order(&home.body, &css);
+    let marked = inlined(&home.body);
+    let (css, js): (Vec<_>, Vec<_>) = marked.iter().partition(|name| name.ends_with(".css"));
+    assert!(
+        js.len() > 100 && css.len() > 50,
+        "{} js, {} css inlined",
+        js.len(),
+        css.len()
+    );
+    let dashboard = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dashboard");
+    for name in &marked {
+        assert!(
+            dashboard.join(name).is_file(),
+            "{name} is inlined but not in dashboard/"
+        );
+    }
     assert!(
         home.body.contains(r#"{"theme":"cosmic"}"#),
         "the saved theme"

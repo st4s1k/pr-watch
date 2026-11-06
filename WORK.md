@@ -13,7 +13,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
    `../pr-watch-work/dev` on a branch named after the item; `../pr-watch-work/test` is only for test runs.
 3. Read the open topics (`dev/topics/`, listed at a new chat) and DECISIONS.md's titles, then take the first item of `dev/queue/<lane>/`.
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
-   releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `install.sh` here
+   releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `prw install` here
    and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
    `main`; a push of the app, bugs or Rust lane cuts a release at once, and the app offers it.
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
@@ -21,7 +21,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
    (`dev/run-queue.sh`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
    `run-queue.sh ship-docs` (an item's docs at push time), `pictures/shoot.py` (screenshots), `usage/usage.ts` (Claude
    usage in % of the 5-hour window and of the week), `specs/` (the written-up specs of queued items) and Claude's memory notes (`dev/memory/`).
-   On another Mac: clone, `./install.sh`, `dev/setup.sh`. The app never ships `dev/`.
+   On another Mac: clone, `dev/setup.sh`. The app never ships `dev/`.
 6. **Usage:** the runners wait while the week is ahead of the pace line by more than the gate's points
    (`dev/state/gate.json`, set in the dev board's Gate box). Each shipped build says what it cost. Start a new session
    every 2 or 3 queue items (a long session rereads a big context at every reply); before ending one,
@@ -43,8 +43,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   after a crash or a timeout finds the work done and goes on; it never posts, pushes or adds a thing twice.
 - Two writers on one piece of saved state: split it first (one file or key per writer), then lock only what is still
   shared.
-- A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens and
-  lowers `tests/architecture.json`'s `raw_spacing` with `python3 tests/test_architecture.py --lower`.
+- A build that touches a card's CSS turns that card's raw padding, margin and gap px into `var(--space-*)` tokens.
 - PR Watch assumes no repo language or build tool: only Git, GitHub, Jira, Claude Code, tmux, macOS.
 - A change people can see needs a rendered picture and the maintainer's yes before it is built; its docs page and
   the TOUR follow it. Pictures: the real page in headless Chrome only (Chrome for Testing's headless shell, `$CHROME`),
@@ -66,31 +65,21 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - A feature (lane app) ships fully covered (the maintainer, 2026-10-26: "no feature build goes untested (fully)"):
   each behaviour and each "What you'll see" and "Expected" line gets a test; a look line gets its component or page
   test too (the exception to the park on page tests). The runner refuses the commit (a fix session follows) when it
-  changes no test file, when a test you changed or added does not run each Python line you changed in bin/ or
-  dashboard/, or when no changed test names a dashboard/ui component you changed by its file name. Only code a test
-  runs in its own process counts (not the dashboard or script a test starts in its sandbox: test those functions
-  directly).
+  changes no test file, or when no changed test names a dashboard/ui component you changed by its file name.
 - A bug fix: a test that fails without the change, only for PR Watch's pushes, merges, replies and state; none for
   looks. Write no page test (a test that draws the dashboard or panel in a browser); do not fix one.
-- Run the one test alone (`tests/run.sh <module or test>` with `TEST_JOBS=4` for the app; `dev/devboard/check.sh` for
-  the dev board), never the full suite or a big module (test_sessions, test_pages, test_server, test_update: minutes
-  each). The runner runs the changed files' tests before the push; the tests job tests each release's changed files and
-  runs the full suite (about 13 min at `TEST_JOBS=4`) once a night in `../pr-watch-work/test`, never in the build
-  folder; what fails goes to the tests queue.
+- Run the tests you wrote alone (`cargo nextest run -p prw -E 'test(name)'`; `dev/devboard/check.sh` for the dev
+  board), never the whole suite: the runner's check runs it. The app has no Python tests any more
+  (`rust/prw/tests/testsuite/python_gone.rs` keeps it so).
 - Rust tests run with `cargo nextest run` and `cargo test --doc` (doctests), for builders, agents and the devboard alike.
   The runner's check does the same (`dev/runner/ts/cargo.ts`, `rust/.config/nextest.toml`; the maintainer, 2026-11-05: "nextest everywhere").
 - Running sessions go on calling the new `prw` after an update, so a word or flag a session was told to use stays
   (`rust/prw/tests/testsuite/session_surface.rs`). A new word in a kind's table or a prompt or skill: add it to the
   fixture with `PRW_SURFACE_WRITE=1 cargo nextest run -p prw -E 'test(session_surface)'`. Removing one is a conscious
   edit of `shapes/session_surface.txt`, said in the commit (the maintainer, 2026-11-05).
-- A move-out ("Move-out:" in its title) is the exception: after the move, run every test module that covers the code
-  it moves, big ones too, and say how long they took. No run before the move: run each test that fails after it
-  alone on your base commit; one that fails there the same way was broken before the move (the maintainer,
-  2026-10-13 and 2026-10-15: "yes").
-- Each test class may be split into parts that each set up again (an install is copied, one Chrome per part): a test
-  never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
-  connection under load; rerun that module before calling it a failure.
-- Tests only with the fake gh (`tests/fake-gh`) in temporary HOMEs; nothing may reach real GitHub or the real
+- A test never relies on what an earlier test changed. Two runs at once slow each other down: a server test can drop a
+  connection under load; rerun it before calling it a failure.
+- Tests only with the fake gh (`rust/testkit`) in temporary HOMEs; nothing may reach real GitHub or the real
   LaunchAgent. Time-based features use the injectable clock, no long sleeps.
 - Headless Chrome runs with `--use-mock-keychain --password-store=basic` and its own `--user-data-dir` (otherwise macOS
   asks for a keychain on the user's screen).
@@ -103,7 +92,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - A Then that changes a rule in DECISIONS.md rewrites that rule's heading in the same commit (DECISIONS.md, top).
 - Nobody writes an item into WORK.md. A runner build hands its CHANGELOG lines to `run-queue.sh ship-docs --changelog`;
   a build by hand writes them under `## Unreleased`. App feature or bug: CHANGELOG lines, as `git show 363cae195`
-  does; test fix or dev tools (`dev/`, `tests/`): none.
+  does; test fix or dev tools (`dev/`): none.
 - Mark the item done in the same commit, or a runner builds it again: its file moves to `dev/queue/done/<lane>/`
   (`./dev/run-queue.sh queuedir done <lane> <name> <sha7>`); no Done line anywhere. `dev/queue/` is the worktree of
   the `queue` branch: every lane's item file changes are committed and pushed there.

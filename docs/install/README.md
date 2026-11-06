@@ -69,7 +69,7 @@ To change the code, or to run PR watch from its source:
 git clone <this repo> ~/pr-watch
 ```
 
-Then double-click **`Install PR Watch.command`** in that folder. A setup page opens in your browser.
+Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust and `swiftc`) and open it. A setup page opens in the app.
 
 ### The setup, step by step
 
@@ -97,7 +97,7 @@ Then double-click **`Install PR Watch.command`** in that folder. A setup page op
 
 ![The setup: check, repos, options, extras, install](setup-wizard.png)
 
-In a terminal instead: `./install.sh`. The first run asks three questions: host, login, repos. `./install.sh --check` lists what is missing and the command
+In a terminal instead: `prw install`. `prw install --check` lists what is missing and the command
 that fixes it.
 
 ### Changing it later
@@ -113,7 +113,7 @@ You can change every setting on the dashboard (⚙ Settings), or run the setup a
 
 A git checkout gets the same window and menu bar, built on your Mac.
 
-- `./install.sh` puts it on the Desktop, running the checkout's own files and `config.json`.
+- `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` puts it on the Desktop, running the checkout's own files and `config.json`.
 - It needs `swiftc`, from the Command Line Tools.
 - Its notifications still come from Script Editor or terminal-notifier.
 - It opens at login only once you tick **Open at Login**.
@@ -146,14 +146,14 @@ The setup page checks all of this for you. For reference:
 | **gh logged in** to every host you watch | reading PRs, posting reviews | `gh auth login --hostname <host>` |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | terminal-notifier *(optional)* | a click on a notification opens the PR's card in the dashboard (the PR on GitHub while the dashboard is not running) | `brew install terminal-notifier` |
-| Jira API token *(optional)* | the `jira-ticket` skill | `./install.sh --jira` |
+| Jira API token *(optional)* | the `jira-ticket` skill | `prw jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
 | tmux *(optional)* | automatic reviews in the background, in a session you can open | `brew install tmux` |
 | `swiftc` *(a checkout's Desktop app, and releases)* | building the app | `xcode-select --install` |
 
 - `gh` needs the scopes `repo` and `read:org`, logged in as the login in `me`.
-- `./install.sh --check` tests all of this in one go. It also checks that `gh` works **without a login shell** (the
+- `prw install --check` tests all of this in one go. It also checks that `gh` works **without a login shell** (the
   way the background job runs it) and that it posts as the login in `me`.
 - It prints `OK` or `MISSING` with the fix. Config values still copied from the example are reported as such; no fix
   points at a made-up host.
@@ -164,7 +164,7 @@ Only for the `jira-ticket` skill. The site is `jira_site` in the config (Setting
 your email and token.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. `./install.sh --jira` asks for your email and the token, and saves them to `~/.config/jira/credentials`
+2. `prw jira login` asks for your email and the token, and saves them to `~/.config/jira/credentials`
    (mode 600). The setup page's Extras step does the same and tests the token.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
@@ -230,7 +230,7 @@ logged in there to see the releases: the setup page has its **Log in**.
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
 | This copy has commits that are not in the new release | push them, or `git reset` to the release |
 
-**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && ./install.sh` does the same.
+**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && prw install` does the same.
 
 How releases are made: [Development → Releases](../development/README.md#releases).
 
@@ -250,9 +250,9 @@ the Trash and quits (a checkout's Desktop app is removed instead). Your own file
 Or in a terminal:
 
 ```bash
-./uninstall.sh                  # stops and removes all of the above
-./uninstall.sh --dry-run        # says what it would remove
-./uninstall.sh --purge          # also deletes config.json, the state folder and the app's logs
+prw uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder and the logs
+prw uninstall --dry-run         # says what it would remove
+prw uninstall                   # also deletes config.json, the state folder and the app's logs
 ```
 
 - The app dragged to the Trash without Uninstall: the watcher finds its scripts gone and says so once in Errors

@@ -129,7 +129,6 @@ pub const UI_CSS: &[&str] = &[
     "ui/thememenu/thememenu.css",
     "ui/cidot/cidot.css",
     "ui/repos/repos.css",
-    "ui/updatejobs/updatejobs.css",
     "ui/rebase/rebase.css",
     "ui/ci/ci.css",
     "ui/cirunning/cirunning.css",

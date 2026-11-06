@@ -1160,6 +1160,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-27), state machine step 5: no session pushes on Auto-push's word. A session stages and reports "fixes
   staged"; PR Watch folds the fixes into the one commit, pushes with a lease and posts the replies the session wrote.
   The maintainer: "Yes, PR Watch pushes".
+  Then (2026-11-06, the dev chat added it, from the picks on fix-beside-ticket): your session first holds at every way
+  in, not only the automatic start. Your session is on the ticket when its name carries the ticket's key, its story's
+  key or its story's title number (the board's "ORD-028-orders"). The name keeps the tie when the session changes
+  branch. While it holds, Set aside (was Throw away) and Keep clean the copy and move the PR on, but start no fix
+  session. The next check starts it once the hold is gone. The card's start word still starts one. A fix session that
+  already runs hears no new item or reminder while the hold stands; the ticket's session has the review round.
+  `prw not-mine` takes a comment's id too, kept as "not changed", with nothing posted. A public reply never names a
+  session. It says what changes or why not. Why: on 2026-11-06 two fix sessions started beside ORD-028-orders and did
+  its work twice, and a reply on a PR said "ORD-028-orders takes this one".
 - **A change the ticket's session hands a fix session goes through PR Watch; the fix session stages it and PR Watch
   pushes.** `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as
   h1, h2, … and tells the PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that

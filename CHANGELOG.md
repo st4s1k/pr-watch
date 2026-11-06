@@ -17,6 +17,7 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** Set aside and Keep on leftover files started a fix session while your own session held the ticket. The review round was done twice. They now clean the copy and move the PR on. The fix session starts once your session is gone. The card's start word still starts one.
 - **Fixed** A running fix session kept hearing every new comment of a PR whose ticket your session had taken. It now hears nothing new while your session holds the ticket.
+- **Added** `prw not-mine` takes a comment's id, to hand a teammate's comment back with a reason. Nothing is posted. The fix skill also says a reply on GitHub never names a session.
 
 ### A PR of yours first met starts with Auto-fix and Auto-push off
 

@@ -92,10 +92,10 @@ fn a_typed_message_with_no_origin_counts_as_typed() {
 }
 
 #[test]
-fn mode_night_remote_and_backpack_refuse_a_quiz_even_in_a_typed_turn() {
+fn mode_night_remote_backpack_and_away_refuse_a_quiz_even_in_a_typed_turn() {
     let d = dir("modes");
     let rows = [typed(), tool_result()];
-    for m in ["night", "remote", "backpack"] {
+    for m in ["night", "remote", "backpack", "away"] {
         let why = refusal(&quiz(&d, &rows), &mode(&d, m)).unwrap_or_default();
         assert!(why.starts_with(&format!("No quiz: the maintainer may be away (mode {m}).")), "{m}: {why}");
     }

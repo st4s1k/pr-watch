@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A subtask line keeps one row and its buttons at the far right
+
+- **Changed** The buttons of a subtask line now sit at the card's right edge, after the status, not before it. A line with none keeps the column empty.
+- **Fixed** In the app's left column a subtask line stacked its status and button under the title. It now keeps one row, with a long title cut by an ellipsis, and stacks only in a card under 420 px.
+- **Fixed** The label of a small button (Resume, Start, Build it) sat about 1 px above the middle. It is centred now, in every small button.
+
 ### A ticket whose PR merged long ago no longer gets an "Its session ended" record
 
 - **Fixed** A ticket whose PR merged days ago no longer shows "Its session ended", gets no record in Errors and is

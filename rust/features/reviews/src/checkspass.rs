@@ -29,6 +29,14 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// What `gh -R` takes: `host/owner/repo` on an Enterprise host, `owner/repo` on github.com.
+fn repo_arg(repo: &Repo) -> String {
+    match repo.host.as_str() {
+        "" | "github.com" => repo.repo.clone(),
+        host => format!("{host}/{}", repo.repo),
+    }
+}
+
 pub fn start(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -65,7 +73,10 @@ pub fn start(
             row.name, row.at, row.url
         ));
         if let Some(run) = row.run() {
-            out.push_str(&format!("its logs: `gh run view {run} --log-failed`\n"));
+            out.push_str(&format!(
+                "its logs: `gh run view {run} -R {} --log-failed`\n",
+                repo_arg(repo)
+            ));
         }
         out.push('\n');
     }
@@ -167,4 +178,28 @@ pub fn end(
     let said = replace(ctx, state_dir, (repo, number), (kind(), &body))?;
     keep::note_del(ctx.conn, NAMES, &key)?;
     Ok(said)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo(host: &str) -> Repo {
+        Repo {
+            repo: "acme/orders".into(),
+            name: "orders".into(),
+            host: host.into(),
+            me: String::new(),
+            folder: String::new(),
+        }
+    }
+
+    #[test]
+    fn the_log_command_names_the_enterprise_host_but_not_github_com() {
+        assert_eq!(
+            repo_arg(&repo("ghe.acme.test")),
+            "ghe.acme.test/acme/orders"
+        );
+        assert_eq!(repo_arg(&repo("github.com")), "acme/orders");
+    }
 }

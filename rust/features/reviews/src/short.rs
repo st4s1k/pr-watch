@@ -62,7 +62,7 @@ const CHECKS: Kind = Kind {
     words: |repo, number| {
         format!(
             "Look into the failing required checks of PR {number} of {repo}: one short pass, then stop. No lock, no review, no approval: one comment on the PR. Each Bash call is one plain command with its values written in (no ;, &&, $(...)).\n\
-             1. Run `prw review checks-start {repo} {number}`: it names each failing required check with its run. Read the failing logs with `gh run view <run> --log-failed`, and the code with `prw read code`, grep and git's reading commands.\n\
+             1. Run `prw review checks-start {repo} {number}`: it names each failing required check with its run. Read the failing logs with the `its logs` command it prints (it names the repo), and the code with `prw read code`, grep and git's reading commands.\n\
              2. Write the file it names with the Write tool: for each check a line \"## <check name>\", then \"Verdict: <one sentence: is it this PR, flaky or the build's, and what to do>\", then what failed (the failing test first, in backticks), why, and the suggested fix. Plain words; suggestions only, the author decides. No other text.\n\
              3. Run `prw review checks-end {repo} {number}`: it posts the file as one PR comment. To stop early: `prw review checks-end {repo} {number} --none`."
         )

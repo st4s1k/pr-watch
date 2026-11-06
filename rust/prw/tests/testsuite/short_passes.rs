@@ -270,7 +270,9 @@ fn a_failing_required_check_gets_one_short_pass_that_posts_one_comment_and_reads
     assert_eq!(start.code, 0, "{}", start.err);
     assert!(start.out.contains("=== test"), "{}", start.out);
     assert!(
-        start.out.contains("gh run view 555 --log-failed"),
+        start
+            .out
+            .contains("gh run view 555 -R acme/orders --log-failed"),
         "{}",
         start.out
     );

@@ -6,8 +6,10 @@
 // it is (its session's sentence, else its owner line's words; "Nothing left" once it is closed; "· 2 comments" after).
 // A subtask never opens (the maintainer, 2026-10-25: "do we need expandable subtasks? what could be their content?"): a
 // click on its box but its key picks it for the side column (ui/ticketside/), where its comments, "My PRs" (ui/tabjump/)
-// and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now right
-// after its words (onMove(subtask, yes)); a subtask's own button (its "button": Resume, Start, Build it) is there too (onSub(subtask)). comments: the one read of the story's card (jiraComments.useComments).
+// and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now, and a
+// subtask's own button (its "button": Resume, Start, Build it) is there too (onSub(subtask)), in one column at the right of
+// the first row, just left of the status, the same x on every line (the maintainer, 2026-11-06: "should be aligned right");
+// a line with none keeps the column empty (onMove(subtask, yes)). comments: the one read of the story's card (jiraComments.useComments).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
 const ticketSubs = (() => {
@@ -23,7 +25,7 @@ const ticketSubs = (() => {
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask
   const stuck = s => s.jira && s.jira.stuck;           // a Jira move with no path: its words are the line's owner, amber in the row
   // the subtask's own button (Resume, Start, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06) and its
-  // Jira move's Move and Not now, in one span after its words
+  // Jira move's Move and Not now, in one span: the column right of the title, just left of the status, the same x on every line
   const acts = (s, busy, onMove, onSub) => (s.button || asked(s)) && html`<span class="s2act">${s.button && html`<button
     class=${"small" + (s.button.primary ? " primary" : "")} disabled=${busy} onClick=${() => onSub(s)}>${s.button.label}</button>`}${asked(s) && html`<button
     class="small primary" disabled=${busy} onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy}
@@ -39,8 +41,9 @@ const ticketSubs = (() => {
       onClick=${event => { if (!foldPiece.inside(event)) pick(); }} onKeyDown=${foldPiece.keyed(pick)}>
       <a class="tkey" href=${s.url} target="_blank" rel="noopener">${s.key}<span class="tgo"> ↗</span></a>
       <span class="s2t" title=${s.title}>${s.title}</span>
+      ${acts(s, busy, onMove, onSub)}
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
-      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${acts(s, busy, onMove, onSub)}</span>
+      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span></span>
     </div>`;
   };
 

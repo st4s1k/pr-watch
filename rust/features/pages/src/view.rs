@@ -1,6 +1,5 @@
 //! One Settings section as the template draws it: its settings shown first and under Advanced, each part with its
 //! value, choices and error, what Search keeps, and whether anything was changed since the last save.
-use prw_settings::defaults::empty;
 use serde_json::{json, Map, Value};
 
 use crate::claudedefault::Claude;
@@ -117,6 +116,18 @@ fn current(ask: &Ask, key: &str) -> String {
 
 /// The choices of a Model or Effort cell: Default says what Claude Code runs (`claudedefault.rs`); the effort's follows
 /// the row's model.
+/// The grey example of a field whose default is empty: a made-up one, so an empty field never reads as a divider.
+fn example(key: &str) -> &'static str {
+    match key {
+        "jira_site" => "your-company.atlassian.net",
+        "jira_team" => "Platform",
+        "auto_review.max_lines" | "auto_review.max_per_day" => "no limit",
+        "tickets.testing_statuses" => "In QA, Ready for test",
+        "update_branch" => "main",
+        _ => "",
+    }
+}
+
 fn named(ask: &Ask, key: &str) -> Option<Vec<(String, String)>> {
     let rest = key.strip_prefix("auto_review.models.")?;
     let (kind, field) = rest.rsplit_once('.')?;
@@ -187,6 +198,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
         Value::Number(number) => number.to_string(),
         _ => String::new(),
     };
+    let placeholder = if placeholder.is_empty() { example(part.key).to_string() } else { placeholder };
     let on = value == "1";
     let mut shown_part = json!({
         "label": part.label, "key": part.key, "fid": part.key.replace('.', "_"), "kind": kind, "url": if let Kind::Action(url) = part.kind { url } else { "" },
@@ -195,7 +207,7 @@ fn part_view(ask: &Ask, part: &Part, seen: Option<&rulesview::View>) -> (Value, 
             Kind::Repos => ask.errors.get(part.key).and_then(Value::as_str).unwrap_or(""),
             _ => error_of(ask.errors, part.key).unwrap_or(""),
         },
-        "placeholder": if matches!(part.kind, Kind::Text | Kind::Number | Kind::Clock) && !empty(default) { placeholder } else { String::new() },
+        "placeholder": if matches!(part.kind, Kind::Text | Kind::Number | Kind::Clock) { placeholder } else { String::new() },
         "rows": if matches!(part.kind, Kind::Lines(Lines::Plain | Lines::Groups)) { (lines + 2).clamp(3, 12) } else { 1 },
     });
     if let Kind::Time(of) = part.kind {

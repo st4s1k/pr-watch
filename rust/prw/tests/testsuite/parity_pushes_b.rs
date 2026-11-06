@@ -90,6 +90,11 @@ fn after_a_push_the_fix_session_is_told_to_settle_the_threads_and_prw_resolves_n
 #[test]
 fn staged_fixes_wait_for_the_private_review_to_read_them() {
     let (w, remote) = staged_world();
+    // the tests' config has Private review off; this one is about the wait for it
+    w.s.config(&CONFIG.replace(
+        r#""auto_review": {"#,
+        r#""auto_review": {"mine": {"on": true}, "#,
+    ));
     github(&w, &remote, false);
     let job = kept(&w.s, "orders#167")["job"]
         .as_str()

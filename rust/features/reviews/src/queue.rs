@@ -31,6 +31,8 @@ pub struct Entry {
     pub event_at: i64,
     /// Your own PR after a push to a head already reviewed: its private review waits for the pushes to stop.
     pub pushes: bool,
+    /// Your own PR (the old app lists those newest first, and starts them in that order when the rest ties).
+    pub mine: bool,
     /// Another's PR where some of your threads wait for an answer: its pass waits while the author works through them.
     pub unanswered: bool,
 }
@@ -68,6 +70,7 @@ impl Entry {
             head: picture.head.clone(),
             said: latest_said(picture),
             event_at: at,
+            mine: picture.mine,
             pushes: picture.mine
                 && !picture.private_head.is_empty()
                 && picture.private_head != picture.head,
@@ -147,9 +150,16 @@ pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> V
             2 => (u64::try_from(entry.at).unwrap_or(0), u64::from(entry.lines)),
             _ => (u64::from(entry.lines), u64::try_from(entry.at).unwrap_or(0)),
         };
-        (rank(entry), within, key.clone())
+        (rank(entry), within, tie(key, entry.mine))
     });
     entries.into_iter().map(|(key, _)| key).collect()
+}
+
+/// The last tie-break, as the old app lists them: another's PRs by number, your own newest (the highest number) first.
+fn tie(key: &str, mine: bool) -> (String, i64) {
+    let (repo, number) = key.rsplit_once('#').unwrap_or((key, ""));
+    let number: i64 = number.parse().unwrap_or(0);
+    (repo.to_string(), if mine { -number } else { number })
 }
 
 #[cfg(test)]
@@ -296,5 +306,28 @@ mod seen_tests {
             at: "2026-11-02T10:00:00Z".into(),
         }];
         one
+    }
+
+    #[test]
+    fn passes_of_the_same_size_and_time_start_your_newest_pr_first_and_anothers_lowest_first() {
+        let at = |key: &str, mine| {
+            (
+                key.to_string(),
+                Entry {
+                    at: 100,
+                    lines: 24,
+                    mine,
+                    ..Entry::default()
+                },
+            )
+        };
+        let yours = vec![at("api#99", true), at("api#315", true), at("web#7", true)];
+        assert_eq!(in_order(yours, 100, 900), ["api#315", "api#99", "web#7"]);
+        let theirs = vec![
+            at("api#315", false),
+            at("api#99", false),
+            at("web#7", false),
+        ];
+        assert_eq!(in_order(theirs, 100, 900), ["api#99", "api#315", "web#7"]);
     }
 }

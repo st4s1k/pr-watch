@@ -306,7 +306,6 @@ pub fn end(
     }
     keep::note_put(ctx.conn, PRIVATE, key, &head)?;
     endpass::settle(ctx, key, session, &head)?;
-    crate::view::write(ctx, state_dir)?;
     if read == Read::Code || keep::note_get(ctx.conn, SUMMARY, key)?.is_none() {
         keep::note_put(ctx.conn, SUMMARY, key, &written.summary)?;
     }
@@ -326,6 +325,7 @@ pub fn end(
             how,
         },
     );
+    crate::view::write(ctx, state_dir)?; // after the done: the cards read the pass as ended
     Ok(format!(
         "{key}: reviewed at {head}, {open} open finding(s)\n"
     ))

@@ -198,6 +198,8 @@ fn moves() -> (Vec<Move<Pr>>, Vec<Move<Pr>>) {
             }
         }
     }
+    // a draft of yours is reviewed in private too: its review starts from Draft (the picture draws no way out of it)
+    quiet.push((Pr::Draft, entering(Pr::InReview), Pr::InReview, APP));
     for state in Pr::ALL.iter().filter(|state| !def(**state).end) {
         quiet.push((*state, "merged", Pr::Merged, CHECK));
         quiet.push((*state, "closed", Pr::Closed, CHECK));

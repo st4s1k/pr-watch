@@ -76,7 +76,13 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
   'the Bugs queue (dev/queue/bugs/), not the app queue (dev/queue/app/).'
 
 // The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
-const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE, rust: RUST_NOTE }
+const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
+
+// The Rust note names the folders of the builder that reads it: rust and rust-fix, or rust-2 and rust-2-fix
+const rustNote = (dev: string) => {
+  const own = dev.replace(/\/$/, '').split('/').pop()
+  return RUST_NOTE.replace('pr-watch-work/rust-fix', `pr-watch-work/${own}-fix`).replace(/pr-watch-work\/rust(?!-)/, `pr-watch-work/${own}`)
+}
 
 // What an empty queue says for the runners that wait for items (the feature runner ends)
 const IDLE: Record<string, string> = { bugs: 'no bugs queued', testfix: 'no tests queued', rust: 'no Rust items queued' }
@@ -102,7 +108,7 @@ export const foldNote = (parts: number) => parts < 2 ? '' :
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, tests: string,
   item: string, part = '') => `${prompt.trimEnd()}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
-  `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${LANE_NOTE[lane] ?? ''} It holds the ` +
+  `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${lane === 'rust' ? rustNote(dev) : LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
   `${testNote(lane, tests)}\n\nYour item: ${item}${part ? PART_NOTE(part) : ''}`

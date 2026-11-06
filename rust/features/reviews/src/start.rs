@@ -196,7 +196,8 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         kind: Kind::Review,
         repo,
         pr: &number,
-        ticket: &picture.ticket,
+        // the old app names a review of another's PR `review-<repo>-<PR>`; the ticket is in the name of your own
+        ticket: if picture.mine { &picture.ticket } else { "" },
         folder: None,
         input: &words,
     };

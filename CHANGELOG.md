@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The guard tells a dollar in double quotes from a pipe
+
+- **Fixed** A session's `gh api … --jq '… | …'` read was refused as more than one command in one report. The pipe in
+  quotes was already allowed; a `$` or backtick inside double quotes was refused with the "no pipe" text. It now says the
+  shell expands it and to use single quotes.
+
 ### The side column fits the window when scrolled
 
 - **Fixed** On My tickets and My PRs, the side column now ends 28 px above the window's bottom at any scroll point.

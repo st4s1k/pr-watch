@@ -13,8 +13,8 @@ use prw_core::table::Registry;
 use prw_core::{clock, log, settings};
 use serde_json::Value;
 
-use crate::flow::{blocker, move_step, steps_of, TABLE};
-use crate::{branches, button, claims, prs, read, who, work};
+use crate::flow::{move_step, steps_of, TABLE};
+use crate::{branches, button, claims, order, prs, read, who, work};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
@@ -86,6 +86,7 @@ pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
     }
     let rows = read::all(data);
     let steps = steps_of(conn, &rows);
+    let needs = order::needs(conn, &rows);
     let heads: HashSet<&str> = rows
         .iter()
         .filter_map(|row| row["parent"]["key"].as_str())
@@ -95,7 +96,7 @@ pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
         .filter_map(|row| row["key"].as_str().map(|key| (row, key)))
         .filter(|(row, key)| {
             fresh(conn, &steps, key)
-                && blocker(&rows, &steps, key).is_none()
+                && order::blocker(&rows, (&steps, &needs), key).is_none()
                 && (row["category"] != read::PROGRESS || button::nobody(conn, key, false))
         })
         .map(|(_, key)| key.to_string())
@@ -116,6 +117,7 @@ fn plan(
 ) -> Vec<String> {
     let rows = read::all(data);
     let steps = steps_of(conn, &rows);
+    let needs = order::needs(conn, &rows);
     let heads: HashSet<&str> = rows
         .iter()
         .filter_map(|row| row["parent"]["key"].as_str())
@@ -132,7 +134,7 @@ fn plan(
             continue;
         }
         let started_by_hand = row["category"] == read::PROGRESS;
-        if blocker(&rows, &steps, key).is_some() {
+        if order::blocker(&rows, (&steps, &needs), key).is_some() {
             if !started_by_hand {
                 lines.extend(wait(conn, reg, key, now));
             }

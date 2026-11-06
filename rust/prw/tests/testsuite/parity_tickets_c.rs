@@ -37,7 +37,6 @@ fn state_of(w: &World, key: &str) -> String {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-subtask-order: the next subtask waits until the one before is merged or closed"]
 fn the_next_subtask_starts_once_the_one_before_has_its_pr_open() {
     let mine = [
         story(),
@@ -60,7 +59,6 @@ fn the_next_subtask_starts_once_the_one_before_has_its_pr_open() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-subtask-order: waiting subtasks go by rank alone, a blocked-by link is not read"]
 fn a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it() {
     let mine = [
         story(),
@@ -69,6 +67,7 @@ fn a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it() {
     ];
     let jira = jira_of(&mine);
     let w = world(&jira);
+    github(&w, &[]);
     step(&w, "API-3", "wait");
     step(&w, "API-4", "wait");
     check(&w, "2026-11-02T09:01:00Z");
@@ -76,7 +75,7 @@ fn a_waiting_subtask_that_another_needs_goes_before_the_one_that_needs_it() {
     assert_eq!(
         (first.as_str(), second.as_str()),
         ("waits", "plan"),
-        "API-3 is blocked by API-4 and takes the turn by rank alone: API-3 {first}, API-4 {second}"
+        "API-3 is blocked by API-4, which takes the turn first: API-3 {first}, API-4 {second}"
     );
 }
 
@@ -118,7 +117,6 @@ fn listed(server: &Server) -> Value {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: the listed question has no copies"]
 fn a_question_for_others_has_its_short_copy_for_pasting_anywhere() {
     let (_w, server, _jira) = asked();
     let plain = listed(&server)["copies"]["text"]["plain"].clone();
@@ -135,7 +133,6 @@ Which one?\na) Nullable\nb) Default false\nc) Something else\n\nMy pick is b, it
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: the listed question has no copies"]
 fn a_question_for_others_has_its_copy_for_jira_in_wiki_markup() {
     let (_w, server, _jira) = asked();
     let plain = listed(&server)["copies"]["jira"]["plain"].clone();
@@ -150,7 +147,6 @@ fn a_question_for_others_has_its_copy_for_jira_in_wiki_markup() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: the list row has for, asked and decided but no kind, title, role or at"]
 fn the_questions_list_gives_each_its_kind_title_and_who_decides() {
     let (_w, server, _jira) = asked();
     let one = listed(&server);
@@ -168,7 +164,6 @@ fn the_questions_list_gives_each_its_kind_title_and_who_decides() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: a question stays listed after the session read its answer"]
 fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
     let (w, server, _jira) = asked();
     let id = ("plan-API-5121-orders", "t");

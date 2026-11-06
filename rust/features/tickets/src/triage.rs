@@ -54,6 +54,24 @@ fn kept(conn: &Connection) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
+/// {SUBTASK: the siblings it needs done first}, from the sorting of its story ("after").
+pub fn after(conn: &Connection) -> HashMap<String, Vec<String>> {
+    kept(conn)
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(key, one)| {
+            let list: Vec<String> = one["after"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|one| one.as_str().map(String::from))
+                .collect();
+            (!list.is_empty()).then(|| (key.clone(), list))
+        })
+        .collect()
+}
+
 fn put(conn: &mut Connection, answers: &Value) {
     let _ = keep::serve_put(conn, KEY, &answers.to_string());
 }

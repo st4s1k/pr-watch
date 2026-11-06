@@ -150,8 +150,8 @@ fn a_subtask_that_waits_for_a_sibling_says_so_and_is_not_in_plan() {
     ];
     let jira = jira_of(&mine);
     let w = world(&jira);
-    github(&w, &[(167, "API-2", "open")]);
-    walk(&w, "API-2", &TO_PR);
+    // API-2 builds and has no PR yet: its sibling's turn comes once that PR is open (parity_tickets_c.rs)
+    walk(&w, "API-2", &TO_PR[..3]);
     step(&w, "API-3", "wait");
     check(&w, "2026-11-02T09:01:00Z");
     assert_eq!(kept(&w, "API-3")["state"], "waits");

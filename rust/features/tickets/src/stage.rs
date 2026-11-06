@@ -53,7 +53,7 @@ pub fn of(conn: &Connection, key: &str, blocker: Option<&str>, by_itself: bool) 
 }
 
 /// The state word of a PR as the line says it: "in review", "waits for GitHub".
-fn pr_word(conn: &Connection, pr: &Pr) -> String {
+pub(crate) fn pr_word(conn: &Connection, pr: &Pr) -> String {
     let table = prw_pr::pr::table();
     door::read(conn, "pr", &pr.key())
         .ok()

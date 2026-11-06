@@ -51,7 +51,6 @@ fn typing_in_the_ticket_chat_under_an_open_question_answers_it_as_the_card_does(
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-question-copies: a long answer goes into the message itself, no answer.md is kept"]
 fn a_long_answer_on_the_card_goes_in_a_file_of_the_tickets_folder() {
     let (w, server, _jira) = asking();
     let long = "a long answer ".repeat(200);
@@ -68,12 +67,18 @@ fn a_long_answer_on_the_card_goes_in_a_file_of_the_tickets_folder() {
         "{} is not kept: a 2800-character answer goes into the message itself",
         file.display()
     );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), long.trim());
+    // the message names the file instead of carrying the answer
+    assert!(
+        wait(|| screen(&w, SESSION).contains("answer.md")),
+        "the session is not told where it is: {}",
+        screen(&w, SESSION)
+    );
     server.stop();
 }
 
-#[test]
-#[ignore = "gap, item rust-parity-story-row: the story row shows no question asked under a subtask key"]
-fn a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it() {
+/// A story started, its session (named) asking under its subtask API-2's key.
+fn story_asking() -> (World, Server, String) {
     let mine = [
         issue(
             "API-1",
@@ -99,10 +104,36 @@ fn a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it() {
     let name = session["id"].as_str().unwrap().to_string();
     let asked = say(&w, (&name, "t"), &["ask", "API-2", "Which flag name?"]);
     assert_eq!(asked.code, 0, "{}", asked.err);
+    (w, server, name)
+}
+
+#[test]
+fn a_story_session_asks_under_a_subtasks_key_and_the_story_row_shows_it() {
+    let (w, server, _session) = story_asking();
     assert_eq!(
         row(&w, "API-1")["stage"]["asks"],
         "Which flag name?",
         "the story's card shows the question its session asked under the subtask's key"
+    );
+    server.stop();
+}
+
+#[test]
+fn the_story_card_lists_that_question_under_the_subtasks_key_and_the_answer_reaches_the_story_session(
+) {
+    let (w, server, session) = story_asking();
+    let asked = &row(&w, "API-1")["card"]["questions"][0];
+    assert_eq!(asked["key"], "API-2", "the card lists {asked}");
+    let sent = post(
+        &server,
+        "/api/tickets/answer",
+        &json!({"key": "API-2", "text": "Call it voidFlag"}),
+    );
+    assert_eq!(sent["ok"], true, "{sent}");
+    assert!(
+        wait(|| screen(&w, &session).contains("Call it voidFlag")),
+        "the story's session never heard it; its screen: {}",
+        screen(&w, &session)
     );
     server.stop();
 }

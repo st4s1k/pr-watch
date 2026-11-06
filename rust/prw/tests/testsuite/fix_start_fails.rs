@@ -12,7 +12,7 @@ use std::path::PathBuf;
 const COUNT: &str = "note:fixfails:%";
 
 /// A PR in Fixing whose checkout has unsaved changes behind the head: no fix session can start in it.
-fn dirty() -> (World, Remote, PathBuf) {
+pub(crate) fn dirty() -> (World, Remote, PathBuf) {
     let w = World::new(CONFIG);
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
@@ -27,9 +27,9 @@ fn dirty() -> (World, Remote, PathBuf) {
     (w, remote, folder)
 }
 
-const FIXING: &str = "orders#167";
+pub(crate) const FIXING: &str = "orders#167";
 
-fn check(w: &World) {
+pub(crate) fn check(w: &World) {
     let run = prw(w, T10, &["check", "--once"]);
     assert_eq!(run.code, 0, "{}", run.err);
 }

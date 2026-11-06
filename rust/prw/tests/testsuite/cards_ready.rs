@@ -71,3 +71,30 @@ fn a_draft_a_wait_mark_and_the_pr_it_is_built_on_are_the_fourth_point_with_who_m
     assert_eq!(missing(&status, 403), [("wait", "Waits for Lena", "Lena")]);
     assert!(missing(&status, 404).is_empty());
 }
+
+#[test]
+fn a_your_call_from_leftover_files_names_the_menu_for_throw_away_and_keep() {
+    use crate::fix_start_fails::{check, dirty};
+    let (w, _, _) = dirty();
+    for _ in 0..3 {
+        check(&w);
+    }
+    let server = Server::start(&w.s, &[("PRW_NOW", crate::pr_fix::T10)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    let card = status["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|card| card["number"] == 167)
+        .unwrap_or_else(|| panic!("no card 167 in {status:#}"));
+    let call: Vec<&Value> = card["ready"]["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|point| point["point"] == 7)
+        .collect();
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert_eq!(call[0]["say"], "Leftover files block the fix");
+    assert_eq!(call[0]["act"], "Throw away or Keep, in the ⋯ menu");
+    assert_eq!(call[0]["owner"], "you");
+}

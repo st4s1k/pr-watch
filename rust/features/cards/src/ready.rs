@@ -5,6 +5,8 @@
 //! the head level with its base, 7 nothing waits for your call.
 use serde_json::{json, Value};
 
+use prw_core::checkouts;
+
 use crate::read::Card;
 
 fn plural(count: u32, one: &str) -> String {
@@ -200,7 +202,14 @@ fn missing(card: &Card) -> Vec<Value> {
             Some("Rebase now"),
         ));
     }
-    if ["your_call", "merge_refused"].contains(&card.state.as_str()) {
+    if card.state == "your_call"
+        && card.why.starts_with(checkouts::FIX_STOPPED)
+        && card.why.contains(checkouts::UNSAVED)
+    {
+        let mut item = plain(7, "calls", "Leftover files block the fix", "you");
+        item["act"] = json!("Throw away or Keep, in the ⋯ menu");
+        found.push(item);
+    } else if ["your_call", "merge_refused"].contains(&card.state.as_str()) {
         found.push(point(
             7,
             "calls",

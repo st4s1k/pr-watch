@@ -7,7 +7,7 @@ use prw_core::settings::Repo;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
-use crate::{github, short};
+use crate::{github, pass, short};
 
 /// The note of the comment a kind left on a PR (key: `<kind key>/<PR>`).
 const COMMENT: &str = "short-comment";
@@ -58,4 +58,16 @@ pub fn replace(
     }
     prw_core::log::action(&said);
     Ok(format!("{said}\n"))
+}
+
+/// The short pass has said its end word (or nothing to post): it is over at once. Its pass is Ended (a short pass keeps no run), its
+/// worker is free, no head is marked read and its session stays as it is.
+pub fn finish(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Result<(), Failure> {
+    if pass::state(ctx, key)?.as_deref() != Some("running") {
+        return Ok(());
+    }
+    let head = crate::hung::ended_head(ctx, key)?;
+    pass::go(ctx, key, "done", &format!("session:{session}"))?;
+    pass::ended_on(ctx, key, &head)?;
+    crate::view::write(ctx, state_dir)
 }

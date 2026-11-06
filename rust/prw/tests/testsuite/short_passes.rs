@@ -7,6 +7,7 @@ use crate::common;
 
 use common::ghworld::{answer, main_checks, node, open_prs_with};
 use common::gitworld::{git, remote, Remote, BRANCH, TITLE};
+use common::server::Server;
 use common::{tag_env, World};
 use serde_json::{json, Value};
 use testkit::Run;
@@ -244,8 +245,9 @@ fn the_conflict_comment_replaces_the_one_before_and_a_stopped_pass_posts_nothing
     assert!(gone[0].contains("issues/comments/7001"), "{gone:?}");
 
     // the pass ends early: nothing more is posted
+    // the pass is over: another end word has no pass to end
     let none = session(&w, &["review", "conflict-end", "orders", "167", "--none"]);
-    assert_eq!(none.code, 0, "{}", none.err);
+    assert_eq!(none.code, 1, "{}", none.out);
     assert_eq!(posts(&w).len(), 2);
 }
 
@@ -334,8 +336,9 @@ fn the_failing_check_comment_replaces_the_one_before_and_a_stopped_pass_posts_no
     assert_eq!(gone.len(), 1, "{gone:?}");
     assert!(gone[0].contains("issues/comments/7001"), "{gone:?}");
 
+    // the pass is over: another end word has no pass to end
     let none = session(&w, &["review", "checks-end", "orders", "167", "--none"]);
-    assert_eq!(none.code, 0, "{}", none.err);
+    assert_eq!(none.code, 1, "{}", none.out);
     assert_eq!(posts(&w).len(), 2);
 }
 
@@ -418,4 +421,123 @@ fn a_short_pass_counts_toward_the_days_limit_and_waits_when_it_is_used() {
     );
     check(&w, T1);
     assert_eq!(pass(&w).as_deref(), Some("queued"));
+    let (waiting, _) = card(&w, T1);
+    assert_eq!(waiting["queued"]["conflict"], true, "{waiting}");
+    assert_eq!(waiting["queued"].get("checks"), None, "{waiting}");
+}
+
+/// The card of orders#167 in /api/status at `now`, and the status's `background` part.
+fn card(w: &World, now: &str) -> (Value, Value) {
+    let (args, log) = (w.log("card-args"), w.log("card"));
+    let mut env = tag_env(&args, &log).to_vec();
+    env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
+    let server = Server::start(&w.s, &env);
+    let said = server.api("GET", "/api/status", &json!({}));
+    assert_eq!(said.code, 200, "{}", said.body);
+    let state = said.json();
+    let card = state["repos"][0]["prs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["number"] == 167)
+        .cloned()
+        .expect("the card of 167");
+    (card, state["background"].clone())
+}
+
+/// A short pass shows as itself while it works and ends at its end word, also with `--none`: its pass is Ended, the card
+/// leaves Reviewing now, and the same cause starts nothing again.
+fn ends_at_its_word(w: &World, (kind, start, end): (&str, &[&str], &[&str]), file: &str) {
+    check(w, T0);
+    assert_eq!(pass(w).as_deref(), Some("running"));
+    let (working, _) = card(w, T0);
+    assert_eq!(working["background"]["phase"], "reviewing", "{working}");
+    assert_eq!(working["background"][kind], true, "{working}");
+
+    let started = session(w, start);
+    assert_eq!(started.code, 0, "{}", started.err);
+    if !file.is_empty() {
+        write_file(&started, file);
+    }
+    let ended = session(w, end);
+    assert_eq!(ended.code, 0, "{}", ended.err);
+    // the session is open and not idle, yet the pass is over
+    assert_eq!(w.sessions().len(), 1, "the session stays");
+    assert_eq!(pass(w).as_deref(), Some("ended"));
+    let (after, background) = card(w, T0);
+    assert_eq!(after["background"], Value::Null, "{after}");
+    assert_eq!(background["running"], json!([]), "{background}");
+    check(w, T1);
+    check(w, T2);
+    assert_ne!(pass(w).as_deref(), Some("running"));
+}
+
+#[test]
+fn a_failing_check_pass_shows_as_itself_and_ends_at_its_end_word() {
+    let w = World::new(&config("", ""));
+    let remote = remote(&w.s);
+    github(&w, &remote.head, &red(), &["7001", "7002"]);
+    let words = (
+        "checks",
+        &["review", "checks-start", "orders", "167"][..],
+        &["review", "checks-end", "orders", "167"][..],
+    );
+    ends_at_its_word(&w, words, VERDICT_FILE);
+    assert_eq!(posts(&w).len(), 1);
+}
+
+#[test]
+fn a_failing_check_pass_ends_at_none_too() {
+    let w = World::new(&config("", ""));
+    let remote = remote(&w.s);
+    github(&w, &remote.head, &red(), &["7001", "7002"]);
+    let words = (
+        "checks",
+        &["review", "checks-start", "orders", "167"][..],
+        &["review", "checks-end", "orders", "167", "--none"][..],
+    );
+    ends_at_its_word(&w, words, "");
+    assert!(posts(&w).is_empty());
+}
+
+const CONFLICT_FILE: &str = "## a.txt\nPR: x\nmain: y\nSuggested resolution:\n```\nz\n```\n";
+
+#[test]
+fn a_conflict_pass_shows_as_itself_and_ends_at_its_end_word() {
+    let w = World::new(&config("", ""));
+    let mut remote = remote(&w.s);
+    conflict(&w, &mut remote);
+    github(
+        &w,
+        &remote.head,
+        &json!({"mergeable": "CONFLICTING"}),
+        &["7001"],
+    );
+    let words = (
+        "conflict",
+        &["review", "conflict-start", "orders", "167"][..],
+        &["review", "conflict-end", "orders", "167"][..],
+    );
+    ends_at_its_word(&w, words, CONFLICT_FILE);
+    assert_eq!(posts(&w).len(), 1);
+}
+
+#[test]
+fn a_conflict_pass_ends_at_none_too() {
+    let w = World::new(&config("", ""));
+    let mut remote = remote(&w.s);
+    conflict(&w, &mut remote);
+    github(
+        &w,
+        &remote.head,
+        &json!({"mergeable": "CONFLICTING"}),
+        &["7001"],
+    );
+    let words = (
+        "conflict",
+        &["review", "conflict-start", "orders", "167"][..],
+        &["review", "conflict-end", "orders", "167", "--none"][..],
+    );
+    ends_at_its_word(&w, words, "");
+    assert!(posts(&w).is_empty());
 }

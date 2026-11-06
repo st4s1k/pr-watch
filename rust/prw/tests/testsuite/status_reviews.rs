@@ -67,6 +67,11 @@ fn the_queue_the_workers_your_order_and_a_pause_as_the_page_reads_them() {
     assert_eq!(running["background"]["phase"], "reviewing");
     assert_eq!(running["background"].get("paused"), None);
     assert_eq!(next["turn"], "queued", "{next}");
+    // a full review carries none of a short pass's marks
+    for kind in ["checks", "conflict"] {
+        assert_eq!(running["background"].get(kind), None, "{running}");
+        assert_eq!(next["queued"].get(kind), None, "{next}");
+    }
     assert_eq!(next["queued"]["why"], "auto");
     assert_eq!(next["queued"]["place"], 1, "its place in its own queue");
     assert_eq!(after["queued"]["place"], 2);

@@ -44,7 +44,8 @@ story's). Earlier tries and why they were dropped: `ticketboard.html` (boxes eve
 One reader, `ticketboard/hooks/reader/` (TypeScript, inside the mod since 0.20.0; it was `read.py`): it reads through
 one `Facts` interface (git and gh by their commands, the files, Jira over HTTP) and gives the board as one answer; the
 mod only draws it. Read only: never writes to GitHub, Jira, the tickets folder or any repo (its one write is its own gh
-and Jira cache in the temp folder).
+and Jira cache in the temp folder), except one `prw jira sync <story>` when the probe sees a ticket of the story or a
+subtask change; that writes the tickets folder.
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`prw config tickets_dir`, else `$HOME/tickets`),
@@ -101,6 +102,10 @@ and Jira cache in the temp folder).
   So is such a ticket's PR that opens, merges or closes, and a merged one's deploy that ends green or red:
   `ABC-200's PR #44 in acme-ledger (…) is merged into main, and its deploy run on main ended green. ABC-100 links
   ABC-200 as "relates to".`
+- A ticket of the picked story that changed in Jira (the story, a subtask, a new subtask) re-saves the story's exports.
+  The 30 s probe sees it, and the board runs one `prw jira sync <story>` in the repo. The times last synced are kept in
+  $.store `jiraSynced:<story>` for every session, so a reload or a second session does not sync again. A failed sync
+  tries again at the next change. A linked ticket's change runs no sync.
 - A comment that waits for an answer is told the same way, once, as it is seen (within about 90 s): on an open PR of
   the story a review thread, a conversation comment, a review that asks for changes or has text (a comment review of
   5 words or more, an approval of 9 or more, as PR Watch counts them), and in Jira a comment by someone else on the story

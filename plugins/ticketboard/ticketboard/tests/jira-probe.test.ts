@@ -4,24 +4,28 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import { FIXTURE, settle, start, stubs } from './kit.ts'
+import { FIXTURE, settle, start, stubs, told } from './kit.ts'
+import { HOME } from './engine.ts'
 import type { World } from './engine.ts'
 
 const TICK = 30 * 1000
 const JIRA = FIXTURE.f.jira!
 const ISSUES = JIRA.issues!
 const probes = (world: World) => world.fetched!.filter((u) => u.includes('fields=updated'))
+const syncs = (calls: { runs: string[][] }) => calls.runs.filter((r) => r[1] === 'jira' && r[2] === 'sync')
+const PRW = HOME + '/.local/bin/prw'
+const moved = (key: string, updated = '2026-11-05T12:30:00+0000') => FIXTURE.with({ jira: { ...JIRA, issues: { ...ISSUES, [key]: { ...ISSUES[key]!, updated } } } })
 const fullReads = (world: World) => world.fetched!.filter((u) => u.includes('fields=summary') && u.includes('ABC-100')).length   // the search of the story and its subtasks
 
 // A board whose first Jira read is done and counted out
-async function warm($: Engine, on: On) {
-  const { calls, clock, world } = stubs(on)
+async function warm($: Engine, on: On, opts: Parameters<typeof stubs>[1] = {}) {
+  const { calls, clock, world } = stubs(on, opts)
   world.fetched = []
   await start($)
   await clock.advance(3000)
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
   world.fetched = []
-  return { clock, world }
+  return { clock, world, calls }
 }
 // The clock moved one probe at a time, `n` times, each probe finished
 async function ticks(clock: Awaited<ReturnType<typeof warm>>['clock'], world: World, n: number) {
@@ -83,4 +87,58 @@ test('with nothing changed, one full read every 4 minutes, for what the probe ca
   await ticks(clock, world, 1)
   expect(probes(world).length).toBe(7)                                       // the 8th tick reads in full instead of asking
   expect(fullReads(world)).toBe(1)
+})
+
+test('a changed subtask runs one prw jira sync for the story, and the next probe runs none', async ($, on) => {
+  const store = told()
+  const { clock, world, calls } = await warm($, on, { store })
+  world.fake = moved('ABC-102')
+  await ticks(clock, world, 3)
+  expect(syncs(calls)).toEqual([[PRW, 'jira', 'sync', 'ABC-100']])
+  expect((store.get('jiraSynced:ABC-100') as Record<string, string>)['ABC-102']).toBe('2026-11-05T12:30:00+0000')
+})
+
+test('nothing changed: no sync, tick after tick', async ($, on) => {
+  const { clock, world, calls } = await warm($, on)
+  await ticks(clock, world, 3)
+  expect(syncs(calls)).toEqual([])
+})
+
+test('a linked ticket that changed reads the card but runs no sync', async ($, on) => {
+  const { clock, world, calls } = await warm($, on)
+  world.fake = moved('ABC-200')
+  await ticks(clock, world, 1)
+  expect(fullReads(world)).toBe(1)
+  expect(syncs(calls)).toEqual([])
+})
+
+test('a new subtask in Jira runs one sync', async ($, on) => {
+  const { clock, world, calls } = await warm($, on)
+  const extra = { ...ISSUES['ABC-103']!, key: 'ABC-104', updated: '2026-11-05T12:31:00+0000' }
+  world.fake = FIXTURE.with({ jira: { ...JIRA, issues: { ...ISSUES, 'ABC-104': extra }, children: { 'ABC-100': ['ABC-104'] } } })
+  await ticks(clock, world, 3)
+  expect(syncs(calls).length).toBe(1)
+})
+
+test('a kept time from an earlier session that differs runs one sync at the first probe', async ($, on) => {
+  const store = told()
+  const kept = Object.fromEntries(Object.entries(ISSUES).filter(([, v]) => v).map(([k, v]) => [k, v.updated]))
+  kept['ABC-101'] = '2026-01-01T00:00:00+0000'
+  store.set('jiraSynced:ABC-100', kept)
+  const { clock, world, calls } = await warm($, on, { store })
+  await ticks(clock, world, 1)
+  expect(syncs(calls).length).toBe(1)
+})
+
+test('a failed sync is not retried until a ticket changes again', async ($, on) => {
+  const store = told()
+  const { clock, world, calls } = await warm($, on, { store })
+  world.syncFails = true
+  world.fake = moved('ABC-102')
+  await ticks(clock, world, 3)
+  expect(syncs(calls).length).toBe(1)
+  expect(store.has('jiraSynced:ABC-100')).toBe(false)
+  world.fake = moved('ABC-102', '2026-11-05T12:40:00+0000')
+  await ticks(clock, world, 1)
+  expect(syncs(calls).length).toBe(2)
 })

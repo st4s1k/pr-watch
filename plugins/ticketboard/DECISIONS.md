@@ -473,13 +473,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
 - **0.37.7 Refresh reads Jira too** (pr-watch-dev, 2026-11-03; the maintainer: "yes make it refresh jira"). Refresh
   asked GitHub and the local files only; the Jira card waited for its 2-minute timer and cache (changed in 0.38.1: the timer is a 30-second probe). Now Refresh also reads
   Jira at once, past the cache. The saved XML exports stay as they are: the jira-ticket skill fetches them.
-- **Next: a Jira change re-saves the story's exports** (pr-watch-dev, 2026-11-04; the maintainer, 02:17: "ticketboard
+- **0.41.0 A Jira change re-saves the story's exports** (pr-watch-dev, 2026-11-04; the maintainer, 02:17: "ticketboard
   auto refresh should also sync jira", then 02:32: "only when jira changes, why force download that changes nothing").
-  Each refresh asks Jira one count: the story's tickets with `updated` after the last seen time, no rows back
-  (`maxResults=0`). At 0 nothing more runs. Above 0 the board reads those tickets and runs one `prw jira sync` for
-  the picked story. This replaces the full Jira read every 2 minutes (0.38.1 did that with a probe, by `updated`). Jira webhooks are out: they need a Jira admin and
-  a public address (the maintainer, 02:34: "I need a solution that can work on every refresh and is not expensive",
-  then "yes"). The board may write the tickets folder for this (was read only, SPEC.md:45). It waits for `rust-jira-sync-files-by-the-story`.
+  The count is the 0.38.1 probe's answer, so there are no extra Jira calls. When a ticket of the story or a subtask
+  changed, the board runs one `prw jira sync <story>`. Jira webhooks are out: they need a Jira admin and a public
+  address (the maintainer, 02:34: "I need a solution that can work on every refresh and is not expensive", then
+  "yes"). The board now writes the tickets folder through `prw jira sync` only.
 - **0.38.0 a closed subtask is a row** (pr-watch-dev, 2026-11-05; the maintainer, 12:35, on API-4668: "oh, I missed
   the closed, I thought all were pending", then "I thought they would be displayed just the same but the status
   different"). On the Jira card each subtask, open or closed, is a row in subtask order: key (a link), title, status,
@@ -504,8 +503,6 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   x 21 = 315. Over 6 changes an hour it passes 315; a busy hour of changes costs the reads, not the probes.
   Was (0.10.0, 0.35.0 and 0.37.7 above): Jira read in full every 2 minutes on a timer of its own, answers cached 2
   minutes; a Jira change showed within about 4 minutes (2 minutes of timer, 2 of cache).
-  The "Next: a Jira change re-saves the story's exports" entry above keeps its plan; its one count each refresh can
-  now reuse this probe's answer. "Replaces the full Jira read every 2 minutes" is done here, by the probe.
 - **0.38.2 The timed full read is every 4 minutes** (pr-watch-dev, 2026-11-05; the session that settled the topic asked
   for it, so a linked ticket's PR news comes as fast as before 0.38.1). Was: every 20 minutes (0.38.1), to keep Jira
   calls under 315 an hour. Now the 8th tick, every 4 minutes, reads in full instead of probing. Jira calls an hour, one

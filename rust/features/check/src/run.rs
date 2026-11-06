@@ -195,6 +195,16 @@ pub fn once(
     prw_merge::checks::main(&mut ctx, state_dir, &found);
     let kept_names = keep::put_names(ctx.conn, &names, now)?;
     let answers = pictures::apply(&mut ctx, &found)?;
+    let looked: Vec<(String, bool)> = repos
+        .iter()
+        .map(|repo| {
+            (
+                repo.name.clone(),
+                !failed.iter().any(|(name, _)| *name == repo.name),
+            )
+        })
+        .collect();
+    prw_reviews::firstlook::mark(&mut ctx, state_dir, &looked, &seen, &found)?;
     progress(Progress::Cards { cards: found.len() });
     let mut lines = act(&mut ctx, state_dir, &failed);
     lines.extend(

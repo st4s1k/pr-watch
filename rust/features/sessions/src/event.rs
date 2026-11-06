@@ -7,7 +7,7 @@ use prw_core::{clock, paths, store};
 use serde_json::Value;
 
 use crate::record::{self, Change, Record};
-use crate::{did, end, launch, story};
+use crate::{did, end, launch, story, worked};
 
 /// The longest a live line is: what the session says it does, or its tool call's description.
 const LINE: usize = 160;
@@ -133,6 +133,7 @@ fn ended(
         ..Change::default()
     };
     if record::done_since(conn, session)? || session.restarted {
+        worked::log(conn, state_dir, session, None);
         let over = Change {
             state: Some("ended"),
             ..gone

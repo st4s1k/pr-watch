@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Time worked is logged on Jira subtasks by PR Watch itself
+- **Added** A subtask now gets a Jira worklog for each session that worked on it, so the move to Pending works.
+  Plan, build, fix, check and conflict sessions all log. The time is the session's span minus every stretch of over
+  15 minutes with no turn. A fix session splits its time over the PRs it pushed. A story gets none.
+- **Added** `prw jira worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run]` logs time by hand. The
+  time is `90m`, `1h 30m` or seconds.
+- **Changed** A move Jira refuses with a 400 now names the fields it needs, such as "Time spent", in Errors and
+  on the command line.
+
 ## v1.309.1 · 2026-11-06
 
 ### A PR of yours behind main is rebased at the first check and pushed with a lease

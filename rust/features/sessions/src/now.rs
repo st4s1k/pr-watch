@@ -11,7 +11,7 @@ use crate::record::Record;
 /// What a turn that ends with a run going and no line is told.
 pub const SAY: &str = "Say what you wait for before you stop: prw now <KEY or repo pr> \"<what you do>\" --waits \"<what>\" --on \"<who>\". A run of yours is still going, and PR Watch shows your line on the card.";
 
-fn time(text: &Value) -> Option<i64> {
+pub(crate) fn time(text: &Value) -> Option<i64> {
     let whole = text.as_str()?.split('.').next()?.trim_end_matches('Z');
     // the transcript writes fractions of a second ("13:00:00.250Z"); the clock reads whole ones
     clock::parse(&format!("{whole}Z"))

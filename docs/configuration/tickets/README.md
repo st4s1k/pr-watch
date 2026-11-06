@@ -81,6 +81,11 @@ nothing, and the row's owner line says so in amber, such as "You: Jira has no wa
 hover lists what Jira offers. A start moves only a ticket in To Do, and nothing leaves Jira's done statuses. When Jira does not
 answer, the row and the Errors panel say so and the next check tries again.
 
+PR Watch also logs the time worked on each subtask, by itself: a session's work, minus every stretch of over 15
+minutes with no turn, goes on its subtask when the session ends and before the move to Pending, which Jira refuses
+for a subtask with no time. A fix session splits its time over the tickets of the PRs it pushed. A story gets none.
+`prw jira worklog <KEY> <time>` logs time by hand, for a correction.
+
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`; how `auto` or `ask`).
 
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.

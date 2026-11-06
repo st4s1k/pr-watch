@@ -1,6 +1,6 @@
 // The tests job's bug items (run-queue.sh's queue_bugs and queue_flakes). A test that failed on a release and fails
-// in the rerun too becomes an S · bug item, "<test> fails on vX.Y.Z."; two or more in one test file become one item for the
-// file, "<file> fails on vX.Y.Z: <n> tests." (M past 3 tests; the maintainer, 2026-10-13: one build per failing test
+// in the rerun too becomes an S · bug item, "<test> fails on vX.Y.Z."; two or more in one test binary become one item for the
+// binary, "<file> fails on vX.Y.Z: <n> tests." (M past 3 tests; the maintainer, 2026-10-13: one build per failing test
 // file, "yes I want fast development"); a test that failed in the run and passed in the rerun
 // goes in flaky.log and becomes one too, "<test_name> passes every time." (DECISIONS "A flaky test is a bug",
 // 2026-10-04: the maintainer's "gotta fix the flakiness"). A test queued already is said, not queued again, and takes
@@ -8,6 +8,7 @@
 // in world.mjs.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { shortTest } from '../../devboard/hooks/text.ts'
+import { aloneOf } from './cargo.ts'
 import type { TestsJobStep } from './testsjob.ts'
 
 export const MOST_BUGS = 8          // a run queues at most 8 new ones: more is a broken release, its log names the rest
@@ -34,8 +35,11 @@ export function failedOf(line: string): Failed {
   return { test, error: at < 0 ? line : line.slice(at + 2) }
 }
 
-// A test the runner can run alone, module.Class.test_name: not a class whose setUpClass broke, a hung part or a check
-export const namesATest = (test: string) => /\.test_[A-Za-z0-9_]+$|^\w+(::\w+)+$/.test(test)   // or a Rust one, binary::name
+// A test the runner can run alone, a Rust one by nextest's name, binary::name (not a build error: "cargo")
+export const namesATest = (test: string) => /^[\w-]+(::[\w/-]+)+$/.test(test)
+
+// How to run <test> alone: its nextest command; a name that is no test (a build error): the log
+const aloneText = (test: string) => test.includes('::') ? '`' + aloneOf(test) + '`' : 'the tests job log'
 
 // A page test draws the dashboard or panel in a browser; no bug for one (the maintainer, 2026-10-23: "park page tests")
 const PAGE_FILES = ['test_pages', 'test_components', 'test_carets', 'test_mytickets', 'test_jiracomments', 'test_native.Page']
@@ -44,50 +48,35 @@ export const isPageTest = (test: string) => PAGE_FILES.some((p) => test.startsWi
 // <needle> in the queue's text, a title wrapped onto its next line too
 export const inQueue = (queue: string, needle: string) => queue.replace(/\s+/g, ' ').includes(needle)
 
-// The file a test_architecture.Ratchet failure names ("bin/x.py grew: ..."): its own bug, never a raised limit; else ''
-export function ratchetFile(f: Failed): string {
-  const m = f.test.startsWith('test_architecture.Ratchet.') ? /^(?:\w+: )?(\S+) (?:grew|has \d+ lines)/.exec(f.error) : null
-  return m?.[1] ?? ''
-}
+// The item name of <test> or a test file: letters and digits, the rest a hyphen
+const nameOf = (test: string) => 'bug-' + test.replace(/[^A-Za-z0-9]+/g, '-')
 
-// The bug item of <test>, found on release <tag> at <at> ("2026-10-07 14:41"): a check of tests/run.sh, or a test
+// The bug item of <test>, found on release <tag> at <at> ("2026-10-07 14:41")
 export function bugItem(f: Failed, tag: string, at: string): Item {
-  const big = ratchetFile(f)
-  if (big) {
-    const title = `${big} grew past its limit in ${tag}.`
-    const text = `**${title}** *(S · bug)* Found by the tests job on release ${tag} (${at}): ${f.error}. Move or split ` +
-      'the code into its plugin; never raise tests/architecture.json. Alone: `tests/run.sh ' + f.test + '`.\n'
-    return { name: 'bug-ratchet-' + big.replace(/[^A-Za-z0-9]+/g, '-'), title, text }
-  }
   const title = `${f.test} fails on ${tag}.`
-  const found = `Found by the tests job on release ${tag} (${at})`
-  const why = f.test.startsWith('check.')
-    ? `${found}: the check "${f.test.slice('check.'.length)}" of tests/run.sh failed, no test: ${f.error}. Every ` +
-      'tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that ' +
-      'brought it: its release notes); the check stays as it is.'
-    : `${found}, and it fails in the rerun too. First error: ${f.error}. Alone: \`tests/run.sh ${f.test}\`. Find why: the ` +
-      'item that brought it (its release notes), a test written but never run, or a real break; fix the code or the ' +
-      'test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.'
-  return { name: 'bug-' + f.test.replaceAll('.', '-'), title, text: `**${title}** *(S · bug)* ${why}\n` }
+  const why = `Found by the tests job on release ${tag} (${at}), and it fails in the rerun too. First error: ${f.error}. ` +
+    `Alone: ${aloneText(f.test)}. Find why: the item that brought it (its release notes), a test written but never ` +
+    'run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the ' +
+    'feature changed them on purpose.'
+  return { name: nameOf(f.test), title, text: `**${title}** *(S · bug)* ${why}\n` }
 }
 
-// The test file of <test>: module.Class.test_name's module (a.b.C.test_x: a.b); a check (check.x) is its own
+// The test binary of <test>: binary::test_name's binary, all but its last part (prw::testsuite::m::t: prw::testsuite::m)
 export function fileOf(test: string): string {
-  if (test.startsWith('check.')) return test
-  const parts = test.split('.')
-  return parts.length >= 3 ? parts.slice(0, -2).join('.') : parts[0]!
+  const parts = test.split('::')
+  return parts.length >= 2 ? parts.slice(0, -1).join('::') : test
 }
 
-// The bug item of the failures <fs> in one test file, two or more, found on release <tag> at <at>
+// The bug item of the failures <fs> in one test binary, two or more, found on release <tag> at <at>
 export function fileItem(file: string, fs: Failed[], tag: string, at: string): Item {
   const title = `${file} fails on ${tag}: ${fs.length} tests.`
-  const tests = fs.map((f) => `\`tests/run.sh ${f.test}\` (${f.error})`).join('; ')
+  const tests = fs.map((f) => `${aloneText(f.test)} (${f.error})`).join('; ')
   const text = `**${title}** *(${fs.length > 3 ? 'M' : 'S'} · bug)* Found by the tests job on release ` +
     `${tag} (${at}), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: "yes I want fast ` +
     'development"): run each test alone, find why (the item that brought it: its release notes, a test written but ' +
     'never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions ' +
     `stay unless the feature changed them on purpose. The tests: ${tests}.\n`
-  return { name: 'bug-' + file.replaceAll('.', '-'), title, text }
+  return { name: nameOf(file), title, text }
 }
 
 // The days flaky.log names <test> on ("2026-10-07 14:41 abc1234 a.B.test_x" a line), each once, oldest first
@@ -98,14 +87,14 @@ export function flakyDays(flakyLog: string, test: string): string[] {
 
 // The flaky item of <test>, which failed in the run of <sha> at <at> and passed in the rerun; <before>: its flakyDays
 export function flakyItem(f: Failed, sha: string, at: string, before: string[]): Item {
-  const name = shortTest(f.test)                    // module.Class.test_name's last part
+  const name = shortTest(f.test)                    // the test's last part
   const title = `${name} passes every time.`
   let text = `**${title}** *(S · bug)* Flaky: it failed in the run of ${sha.slice(0, 7)} on ${at} and passed ` +
     `in the rerun. First error: ${f.error}. DECISIONS "A flaky test is a bug": find why it fails under load (state shared ` +
     'with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its ' +
-    `assertions stay. Alone: \`${f.test.includes('::') ? 'cargo nextest run ' + name : 'tests/run.sh ' + f.test}\`.`
+    `assertions stay. Alone: ${aloneText(f.test)}.`
   if (before.length) text += ` Flaky before (${before.join(' ')}): rewrite it or delete it, never retry around it.`
-  return { name: 'flaky-' + name, title, text: text + '\n' }
+  return { name: 'flaky-' + name.replace(/[^A-Za-z0-9]+/g, '-'), title, text: text + '\n' }
 }
 
 // queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails in the rerun; the new ones
@@ -120,9 +109,9 @@ export function queueBugs(w: World, tag: string, log: string, failedAll: string[
   if (pages.length) w.say(`  tests ${tag}: page tests not queued: ${pages.map((l) => failedOf(l).test).join(', ')}`)
   let added = 0, refused = 0        // new items queue-add took, and those it refused: each counts to 8 on its own
   const isQueued = (test: string) =>  // on this release or one before: its own item, or a file's item that lists it
-    inQueue(w.queue(), `**${test} fails on`) || inQueue(w.queue(), `\`tests/run.sh ${test}\``)
+    inQueue(w.queue(), `**${test} fails on`) || (test.includes('::') && inQueue(w.queue(), aloneText(test)))
   const fs = failed.map(failedOf)
-  const groupOf = (f: Failed) => ratchetFile(f) ? f.test : fileOf(f.test)   // a ratchet failure is its own group
+  const groupOf = (f: Failed) => fileOf(f.test)
   const fresh = new Map<string, Failed[]>()         // the new failures by test file, in the order they came
   for (const f of fs) if (!isQueued(f.test)) fresh.set(groupOf(f), [...(fresh.get(groupOf(f)) ?? []), f])
   const done = new Map<string, boolean>()           // a file's item tried: true when queue-add took it

@@ -1,5 +1,5 @@
 // The ticket sessions' wait for the Mac in the real world (runner/ts/macworld.mjs) on a temp folder: a made-up
-// prw (a list, usage text, nothing there), and a made-up tests/run.sh that ends by itself or runs on until a
+// prw (a list, usage text, nothing there), and a made-up program that ends by itself or runs on until a
 // wait stops it. Never the app, never the live test folder. Run by node's own test runner:
 //   node --no-warnings --test runner/ts/tests/macworld.test.mjs
 import assert from 'node:assert/strict'
@@ -33,31 +33,26 @@ test('the prw word: a list, an empty list; each failure has its reason', (it) =>
   assert.deepEqual(macWaits(join(dir, 'missing')), { failed: 'prw is not found' })
 })
 
-test('a run nobody waits for ends by itself: its lines, TEST_JOBS in its environment', async (it) => {
+test('a run nobody waits for ends by itself: its status and lines, its arguments and environment; append keeps the log', async (it) => {
   const dir = tempDir(it, 'macworld')
-  script(join(dir, 'tests', 'run.sh'), 'echo "jobs $TEST_JOBS: $*"\necho "ALL CHECKS PASSED (Ran 1 test)"')
+  script(join(dir, 'run'), 'echo "jobs $TEST_JOBS: $*"\nexit 3')
   const log = join(dir, 'sessions', 'suite.log')
-  const lines = await runYielding(log, dir, ['test_a'], { TEST_JOBS: '4' }, () => [], 0.05)
-  assert.deepEqual(lines.filter(Boolean), ['jobs 4: test_a', 'ALL CHECKS PASSED (Ran 1 test)'])
+  const ran = await runYielding(log, dir, [join(dir, 'run'), 'test_a'], { TEST_JOBS: '4' }, () => [], { every: 0.05 })
+  assert.deepEqual([ran.status, ran.lines.filter(Boolean)], [3, ['jobs 4: test_a']])
+  const more = await runYielding(log, dir, [join(dir, 'run'), 'b'], { TEST_JOBS: '4' }, () => [], { every: 0.05, append: true })
+  assert.deepEqual(more.lines.filter(Boolean), ['jobs 4: test_a', 'jobs 4: b'])
+  const none = await runYielding(log, dir, [join(dir, 'missing')], {}, () => [], { every: 0.05 })
+  assert.deepEqual([none.status, none.lines.at(-1)], [127, `${join(dir, 'missing')}: did not start`])
 })
 
 test('a wait stops the run: its group gets TERM, the sessions that waited are the answer', async (it) => {
   const dir = tempDir(it, 'macworld')
-  script(join(dir, 'tests', 'run.sh'), `echo started\nsleep 60 &\nwait`)
+  script(join(dir, 'run'), `echo started\nsleep 60 &\nwait`)
   const log = join(dir, 'sessions', 'suite.log')
   const started = () => readFileSync(log, 'utf8').includes('started')   // a wait comes once the run is under way
-  const ended = await runYielding(log, dir, [], {}, () => (started() ? [WAITS] : []), 0.05)
+  const ended = await runYielding(log, dir, [join(dir, 'run')], {}, () => (started() ? [WAITS] : []), { every: 0.05 })
   assert.deepEqual(ended, { yielded: [WAITS] })
   assert.equal(readFileSync(log, 'utf8').trim(), 'started')
-})
-
-test('a run with no tests/run.sh passes with no test, saying why in its log: the Python tests are gone', async (it) => {
-  const dir = tempDir(it, 'macworld')
-  mkdirSync(dir, { recursive: true })
-  const log = join(dir, 'sessions', 'suite.log')
-  const lines = await runYielding(log, dir, [], {}, () => [], 0.05)
-  assert.match(lines[0], /^tests\/run\.sh is gone with the old Python app/)
-  assert.ok(lines.some((l) => l.startsWith('ALL CHECKS PASSED')))
 })
 
 const alive = (pid) => {
@@ -71,10 +66,10 @@ const alive = (pid) => {
 
 test('the job ends (its tmux session killed): the run, in its own group, ends with it', async (it) => {
   const dir = tempDir(it, 'macworld')
-  script(join(dir, 'tests', 'run.sh'), `echo $$ > "${dir}/run.pid"\nsleep 60 &\nwait`)
+  script(join(dir, 'run'), `echo $$ > "${dir}/run.pid"\nsleep 60 &\nwait`)
   const mod = fileURLToPath(new URL('../macworld.mjs', import.meta.url))
   const job = join(dir, 'job.mjs')                  // a made-up tests job: one run, nobody waits
-  writeFileSync(job, `import { runYielding } from '${mod}'\nawait runYielding('${dir}/s.log', '${dir}', [], {}, () => [])\n`)
+  writeFileSync(job, `import { runYielding } from '${mod}'\nawait runYielding('${dir}/s.log', '${dir}', ['${dir}/run'], {}, () => [])\n`)
   const child = spawn(process.execPath, ['--no-warnings', job], { stdio: 'ignore' })
   const ended = new Promise((done) => child.once('close', done))
   const until = Date.now() + 10000

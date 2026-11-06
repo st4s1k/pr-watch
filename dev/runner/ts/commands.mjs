@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
+import { nextestFailures } from './cargo.ts'
 import { LANE_IDS, LANE_ROWS } from '../../devboard/hooks/reader/lanetable.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
@@ -218,7 +218,7 @@ export const COMMANDS = {
   'queue-bugs': { args: '<tag> <suite log>',
     help: 'each failed test in the suite log is queued for the tests runner (an S · bug item), unless one is queued already.',
     run: ([tag, log]) => {
-      queueBugs(bugWorld(f), tag, log, failedLines(logLines(log)))
+      queueBugs(bugWorld(f), tag, log, nextestFailures(logLines(log).join('\n')))
     } },
   'part-built': { args: '<N> <words>',
     help: "a fold's build says it finished part N: one line in the lane's log, \"part N of M built: <words>\" (M: the fold's part files).\nExit 1 when the lane builds no fold or N is out of range.",

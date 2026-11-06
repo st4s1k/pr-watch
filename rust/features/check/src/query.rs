@@ -7,7 +7,7 @@ pub const BATCH: usize = 10;
 fn part(number: u64) -> String {
     let conversation = conversation::fields();
     format!(
-        "pr{number}: pullRequest(number: {number}) {{ number title body headRefName baseRefName headRefOid isDraft merged \
+        "pr{number}: pullRequest(number: {number}) {{ number title body createdAt headRefName baseRefName headRefOid isDraft merged \
          mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus additions deletions \
          author {{ login ... on User {{ name }} }} \
          reviewRequests(first: 20) {{ nodes {{ requestedReviewer {{ ... on User {{ login }} ... on Team {{ slug }} }} }} }} \

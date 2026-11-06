@@ -1375,7 +1375,7 @@ class Components(ReadOnly):
             const at = h => h === null ? null : new Date(Date.now() - h * 3600e3).toISOString().replace(/\\.\\d+Z$/, 'Z');
             const seed = Object.fromEntries(state.repos.map(r => [r.name, r.prs[0]]));
             window.pr = (repo, number, turn, hours) => Object.assign({}, seed[repo], {repo, number, turn, title: 'PR ' + number,
-              url: `https://github.com/acme/${repo}/pull/${number}`, activeAt: at(hours), head: 'abc' + number,
+              url: `https://github.com/acme/${repo}/pull/${number}`, activeAt: at(hours), createdAt: at(hours), head: 'abc' + number,
               background: null, queued: null, lock: null, claim: null, past: null, review: null});
             window.setBands = list => { state.repos.forEach(r => { r.prs = list.filter(p => p.repo === r.name); }); renderPrs(); return 0; };
             window.lit = () => [...document.querySelectorAll('#prs [data-roundnext]')].map(b => [b.dataset.roundnext,
@@ -1662,12 +1662,13 @@ class Components(ReadOnly):
     def test_a_green_new_label_sits_on_cards_in_ready_and_your_turn_that_no_finished_round_has_passed(self):
         """2026-11-06: each card of Ready and Your turn not in the saved seen list has a small green "New" in its
         title line; a finished round clears it from the PRs it passed. Before any round has finished (nothing stored),
-        a PR is new when its last activity is under 24 hours old (the page holds no opening time). Other bands: none."""
+        a PR is new when it was opened under 24 hours ago (createdAt; the pr() helper opens it when it was last active).
+        Other bands: none."""
         page = self.round_page()
         news = "[...document.querySelectorAll('#prs .gl1 .pill.green.newpr')].map(e => [e.closest('.card').id, e.textContent])"
         page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 30), pr('api', 3, 'me', null),"
                 " pr('web', 4, 'me', 23), pr('web', 5, 'author', 1)])")
-        self.assertEqual(page.js(news), [["pr-web-4", "New"], ["pr-api-1", "New"]], "no round finished: under 24 hours old")
+        self.assertEqual(page.js(news), [["pr-web-4", "New"], ["pr-api-1", "New"]], "no round finished: opened under 24 hours ago")
         for key in ("web#2", "api#1", "web#4", "api#3"):
             page.js(f"press('roundnext', '{key}')")
         page.js("document.querySelector('#prs [data-roundback]').click(); 0")
@@ -1675,6 +1676,16 @@ class Components(ReadOnly):
         page.js("setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 30), pr('api', 3, 'me', null), pr('web', 4, 'me', 23),"
                 " pr('api', 7, 'ready', 900), pr('web', 5, 'author', 1)])")
         self.assertEqual(page.js(news), [["pr-api-7", "New"]], "a finished round before: any PR it has not passed is new")
+        self.assertEqual(page.errors(), [])
+
+    def test_before_a_finished_round_a_pr_is_new_by_its_opening_time_not_its_last_push(self):
+        """2026-11-06: a PR opened 3 days ago and pushed 1 hour ago is not New; one opened 2 hours ago is."""
+        page = self.round_page()
+        news = "[...document.querySelectorAll('#prs .gl1 .pill.green.newpr')].map(e => e.closest('.card').id)"
+        page.js("tab = 'all', setBands([Object.assign(pr('api', 1, 'ready', 1), {createdAt: new Date(Date.now() - 72 * 3600e3).toISOString()}),"
+                " Object.assign(pr('web', 2, 'ready', 1), {createdAt: new Date(Date.now() - 2 * 3600e3).toISOString()}),"
+                " Object.assign(pr('api', 3, 'me', 1), {createdAt: null})])")
+        self.assertEqual(page.js(news), ["pr-web-2"], "opened 2 hours ago: New; opened 3 days ago, pushed 1 hour ago, or no time: not")
         self.assertEqual(page.errors(), [])
 
     def test_the_new_label_is_a_button_that_marks_the_pr_seen_without_opening_its_card(self):

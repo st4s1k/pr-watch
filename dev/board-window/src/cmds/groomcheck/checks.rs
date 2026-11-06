@@ -51,7 +51,7 @@ fn needs(w: &World, e: &Entry, queue: &Path, out: &mut Vec<Flag>) {
     }
     let met = !e.item.needs.is_empty() && e.item.needs.iter().all(|n| fate(w, n) == Some(&Fate::Done));
     if met && e.place != Place::Queued {
-        out.push(flag(e, format!("{} and every need is done ({}): is it still waiting?", e.place.word(), e.item.needs.join(", "))));
+        out.push(flag(e, format!("{}, and its needs are all done: is it still waiting?", e.place.word())));
     }
 }
 
@@ -84,7 +84,7 @@ fn deleted(w: &World, e: &Entry, out: &mut Vec<Flag>) {
         }
     }
     for f in named {
-        out.push(flag(e, format!("names {f}, which git shows deleted")));
+        out.push(flag(e, format!("names a file git deleted: {f}")));
     }
 }
 
@@ -99,7 +99,7 @@ fn quotes(w: &World, e: &Entry, out: &mut Vec<Flag>) {
     for c in QUOTE.captures_iter(&e.text) {
         let q = norm(c[1].trim_end_matches(['.', '\u{2026}']));
         if seen.insert(q.clone()) && !titles.iter().any(|t| t.contains(&q)) {
-            out.push(flag(e, format!("DECISIONS \"{}\" matches no decision title", &c[1])));
+            out.push(flag(e, format!("a DECISIONS quote that is no heading: {}", &c[1])));
         }
     }
 }
@@ -114,9 +114,9 @@ fn twins(w: &World, out: &mut Vec<Flag>) {
         for &i in &order[..k] {
             let (a, fa) = &named[i];
             if same(&a.item.title) == same(&b.item.title) {
-                out.push(flag(b, format!("same title as {}/{}", a.folder, a.item.id)));
+                out.push(flag(b, format!("same title as {}", dots_off(&a.item.title))));
             } else if fa.len() >= 2 && fa == fb {
-                out.push(flag(b, format!("same files as {}/{}: {}", a.folder, a.item.id, fb.iter().cloned().collect::<Vec<_>>().join(", "))));
+                out.push(flag(b, format!("same files as {}: {}", dots_off(&a.item.title), fb.iter().cloned().collect::<Vec<_>>().join(", "))));
             }
         }
     }

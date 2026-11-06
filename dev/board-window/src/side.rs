@@ -1,5 +1,4 @@
-// The cards between Usage and the lanes: Waiting on the side (a name, its count, what it waits on), Sessions (the
-// runners' and yours side by side; its Log opens the log under it), Released (a table of the releases), as the
+// The cards between Usage and the lanes: Waiting on the side, Sessions (its Log opens under it), Released, as the
 // terminal board's Waiting.tsx, Sessions.tsx, Log.tsx and Released.tsx.
 use crate::cards::{chevron, section, Head};
 use crate::cells::ROW_HIGH;
@@ -8,6 +7,7 @@ use crate::nosession::action_why;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{self, Target};
+use crate::groomlist::{self, by_item};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
 use crate::lane::unread_lines;
@@ -31,16 +31,12 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         Ok((n, words)) => (name, n, words, false),
         Err(why) => (name, "?".to_string(), why, true),
     };
+    let items = by_item(mine.groom.as_deref().unwrap_or_default());
+    let groom = Some(items.len()).filter(|n| *n > 0);
     let rows = [
         row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
         ("Doctors", format!("{} of {MOST}", w.doctors), w.last.clone(), false),
-        row(
-            "Groom",
-            mine.groom.map(|asks| {
-                let titles: Vec<&str> = asks.iter().map(|a| a.title.as_str()).collect();
-                (asks.len().to_string(), format!("Asks: {}", titles.join("; ")))
-            }),
-        ),
+        row("Groom", mine.groom.as_ref().map(|a| (a.len().to_string(), if a.is_empty() { "Nothing asked" } else { "" }.to_string())).map_err(Clone::clone)),
         row(
             "Docs",
             mine.docs.map(|docs| match docs {
@@ -56,24 +52,31 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         Head::new("WAITING", "Waiting on the side"),
         |_, _| {},
         |ui, _| {
+            let mut open = false;
             grid(ui, "waiting", 3, |ui| {
                 for (name, n, words, red) in rows {
                     ui.label(RichText::new(name).color(TEXT2));
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 });
+                        if let Some(n) = groom.filter(|_| name == "Groom") {
+                            open = groomlist::cell(ui, n);
+                        } else {
+                            cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 });
+                        }
                     });
                     ui.end_row();
                 }
             });
+            if open {
+                groomlist::list(ui, &items);
+            }
         },
     );
 }
 
-/// The air above each subheading of the Sessions card, over the 3 pt between its rows (the maintainer, 2026-10-31: "a
-/// little bit of space above runners and your pr-watch sessions"): a subheading then stands with the rows under it, not as
-/// the last line of the group above
+/// The air above each Sessions subheading (the maintainer, 2026-10-31: "a little bit of space above runners and your
+/// pr-watch sessions"), so it stands with the rows under it
 const SUBHEAD_GAP: f32 = 6.0;
 
 fn subhead(ui: &mut Ui, words: &str) {
@@ -184,8 +187,8 @@ pub fn sessions(ui: &mut Ui, b: &mut Board) {
     sessionview::under(ui, b, "SESSIONS");
 }
 
-/// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first;
-/// six rows show, the rest scroll. The fold is the card headers' own (their chevron, `cards::chevron`), its words in the
+/// The other Claude sessions on this Mac, folded under their count: each has Session, and End asks first; six rows
+/// show. The fold is the card headers' own (their chevron, `cards::chevron`), its words in the
 /// subheadings' grey (the maintainer, 2026-10-31: "inconsistent spoiler, plz use a chevron and not white text")
 fn away_sessions(ui: &mut Ui, b: &mut Board, away: &[Own]) {
     let n = away.len();

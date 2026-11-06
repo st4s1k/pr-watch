@@ -2821,8 +2821,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   PR (an error, an update) keeps its own target. The page grows about 3 KB (ui/cardfocus/): dashboard_bytes raised.
   Why: the layouts investigation (2026-10-03): the click went to GitHub and skipped the app's verdict; the
   maintainer (2026-10-08) picked it, then "yes" to the mockup's panel 1.
-- **Next goes through the PRs that wait for you one at a time, on the same cards: Ready for your approval, then Your
-  turn, each oldest first.** No new view. The order is counted when the round starts. Before a round, the first card
+- **Next goes through the PRs that wait for you and are not seen yet, one at a time, on the same cards: Ready for your
+  approval, then Your turn, each oldest first.** No new view. The order is counted when the round starts. Before a round, the first card
   of that order and a card a notification opened show "1 of 5" and Next ›. In a round only its card has them, lit,
   with Skip and Open on GitHub beside its own buttons; "then Your turn" names the band that comes next. Next and Skip
   change nothing on GitHub. A PR that leaves the two bands before its turn is passed over; a new one joins the end;
@@ -2834,6 +2834,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the layouts investigation (2026-10-03), "Unanimous" 2; the maintainer (2026-10-08) picked it, then "yes" to
   the mockup's panel 2 (layouts-picked) Lone PR and
   the end's title: "yes" (2026-10-15), after Next on a lone PR ended the round with "Nothing left" while it waited.
+  Then (2026-11-06, the dev chat added it) Next walks only the PRs not seen. Was: every PR in the two bands. A PR is
+  seen once a finished round has passed it, or once you press its New label. The seen ones are kept in the browser
+  (one key). A PR leaves them when it leaves Ready and Your turn, so it is new again when it comes back. A skipped PR
+  that gets a new push stays seen. Two or more new PRs bring Next back; one new PR beside seen ones has none, as a lone
+  PR has none. Each new card has a small green New button in its title line. Under the pointer or focus it reads Mark
+  seen (same size); a click makes the PR seen without opening the card, and Next's count follows. Before any round has
+  finished, a PR is new when its last activity is under 24 hours old (the page holds no opening time). The page grows
+  about 2 KB (ui/nextround/): dashboard_bytes raised.
+  Why: after a full round the page still offered Next on the skipped PRs, though nothing in the list was new.
 - **Each PR band folds at its heading, and a long one shows one line per PR, by itself; no density switch.** The
   heading is one button: a blue caret, the name and count, Fold on the right; folded, the count, "· nothing needs
   you" where that is true (Author's turn, Quiet, an empty Your turn; not Reviewing now, where a review may wait for

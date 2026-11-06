@@ -1590,8 +1590,8 @@ class Components(ReadOnly):
         self.assertEqual([path for path, _ in page.js("posted")], ["/api/approve", "/api/action"],
                          "only Approve and Review now posted: Next and Skip change nothing")
         page.js("document.querySelector('#prs [data-roundback]').click(); 0")
-        self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .card.onround').length]"),
-                         [[["api#1", "1 of 5 · then Your turn", False]], 0], "back to the list: no round")
+        self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .card.onround').length]"), [[], 0],
+                         "back to the list: no round, and no Next while every PR is seen (2026-11-06)")
         self.assertEqual(page.errors(), [])
 
     def test_one_pr_waiting_has_no_round_and_the_end_says_nothing_left_only_when_both_lists_are_empty(self):
@@ -1615,11 +1615,84 @@ class Components(ReadOnly):
         self.assertEqual(page.js(title), ["All seen", "2 of 2: 0 approved, 0 reviewed, 2 skipped. The skipped ones stay in "
                                           "Ready for your approval and Your turn."], "skipped ones still wait")
         page.js("document.querySelector('#prs [data-roundback]').click(); 0")
-        page.js("press('roundnext', 'web#2')")
-        page.js("press('revnow', 'api#3')")
+        self.assertEqual(page.js("lit()"), [], "both seen: no Next after Back to the list")
+        page.js("setBands([pr('api', 3, 'me', 1), pr('web', 2, 'ready', 2), pr('web', 8, 'ready', 3), pr('api', 9, 'me', 1)])")
+        page.js("press('roundnext', 'web#8')")
+        page.js("press('revnow', 'api#9')")
         page.wait("posted.length === 1")
         page.js("setBands([]); 0")
         self.assertEqual(page.js(title)[0], "Nothing left", "both lists empty when it is drawn")
+        self.assertEqual(page.errors(), [])
+
+    def test_after_the_end_next_returns_only_for_two_new_prs_and_a_skipped_one_stays_seen(self):
+        """2026-11-06: once a round has ended and every PR in the two bands is seen, no card shows Next. One new PR
+        beside seen ones has none (the lone-PR rule); two new ones bring it back, and a round walks only them. A
+        skipped PR that gets a new push stays seen; one that leaves the bands and comes back is new. What is seen
+        is kept in the browser (localStorage, one key)."""
+        page = self.round_page()
+        page.js("localStorage.removeItem('prwatch.nextround'); tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1)])")
+        for key in ("api#1", "web#2", "api#3"):
+            page.js(f"press('roundnext', '{key}')")
+        page.js("document.querySelector('#prs [data-roundback]').click(); 0")
+        self.assertEqual(page.js("lit()"), [], "all three seen")
+        self.assertEqual(sorted(page.js("JSON.parse(localStorage.getItem('prwatch.nextround')).seen")), ["api#1", "api#3", "web#2"],
+                         "kept in the browser, one key")
+        page.js("setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1), pr('web', 4, 'me', 10)])")
+        self.assertEqual(page.js("lit()"), [], "one new PR beside seen ones: no Next, no 1 of 1")
+        page.js("setBands([pr('api', 1, 'ready', 5), Object.assign(pr('web', 2, 'ready', 2), {head: 'new push'}),"
+                " pr('api', 3, 'me', 1), pr('web', 4, 'me', 10)])")
+        self.assertEqual(page.js("lit()"), [], "a skipped PR with a new push stays seen")
+        page.js("setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1), pr('web', 4, 'me', 10),"
+                " pr('api', 5, 'ready', 3)])")
+        self.assertEqual(page.js("lit()"), [["api#5", "1 of 2 · then Your turn", False]], "two new: Next, over the new ones only")
+        page.js("press('roundnext', 'api#5')")
+        self.assertEqual(page.js("lit()"), [["web#4", "2 of 2", True]], "the round skips the seen ones")
+        page.js("press('roundnext', 'web#4')")
+        self.assertEqual(page.js("document.querySelector('#prs .roundend p').textContent"),
+                         "2 of 2: 0 approved, 0 reviewed, 2 skipped. The skipped ones stay in Ready for your approval and Your turn.")
+        page.js("document.querySelector('#prs [data-roundback]').click(); 0")
+        self.assertEqual(page.js("lit()"), [], "all seen again")
+        page.js("setBands([pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1)]); setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1)])")
+        self.assertEqual(page.js("lit()"), [], "api#1 left and came back: one new PR, no Next")
+        page.js("setBands([pr('web', 2, 'ready', 2)]); setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1)])")
+        self.assertEqual(page.js("lit()"), [["api#1", "1 of 2 · then Your turn", False]],
+                         "api#1 and api#3 left and came back: two new, Next returns")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_green_new_label_sits_on_cards_in_ready_and_your_turn_that_no_finished_round_has_passed(self):
+        """2026-11-06: each card of Ready and Your turn not in the saved seen list has a small green "New" in its
+        title line; a finished round clears it from the PRs it passed. Before any round has finished (nothing stored),
+        a PR is new when its last activity is under 24 hours old (the page holds no opening time). Other bands: none."""
+        page = self.round_page()
+        news = "[...document.querySelectorAll('#prs .gl1 .pill.green.newpr')].map(e => [e.closest('.card').id, e.textContent])"
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 30), pr('api', 3, 'me', null),"
+                " pr('web', 4, 'me', 23), pr('web', 5, 'author', 1)])")
+        self.assertEqual(page.js(news), [["pr-web-4", "New"], ["pr-api-1", "New"]], "no round finished: under 24 hours old")
+        for key in ("web#2", "api#1", "web#4", "api#3"):
+            page.js(f"press('roundnext', '{key}')")
+        page.js("document.querySelector('#prs [data-roundback]').click(); 0")
+        self.assertEqual(page.js(news), [], "the round passed them all")
+        page.js("setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 30), pr('api', 3, 'me', null), pr('web', 4, 'me', 23),"
+                " pr('api', 7, 'ready', 900), pr('web', 5, 'author', 1)])")
+        self.assertEqual(page.js(news), [["pr-api-7", "New"]], "a finished round before: any PR it has not passed is new")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_new_label_is_a_button_that_marks_the_pr_seen_without_opening_its_card(self):
+        """2026-11-06: the New label is a real button; on hover or focus its text is "Mark seen" (the same size, set
+        by CSS), its tip "Stop showing this PR as new". A click adds the PR to the seen list: the label goes, Next's
+        count follows at once, the card does not open. No round has finished, so the other PRs keep their label rule."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1), pr('web', 8, 'ready', 100)])")
+        news = "[...document.querySelectorAll('#prs .newpr')].map(e => e.closest('.card').id)"
+        self.assertEqual(page.js(news), ["pr-api-3", "pr-web-2", "pr-api-1"])
+        self.assertEqual(page.js("""(b => [b.tagName, b.title, getComputedStyle(b, '::after').content, b.textContent])(
+            document.querySelector('#pr-api-3 .newpr'))"""), ["BUTTON", "Stop showing this PR as new", '"Mark seen"', "New"])
+        self.assertEqual(page.js("lit()")[0][1], "1 of 4 · then Your turn")
+        page.js("document.querySelector('#pr-api-3 .newpr').click(); 0")
+        self.assertEqual(page.js(news), ["pr-web-2", "pr-api-1"], "the label went")
+        self.assertEqual(page.js("lit()")[0][1], "1 of 3", "Next's count follows: api#3 is out of the round")
+        self.assertEqual(page.js("document.querySelectorAll('#prs .card.opened, #prs .onerow').length"), 0, "no card opened or folded")
+        self.assertEqual(page.js("JSON.parse(localStorage.getItem('prwatch.nextround'))"), {"seen": ["api#3"], "finished": False})
         self.assertEqual(page.errors(), [])
 
     def test_next_passes_over_a_pr_that_leaves_and_takes_one_that_arrives(self):

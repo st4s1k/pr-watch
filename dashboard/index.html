@@ -886,7 +886,7 @@ function cardOf(pr) {
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)
     .join(' <span class="msep">·</span> ');
-  const row = card + prRow.row(pr, {kind: prRow.mark(pr.turn, fix), words: esc(short) + asOf, tip: full, time: ageHtml(pr), stages: rv ? stateMap.reviewLink(pr) : "", menu});
+  const row = card + prRow.row(pr, {kind: prRow.mark(pr.turn, fix), words: esc(short) + asOf, tip: full, time: ageHtml(pr), stages: rv ? stateMap.reviewLink(pr) : "", menu, tag: nextRound.tag(pr)});
   const lines = (meta ? `<div class="bgline"><span class="meta">${meta}</span></div>` : "") + facts + (asked ? queuedHtml(pr) : said)   // the notes and facts leave the row: they are the card's body
     + sessionLine.facts(pr, "", rv || pr.autoHandled ? stageLine.result(pr) : null, rv) + approveButton.gone(pr);
   return rv ? `${row}<div class="revbody">${lines}${rl.line}${bar}</div></div>`   // the review line, then one row of links

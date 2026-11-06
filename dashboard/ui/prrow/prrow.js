@@ -31,11 +31,12 @@ const prRow = (() => {
   const checks = pr => { const c = CHECKS[(pr.ci || {}).state]; return c ? `<span class="chk ${c[0]}" title="${c[1]}">${ICON[c[2]]}</span>` : ""; };
 
   // an others' PR as two lines. pr: as html()'s; kind: mark()'s; words: the state's words (HTML), tip: them in full;
-  // time: the age's HTML; stages: the Stages button's HTML (ui/statemap/), at the byline's right end; menu: cardBar.menu()'s
-  function row(pr, {kind, words, tip: full = "", time = "", stages = "", menu = ""}) {
+  // time: the age's HTML; stages: the Stages button's HTML (ui/statemap/), at the byline's right end; menu: cardBar.menu()'s;
+  // tag: HTML after the title (ui/nextround/'s New button)
+  function row(pr, {kind, words, tip: full = "", time = "", stages = "", menu = "", tag = ""}) {
     const by = pr.author ? ` · <span title="${esc(pr.author)}">by ${esc(pr.authorName || pr.author)}</span>` : "";
     return `<div class="grow m-${kind}"><i class="mk" aria-hidden="true"></i><div class="gmain"><div class="gl1">`
-      + `<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${checks(pr)}${menu}</div>`
+      + `<span class="title" data-pop="${esc(tip(pr))}">${esc(pr.title)}</span>${tag}${checks(pr)}${menu}</div>`
       + `<div class="byline"><span class="gmeta"><span class="repo">${esc(pr.repo)}</span> <a class="pnum" href="${esc(pr.url)}" target="_blank" rel="noopener">#${pr.number}</a>`
       + `${by}${time ? " · " + time : ""} · <span class="gst"${full ? ` title="${esc(full)}"` : ""}>${words}</span></span>${stages}</div></div></div>`;
   }

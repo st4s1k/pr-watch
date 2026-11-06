@@ -6499,6 +6499,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-05): one resume per chat start. `settle resume` takes each session id once, and only the newest
   start asks (0c9c6193d). Was: each start after a clear sent one, so two clears 0.5 s apart sent two. Why: the
   maintainer saw "resume" twice after one settle.
+  Then (2026-11-06): no prompt and no topic file renames the dev chat. The UserPromptSubmit hook `topics prompt` is
+  gone and the open-topics list no longer says the chat takes a topic's name. The notes files of the modes
+  (dev/topics/away.md, overnight.md) are never listed as topics. Was: typing "away mode" renamed the chat "away".
+  Why: the maintainer, 11:36: "never rename this session, you're pr-watch-dev".
 - **The devboard is an app a developer installs by choice (2026-11-01, changed 2026-11-03).** Not in dev/setup.sh
   and no release carries it. `board-window app` builds `dev/state/Devboard.dmg` from the clone (the app plus an
   Applications link, as `bin/build-app.sh` does) and installs the app into /Applications, beside PR Watch. /devboard

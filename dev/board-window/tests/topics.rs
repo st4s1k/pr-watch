@@ -72,31 +72,42 @@ fn startup_has_no_resume_words() {
     assert!(text.contains("- a: First thing. (open)") && !text.contains("resume"), "{text}");
 }
 
-/// The UserPromptSubmit hook run on `prompt`: what it printed
+/// The UserPromptSubmit hook run on `prompt` (it is gone, 2026-11-06): what it printed
 fn prompted(w: &World, prompt: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
         .args(["topics", "prompt"])
         .arg(w.tools())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::null())
         .spawn()
         .unwrap();
     let json = serde_json::json!({ "prompt": prompt }).to_string();
-    child.stdin.take().unwrap().write_all(json.as_bytes()).unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert_eq!(out.status.code(), Some(0));
-    String::from_utf8_lossy(&out.stdout).to_string()
+    let _ = child.stdin.take().unwrap().write_all(json.as_bytes());
+    String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).to_string()
 }
 
 #[test]
-fn a_prompt_naming_one_open_topic_titles_the_chat() {
+fn no_prompt_ever_renames_the_chat() {
     let w = World::new("prompt");
-    fs::write(w.tools().join("topics/overnight.md"), "# overnight\n\nThe night.\n\nState: open. Opened: 2026-11-03\n").unwrap();
-    let said: serde_json::Value = serde_json::from_str(&prompted(&w, "settle overnight")).unwrap();
-    assert_eq!(said["hookSpecificOutput"]["sessionTitle"], "overnight");
-    assert_eq!(said["hookSpecificOutput"]["hookEventName"], "UserPromptSubmit");
-    assert_eq!(prompted(&w, "a and overnight"), "", "two topics named");
-    assert_eq!(prompted(&w, "nothing here"), "", "none named");
-    assert_eq!(prompted(&w, "overnights"), "", "not a whole word");
-    assert_eq!(prompted(&w, "not json"), "", "bad input prints nothing");
+    fs::write(w.tools().join("topics/plan-no-shell.md"), "# plan-no-shell\n\nThe plan.\n\nState: open. Opened: 2026-11-03\n").unwrap();
+    fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n").unwrap();
+    for p in ["away mode", "away", "a", "plan-no-shell", "settle plan-no-shell", "nothing here"] {
+        assert!(!prompted(&w, p).contains("sessionTitle"), "{p}");
+    }
+}
+
+#[test]
+fn the_mode_notes_files_are_not_listed_as_open_topics() {
+    let w = World::new("modes");
+    fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n").unwrap();
+    fs::write(w.tools().join("topics/overnight.md"), "# overnight\n\nNotes.\n\nState: open. Opened: 2026-11-05\n").unwrap();
+    assert_eq!(list(&open(&w.tools())), "- a: First thing. (open)\n- b: Second thing. (waiting)");
+}
+
+#[test]
+fn the_list_does_not_say_the_chat_takes_a_name() {
+    let w = World::new("noname");
+    let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
+    assert!(text.contains("Name one: read only dev/topics/<name>.md.") && !text.contains("takes its name"), "{text}");
 }

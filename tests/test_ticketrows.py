@@ -214,6 +214,34 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js("[done, ticketSide.chosenKey() === 'API-51']"), [[["API-51", "start", None]], False],
                          "the press names the subtask and does not pick its line")
 
+    def test_a_subtasks_buttons_are_one_column_at_the_right_just_before_its_status(self):
+        """The maintainer, 2026-11-06: "buttons are chaotically placed, unpredictable, should be aligned right". The
+        buttons followed the words, so each line had them at its own x. Now one column, right edge equal on every
+        line, left of the status; a line with none keeps the status where the others have it."""
+        page = self.rows()
+        page.js("(() => { const line = (key, more) => Object.assign({key, title: key, url: '#', status: 'To Do',"
+                " tone: 'todo', points: '', priority: '', ptone: '', hover: '', now: null, button: null, menu: []}, more);"
+                " const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'col'}),"
+                " document.body.firstChild);"
+                " myTickets.draw(frame, {opened: ['API-60'], onAct: async () => ({ok: true}),"
+                " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {},"
+                " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-60', {subtasks: ["
+                " line('API-61', {button: {act: 'start', label: 'Resume'}, card: {owner: 'You:', say: 'its session ended, a long sentence of words.'}}),"
+                " line('API-62', {button: {act: 'build', label: 'Build it', primary: true}}),"
+                " line('API-63'),"
+                " line('API-64', {jira: {text: 'its PR opened. Move it to Pending?', ask: {point: 'pr'}, failed: false}})]})]}]}}); })(); 0")
+        page.wait("!!document.querySelector('#col .s2 .s2act')")
+        got = page.js("[...document.querySelectorAll('#col .s2')].map(l => { const a = l.querySelector('.s2act'),"
+                      " st = l.querySelector('.s2st').getBoundingClientRect(), t = l.getBoundingClientRect().top;"
+                      " return [l.dataset.key, a ? Math.round(a.getBoundingClientRect().right) : null,"
+                      " Math.round(st.left), a ? a.getBoundingClientRect().right <= st.left : true,"
+                      " a ? Math.abs(a.getBoundingClientRect().top - l.querySelector('.tkey').getBoundingClientRect().top) < 8 : true]; })")
+        rights = {g[1] for g in got if g[1] is not None}
+        self.assertEqual(len(rights), 1, f"every button group ends at the same x: {got}")
+        self.assertEqual(len({g[2] for g in got}), 1, f"every status starts at the same x: {got}")
+        self.assertTrue(all(g[3] for g in got), f"the buttons end before the status: {got}")
+        self.assertTrue(all(g[4] for g in got), f"the buttons sit on the line's first row: {got}")
+
     def test_start_on_a_card_asks_how_far_first_as_the_row_does(self):
         page = self.rows()
         page.js("window.pressed = []; window.acted = []; (() => { const frame = document.body.insertBefore("

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A subtask's buttons are one column at the right
+
+- **Changed** The buttons of a subtask line (Resume, Start, Build it, Move, Not now) now sit in one column at the right, just left of the status, the same place on every line. A line with none keeps the column empty.
+
 ## v1.305.1 · 2026-11-06
 
 ### Your session's answer to a finding wakes the private review

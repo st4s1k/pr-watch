@@ -77,7 +77,7 @@ Three moves go to Your call without a session (the maintainer, 2026-11-05: "Star
 Your call when the fix session did not start 3 times in a row (the reason: the last start's words), Pushing to
 Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays), and Behind
 main (also Conflicts with main) to Your call at once when the PR's checkout holds unsaved changes left from an earlier
-session (the reason: that line, with Keep or Throw away on the card; the rebase does not try again until the owner
+session (the reason: that line, with Keep or Set aside on the card; the rebase does not try again until the owner
 sends the PR on). A push that fails on the network (offline, down, rate limit, login) is tried again at the next
 check; a lost lease goes back to In review.
 No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
@@ -113,13 +113,15 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
 - Three moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Behind main to Your
   call comes at once when the checkout holds unsaved changes left from an earlier session. Fixing to Your call
   comes when a fix session did not start 3 times in a row. A start that works clears the count. The card says why, for
-  example "Unsaved changes left from an earlier session. Keep or Throw away". Pushing to Your call comes when git or
+  example "Unsaved changes left from an earlier session. Keep or Set aside". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
   push that fails on the network (offline, down, rate limit, login) is tried again at the next check.
-- Throw away on a PR in Your call for those unsaved changes sends it on (2026-11-06, added by the dev chat to match
-  Keep). After a failed fix start the copy is cleaned and the fix session starts at the PR's head, as Keep does on the
-  kept changes. After a blocked rebase the PR goes back to Behind main (Your call, `rebase_again`, you), and the next
-  check rebases it. In any other state Throw away only cleans the copy.
+- Set aside (it was called Throw away) on a PR in Your call for those unsaved changes sends it on. The dev chat added
+  this on 2026-11-06 to match Keep. It first asks in the page's dialog and names the files. Then it saves them in a git
+  stash of the PR's copy. After a failed fix start the copy is cleaned and the fix session starts at the PR's head, as
+  Keep does on the kept changes. After a blocked rebase the PR goes back to Behind main (Your call, `rebase_again`,
+  you), and the next check rebases it. In any other state Set aside only cleans the copy. The stash is dropped when the
+  PR's worktree is removed after the merge.
 - Nothing waits forever: each state that waits for you (Plan ready, Stopped, Asks you, Not yours, Waits for GitHub,
   Your call, Held, Merge refused) reminds once after 4 hours (a setting), on the card and the phone.
 - Finishing waits for every PR of the ticket merged. A closed, unmerged PR: Over, the next subtask starts.

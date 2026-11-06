@@ -9,7 +9,7 @@
 // What a finished round passed is seen, kept in the browser (one key): Next counts and walks only the PRs not seen (two
 // or more, as for a lone PR), and a seen PR that gets a push stays seen until it leaves the two bands (2026-11-06). Each
 // unseen card has a green New button; it reads Mark seen on hover or focus, and a click adds the PR to the seen ones.
-// Before any round has finished, a PR is new when its last activity is under 24 hours old.
+// Before any round has finished, a PR is new when it was opened under 24 hours ago.
 // The maintainer (2026-10-08) picked it from the layouts investigation, then "yes" to panel 2 of the mockup
 // layouts-picked. The page's esc, EXT_ICON (common.js), recency (ui/recency/), cardBar (ui/cardbar/), approveButton
 // (ui/approve/) and cardFocus (ui/cardfocus/).
@@ -18,7 +18,7 @@ const nextRound = (() => {
   const DID = {approve: "approved", revnow: "reviewed"};             // a card's button (data-<name>) → what you did
   const STORE = "prwatch.nextround";
   const keyOf = pr => `${pr.repo}#${pr.number}`;
-  let drawn = {tab: "", bandOf: new Map(), fresh: new Map(), at: new Map()};   // the last draw: its tab, each PR of the two bands → its band, those not seen, and their last activity
+  let drawn = {tab: "", bandOf: new Map(), fresh: new Map(), at: new Map()};   // the last draw: its tab, each PR of the two bands → its band, those not seen, and the time each was opened
   let saved = null;                                     // {seen: Set of keys, finished}: the PRs a round passed or you marked, kept in the browser
   let round = null;                                     // {tab, order: [{key, band}], at, did: {key: "approved"}}
   let offered = "";                                     // a card a notification opened: Next starts the round there
@@ -51,7 +51,7 @@ const nextRound = (() => {
   function update({tab, ready, me, wanted}) {           // at each draw of the bands, before the cards
     const bandOf = new Map(), at = new Map();
     for (const [band, list] of [["ready", ready], ["me", me]])
-      recency.oldestFirst(list).forEach(pr => { bandOf.set(keyOf(pr), band); at.set(keyOf(pr), pr.activeAt); });
+      recency.oldestFirst(list).forEach(pr => { bandOf.set(keyOf(pr), band); at.set(keyOf(pr), pr.createdAt); });
     forget(tab, bandOf);
     drawn = {tab, bandOf, at, fresh: new Map([...bandOf].filter(([key]) => !saved.seen.has(key)))};
     if (round && round.tab !== tab) round = null;

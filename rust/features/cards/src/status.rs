@@ -80,6 +80,7 @@ fn facts(card: &Card, host: &str, repo: &str) -> Value {
         "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
         "reviewDecision": if pic.approvals > 0 { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
         "state": card.state, "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
+        "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
         "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
         "stale": false, "queued": card.review["queued"], "background": card.review["background"], "notStarted": card.review["notStarted"],
         "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),

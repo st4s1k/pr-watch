@@ -144,6 +144,19 @@ fn a_card_names_the_opener_by_display_name() {
 }
 
 #[test]
+fn a_card_gives_the_time_its_pr_was_opened_beside_its_last_activity() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+    let opened = json!({"createdAt": "2026-11-03T08:00:00Z"});
+    common::ghworld::open_prs(&s, &[(201, node(201, "ann", "Fix a thing", opened))]);
+    check_once(&s);
+    let server = serve(&s, &[]);
+    let card = get(&server, "/api/status")["repos"][0]["prs"][0].clone();
+    assert_eq!(card["createdAt"], "2026-11-03T08:00:00Z", "{card}");
+    assert!(card["activeAt"].is_string(), "its last activity stays: {card}");
+}
+
+#[test]
 fn a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them() {
     use common::chatworld::{open, serve_at};
     use common::ticketworld::{post, setup, ticket, T0};

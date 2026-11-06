@@ -142,6 +142,8 @@ pub struct Picture {
     /// The repo's default branch as the last check read it ("": not read yet).
     pub main: String,
     pub title: String,
+    /// When the PR was opened, as GitHub gives it ("": not read).
+    pub created_at: String,
     /// The description, as GitHub gives it.
     pub description: String,
     /// The head branch's name.

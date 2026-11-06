@@ -2849,7 +2849,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   that gets a new push stays seen. Two or more new PRs bring Next back; one new PR beside seen ones has none, as a lone
   PR has none. Each new card has a small green New button in its title line. Under the pointer or focus it reads Mark
   seen (same size); a click makes the PR seen without opening the card, and Next's count follows. Before any round has
-  finished, a PR is new when its last activity is under 24 hours old (the page holds no opening time). The page grows
+  finished, a PR is new when it was opened under 24 hours ago (its opening time, not its last push). The page grows
   about 2 KB (ui/nextround/): dashboard_bytes raised.
   Why: after a full round the page still offered Next on the skipped PRs, though nothing in the list was new.
 - **Each PR band folds at its heading, and a long one shows one line per PR, by itself; no density switch.** The

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### With background off Rust starts no review session by itself
+
+- **Fixed** With `auto_review.background` off, `prw` starts no review session by itself. The check queues the passes and
+  starts none, and a press on Review now still starts one.
+- **Fixed** A PR waiting for a pass that cannot start shows as waiting for your review, as in the old app.
+
 ## v1.303.0 · 2026-11-06
 
 ### The old app and Rust run six scenarios and the differences are queued

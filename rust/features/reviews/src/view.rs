@@ -116,6 +116,10 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let Some((_, entry)) = entries.iter().find(|(name, _)| name == key) else {
             continue;
         };
+        // background off: the pass waits unseen, as the old app's card shows nothing of it
+        if !rules.background && entry.asked.is_none() {
+            continue;
+        }
         let held = holds::kept(ctx.conn, key)?;
         let queue = queue_of(ctx, key);
         // every worker of its queue is busy with other PRs, and nothing else holds it

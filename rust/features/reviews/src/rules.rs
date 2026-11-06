@@ -12,6 +12,8 @@ const QUIET_MINUTES: i64 = 5;
 
 pub struct Rules {
     pub on: bool,
+    /// `auto_review.background`: off, no pass starts by itself (a pass you asked for still does).
+    pub background: bool,
     pub max_lines: Option<u32>,
     pub max_per_day: Option<u32>,
     /// Seconds a PR may wait behind smaller ones before it goes ahead of them; 0: smallest first only.
@@ -29,6 +31,7 @@ pub fn read(state_dir: &Path) -> Rules {
     let review = settings::setting(state_dir, "auto_review");
     Rules {
         on: review["on"].as_bool().unwrap_or(true),
+        background: review["background"].as_bool().unwrap_or(true),
         max_lines: number(&review, "max_lines").and_then(|n| u32::try_from(n).ok()),
         max_per_day: number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
         max_wait: review["max_wait"].as_i64().unwrap_or(MAX_WAIT).max(0),

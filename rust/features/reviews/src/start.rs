@@ -281,6 +281,10 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
             continue;
         };
+        // background off: the pass waits queued, only one you asked for starts
+        if !rules.background && entry.asked.is_none() {
+            continue;
+        }
         let holds = holds_for(ctx, state_dir, &rules, entry)?;
         holds::put(ctx.conn, &key, holds.clone())?;
         let workers = free.entry(queue_of(ctx, &key)).or_default();

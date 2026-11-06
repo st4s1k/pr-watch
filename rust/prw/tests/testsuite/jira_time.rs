@@ -109,6 +109,24 @@ fn start(w: &World, tag: &str, kind: &str, ticket: &str, pr: Option<&str>) -> St
         .to_string()
 }
 
+/// The session reports its PR: API-2's step walks to "pr", as its own `step` words do.
+fn reported_pr(w: &World) {
+    for (event, by) in [
+        ("plan", "session:b"),
+        ("written", "session:b"),
+        ("build_it", "you"),
+        ("test", "session:b"),
+        ("pr_opened", "session:b"),
+    ] {
+        let run = w.run(
+            &[],
+            "",
+            &["state", "move", "step", "API-2", event, "--by", by],
+        );
+        assert_eq!(run.code, 0, "{event}: {}", run.err);
+    }
+}
+
 fn github(w: &World, prs: &[(u32, &str)]) {
     let nodes: Vec<(u32, Value)> = prs
         .iter()
@@ -240,6 +258,7 @@ fn the_move_to_pending_logs_the_time_so_far_first_and_the_end_logs_only_the_rest
     let (w, jira, _remote) = pending_world(&[r#"{"id": "1"}"#]);
     let id = start(&w, "b", "build", "API-2", None);
     log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
+    reported_pr(&w);
     github(&w, &[(167, "API-2")]);
     let done = check(&w, "2026-11-04T10:41:00Z");
     assert_eq!(done["jira"]["state"], "done", "{done}");
@@ -351,6 +370,7 @@ fn a_failed_worklog_is_one_line_in_errors_and_the_next_try_posts_the_time() {
         pending_world(&[r#"500 {"errorMessages": ["down"]}"#, r#"{"id": "1"}"#]);
     let id = start(&w, "b", "build", "API-2", None);
     log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
+    reported_pr(&w);
     github(&w, &[(167, "API-2")]);
     // the check's worklog fails: one line in Errors, and the move still goes
     let done = check(&w, "2026-11-04T10:41:00Z");

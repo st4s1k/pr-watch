@@ -14,7 +14,7 @@ type Steps = HashMap<String, (String, i64)>;
 pub type Needs = HashMap<String, Vec<String>>;
 
 /// The steps that end a subtask's turn: its PR is open (or merged), or it is done or over.
-const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
+pub const ENDED: [&str; 4] = ["pr", "finishing", "done", "over"];
 
 /// What each ticket of `rows` needs done first: its open "is blocked by" links and the sorting's "after".
 pub fn needs(conn: &Connection, rows: &[&Value]) -> Needs {

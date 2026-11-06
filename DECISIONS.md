@@ -6792,3 +6792,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   2 minutes for hours on unsaved changes left by an earlier session. A third sat in Pushing because the log kept
   only git's first line, and its second line named the missing `workflow` scope. The maintainer saw no need to
   change the push path for that rare case, so https stays. Queue item push-refused-your-call, in the rust lane.
+- **A debate has three rounds, then the finding is yours (2026-11-06).** Your session's first answer to a finding opens the
+  debate; each later answer is a round. The third round without agreement, or a position the review hears again
+  (`prw review settle ... round|repeated`), sends the finding to Your call, with the reason on the card. Your session
+  answers it no more, and the review's verdicts refuse it; only your pick on the card settles it. The review's other
+  verdicts are agreed, not a problem and left as is. A finding whose fix only narrows the problem (`"closes": false`)
+  is refused by `self-end`, as the old app did. Why: the parity check found findings that stayed Debating for ever.
+- **A telling is claimed before it is sent (2026-11-06).** `tell::once` takes the note of what a session heard in one
+  write, then sends, and gives the note back if the send fails. Two checks at the same moment used to tell the session
+  twice whenever one ran slightly behind the other; the test `two_checks_at_the_same_moment_tell_the_session_once` only
+  passed by timing, until a step added before the telling shifted it.

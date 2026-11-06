@@ -110,7 +110,7 @@ fn told_lines(w: &World) -> usize {
     std::fs::read_to_string(w.log("fix")).map_or(0, |text| text.lines().count())
 }
 
-fn item_state(w: &World, id: &str) -> String {
+pub fn item_state(w: &World, id: &str) -> String {
     let list = w.s.prw(&["state", "items", "orders#167", "--json"]).json();
     list["items"]
         .as_array()
@@ -206,7 +206,6 @@ fn two_checks_at_the_same_moment_tell_the_session_once() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-session-words: a message to a story's session carries no list of the story's PRs"]
 fn a_message_to_a_session_carries_the_state_of_its_storys_prs() {
     let w = told();
     let text = std::fs::read_to_string(w.log("fix")).unwrap_or_default();
@@ -214,7 +213,6 @@ fn a_message_to_a_session_carries_the_state_of_its_storys_prs() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-settle-verdicts: the review session has no word to give its verdict on your session's answer"]
 fn the_review_gives_its_verdict_on_your_sessions_answer() {
     let w = told();
     assert_eq!(
@@ -241,7 +239,6 @@ fn the_review_gives_its_verdict_on_your_sessions_answer() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-settle-verdicts: rounds without agreement stay Debating for ever; the old app sent the finding to you at the third"]
 fn three_rounds_with_no_agreement_go_to_you() {
     let w = told();
     for round in 1..=4 {

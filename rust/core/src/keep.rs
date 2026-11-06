@@ -478,6 +478,30 @@ pub fn note_put(conn: &mut Connection, kind: &str, key: &str, value: &str) -> Re
     serve_put(conn, &note_name(kind, key), value)
 }
 
+/// Takes a note for `value` in one write, so two processes never both take it: the note's earlier value (none: it was
+/// not kept) when it was changed, none at all when it held `value` already.
+pub fn note_claim(
+    conn: &mut Connection,
+    kind: &str,
+    key: &str,
+    value: &str,
+) -> Result<Option<Option<String>>, Failure> {
+    let name = note_name(kind, key);
+    let tx = store::write(conn).map_err(broken)?;
+    let before = serve_get(&tx, &name)?;
+    if before.as_deref() == Some(value) {
+        return Ok(None);
+    }
+    tx.execute(
+        "INSERT INTO serve (name, value) VALUES (?1, ?2)
+         ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+        params![name, value],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)?;
+    Ok(Some(before))
+}
+
 pub fn note_get(conn: &Connection, kind: &str, key: &str) -> Result<Option<String>, Failure> {
     serve_get(conn, &note_name(kind, key))
 }

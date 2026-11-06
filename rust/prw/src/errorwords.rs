@@ -28,6 +28,10 @@ pub fn report(state_dir: &Path, args: &Args, text: &str, number: Option<&str>) -
     }
     let (record, new) = prw_errors::report(state_dir, &error)
         .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
+    // a private review's report also reaches its story's session
+    if let (Some(session), Ok(conn)) = (prw_errors::session(), store::open(&paths::db(state_dir))) {
+        prw_reviews::reported::told(state_dir, &conn, &session, (&record.id, text));
+    }
     Ok(if args.json() {
         let mut one = record_json::record(&record);
         one["new"] = json!(new);

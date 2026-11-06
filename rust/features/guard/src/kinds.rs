@@ -155,6 +155,7 @@ const REVIEW: Spec = Spec {
                 "status",
                 "self-start",
                 "self-end",
+                "settle",
                 "conflict-start",
                 "conflict-end",
                 "checks-start",

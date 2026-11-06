@@ -343,11 +343,19 @@ makes theirs wait, and theirs never make yours wait.
   others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves `fullHead` with the record.
   A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
   table in place of the old one.
-- Each finding's "fix" is the review's best fix, checked to close the problem (`bin/settle/bestfix.py`): self-end
-  refuses one marked `"closes": false` (it only narrows the problem) and a `"fallback"` with no full fix beside it or
-  no `"stays"` (what it leaves open). Your session and the review then settle each finding (`bin/settle/`): the review
-  records each round with `settlefinding.py` (agreed, not a problem, left as is, round, repeated); a repeated position
-  or a third round makes it the person's call, which only the card settles (`<state_dir>/settle.json`).
+- Each finding's "fix" is the review's best fix, checked to close the problem: `prw review self-end` refuses one
+  marked `"closes": false` (it only narrows the problem) and a `"fallback"` with no full fix beside it or no `"stays"`
+  (what it leaves open). Your session and the review then settle each finding: the review gives its verdict with
+  `prw review settle <repo> <pr> <id> agreed|"not a problem"|"left as is"|round|repeated ...`. Your session's first
+  answer opens the debate and each later one is a round; a repeated position or the third round makes it your call,
+  which only your pick on the card settles.
+- The ticket's criteria, one row each (`acs`: met, partly, missed or out of scope, with the file, line and test),
+  show on the card as "AC 6 of 7 met". A recheck writes again only the rows its change touches. A criterion partly met
+  or missed needs a critical finding that names it, or `self-end` refuses the file.
+- A recheck is told the head the last review read and the range to read: `pass: a recheck since 3b57126` and a `range:`
+  line (`git diff old..new`, or `git range-diff` after a rebase or a rewrite).
+- A report the private review files (`prw report`) reaches the story's session in one line, "ORD-5 review of #167
+  reported: ... (record <id>)"; every message to that session carries the state of the story's PRs under it.
 
 ### Conflict passes: a suggested resolution
 

@@ -1,15 +1,17 @@
 //! Where a ticket's work stands, as Jira moves see it: the points reached now, `(key, point, words)`, from the kept
-//! read and the PRs' kept pictures. pr: a ticket whose PR opened (or merged). merge: a subtask whose PRs
+//! read and the PRs' kept pictures. pr: a ticket whose session reported its PR (the step "pr" or after) while a PR is open (or merged). merge: a subtask whose PRs
 //! all merged. story: a ticket that is no subtask (a Task under an epic too) whose PRs all merged, and a story each
 //! of whose subtasks is done or merged, one at least merged. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
-use prw_core::keep;
 use prw_core::store::Connection;
+use prw_core::{door, keep};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
+use crate::flow::TABLE;
+use crate::order::ENDED;
 use crate::read;
 
 pub const POINTS: [&str; 4] = ["start", "pr", "merge", "story"];
@@ -62,6 +64,15 @@ pub fn foreign(read: &Value) -> HashSet<String> {
         .collect()
 }
 
+/// The ticket's session reported its PR (`step <KEY> pr`, or a step after it). A PR nobody's session opened is no
+/// point: the old app wrote nothing to Jira for it.
+fn reported(conn: &Connection, key: &str) -> bool {
+    door::read(conn, TABLE, key)
+        .ok()
+        .flatten()
+        .is_some_and(|kept| ENDED.contains(&kept.state.as_str()))
+}
+
 pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, String)> {
     let rows: HashMap<&str, &Value> = read::all(read)
         .into_iter()
@@ -83,7 +94,7 @@ pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, Stri
     let mut merged: HashSet<&str> = HashSet::new();
     for key in &keys {
         let ours = &prs[*key];
-        if ours.iter().any(|one| !one.closed || one.merged) {
+        if reported(conn, key) && ours.iter().any(|one| !one.closed || one.merged) {
             out.push(((*key).clone(), "pr", words("pr").to_string()));
         }
         let finished =

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Rust moves a ticket to Pending only after its session opened the PR
+- **Fixed** An open PR of yours on a ticket no longer moves the ticket in Jira by itself. The move to Pending
+  waits until PR Watch's session on the ticket reports its PR (`step <KEY> pr`), as in the old app. The row asks
+  first when Settings › Tickets › Jira moves says Ask me.
+
 ## v1.310.1 · 2026-11-06
 
 ### Rust starts the private review of a PR of yours it has not met

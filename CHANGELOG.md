@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR of yours says on its card what the old app said
+
+- **Changed** The merge line on a PR of yours shows only while Merge is on. It says "waits for an approval" before the
+  private review, as before the switch.
+- **Fixed** A failing check reads "build failed" with the check's name, and an open comment reads "2 comments open". Both
+  name you as the owner while Auto-fix is off.
+
 ## v1.307.2 · 2026-11-06
 
 ### A card names your session on its comment lines while it holds the ticket

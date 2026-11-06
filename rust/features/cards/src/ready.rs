@@ -122,6 +122,11 @@ fn questions(card: &Card) -> Option<Value> {
 
 fn missing(card: &Card) -> Vec<Value> {
     let (pic, owner) = (&card.pic, card.owner_name());
+    let fixer = if card.auto_fix {
+        owner.clone()
+    } else {
+        "you".to_string()
+    };
     let mut found = Vec::new();
     if card.lock_live {
         found.push(plain(1, "reviewing", "Private review runs", "the review"));
@@ -152,8 +157,8 @@ fn missing(card: &Card) -> Vec<Value> {
             point(
                 2,
                 "comments",
-                &plural(pic.teammate_comments, "comment"),
-                &owner,
+                &format!("{} open", plural(pic.teammate_comments, "comment")),
+                &fixer,
                 Some("Send to my session"),
             ),
             pic.teammate_comments,
@@ -162,16 +167,23 @@ fn missing(card: &Card) -> Vec<Value> {
     found.extend(waits(card));
     found.extend(questions(card));
     if pic.checks.failing > 0 {
-        found.push(counted(
-            point(
-                6,
-                "failing",
-                &plural(pic.checks.failing, "required check failing"),
-                &owner,
-                Some("Re-run"),
-            ),
-            pic.checks.failing,
-        ));
+        let names: Vec<&str> = pic
+            .checks
+            .rows
+            .iter()
+            .map(|row| row.name.as_str())
+            .collect();
+        let say = |name: Option<&&str>| match name {
+            Some(name) => format!("{name} failed"),
+            None => plural(pic.checks.failing, "required check failing"),
+        };
+        for name in if names.is_empty() {
+            vec![None]
+        } else {
+            names.iter().map(Some).collect()
+        } {
+            found.push(point(6, "failing", &say(name), &fixer, Some("Re-run")));
+        }
     } else if pic.checks.pending > 0 {
         found.push(counted(
             point(6, "running", "Required checks run", "GitHub", None),
@@ -262,7 +274,7 @@ pub fn ready(card: &Card) -> Value {
     let approved = card.pic.approvals > 0;
     let mut items = missing.clone();
     if !approved {
-        items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "teammates"}));
+        items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "a teammate"}));
     }
     json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(items)})
 }

@@ -26,10 +26,14 @@ fn waits(card: &Card) -> Option<String> {
     let pic = &card.pic;
     let rows = [
         (pic.draft, "waits: it is a draft".to_string()),
-        (!pic.reviewed(), "waits for its private review".to_string()),
+        (card.lock_live, "waits for its private review".to_string()),
         (
             card.unsettled() > 0,
             format!("waits for {}", plural(card.unsettled(), "open finding")),
+        ),
+        (
+            card.state == "staged",
+            "waits for your push of the fixes".to_string(),
         ),
         (
             pic.teammate_comments > 0,
@@ -54,9 +58,12 @@ fn waits(card: &Card) -> Option<String> {
         .map(|(_, text)| text)
 }
 
-/// `{kind, text}`: merged, base (the PR is into another branch than the repo's default one), refused (with GitHub's
+/// `{kind, text}`, or null while Merge is off (the old card shows no line then): merged, base (the PR is into another branch than the repo's default one), refused (with GitHub's
 /// why), held, waits, or ready. `auto` is the global Auto-merge switch.
 pub fn line(card: &Card, auto: bool) -> Value {
+    if !auto {
+        return Value::Null;
+    }
     if card.state == "merged" {
         return json!({"kind": "merged", "text": "merged"});
     }
@@ -74,7 +81,7 @@ pub fn line(card: &Card, auto: bool) -> Value {
     }
     match waits(card) {
         Some(text) => json!({"kind": "waits", "text": text}),
-        None if !(auto && card.auto_merge) => {
+        None if !card.auto_merge => {
             json!({"kind": "waits", "text": "waits: Auto-merge is off"})
         }
         None => json!({"kind": "ready", "text": "merges when approved and green"}),

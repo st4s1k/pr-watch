@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 26] = [
+pub const ENTRIES: [Entry; 27] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -127,6 +127,11 @@ pub const ENTRIES: [Entry; 26] = [
     Entry {
         path: "looked-repos.json",
         owner: "prw-reviews: the repos a check has looked at, so a first look starts no review",
+        lifetime: "kept",
+    },
+    Entry {
+        path: "tidied-repos.json",
+        owner: "prw-reviews: the repos whose holds the old Stale-main guard left were released by a first check",
         lifetime: "kept",
     },
     Entry {

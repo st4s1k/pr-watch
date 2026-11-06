@@ -117,6 +117,33 @@ fn a_scenario_is_a_fixture_with_its_switches_and_both_apps_merge_the_same_pr_and
 }
 
 #[test]
+fn a_pr_of_yours_says_the_merge_line_and_what_is_missing_in_the_old_words() {
+    let merge = run("parity-merge");
+    for path in [
+        "prs.api#202 mine.merge",
+        "prs.api#202 mine.missing",
+        "prs.api#203 mine.merge",
+        "prs.api#203 mine.missing",
+    ] {
+        assert_eq!(at(&merge["old"], path), at(&merge["rust"], path), "{path}");
+    }
+    assert_eq!(
+        at(&merge["rust"], "prs.api#202 mine.merge"),
+        "waits: waits for an approval"
+    );
+    assert_eq!(
+        at(&merge["rust"], "prs.api#203 mine.missing")[1],
+        "failing: build failed · you · you"
+    );
+    // Merge off (the default): no merge line at all
+    let quiet = run("default");
+    for path in ["prs.api#199 mine.merge", "prs.api#199 mine.missing"] {
+        assert_eq!(at(&quiet["old"], path), at(&quiet["rust"], path), "{path}");
+    }
+    assert_eq!(at(&quiet["rust"], "prs.api#199 mine.merge"), "None: None");
+}
+
+#[test]
 fn with_auto_review_off_neither_app_starts_a_session_or_writes_on_a_history_of_your_reviews() {
     let run = run("parity-reviewed-quiet");
     for side in ["old", "rust"] {

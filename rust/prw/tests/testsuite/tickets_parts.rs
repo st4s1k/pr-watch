@@ -169,6 +169,12 @@ fn a_plans_other_repo_gets_a_session_that_builds_its_part_and_its_pr_merges_afte
     assert_eq!(again.code, 0, "{}", again.err);
     assert!(again.out.contains("no second PR"), "{}", again.out);
     assert_eq!(creates(&w).len(), 1);
+    // the merge line shows only while Merge is on
+    let mut config: Value =
+        serde_json::from_str(&std::fs::read_to_string(w.s.state().join("config.json")).unwrap())
+            .unwrap();
+    config["auto_merge"] = json!({"on": true});
+    w.s.config(&config.to_string());
     let cards = w.run(&[], "", &["cards", "--json"]).json();
     let held = |key: &str| {
         cards["cards"]

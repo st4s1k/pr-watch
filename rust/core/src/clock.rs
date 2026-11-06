@@ -6,6 +6,12 @@ use chrono::{Local, Offset, TimeZone};
 
 pub const DAY: i64 = 86_400;
 
+/// A "reviewing" lock with no update for this long is slow, then stuck (the old server's `LOCK_SLOW`, `LOCK_STUCK`).
+pub const LOCK_SLOW: i64 = 300;
+pub const LOCK_STUCK: i64 = 600;
+/// A card's age turns amber after this (the old server's `AGE_OLD`).
+pub const AGE_OLD: i64 = 3 * 3600;
+
 /// Seconds since 1970 now, or what `PRW_NOW` says.
 pub fn now() -> i64 {
     std::env::var("PRW_NOW")

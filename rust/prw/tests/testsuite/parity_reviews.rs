@@ -106,7 +106,12 @@ fn a_head_reviewed_with_nothing_new_since_is_not_taken_again() {
     reviewed_pr(&w, json!({}));
     check(&w, T1);
     assert!(running(&w).is_empty(), "no pass for a reviewed head");
-    assert_ne!(turn_of_205(&w), "me", "nothing is waiting for you");
+    // as the old app reads it: no pass of its own ended here (it keeps a mark per PR), so the PR is still new to it
+    assert_eq!(
+        turn_of_205(&w),
+        "me",
+        "no pass ended on it: the old app calls it new"
+    );
 }
 
 #[test]

@@ -32,6 +32,7 @@ pub fn picture(name: &str, me: &str, node: &Value) -> (Picture, Option<(String, 
             mine: is_me(text(review, &["author", "login"])),
             url: text(review, &["url"]).into(),
             at: text(review, &["submittedAt"]).into(),
+            lock: prw_pr::lockline::of(text(review, &["body"])),
         })
         .collect();
     let (mut findings, mut unanswered) = (0, 0);

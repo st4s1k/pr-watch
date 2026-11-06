@@ -38,7 +38,7 @@ pub fn restart_with(
 }
 
 /// cargo builds the crate; its words when it fails
-fn build(tools: &Path) -> Result<(), String> {
+pub fn build(tools: &Path) -> Result<(), String> {
     let cargo = PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".cargo/bin/cargo");
     let manifest = tools.join("board-window/Cargo.toml");
     let out = Command::new(cargo).args(["build", "--release", "--manifest-path"]).arg(manifest).current_dir(tools).output().map_err(|e| e.to_string())?;

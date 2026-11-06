@@ -140,6 +140,16 @@ fn quota_json(answer: &Result<String, String>) -> String {
     serde_json::json!({"at": at, "ok": ok, "out": out, "err": err}).to_string()
 }
 
+/// A commit of only dev commands builds the program with no window restart (restart::rebuild); a failed build is a line
+/// in state/prw-dev.log
+fn quiet_build(tools: &Path, window_newer: bool, built: &mut Option<String>) {
+    let crate_dir = tools.join("board-window");
+    if let Some(said) = restart::rebuild(&crate_dir, window_newer, built, || crate::cmds::restart::build(tools)) {
+        let log = std::fs::OpenOptions::new().create(true).append(true).open(tools.join("state/prw-dev.log"));
+        let _ = log.and_then(|mut f| std::io::Write::write_all(&mut f, format!("quiet build failed: {said}\n").as_bytes()));
+    }
+}
+
 /// Starts the calls; `wake` is told after each run, for a new read; `newer` is set when main has newer program code
 pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool>) -> Slow {
     let tools = tools.to_path_buf();
@@ -165,13 +175,18 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
         }
         std::thread::sleep(QUOTA_EVERY);
     });
-    std::thread::spawn(move || loop {
-        run(&calls.fetch, &fetch_in, FETCH_LIMIT);
-        newer.store((calls.newer)(&fetch_in), Ordering::Relaxed);
-        if fetch_wake.send(()).is_err() {
-            return; // the board is gone
+    std::thread::spawn(move || {
+        let mut built = None; // the program commit the last quiet build was for (restart::rebuild)
+        loop {
+            run(&calls.fetch, &fetch_in, FETCH_LIMIT);
+            let window_newer = (calls.newer)(&fetch_in);
+            newer.store(window_newer, Ordering::Relaxed);
+            if fetch_wake.send(()).is_err() {
+                return; // the board is gone
+            }
+            quiet_build(&fetch_in, window_newer, &mut built);
+            std::thread::sleep(FETCH_EVERY);
         }
-        std::thread::sleep(FETCH_EVERY);
     });
     std::thread::spawn(move || loop {
         let usage = run(&calls.usage, &tools, USAGE_LIMIT);

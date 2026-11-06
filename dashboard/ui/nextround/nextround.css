@@ -13,6 +13,12 @@
   a.linkbtn.roundgh { display: inline-flex; align-items: center; gap: 5px; color: var(--blue); text-decoration: none; }
   a.linkbtn.roundgh:hover { text-decoration: underline; }
   .roundgh svg { width: 12px; height: 12px; opacity: .8; }
+  /* the New button (a pill.green): New, and Mark seen on hover or focus in the same cell, so the line does not jump */
+  .pill.newpr { display: inline-grid; justify-items: center; flex: none; padding: 0 var(--space-xs); border: 0; cursor: pointer; line-height: 16px; }
+  .newpr > span, .newpr::after { grid-area: 1 / 1; }
+  .newpr::after { content: attr(data-hover); visibility: hidden; }
+  .newpr:is(:hover, :focus-visible) > span { visibility: hidden; }
+  .newpr:is(:hover, :focus-visible)::after { visibility: visible; }
   .roundend { background: var(--panel); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 36px 18px 26px;
     margin-bottom: 18px; }
   .roundend h3 { margin: 0; font-size: var(--size-page); font-weight: 700; letter-spacing: -.015em; color: var(--text); }

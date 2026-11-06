@@ -196,6 +196,9 @@ under the switches.
   turn**. A PR that leaves the list on the way is passed over, and a new one joins the end. After the last comes
   **All seen**, with how many you approved, reviewed and skipped, and **Back to the list**; it says **Nothing left**
   only when Ready for your approval and Your turn are both empty. Choosing another tab ends the round.
+  A PR a finished round has passed is seen, and so is one you mark with its green **New** label. Under the pointer
+  that label reads **Mark seen**. Next walks only the PRs not seen, and shows again for two or more of them. Before
+  the first round, a PR is new when it moved in the last 24 hours.
 - **Skip**, on Next's card: goes to the next PR and leaves this one as it is. Nothing changes on GitHub.
 - **Open on GitHub**, on Next's card: opens the PR on GitHub.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.

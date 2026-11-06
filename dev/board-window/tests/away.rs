@@ -1,4 +1,4 @@
-// The dev guard refuses a quiz while the maintainer may be away (src/away.rs): mode night, remote or backpack, or a
+// The dev guard refuses a quiz while the maintainer may be away (src/away.rs): mode night, remote or backpack (remote is also the daytime absence), or a
 // turn the settle mod started with "resume" that the maintainer has typed nothing into. The rows are the real shapes
 // of this chat's transcript at 2026-11-06 02:47 (00:47Z), when the 02:50 quiz stood still until 09:20.
 use prw_dev::away::refusal;
@@ -92,13 +92,20 @@ fn a_typed_message_with_no_origin_counts_as_typed() {
 }
 
 #[test]
-fn mode_night_remote_backpack_and_away_refuse_a_quiz_even_in_a_typed_turn() {
+fn mode_night_remote_and_backpack_refuse_a_quiz_even_in_a_typed_turn() {
     let d = dir("modes");
     let rows = [typed(), tool_result()];
-    for m in ["night", "remote", "backpack", "away"] {
+    for m in ["night", "remote", "backpack"] {
         let why = refusal(&quiz(&d, &rows), &mode(&d, m)).unwrap_or_default();
         assert!(why.starts_with(&format!("No quiz: the maintainer may be away (mode {m}).")), "{m}: {why}");
     }
+}
+
+// 2026-11-06: mode away was folded into remote; mode.sh maps `set away` to remote, so the word is never in the file
+#[test]
+fn the_word_away_is_no_mode_any_more() {
+    let d = dir("noaway");
+    assert!(refusal(&quiz(&d, &[typed(), tool_result()]), &mode(&d, "away")).is_none());
 }
 
 #[test]

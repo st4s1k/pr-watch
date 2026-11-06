@@ -30,7 +30,7 @@ pub fn refusal(hook: &Value, mode_file: &Path) -> Option<String> {
 fn away_mode(file: &Path) -> Option<String> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
     let mode = v.get("mode")?.as_str()?;
-    ["night", "remote", "backpack", "away"].contains(&mode).then(|| mode.to_string())
+    ["night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())
 }
 
 // The last TAIL bytes of the transcript, from the first whole line

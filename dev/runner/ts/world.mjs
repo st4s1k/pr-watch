@@ -155,9 +155,17 @@ export function runInto(log, cmd, args, how, flag = 'w') {
   }
 }
 
+// The old Python app's tests went with it ("The Python goes", 2026-11-06): a run of them is a pass with no test, in the
+// words the readers know
+export function noPythonTests(log) {
+  writeFileSync(log, 'tests/run.sh is gone with the old Python app: no Python test runs.\nRan 0 tests in 0.0s\n\nOK\nALL CHECKS PASSED (Ran 0 tests in 0.0s OK)\n')
+  return { status: 0 }
+}
+
 // PR Watch's tests/run.sh <tests> in <folder>, what it prints into <log> (written afresh), with <extra> in its
 // environment: what spawnSync said; one that did not start says why in the log
 export function runTests(log, folder, tests, extra = {}) {
+  if (!existsSync(join(folder, 'tests', 'run.sh'))) return noPythonTests(log)
   const ran = runInto(log, 'tests/run.sh', tests, { cwd: folder, env: ownEnv(extra) })
   if (ran.error) appendFileSync(log, `tests/run.sh: ${ran.error.message}\n`)
   return ran

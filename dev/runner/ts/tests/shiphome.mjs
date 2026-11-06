@@ -1,5 +1,5 @@
 // A temp HOME (homekit.mjs) for the shipping and the build loop run for real: ../pr-watch on main (WORK.md,
-// CHANGELOG.md, app.py, a fake bin/release.sh), its bare origin with the tag v1.2.3, ../pr-watch-work/dev and
+// CHANGELOG.md, app/app.txt, a fake bin/release.sh), its bare origin with the tag v1.2.3, ../pr-watch-work/dev and
 // ../pr-watch-work/release at origin/main. It was devboard/tests/test_shipping.py's ShipHome.
 import { join } from 'node:path'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
@@ -38,7 +38,7 @@ export function shipHome(it) {
   h.fix = join(h.work, 'fix')
   const origin = join(h.home, 'origin.git')
   h.git(h.home, 'init', '-q', '--bare', '-b', 'main', origin)
-  for (const [path, text] of [['WORK.md', WORK], ['CHANGELOG.md', CHANGELOG], ['app.py', 'x = 1\n']]) {
+  for (const [path, text] of [['WORK.md', WORK], ['CHANGELOG.md', CHANGELOG], ['app/app.txt', 'x = 1\n']]) {
     write(join(h.repo, path), text)
   }
   write(join(h.repo, 'bin', 'release.sh'), RELEASE, 0o755)

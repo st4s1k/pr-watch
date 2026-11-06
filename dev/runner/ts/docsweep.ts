@@ -30,7 +30,7 @@ export type SweepWorld = {
 
 // The pages the sweep reads, from the repo root; under dev/ only the named ones (the maintainer, 2026-10-27)
 const PAGES = 'README.md; docs/ (each README.md); ' + DEV_PAGES.join(', ') + '; the tour\'s stops (dashboard/ui/tourchapters/tourchapters.js, its ' +
-  'TOUR); each skill\'s step gists and its "How it works" text, where a skill has them (skills/*/); the ticket ' +
+  'TOUR); each skill\'s step gists and its "How it works" text, where a skill has them (skills-prw/*/); the ticket ' +
   'board\'s README (plugins/ticketboard/README.md, once it is there)'
 
 // The sweep's task: every page, or the ones the releases after <r.from> touched

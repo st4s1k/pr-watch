@@ -6,7 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -16,7 +16,6 @@ import { shipDocsWorld } from '../shipdocsworld.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url))
-const CHECK = fileURLToPath(new URL('../../../../skills/writing-std/check.py', import.meta.url))   // the repo's own
 const GIT = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
 const ROWS = '.row { display: flex; }\n.row .name { cursor: default; }\n'   // committed before the build
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
@@ -98,8 +97,6 @@ test('the tool: run-queue.sh ship-docs writes the section only, or refuses with 
   const { wt, write, git } = built(t, 'bugs')
   write('WORK.md', WORK)
   write('CHANGELOG.md', CHANGELOG)
-  mkdirSync(join(wt, 'skills', 'writing-std'), { recursive: true })
-  copyFileSync(CHECK, join(wt, 'skills', 'writing-std', 'check.py'))
   git('add', '-A')
   git('commit', '-qm', 'docs')
   const run = (...args) => spawnSync(process.execPath, ['--no-warnings', CLI, 'ship-docs', wt, ...args], { encoding: 'utf8' })

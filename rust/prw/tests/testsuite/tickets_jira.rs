@@ -55,6 +55,20 @@ fn pr(s: &Sandbox, merged: bool) {
     );
 }
 
+/// API-2's session reports its PR: the step walks to "pr", as the session's own `step` words do.
+fn session_opened_pr(s: &Sandbox) {
+    for (event, by) in [
+        ("plan", "session:t"),
+        ("written", "session:t"),
+        ("build_it", "you"),
+        ("test", "session:t"),
+        ("pr_opened", "session:t"),
+    ] {
+        let run = s.prw(&["state", "move", "step", "API-2", event, "--by", by]);
+        assert_eq!(run.code, 0, "{event}: {}", run.err);
+    }
+}
+
 fn sent(jira: &FakeJira) -> Vec<(String, String)> {
     jira.writes()
         .iter()
@@ -81,6 +95,56 @@ fn row<'a>(tab: &'a Value, key: &str) -> &'a Value {
         .flat_map(|group| group["rows"].as_array().unwrap())
         .find(|row| row["key"] == key)
         .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
+}
+
+#[test]
+fn an_open_pr_moves_a_ticket_to_pending_only_once_a_session_reported_it() {
+    let mine = [issue(
+        "API-2",
+        "Add the thing",
+        "Task",
+        ("In Progress", "indeterminate"),
+        Some("active"),
+    )];
+    let mut routes = base(&mine);
+    routes.extend([
+        (SEARCH.into(), page(&mine)),
+        (SEARCH.into(), page(&[])),
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("In Progress", "indeterminate"),
+        ),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[("21", "Pend", "Pending", "indeterminate")]),
+        ),
+        (
+            "POST /rest/api/3/issue/API-2/transitions".into(),
+            String::new(),
+        ),
+    ]);
+    let jira = start(&routes);
+    let s = sandbox(
+        &jira,
+        moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
+    );
+    pr(&s, false);
+    check(&s);
+    assert!(
+        jira.writes().is_empty(),
+        "an open PR with no session of PR Watch moves nothing: {:?}",
+        jira.writes()
+    );
+    session_opened_pr(&s);
+    check(&s);
+    assert_eq!(
+        sent(&jira),
+        [(
+            "/rest/api/3/issue/API-2/transitions".to_string(),
+            "21".to_string()
+        )],
+        "the session's PR is one transition"
+    );
 }
 
 #[test]
@@ -148,6 +212,7 @@ fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions
         ),
     );
     pr(&s, false);
+    session_opened_pr(&s);
 
     let done = check(&s);
     assert_eq!(done["jira"]["state"], "done", "{done}");
@@ -253,6 +318,7 @@ fn a_status_no_path_reaches_moves_nothing_and_the_row_says_why() {
         ),
     );
     pr(&s, false);
+    session_opened_pr(&s);
     check(&s);
     assert!(
         jira.writes().is_empty(),
@@ -420,6 +486,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
             moves(("Pending", "ask"), ("—", "auto"), ("—", "auto")),
         );
         pr(&s, false);
+        session_opened_pr(&s);
         check(&s);
         // Ask me: a question on the row, and nothing sent until you press
         let shown = tab(&s);
@@ -485,6 +552,7 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         moves(("Pending", "auto"), ("—", "auto"), ("—", "auto")),
     );
     pr(&s, false);
+    session_opened_pr(&s);
     check(&s);
     assert_eq!(jira.writes().len(), 1, "one attempt and no other write");
     let errors = s.prw(&["errors", "--json"]).json();

@@ -1,8 +1,7 @@
-// `prw-dev topics prompt <tools>`: the UserPromptSubmit hook, a prompt naming one open topic titles the chat.
 // `prw-dev topics start <tools>`: the SessionStart hook (startup|clear) for chats in the pr-watch clone. It hands
 // Claude the open topics, one line each (dev/topics/*.md), and /settle's hand-over once. After /clear the settle
-// mod (dev/settle-mod) sends "resume", so the maintainer types only /clear. Reading a topic file names the
-// chat after it (the devboard hook). The maintainer (2026-11-01): "notes could be split in separate files by
+// mod (dev/settle-mod) sends "resume", so the maintainer types only /clear. The chat is never renamed by a topic
+// (the maintainer, 2026-11-06: "never rename this session, you're pr-watch-dev"). The maintainer (2026-11-01): "notes could be split in separate files by
 // topics/threads"; (2026-11-02) "Cut it to what /settle lacks". Any error: nothing printed, exit 0.
 use serde_json::{json, Value};
 use std::fs;
@@ -15,6 +14,9 @@ pub struct Topic {
     pub line: String,
     pub state: String,
 }
+
+/// The notes files of the modes (dev/topics/away.md, overnight.md): they are not topics
+const MODE_NOTES: [&str; 2] = ["away", "overnight"];
 
 /// The topic files as /settle writes them: "# <name>", one line, "State: <s>. Opened: <date>"
 fn parse(stem: &str, text: &str) -> Topic {
@@ -37,12 +39,13 @@ fn parse(stem: &str, text: &str) -> Topic {
     Topic { name, line, state }
 }
 
-/// The open topics: dev/topics/*.md, never done/, sorted by name
+/// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name
 pub fn open(tools: &Path) -> Vec<Topic> {
     let mut files: Vec<PathBuf> = fs::read_dir(tools.join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
     files.retain(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"));
+    files.retain(|p| !p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| MODE_NOTES.contains(&s)));
     files.sort();
     files
         .iter()
@@ -72,7 +75,7 @@ pub fn context(source: &str, handover: &str, topics: &[Topic]) -> String {
         parts.push(format!("The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"));
     }
     parts.push(format!("Open topics:\n{}", list(topics)));
-    parts.push("Name one, and this chat takes its name: read only dev/topics/<name>.md.".to_string());
+    parts.push("Name one: read only dev/topics/<name>.md.".to_string());
     parts.join("\n\n")
 }
 
@@ -89,33 +92,11 @@ fn start(tools: &Path) -> Option<()> {
     Some(())
 }
 
-/// The one open topic a prompt names as a whole word; none when it names none or several
-pub fn named_in<'a>(prompt: &str, topics: &'a [Topic]) -> Option<&'a str> {
-    let word = |c: char| c.is_alphanumeric() || c == '-';
-    let words: Vec<&str> = prompt.split(|c: char| !word(c)).collect();
-    let mut hits = topics.iter().filter(|t| words.contains(&t.name.as_str()));
-    let first = hits.next()?;
-    hits.next().is_none().then_some(first.name.as_str())
-}
-
-/// The UserPromptSubmit hook: a prompt naming one open topic titles the chat after it, as /rename does
-fn prompt(tools: &Path) -> Option<()> {
-    let mut input = String::new();
-    std::io::stdin().read_to_string(&mut input).ok()?;
-    let hook: Value = serde_json::from_str(&input).ok()?;
-    let topics = open(tools);
-    let name = named_in(hook["prompt"].as_str()?, &topics)?;
-    println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "UserPromptSubmit", "sessionTitle": name } }));
-    Some(())
-}
-
 pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
-    } else if let (Some("prompt"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
-        let _ = prompt(Path::new(tools));
     } else {
-        eprintln!("usage: prw-dev topics start|prompt <tools>");
+        eprintln!("usage: prw-dev topics start <tools>");
         return 2;
     }
     0

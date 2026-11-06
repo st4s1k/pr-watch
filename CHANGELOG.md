@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session reads the code-style-rules skill
+- **Fixed** A fix session on a Java PR can now read the `code-style-rules` skill. Before, the guard refused it as
+  outside the session's folders, so the fix went on without the team's rules. Writes there stay refused.
+
 ## v1.307.3 · 2026-11-06
 
 ### A running review card shows its step, time and actions again

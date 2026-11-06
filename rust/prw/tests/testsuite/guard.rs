@@ -519,3 +519,38 @@ fn a_fix_session_reads_the_rules_file_of_pr_implement() {
         "cat ~/.claude/skills/pr-implement/scripts/x.sh"
     )));
 }
+
+#[test]
+fn a_fix_session_reads_the_code_style_rules_skill_and_no_other_skill() {
+    let (s, folder) = world();
+    let skills = s.home().join(".claude/skills");
+    fs::create_dir_all(skills.join("code-style-rules")).expect("the skill");
+    fs::create_dir_all(skills.join("other-skill")).expect("a skill beside it");
+    let limits = json!({"kind": "fix", "folders": [folder],
+        "read": ["~/.claude/skills/code-style-rules"]})
+    .to_string();
+    let run = |tool: &str, input: serde_json::Value| {
+        let call = json!({"tool_name": tool, "tool_input": input, "cwd": folder});
+        s.prw_with(
+            &[("TMPDIR", "/var/empty")],
+            &call.to_string(),
+            &["guard", &limits],
+        )
+    };
+    let bash = |command: &str| run("Bash", json!({"command": command}));
+    let at = |name: &str| format!("{}/{name}", skills.display());
+    assert_eq!(bash("grep -rn x ~/.claude/skills/code-style-rules").code, 0);
+    assert_eq!(
+        run(
+            "Read",
+            json!({"file_path": at("code-style-rules/SKILL.md")})
+        )
+        .code,
+        0
+    );
+    assert!(refused(&bash("grep -rn x ~/.claude/skills/other-skill")));
+    assert!(refused(&run(
+        "Write",
+        json!({"file_path": at("code-style-rules/SKILL.md")})
+    )));
+}

@@ -228,6 +228,7 @@ const FIX: Spec = Spec {
         "diagnose",
         "check-reference",
         "jira-ticket",
+        "code-style-rules",
         "writing-std",
     ],
     git_writes: &["add", "rm", "mv"],

@@ -20,17 +20,16 @@ import { folders } from '../world.mjs'
 import { asked, WAITS } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
-const D = '-'.repeat(70)
-const E = '='.repeat(70)
-const PASSED = ['ALL CHECKS PASSED (Ran 900 tests)']
-// A full run where test_a failed; its rerun alone failed too
-const FAILED = ['== tests', E, 'FAIL: test_a (tests.test_x.A)', D, 'Traceback (most recent call last):', 'AssertionError: no',
-  '', '== failed: test_x', 'Ran 900 tests in 500s', 'SOME CHECKS FAILED']
-const AGAIN = [...FAILED.slice(0, 7), 'Ran 1 test in 1s', 'SOME CHECKS FAILED']
+const summary = (n) => `     Summary [  50.0s] ${n} tests run: ${n - 1} passed, 1 failed, 0 skipped`
+const PASSED = { status: 0, lines: ['     Summary [  50.0s] 900 tests run: 900 passed, 0 skipped'] }
+// A full run where a::b failed; its rerun alone failed too
+const fail = (n) => ({ status: 100, lines: ['        FAIL [   1.0s] (2/9) pa a::b', "    thread 'a::b' (1) panicked at a.rs:1:1:",
+  '    no', summary(n)] })
+const FAILED = fail(900)
+const AGAIN = fail(1)
 
 const NIGHT = new Date(2026, 9, 7, 3, 0)            // the night's run of the day: done at 03:00
-const EVERY = ['test_a', 'test_pages', 'errors.tests.test_plugin']
-const PAGES = ['Colours', 'Pages', 'Pictures']
+const PKGS = [{ name: 'pa', dir: 'crates/a', lib: true, deps: [] }, { name: 'pb', dir: 'crates/b', lib: true, deps: ['pa'] }]
 
 // A made-up world: the tags it gives one after another (the last stays), the runs' outputs (none left: passed), the
 // sleep each run held, Stop pressed after <stopAfter> naps, what each checkout says (none left: done) and the lock,
@@ -39,8 +38,8 @@ const PAGES = ['Colours', 'Pages', 'Pictures']
 // and the kind of each run, the runs (their jobs, then their names), the naps, the items, the tag tested last (done),
 // the release counted from now (from), the lock removed
 function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false, runs = [], slept = [], stopAfter = 0,
-  gits = [], macs = [], lock = null, now = new Date(2026, 9, 7, 14, 41), night = NIGHT, files = ['bin/errors/model.py'],
-  mapped = ['errors.tests.test_plugin'], base = '', codes = ['c1'] } = {}) {
+  gits = [], macs = [], lock = null, now = new Date(2026, 9, 7, 14, 41), night = NIGHT, files = ['crates/b/src/lib.rs'],
+  base = '', codes = ['c1'] } = {}) {
   const w = {
     said: [], steps: [], kinds: [], ran: [], naps: [], added: [], done: tested, unlocked: false, night, from: base, agains: 0,
     now: () => now,
@@ -57,13 +56,11 @@ function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false
     indexLock: () => lock,
     unlock: () => { w.unlocked = true },
     suiteLog: (sha) => `/s/suite-${sha.slice(0, 7)}.log`,
-    run: (names, jobs) => (w.ran.push([jobs, ...names].join(' ')), runs.shift() ?? PASSED),
+    run: (packages, names, jobs) => (w.ran.push([jobs, packages ? packages.join(',') : 'all', ...names].join(' ')), runs.shift() ?? PASSED),
     changedSince: (from, sha) => (w.since = [from, sha], files),
-    covering: () => mapped,
-    everyTest: () => EVERY,
+    packages: () => PKGS,
     base: () => w.from,
     counted: (tag) => { w.from = tag },
-    pageClasses: () => PAGES,
     nightRan: () => w.night,
     ranTheNight: (at) => { w.night = at },
     seconds: () => 0,
@@ -149,34 +146,27 @@ test('a release that passes: its run said, passed, tested', async () => {
   assert.equal(w.done, 'v1.2.0')
 })
 
-test('a release touching one feature runs only its tests, at 4 jobs; the night stays done', async () => {
-  const w = world({ tags: ['v1.2.1'], tested: 'v1.2.0' })
+test('a release touching one crate runs it and its dependents, at 4 jobs; the night stays done', async () => {
+  const w = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['crates/a/src/lib.rs'] })
   assert.equal(await testsLook(w), 'nap')
   assert.deepEqual(w.since, ['v1.2.0', 'c0ffee0v1.2.1'])
-  assert.deepEqual([w.ran, w.kinds], [['4 errors.tests.test_plugin'], ['changed']])
-  assert.deepEqual(w.said.slice(0, 2), ["tests v1.2.1: the changed files' tests (1 file since v1.2.0), beside the builds",
+  assert.deepEqual([w.ran, w.kinds], [['4 pa,pb'], ['changed']])
+  assert.deepEqual(w.said.slice(0, 2), ["tests v1.2.1: the changed files' tests (1 file since v1.2.0: pa pb), beside the builds",
     '  changed tests c0ffee0: ALL CHECKS PASSED (Ran 900 tests) · 0 min'])
   assert.deepEqual([w.done, w.night], ['v1.2.1', NIGHT])
 })
 
-test('a release touching a file no test covers runs every test but the pictures; one no test covers runs none', async () => {
-  const all = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['bin/new.py', 'README.md'], mapped: ['ALL'] })
+test('a release touching Cargo.lock runs the whole workspace; one no crate covers runs none', async () => {
+  const all = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['Cargo.lock', 'README.md'] })
   await testsLook(all)
-  assert.deepEqual(all.ran, ['4 test_a test_pages.Colours test_pages.Pages errors.tests.test_plugin'])
-  assert.equal(all.said[0], "tests v1.2.1: the changed files' tests (2 files since v1.2.0, one maps to no test: every " +
-    'test but the pictures), beside the builds')
-  const pages = world({ tags: ['v1.2.1'], tested: 'v1.2.0', mapped: ['test_pages', 'test_a'] })
-  await testsLook(pages)
-  assert.deepEqual(pages.ran, ['4 test_pages.Colours test_pages.Pages test_a'])
-  const none = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['dev/README.md'], mapped: [] })
+  assert.deepEqual(all.ran, ['4 all'])
+  assert.equal(all.said[0], "tests v1.2.1: the changed files' tests (2 files since v1.2.0: the whole workspace), beside the builds")
+  const none = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['dev/README.md'] })
   await testsLook(none)
   assert.deepEqual([none.ran, none.steps, none.done], [[], ['running v1.2.1', 'passed v1.2.1'], 'v1.2.1'])
   const lost = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: null })      // the last tag gone: git cannot tell
   await testsLook(lost)
-  assert.deepEqual(lost.ran, ['4 test_a test_pages.Colours test_pages.Pages errors.tests.test_plugin'])
-  const gone = world({ tags: ['v1.2.1'], tested: 'v1.2.0', files: ['tests/test_gone.py'], mapped: ['test_gone'] })
-  await testsLook(gone)                                   // a test file the release deleted: no load error, no bug item
-  assert.deepEqual([gone.ran, gone.steps.at(-1)], [[], 'passed v1.2.1'])
+  assert.deepEqual(lost.ran, ['4 all'])
 })
 
 test("the night's run: from 02:00 the full suite once, pictures in it, on the newest release even if tested", async () => {
@@ -185,13 +175,13 @@ test("the night's run: from 02:00 the full suite once, pictures in it, on the ne
   assert.deepEqual([before.ran, before.steps], [[], ['idle']])
   const w = world({ tags: ['v1.2.0'], tested: 'v1.2.0', now: new Date(2026, 9, 8, 2, 0) })
   assert.equal(await testsLook(w), 'nap')
-  assert.deepEqual([w.ran, w.kinds, w.night], [['4'], ['nightly'], new Date(2026, 9, 8, 2, 0)])
+  assert.deepEqual([w.ran, w.kinds, w.night], [['4 all'], ['nightly'], new Date(2026, 9, 8, 2, 0)])
   assert.equal(w.said[0], "tests v1.2.0: the full suite, the night's run, beside the builds")
   assert.equal(await testsLook(w), 'nap')                 // once: the next look waits for a release
   assert.deepEqual([w.ran.length, w.steps.at(-1)], [1, 'idle'])
   const next = world({ tags: ['v1.2.1'], tested: 'v1.2.0', now: new Date(2026, 9, 8, 2, 30) })   // a release waits
   await testsLook(next)
-  assert.deepEqual([next.ran, next.done], [['4'], 'v1.2.1'])
+  assert.deepEqual([next.ran, next.done], [['4 all'], 'v1.2.1'])
 })
 
 test("the night's run waits for Resume, and a run the Mac slept through leaves it due", async () => {
@@ -206,17 +196,17 @@ test("the night's run waits for Resume, and a run the Mac slept through leaves i
 test('a release that fails: what still fails alone is queued as a bug item', async () => {
   const w = world({ runs: [FAILED, AGAIN] })
   assert.equal(await testsLook(w), 'nap')
-  assert.deepEqual(w.steps, ['running v1.2.0', 'failed v1.2.0', 'failed v1.2.0 test_x.A.test_a', 'queued v1.2.0 test_x.A.test_a'])
-  assert.deepEqual(w.added.map((i) => i.title), ['test_x.A.test_a fails on v1.2.0.'])
-  assert.equal(w.said.at(-1), '  tests v1.2.0: test_x.A.test_a: bugs place 1 of 1')
+  assert.deepEqual(w.steps, ['running v1.2.0', 'failed v1.2.0', 'failed v1.2.0 pa::a::b', 'queued v1.2.0 pa::a::b'])
+  assert.deepEqual(w.added.map((i) => i.title), ['pa::a::b fails on v1.2.0.'])
+  assert.equal(w.said.at(-1), '  tests v1.2.0: pa::a::b: bugs place 1 of 1')
   assert.equal(w.done, 'v1.2.0')
 })
 
 test('a newer release out while it ran: its failures are queued all the same', async () => {
   const w = world({ tags: ['v1.2.0', 'v1.2.1'], runs: [FAILED, AGAIN] })
   await testsLook(w)
-  assert.deepEqual(w.added.map((i) => i.title), ['test_x.A.test_a fails on v1.2.0.'])
-  assert.deepEqual([w.steps.at(-1), w.done], ['queued v1.2.0 test_x.A.test_a', 'v1.2.0'])
+  assert.deepEqual(w.added.map((i) => i.title), ['pa::a::b fails on v1.2.0.'])
+  assert.deepEqual([w.steps.at(-1), w.done], ['queued v1.2.0 pa::a::b', 'v1.2.0'])
 })
 
 test('the same test failing in a second run is queued once', async () => {
@@ -227,7 +217,7 @@ test('the same test failing in a second run is queued once', async () => {
   again.queue = () => queued.text                   // the first run's item is in the queue
   await testsLook(again)
   assert.deepEqual(again.added, [])
-  assert.equal(again.said.at(-1), '  tests v1.2.0: test_x.A.test_a already queued')
+  assert.equal(again.said.at(-1), '  tests v1.2.0: pa::a::b already queued')
 })
 
 test("the newer release's changed run counts its files from the failed one: its failures are queued already", async () => {
@@ -237,7 +227,7 @@ test("the newer release's changed run counts its files from the failed one: its 
   await testsLook(w)
   assert.deepEqual(w.since, ['v1.2.1', 'c0ffee0v1.2.2'])
   assert.equal(w.said.find((l) => l.startsWith('tests v1.2.2: ')), "tests v1.2.2: the changed files' tests (1 file since " +
-    'v1.2.1), beside the builds')
+    'v1.2.1: pb), beside the builds')
   assert.deepEqual([w.done, w.from], ['v1.2.2', 'v1.2.2'])
   const queued = world({ tags: ['v1.2.1'], tested: 'v1.2.0', base: 'v1.2.0', runs: [FAILED, AGAIN] })
   await testsLook(queued)                                 // queued as bug items: counted from it on

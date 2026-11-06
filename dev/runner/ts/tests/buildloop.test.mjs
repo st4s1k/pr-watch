@@ -8,6 +8,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { aloneOf } from '../cargo.ts'
 import { buildLoop, buildPrompt, foldNote, NET_WAIT, planPrompt } from '../buildloop.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
@@ -570,13 +571,13 @@ test("the tests runner's prompt runs one file, never the suite", () => {
   assert.match(p, /`git -C \.\.\/pr-watch-work\/testfix checkout -B <branch> base1`\. You are the TESTS runner: /)
   assert.match(p, /first of the tests queue \(dev\/queue\/tests\/\)/)
   assert.match(p, /no `--changelog` in `run-queue\.sh ship-docs`/)
-  assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone'))
-  assert.ok(p.includes('`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`'))
-  assert.match(p, /Never the whole suite and never a whole other module/)
+  assert.ok(p.includes("its `cargo nextest run -E '...'` from the item"))
+  assert.ok(p.includes('`cargo nextest run -p <crate>`'))
+  assert.match(p, /Never the whole workspace and never another crate/)
   assert.doesNotMatch(p, /full suite once a night/)
   assert.match(p, /\n\nYour item: x\.a\.A\.test_b fails on v1\.$/)
   assert.match(planPrompt('P', 'b', '/w/pr-watch-work/testfix', 'testfix', '/t/p.md', '', 'X.'),
-    /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the full suite\. (?:A page test .* like any test\. )?Read WORK\.md/)
+    /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the workspace\. (?:A page test .* like any test\. )?Read WORK\.md/)
 })
 
 test('the tests runner: an empty queue waits for a test, then builds the one that came', async () => {
@@ -624,14 +625,14 @@ test('a build that finds its item already in the base: no retry, no stop, the la
   assert.ok(w.steps.includes('ship sha2'))
 })
 
-const TESTED = (n, extra = '') => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(S · bug)* ${extra}Alone: \`tests/run.sh t.A.test_${n}\`.` })
+const TESTED = (n, extra = '') => ({ title: `Item ${n}.`, text: `**Item ${n}.** *(S · bug)* ${extra}Alone: \`${aloneOf(`t::a::test_${n}`)}\`.` })
 
 test('the tests runner: every item passes on main: no session, the item is dropped', async () => {
-  const w = world({ lane: 'testfix', items: [['A test.', 'Alone: `tests/run.sh t.A.test_b`.'], ''] })
+  const w = world({ lane: 'testfix', items: [['A test.', `Alone: \`${aloneOf('t::a::test_b')}\`.`], ''] })
   w.rechecks = [[]]
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.tasks, [])
-  assert.ok(w.steps.includes('recheck main0 t.A.test_b'))
+  assert.ok(w.steps.includes('recheck main0 t::a::test_b'))
   assert.ok(w.steps.includes('drop A test.: passes on main main0: done, no session'))
   assert.ok(w.said.includes('  passes on main main0: done, no session (A test.)'))
 })
@@ -642,7 +643,7 @@ test('the tests runner: three S items go to one plan and one build session, an i
   w.commitSubjects = ['WORK.md: queued x', 'Item 1.', 'Item 3.']
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.match(w.tasks[0], /Plan these 3 items as one; name each item's cause with file:line/)
-  assert.match(w.tasks[1], /Your items, in this order: 1\. Item 1\. \(still failing on main main0: t\.A\.test_1\) 2\. Item 2\./)
+  assert.match(w.tasks[1], /Your items, in this order: 1\. Item 1\. \(still failing on main main0: t::a::test_1\) 2\. Item 2\./)
   assert.deepEqual(w.opts[0], { size: 'M' })
   assert.deepEqual(w.steps.filter((s) => /^(park|retry|ship)/.test(s)),
     ['retry Item 2.: its batch build made no commit for it', 'ship sha1'])
@@ -660,7 +661,7 @@ test('a Retry alone item whose lone build does not finish parks, the lane goes o
 })
 
 test('the tests runner: passes that drop items are no build tries: three in a row, then the item builds', async () => {
-  const body = 'Alone: `tests/run.sh t.A.test_b`.'
+  const body = `Alone: \`${aloneOf('t::a::test_b')}\`.`
   const w = world({ lane: 'testfix', items: [['A.', body], ['A.', body], ['A.', body], ['A.', body]],
     sessions: [{ ...ready('t1'), stop: true }] })
   w.rechecks = [[], [], []]

@@ -4,7 +4,7 @@
 // Pure: the runner's world comes in as a RecheckWorld, the real one in buildworld.mjs.
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { words } from '../../devboard/hooks/reader/item.ts'
-import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
+import { namesOf, nextestFailures, ranOf } from './cargo.ts'
 import { failedOf, fileOf, isPageTest } from './bugitems.ts'
 import { short } from './names.ts'
 import type { Queued } from './inbox.ts'
@@ -17,20 +17,20 @@ export const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder i
   'CHANGELOG section: a test fix goes out with the next bugs or features release. A test of the app is yours to ' +
   'fix; dev/ is otherwise not.'
 
-// What the tests runner does instead of WORK.md's Tests section: its item is one failing test (or one test file), so it runs that file
-// and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a fix, never the full
-// suite"; the full suite is the tests job's)
+// What the tests runner does instead of WORK.md's Tests section: its item is one failing test (or one test binary), so it runs
+// that test and its crate and never more (the maintainer, 2026-10-21: "it runs only the failing test's file to confirm a
+// fix, never the full suite"; the full suite is the tests job's)
 export const TESTS_NOTE = '\n\nRUN ONE FILE, overrides steps 3 and 5 on running tests (the maintainer, 2026-10-21, on the tests ' +
   'runner: "it runs only the failing test\'s file to confirm a fix, never the full suite"): find why the test fails ' +
-  '(`TEST_JOBS=4 nice -n 10 tests/run.sh <module>.<Class>.<test>` alone), fix the code or the test so it passes for the ' +
-  'right reason, then run that test\'s module once: `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`. Never the whole ' +
-  'suite and never a whole other module; the tests job tests the release. ' +
+  "(its `cargo nextest run -E '...'` from the item, by `$HOME/.cargo/bin/cargo`, alone), fix the code or the test so it " +
+  'passes for the right reason, then run its crate once: `cargo nextest run -p <crate>`. Never the whole workspace and ' +
+  'never another crate; the tests job tests the release. ' +
   'Write no page test of your own (a test that draws the dashboard or panel in a browser). A page test that is your item ' +
   'you fix like any test, alone.'
 
 export const TESTS_PLAN_NOTE = 'You are the TESTS runner: your folder is ../pr-watch-work/testfix wherever the steps say ' +
   '../pr-watch-work/dev, and your item is the first of the tests queue (dev/queue/tests/): a failing test, ' +
-  'to be run alone (`tests/run.sh <module>.<Class>.<test>`), never the full suite. ' +
+  "to be run alone (its `cargo nextest run -E '...'`, then its crate: `cargo nextest run -p <crate>`), never the workspace. " +
   'A page test that is your item is planned and fixed like any test. '
 
 export const MOST_BATCH = 5                         // items in one session, unless they share the first one's test file
@@ -43,9 +43,8 @@ export type RecheckWorld = {
   say(line: string): void
 }
 
-// Each test of an item's text, "`tests/run.sh <test>`", once, in order
-export const testsOf = (text: string) =>
-  [...new Set([...text.matchAll(/`tests\/run\.sh ([^`\s]+)`/g)].map((m) => m[1]!))]
+// Each test of an item's text, named by its nextest filter (cargo.ts's aloneOf), once, in order
+export const testsOf = namesOf
 
 // A flaky item passes in a rerun: a pass proves nothing
 export const flaky = (text: string) => text.includes('Flaky:')
@@ -84,13 +83,14 @@ export function pickBatch(work: Queued[]): BatchItem[] {
 export const textOf = (queue: Queued[], subject: string) =>
   words(queue.find((q) => sameTitle(q.title, subject))?.text ?? '')
 
-// Which of <tests> a run's log says still fail (<lines>, the exit <status>); null when no test ran (no "Ran N tests"
-// line). A run that failed and named none of them: all of them
+// Which of <tests> a run's log says still fail (<lines>, the exit <status>); none when it passed; null when it failed
+// and no test ran (no nextest Summary line). A run that failed and named none of them: all of them
 export function failingOf(tests: string[], lines: string[], status: number | null): string[] | null {
-  if (!lines.some((l) => /^Ran \d+ tests?/.test(l))) return null
+  const log = lines.join('\n')
   if (status === 0) return []
-  const failed = failedLines(lines).map((l) => failedOf(l).test)
-  const named = tests.filter((t) => failed.some((f) => f === t || f.startsWith(t + '.')))
+  if (ranOf(log) === null) return null
+  const failed = nextestFailures(log).map((l) => failedOf(l).test)
+  const named = tests.filter((t) => failed.includes(t))
   return named.length ? named : tests
 }
 

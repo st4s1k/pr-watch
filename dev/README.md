@@ -137,8 +137,9 @@ parks and the queue goes on. Shipping never waits for the full suite.
   untested (fully)"). A bugs push bumps the patch, a features push the minor (2026-10-26: "Lane rule + cut check").
 - The tests job (tmux `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
   release tag or something, and you can add bugfixes to the queue later") tests each new release; each release runs
-  the tests of the files changed (2026-10-13: "yes" to "test only what changed on each release with the full suite
-  nightly"). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the
+  the crates its change touched and the crates that depend on them, the night's run the whole workspace, by `cargo
+  nextest run` and `cargo test --doc` (2026-10-13: "yes" to "test only what changed on each release with the full
+  suite nightly"). A real failure becomes an S · bug item. After each run it scans origin/main with SonarQube and checks the
   bundled third-party files for known holes (2026-10-27: "Queue it").
 - The errors loop (tmux `pr-watch-errors`; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
@@ -288,7 +289,7 @@ back to their places (`runner/ts/vipneeds.ts`, `board-window/src/reader/vipneeds
 
 The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
 runner to run in parallel, and not pile up". The tests job's failing tests go to `dev/queue/tests/`; the fourth runner
-(tmux `pr-watch-testfix`) is the bug runner's loop on that list. Its sessions run only the failing test's file, and
+(tmux `pr-watch-testfix`) is the bug runner's loop on that list. Its sessions run the failing test alone by its nextest filter, then its crate, and
 start each item at once, whatever this Mac's load (the maintainer, 2026-10-22: "I don't like that load is stopping the
 tests queue").
 

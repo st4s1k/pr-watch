@@ -1,11 +1,10 @@
-// What the tests job runs on a release (runner/ts/testpick.ts): when the night's run is due, a release's names from
-// tests/changed.py's (ALL: every test), test_pages's Pictures left out, and the plan of a run. The loop that uses them:
-// testsloop.test.mjs; the real world (git, tests/changed.py): testsreal.test.mjs. Run by node's own test
-// runner (devboard/check.sh runner):
+// What the tests job runs on a release (runner/ts/testpick.ts): when the night's run is due, the crates a release's changed
+// files belong to and their dependents, and the plan of a run. The loop that uses them: testsloop.test.mjs; the real
+// world (git, cargo metadata): testsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { lastNight, nightDue, planRun, releaseTests } from '../testpick.ts'
+import { cratesOf, lastNight, nightDue, planRun } from '../testpick.ts'
 
 const AT = (d, h, m = 0) => new Date(2026, 9, d, h, m)
 
@@ -18,28 +17,34 @@ test("the night's run is due from 02:00, once: one ended since the last 02:00 is
   assert.equal(nightDue(AT(10, 9), AT(7, 3)), true) // nights the Mac slept through: one run
 })
 
-test('a release names what tests/changed.py names; ALL is every test; test_pages by its classes, Pictures left out', () => {
-  const pages = ['Colours', 'Pages', 'Pictures']
-  assert.deepEqual(releaseTests(['errors.tests.test_plugin', 'test_architecture'], [], pages),
-    ['errors.tests.test_plugin', 'test_architecture'])
-  assert.deepEqual(releaseTests(['ALL'], ['test_a', 'test_pages', 'errors.tests.test_plugin'], pages),
-    ['test_a', 'test_pages.Colours', 'test_pages.Pages', 'errors.tests.test_plugin'])
-  const every = ['test_a', 'errors.tests.test_plugin']                    // test_gone and test_old deleted
-  assert.deepEqual(releaseTests(['test_gone', 'test_a.A.test_x', 'errors.tests.test_old', 'errors.tests.test_plugin'], every,
-    []), ['test_a.A.test_x', 'errors.tests.test_plugin'])
-  assert.deepEqual(releaseTests(['test_pages', 'test_pages.Pictures', 'test_pages.Pictures.test_readme'], [], pages),
-    ['test_pages.Colours', 'test_pages.Pages'])
-  assert.deepEqual(releaseTests(['test_pages'], [], []), ['test_pages'])   // its classes not read: whole, nothing skipped
-  assert.deepEqual(releaseTests([], ['test_a'], pages), [])
+const PKGS = [
+  { name: 'prw-core', dir: 'crates/core', lib: true, deps: [] },
+  { name: 'prw-cards', dir: 'crates/features/cards', lib: true, deps: ['prw-core'] },
+  { name: 'prw', dir: 'crates/prw', lib: true, deps: ['prw-cards', 'prw-core'] },
+  { name: 'prw-lone', dir: 'crates/lone', lib: false, deps: [] },
+]
+
+test('a changed file: its crate and every crate that depends on it, sorted; the rest none', () => {
+  assert.deepEqual(cratesOf(['crates/features/cards/src/a.rs'], PKGS), ['prw', 'prw-cards'])
+  assert.deepEqual(cratesOf(['crates/core/src/a.rs', 'crates/lone/x.rs'], PKGS), ['prw', 'prw-cards', 'prw-core', 'prw-lone'])
+  assert.deepEqual(cratesOf(['docs/a.md', 'dev/b.ts'], PKGS), [])
+  assert.deepEqual(cratesOf([], PKGS), [])
 })
 
-test("a run's plan: the night's when due or nothing tested yet, else the changed files' tests", () => {
-  const w = { changedSince: () => ['a.py'], covering: () => ['test_a'], everyTest: () => ['test_a', 'test_b'],
-    pageClasses: () => [] }
-  assert.deepEqual(planRun(w, 'sha', 'v1', true), { kind: 'nightly', tests: [], said: "the full suite, the night's run" })
+test('the whole workspace (null): Cargo.lock, the root Cargo.toml, a crates/ file in no package, no package list', () => {
+  assert.equal(cratesOf(['Cargo.lock'], PKGS), null)
+  assert.equal(cratesOf(['docs/a.md', 'Cargo.toml'], PKGS), null)
+  assert.equal(cratesOf(['crates/new/src/a.rs'], PKGS), null)
+  assert.equal(cratesOf(['crates/core/a.rs'], null), null)
+})
+
+test("a run's plan: the night's when due or nothing tested yet, else the changed files' crates", () => {
+  const w = { changedSince: () => ['crates/features/cards/a.rs'], packages: () => PKGS }
+  assert.deepEqual(planRun(w, 'sha', 'v1', true), { kind: 'nightly', packages: null, said: "the full suite, the night's run" })
   assert.equal(planRun(w, 'sha', '', false).kind, 'nightly')
-  assert.deepEqual(planRun(w, 'sha', 'v1', false), { kind: 'changed', tests: ['test_a'],
-    said: "the changed files' tests (1 file since v1)" })
-  const empty = { ...w, changedSince: () => [], covering: () => { throw new Error('not asked') } }
-  assert.deepEqual(planRun(empty, 'sha', 'v1', false).tests, [])
+  assert.deepEqual(planRun(w, 'sha', 'v1', false), { kind: 'changed', packages: ['prw', 'prw-cards'],
+    said: "the changed files' tests (1 file since v1: prw prw-cards)" })
+  const docs = { ...w, changedSince: () => ['docs/a.md'] }
+  assert.deepEqual(planRun(docs, 'sha', 'v1', false).packages, [])
+  assert.equal(planRun({ ...w, changedSince: () => null }, 'sha', 'v1', false).packages, null)
 })

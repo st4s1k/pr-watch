@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cargoCheck, CARGO_MISSING, failedTests, RUST, RUST_NOTE } from '../cargo.ts'
+import { aloneOf, cargoCheck, CARGO_MISSING, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST, RUST_NOTE }
+  from '../cargo.ts'
 import { cargoFailing } from '../ship.ts'
 import { runCargo, took } from '../cargoworld.mjs'
 
@@ -190,4 +191,32 @@ test('runCargo: cargo runs at the root when its Cargo.toml has [workspace], else
 test('a change under crates/ or at the root Cargo files starts the check', () => {
   for (const f of ['crates/core/src/lib.rs', 'Cargo.toml', 'Cargo.lock']) assert.ok(RUST.test(f), f)
   for (const f of ['dev/Cargo.toml', 'README.md']) assert.ok(!RUST.test(f), f)
+})
+
+test('nextestFilter and namesOf round trip for lib, integration and bin ids; aloneOf runs one test', () => {
+  for (const name of ['prw-core::a::b', 'prw::testsuite::m::t', 'prw::bin/prw::t']) {
+    assert.deepEqual(namesOf(`Alone: \`${aloneOf(name)}\`. And ${aloneOf(name)} again.`), [name])
+  }
+  assert.equal(nextestFilter('prw-core::t'), 'package(=prw-core) & (test(=t))')
+  assert.equal(nextestFilter('prw::testsuite::m::t'),
+    'package(=prw) & (test(=testsuite::m::t) | test(=m::t))')
+})
+
+test('nextestFailures names each failed test with the line after its panic; ranOf reads the Summary', () => {
+  const log = [
+    '        PASS [   0.082s] (170/316) prw::testsuite switch_app::ok',
+    '        FAIL [   5.850s] (172/316) prw::testsuite status_sessions::the_x',
+    '  stderr ───',
+    '',
+    "    thread 'status_sessions::the_x' (3) panicked at prw/tests/testsuite/status_sessions.rs:72:5:",
+    '    assertion `left == right` failed',
+    '        FAIL [   1.0s] (173/316) prw-core a::b',
+    '    nothing here',
+    '     Summary [ 197.9s] 925 tests run: 925 passed, 10 skipped',
+  ].join('\n')
+  assert.deepEqual(nextestFailures(log), [
+    'FAIL prw::testsuite::status_sessions::the_x: assertion `left == right` failed',
+    'FAIL prw-core::a::b: (no error line)'])
+  assert.equal(ranOf(log), 925)
+  assert.equal(ranOf('nothing'), null)
 })

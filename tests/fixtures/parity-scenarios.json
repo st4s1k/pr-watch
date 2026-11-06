@@ -1,0 +1,42 @@
+{
+ "parity-merge": {
+  "fixture": "parity-mine",
+  "config": {
+   "auto_merge": {
+    "on": true
+   },
+   "auto_review": {
+    "on": false
+   }
+  }
+ },
+ "parity-mine-auto": {
+  "fixture": "parity-mine-feedback",
+  "config": {
+   "auto_review": {
+    "background": true,
+    "quiet_minutes": 0
+   },
+   "auto_merge": {
+    "on": true
+   }
+  }
+ },
+ "parity-reviewed-quiet": {
+  "fixture": "parity-reviewed",
+  "config": {
+   "auto_review": {
+    "on": false
+   }
+  }
+ },
+ "parity-reviewed-auto": {
+  "fixture": "parity-reviewed",
+  "config": {
+   "auto_review": {
+    "background": true,
+    "quiet_minutes": 0
+   }
+  }
+ }
+}

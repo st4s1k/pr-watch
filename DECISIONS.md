@@ -1178,6 +1178,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `prw not-mine` takes a comment's id too, kept as "not changed", with nothing posted. A public reply never names a
   session. It says what changes or why not. Why: on 2026-11-06 two fix sessions started beside ORD-028-orders and did
   its work twice, and a reply on a PR said "ORD-028-orders takes this one".
+  Then (2026-11-06, 13:55, from reply-not-seen). Your session that holds a PR is told what waits on it, as the old
+  app did (bin/devtell.py). Each new comment is told once, by its own id, with its text. A reply in an old thread
+  counts as new. An item told to your session may get no reply, ack or not-mine for 10 min. Then the fix session
+  takes over, but never while your session waits at a prompt. The card says who holds the PR and since when
+  (bin/takeover.py). Why: on 2026-11-06 Lena replied on orders#182 at 09:46. PR Watch told nobody. ORD-028-orders
+  sat at a prompt, and the maintainer had to tell the fix session by hand. Quiz pick "Old app's rule".
 - **A change the ticket's session hands a fix session goes through PR Watch; the fix session stages it and PR Watch
   pushes.** `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as
   h1, h2, … and tells the PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that
@@ -6817,6 +6823,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   app item with neither a "Speeds:" line nor "Placed: last". Comfort goes to `later/` with "Placed: last", and
   `--force` skips the check, as the runners' own adds use it (tools item queue-add-comfort-to-later). Why: comfort
   items went into tools twice on 2026-11-04, and their kind does not tell comfort from speed. The maintainer said yes.
+  Then (2026-11-06, 13:55, from review-card-look). One exception to the hold. The running review card's look A2
+  (review-card-look-a2, chosen 2026-10-26) builds now, after the card's data fix 6b0c89bbe. Why: the maintainer
+  called the card "not polished/beautiful" on 2026-11-06. Quiz pick "Build A2 now".
 - **The devboard's usage figures and its own commands move to Rust now (2026-11-04).** The devboard runs `usage` and
   its eight own commands in Rust, as `devboard run <command>` inside its own program. The eight are gate-set,
   session-window, lane-mark, endsession, set-setting, api-credit, antigravity and the restart. `run-queue.sh` forwards them, so hooks and

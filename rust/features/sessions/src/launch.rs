@@ -182,6 +182,12 @@ fn run(
     if let Some(plugin) = session_skills(state_dir, options.words) {
         command.extend(["--plugin-dir".into(), plugin.display().to_string()]);
     }
+    // the ticket's `$WORK`: the guard names it (`settings_json`), and Claude Code must too, or its first `ls` is refused
+    if let Some(work) = ticket_work(state_dir, options.words, job.ticket) {
+        std::fs::create_dir_all(&work)
+            .map_err(|why| format!("{} cannot be made: {why}", work.display()))?;
+        command.extend(["--add-dir".into(), work.display().to_string()]);
+    }
     command.extend([
         "--settings".into(),
         settings_json(&prw, state_dir, options, job, id).to_string(),
@@ -229,6 +235,11 @@ fn tickets_folder(setting: &str, kind: Kind) -> Option<PathBuf> {
         _ => PathBuf::from(setting),
     };
     dir.is_dir().then_some(dir)
+}
+
+/// A plan or build session's ticket folder (`$WORK`), the one place the guard and `--add-dir` both take it from.
+fn ticket_work(state_dir: &Path, kind: Kind, ticket: &str) -> Option<PathBuf> {
+    (kind.on_ticket() && !ticket.is_empty()).then(|| paths::ticket_work(state_dir, ticket))
 }
 
 /// The same for every kind: whose session it is, where `prw` and the state folder are, the Docker config, and gh
@@ -281,7 +292,7 @@ fn settings_json(prw: &Path, state_dir: &Path, options: &Options, job: &Job, id:
     // a plan or build session also writes its ticket's folder and reads the skills (never writes them)
     let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
     let mut folders = vec![options.folder.clone()];
-    folders.extend(on_ticket.then(|| paths::ticket_work(state_dir, job.ticket)));
+    folders.extend(ticket_work(state_dir, options.words, job.ticket));
     let limits = json!({
         "kind": options.words.spec().name,
         "folders": folders,

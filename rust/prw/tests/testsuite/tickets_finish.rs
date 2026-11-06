@@ -161,7 +161,7 @@ fn a_session_that_did_not_say_done_in_two_hours_is_one_error_and_ends() {
         1,
         "once, not at each check"
     );
-    assert_eq!(heard(&w, "merged"), 1, "no second word");
+    assert_eq!(heard(&w, "API-2's PR #167 merged"), 1, "no second word");
 }
 
 fn comment(id: &str, who: &str, text: &str) -> Value {

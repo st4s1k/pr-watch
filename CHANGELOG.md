@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A plan or build session lists its ticket folder
+
+- **Fixed** A plan or build session could not list its ticket's notes folder (`~/.pr-watch/tickets/<KEY>`): Claude Code refused the `ls` as a path outside the session's folders, and one plan session took that for no shell at all and sat stuck until it was closed. The session now starts with that folder added, as a review has `tickets_dir`.
+- **Changed** The first prompt of a plan or build session says a refused shell command is one command, not a shut shell, and to try the `prw` word or the Read and Glob tools before it stops.
+
 ### A ticket goes to Done when Jira shows a Done status, from any step
 
 - **Fixed** A ticket whose Jira status is of the Done category now reads Closed after the next check, from any step.

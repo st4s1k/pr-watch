@@ -117,3 +117,38 @@ fn a_fix_session_that_runs_hears_no_new_comment_while_your_session_holds_the_tic
     );
 }
 
+#[test]
+fn not_mine_hands_a_comment_back_by_its_id_with_no_public_reply() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    then_check(&w, T0);
+    let run = prw(
+        &w,
+        T10,
+        &[
+            "not-mine",
+            "orders",
+            "167",
+            "the ticket's session has it",
+            "t-1",
+        ],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert!(run.out.contains("t-1"), "{}", run.out);
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let said: String = db
+        .query_row(
+            "SELECT value FROM serve WHERE name = 'note:said:orders#167/t-1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(said, "not changed: the ticket's session has it");
+    let replies: i64 = db
+        .query_row("SELECT count(*) FROM replies", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(replies, 0, "nothing drafted for GitHub");
+    let none = prw(&w, T10, &["not-mine", "orders", "167", "why", "t-9"]);
+    assert_ne!(none.code, 0);
+}

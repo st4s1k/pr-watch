@@ -185,7 +185,11 @@ const FIX: Spec = Spec {
     name: "fix",
     words: &[
         word("ack", &[""], "mark a finding as read"),
-        word("not-mine", &[""], "say a finding is not for this PR"),
+        word(
+            "not-mine",
+            &[""],
+            "say a finding or a comment is not for this PR",
+        ),
         OPEN,
         word("reply", &[""], "answer a finding or a teammate's comment"),
         word("comment", &[""], "give your word on a teammate's comment"),

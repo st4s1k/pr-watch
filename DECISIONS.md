@@ -6011,6 +6011,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   them on, but the fallback still would work", "as soon as available use those", "API > Antigravity (Claude) >
   Antigravity (Argon - or latest strongest for coding) > Subscription", quiz "It stays", "if it can be code only, no
   token usage, then hourly is ok", "Keep plan off Argon" (tools item source-order).
+  Then (2026-11-06, 13:36): the order is set in Settings, not in code. A small Sources table under By size holds a Plan
+  order and a Build order, shared by all runners; each step is a source, and Antigravity steps also name a model, picked
+  from the models agy lists live, so a new Google model shows up by itself. API and subscription steps use the runner's
+  own Plan or Build model and By size effort. Steps can be added, removed and moved. A runner's Source dropdown says
+  "Order" or holds it to one source. The defaults are today's: Plan API, Antigravity Claude, subscription; Build adds
+  Antigravity Argon before the subscription. Why: the maintainer, "I want to be able to configure in settings what I
+  want for plan and for build, what kind of approach, not hardcode (no argon for planning) what if google releases a
+  cool coding model", quiz "One per stage" and "Runner's model".
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they

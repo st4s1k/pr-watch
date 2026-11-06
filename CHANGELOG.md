@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.310.4 · 2026-11-06
 
 ### After a push, a card reads as it did in the old app
 - **Fixed** A pushed PR's card now says "Reviewed at fe20000" with the head cut to 7 letters, and a new PR that

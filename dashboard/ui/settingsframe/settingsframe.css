@@ -22,11 +22,14 @@
   .cfgnav .chev, .cfgnav .sum { display: none; }
   .cfgnav .apart { border-top: 1px solid var(--line); margin: var(--space-s) var(--space-xs); }
   .cfgnav a[data-sec="advanced"]:not(.here) .nm { color: var(--muted); }
-  .cfgmain { flex: 1; min-width: 0; padding: var(--space-m) var(--pad) 0; }
+  .cfgmain { flex: 1; min-width: 0; padding: var(--space-m) var(--pad) 0; display: flex; flex-direction: column; }
+  .cfgsec, .cfgsec > form { flex: 1; display: flex; flex-direction: column; }   /* the bar's margin-top: auto ends the sheet, whatever the content */
   .cfgsec > h1 { margin: 0; font-family: var(--font-title); font-size: var(--size-heading); font-weight: 650; color: var(--title); letter-spacing: -.01em; }
   .cfgsec > .secsub { color: var(--muted); font-size: var(--size-small); margin: 2px 0 var(--space-m); }
   .cfgback { display: none; margin-bottom: var(--space-s); }
-  .cfgsec .path { margin: 18px 0 0; color: var(--muted); font-size: var(--size-small); word-break: break-all; }
+  .cfgsec .path { margin: 18px 0 0; padding-bottom: var(--space-m); color: var(--text); font-size: var(--size-small); word-break: break-all; }
+  .cfgsec .path .plab { font-weight: 600; margin-right: var(--space-xs); }   /* "Config file", then the grey path */
+  .cfgsec .path .pfile { color: var(--muted); }
   details.advanced { margin-top: var(--space-s); }
   details.advanced > summary { cursor: default; color: var(--muted); padding: 6px 0; }
   .cfgsec .rule-lines { font: var(--size-small) ui-monospace, "SF Mono", Menlo, monospace; background: var(--grey-bg); border-radius: var(--radius-m);
@@ -35,7 +38,8 @@
   .cfgmain .empty { color: var(--muted); padding: 18px 0; }
 
   /* a field: its name in the label column, then the field, the red line under it */
-  .field { display: grid; grid-template-columns: 180px 1fr; gap: var(--space-xs) var(--space-m); align-items: start; padding: 9px 0; border-top: 1px solid var(--hair); }
+  .field { --field-edge: 10px;   /* a typed field's border and padding: its text starts this far in */
+    display: grid; grid-template-columns: 180px 1fr; gap: var(--space-xs) var(--space-m); align-items: start; padding: 9px 0; border-top: 1px solid var(--hair); }
   .field .top { display: flex; align-items: flex-start; min-width: 0; }
   .field .name { font-weight: 600; padding-top: 6px; }
   .field .top .swhelp { margin-top: 9px; }
@@ -50,14 +54,20 @@
   .plabel { color: var(--muted); font-size: var(--size-small); }
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }
-  /* a one-line field (Settings and setup) is a value on a dotted underline like the dropdowns: no box, no fill; hover and
-     focus show a soft box in the same space, so nothing moves. The search and a box of several lines keep their box. */
+  /* a one-line field (Settings and setup) is a value on a thin solid line (solid means type, dotted means pick, as the
+     dropdowns): no box, no fill, the line at 3:1 against the panel (--field-line); hover and focus show a rounded box in
+     the theme's accent in the same space, so nothing moves. The first field of a row sits its edge and padding (--field-edge)
+     left, so its text starts where a dropdown's word, the switch and the tiles do. The search and a box of several lines
+     keep their box. */
   .field input[type=text], .field input[type=number], .field input[type=password], .repo-row input[type=text], .raddrow input,
   .changebox input[type=text], .addrow input[type=text] { width: 100%; padding: 6px 9px; border: 1px solid transparent;
-    border-bottom: 1px dotted var(--muted); border-radius: var(--radius-m); background: none; color: var(--text); font: inherit; }
+    border-bottom: 1px solid var(--field-line); border-radius: 0; background: none; color: var(--text); font: inherit; }
+  .field:not(.wide) .control > input:first-child { margin-left: calc(-1 * var(--field-edge)); }
   .field input:not(:disabled):hover, .field input:focus, .repo-row input:not(:disabled):hover, .repo-row input:focus,
   .raddrow input:not(:disabled):hover, .raddrow input:focus, .changebox input:not(:disabled):hover, .changebox input:focus,
-  .addrow input:not(:disabled):hover, .addrow input:focus { border: 1px solid var(--line); background: var(--bg); }
+  .addrow input:not(:disabled):hover, .addrow input:focus { border: 1px solid var(--hl); border-radius: var(--radius-m); background: var(--bg); }
+  .field input[type=number]::-webkit-inner-spin-button, .field input[type=number]::-webkit-outer-spin-button { opacity: 0; }   /* both number fields: arrows on hover and focus only */
+  .field input[type=number]:hover::-webkit-inner-spin-button, .field input[type=number]:focus::-webkit-inner-spin-button { opacity: 1; }
   .field input[type=search]:hover, .field input[type=search]:focus { background: var(--bg); }
   .field input::placeholder, .repo-row input::placeholder, .raddrow input::placeholder, .changebox input::placeholder,
   .addrow input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
@@ -109,7 +119,7 @@
   .repo-found .tag, .repo-found .meta { color: var(--muted); font-size: var(--size-small); }
 
   /* the bar: Undo last save at the left, the note, the changes, Discard, Save; it stays in view while the section scrolls */
-  .actions { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: var(--space-m) calc(-1 * var(--pad)) 0;
+  .actions { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: auto calc(-1 * var(--pad)) 0;
     padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--panel); border-radius: 0 0 var(--radius-l) 0; }
   .actions .count { color: var(--muted); font-size: var(--size-small); }
   .actions .note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--amber); font-size: var(--size-small); }

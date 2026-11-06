@@ -36,6 +36,8 @@ in `config.json`, and it makes no Save.
 
 ### Merged PRs stay for
 
+Under **More options**, the fold under Reduce animations (the sidebar's Advanced is another page).
+
 How long a PR that merged stays on the page: others' in the Merged list at the end of All, yours in the
 same list at the end of My PRs ([a merged PR](../../using/cards/README.md#a-merged-pr)). × takes one off the
 page, a list's Clear all every one of that list; Delete branch deletes its branch on GitHub, after it asks. Off: a

@@ -4,10 +4,12 @@
 @layer components {
   .cfgside { flex: 0 0 190px; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
   .cfgside .cfgnav { flex: 1 1 auto; min-height: 0; border-right: 0; }
-  .cfgfoot { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 14px 14px; }
-  .cfgout { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
+  .cfgfoot { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 10px 14px; }
+  .cfgfoot a { align-self: stretch; padding: 7px 10px; border-radius: var(--radius-m); }   /* a row like the sections': one box edge, one text edge */
+  .cfgfoot a:hover { background: var(--grey-bg); }
+  .cfgout { align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
   .cfgout[hidden] { display: none; }
-  .cfgline { border-top: 1px solid var(--line); margin-top: 4px; }
+  .cfgline { border-top: 1px solid var(--line); margin-top: var(--space-xs); }
   #cfgUninstall { width: 100%; padding: 8px 12px; border: 0; border-radius: var(--radius-m); background: var(--red); color: var(--on-red);
     font-weight: 650; box-shadow: none; }
   #cfgUninstall:hover { filter: brightness(1.08); }
@@ -16,5 +18,7 @@
     .cfgside .cfgnav { flex: none; overflow: visible; }
     #settings.picked .cfgside, #settings.searching .cfgside { display: none; }
     .cfgfoot { padding: 14px 16px 20px; gap: 10px; }
+    .cfgfoot a { padding: 0; border-radius: 0; }
+    .cfgfoot a:hover { background: none; }
   }
 }

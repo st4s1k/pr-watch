@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### PR Watch's session-only skills load only in its own sessions
+- **Changed** Four skills no longer show up in your own Claude sessions: `pr-check`, `pr-conflict`, `pr-fix` and `pr-implement`. Only the sessions PR Watch starts load them.
+- **Changed** `prw install` keeps their copies in the state folder and links them in `session-skills/`, a plugin folder. Fix, conflict, check, plan and build sessions get it with `--plugin-dir`.
+- **Changed** `prw install` and an update remove the old link in `~/.claude/skills` once. A link of your own, or a folder of your own, stays. Your edits stay in the copy.
+
 ### The page's two answers keep the old shape
 
 - **Fixed** My tickets no longer shows "undefined undefined" under a subtask with a session, and My PRs groups its PRs under their story again. The ticket's card in the Rust app now says `say`, `owner` and `tone` as before, and `/api/tickets/groups` answers `tickets` as a map by key.

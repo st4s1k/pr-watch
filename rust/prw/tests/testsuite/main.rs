@@ -124,6 +124,7 @@ mod session_events;
 mod session_now;
 mod session_page;
 mod session_row;
+mod session_skills;
 mod session_surface;
 mod session_tool_words;
 mod sessions;

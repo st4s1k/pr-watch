@@ -6583,6 +6583,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer's own sessions. They load in the sessions PR Watch starts in tmux. The builder picks the mechanism after
   checking it works there: a plugin folder passed to those sessions, or typed-only skills the first prompt invokes. An
   earlier link is removed once. Amends "The installed skills are your copy..." (a Then line there points here).
+  Built (2026-11-06): a plugin folder, `<state>/session-skills/` (`.claude-plugin/plugin.json` and `skills/<name>`,
+  links to the copies), passed with `--plugin-dir` to the fix, conflict, check, plan and build sessions; a session
+  invokes the skill by its plain name, as before. Checked with a real `claude -p --plugin-dir` run that loaded a skill
+  only the folder held.
   Why: the maintainer, quiz 2026-11-01 about 18:05, pick 1: "all 4"; the skills are only for sessions PR Watch starts,
   and every description in every request costs tokens and wrong skill picks.
 - **writing-std and unslop are one standard, every unslop rule kept whole (2026-11-01, 2026-11-03).** pstack's unslop

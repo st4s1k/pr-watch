@@ -18,6 +18,7 @@ pub(crate) fn dirty() -> (World, Remote, PathBuf) {
     github(&w, &remote, json!({}));
     assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
     assert_eq!(kept(&w.s, FIXING)["state"], "fixing");
+    assert_eq!(prw(&w, T0, &["switch", FIXING, "auto_fix", "on"]).code, 0);
     let run = w.s.prw(&["checkout", "orders", "167"]);
     assert_eq!(run.code, 0, "{}", run.err);
     let folder = PathBuf::from(run.out.trim());

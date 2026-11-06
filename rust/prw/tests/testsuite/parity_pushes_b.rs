@@ -25,6 +25,7 @@ fn log_of(w: &World, tag: &str) -> String {
 /// A world with PR 167 in Fixing (the picture's findings), a plan session of ORD-5 running, and a fix staged.
 fn staged_world() -> (World, Remote) {
     let w = World::new(CONFIG);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     send(
         &w.s,
@@ -240,6 +241,7 @@ fn at(w: &World, now: &str, words: &[&str]) -> testkit::Run {
 #[test]
 fn tell_again_sends_the_open_work_to_the_session_once_more() {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, true);
     at(&w, T0, &["check", "--once"]);
@@ -291,6 +293,7 @@ fn end(w: &World) {
 #[test]
 fn a_fix_session_that_ended_twice_is_not_started_a_third_time() {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, true);
     at(&w, T0, &["check", "--once"]);
@@ -314,6 +317,7 @@ fn a_fix_session_that_ended_twice_is_not_started_a_third_time() {
 #[test]
 fn a_ticket_s_plan_or_build_session_never_hears_a_pr_s_findings() {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote, false);
     at(&w, T0, &["check", "--once"]);

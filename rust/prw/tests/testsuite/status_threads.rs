@@ -235,6 +235,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     let w = World::new(FIXING);
     mine_github(&w);
     at(&w, T0, &["check", "--once"]);
+    at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
     let job = kept(&w.s, "orders#167")["job"]
         .as_str()
         .unwrap()
@@ -442,6 +443,7 @@ fn a_card_has_no_tell_while_no_session_is_told_and_no_work_waits() {
     let w = World::new(FIXING);
     quiet_github(&w);
     at(&w, T0, &["check", "--once"]);
+    at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
     let server = serve(&w, T0);
     let quiet = card(&server);
     assert!(quiet["thread"]["tell"].is_null(), "{quiet}");

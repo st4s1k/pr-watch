@@ -79,6 +79,7 @@ fn hook(w: &World, folder: &str, command: &str) -> Run {
 #[test]
 fn findings_about_the_description_go_to_the_fix_session_which_edits_it() {
     let w = World::new(CONFIG);
+    common::auto_on(&w.s, "orders#167");
     let remote = remote(&w.s);
     github(&w, &remote.head);
     ok(&prw(&w, "rev", T0, &["check", "--once"]));

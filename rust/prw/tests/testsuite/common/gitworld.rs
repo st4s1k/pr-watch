@@ -206,6 +206,22 @@ pub fn kept(s: &Sandbox, key: &str) -> Value {
         .clone()
 }
 
+/// A new PR starts with Auto-push off; a world that stages a fix to see it pushed has it on, unless the test chose.
+fn push_unless_chosen(s: &Sandbox) {
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    let chosen: i64 = db
+        .query_row(
+            "SELECT count(*) FROM switches WHERE key = 'orders#167' AND name = 'auto_push'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    if chosen == 0 {
+        let on = s.prw(&["switch", "orders#167", "auto_push", "on"]);
+        assert_eq!(on.code, 0, "{}", on.err);
+    }
+}
+
 /// The PR's worktree as `prw checkout` makes it, with `name` written and staged.
 pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
     let run = s.prw(&["checkout", "orders", "167"]);
@@ -213,5 +229,6 @@ pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {
     let folder = PathBuf::from(run.out.trim());
     std::fs::write(folder.join(name), text).unwrap();
     git(s, &folder, &["add", name]);
+    push_unless_chosen(s);
     folder
 }

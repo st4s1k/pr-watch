@@ -39,6 +39,14 @@ impl Drop for World {
     }
 }
 
+/// Auto-fix and Auto-push on for `pr`: a PR of yours first met starts with both off, and these tests need them on.
+pub fn auto_on(s: &Sandbox, pr: &str) {
+    for name in ["auto_fix", "auto_push"] {
+        let run = s.prw(&["switch", pr, name, "on"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+}
+
 impl World {
     pub fn new(config: &str) -> World {
         let s = Sandbox::new(PRW);

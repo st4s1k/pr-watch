@@ -66,6 +66,7 @@ pub fn told() -> World {
 /// `told()` on the GitHub world that `github` sets up.
 pub fn told_on(github: impl Fn(&World)) -> World {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
     github(&w);
     assert_eq!(at(&w, A, &["check", "--once"]).code, 0);
     let job = kept(&w.s, "orders#167")["job"]
@@ -175,6 +176,7 @@ fn a_session_held_by_a_prompt_waits_for_you_and_is_not_called_stuck() {
 #[test]
 fn two_checks_at_the_same_moment_tell_the_session_once() {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
     mine_github(&w);
     let folder = w.folder("fix");
     w.start(
@@ -258,6 +260,8 @@ fn three_rounds_with_no_agreement_go_to_you() {
 #[test]
 fn each_fix_session_hears_only_its_own_pr() {
     let w = World::new(FIXING);
+    common::auto_on(&w.s, "orders#167");
+    common::auto_on(&w.s, "orders#168");
     let a = node(
         167,
         "me",

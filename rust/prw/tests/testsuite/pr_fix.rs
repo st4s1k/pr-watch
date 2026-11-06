@@ -143,6 +143,7 @@ fn what_prw_does_to_a_pr_part_two() {
     let at = kept(&w.s, "orders#167");
     assert_eq!(at["state"], "fixing");
     let job = at["job"].as_str().unwrap().to_string();
+    one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
     for id in ["f1", "f2", "f3"] {
         let run = prw(
             &w,
@@ -483,6 +484,7 @@ fn what_prw_does_to_a_pr_part_two() {
     );
     assert_eq!(mark.json()["ok"], true, "{}", mark.body);
     assert_eq!(posts(&w).len(), 1);
+    one_line(&prw(&w, T20, &["switch", "orders#167", "auto_push", "on"]));
     stage("fix.txt");
     let pushed = prw(&w, T20, &["fixes-staged", "orders", "167", "--json"]);
     assert_eq!(pushed.code, 0, "{}", pushed.err);
@@ -596,6 +598,7 @@ fn a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended() {
     };
     check(T0);
     assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
     check(T10);
     let session = w.session(FIX).expect("one fix session");
 
@@ -634,6 +637,7 @@ fn a_pr_in_fixing_with_nothing_open_is_freed_once_its_fix_session_is_idle_or_gon
         };
         check(T0);
         assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        one_line(&prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]));
         check(T10);
         let session = w.session(FIX).expect("one fix session");
         let id = session["id"].as_str().unwrap();
@@ -656,4 +660,33 @@ fn a_pr_in_fixing_with_nothing_open_is_freed_once_its_fix_session_is_idle_or_gon
         check(T20);
         assert_ne!(kept(&w.s, "orders#167")["state"], "fixing", "{ends}");
     }
+}
+
+/// A PR of yours met for the first time has Auto-fix and Auto-push off: no fix session starts, however long it waits,
+/// and its card shows both off. Turned on by hand, the fix session starts.
+#[test]
+fn a_pr_met_for_the_first_time_starts_with_auto_fix_and_auto_push_off() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    let check = |now| {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    check(T0);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    check(T20);
+    assert!(w.sessions().is_empty(), "Auto-fix is off for a new PR");
+    let server = Server::start(&w.s, &[("PRW_NOW", T20)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    assert_eq!(status["myPrs"][0]["autoFix"]["on"], false);
+    assert_eq!(status["myPrs"][0]["fixPush"]["on"], false);
+    drop(server);
+
+    one_line(&prw(&w, T20, &["switch", "orders#167", "auto_fix", "on"]));
+    check(T20);
+    assert!(
+        w.session(FIX).is_some(),
+        "turned on by hand, the fix session starts"
+    );
 }

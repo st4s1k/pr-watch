@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A repo's first look starts no review
+
+- **Added** Adding a repo, or the first check after the switch, starts no review by itself. Each open PR waits for its
+  next push, and its card says "from the next push (repo just added)".
+- **Changed** `prw` now holds back the first look of a repo as the old app did. A new head, a reply or a review ends
+  the wait, and the rules decide as before.
+
 ### With background off Rust starts no review session by itself
 
 - **Fixed** With `auto_review.background` off, `prw` starts no review session by itself. The check queues the passes and

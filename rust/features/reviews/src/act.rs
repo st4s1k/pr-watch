@@ -159,6 +159,9 @@ fn queue_if_needed(
     ) {
         return Ok(());
     }
+    if crate::firstlook::holds(ctx, key)? {
+        return Ok(());
+    }
     let picture = ctx.picture(key)?;
     let out_of_date = ticketprint::marked(ctx.conn, key).is_some()
         || refschange::marked(ctx.conn, key).is_some()

@@ -55,9 +55,27 @@ impl Sandbox {
         sandbox
     }
 
-    /// Replace the sandbox's config.json.
+    /// Replace the sandbox's config.json. Its repos count as looked at before (a first look starts no review; the
+    /// tests of that one call `first_look`).
     pub fn config(&self, json: &str) {
         fs::write(self.state().join("config.json"), json).expect("config.json");
+        let repos: Vec<String> = serde_json::from_str::<Value>(json)
+            .ok()
+            .and_then(|config| config["repos"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|repo| repo["name"].as_str().map(String::from))
+            .collect();
+        fs::write(
+            self.state().join("looked-repos.json"),
+            serde_json::to_string(&repos).unwrap_or_default(),
+        )
+        .expect("looked-repos.json");
+    }
+
+    /// Forget which repos were looked at: the next check is every repo's first.
+    pub fn first_look(&self) {
+        let _ = fs::remove_file(self.state().join("looked-repos.json"));
     }
 
     /// Save a Jira login the way `prw jira login` does, in the sandbox's HOME.

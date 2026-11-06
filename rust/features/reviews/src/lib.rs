@@ -10,6 +10,7 @@ mod closes;
 pub mod conflictpass;
 mod endpass;
 mod findings;
+pub mod firstlook;
 mod github;
 mod holds;
 mod hung;

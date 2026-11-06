@@ -118,6 +118,18 @@ impl Remote {
         head
     }
 
+    /// You put main under the PR's branch by hand and push it (a merge, so a conflict is solved too); its new head.
+    pub fn updated_by_hand(&self, s: &Sandbox) -> String {
+        git(s, &self.teammate, &["checkout", "-q", BRANCH]);
+        git(
+            s,
+            &self.teammate,
+            &["merge", "-q", "-s", "ours", "--no-edit", "main"],
+        );
+        git(s, &self.teammate, &["push", "-q", "origin", BRANCH]);
+        self.branch_head(s)
+    }
+
     /// A teammate pushes one more commit to the PR's branch.
     pub fn teammate_pushes(&self, s: &Sandbox) -> String {
         git(s, &self.teammate, &["checkout", "-q", BRANCH]);

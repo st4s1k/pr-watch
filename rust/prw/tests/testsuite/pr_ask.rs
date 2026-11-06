@@ -113,3 +113,30 @@ fn a_push_that_only_rebased_asks_nobody_again() {
     assert!(asked(&s).is_empty(), "{:?}", asked(&s));
     assert_ne!(kept(&s, "orders#167")["state"], "behind_main");
 }
+
+#[test]
+fn right_after_its_own_rebase_a_reviewer_with_an_open_comment_is_asked_again_as_the_old_app_did() {
+    let s = Sandbox::new(common::PRW);
+    s.config(&config(r#", "auto_rebase": {"on": true}"#));
+    let remote = remote(&s);
+    remote.main_moves(&s, "c.txt", "from main\n");
+    let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "behind");
+    node["reviews"] = json!({"nodes": [review("ann", "APPROVED", "old")]});
+    node["reviewThreads"] = json!({"nodes": [{"id": "t-ann", "isResolved": false,
+        "comments": {"nodes": [{"author": {"login": "ann", "name": "Ann"}}]}}]});
+    let note = answer(
+        &["api", "-X", "POST"],
+        &["issues/167/comments"],
+        "{}".into(),
+    );
+    open_prs_with(&s, &[(number, node)], vec![search(), post(), note]);
+    check(&s);
+    assert_ne!(
+        remote.branch_head(&s),
+        remote.head,
+        "PR Watch rebased the branch"
+    );
+    let sent = asked(&s);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].contains("reviewers[]=ann"), "{sent:?}");
+}

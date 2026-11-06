@@ -22,7 +22,7 @@ pub struct Under {
 }
 
 /// The repo's default branch as the clone knows it.
-fn default_branch(git: &Git, folder: &Path) -> String {
+pub(crate) fn default_branch(git: &Git, folder: &Path) -> String {
     git.run(
         folder,
         &[

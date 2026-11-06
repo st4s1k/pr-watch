@@ -90,11 +90,6 @@ pub fn clone_fetch(
     Ok(clone)
 }
 
-/// True once the repo has its clone: the first worktree makes it.
-pub fn has_clone(state_dir: &Path, repo: &Repo) -> bool {
-    clone_dir(state_dir, repo).join(".git").exists()
-}
-
 /// The commit the PR's worktree is moved to: `head` when the clone has it, else the branch's tip.
 fn target_of(git: &Git, clone: &Path, branch: &str, head: &str) -> String {
     let have = format!("{head}^{{commit}}");

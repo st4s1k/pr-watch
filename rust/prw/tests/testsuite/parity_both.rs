@@ -509,5 +509,15 @@ fn a_scenario_with_a_git_remote_lists_its_refs_after_each_app_and_the_old_app_re
     assert_eq!(old["moved"], true);
     assert_eq!(old["onMain"], true);
     assert_eq!(old["commits"], serde_json::json!(["change on feature-310"]));
+    // and so does prw: the same tree, the same writes (the comment, the review asked again), no ref or write differs
+    assert_eq!(run["rust"]["remote"]["refs/heads/feature-310"], *old);
+    assert_eq!(writes(&run["rust"]), writes(&run["old"]));
+    for one in run["differences"].as_array().expect("a list") {
+        let place = one["where"].as_str().expect("a place");
+        assert!(
+            !place.starts_with("remote.") && place != "writes",
+            "{place} differs"
+        );
+    }
     differences_are_the_views_own(&run);
 }

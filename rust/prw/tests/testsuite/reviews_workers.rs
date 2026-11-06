@@ -143,7 +143,8 @@ fn a_working_fix_session_holds_the_worker_and_the_queued_review_says_it_waits() 
         json!({"prs": ["orders#202"], "mine": []}),
         "the PR counts once, whatever its sessions"
     );
-    assert_eq!(reason(&state, 201), "Waits for a free worker · Name of ann");
+    // the old app's words win: a new PR reads "New PR by <name>" while it waits too (the parity run of 2026-11-06)
+    assert_eq!(reason(&state, 201), "New PR by Name of ann");
     // 202 holds the worker already: it needs no other, so its card does not say it waits
     assert_eq!(reason(&state, 202), "New PR by Name of bob");
     assert!(!ids(&w).contains(&"review-orders-201".to_string()));

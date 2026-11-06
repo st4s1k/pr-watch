@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### After a push, a card reads as it did in the old app
+- **Fixed** A pushed PR's card now says "Reviewed at fe20000" with the head cut to 7 letters, and a new PR that
+  waits for a worker says "New PR by <name>", not "Waits for a free worker".
+- **Fixed** A review session of another's PR is named `review-<repo>-<PR>`, with no ticket in it, as before.
+- **Fixed** A review pass edits its lock twice on GitHub, the first status at once and the final one, then
+  dismisses it.
+
 ## v1.310.3 · 2026-11-06
 
 ### The header's check buttons, the update line and Activity say what the old ones said

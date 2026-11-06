@@ -86,10 +86,10 @@ pub fn reason(card: &Card, turn: &str) -> String {
         "reviewing" => lock(card).map_or_else(|| "Reviewing now".into(), Lock::line),
         "ready" => format!(
             "Reviewed at {}: nothing outstanding, ready for your approval",
-            card.pic.head
+            card.pic.head.get(..7).unwrap_or(&card.pic.head)
         ),
         "queued" if base(card) == "me" && card.review["queued"]["waitsForWorker"] == true => {
-            format!("Waits for a free worker · {who}")
+            news(card).unwrap_or_else(|| format!("Waits for a free worker · {who}"))
         }
         "queued" | "me" if base(card) == "me" => {
             news(card).unwrap_or_else(|| format!("Needs your review · {who}"))

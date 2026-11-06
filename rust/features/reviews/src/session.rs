@@ -97,7 +97,7 @@ pub fn start_pass(
         claim::drop_approval(ctx.conn, &key, Some(&facts.head))?;
     }
     lockqa::clear(ctx.conn, &key)?;
-    let lock = match lock::put_up(
+    let mut lock = match lock::put_up(
         ctx.conn,
         (repo, number, &key),
         (session, &facts.head),
@@ -111,6 +111,15 @@ pub fn start_pass(
     };
     if let Err(why) = prw_push::hide::fold_old_reviews(repo, number, &lock.id) {
         prw_core::log::action(&format!("{key}: older reviews not folded: {why}"));
+    }
+    // the old app's status loop pushes the running body at once after the lock goes up: the same two edits
+    if let Err(why) = lock::refresh(
+        ctx.conn,
+        (repo, number, &key),
+        &mut lock,
+        (ctx.now, state_dir),
+    ) {
+        prw_core::log::action(&format!("{key}: first status not pushed: {why}"));
     }
     let _ = runs::begin(ctx, &key, session, 1);
     Ok(format!(

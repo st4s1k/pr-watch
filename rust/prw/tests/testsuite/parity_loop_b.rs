@@ -10,7 +10,6 @@ use testkit::Sandbox;
 use super::parity_loop::{check_once, get, log, serve, CONFIG};
 
 #[test]
-#[ignore = "gap, item rust-parity-export-log: Export writes the terminal screen, not the turns of the Claude log"]
 fn a_session_is_exported_as_the_turns_of_its_claude_log() {
     let w = common::World::new(
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#,
@@ -34,26 +33,101 @@ fn a_session_is_exported_as_the_turns_of_its_claude_log() {
         .as_str()
         .unwrap()
         .to_string();
-    let logs = w.s.home().join(".claude/projects/-work");
-    std::fs::create_dir_all(&logs).unwrap();
-    let turn = |who: &str, content: Value| json!({"type": who, "timestamp": "2026-11-04T10:00:00.000Z", "message": {"content": content}});
-    let tool = json!([{"type": "tool_use", "name": "Bash", "input": {"command": "git status", "description": "Look at the tree"}}]);
-    let entries = [
-        turn("user", json!("Fix the thing")),
-        turn("assistant", tool),
-    ];
-    let text: Vec<String> = entries.iter().map(Value::to_string).collect();
-    std::fs::write(logs.join(format!("{claude}.jsonl")), text.join("\n")).unwrap();
+    let entry = common::log_entry;
+    let tool =
+        |name: &str, input: Value| json!([{"type": "tool_use", "name": name, "input": input}]);
+    let long = (1..=9)
+        .map(|n| format!("line {n}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let result = json!([{"type": "tool_result", "content": [{"type": "text", "text": long}]}]);
+    let mut aside = entry("assistant", json!("a side chain, left out"));
+    aside["isSidechain"] = json!(true);
+    w.plant_log(
+        &claude,
+        &[
+            entry("user", json!("Fix the thing")),
+            entry(
+                "assistant",
+                tool(
+                    "Bash",
+                    json!({"command": "git status", "description": "Look at the tree"}),
+                ),
+            ),
+            entry("user", result),
+            aside,
+            entry(
+                "assistant",
+                tool("Read", json!({"file_path": "src/lib.rs"})),
+            ),
+            entry(
+                "assistant",
+                json!([{"type": "text", "text": "It is fixed."}]),
+            ),
+            entry("user", json!("Thanks")),
+        ],
+    );
     let (args, log) = (w.log("page-args"), w.log("page"));
     let server = Server::start(&w.s, &common::tag_env(&args, &log));
     let ask = json!({"repo": "orders", "pr": 121, "session": id});
     let exported = server.api("POST", "/api/terminal/export", &ask);
     assert_eq!(exported.code, 200, "{}", exported.body);
-    let md = std::fs::read_to_string(exported.json()["path"].as_str().unwrap()).unwrap();
+    let said = exported.json();
     assert!(
-        md.contains("Look at the tree") && md.contains("## Claude") && md.contains("Fix the thing"),
+        said["message"]
+            .as_str()
+            .unwrap()
+            .starts_with(&format!("Saved {id}-")),
+        "{said}"
+    );
+    let path = said["path"].as_str().unwrap();
+    assert!(
+        path.contains("/exports/") && path.ends_with(".md"),
+        "{path}"
+    );
+    let md = std::fs::read_to_string(path).unwrap();
+    // the facts, then the turns in order: PR Watch's prompt, Claude (its calls and results are one turn), you
+    let order = [
+        "# Fix session: orders #121",
+        "https://github.com/acme/orders/pull/121",
+        "## pr-watch",
+        "Fix the thing",
+        "## Claude",
+        "**Command**: Look at the tree",
+        "```sh\ngit status\n```",
+        "**Result**",
+        "line 6\n```",
+        "_… 3 more lines_",
+        "**Read** `src/lib.rs`",
+        "It is fixed.",
+        "## You",
+        "Thanks",
+    ];
+    let mut from = 0;
+    for part in order {
+        let at = md[from..]
+            .find(part)
+            .unwrap_or_else(|| panic!("{part:?} is missing or out of order in:\n{md}"));
+        from += at + part.len();
+    }
+    assert!(
+        !md.contains("line 7") && !md.contains("a side chain"),
         "{md}"
     );
+    assert_eq!(md.matches("## Claude").count(), 1, "one turn: {md}");
+    // an earlier export stays; the file is shown on the computer itself
+    let shown = w.s.open_calls();
+    assert!(
+        shown
+            .iter()
+            .any(|call| call["what"] == "reveal" && call["path"] == path),
+        "{shown:?}"
+    );
+    // a session Claude Code has no log of has nothing to export
+    std::fs::remove_dir_all(w.s.home().join(".claude/projects")).unwrap();
+    let none = server.api("POST", "/api/terminal/export", &ask);
+    assert_eq!(none.code, 404, "{}", none.body);
+    assert!(none.body.contains("nothing to export"), "{}", none.body);
 }
 
 #[test]
@@ -70,62 +144,166 @@ fn a_card_names_the_opener_by_display_name() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-chat-attachments: the chat send takes only text; files and pasted texts are dropped"]
 fn a_message_keeps_the_files_sent_with_it_where_the_session_can_read_them() {
     use common::chatworld::{open, serve_at};
     use common::ticketworld::{post, setup, ticket, T0};
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let server = serve_at(&w, "att", T0);
     let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
-    let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"}]);
+    // base64 of "hello log", of "start\nTOKEN=Zx81QpLm92Ab\nend" and of a PNG header with a secret-looking word
+    let files = json!([{"name": "run.log", "b64": "aGVsbG8gbG9n"},
+        {"name": "server.log", "b64": "c3RhcnQKVE9LRU49Wng4MVFwTG05MkFiCmVuZA=="},
+        {"name": "shot.png", "b64": "iVBORw0KGgpUT0tFTj1aeDgxUXBMbTkyQWI="}]);
+    let texts = json!([{"name": "Jira comments", "text": "long text"}]);
     let sent = post(
         &server,
         "/api/chat/send",
-        &json!({"id": id, "text": "see the log", "files": files}),
+        &json!({"id": id, "text": "see the log", "files": files, "texts": texts}),
     );
     assert_eq!(sent["ok"], true, "{sent}");
-    assert!(
-        sent["messages"].to_string().contains("run.log"),
-        "the message names the file: {sent}"
+    let mine = sent["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["who"] == "you")
+        .unwrap()
+        .clone();
+    let kept = mine["fields"]["attachments"].as_array().unwrap().clone();
+    let names: Vec<&str> = kept.iter().filter_map(|one| one["name"].as_str()).collect();
+    assert_eq!(
+        names,
+        ["Jira comments", "run.log", "server.log", "shot.png"],
+        "{mine}"
     );
-    let kept = |dir: &std::path::Path| -> bool {
-        let mut todo = vec![dir.to_path_buf()];
-        while let Some(path) = todo.pop() {
-            for entry in std::fs::read_dir(&path).into_iter().flatten().flatten() {
-                let file = entry.path();
-                if file.is_dir() {
-                    todo.push(file);
-                } else if std::fs::read_to_string(&file).is_ok_and(|text| text == "hello log") {
-                    return true;
-                }
-            }
-        }
-        false
+    let read = |at: usize| std::fs::read(kept[at]["path"].as_str().unwrap()).unwrap();
+    let place = format!("chats/{id}/attach/{}", mine["n"]);
+    assert!(
+        kept[0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("{place}.txt")),
+        "{mine}"
+    );
+    assert!(
+        kept[1]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("{place}.log")),
+        "{mine}"
+    );
+    assert!(
+        kept[2]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with(&format!("{place}-2.log")),
+        "{mine}"
+    );
+    assert_eq!(read(0), b"long text");
+    assert_eq!(read(1), b"hello log");
+    // a secret is cut from a text file, and a picture stays as it came
+    let cut = String::from_utf8(read(2)).unwrap();
+    assert!(
+        cut.starts_with("start\n") && cut.ends_with("\nend") && !cut.contains("Zx81QpLm92Ab"),
+        "{cut}"
+    );
+    assert_eq!(read(3), b"\x89PNG\r\n\x1a\nTOKEN=Zx81QpLm92Ab");
+    let said = sent["messages"].to_string();
+    assert_eq!(
+        said.matches("Cut from what the session reads").count(),
+        1,
+        "{said}"
+    );
+    // the session is told each file by its name and where it is
+    let told = |text: &str| {
+        w.log("att").exists()
+            && std::fs::read_to_string(w.log("att"))
+                .unwrap()
+                .contains(text)
     };
-    assert!(
-        kept(&w.s.state()),
-        "the file is kept under the state folder"
-    );
+    for one in &kept {
+        let line = format!(
+            "[{}: {}]",
+            one["name"].as_str().unwrap(),
+            one["path"].as_str().unwrap()
+        );
+        assert!(
+            common::wait(|| told(&line)),
+            "the session was not told {line}"
+        );
+    }
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-your-sessions: prw never reads ~/.claude/sessions, so a session of yours is not listed"]
 fn your_own_claude_sessions_are_listed_with_their_folder_and_name() {
     let w = common::World::new(CONFIG);
     let folder = w.folder("orders-121");
     let listed = w.s.home().join(".claude/sessions");
     std::fs::create_dir_all(&listed).unwrap();
+    // a live process (this test's own) for the session of yours; PR Watch's own session, a headless run and a process
+    // that is gone are not yours
     let pid = std::process::id();
-    let mine = json!({"pid": pid, "sessionId": "abc-1", "name": "API-5121 void flag", "cwd": folder,
-        "status": "idle", "startedAt": 1_793_000_000_000u64, "updatedAt": 1_793_000_100_000u64});
-    std::fs::write(listed.join(format!("{pid}.json")), mine.to_string()).unwrap();
+    let file = |pid: u32, session: &str, name: &str, more: Value| {
+        let mut one = json!({"pid": pid, "sessionId": session, "name": name, "cwd": folder,
+            "status": "idle", "startedAt": 1_793_000_000_000u64, "updatedAt": 1_793_000_100_000u64});
+        one.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        std::fs::write(
+            listed.join(format!("{pid}-{session}.json")),
+            one.to_string(),
+        )
+        .unwrap();
+    };
+    file(pid, "abc-1", "API-5121 void flag", json!({}));
+    file(
+        pid,
+        "abc-2",
+        "a headless run",
+        json!({"entrypoint": "sdk-cli"}),
+    );
+    file(4_000_000, "abc-3", "a process that is gone", json!({}));
+    let started = w.start(
+        "a",
+        "fix",
+        &[
+            "--repo",
+            "orders",
+            "--pr",
+            "121",
+            "--ticket",
+            "API-1",
+            "--folder",
+            folder.to_str().unwrap(),
+        ],
+    );
+    let own = w.session(started["id"].as_str().unwrap()).unwrap()["claude"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    file(pid, &own, "PR Watch's own session", json!({}));
     let server = serve(&w.s, &[]);
-    let rows = server
+    let sheet = server
         .get(&format!("/api/sessions?t={}", server.token))
-        .body;
+        .json();
+    let yours: Vec<&Value> = sheet["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["kind"] == "yours")
+        .collect();
+    assert_eq!(yours.len(), 1, "only the session you opened: {sheet}");
+    let row = yours[0];
+    assert_eq!(row["job"], "your session", "{row}");
+    assert_eq!(row["session"], "abc-1", "{row}");
+    let shown = row["own"].as_str().unwrap();
     assert!(
-        rows.contains("API-5121 void flag"),
-        "a session of yours is not listed: {rows}"
+        shown.contains("API-5121 void flag") && shown.contains("orders-121"),
+        "{shown}"
+    );
+    assert_eq!(row["state"], "open", "idle: it waits for you");
+    assert_eq!(
+        sheet["live"], 1,
+        "your session is not one of PR Watch's: {sheet}"
     );
 }
 

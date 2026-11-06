@@ -3,4 +3,5 @@
 pub mod bundle;
 mod lines;
 pub mod logs;
+pub mod sessionlog;
 pub mod sheet;

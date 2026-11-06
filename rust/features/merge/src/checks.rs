@@ -13,6 +13,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
+use prw_sessions::owner;
 use serde_json::Value;
 
 use crate::gh;
@@ -202,7 +203,11 @@ pub fn sessions(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         };
         let picture = ctx.picture(&key)?;
-        if let Some(claim) = prw_core::claimed::held(ctx.conn, &picture.ticket) {
+        if let Some(claim) = owner::held(
+            ctx.conn,
+            state_dir,
+            (&key, &picture.ticket, &picture.branch),
+        ) {
             log::action(&format!("{key}: left alone: {claim}"));
             continue;
         }

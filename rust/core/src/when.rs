@@ -1,5 +1,5 @@
-//! A time and a span as every page says it.
-use prw_core::clock;
+//! A time and a span as every page, and every export, says it.
+use crate::clock;
 
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec",

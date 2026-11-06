@@ -42,6 +42,7 @@ fn a_row_opens_and_exports_its_own_session_by_its_id() {
         .unwrap()
         .to_string();
 
+    w.plant_turns(REVIEW);
     let (args, log) = (w.log("row-args"), w.log("row"));
     let server = Server::start(&w.s, &common::tag_env(&args, &log));
     let ask = |session: &str| json!({"repo": "orders", "pr": 121, "session": session});
@@ -51,7 +52,10 @@ fn a_row_opens_and_exports_its_own_session_by_its_id() {
     let exported = export(REVIEW);
     assert_eq!(exported.code, 200, "{}", exported.body);
     let path = exported.json()["path"].as_str().unwrap().to_string();
-    assert!(path.ends_with(&format!("{REVIEW}.md")), "{path}");
+    assert!(
+        path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+        "{path}"
+    );
     let term = server.stream("/api/terminal/open", &ask(REVIEW));
     assert_eq!(
         term.header("x-terminal-session").as_deref(),
@@ -72,7 +76,10 @@ fn a_row_opens_and_exports_its_own_session_by_its_id() {
     let by_claude = export(&claude);
     assert_eq!(by_claude.code, 200, "{}", by_claude.body);
     let path = by_claude.json()["path"].as_str().unwrap().to_string();
-    assert!(path.ends_with(&format!("{REVIEW}.md")), "{path}");
+    assert!(
+        path.contains(&format!("{REVIEW}-")) && path.ends_with(".md"),
+        "{path}"
+    );
     let none = export("no-such-session");
     assert_eq!(none.code, 404, "{}", none.body);
     server.stop();

@@ -13,6 +13,7 @@ use prw_sessions::options::Job;
 use prw_sessions::record::{self, Change, Record};
 use serde_json::{json, Value};
 
+use crate::attach::{self, Offered};
 use crate::spec;
 use crate::store::{self, Chat, ENDED};
 use crate::{ask, clean, context, time};
@@ -80,31 +81,41 @@ pub fn ensure(
     live(conn, &started).ok_or_else(|| "its session did not start".to_string())
 }
 
-/// Your message: kept in the thread and typed into the chat's session, which starts first when it has none. The replies
-/// of told sessions since your last message go along with it ("Since your last message: …").
+/// A text through the chat's secret cut: the New ticket chat cuts, the Ticket chat keeps all. (The text, what was cut.)
+fn cleaned(chat: &Chat, text: &str) -> (String, Vec<String>) {
+    if chat.spec == spec::NEW_TICKET {
+        clean::clean(text)
+    } else {
+        (text.to_string(), Vec::new())
+    }
+}
+
+/// Your message: kept in the thread with its files and texts (`attach/<n>` of the chat's folder) and typed into the
+/// chat's session, which starts first when it has none. The replies of told sessions since your last message go along
+/// with it ("Since your last message: …"); each attachment goes by its name and where it is.
 pub fn send(
     state_dir: &Path,
     conn: &mut Connection,
     chat: &Chat,
-    text: &str,
+    (text, offered): (&str, &Offered),
     now: i64,
 ) -> Result<Vec<Value>, String> {
-    let (text, cut) = if chat.spec == spec::NEW_TICKET {
-        clean::clean(text)
-    } else {
-        (text.to_string(), Vec::new())
-    };
+    let (text, cut) = cleaned(chat, text);
     let since = ask::replies_since_you(conn, &chat.id);
     let n = store::add(
         conn,
         &chat.id,
         ("you", "say", &text),
-        &json!({"sent": true}),
+        &json!({"sent": true, "attachments": []}),
         now,
     )?;
+    let (kept, more) = attach::keep(state_dir, &chat.id, n, offered, |text| cleaned(chat, text));
+    if !kept.is_empty() {
+        store::mark(conn, &chat.id, n, ("attachments", json!(kept)));
+    }
     let mut first = n;
-    if !cut.is_empty() {
-        let line = format!("Cut from your message: {}", cut.join(" and "));
+    let line = attach::said_cut(&[cut, more].concat());
+    if !line.is_empty() {
         first = first.min(store::add(
             conn,
             &chat.id,
@@ -120,10 +131,11 @@ pub fn send(
             return Err(why);
         }
     };
+    let told = attach::told(&text, &kept);
     let typed = if since.is_empty() {
-        text
+        told
     } else {
-        format!("Since your last message: {since}\n{text}")
+        format!("Since your last message: {since}\n{told}")
     };
     let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
     client::send(state_dir, &record.host, &typed).inspect_err(|why| {

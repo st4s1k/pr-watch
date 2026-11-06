@@ -77,11 +77,7 @@ pub fn answer(state_dir: &Path, kind: &str, repo: &str, page: &str, now: i64) ->
         };
         let url = said.repo.zip(said.number).and_then(|(name, number)| {
             let one = repos.iter().find(|one| one.name == name)?;
-            Some(format!(
-                "https://{}/{}/pull/{number}",
-                one.host_or_default(),
-                one.repo
-            ))
+            Some(one.pr_url(number))
         });
         items.push(json!({
             "at": at, "kind": kind, "repo": said.repo, "number": said.number,

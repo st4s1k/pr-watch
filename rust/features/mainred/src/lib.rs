@@ -6,7 +6,6 @@
 mod ci;
 mod read;
 mod turn;
-mod when;
 
 use std::thread;
 

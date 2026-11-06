@@ -32,7 +32,7 @@ fn address(url: &str) -> Option<(String, String)> {
     ))
 }
 
-fn git(folder: &str, args: &[&str]) -> String {
+pub(crate) fn git(folder: &str, args: &[&str]) -> String {
     Command::new("git")
         .args(["-C", folder])
         .args(args)
@@ -42,7 +42,7 @@ fn git(folder: &str, args: &[&str]) -> String {
 }
 
 /// The watched repo whose clone `folder` is in: its origin names the repo.
-fn repo_of(state_dir: &Path, folder: &str) -> Option<settings::Repo> {
+pub(crate) fn repo_of(state_dir: &Path, folder: &str) -> Option<settings::Repo> {
     let here = address(&git(folder, &["remote", "get-url", "origin"]))?;
     settings::watched(state_dir).into_iter().find(|repo| {
         let host = if repo.host.is_empty() {

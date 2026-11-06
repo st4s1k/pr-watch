@@ -16,7 +16,7 @@ pub fn kept(conn: &Connection, key: &str) -> Option<Value> {
 }
 
 /// The story of a subtask in the kept read of your tickets.
-fn story_of(conn: &Connection, key: &str) -> Option<String> {
+pub fn story_of(conn: &Connection, key: &str) -> Option<String> {
     let read: Value = serde_json::from_str(&keep::serve_get(conn, READ).ok().flatten()?).ok()?;
     ["rows", "family"]
         .iter()

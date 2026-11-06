@@ -1,6 +1,6 @@
 //! The page's terminal: a session's screen in the page (Open terminal on a card). `POST /api/terminal/open` streams
-//! the host's screen and then its output; `input`, `resize` and `close` act on an open terminal by its id; `export`
-//! writes the session's screen as Markdown. A session whose host ended is resumed first (X-Terminal-Reopened).
+//! the host's screen and then its output; `input`, `resize` and `close` act on an open terminal by its id. A session
+//! whose host ended is resumed first (X-Terminal-Reopened). Export of a session is exportpress.rs's.
 //! Localhost and the page's own Origin only (guard.rs).
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -72,17 +72,16 @@ pub fn routes() -> Router<App> {
         .route("/api/terminal/input", post(input))
         .route("/api/terminal/resize", post(resize))
         .route("/api/terminal/close", post(close))
-        .route("/api/terminal/export", post(export))
 }
 
-fn said(code: StatusCode, message: &str) -> Response {
+pub(crate) fn said(code: StatusCode, message: &str) -> Response {
     (code, Json(json!({"ok": false, "message": message}))).into_response()
 }
 
 /// A request that cannot be answered: the status and the line for the page.
-type Refused = (StatusCode, String);
+pub(crate) type Refused = (StatusCode, String);
 
-fn refuse(code: StatusCode, message: impl ToString) -> Refused {
+pub(crate) fn refuse(code: StatusCode, message: impl ToString) -> Refused {
     (code, message.to_string())
 }
 
@@ -91,7 +90,7 @@ fn ok() -> Response {
 }
 
 /// The session a request names: by its id or its Claude id (`session`), its PR (`repo` and `pr`) or its ticket; the newest.
-fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
+pub(crate) fn pick(conn: &store::Connection, request: &Value) -> Result<Record, Refused> {
     let pr = match (request["repo"].as_str(), &request["pr"]) {
         (Some(repo), Value::Number(number)) => format!("{repo}#{number}"),
         (Some(repo), Value::String(number)) if !number.is_empty() => format!("{repo}#{number}"),
@@ -257,43 +256,4 @@ async fn close(State(app): State<App>, Json(request): Json<Value>) -> Response {
         .terminals
         .close(request["id"].as_str().unwrap_or_default());
     Json(json!({"ok": closed})).into_response()
-}
-
-/// The session's screen as Markdown in `exports/<id>.md` of the state folder; its path is the answer.
-async fn export(State(app): State<App>, Json(request): Json<Value>) -> Response {
-    let state_dir = app.shared.state_dir.clone();
-    let written = tokio::task::spawn_blocking(move || {
-        let conn = store::open(&paths::db(&state_dir))
-            .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, &why))?;
-        let session = pick(&conn, &request)?;
-        let screen = client::screen(&state_dir, &session.host).map_err(|_| {
-            refuse(
-                StatusCode::NOT_FOUND,
-                "The session has ended: its screen is gone.",
-            )
-        })?;
-        let lines: Vec<&str> = screen["lines"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect();
-        let text = format!(
-            "# {}\n\n```\n{}\n```\n",
-            session.id,
-            lines.join("\n").trim_end()
-        );
-        let folder = state_dir.join("exports");
-        let file = folder.join(format!("{}.md", session.id));
-        std::fs::create_dir_all(&folder)
-            .and_then(|()| std::fs::write(&file, text))
-            .map_err(|why| refuse(StatusCode::INTERNAL_SERVER_ERROR, why))?;
-        Ok::<_, Refused>(file)
-    })
-    .await;
-    match written {
-        Ok(Ok(file)) => Json(json!({"ok": true, "path": file})).into_response(),
-        Ok(Err((code, message))) => said(code, &message),
-        Err(why) => said(StatusCode::INTERNAL_SERVER_ERROR, &why.to_string()),
-    }
 }

@@ -17,7 +17,7 @@ pub mod usageworld;
 
 use std::path::PathBuf;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
 pub const PRW: &str = env!("CARGO_BIN_EXE_prw");
@@ -137,6 +137,34 @@ impl World {
     pub fn session(&self, id: &str) -> Option<Value> {
         self.sessions().into_iter().find(|one| one["id"] == id)
     }
+
+    /// Claude Code's log of its session `claude`, as it writes it: one JSON entry a line, in a project folder.
+    pub fn plant_log(&self, claude: &str, entries: &[Value]) {
+        let folder = self.s.home().join(".claude/projects/-work");
+        std::fs::create_dir_all(&folder).unwrap();
+        let lines: Vec<String> = entries.iter().map(Value::to_string).collect();
+        std::fs::write(folder.join(format!("{claude}.jsonl")), lines.join("\n")).unwrap();
+    }
+
+    /// The Claude log of the session `id` (the Claude id its record keeps), planted with a prompt and an answer.
+    pub fn plant_turns(&self, id: &str) {
+        let claude = self.session(id).unwrap()["claude"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        self.plant_log(
+            &claude,
+            &[
+                log_entry("user", json!("Fix the thing")),
+                log_entry("assistant", json!("Done.")),
+            ],
+        );
+    }
+}
+
+/// One entry of Claude Code's log: `who` (user or assistant) and its message content.
+pub fn log_entry(who: &str, content: Value) -> Value {
+    json!({"type": who, "timestamp": "2026-11-04T10:00:00.000Z", "message": {"content": content}})
 }
 
 pub fn wait(mut done: impl FnMut() -> bool) -> bool {

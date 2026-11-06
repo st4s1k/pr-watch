@@ -10,6 +10,7 @@ use prw_core::{clock, paths};
 use serde_json::{json, Value};
 
 use crate::event::cut;
+use crate::listed::{self, Listed};
 use crate::record::{self, Record};
 
 /// Rows on a page of the sheet.
@@ -135,6 +136,24 @@ fn of_rogue(host: &Value) -> Value {
     })
 }
 
+/// The row of a session you opened yourself: its name and folder where the page words a part that is not a job of PR
+/// Watch's (`own`), no button: it is yours to open, stop and end. A part of the list is not a session of the count.
+fn of_yours(one: &Listed) -> Value {
+    let name = if one.name.is_empty() {
+        "an unnamed session"
+    } else {
+        &one.name
+    };
+    json!({
+        "id": format!("claude-{}", one.pid), "tmux": null, "pid": one.pid, "session": one.session, "kind": "yours",
+        "repo": null, "pr": null, "job": words(crate::mine::KIND).0, "head": null, "key": "",
+        "startedAt": stamp(one.started), "endedAt": null, "why": "", "detail": format!("{name} · {}", one.folder),
+        "state": if one.busy { "running" } else { "open" }, "until": null, "owes": false, "rogue": "",
+        "own": format!("{name} · {}", one.folder), "model": null, "actions": null, "units": null,
+        "can": {"term": false, "end": "", "export": false, "endIt": false},
+    })
+}
+
 /// Live ones first (a red row too), then the ended ones; each newest first.
 fn order(rows: &mut [Value]) {
     let ended = |row: &Value| row["state"] == "ended";
@@ -168,11 +187,15 @@ pub fn sheet(state_dir: &Path, conn: &Connection, page: usize) -> Result<Value, 
             })
             .map(of_rogue),
     );
+    rows.extend(listed::yours(&records).iter().map(of_yours));
     order(&mut rows);
     let total = rows.len();
     let pages = total.div_ceil(PER_PAGE).max(1);
     let page = page.clamp(1, pages);
-    let live = rows.iter().filter(|row| row["state"] != "ended").count();
+    let live = rows
+        .iter()
+        .filter(|row| row["state"] != "ended" && row["own"] == "")
+        .count();
     let rogue = rows.iter().filter(|row| row["rogue"] != "").count();
     let shown: Vec<Value> = rows
         .into_iter()

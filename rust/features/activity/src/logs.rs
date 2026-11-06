@@ -71,11 +71,7 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
     });
     let url = repo.zip(number).and_then(|(name, number)| {
         let one = repos.iter().find(|one| one.name == name)?;
-        Some(format!(
-            "https://{}/{}/pull/{number}",
-            one.host_or_default(),
-            one.repo
-        ))
+        Some(one.pr_url(number))
     });
     let kind = KINDS
         .iter()

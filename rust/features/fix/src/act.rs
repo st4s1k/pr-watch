@@ -16,6 +16,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
+use prw_sessions::owner;
 
 use crate::message::{self, Open};
 use crate::{autofix, claim, nudge, tell};
@@ -86,7 +87,11 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         let taken = tell::holder(ctx.conn, &key).is_some();
         if !taken && autofix::waited(kept.since, ctx.now) && claim::held(ctx.conn, &key)?.is_none()
         {
-            if let Some(claim) = prw_core::claimed::held(ctx.conn, &picture.ticket) {
+            if let Some(claim) = owner::held(
+                ctx.conn,
+                state_dir,
+                (&key, &picture.ticket, &picture.branch),
+            ) {
                 log::action(&format!("{key}: left alone: {claim}"));
                 continue;
             }

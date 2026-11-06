@@ -3,7 +3,7 @@
 //! prw-chat and prw-newticket; these only carry the request in and the answer out.
 use std::collections::HashMap;
 
-use axum::extract::{Query, State};
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -23,7 +23,11 @@ pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/chat", get(read))
         .route("/api/chat/open", post(open))
-        .route("/api/chat/send", post(send))
+        // files go with a message, up to 8 MB each and any number: the request is no smaller than they are
+        .route(
+            "/api/chat/send",
+            post(send).layer(DefaultBodyLimit::disable()),
+        )
         .route("/api/chat/stop", post(stop))
         .route("/api/chat/close", post(close))
         .route("/api/chat/undo", post(undo))

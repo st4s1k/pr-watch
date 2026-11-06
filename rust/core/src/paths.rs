@@ -8,7 +8,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 20] = [
+pub const ENTRIES: [Entry; 21] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
@@ -67,7 +67,12 @@ pub const ENTRIES: [Entry; 20] = [
     Entry {
         path: "chats/<id>/",
         owner: "prw-chat's session start",
-        lifetime: "the folder a chat's session works in; its thread is in pr-watch.db",
+        lifetime: "the folder a chat's session works in, and the files you sent with a message (attach/<n>.<ext>); its thread is in pr-watch.db",
+    },
+    Entry {
+        path: "exports/<session>-<time>.md",
+        owner: "prw-activity's session export",
+        lifetime: "kept until you delete it; the turns of a session's Claude Code log, one file for each Export",
     },
     Entry {
         path: "checkouts/.repos/<repo>/",

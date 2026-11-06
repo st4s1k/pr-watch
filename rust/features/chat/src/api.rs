@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
+use crate::attach::Offered;
 use crate::store::{self, Chat, ENDED};
 use crate::{session, spec};
 
@@ -46,19 +47,21 @@ pub fn open(
     (200, json!({"ok": true, "chat": spec::public(&chat)}))
 }
 
-/// `POST /api/chat/send {"id", "text"}`: your message; the session starts first when it has none.
+/// `POST /api/chat/send {"id", "text", "texts": [{"name", "text"}], "files": [{"name", "b64"}], "start"}`: your message
+/// with the texts and files sent along; the session starts first when it has none.
 pub fn send(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) -> (u16, Value) {
     let chat = match chat_of(conn, request) {
         Ok(chat) => chat,
         Err(missing) => return missing,
     };
     let text = request["text"].as_str().unwrap_or("");
+    let offered = Offered::of(request);
     let again = request["start"] == true;
-    if chat.state == ENDED || (text.trim().is_empty() && !again) {
+    if chat.state == ENDED || (text.trim().is_empty() && offered.is_empty() && !again) {
         return answer(400, "There is nothing to send, or the chat has ended.");
     }
     // start: its session starts again, and what could not go before
-    if text.trim().is_empty() {
+    if text.trim().is_empty() && offered.is_empty() {
         return match session::ensure(state_dir, conn, &chat, now) {
             Ok(_) => (
                 200,
@@ -67,7 +70,7 @@ pub fn send(state_dir: &Path, conn: &mut Connection, request: &Value, now: i64) 
             Err(why) => answer(409, &why),
         };
     }
-    match session::send(state_dir, conn, &chat, text, now) {
+    match session::send(state_dir, conn, &chat, (text, &offered), now) {
         Ok(added) => {
             let chat = store::get(conn, &chat.id).unwrap_or(chat);
             (

@@ -6208,6 +6208,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   itself on). The end word's own start counts as that once. After a second end the row says "Its session ended" in
   amber with Resume, and Errors holds one record. Resume gives the session its one start again. Was: nothing at the
   ticket's level looked at an ended session, so API-4849 sat at plan with no words and no button.
+  Then (2026-11-06, the dev chat added it): a status with "deployed" or "verified" in its name (Verified on Dev) counts as
+  delivered for this row, like a testing one, because a PR that merged before the store began has no picture and the
+  status is all there is. API-4934 showed "Its session ended" with Resume though its PR was merged.
 - **The check loop runs inside `prw serve`, one check at a time (prw, 2026-10-30).** A check starts at once, then
   `check_interval` seconds after the last one ended (60 by default, 30 at least); outside the working hours it waits
   `after_hours_interval` (3600, 60 at least); 0 is Manual in both, and then only Check now checks. The hours are read in

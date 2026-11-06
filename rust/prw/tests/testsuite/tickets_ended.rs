@@ -171,3 +171,56 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
     );
     server.stop();
 }
+
+/// API-4934 on 2026-11-06: its PR merged on 2026-10-27, before this store began, so no picture of it is kept and
+/// `prs::by_ticket` knows none. Jira's "Verified on Dev" is all the row has: delivered, so no words and no button. A
+/// ticket in Pending, as API-4849, whose session ended, still gets both.
+#[test]
+fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
+    use common::jiraworld::issue;
+    let jira = common::ticketworld::jira_of(&[
+        issue(
+            "API-4849",
+            "Add the void flag to orders",
+            "Story",
+            ("Pending", "indeterminate"),
+            Some("active"),
+        ),
+        issue(
+            "API-4934",
+            "Add the audit line to orders",
+            "Story",
+            ("Verified on Dev", "indeterminate"),
+            Some("active"),
+        ),
+    ]);
+    let w = common::ticketworld::world(&jira);
+    let _remote = common::gitworld::remote(&w.s);
+    common::ticketworld::check(&w, AT);
+    common::ticketworld::save_tickets(&w, &jira, json!({}), None);
+    common::ticketworld::github(&w, &[]);
+    let server = serve(&w, ID.1);
+    let keys = ["API-4849", "API-4934"];
+    for key in keys {
+        let said = post(&server, "/api/tickets/start", &json!({"key": key}));
+        assert_eq!(said["ok"], true, "{key}: {said}");
+    }
+    w.launches(ID.1, 2);
+    for key in keys {
+        let id = format!("plan-{key}-orders");
+        assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
+        w.s.prw(&["send", &id, "quit"]);
+    }
+    assert!(wait(|| w.sessions().is_empty()));
+    check_with(&w, LATER, ID.1);
+
+    let quiet = row(&w, "API-4934");
+    assert_ne!(quiet["now"]["text"], "Its session ended", "{quiet}");
+    assert_eq!(quiet["button"], Value::Null, "{quiet}");
+    let owed = row(&w, "API-4849");
+    assert_eq!(owed["now"]["text"], "Its session ended", "{owed}");
+    assert_eq!(owed["button"], resume(), "{owed}");
+    let all = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
+    assert!(!all.contains("API-4934"), "{all}");
+    server.stop();
+}

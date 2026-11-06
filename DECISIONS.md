@@ -6996,3 +6996,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and `updates`, each green, amber or red, and `ok` with `problems`; a rule that finds nothing (sessions, errors,
   moves) has a line only while it is red. Why: the parity run (2026-11-06) found the page keyed on these ids.
   The maintainer: "The old app wins every difference".
+
+- **The old Python app is gone; `python_gone.rs` keeps it gone (2026-11-06).** The repo holds no `.py` file outside
+  `dev/`, no `skills/` folder (the shipped skills are `skills-prw/`), no Python test, and in `bin/` only
+  `build-app.sh` and `release.sh`; the root installers (`install.sh`, `uninstall.sh`, `Install PR Watch.command`) and
+  `launchd/` went with it, because `prw install` and `prw uninstall` do their work. `bin/release.sh` cuts a release in
+  bash alone (the version and CHANGELOG checks, the heading, the push, `gh release create`), tested by `release_cut.rs`;
+  it no longer takes the README pictures, whose scripts ran the old dashboard. The page's static rules (tokens for
+  colours, one way to the server, htm's `${…}`, no system list) are checked in Rust by `page_rules.rs`. The dev tools
+  skip what is gone: a run of the Python tests is a pass with no test (`runner/ts/world.mjs`), and a release's shipped
+  files are judged in `runner/ts/releasetime.mjs`. Not moved, left to the maintainer: the page component and page tests
+  that drove the old dashboard in Chrome (render budgets, the gallery in every theme, the guard ratchets for raw spacing
+  and big files), and the README pictures. Why: since the switch builds kept changing Python the app no longer ships,
+  and every skill change was written twice. The maintainer, 2026-11-02: "yes to all three" (queue "The Python goes").

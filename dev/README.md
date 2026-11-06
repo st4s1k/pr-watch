@@ -14,7 +14,7 @@ name; the maintainer, 2026-10-19: "yes") with `pr-watch-work` a link to it; both
 ## Continue on another Mac
 
 1. `git clone <origin> pr-watch && cd pr-watch`
-2. `./install.sh`: PR Watch itself, from this clone.
+2. PR Watch itself: the DMG of the latest release (its **Update** keeps it current).
 3. `dev/setup.sh`: the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
    session's hooks and Claude's memory notes (`dev/memory/`), then gh's and Claude Code's logins; it names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS

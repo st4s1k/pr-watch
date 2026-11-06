@@ -11,7 +11,7 @@
 #       by cargo for each CPU and signed in the app; <out>/prw-vX.Y.Z and prw-vX.Y.Z.sha256 are that same file, for
 #       bin/release.sh to attach. No cargo: the build stops (install Rust from https://rustup.rs).
 #   bin/build-app.sh --link <path>.app
-#       the app of this git checkout (bin/reapply.py rebuilds it): it runs the checkout's own files with its config
+#       the app of this git checkout: it runs the checkout's own files with its config
 #       (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG. The checkout's prw and session host
 #       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs `prw install --switch`
 #       once, as every prw serve does. The old app is swapped out only once the new one is built.
@@ -50,7 +50,7 @@ release_files() {
   (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw presets .claude-plugin \
       plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md) |
     while IFS= read -r -d '' file; do
-      case "$file" in skills-prw/tests/*) ;; */tests/*|*.py|*.sh) continue ;; esac
+      case "$file" in skills-prw/tests/*) ;; */tests/*|*.sh) continue ;; esac
       [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"
     done
 }

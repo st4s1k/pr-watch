@@ -21,8 +21,8 @@ waiting PRs**.
   run the board from your own copy (`~/.claude/skills/ticketboard` is a link), the switch shows on and says *"Linked
   from your copy"*; PR Watch installs nothing then.
 
-A click on the board's small picture opens it full size. In a terminal: `./install.sh --ticket-workflow`,
-`--ticket-board` (it implies the skill) or `--no-ticket-board`; `./install.sh --check` lists both as optional.
+A click on the board's small picture opens it full size. In a terminal: `prw install --ticket-workflow`,
+`--ticket-board` (it implies the skill) or `--no-ticket-board`; `prw install --check` lists both as optional.
 
 PR Watch never reads, moves or removes your own `~/.claude/skills/ticket-workflow` folder. The switch on installs
 `prw-ticket-workflow` and off removes only that link. An update never installs the skill by itself.

@@ -1,7 +1,0 @@
-#!/usr/bin/python3 -S
-"""The fake gh: tests/fake-gh/fakegh.py answers the call. A module, so a call reads it from the run's compiled modules
-(tests/bytecode.py) instead of compiling it again; -S leaves out site-packages, which it never uses. The cards' read
-alone makes about forty calls."""
-import fakegh
-
-fakegh.main()

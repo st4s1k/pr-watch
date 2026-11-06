@@ -192,12 +192,9 @@ fn the_skills_name_only_words_prw_has() {
     }
 }
 
-/// The two trees of shipped skills: prw's (`skills-prw/`) and the old app's (`skills/`).
-fn both_trees() -> [PathBuf; 2] {
-    [
-        skills(),
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills"),
-    ]
+/// The tree of shipped skills: prw's (`skills-prw/`), the only one.
+fn trees() -> [PathBuf; 1] {
+    [skills()]
 }
 
 /// A text without its frontmatter.
@@ -208,14 +205,10 @@ fn body(text: &str) -> &str {
 }
 
 #[test]
-fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed_in_both_trees() {
+fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed() {
     let line = "A ticket whose For QA says \"Can QA test it: No\"\n  goes to the closed status (TEAM.md names its move), never to Ready to Test.";
-    for tree in both_trees() {
-        let path = ["ticket-workflow", "prw-ticket-workflow"]
-            .iter()
-            .map(|name| tree.join(name).join("SKILL.md"))
-            .find(|path| path.exists())
-            .expect("the ticket workflow skill");
+    for tree in trees() {
+        let path = tree.join("prw-ticket-workflow/SKILL.md");
         let text = fs::read_to_string(&path).unwrap();
         assert!(
             text.contains(line),
@@ -236,7 +229,7 @@ fn only_the_tests_skill_says_red_first() {
         "passes both ways",
         "break the fix",
     ];
-    for tree in both_trees() {
+    for tree in trees() {
         for path in files(&tree) {
             if path.extension().is_none_or(|ext| ext != "md") {
                 continue;
@@ -263,7 +256,7 @@ fn only_the_tests_skill_says_red_first() {
 
 #[test]
 fn pr_implement_and_pr_fix_read_one_rules_file() {
-    for tree in both_trees() {
+    for tree in trees() {
         let rules = tree.join("pr-implement/references/rules.md");
         let shared = fs::read_to_string(&rules).expect("the shared rules file");
         let fix = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
@@ -289,7 +282,7 @@ fn pr_implement_and_pr_fix_read_one_rules_file() {
 /// answered, never skipped. A fix session reads the rule in the shared rules file.
 #[test]
 fn the_shared_rules_file_holds_the_optional_comment_rule() {
-    for tree in both_trees() {
+    for tree in trees() {
         let text = fs::read_to_string(tree.join("pr-implement/references/rules.md")).unwrap();
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         let rule = flat
@@ -318,7 +311,7 @@ fn the_shared_rules_file_holds_the_optional_comment_rule() {
 /// or why not. A comment that is not this PR's goes back with `not-mine` and its id.
 #[test]
 fn the_fix_skill_keeps_a_public_reply_free_of_sessions_and_hands_a_comment_back_by_its_id() {
-    for tree in both_trees() {
+    for tree in trees() {
         let text = fs::read_to_string(tree.join("pr-fix/SKILL.md")).unwrap();
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         for phrase in [
@@ -412,7 +405,7 @@ fn prw_verify_changes_ships_the_general_checks_and_the_build_sessions_load_it() 
 
 #[test]
 fn new_skills_are_short_and_loadable() {
-    for tree in both_trees() {
+    for tree in trees() {
         for name in ["tests", "diagnose"] {
             let text = fs::read_to_string(tree.join(name).join("SKILL.md"))
                 .unwrap_or_else(|_| panic!("{name} in {}", tree.display()));

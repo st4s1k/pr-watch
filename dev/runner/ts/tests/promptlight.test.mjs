@@ -32,12 +32,9 @@ test('the app builds test only pushes, merges, replies and state; the tools buil
   assert.match(read('prompt-tools.md'), /break stops a runner or loses work.*none for the board's or the runner's looks/)
 })
 
-test('new app code goes in bin/<feature>/ and tests/architecture.json is never raised', () => {
+test('new app code goes in its feature crate under rust/features/', () => {
   for (const f of ['prompt.md', 'prompt-plan.md']) {
-    const s = read(f)
-    assert.match(s, /bin\/<feature>\//, f)
-    assert.match(s, /under 200 lines moves into its plugin/, f)
-    assert.match(s, /never raise\s+tests\/architecture\.json/, f)
+    assert.match(read(f), /rust\/features\//, f)
   }
 })
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup.sh: this Mac ready to develop pr-watch from this clone (the maintainer, 2026-10-13: "what if I clone the main
-# repo, how do I continue work"). After `git clone` and ./install.sh; again at any time: it changes only what is
+# repo, how do I continue work"). After `git clone`; again at any time: it changes only what is
 # missing or points elsewhere, and says what it did.
 #   dev/setup.sh              every part below
 #   dev/setup.sh <part>...    only those

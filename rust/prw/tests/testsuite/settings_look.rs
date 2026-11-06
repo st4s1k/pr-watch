@@ -313,17 +313,19 @@ fn a_phone_keeps_its_list_of_sections_then_one_section_under_back() {
 }
 
 #[test]
-fn the_settings_files_the_look_serves_are_the_ones_the_dashboard_lists_for_them() {
+fn the_look_holds_the_settings_files_of_the_dashboard() {
     let (_s, server) = started();
     let look = page(&server, "/look.css").body;
-    let pages = dashboard("pages.py");
-    let listed = pages
-        .split("\"settings\": (")
-        .nth(1)
-        .and_then(|rest| rest.split(')').next())
-        .expect("the settings part");
-    let names: Vec<&str> = listed.split('"').skip(1).step_by(2).collect();
-    assert!(names.len() >= 8, "{names:?}");
+    let names = [
+        "ui/settingsframe/settingsframe.css",
+        "ui/settingsfoot/settingsfoot.css",
+        "ui/settingstools/settingstools.css",
+        "ui/automation/automation.css",
+        "ui/reviewmodels/reviewmodels.css",
+        "ui/rules/rules.css",
+        "ui/rulegrid/rulegrid.css",
+        "ui/instructions/instructions.css",
+    ];
     for name in names {
         let first = dashboard(name)
             .lines()

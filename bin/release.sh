@@ -1,43 +1,34 @@
 #!/bin/bash
-# Cuts a release of this repo. Installs update to releases only (bin/update.py), never to a branch head.
+# Cuts a release of this repo. Installs update to releases only (prw update), never to a branch head.
 #   bin/release.sh vX.Y.Z                 check, then release
-#   bin/release.sh vX.Y.Z --dry-run       every check (the tests, the pictures and the DMG build too), then what
-#                                         it would do; changes nothing
+#   bin/release.sh vX.Y.Z --dry-run       every check (the tests and the DMG build too), then what it would do;
+#                                         changes nothing
 #   bin/release.sh vX.Y.Z --no-dmg        no desktop app: the release gets no DMG from this Mac
-#   bin/release.sh vX.Y.Z --no-pictures   the README pictures stay as they are
 #   bin/release.sh vX.Y.Z --prerelease    a beta: published as a pre-release, which only installs with Beta updates
-#                                         on take (bin/updates/releases.py)
+#                                         on take (rust/features/updates)
 #   bin/release.sh --promote vX.Y.Z       makes that pre-release a full release (and GitHub's latest), once its full
 #                                         tests passed: one GitHub call, never tried again once it reached GitHub;
 #                                         no other check (the tests job runs it at the tag it tested)
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
-# (tests/run.sh, or the command in RELEASE_TESTS); the README pictures are taken again, with vX.Y.Z in their header
-# (docs/development/make-theme-preview.sh and docs/development/make-screenshots.sh, or the command in
-# RELEASE_PICTURES, into the temp folder $PICTURES; without Chrome they stay as they are, and a picture script that
-# fails is logged, with its log, and the release goes on); the upstream branch did not move meanwhile. Then that heading becomes
-# "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", with the pictures that changed (each in
-# the folder of the doc that shows it, docs/<doc>/ or docs/<doc>/<part>/: where it is already, a new
-# settings-<section>.png in docs/configuration/<section>/, a new <part>.png or <part>-<what>.png in docs/using/<part>/,
-# another new one in docs/using/), the tag
-# vX.Y.Z goes on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit
-# and the tag are pushed together, `gh release create` makes the release with that section as its notes, a draft until
+# (cargo nextest in rust/, or the command in RELEASE_TESTS); the upstream branch did not move meanwhile. Then that
+# heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the tag vX.Y.Z goes on
+# that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the tag
+# are pushed together, `gh release create` makes the release with that section as its notes, a draft until
 # `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then publishes
 # it. So a release always has its DMG, also where GitHub Actions has no macOS runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
-# fails takes the commit and the tag back here, the pictures too: nothing is released, run it again. A DMG that
-# does not build, attach or publish also goes to the dashboard's Errors panel (errors.log), with what to do.
+# fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
+# or publish also goes to the dashboard's Errors panel (`prw report`), with what to do.
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY=/usr/bin/python3
-VERSION=""; DRY=0; DMG=1; PICS=1; PRE=0; PROMOTE=0
+VERSION=""; DRY=0; DMG=1; PRE=0; PROMOTE=0
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --no-dmg) DMG=0 ;;
-    --no-pictures) PICS=0 ;;
     --prerelease) PRE=1 ;;
     --promote) PROMOTE=1 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
@@ -45,13 +36,50 @@ for arg in "$@"; do
     *) VERSION=$arg ;;
   esac
 done
-[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--no-pictures] [--prerelease]
+[ -n "$VERSION" ] || { echo "usage: bin/release.sh vX.Y.Z [--dry-run] [--no-dmg] [--prerelease]
        bin/release.sh --promote vX.Y.Z [--dry-run]"; exit 2; }
 [ $PRE = 0 ] || [ $PROMOTE = 0 ] || { echo "--prerelease and --promote: one or the other"; exit 2; }
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 report() {   # a release or DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
-  "$PY" -B bin/prwatch.py report release error "Release $VERSION: $1" "$2" ${3:+"$3"} > /dev/null 2>&1 || true
+  local prw=${PRW:-"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw"}
+  [ -x "$prw" ] || prw=bin/prw
+  [ -x "$prw" ] || return 0
+  "$prw" report "Release $VERSION: $1" --detail "$2${3:+ (log: $3)}" > /dev/null 2>&1 || true
+}
+newest_tag() {   # the newest vX.Y.Z tag here, none when there is none
+  git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | awk -F'[v.]' '{ printf "%06d%06d%06d %s\n", $2, $3, $4, $0 }' | sort | tail -n 1 | cut -d' ' -f2
+}
+version_key() { echo "${1#v}" | awk -F. '{ printf "%06d%06d%06d", $1, $2, $3 }'; }
+check_version() {   # why $VERSION cannot be the next release: not vX.Y.Z, a tag already, not newer than every release tag
+  [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "${VERSION:-no version}: a release is named like v1.2.0"
+  git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null && fail "$VERSION exists already"
+  local newest; newest=$(newest_tag)
+  [ -z "$newest" ] || [[ "$(version_key "$VERSION")" > "$(version_key "$newest")" ]] \
+    || fail "$VERSION is not newer than $newest, the newest release"
+  return 0
+}
+unreleased() {   # the notes under CHANGELOG.md's first heading, which must be "## Unreleased" and say something
+  local first; first=$(grep -m 1 '^## ' CHANGELOG.md || true)
+  [[ $first =~ ^##[[:space:]]+Unreleased[[:space:]]*$ ]] \
+    || fail 'CHANGELOG.md does not start with a "## Unreleased" section: add the changes there'
+  local notes
+  notes=$(awk 'found && /^## / { exit } found { print } /^##[ \t]+Unreleased[ \t]*$/ && !found { found = 1 }' CHANGELOG.md | sed '/./,$!d')
+  [ -n "$(echo "$notes" | tr -d '[:space:]')" ] || fail 'the "## Unreleased" section of CHANGELOG.md is empty'
+  echo "$notes"
+}
+cut_heading() {   # "## Unreleased" becomes "## $VERSION · <today>"; what is under it stays
+  awk -v heading="## $VERSION · $(date +%Y-%m-%d)" '!done && /^##[ \t]+Unreleased[ \t]*$/ { print heading; done = 1; next } { print }' \
+    CHANGELOG.md > CHANGELOG.md.cut && mv CHANGELOG.md.cut CHANGELOG.md
+}
+place() {   # host/owner/repo of a GitHub remote's address; fails for a folder on this computer
+  local address=$1 host path
+  if [[ $address == *://* ]]; then address=${address#*://}; host=${address%%/*}; path=${address#*/}
+  elif [[ $address == *:* && $address != /* ]]; then host=${address%%:*}; path=${address#*:}
+  else return 1; fi
+  host=${host##*@}; host=${host%%:*}; path=${path%.git}; path=${path#/}; path=${path%/}
+  [[ -n $host && $path =~ ^[^/]+/[^/]+$ ]] || return 1
+  echo "$host/$path"
 }
 
 if [ $PROMOTE = 1 ]; then                    # a beta whose full tests passed: a full release, for every install
@@ -90,12 +118,13 @@ level || fail "this copy is not level with $upstream: a release is cut from what
 
 NOTES=$(mktemp -t pr-watch-release)
 trap 'rm -f "$NOTES"' EXIT
-"$PY" bin/update.py cut "$VERSION" --dry-run > "$NOTES" || exit 1     # the version and the changelog section
+check_version
+unreleased > "$NOTES"                                      # the version and the changelog section
 say "$VERSION: new, and CHANGELOG.md has its section"
 
 case "$url" in                               # the host gh publishes the release on, and the repo there
   /*|file://*) host=${GH_HOST:-github.com} ;;  # a local folder (the test sandbox): gh's own default
-  *) PR_WATCH_UPSTREAM=$("$PY" bin/update.py place "$url") \
+  *) PR_WATCH_UPSTREAM=$(place "$url") \
        || fail "cannot tell the GitHub host and repo of $remote ($url)"
      export PR_WATCH_UPSTREAM; host=${PR_WATCH_UPSTREAM%%/*} ;;   # the app built below takes its updates there
 esac
@@ -123,60 +152,11 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
   ls "$DIST"/*.dmg
 }
 
-tests=${RELEASE_TESTS:-tests/run.sh}
+cargo=${CARGO:-$HOME/.cargo/bin/cargo}
+tests=${RELEASE_TESTS:-"cd rust && \"$cargo\" nextest run && \"$cargo\" test --doc"}
 say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
-PICTURES="$DIST/pictures"; changed=()       # the README pictures this release changes: docs/<doc>/<name>.png
-home() {                                    # where a picture lives: the doc folder that has it (docs/<doc>/ or
-  local found section folder part best=""   # docs/<doc>/<part>/); a new settings-<section>.png in its section's
-  found=$(ls docs/*/"$1" docs/*/*/"$1" 2>/dev/null | head -1 || true)   # folder of docs/configuration/; a new
-  section=${1#settings-}; section=docs/configuration/${section%.png}    # <part>.png or <part>-<what>.png in
-  [ -n "$found" ] || { [[ $1 == settings-* ]] && [ -d "$section" ] && found=$section/$1; } || true   # docs/using/<part>/
-  if [ -z "$found" ]; then                  # (the longest part that fits); another in using/
-    for folder in docs/using/*/; do
-      part=${folder%/}; part=${part##*/}
-      [[ $1 == "$part.png" || $1 == "$part"-* ]] && [ ${#part} -gt ${#best} ] && best=$part
-    done
-    [ -z "$best" ] || found=docs/using/$best/$1
-  fi
-  echo "${found:-docs/using/$1}"
-}
-chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
-if [ $PICS = 0 ]; then
-  say "the README pictures stay as they are (--no-pictures)"
-elif [ ! -x "$chrome" ]; then
-  say "no Chrome at $chrome, so the README pictures stay as they are (CHROME=/path/to/chrome for another one)"
-else
-  pictures=${RELEASE_PICTURES:-'docs/development/make-theme-preview.sh --version "$VERSION" "$PICTURES/themes.png" && docs/development/make-screenshots.sh --version "$VERSION" "$PICTURES"'}
-  say "taking the README pictures: $pictures"
-  mkdir "$PICTURES"
-  log=$(mktemp "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
-  take_pictures() { PICTURES=$PICTURES VERSION=$VERSION bash -c "$pictures" > "$log" 2>&1; }
-  take_pictures || {
-    # a busy Mac can make Chrome miss one call (tests/browser.py): one more try, for that and nothing else
-    if grep -qE "Chrome did not answer in time|Chrome stopped answering" "$log"; then
-      say "Chrome did not answer: taking the pictures again"
-      take_pictures
-    else
-      false
-    fi
-  } || {
-    # the whole log, or its first 200 and last 40 lines: a temp file may vanish before it is read
-    if [ "$(wc -l < "$log")" -le 240 ]; then cat "$log" >&2; else
-      { head -200 "$log"; echo "... (lines cut) ..."; tail -40 "$log"; } >&2
-    fi
-    say "the README pictures failed (their log above): the release goes on, the pictures stay as they are"   # they are docs (the maintainer, 2026-10-23)
-    rm -rf "$PICTURES"; mkdir "$PICTURES"
-  }
-  rm -f "$log"
-  for png in "$PICTURES"/*.png; do
-    [ -e "$png" ] || continue
-    picture=$(home "${png##*/}")
-    cmp -s "$png" "$picture" || changed+=("$picture")
-  done
-  say "README pictures: ${#changed[@]} changed${changed[*]:+ (${changed[*]})}"
-fi
-if ! level; then   # main moved during the tests or pictures: by notes only (files that never ship), the release goes on
+if ! level; then   # main moved during the tests: by notes only (files that never ship), the release goes on
   moved=$(git diff --name-only HEAD "$upstream")
   git merge-base --is-ancestor HEAD "$upstream" && [ -n "$moved" ] \
     && ! grep -qvE '^(DECISIONS\.md|WORK\.md|dev/)' <<< "$moved" \
@@ -192,17 +172,16 @@ if [ $DRY = 1 ]; then
   fi
   say "dry run, every check passed. A release would now:"
   echo "  turn \"## Unreleased\" in CHANGELOG.md into \"## $VERSION · $(date +%Y-%m-%d)\""
-  [ ${#changed[@]} = 0 ] || echo "  put in the README pictures that changed: ${changed[*]}"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
   echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
   [ $DMG = 0 ] || echo "  attach the DMG, bin/prw (prw-$VERSION) and their .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
 fi
-"$PY" bin/update.py cut "$VERSION" > "$NOTES"
-for picture in ${changed[@]+"${changed[@]}"}; do cp "$PICTURES/${picture##*/}" "$picture"; done
-git add -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
-git commit --quiet -m "Release $VERSION" -- CHANGELOG.md ${changed[@]+"${changed[@]}"}
+unreleased > "$NOTES"
+cut_heading
+git add -- CHANGELOG.md
+git commit --quiet -m "Release $VERSION" -- CHANGELOG.md
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
   git tag -d "$VERSION" >/dev/null

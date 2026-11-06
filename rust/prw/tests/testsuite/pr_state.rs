@@ -421,6 +421,10 @@ fn the_door() {
 
 fn read_only(s: &Sandbox) {
     for call in s.gh_calls() {
+        // the trial merge's clone is a read too
+        if call[..2] == ["repo", "clone"] {
+            continue;
+        }
         assert_eq!(call[0], "api", "{call:?}");
         assert!(
             !call

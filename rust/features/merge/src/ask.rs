@@ -193,12 +193,13 @@ fn last_reviews<'a>(reviews: &'a [Review], me: &str) -> Vec<&'a Review> {
 
 /// The logins to ask again now: their review is of an earlier head, which the push did not only rebase (`same`: the
 /// earlier heads the head is the same as, unless GitHub dismissed the review), and none of their comments waits for an
-/// answer.
+/// answer, unless the head is one PR Watch's own rebase made (`same` is not empty): the old app asked right after the
+/// push, before it read the comments again.
 fn lost(picture: &Picture, me: &str, same: &str) -> Vec<String> {
     let waiting: Vec<String> = picture
         .threads
         .iter()
-        .filter(|thread| !thread.answered)
+        .filter(|thread| same.is_empty() && !thread.answered)
         .map(|thread| thread.by.to_lowercase())
         .collect();
     last_reviews(&picture.reviews, me)

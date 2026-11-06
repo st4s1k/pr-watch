@@ -177,11 +177,12 @@ fn a_pr_rebased_by_hand_leaves_behind_main_while_your_session_holds_it() {
     yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
     check(&w);
     assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
-    // your session rebased it: GitHub now says it is level; the job never ran and never ends
-    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    // your session rebased it: the branch has main under it; the job never ran and never ends
+    let level = remote.updated_by_hand(&w.s);
+    open_prs(&w.s, &[mine(167, (&level, BRANCH, "main"), "clean")]);
     check(&w);
     assert_ne!(kept(&w.s, "orders#167")["state"], "behind_main");
-    assert_eq!(remote.branch_head(&w.s), remote.head, "prw pushed nothing");
+    assert_eq!(remote.branch_head(&w.s), level, "prw pushed nothing");
 }
 
 #[test]
@@ -191,7 +192,8 @@ fn a_pr_solved_by_hand_leaves_conflicts_with_main_while_your_session_holds_it() 
     yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
     check(&w);
     assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
-    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    let level = remote.updated_by_hand(&w.s);
+    open_prs(&w.s, &[mine(167, (&level, BRANCH, "main"), "clean")]);
     check(&w);
     assert_ne!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
     assert!(

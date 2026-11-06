@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR of yours behind main is rebased at the first check and pushed with a lease
+
+- **Fixed** A PR of yours that falls behind main is now rebased and pushed by the next check, with Auto-rebase on.
+  Before, `prw` did not see it was behind until its own clone existed, so it pushed nothing.
+- **Changed** The trial merge now makes the repo's clone at the first check. It judges only PRs on the default
+  branch, as the old app did. A PR on another branch keeps GitHub's answer.
+- **Changed** Right after `prw` rebases a PR, a reviewer with a comment still open is asked to review again.
+  The old app did the same.
+
 ## v1.309.0 · 2026-11-06
 
 ### The parity run compares a local git remote

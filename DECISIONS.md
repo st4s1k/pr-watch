@@ -151,6 +151,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   control and a help line each have one size. Why: the maintainer: "check the old app, before htmx better, cause it was
   a bit different, the inputs, the buttons, dropdowns, hovering actions etc, not only visual placement and style";
   "would be nice to have dropdown pickers with an underline, without the background".
+  Then (2026-11-06): text and number fields are on the dotted underline too. No box and no fill at rest; a soft box on
+  hover and focus. An empty one shows a grey example. A click on the value side focuses it. The search and a box of
+  several lines keep their box. Control text goes back to 14 px. The dev chat added this, from the topic app-look-parity.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

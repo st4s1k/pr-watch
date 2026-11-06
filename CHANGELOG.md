@@ -22,6 +22,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** The card's "Throw away" for leftover changes of an earlier session is now "Set aside". It asks first: "Set aside 3 leftover files of orders#180 and start the fix on a clean copy? They are kept in a git stash until the PR merges." The files are listed in the box.
 - **Fixed** Throw away deleted the leftover changes for good. They are now saved first in a git stash in the PR's copy (`pr-watch: orders#180 leftovers <time>`), and dropped when the PR's copy is removed after the merge.
 
+### One-line fields in Settings and setup are a value on a dotted underline
+
+- **Changed** A text, number or hour field has no box and no fill, only a dotted underline like the dropdowns. Hover or click in it and a soft box appears.
+  Control text is 14 px again. The search and a box of several lines keep their box.
+- **Added** An empty field shows a grey example, such as your-company.atlassian.net for Site. A click anywhere on a row's value side puts the cursor in its field.
+
 ## v1.305.0 · 2026-11-06
 
 ### A ticket whose session ended is started again once, then yours

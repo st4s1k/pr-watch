@@ -139,6 +139,7 @@ mod sessions_end_and_flow;
 mod settings;
 mod settings_claude;
 mod settings_controls;
+mod settings_fields;
 mod settings_help;
 mod settings_keep;
 mod settings_look;

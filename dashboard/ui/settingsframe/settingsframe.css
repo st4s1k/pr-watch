@@ -48,11 +48,24 @@
   .field .control .err { flex-basis: 100%; }
   .field.swf .control { min-height: 30px; }
   .plabel { color: var(--muted); font-size: var(--size-small); }
-  .field input[type=text], .field input[type=number], .field input[type=search], .field input[type=password], .field textarea,
-  .repo-row input[type=text], .raddrow input { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
+  .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }
+  /* a one-line field (Settings and setup) is a value on a dotted underline like the dropdowns: no box, no fill; hover and
+     focus show a soft box in the same space, so nothing moves. The search and a box of several lines keep their box. */
+  .field input[type=text], .field input[type=number], .field input[type=password], .repo-row input[type=text], .raddrow input,
+  .changebox input[type=text], .addrow input[type=text] { width: 100%; padding: 6px 9px; border: 1px solid transparent;
+    border-bottom: 1px dotted var(--muted); border-radius: var(--radius-m); background: none; color: var(--text); font: inherit; }
+  .field input:not(:disabled):hover, .field input:focus, .repo-row input:not(:disabled):hover, .repo-row input:focus,
+  .raddrow input:not(:disabled):hover, .raddrow input:focus, .changebox input:not(:disabled):hover, .changebox input:focus,
+  .addrow input:not(:disabled):hover, .addrow input:focus { border: 1px solid var(--line); background: var(--bg); }
+  .field input[type=search]:hover, .field input[type=search]:focus { background: var(--bg); }
+  .field input::placeholder, .repo-row input::placeholder, .raddrow input::placeholder, .changebox input::placeholder,
+  .addrow input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+  .field input:disabled { opacity: .5; }
   .field textarea { min-height: 56px; resize: vertical; }
-  .field.bad input, .field.bad textarea, .field.bad select, .repo-row.bad input { border-color: var(--red); }
+  .field.bad textarea, .field.bad select, .field.bad input[type=search] { border-color: var(--red); }
+  .field.bad input, .repo-row.bad input { border-bottom-color: var(--red); }
+  .field.bad input:hover, .field.bad input:focus, .repo-row.bad input:hover, .repo-row.bad input:focus { border-color: var(--red); }
   .jira-line { align-items: center; }
   .jira-line .controls { flex-direction: row; align-items: center; }
   .field.wide { display: block; }

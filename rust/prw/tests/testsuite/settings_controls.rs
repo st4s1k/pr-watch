@@ -431,7 +431,7 @@ fn the_type_scale_has_one_size_each_and_a_name_is_never_bigger_than_its_head() {
     assert_eq!(got["title"], json!([15.5, 650]), "{got}");
     assert_eq!(got["heads"], json!([[14, 650]]), "{got}");
     assert_eq!(got["labels"], json!(["13/600"]), "{got}");
-    assert_eq!(got["controls"], json!(["13/400"]), "{got}");
+    assert_eq!(got["controls"], json!(["14/400"]), "{got}");
     assert_eq!(got["help"], json!(["12.5/400"]), "{got}");
     assert_eq!(
         got["rowsUnder"], true,

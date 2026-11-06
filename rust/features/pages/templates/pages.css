@@ -19,25 +19,23 @@ a.button.primary { color: var(--btn-primary-ink); }
 .wp.off:hover { border-bottom-color: var(--muted); }
 .field.bad .wp { border-bottom-color: var(--red); }
 
-/* The type scale: a section's title 15.5/650, a group's head 14/650, a row's name 13/600, a control 13/400, help, column
+/* The type scale: a section's title 15.5/650, a group's head 14/650, a row's name 13/600, a control 14/400, help, column
    heads and captions 12.5/400. A name is never bigger than the head above it. */
 .cfgsec > h1 { font-size: var(--size-heading); font-weight: 650; }
 .agroup, .field.wide > .top .name { font-size: var(--size-title); font-weight: 650; color: var(--title); }
 .field .name, .ugrid .uname { font-size: var(--size-body); font-weight: 600; }
-.field input, .field textarea, .field .wp, .field .wp-w, .field .dd, .repo-row input, .raddrow input { font-size: var(--size-body); font-weight: 400; }
+.field input, .field textarea, .field .wp, .field .wp-w, .field .dd, .repo-row input, .raddrow input { font-size: var(--size-title); font-weight: 400; }
 .plabel, .mhead, .uhead, .field .err, .field .meta, .secsub, .timefield .or { font-size: var(--size-small); font-weight: 400; }
 
-/* An interval: a preset, "or", a number and a unit; the number is an underline field like the words */
+/* An interval: a preset, "or", a number and a unit; the number is an underline field like the words (the shared rule in ui/settingsframe/) */
 .timefield { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .timefield .or { color: var(--muted); }
-.field .timefield input.tnum { width: 56px; flex: none; padding: 0 0 1px; border: 0; border-bottom: 1px dotted var(--muted); border-radius: 0; background: none; text-align: right; appearance: textfield; -moz-appearance: textfield; }
+.field .timefield input.tnum { width: 56px; flex: none; text-align: right; appearance: textfield; -moz-appearance: textfield; }
 .field .timefield input.tnum::-webkit-inner-spin-button, .field .timefield input.tnum::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.field .timefield input.tnum:hover { border-bottom-color: var(--text); }
-.field .timefield input.tnum:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 
 /* Working hours: the switch, "From 07:00 to 23:59" on one line, two compact 24 h text fields */
 .field:has(input.clock) .controls { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-s) 10px; }
-.field input.clock { width: 56px; padding: 4px 0; text-align: center; font-variant-numeric: tabular-nums; }
+.field input.clock { width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
 .field input.clock:disabled { opacity: .5; }
 
 /* Usage: the old grid, a name then the 5-hour window then the week; grey while the read is off (the words dim themselves) */

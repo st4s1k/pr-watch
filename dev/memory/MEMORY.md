@@ -22,3 +22,4 @@
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quote the maintainer only in a Confirmed line, a carried message, a waiting topic; new text passes prw writing check
 - [Job first](job-first.md) — the paid job comes first; job-session asks (ticket board, ticket-workflow, PR notes) jump the line, built right after their dig; no questions mid-workday
+- [Session name](session-name.md) — this chat is always pr-watch-dev; nothing renames it

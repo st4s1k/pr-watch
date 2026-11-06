@@ -40,3 +40,8 @@ They typed /reload-plugins, and at the next reply's end the mod took /settle's l
 **How to apply:** after such a push, ask the maintainer in one line to type `/reload-plugins` in each open chat. Check
 with `ps -o lstart= -p <claude pid>` whether a chat started before the mod's commit. The reload output's "0 hooks"
 counts plain hooks only, so a mod module is not in it.
+
+The docs, read 2026-11-06 (code.claude.com/docs/en/plugins/mods/create.md): a mod loaded with `--plugin-dir` has its
+hooks module reloaded on save. Any other plugin change, or a mod not loaded that way, still needs `/reload-plugins`.
+Skills in `.claude/skills/` reload by themselves, SKILL.md text only. A new top-level skills folder needs
+`/reload-skills`.

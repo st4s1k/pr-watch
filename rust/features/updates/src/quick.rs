@@ -1,0 +1,109 @@
+//! The quick look between two full looks: one conditional request for the release list, the ETag of the last answer in
+//! `If-None-Match`. Unchanged is a 304, tiny and, with a gh login, not counted against the API limit; changed (or the
+//! first one), the full look runs at once. A list that gives no ETag (a fake in a test) stands in as its hash.
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use prw_core::gh::{Failed, Gh};
+use prw_core::{clock, uncounted};
+use serde_json::json;
+
+use crate::appswap::sha256_hex;
+use crate::here::Here;
+use crate::releases::list_path;
+use crate::{look, saved, time};
+
+const LIMIT: Duration = Duration::from_secs(30);
+/// The saved key of the list's ETag at the last quick look.
+const ETAG: &str = "etag";
+
+/// When the last quick look ran: the wall clock (a sleep or a pause since shows in `uncounted`) and the awake one.
+static LAST: Mutex<Option<(i64, Instant)>> = Mutex::new(None);
+
+/// How a conditional request for the list came out.
+enum Asked {
+    Unchanged,
+    Changed(String),
+    /// Neither answered: the full look's own schedule stays.
+    Unknown,
+}
+
+/// The ETag in a response's head (`gh api -i`), and the body after it; a text with no head is all body.
+fn split(out: &str) -> (Option<String>, &str) {
+    if !out.starts_with("HTTP/") {
+        return (None, out);
+    }
+    let (head, body) = out
+        .split_once("\r\n\r\n")
+        .or_else(|| out.split_once("\n\n"))
+        .unwrap_or((out, ""));
+    let etag = head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.eq_ignore_ascii_case("etag")
+            .then(|| value.trim().to_string())
+    });
+    (etag, body)
+}
+
+fn ask(host: &str, repo: &str, kept: Option<&str>) -> Asked {
+    let Ok(gh) = Gh::find() else {
+        return Asked::Unknown;
+    };
+    let mut args = vec!["api".to_string(), list_path(repo), "-i".into()];
+    if let Some(etag) = kept {
+        args.extend(["-H".into(), format!("If-None-Match: {etag}")]);
+    }
+    match gh.call(host, &args, LIMIT) {
+        Ok(reply) => {
+            let (etag, body) = split(&reply.out);
+            let now = etag.unwrap_or_else(|| format!("sha256:{}", sha256_hex(body)));
+            if kept == Some(now.as_str()) {
+                Asked::Unchanged
+            } else {
+                Asked::Changed(now)
+            }
+        }
+        // gh exits 1 on a 304
+        Err(Failed::Said(why)) if why.contains("304") => Asked::Unchanged,
+        Err(_) => Asked::Unknown,
+    }
+}
+
+/// A full look just ran: the next quick look is `QUICK_EVERY` away.
+pub fn mark() {
+    if let Ok(mut last) = LAST.lock() {
+        *last = Some((clock::now(), Instant::now()));
+    }
+}
+
+/// The quick look when it is due: a full look at once when the list changed. True when it ran a full look.
+pub fn run(state_dir: &std::path::Path, interval: i64) -> bool {
+    {
+        let Ok(mut last) = LAST.lock() else {
+            return false;
+        };
+        let wall = clock::now();
+        let since = last.map(|(_, at)| clock::elapsed(at));
+        let slept = last.map_or(0, |(then, _)| uncounted::since(then, wall));
+        if !time::quick_due(interval, since, slept) {
+            return false;
+        }
+        *last = Some((wall, Instant::now()));
+    }
+    let Ok(here) = Here::find() else {
+        return false;
+    };
+    let git = here.git().ok();
+    let Some((host, repo)) = here.upstream(git.as_ref()) else {
+        return false;
+    };
+    let kept = saved::read(state_dir)[ETAG].as_str().map(String::from);
+    let Asked::Changed(etag) = ask(&host, &repo, kept.as_deref()) else {
+        return false;
+    };
+    let info = look::check(state_dir, false);
+    if info["error"].is_null() {
+        saved::remember(state_dir, json!({ ETAG: etag }));
+    }
+    true
+}

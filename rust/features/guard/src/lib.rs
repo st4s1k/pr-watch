@@ -9,6 +9,7 @@ mod kinds;
 mod limits;
 mod prwcall;
 mod reads;
+mod refused;
 mod shell;
 mod tools;
 mod words;
@@ -49,7 +50,9 @@ pub fn hook(limits: &str) -> ExitCode {
         })
         .and_then(|call| {
             let limits = limits::Limits::parse(limits)?;
-            let heavy = tools::check(&call, &limits)?;
+            let heavy = tools::check(&call, &limits).inspect_err(|line| {
+                refused::told(limits.spec.name, &call, line);
+            })?;
             Ok((heavy, call["cwd"].as_str().unwrap_or_default().to_string()))
         });
     match verdict {

@@ -10,6 +10,7 @@ use prw_core::clock;
 use prw_core::settings::{self, Repo};
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
+use prw_errors::Report;
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
 use prw_pr::pictures::open_keys;
@@ -46,7 +47,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         }
         if first_on {
-            first(ctx, &repo, &picture)?;
+            first(ctx, state_dir, &repo, &picture)?;
         }
         if again_on {
             again(ctx, &repo, &picture)?;
@@ -57,6 +58,21 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 
 fn person(login: &str, me: &str) -> bool {
     !login.is_empty() && !login.ends_with("[bot]") && !login.eq_ignore_ascii_case(me)
+}
+
+fn source(key: &str) -> String {
+    format!("reviewers:{key}")
+}
+
+/// A reviewer GitHub refused or did not answer to: a line in the log and one record in Errors, tried again at the next
+/// check; once one is asked, the record closes.
+fn not_asked(state_dir: &Path, key: &str, why: &str) {
+    let message = format!("{key}: no reviewer asked: {why}");
+    log::action(&message);
+    let mut error = Report::new(&source(key), "warning", &message);
+    error.fix_hint = Some("The next check tries again.".into());
+    error.recovers = true;
+    prw_errors::report(state_dir, &error);
 }
 
 /// The login asked to review, or why not.
@@ -115,7 +131,7 @@ fn number(key: &str) -> &str {
 }
 
 /// A PR prw sees with nobody asked: one reviewer, once. One GitHub asked, or a person reviewed, is asked already.
-fn first(ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
+fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
     let key = picture.key.as_str();
     if keep::note_get(ctx.conn, ASKED, key)?.is_some() {
         return Ok(());
@@ -139,7 +155,7 @@ fn first(ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
     let names = match reviewers(repo, &since[..10]) {
         Ok(names) => names,
         Err(why) => {
-            log::action(&format!("{key}: no reviewer asked: {why}"));
+            not_asked(state_dir, key, &why);
             return Ok(());
         }
     };
@@ -148,10 +164,11 @@ fn first(ctx: &mut Ctx, repo: &Repo, picture: &Picture) -> Result<(), Failure> {
         let asked = match request(repo, number(key), &login) {
             Ok(asked) => asked,
             Err(why) => {
-                log::action(&format!("{key}: no reviewer asked: {why}"));
+                not_asked(state_dir, key, &why);
                 return Ok(());
             }
         };
+        prw_errors::recovered(state_dir, &source(key));
         keep::note_put(ctx.conn, TURN, &repo.name, &login)?;
         if asked {
             keep::note_put(ctx.conn, ASKED, key, &login)?;

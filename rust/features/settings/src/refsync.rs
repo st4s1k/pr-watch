@@ -7,6 +7,7 @@ use prw_core::clock;
 use prw_core::git::{said, Git};
 use serde_json::{json, Value};
 
+use crate::refreport::{close_removed, one_at_a_time, told};
 use crate::refs::{blank, folders, saved, status, FETCH, STATE};
 
 fn git(path: &str, args: &[&str]) -> Result<String, String> {
@@ -150,15 +151,19 @@ fn sync_one(path: &str, name: &str, before: &Value) -> Value {
 /// Fetches every reference repo, records the results in refs.json and returns them (as `status` does).
 pub fn sync(state_dir: &Path) -> Vec<Value> {
     let repos = folders(state_dir);
+    close_removed(state_dir, &repos);
     if repos.is_empty() {
         return Vec::new();
     }
+    // one sync at a time: a review pass and Fetch now wait for each other
+    let _alone = one_at_a_time(state_dir);
     let mut known = saved(state_dir);
     let records: Vec<Value> = repos
         .iter()
         .map(|(path, name)| sync_one(path, name, known.get(path).unwrap_or(&Value::Null)))
         .collect();
     for record in &records {
+        told(state_dir, record);
         known.insert(
             record["path"].as_str().unwrap_or("").to_string(),
             record.clone(),

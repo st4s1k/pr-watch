@@ -17,7 +17,8 @@ use tokio::sync::watch;
 use crate::app::{App, Shared};
 
 /// How often the update's turn comes: the look when it is due, the automatic update between checks.
-const TURN: Duration = Duration::from_secs(60);
+/// The update's turn, in the clock's seconds.
+const TURN: f64 = 60.0;
 
 pub fn routes() -> Router<App> {
     Router::new()
@@ -83,7 +84,7 @@ pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
             restart(shared.clone());
         }
         tokio::select! {
-            _ = tokio::time::sleep(TURN) => {}
+            _ = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
             _ = stop.changed() => return,
         }
     }

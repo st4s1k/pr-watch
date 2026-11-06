@@ -193,6 +193,7 @@ mod tickets_unsent;
 mod tickets_waiting;
 mod tickets_work;
 mod title_rename;
+mod update_branch;
 mod updates;
 mod usage;
 mod usage_chart;

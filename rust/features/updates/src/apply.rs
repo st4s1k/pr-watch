@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use crate::appswap::{self, Refusal};
 use crate::here::{self, Here};
 use crate::releases::Release;
-use crate::{lock, look, saved};
+use crate::{lock, look, saved, skilledits};
 
 /// An update swaps the code only between two checks: it waits this long for a running check.
 const SWAP_WAIT: Duration = Duration::from_secs(300);
@@ -61,7 +61,7 @@ pub fn apply(state_dir: &Path, how: &str) -> Value {
         Err(why) => return failed(why),
     };
     let git = here.git().ok();
-    let found = match look::fetch(&here, git.as_ref()) {
+    let found = match look::fetch(&here, git.as_ref(), &look::cfg(state_dir)) {
         Ok(found) => found,
         Err(why) => {
             return json!({"ok": false, "retry": true, "message": format!("could not fetch the update: {why}")})
@@ -216,16 +216,23 @@ fn fast_forward(state_dir: &Path, here: &Here, info: &Value, how: &str) -> Value
         state_dir,
         json!({"installing": {"version": release, "app": false, "at": clock::stamp(clock::now())}}),
     );
+    let local = info["local"].as_str().unwrap_or_default();
+    let mut steps = match skilledits::keep(state_dir, &git, &here.dir, (local, remote)) {
+        Ok(steps) => steps,
+        Err(why) => {
+            return failed(format!(
+                "not updated: your edits to the skills could not be kept ({why})"
+            ))
+        }
+    };
     if let Err(failed_git) = git.run(&here.dir, &["merge", "--ff-only", "--quiet", remote]) {
         return failed(format!(
             "not updated: {}",
             here::said(failed_git).chars().take(240).collect::<String>()
         ));
     }
-    let steps = vec![
-        format!("fast-forwarded to {release}"),
-        merge_skills(state_dir, &here.dir, release),
-    ];
+    steps.push(format!("fast-forwarded to {release}"));
+    steps.push(merge_skills(state_dir, &here.dir, release));
     finished(how, "checkout", (from, release), steps)
 }
 

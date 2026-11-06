@@ -5,25 +5,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::claudenet;
-use prw_core::gh::{Failed, Gh};
+use prw_core::gh::Gh;
 use prw_core::settings;
 
 const LIMIT: Duration = Duration::from_secs(15);
-
-/// What gh says when the network is gone.
-const NETWORK: [&str; 11] = [
-    "error connecting",
-    "dial tcp",
-    "no such host",
-    "could not resolve",
-    "connection refused",
-    "connection reset",
-    "network is unreachable",
-    "i/o timeout",
-    "timed out",
-    "tls handshake",
-    "unable to connect",
-];
 
 /// A place this Mac cannot reach: the loop pauses until it answers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,18 +54,7 @@ fn github_gone(state_dir: &Path) -> bool {
     hosts.into_iter().any(
         |host| match gh.call(host, &["api".into(), "rate_limit".into()], LIMIT) {
             Ok(_) => false,
-            Err(failed) => is_network(&failed),
+            Err(failed) => failed.is_network(),
         },
     )
-}
-
-/// True when gh failed because the network is gone: a pause, not an error.
-pub fn is_network(failed: &Failed) -> bool {
-    match failed {
-        Failed::TimedOut => true,
-        Failed::Said(why) => {
-            let why = why.to_lowercase();
-            NETWORK.iter().any(|words| why.contains(words))
-        }
-    }
 }

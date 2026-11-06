@@ -87,10 +87,15 @@ fn download(
 fn digest(file: &Path) -> Result<String, Refusal> {
     let bytes = fs::read(file)
         .map_err(|why| refuse("check", format!("the download cannot be read: {why}")))?;
-    Ok(Sha256::digest(bytes)
+    Ok(sha256_hex(bytes))
+}
+
+/// The SHA-256 of `bytes`, as lowercase hex.
+pub(crate) fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
+    Sha256::digest(bytes)
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect())
+        .collect()
 }
 
 /// The Developer ID team that signed an app, or None (signed ad hoc, or not at all).

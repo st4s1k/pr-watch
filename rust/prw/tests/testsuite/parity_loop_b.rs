@@ -324,7 +324,6 @@ fn your_own_claude_sessions_are_listed_with_their_folder_and_name() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: only spaces are replaced; a . or : in a repo name stays in the session name"]
 fn a_session_name_has_no_character_tmux_refuses() {
     let w =
         common::World::new(r#"{"repos": [{"repo": "acme/api.v2", "name": "api.v2"}], "me": "me"}"#);
@@ -425,7 +424,6 @@ fn a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-small-state: the phone switch writes no line to settings.log"]
 fn the_phone_switch_is_written_to_the_settings_log() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

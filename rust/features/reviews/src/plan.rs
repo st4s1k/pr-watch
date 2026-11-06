@@ -4,7 +4,6 @@
 //! until the reset, 1 h when the answer names none. One plan per Mac: one hold for every queue.
 use std::path::Path;
 
-use prw_core::session::client;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
@@ -15,7 +14,7 @@ use prw_usage::units;
 use serde_json::Value;
 
 use crate::queue::{self, Entry};
-use crate::{holds, hung, pass};
+use crate::{holds, hung, pass, screen};
 
 /// The reset the plan holds every start until (key: `all`), as seconds.
 const HOLD: &str = "plan-until";
@@ -219,16 +218,7 @@ fn met(ctx: &Ctx, state_dir: &Path, key: &str) -> Result<Option<(String, Option<
     if let Some(path) = units::log_of(&session.claude) {
         return Ok(in_log(&path));
     }
-    let screen = client::screen(state_dir, &session.id).unwrap_or_default();
-    let lines: Vec<String> = screen["lines"]
-        .as_array()
-        .map(|lines| {
-            lines
-                .iter()
-                .filter_map(|line| line.as_str().map(String::from))
-                .collect()
-        })
-        .unwrap_or_default();
+    let lines = screen::lines(state_dir, &session.id);
     Ok(on_screen(&lines).map(|said| (said, None)))
 }
 

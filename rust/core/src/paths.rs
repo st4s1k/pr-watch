@@ -8,11 +8,16 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 21] = [
+pub const ENTRIES: [Entry; 26] = [
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",
         lifetime: "kept; a key's rows go N days after its end state",
+    },
+    Entry {
+        path: "pr-watch.db-wal, pr-watch.db-shm",
+        owner: "prw-core's store: SQLite's write-ahead log and its shared memory",
+        lifetime: "while a connection is open; SQLite removes them when the last one closes",
     },
     Entry {
         path: "serve.lock",
@@ -85,6 +90,11 @@ pub const ENTRIES: [Entry; 21] = [
         lifetime: "a PR's worktree, removed once the PR is merged or closed and no session runs there",
     },
     Entry {
+        path: "checkouts/tickets/<repo>-<ticket>/",
+        owner: "prw-core's checkouts",
+        lifetime: "a ticket's worktree, removed once its work is done",
+    },
+    Entry {
         path: "support/<stamp>.zip",
         owner: "prw-activity's support bundle",
         lifetime: "kept until you delete it; the logs, the error records and config.json with its tokens blanked",
@@ -108,6 +118,21 @@ pub const ENTRIES: [Entry; 21] = [
         path: "refs.json",
         owner: "prw-settings: what the last sync of each reference repo recorded",
         lifetime: "kept; the next sync replaces a repo's record",
+    },
+    Entry {
+        path: "refs.json.lock",
+        owner: "prw-settings: one reference-repo sync at a time",
+        lifetime: "locked while a sync runs; the system drops the lock with the process",
+    },
+    Entry {
+        path: "looked-repos.json",
+        owner: "prw-reviews: the repos a check has looked at, so a first look starts no review",
+        lifetime: "kept",
+    },
+    Entry {
+        path: "skill-edits/<time>/<skill>/<file>",
+        owner: "prw-updates: your edits to a checkout's skill files that an update replaced",
+        lifetime: "kept until you delete it",
     },
     Entry {
         path: "backups/claude-settings-<stamp>.json",

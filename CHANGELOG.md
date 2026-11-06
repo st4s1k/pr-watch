@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.310.0 · 2026-11-06
 
 ### Time worked is logged on Jira subtasks by PR Watch itself
 - **Added** A subtask now gets a Jira worklog for each session that worked on it, so the move to Pending works.

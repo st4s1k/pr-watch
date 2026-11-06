@@ -113,3 +113,61 @@ fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
     assert_eq!(row(&w, KEY)["button"], resume());
     server.stop();
 }
+
+/// Ended is a side state of states 4 to 10: a ticket Jira shows in testing, or one whose PR merged, stays quiet.
+#[test]
+fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
+    use common::jiraworld::issue;
+    let jira = common::ticketworld::jira_of(&[
+        issue(
+            "API-4850",
+            "Add the void flag to orders",
+            "Story",
+            ("In Testing", "indeterminate"),
+            Some("active"),
+        ),
+        issue(
+            "API-4934",
+            "Add the audit line to orders",
+            "Story",
+            ("Verified on Dev", "indeterminate"),
+            Some("active"),
+        ),
+    ]);
+    let w = common::ticketworld::world(&jira);
+    let _remote = common::gitworld::remote(&w.s);
+    common::ticketworld::check(&w, AT);
+    common::ticketworld::save_tickets(&w, &jira, json!({"auto_plan": true}), None);
+    common::ticketworld::github(&w, &[]);
+    let server = serve(&w, ID.1);
+    let keys = ["API-4850", "API-4934"];
+    for key in keys {
+        let said = post(&server, "/api/tickets/start", &json!({"key": key}));
+        assert_eq!(said["ok"], true, "{key}: {said}");
+    }
+    w.launches(ID.1, 2);
+    for key in keys {
+        let id = format!("plan-{key}-orders");
+        assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
+        w.s.prw(&["send", &id, "quit"]);
+    }
+    assert!(wait(|| w.sessions().is_empty()));
+    common::ticketworld::github(&w, &[(167, "API-4934", "merged")]);
+    check_with(&w, LATER, ID.1);
+    check_with(&w, "2026-11-02T09:11:00Z", ID.1);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+
+    for key in keys {
+        assert_eq!(w.state_of(&format!("plan-{key}-orders")), "ended", "{key}");
+        let drawn = row(&w, key);
+        assert_ne!(drawn["now"]["text"], "Its session ended", "{key}: {drawn}");
+        assert_eq!(drawn["button"], Value::Null, "{key}");
+    }
+    assert!(w.sessions().is_empty(), "none started again");
+    let all = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
+    assert!(
+        !all.contains("API-4850") && !all.contains("API-4934"),
+        "{all}"
+    );
+    server.stop();
+}

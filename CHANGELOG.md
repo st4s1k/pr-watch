@@ -14,6 +14,7 @@ shows it before an update and in "What's new". The sections from before the firs
   With Plan by itself on, the check now starts that session again once, in the same conversation.
 - **Added** After a second end the row says "Its session ended" in amber and offers Resume, and Errors holds one record naming the ticket.
   Resume goes on from the same conversation, clears the record and gives the session its one start again.
+- **Changed** A ticket Jira shows in testing or Done, one that is not yours, and one whose PR merged get none of this: no words, no amber, no record, no start again.
 
 ### Review words: verdicts, criteria, rechecks and a report that reaches the story's session
 

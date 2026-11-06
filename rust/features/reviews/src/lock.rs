@@ -13,7 +13,7 @@ use crate::passsteps::{self, Ending, Pass};
 use crate::{github, lockqa, plan, runs};
 
 /// The six steps of a review.
-pub const STEPS: [&str; 6] = ["Lock", "Ticket", "Code", "Find", "Comments", "Verdict"];
+pub const STEPS: [&str; 6] = prw_pr::lockline::STEPS;
 /// How often the body is refreshed.
 pub const REFRESH: i64 = 60;
 const OFF: &str = "Lock off: this review no longer holds the merge.";

@@ -29,6 +29,11 @@ def person(login, name=None, bot=False):
     return {"login": login, "name": name, "__typename": "Bot" if bot else "User"}
 
 
+def known_name(login):
+    """The name GraphQL gives an author: the one the host's "users" of hosts.json has (what the old app reads by REST)."""
+    return fakegh.host_state(fakegh.HOST).get("users", {}).get(login, {}).get("name")
+
+
 def review(full, number, item):
     who = person(item["user"]["login"], bot=bool(item.get("bot")))
     return {"id": fakegh.node_of(item), "url": f"https://{fakegh.HOST}/{full}/pull/{number}#pullrequestreview-{item['id']}",
@@ -62,7 +67,7 @@ def node(data, full, number):
         "merged": False, "mergedBy": None, "isCrossRepository": False, "headRef": {"name": branch}, "closed": False,
         "mergeable": mergeable, "mergeStateStatus": pr.get("mergeStateStatus", "DIRTY" if mergeable == "CONFLICTING" else "CLEAN"),
         "additions": pr["additions"], "deletions": pr["deletions"],
-        "author": person(pr["author"]["login"], pr["author"].get("name")),
+        "author": person(pr["author"]["login"], pr["author"].get("name") or known_name(pr["author"]["login"])),
         "reviewRequests": {"nodes": [{"requestedReviewer": {"login": asked["login"]}} for asked in pr.get("reviewRequests", [])]},
         "comments": {"nodes": [comment(full, number, c) for c in data.get("issue_comments", {}).get(key, [])[-100:]]},
         "reviews": {"nodes": [review(full, number, r) for r in data.get("reviews", {}).get(key, [])[-100:]]},

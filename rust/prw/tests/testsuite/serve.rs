@@ -414,16 +414,20 @@ fn prw_serve_gives_the_cards() {
         .find(|r| r["name"] == "auth")
         .unwrap();
     assert_eq!(
-        auth["prs"][0]["turn"], "author",
-        "auth#9 waits quietly: no pass is queued"
+        auth["prs"][0]["turn"], "me",
+        "auth#9 is new to you, as the old app reads it, though no pass is queued"
+    );
+    assert_eq!(
+        auth["prs"][0]["state"], "waits_for_github",
+        "auth#9 waits quietly: never In review"
     );
     assert_eq!(auth["prs"][0]["url"], "https://github.com/acme/auth/pull/9");
 
-    // /api/summary: no GitHub call, no PR waits for your review.
+    // /api/summary: no GitHub call; auth#9 is the one PR new to you.
     let calls = s.gh_calls().len();
     let summary = get("/api/summary").json();
     reads(&summary, "summary");
-    assert_eq!(summary["yourTurn"], 0);
+    assert_eq!(summary["yourTurn"], 1);
     assert_eq!(s.gh_calls().len(), calls, "the cards never call GitHub");
 
     // /api/map: the PR's moves, and `prw cards --json` agrees with the page.

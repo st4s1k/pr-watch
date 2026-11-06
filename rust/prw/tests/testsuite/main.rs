@@ -76,6 +76,7 @@ mod parity_pushes;
 mod parity_pushes_b;
 mod parity_pushes_c;
 mod parity_pushes_d;
+mod parity_reads_turn;
 mod parity_reviews;
 mod parity_reviews_b;
 mod parity_reviews_c;

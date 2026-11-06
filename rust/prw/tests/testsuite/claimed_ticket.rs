@@ -116,7 +116,7 @@ fn a_claimed_ticket_gets_no_fix_session_until_it_is_let_go() {
 
 /// A session of yours that runs (this test's own process) in `folder`, as Claude Code lists it. Removing the file is the
 /// session ending.
-fn yours(w: &World, name: &str, folder: &Path) -> PathBuf {
+pub(crate) fn yours(w: &World, name: &str, folder: &Path) -> PathBuf {
     let listed = w.s.home().join(".claude/sessions");
     std::fs::create_dir_all(&listed).unwrap();
     let file = listed.join(format!("{}.json", std::process::id()));

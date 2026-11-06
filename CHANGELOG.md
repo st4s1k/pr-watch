@@ -13,6 +13,11 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** After a round ends, Next stays away until two or more PRs are new. A PR a finished round passed is seen, also when you skipped it or it got a new push. One new PR beside seen ones has no Next.
 - **Added** Each new PR in Ready for your approval and Your turn has a small green New button by its title. It reads Mark seen under the pointer; a click makes the PR seen and Next's count follows. Before the first round, a PR is new when it moved in the last 24 hours.
 
+### A fix session does not start or work beside the ticket's own session
+
+- **Fixed** Set aside and Keep on leftover files started a fix session while your own session held the ticket. The review round was done twice. They now clean the copy and move the PR on. The fix session starts once your session is gone. The card's start word still starts one.
+- **Fixed** A running fix session kept hearing every new comment of a PR whose ticket your session had taken. It now hears nothing new while your session holds the ticket.
+
 ### A PR of yours first met starts with Auto-fix and Auto-push off
 
 - **Fixed** A PR of yours that PR Watch meets for the first time now has Auto-fix and Auto-push off. Its card shows

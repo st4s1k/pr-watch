@@ -2,8 +2,9 @@
 // item: its title, then its reasons (the asks' own words, each once, in one line). The check's words are plain
 // (cmds/groomcheck/checks.rs); a model-written ask brings its own.
 use crate::cards::chevron;
-use crate::parts::{cut, fill, grid};
+use crate::parts::{cut, fill};
 use crate::reader::waiting::Ask;
+use crate::widths::width;
 use crate::theme::{regular, BODY, TEXT, TEXT2, TEXT3};
 use eframe::egui::{self, Label, RichText, Sense, Ui};
 
@@ -26,33 +27,33 @@ fn open_id() -> egui::Id {
     egui::Id::unique("groom-list-open")
 }
 
-/// The row's last cell: the fold and "· 3 items" (a click on either opens the list); true while it is open
+/// The row's last cell: "· 3 items" and the fold after it (a click on either opens the list); true while it is open
 pub fn cell(ui: &mut Ui, items: usize) -> bool {
     let open = ui.data(|d| d.get_temp::<bool>(open_id())).unwrap_or(false);
     let words = format!("· {items} item{}", if items == 1 { "" } else { "s" });
-    let mut flip = chevron(ui, if open { 1.0 } else { 0.0 }, 12.0, "Groom");
     let res = ui.add(Label::new(RichText::new(words).font(regular(BODY)).color(TEXT3)).sense(Sense::click()));
-    flip |= res.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+    let flip = chevron(ui, if open { 1.0 } else { 0.0 }, 12.0, "Groom") | res.on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
     ui.data_mut(|d| d.insert_temp(open_id(), open != flip));
     open != flip
 }
 
-/// The list under the row: a line per item, its title and then its reasons joined by "; "
-pub fn list(ui: &mut Ui, items: &[(&str, Vec<&str>)]) {
-    egui::Frame::new().inner_margin(egui::Margin { left: 16, ..Default::default() }).show(ui, |ui| {
-        let half = ui.available_width() * 0.45;
-        grid(ui, "groom-list", 2, |ui| {
-            for (title, why) in items {
-                ui.scope(|ui| {
-                    ui.set_max_width(half);
-                    cut(ui, title, regular(BODY), TEXT);
-                });
-                ui.horizontal(|ui| {
-                    fill(ui);
-                    cut(ui, &why.join("; "), regular(BODY), TEXT2);
-                });
-                ui.end_row();
-            }
+/// The rows right under the Groom row, in its grid: a line per item, its title and then its reasons joined by "; "
+pub fn rows(ui: &mut Ui, items: &[(&str, Vec<&str>)]) {
+    // the titles' column: as wide as the longest title, up to a third of the window, so the reasons line up
+    let widest = items.iter().map(|(t, _)| width(ui.ctx(), t, regular(BODY))).fold(0.0, f32::max);
+    let col = widest.min(ui.ctx().content_rect().width() * 0.3) + 2.0;
+    for (title, why) in items {
+        ui.label("");
+        ui.label("");
+        ui.horizontal(|ui| {
+            fill(ui);
+            ui.add_space(16.0);
+            ui.scope(|ui| {
+                ui.set_width(col);
+                cut(ui, title, regular(BODY), TEXT);
+            });
+            cut(ui, &why.join("; "), regular(BODY), TEXT2);
         });
-    });
+        ui.end_row();
+    }
 }

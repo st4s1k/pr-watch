@@ -379,7 +379,7 @@ mod tests {
     #[test]
     fn a_look_refused_here_leaves_the_saved_status_as_it_was() {
         let state = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target")
+            .join("../../../target")
             .join(format!("look-refused-{}", std::process::id()));
         let _ = fs::remove_dir_all(&state);
         fs::create_dir_all(&state).unwrap();

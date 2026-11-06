@@ -1,4 +1,4 @@
-// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), the cargo check of a commit under rust/
+// A built item shipped (it was run-queue.sh's ship): the parse check (syntax.ts), the cargo check of a commit under crates/
 // (cargo.ts: this Mac's, the three systems run once a day on main's head, systemsday.ts), the docs check and the changed
 // files' tests (docs.ts) and, for a feature, the coverage check (covered.ts), one fix session for each check that fails, then
 // the push (none when its item was parked, dropped or edited meanwhile: held) and the release under the ship lock (push.ts); shipping never waits for the full suite (the tests job tests
@@ -46,10 +46,10 @@ export const notParsing = (sha: string, bad: string[], log: string): Wrong => ({
   todo: 'fix the syntax there and amend the commit there; run no tests (the tests job tests each release)',
   still: `it still does not parse after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
 
-// The cargo check's: a commit under rust/ that cargo fmt, clippy, nextest or the doctests refuses
+// The cargo check's: a commit under crates/ that cargo fmt, clippy, nextest or the doctests refuses
 export const cargoFailing = (sha: string, bad: string[], log: string): Wrong => ({ check: 'cargo',
   said: `Cargo fails on commit ${sha} (${bad.join(' ')}; log: ${log}).`,
-  todo: 'fix the code or the test there and amend the commit there; in rust/ run `$HOME/.cargo/bin/cargo fmt --check`, ' +
+  todo: 'fix the code or the test there and amend the commit there; at the root run `$HOME/.cargo/bin/cargo fmt --check`, ' +
     'and `$HOME/.cargo/bin/cargo clippy --all-targets -- -D warnings` there; of the tests only the failing ones by name ' +
     '(`$HOME/.cargo/bin/cargo nextest run <name>`, a doctest `$HOME/.cargo/bin/cargo test --doc <name>`), never the whole suite: the check runs it again after you',
   still: `its cargo check still fails after a fix session (${bad.join(' ')}; log ${log})`, log })

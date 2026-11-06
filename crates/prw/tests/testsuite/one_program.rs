@@ -1,4 +1,4 @@
-//! `prw`'s tests stay one program: a top-level `.rs` file in `rust/prw/tests` would be a second one.
+//! `prw`'s tests stay one program: a top-level `.rs` file in `crates/prw/tests` would be a second one.
 
 use std::path::Path;
 
@@ -13,7 +13,7 @@ fn no_other_top_level_test_file_beside_the_testsuite_folder() {
         .collect();
     assert!(
         strays.is_empty(),
-        "{strays:?} in rust/prw/tests would be its own test program (macOS checks each one, minutes apiece): \
-         move each into rust/prw/tests/testsuite/ and add a `mod` line to its main.rs"
+        "{strays:?} in crates/prw/tests would be its own test program (macOS checks each one, minutes apiece): \
+         move each into crates/prw/tests/testsuite/ and add a `mod` line to its main.rs"
     );
 }

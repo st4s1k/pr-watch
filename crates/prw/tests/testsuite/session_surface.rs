@@ -141,8 +141,8 @@ fn files(dir: &Path, extension: &str, into: &mut Vec<PathBuf>) {
 fn named(s: &Sandbox) -> Vec<Entry> {
     let (mut skills, mut sources) = (Vec::new(), Vec::new());
     files(&root().join("skills-prw"), "md", &mut skills);
-    files(&root().join("rust/features"), "rs", &mut sources);
-    files(&root().join("rust/core"), "rs", &mut sources);
+    files(&root().join("crates/features"), "rs", &mut sources);
+    files(&root().join("crates/core"), "rs", &mut sources);
     let mut found = Vec::new();
     for path in skills.iter().chain(&sources) {
         let text = fs::read_to_string(path).unwrap_or_default();

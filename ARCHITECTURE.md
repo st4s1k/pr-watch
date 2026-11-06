@@ -6,8 +6,8 @@ app shell (`app/`). The old Python app is gone; its rules live in [`DECISIONS.md
 ## The map
 
 ```
-rust/
-  Cargo.toml     the workspace; each crate's version pinned once
+Cargo.toml       the workspace; each crate's version pinned once
+crates/
   core/          prw-core: the only crate that touches the outside world (clock, files, git, gh, Claude, Jira,
                  the state folder, pr-watch.db), each with a stand-in for tests
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the

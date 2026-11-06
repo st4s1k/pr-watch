@@ -109,7 +109,7 @@ export function shipKit() {
     itemsLog: (sha) => `/t/sessions/items-${sha.slice(0, 7)}.log`,
     changedTests: (sha) => w.tests[sha] ? (w.noTree ? null : w.tests[sha]) : [],
     testsLog: (sha) => `/t/sessions/tests-${sha.slice(0, 7)}.log`,
-    cargoFailing: [],                                // the cargo steps failing on a rust/ commit (cargo.ts)
+    cargoFailing: [],                                // the cargo steps failing on a Rust commit (cargo.ts)
     cargo: (sha, log) => {
       step(`cargo ${sha} · ${log}`)
       return w.cargoFailing

@@ -15,7 +15,7 @@ const LOG = '/t/sessions/systems-a1b2c3d.log'
 
 // A made-up world: main's head ('' none), the head the last daily run kept ('' none), the files changed since, each
 // system's conclusion (or a function that throws), whether queue-add takes the item; what it ran, queued and said
-function world({ head = HEAD, seen = '', files = ['rust/src/main.rs'], answer = GREEN, refuse = false } = {}) {
+function world({ head = HEAD, seen = '', files = ['crates/prw/src/main.rs'], answer = GREEN, refuse = false } = {}) {
   const w = {
     ran: [], added: [], said: [], kept: seen,
     head: () => head,
@@ -119,7 +119,7 @@ test('all three green: nothing queued; main moves on and the next sha is run aga
   assert.deepEqual(next.added.map(([item]) => item.name), ['systems-macos-f9e8d7c'])
 })
 
-test('main moved but nothing under rust/ changed since the last run: no run, no word; the head is kept', () => {
+test('main moved but nothing under crates/ changed since the last run: no run, no word; the head is kept', () => {
   const w = world({ seen: 'b0b0b0b0b0b0b0b0', files: ['bin/x.py', 'dev/README.md', 'tests/test_x.py'] })
   systemsDay(w)
   assert.deepEqual([w.ran, w.added, w.said], [[], [], []])

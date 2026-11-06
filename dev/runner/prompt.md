@@ -94,7 +94,7 @@ Clean code is part of done (the maintainer, 2026-10-03: "it would be your respon
 clean, and SOLID"). For every change:
 - One job per module and per component; a new concern gets its own file, never another section in a big one. The big
   legacy file dashboard/index.html may only shrink: move what you touch out into its own module when it is
-  reasonable, never add a new feature inside it. New PR Watch code goes in its feature crate under rust/features/.
+  reasonable, never add a new feature inside it. New PR Watch code goes in its feature crate under crates/features/.
 - SOLID in plain terms: a component or function does one thing (S); new states/kinds are added to a table or registry,
   not to an if-chain (O); things that look alike take the same shape of data (L); a component gets only the props it
   uses, never the whole state (I); network, clock, files and GitHub are reached through one module each that tests

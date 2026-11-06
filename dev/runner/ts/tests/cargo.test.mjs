@@ -1,4 +1,4 @@
-// The cargo check before a push (runner/ts/cargo.ts) on a made-up world: a commit that touches no rust/ file runs
+// The cargo check before a push (runner/ts/cargo.ts) on a made-up world: a commit that touches no Rust file runs
 // nothing; one that does runs cargo fmt, clippy and test in the fix folder and names the steps that fail.
 //   node --no-warnings --test runner/ts/tests/cargo.test.mjs
 import assert from 'node:assert/strict'
@@ -27,14 +27,14 @@ function world(files, failing = [], tree = true) {
   return w
 }
 
-test('no rust/ file changed: cargo does not run', () => {
+test('no Rust file changed: cargo does not run', () => {
   const w = world(['bin/x.py', 'tests/test_x.py'])
   assert.deepEqual(cargoCheck(w, SHA), { bad: [], log: '' })
   assert.deepEqual(w.ran, [])
 })
 
-test('a rust/ file changed and all pass: no step named, the log kept', () => {
-  const w = world(['rust/src/main.rs'])
+test('a Rust file changed and all pass: no step named, the log kept', () => {
+  const w = world(['crates/prw/src/main.rs'])
   assert.deepEqual(cargoCheck(w, SHA), { bad: [], log: '' })
   assert.deepEqual(w.ran, [[SHA, '/t/sessions/cargo-abcdef1.log']])
   assert.ok(w.said.some((l) => l.includes('abcdef1 passes cargo')))
@@ -42,25 +42,25 @@ test('a rust/ file changed and all pass: no step named, the log kept', () => {
 })
 
 test('fmt fails: the step is named with the log', () => {
-  const w = world(['rust/src/lib.rs'], ['fmt'])
+  const w = world(['crates/prw/src/lib.rs'], ['fmt'])
   assert.deepEqual(cargoCheck(w, SHA), { bad: ['fmt'], log: '/t/sessions/cargo-abcdef1.log' })
   assert.ok(w.said.some((l) => l.includes('abcdef1 fails cargo: fmt')))
 })
 
 test('clippy fails: the step is named', () => {
-  const w = world(['rust/Cargo.toml'], ['clippy'])
+  const w = world(['Cargo.toml'], ['clippy'])
   assert.deepEqual(cargoCheck(w, SHA).bad, ['clippy'])
 })
 
 test('the fix folder cannot be put at the commit: null, nothing run', () => {
-  const w = world(['rust/src/lib.rs'], [], false)
+  const w = world(['crates/prw/src/lib.rs'], [], false)
   assert.equal(cargoCheck(w, SHA), null)
   assert.deepEqual(w.ran, [])
   assert.ok(w.said.some((l) => l.includes('could not be put at abcdef1 for cargo')))
 })
 
 test('cargo is not installed: null, a line, no fix session to start', () => {
-  const w = world(['rust/src/lib.rs'], [CARGO_MISSING])
+  const w = world(['crates/prw/src/lib.rs'], [CARGO_MISSING])
   assert.equal(cargoCheck(w, SHA), null)
   assert.ok(w.said.some((l) => l.includes('cargo is not installed')))
 })

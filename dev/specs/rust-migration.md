@@ -70,8 +70,8 @@ The plugin architecture's three layers, held by Cargo itself: a crate uses only 
 circle does not build.
 
 ```
-rust/
-  Cargo.toml          the workspace; each crate's version pinned once ([workspace.dependencies])
+Cargo.toml            the workspace; each crate's version pinned once ([workspace.dependencies])
+crates/
   core/               prw-core: the only crate that touches the outside world
     src/clock.rs      now and stamps; PRW_NOW fixes the time for tests
     src/home.rs       the state folder per system; --state-dir
@@ -102,7 +102,7 @@ rust/
 
 ## Tests
 
-- **One end-to-end test per item** lives in `rust/prw/tests/`. prw is a bin-only package, so it can only run the built
+- **One end-to-end test per item** lives in `crates/prw/tests/`. prw is a bin-only package, so it can only run the built
   binary (`CARGO_BIN_EXE_prw`); its one dev-dependency is `testkit`. It is one scenario that walks the item's parts
   through the process, in a sandbox, with the fake gh (and the fake Jira where the item has Jira).
 - **The testkit:** a sandbox (a temp state folder, a config.json, a temp HOME) and the fakes, small Rust programs so
@@ -111,7 +111,7 @@ rust/
   temp bare repos. Nothing reaches GitHub, Jira, Claude, the old app or your own settings.
 - **One outside test per irreversible act**, on top of the item's end-to-end test (the maintainer, 2026-10-30, quiz:
   "Test each irreversible act (Recommended)"). The acts are the writes of rule 10 that cannot be taken back. Each act has
-  its own test in `rust/prw/tests/`, in the item that does it, written first like the rest. It runs `prw` as a program in
+  its own test in `crates/prw/tests/`, in the item that does it, written first like the rest. It runs `prw` as a program in
   the sandbox, with real git on temp bare remotes and the fake gh and fake Jira logging every write. It checks both
   sides: the act happens once when it is allowed, and when it is refused the outside world stays as it was.
 
@@ -305,7 +305,7 @@ loop {
 - In prw serve one thread owns the writing connection and takes its requests over a channel; readers use their own
   connections (WAL lets them read while it writes).
 - One failing request or task must not stop the rest: the release profile unwinds on a panic (it aborts today,
-  rust/Cargo.toml), and a task's panic is one record in Errors.
+  Cargo.toml), and a task's panic is one record in Errors.
 
 ## Sessions
 

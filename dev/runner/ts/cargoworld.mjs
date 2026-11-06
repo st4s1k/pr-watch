@@ -1,4 +1,4 @@
-// The cargo check's world for real (cargo.ts): fmt --check, clippy, nextest and the doctests in the fix folder's rust/, each appended to
+// The cargo check's world for real (cargo.ts): fmt --check, clippy, nextest and the doctests in the fix folder's workspace, each appended to
 // the log; the first that fails stops the rest. Cargo by its path, never through PATH.
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'

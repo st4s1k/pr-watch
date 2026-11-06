@@ -28,7 +28,7 @@ Run it: `tests/parity_run.py <scenario> <prw>` (JSON with both views and `differ
 name of `tests/fixtures/parity-scenarios.json` (a fixture and the switches it runs with, set in the one config both apps
 read; background sessions get a stub `pr-review` skill). The old app runs the watcher's check once (`bin/pr-watchd.py`)
 before the cards' read, so what a check posts, merges and starts is in its view; `prw` runs its own first check. The test
-is `rust/prw/tests/testsuite/parity_both.rs`. The fake gh answers `prw`'s reads of a repo from the same fixtures
+is `crates/prw/tests/testsuite/parity_both.rs`. The fake gh answers `prw`'s reads of a repo from the same fixtures
 (`tests/fake-gh/rustreads.py`: the numbers of the open PRs, the batch of PR nodes, a head's failed runs), so no fixture is
 written twice. The run lists the calls the fake could not answer (`unanswered`); the three it first found were fixed in the
 kit (`gh run list --commit`, `gh api rate_limit`, one PR's conversation), so a difference is never the kit's gap. Each
@@ -127,7 +127,7 @@ An item that needs the maintainer's choice first says `Decision first` and parks
 ## Part 2 of the check (2026-11-03): settled by running prw
 
 Method: each line below was run as `prw` with the fake gh, the fake Jira and real git on a temp remote (the end-to-end
-kit in `rust/testkit` and `rust/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
+kit in `crates/testkit` and `crates/prw/tests/testsuite/common`), and compared with the old Python (`bin/`). A gap found is
 an ignored test that names its item; the item removes the `#[ignore]`. Built so far: part 1, the irreversible acts; part 2,
 the 111 other `unsure` lines of Part A to D (rows below, tests in `parity_loop*.rs`, `parity_reviews*.rs`,
 `parity_pushes*.rs`, `parity_tickets*.rs`); part 3 (2026-11-04): the Python commits after 03cc96464, the live bugs since
@@ -167,7 +167,7 @@ Guards of the irreversible acts (old app: `bin/minesteps.py`, `bin/automerge`, `
 ## Part 3 of the check (2026-11-03): the "in Rust" lines that people see, run once
 
 Method: as part 2, and in both directions. First the GitHub writes: every write call of the old app (`bin/`: `gh api -X`,
-`gh pr merge/edit`, `requested_reviewers`) against every write call of Rust (`rust/`). Built so far: part 1, the GitHub writes.
+`gh pr merge/edit`, `requested_reviewers`) against every write call of Rust (`crates/`). Built so far: part 1, the GitHub writes.
 Left for the next parts: the Git pushes and Jira writes beyond part 2's table, then the buttons and menus of each screen.
 
 | Write | Old app | Rust | Test or item |
@@ -463,7 +463,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 ### Part A: bin folders, activity to planusage
 
 # Parity A: activity .. planusage (old Python vs Rust)
-Format: folder | behaviour | in Rust: path / missing / unsure | evidence. Paths are under rust/ (features/<crate>/src, core/src).
+Format: folder | behaviour | in Rust: path / missing / unsure | evidence. Paths are under crates/ (features/<crate>/src, core/src).
 Design note: Rust holds one owner per PR in a state table (pr/flow.rs `pick`), so the branch lock and its order are not separate files.
 
 activity | Activity sheet of what PR Watch did (50 a page, kinds comment/approval/merge/closed/red-check) | in Rust: features/activity/src/sheet.rs | GET /api/activity, KINDS table
@@ -621,7 +621,7 @@ planusage | Open in my session on a held pass | in Rust: serve/src/usagepress.rs
 ### Part B: bin folders, rebase to waits
 
 # Parity B (slice: rebase refs reviewask reviews selfcheck sessions settings settle shortpasses skills statefolder stuckwatch teamcomments terminal thread ticketchat updates waits)
-Paths below are under rust/rust/ (features/<crate>/src). Method: read old README + Rust code/tests; no binary run.
+Paths below are under crates/ (features/<crate>/src). Method: read old README + Rust code/tests; no binary run.
 Legend: in Rust = found by reading code; missing = grep found nothing; unsure = partial or could not tell (none left: part 2 settled each by a run).
 
 ## rebase
@@ -846,9 +846,9 @@ waits | Command refuses while the subtask's story is not known yet | different (
 
 ### Part C: tickets and the loose files of bin/
 
-# Parity C: bin/tickets + loose bin/*.py, *.sh  vs  rust/features/*, rust/core, rust/prw
+# Parity C: bin/tickets + loose bin/*.py, *.sh  vs  crates/features/*, crates/core, crates/prw
 Format: file-or-folder | behaviour | in Rust: path / missing / unsure | evidence
-Paths are under rust/ (features/tickets/src = T). Read by docstring plus grep of Rust; no Rust run.
+Paths are under crates/ (features/tickets/src = T). Read by docstring plus grep of Rust; no Rust run.
 
 ## Part 1: bin/tickets
 tickets/read,search,fields,ticketread | Jira read at each check (all your tickets, done or not, rank, pages, sprint and points fields) | in Rust: T/read.rs, T/lib.rs check() | JQL paging, field lookup, kept in db
@@ -975,11 +975,11 @@ build-app.sh, release.sh | Build desktop app and DMG; cut a release | not a Rust
 # Parity D: page components and Settings, old Python app vs Rust
 
 Method: every address the page calls (grep of api.get/api.post/fetch/EventSource in dashboard/) against the routes in
-rust/features/serve/src and rust/features/pages/src; then the fields each component reads against the keys the Rust
-code builds (grep of the field name, camelCase and snake_case, in rust/ outside tests). The old Settings page is gone
+crates/features/serve/src and crates/features/pages/src; then the fields each component reads against the keys the Rust
+code builds (grep of the field name, camelCase and snake_case, in crates/ outside tests). The old Settings page is gone
 from the tree; its fields come from `git show c8f28b730^:dashboard/index.html` (FIELDS, repoLine, drawConfig) plus
 bin/settings/*.py. Checksteps (bin/checksteps) not listed, as agreed.
-Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shapes/*.json (a test reads those fields).
+Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/shapes/*.json (a test reads those fields).
 
 ## 1. Addresses (all of them exist)
 
@@ -1033,7 +1033,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
 - missing: queued.retried (retry count line).
 - different (part 2): queued.planUntil: Rust gives queued.usageWait {limit, until, prompt} instead; minesay reads both, queuerow
   reads only planUntil, so "waits: your plan's limit" shows only if usageWait is wired there. Built: place, asked, placed,
-  private, order, held, holds, why, at, usageWait. (rust/features/reviews/src/view.rs queued())
+  private, order, held, holds, why, at, usageWait. (crates/features/reviews/src/view.rs queued())
 
 ### Running review line (pr.background; ui/sessionline, ui/reviewline)
 - missing: background.endsAt ("stopped at HH:MM if still running") and background.passEndedAt (end time on the review line).
@@ -1090,7 +1090,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by rust/prw/tests/shap
   close/export), tour (tour* components read page state and samples), menu-bar panel (/panel route, same state).
 - in Rust: /api/later parts mytickets, reviewmap, mapzoom (+ mapstates, rowstates, buttonstates) (serve/src/files.rs).
 
-## 4. Settings (rust/features/pages/src/table.rs, sections.rs, rules.rs, presetedit.rs; rust/features/settings/src)
+## 4. Settings (crates/features/pages/src/table.rs, sections.rs, rules.rs, presetedit.rs; crates/features/settings/src)
 
 Section list: in Rust, 14 sections: General, GitHub, Checking, Automation, Reviews, Usage, My PRs, Tickets, Repos &
 rules, Jira, Updates, Claude Code, Phone, Advanced; search box, per-section Save/Undo, fold, Re-run setup, Tour,

@@ -182,7 +182,7 @@ mod tests {
     /// A throwaway state folder and release folder under target/.
     fn world(name: &str) -> (PathBuf, PathBuf, PathBuf) {
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(format!("../../target/{name}-{}", std::process::id()));
+            .join(format!("../../../target/{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
         (home.join("state"), home.join("release"), home)
     }

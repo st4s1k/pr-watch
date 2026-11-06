@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn a_link_to_the_apps_prw_is_found_as_the_app() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target")
+            .join("../../../target")
             .join(format!("here-link-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let inside = root.join("PR Watch.app/Contents/Resources/pr-watch");

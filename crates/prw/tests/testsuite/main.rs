@@ -43,6 +43,7 @@ mod clone_protocol;
 mod confirm_dangerous;
 mod controls;
 mod controls_own;
+mod crates_layout;
 mod debate_review;
 mod debate_unread;
 mod errors_health;

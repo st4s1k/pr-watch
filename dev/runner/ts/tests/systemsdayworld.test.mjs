@@ -1,6 +1,6 @@
 // The three systems' daily run's world for real (runner/ts/systemsdayworld.mjs), in temp git repos and a fake
 // run-queue.sh: origin/main's head fetched; the head the last run kept in state/.systems-day; the files changed since it
-// (all of rust/ when none is kept, or the kept one is gone); the item put through queue-add in the Rust lane, with --force.
+// (all of the Rust files when none is kept, or the kept one is gone); the item put through queue-add in the Rust lane, with --force.
 // The run on the github.com copy is systemsworld.mjs's: no test pushes or runs gh.
 //   node --no-warnings --test runner/ts/tests/systemsdayworld.test.mjs
 import assert from 'node:assert/strict'
@@ -51,12 +51,12 @@ function setup(t) {
 
 test("head: origin/main, fetched first, though the clone's own branch never moved", (t) => {
   const k = setup(t)
-  const first = k.commit({ 'rust/a.rs': '1' })
+  const first = k.commit({ 'crates/a.rs': '1' })
   const w = systemsDayWorld(k.f)
   assert.equal(w.head(), first)
   const other = join(k.dir, 'pusher')
   git(k.dir, 'clone', '-q', join(k.dir, 'origin.git'), other)
-  writeFileSync(join(other, 'rust', 'b.rs'), '2')
+  writeFileSync(join(other, 'crates', 'b.rs'), '2')
   git(other, 'add', '-A')
   git(other, 'commit', '-q', '-m', 'y')
   git(other, 'push', '-q', 'origin', 'HEAD:main')
@@ -77,31 +77,31 @@ test('seen and see: the head is kept in state/.systems-day, one line; none kept 
   assert.equal(systemsDayWorld(k.f).seen(), 'a1b2c3d4e5f6')
 })
 
-test('changed: with no head kept, every file of rust/ at the sha, and no other', (t) => {
+test('changed: with no head kept, every Rust file at the sha, and no other', (t) => {
   const k = setup(t)
-  k.commit({ 'rust/a.rs': '1', 'bin/x.py': 'x' })
-  const head = k.commit({ 'rust/prw/b.rs': '2', 'dev/y.ts': 'y' })
-  assert.deepEqual(systemsDayWorld(k.f).changed(head), ['rust/a.rs', 'rust/prw/b.rs'])
+  k.commit({ 'crates/a.rs': '1', 'bin/x.py': 'x' })
+  const head = k.commit({ 'crates/prw/b.rs': '2', 'dev/y.ts': 'y' })
+  assert.deepEqual(systemsDayWorld(k.f).changed(head), ['crates/a.rs', 'crates/prw/b.rs'])
 })
 
 test('changed: with a head kept, the files changed since it, whatever their folder', (t) => {
   const k = setup(t)
-  const first = k.commit({ 'rust/a.rs': '1' })
+  const first = k.commit({ 'crates/a.rs': '1' })
   k.commit({ 'bin/y.py': 'y' })
-  const head = k.commit({ 'rust/b.rs': '2' })
+  const head = k.commit({ 'crates/b.rs': '2' })
   const w = systemsDayWorld(k.f)
   w.see(first)
-  assert.deepEqual(w.changed(head), ['bin/y.py', 'rust/b.rs'])
+  assert.deepEqual(w.changed(head), ['bin/y.py', 'crates/b.rs'])
   w.see(head)
   assert.deepEqual(w.changed(head), [])
 })
 
 test('changed: a kept head that git no longer has counts as none kept', (t) => {
   const k = setup(t)
-  const head = k.commit({ 'rust/a.rs': '1', 'bin/x.py': 'x' })
+  const head = k.commit({ 'crates/a.rs': '1', 'bin/x.py': 'x' })
   const w = systemsDayWorld(k.f)
   w.see('0123456789abcdef0123456789abcdef01234567')
-  assert.deepEqual(w.changed(head), ['rust/a.rs'])
+  assert.deepEqual(w.changed(head), ['crates/a.rs'])
 })
 
 test('systemsLog: sessions/systems-<sha7>.log in the tools folder, where the ship wrote it before', (t) => {

@@ -127,7 +127,7 @@ export function shipWorld(f, end = '', queueLane = '') {
     },
     // the docs check: test_docs in the fix folder (fixTree put the commit there)
     testDocs: (log) => runTests(log, f.fix, ['test_docs']).status === 0,
-    // the cargo check: fmt, clippy and test in the fix folder's rust/ (fixTree put the commit there)
+    // the cargo check: fmt, clippy and test in the fix folder's workspace (fixTree put the commit there)
     cargo: (sha, log) => runCargo(f.fix, log, undefined, (run) => {
       const free = takeCargoLock(f, `cargo tests of ${sha.slice(0, 7)}`, log)
       try {

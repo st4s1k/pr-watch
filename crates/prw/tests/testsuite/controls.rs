@@ -206,7 +206,7 @@ fn nothing_the_page_needs_is_missing() {
 #[test]
 fn each_line_names_a_test_that_exists() {
     let text = list();
-    let tests = repo().join("rust/prw/tests/testsuite");
+    let tests = repo().join("crates/prw/tests/testsuite");
     let mut lines = 0;
     for line in section(&text, "Cards")
         .lines()
@@ -228,7 +228,7 @@ fn each_line_names_a_test_that_exists() {
             .unwrap_or_default();
         assert!(
             tests.join(format!("{name}.rs")).is_file(),
-            "{line}\n  names no test file of rust/prw/tests/testsuite"
+            "{line}\n  names no test file of crates/prw/tests/testsuite"
         );
     }
     assert!(

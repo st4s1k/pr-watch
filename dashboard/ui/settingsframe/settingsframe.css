@@ -1,4 +1,4 @@
-/* Settings' frame (the Settings page, rust/features/pages): a sheet with a header (title, search, the way back), the
+/* Settings' frame (the Settings page, crates/features/pages): a sheet with a header (title, search, the way back), the
    sections on the left, one section at a time on the right and the Save bar under it. Ported from the page before the
    switch (its inline style, c8f28b730^): the label column then the field, the sidebar with its line above Advanced,
    a one-line description under each title, the repos list, the bar. A phone (under 700 px): the list of sections, then

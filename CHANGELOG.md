@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Rust source moves from `rust/` to `crates/`
+- **Changed** Nothing changes for you. The source now has the usual Rust layout: `Cargo.toml` and `Cargo.lock` at the
+  repository's root, and the parts under `crates/`.
+- **Changed** The release build, the CI workflow and the docs name the new paths. A test fails when a file outside
+  `crates/` names `rust/` again, or when `cargo metadata` at the root does not list the five parts.
+
 ## v1.311.0 · 2026-11-06
 
 ### The old Python app is gone from the repository

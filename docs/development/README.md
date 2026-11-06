@@ -8,18 +8,17 @@ Back to the [README](../../README.md).
 
 ## Tests
 
-The program is Rust (`rust/`); run its tests from there with cargo by its path (`$HOME/.cargo/bin/cargo`):
+The program is Rust (`crates/`, one cargo workspace at the repo's root); run its tests there with cargo by its path (`$HOME/.cargo/bin/cargo`):
 
 ```bash
-cd rust
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo nextest run                      # all tests; one test: cargo nextest run -p prw -E 'test(release_cut)'
 cargo test --doc                       # doctests (nextest runs none)
 ```
 
-- **`prw` as a program**: the tests of `prw` (`rust/prw/tests/testsuite/`) are one test program. Each test starts
-  `prw` in a sandbox (`rust/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
+- **`prw` as a program**: the tests of `prw` (`crates/prw/tests/testsuite/`) are one test program. Each test starts
+  `prw` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
   only the fakes.
 - **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-gh` answers from a world the
   test sets and logs every call (a write is logged, never sent), `fake-claude`, `fake-tmux`, `fake-launchctl`,
@@ -34,13 +33,13 @@ cargo test --doc                       # doctests (nextest runs none)
 
 The rules are in [`DECISIONS.md`](../../DECISIONS.md); [`ARCHITECTURE.md`](../../ARCHITECTURE.md) is the map.
 
-- **`rust/core`** touches the outside world (the clock, files, git, `gh`, Claude, the state folder); each feature is a
-  crate in `rust/features/<name>` that uses only what its `Cargo.toml` names; `rust/prw` turns words and flags into
-  calls; `rust/host` is the session host.
+- **`crates/core`** touches the outside world (the clock, files, git, `gh`, Claude, the state folder); each feature is a
+  crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
+  calls; `crates/host` is the session host.
 - **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
   `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
   are one vendored file, `dashboard/vendor/preact-htm.js`; no package manager, no build step. `prw serve` serves the
-  page's files as they are, in the order `rust/features/serve/src/files.rs` lists them: a new file in `ui/` goes
+  page's files as they are, in the order `crates/features/serve/src/files.rs` lists them: a new file in `ui/` goes
   into that list.
 - **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
   holds what each component shows, one slice each. **`tokens.css`** holds every theme's colours, the spaces and the
@@ -78,7 +77,7 @@ before releases (`## <date> · <title>`) stay as they are.
 
 **Then:**
 
-1. It runs the tests (`cargo nextest run` and `cargo test --doc` in `rust/`, or the command in `RELEASE_TESTS`).
+1. It runs the tests (`cargo nextest run` and `cargo test --doc` at the repo's root, or the command in `RELEASE_TESTS`).
 2. It checks that the upstream branch did not move meanwhile.
 3. It turns the heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", and tags that commit `v1.2.0`.
 4. It builds the desktop app from it, and pushes both. The build checks the DMG opens (`hdiutil verify`); a broken

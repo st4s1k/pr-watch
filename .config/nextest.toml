@@ -15,7 +15,7 @@ leak-timeout = "200ms"
 filter = 'test(=guard::a_refusal_answers_in_under_twenty_milliseconds)'
 threads-required = "num-cpus"
 
-# A page test runs the page in headless Chrome (prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
+# A page test runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
 # because a cold Chrome under the full suite's load took 80 s to start (2026-11-05).
 [test-groups]
 browser = { max-threads = 2 }

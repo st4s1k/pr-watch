@@ -197,7 +197,7 @@ export const COMMANDS = {
       session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
   watch: by("the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it.",
     () => watch(watchWorld(f))),
-  'systems-day': by("the three systems' daily run on main's head, when it changed rust/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Rust lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",
+  'systems-day': by("the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Rust lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",
     () => systemsDay(systemsDayWorld(f))),
   tests: by('the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it.',
     () => {
@@ -232,7 +232,7 @@ export const COMMANDS = {
     help: 'the SonarQube look of a build, on its worktree: one line per new issue, then a last line that starts with Sonar:.\nAlways exit 0.',
     run: ([dir]) => { sonarCheck(sonarCheckWorld(f, dir)) } },
   'linux-test': { args: '<worktree>',
-    help: "cargo test of the folder's rust/ on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not.",
+    help: "cargo test of the folder's Rust workspace on Linux in one named Docker container (prw-linux-test-<lane>), always removed: at the end, on a failure, past its limit, or when this command is stopped.\nLast line: Linux: green, fails, timed out or skipped. Exit 0 green, 1 not.",
     run: async ([dir]) => {
       const name = containerName(process.env.LANE ?? '')
       const w = linuxWorld(dir, name)

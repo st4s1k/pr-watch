@@ -132,8 +132,8 @@ The watchdog starts `run-queue.sh systems-day` once a day (`runner/ts/watchdog.t
 in tmux `pr-watch-systems`, with the Rust lane's tag in queue.log, and never waits for it: the run on the github.com copy
 takes up to an hour when a machine is off (the maintainer, 2026-10-29: "yes to all five and the split": a Rust item ships
 on this Mac's cargo, the other systems run once a day on main's head). `runner/ts/systemsday.ts` fetches origin/main and
-runs `systemsCheck` on its head when it changed a file under `rust/` since the last daily run (`state/.systems-day` keeps
-that head; none yet: every file of `rust/`). A system that fails is one line, "systems <sha7>: fails on windows", which the
+runs `systemsCheck` on its head when it changed a file under `crates/` since the last daily run (`state/.systems-day` keeps
+that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the
 dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer
 from linux (log …)" and nothing more. A fix item in the Rust lane (S · bug, titled "windows fails on <sha7>.", queue-add
 `--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `systemsday.ts` is on; it is off (the maintainer:

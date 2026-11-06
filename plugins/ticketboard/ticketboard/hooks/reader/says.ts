@@ -2,7 +2,7 @@
 // thread, a conversation comment, a review that asks for changes or has text. Left out: the PR author's own, a bot's,
 // a hidden one, a resolved thread, PR Watch's own posts, one the author answered, a review that is pending, dismissed
 // or replaced by the same person's later one, and a review's text of a few words (the same limits as PR Watch's, in
-// rust/features/pr/src/conversation.rs). Pure.
+// crates/features/pr/src/conversation.rs). Pure.
 import type { PrSay } from '../model.ts'
 
 type Raw = Record<string, any>    // GitHub's JSON, read defensively

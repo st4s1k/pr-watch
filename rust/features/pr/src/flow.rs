@@ -1,6 +1,7 @@
 //! The PR's flow, as matches the compiler checks: which job a state runs, which facts it acts on now (`takes`), and
 //! where a job's done leads (`next`). The priority picks one when the picture holds several things to do; a step that
-//! runs is never interrupted, so `takes` is empty for every state that runs a job.
+//! runs is never interrupted, so `takes` is empty for every state that runs a job, except the two that a level picture
+//! frees (Behind main, Conflicts with main) and In review.
 use prw_core::table::{TableDef, Who};
 
 use crate::outcome::Outcome;
@@ -114,12 +115,22 @@ pub fn pick(picture: &Picture) -> Pr {
 }
 
 /// What the state acts on now. Draft (the check moves it out), Held and Your call are yours; a state that runs a job
-/// waits for its done (In review also leaves when no pass is left to end it). A PR left in Merging (one merge per repo at a check, the others wait) is compared again at the
-/// next check: it moves on when the picture no longer says merge.
+/// waits for its done (In review also leaves when no pass is left to end it; Behind main and Conflicts with main
+/// also leave once the picture is level, for a PR rebased by hand or held by your session, whose job never ends). A
+/// PR left in Merging (one merge per repo at a check, the others wait) is compared again at the next check: it moves
+/// on when the picture no longer says merge.
 pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
     match state {
         Pr::WaitsForGitHub | Pr::Merging => Some(pick(picture)).filter(|to| *to != state),
         Pr::Staged => (!picture.hold_push).then_some(Pr::Pushing),
+        // The rebase's done is not the only way out: a PR rebased by hand, or one your session holds (the job never
+        // runs), is level on the next picture and leaves, as the old app worked the state out again at each check.
+        Pr::BehindMain => (!picture.behind_main && !picture.conflicts)
+            .then(|| pick(picture))
+            .filter(|to| *to != state),
+        Pr::ConflictsWithMain => (!picture.conflicts)
+            .then(|| pick(picture))
+            .filter(|to| *to != state),
         // With no pass queued, running or paused, nothing will end this state: another's PR waits; yours leaves once
         // its head is reviewed (a pass that ended on it, or a rebase that kept it), where the picture sends it.
         Pr::InReview => (!picture.pass_active && (!picture.mine || picture.reviewed()))
@@ -130,8 +141,6 @@ pub fn takes(state: Pr, picture: &Picture) -> Option<Pr> {
         | Pr::Pushing
         | Pr::YourCall
         | Pr::Held
-        | Pr::BehindMain
-        | Pr::ConflictsWithMain
         | Pr::CheckFailing
         | Pr::Reworking
         | Pr::MergeRefused
@@ -455,6 +464,63 @@ mod tests {
     }
 
     #[test]
+    fn a_pr_in_behind_main_leaves_when_the_picture_is_level_and_stays_while_behind() {
+        let level = mine();
+        assert_eq!(takes(Pr::BehindMain, &level), Some(Pr::WaitsForGitHub));
+        let behind = Picture {
+            behind_main: true,
+            ..mine()
+        };
+        assert_eq!(
+            takes(Pr::BehindMain, &behind),
+            None,
+            "still behind: it stays"
+        );
+        let new_head = Picture {
+            head: "new".into(),
+            ..mine()
+        };
+        assert_eq!(
+            takes(Pr::BehindMain, &new_head),
+            Some(Pr::InReview),
+            "a head not reviewed yet goes to review (rebased by hand, a hold kept the job off)"
+        );
+    }
+
+    #[test]
+    fn a_pr_in_conflicts_with_main_leaves_when_the_picture_has_no_conflict_and_stays_while_it_has()
+    {
+        let level = mine();
+        assert_eq!(
+            takes(Pr::ConflictsWithMain, &level),
+            Some(Pr::WaitsForGitHub)
+        );
+        let conflicting = Picture {
+            conflicts: true,
+            ..mine()
+        };
+        assert_eq!(
+            takes(Pr::ConflictsWithMain, &conflicting),
+            None,
+            "still conflicting"
+        );
+        let behind = Picture {
+            behind_main: true,
+            ..mine()
+        };
+        assert_eq!(
+            takes(Pr::ConflictsWithMain, &behind),
+            Some(Pr::BehindMain),
+            "solved by hand but behind main again: the next state picks"
+        );
+        let new_head = Picture {
+            head: "new".into(),
+            ..mine()
+        };
+        assert_eq!(takes(Pr::ConflictsWithMain, &new_head), Some(Pr::InReview));
+    }
+
+    #[test]
     fn only_a_state_that_waits_acts_on_the_picture() {
         let picture = Picture {
             findings: 1,
@@ -462,8 +528,16 @@ mod tests {
         };
         for state in Pr::ALL {
             let acts = takes(*state, &picture);
-            // In review leaves too: the head is reviewed and no pass is left to end the state
-            let want = if matches!(state, Pr::WaitsForGitHub | Pr::Merging | Pr::InReview) {
+            // In review leaves too: the head is reviewed and no pass is left to end the state; so do Behind main and
+            // Conflicts with main, whose picture is level
+            let want = if matches!(
+                state,
+                Pr::WaitsForGitHub
+                    | Pr::Merging
+                    | Pr::InReview
+                    | Pr::BehindMain
+                    | Pr::ConflictsWithMain
+            ) {
                 Some(Pr::Fixing)
             } else if *state == Pr::Staged {
                 Some(Pr::Pushing)

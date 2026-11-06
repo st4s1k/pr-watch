@@ -169,6 +169,38 @@ fn a_session_of_yours_named_for_the_ticket_holds_the_rebase_until_it_ends() {
 }
 
 #[test]
+fn a_pr_rebased_by_hand_leaves_behind_main_while_your_session_holds_it() {
+    let w = World::new(ON);
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "c.txt", "from main\n");
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+    check(&w);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "behind_main");
+    // your session rebased it: GitHub now says it is level; the job never ran and never ends
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    check(&w);
+    assert_ne!(kept(&w.s, "orders#167")["state"], "behind_main");
+    assert_eq!(remote.branch_head(&w.s), remote.head, "prw pushed nothing");
+}
+
+#[test]
+fn a_pr_solved_by_hand_leaves_conflicts_with_main_while_your_session_holds_it() {
+    let w = World::new(ON);
+    let remote = conflicting(&w);
+    yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+    check(&w);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    check(&w);
+    assert_ne!(kept(&w.s, "orders#167")["state"], "conflicts_with_main");
+    assert!(
+        w.session(CONFLICT_SESSION).is_none(),
+        "no conflict session starts"
+    );
+}
+
+#[test]
 fn a_session_of_yours_on_the_prs_branch_holds_the_rebase() {
     let w = World::new(ON);
     let remote = remote(&w.s);

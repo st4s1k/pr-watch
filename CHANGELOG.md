@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR rebased by hand leaves Behind main at the next check
+
+- **Fixed** A PR in Behind main or Conflicts with main now leaves it at the next check once GitHub shows it level
+  with main. Before, only the rebase job's end freed it. When your own session held the ticket, that job never
+  ran, so a PR you rebased yourself stayed parked at Behind main.
+
 ## v1.308.2 · 2026-11-06
 
 ### A failing-check or conflict pass shows as itself and ends at its end word

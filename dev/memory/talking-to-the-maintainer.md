@@ -192,6 +192,9 @@ with a finished build's report and the stuck API-4849 unread, and the maintainer
 that no message of theirs started gets no quiz. A choice that can be undone takes my pick. One that cannot, such as a
 DECISIONS change, goes into the topic file and the hand-over, and I go on with the next waiting topic.
 
+A hook holds this since 2026-11-06 (the dev chat added it). `dev-guard` refuses a quiz in mode night, remote or backpack.
+It also refuses one on a turn the settle mod's "resume" started, until they type.
+
 ## Check a button works before asking them to press it
 
 Before asking the maintainer to press a button, read the state the button checks (the PR open, the session alive).

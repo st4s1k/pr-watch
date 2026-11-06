@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-03T11:53:19.741Z
+  modified: 2026-11-06T07:25:38.466Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -185,6 +185,12 @@ mode", "no quizzes", "ship what you can".
 cannot wait for my pick are kept for when they are back, listed in the hand-over.
 
 Mode remote too, since 2026-11-03 18:34. No quizzes in mode remote until the maintainer asks something, such as how the progress is. A quiz stops the turn while they are away, so nothing else moves. A choice takes my Recommended pick when it stays within what they asked and can be undone, said as "Went with <pick>: <why>". Anything else waits for them and goes in the hand-over.
+
+Asleep too. A turn the settle mod starts with "resume" is not the maintainer, and at night they are likely asleep. On
+2026-11-06 at 02:50 I ended such a turn with a quiz on the ticket sessions' mode. The chat stood still until 09:20,
+with a finished build's report and the stuck API-4849 unread, and the maintainer called it a wasted night. So a turn
+that no message of theirs started gets no quiz. A choice that can be undone takes my pick. One that cannot, such as a
+DECISIONS change, goes into the topic file and the hand-over, and I go on with the next waiting topic.
 
 ## Check a button works before asking them to press it
 

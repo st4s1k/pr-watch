@@ -80,12 +80,12 @@ fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
     for title in ["Rust session screen", "The old Python app goes", "Run both apps once", "PR review has two checks"] {
         let why = why_of(&t, title);
         assert_eq!(why.len(), 1, "{title}: {why:?}");
-        assert!(why[0].contains("every need is done"), "{why:?}");
+        assert!(why[0].contains("its needs are all done"), "{why:?}");
     }
     assert!(why_of(&t, "Still waits").is_empty() && why_of(&t, "Queued with met needs").is_empty());
     let a = asks(&t).into_iter().find(|a| a["title"] == "Rust session screen").unwrap();
     assert_eq!((a["list"].as_str(), a["by"].as_str()), (Some("rust"), Some("check")));
-    assert_eq!(why_of(&t, "Rust session screen")[0], "parked and every need is done (rust-switch): is it still waiting?");
+    assert_eq!(why_of(&t, "Rust session screen")[0], "parked, and its needs are all done: is it still waiting?");
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_file_or_folder_git_shows_deleted_is_flagged_and_one_still_there_is_not() {
     worded(&t, "app", "gone", json!({"title": "Names deleted files."}), "Fix bin/old.py and the files in bin/ and README.md.");
     worded(&t, "app", "fine", json!({"title": "Names a file there."}), "Only README.md and dev/queue.");
     check(&t, &[], T0);
-    assert_eq!(why_of(&t, "Names deleted files"), ["names bin/, which git shows deleted", "names bin/old.py, which git shows deleted"]);
+    assert_eq!(why_of(&t, "Names deleted files"), ["names a file git deleted: bin/", "names a file git deleted: bin/old.py"]);
     assert!(why_of(&t, "Names a file there").is_empty());
 }
 
@@ -169,7 +169,7 @@ fn a_decisions_quote_that_matches_no_title_is_flagged_and_a_shortened_title_is_n
         worded(&t, "app", id, json!({"title": format!("Quote {id}.")}), text);
     }
     check(&t, &[], T0);
-    assert_eq!(why_of(&t, "Quote q1"), ["DECISIONS \"Shipping never waits for tests\" matches no decision title"]);
+    assert_eq!(why_of(&t, "Quote q1"), ["a DECISIONS quote that is no heading: Shipping never waits for tests"]);
     assert_eq!(why_of(&t, "Quote q2").len(), 1);
     assert!(why_of(&t, "Quote q3").is_empty());
 }
@@ -190,8 +190,8 @@ fn twins_and_a_later_item_with_no_valuable_line_are_flagged() {
     t.item("later/app", "kept", json!({"title": "Later kept.", "valuable": "a good idea"}));
     check(&t, &[], T0);
     assert_eq!(why_of(&t, "Same words"), Vec::<String>::new());
-    assert_eq!(why_of(&t, "Same  words"), ["same title as rust/one"]);
-    assert_eq!(why_of(&t, "Second one on files"), ["same files as app/f1: a.rs, b.rs"]);
+    assert_eq!(why_of(&t, "Same  words"), ["same title as Same words"]);
+    assert_eq!(why_of(&t, "Second one on files"), ["same files as First one on files: a.rs, b.rs"]);
     assert_eq!(why_of(&t, "Title of shipped"), ["same title as the done item shipped"]);
     assert_eq!(why_of(&t, "Later bare"), ["in later without a Valuable line"]);
     assert!(why_of(&t, "Later kept").is_empty());

@@ -8,6 +8,7 @@ use prw_core::clock::stamp;
 use prw_core::git::Git;
 use prw_core::store::Connection;
 use prw_core::{checkouts, keep};
+use prw_sessions::owner;
 use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
@@ -83,9 +84,22 @@ fn told<'a>(conn: &Connection, key: &str, session: &'a Record) -> Told<'a> {
     }
 }
 
-/// How the session stands on one open thing.
-fn owner(conn: &Connection, key: &str, now: i64, told: Option<&Told>, one: &Open) -> Value {
+/// How the session stands on one open thing. While `beside` (the name of your session that holds the ticket) is set,
+/// the open work is that session's round, whoever PR Watch told.
+fn owner(
+    conn: &Connection,
+    (key, now): (&str, i64),
+    (told, beside): (Option<&Told>, Option<&str>),
+    one: &Open,
+) -> Value {
     let waits = json!({"kind": "waits"});
+    if let Some(who) = beside {
+        let mut owner = json!({"kind": "holds", "who": who});
+        if one.comment {
+            owner["comment"] = json!(true);
+        }
+        return owner;
+    }
     let Some(told) = told.filter(|told| !told.stopped) else {
         return waits;
     };
@@ -194,9 +208,21 @@ fn thread(
     };
     let work = open_work(card);
     let leftovers = leftovers(state_dir, live, &key, card);
+    // a fix session of PR Watch is beside your session that holds the ticket: the card names yours
+    let beside = told
+        .as_ref()
+        .filter(|told| told.session.kind == "fix")
+        .and_then(|_| {
+            let ticket = card["ticket"].as_str().unwrap_or_default();
+            let branch = card["branch"].as_str().unwrap_or_default();
+            owner::session(conn, state_dir, (&key, ticket, branch))
+        });
     let mut owners: BTreeMap<String, Value> = work
         .iter()
-        .map(|one| (one.key.clone(), owner(conn, &key, now, told.as_ref(), one)))
+        .map(|one| {
+            let one_owner = owner(conn, (&key, now), (told.as_ref(), beside.as_deref()), one);
+            (one.key.clone(), one_owner)
+        })
         .collect();
     moves(&mut owners, &work);
     let said = told.as_ref().map(|told| {

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.307.2 · 2026-11-06
 
+### A card names your session on its comment lines while it holds the ticket
+
+- **Fixed** While your own session holds the ticket, the card's comment and finding lines under "Not ready" name that session, for example "ORD-028-orders", with "holds the ticket, this round is its". They named PR Watch's idle fix session before, though that session was told nothing new and the round was not its.
+
 ### The README pictures are taken again
 
 - **Fixed** Nothing changes in the app. The release's README pictures failed since v1.303.0 and stayed old. The pictures script waited for a PR card that the page now draws as a one-line row. It now waits for the row.

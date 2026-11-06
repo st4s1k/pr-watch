@@ -26,11 +26,12 @@ const mineOwners = (() => {
     waits: {tone: "amber", head: () => "waits for a session", clock: () => ""},
     "on it": {tone: "blue", head: onIt, clock: onIt},
     sent: {tone: "blue", head: (o, v) => `told ${v.when(o.at)}`, clock: (o, v) => `told ${v.when(o.at)}`},
+    holds: {tone: "blue", head: () => "holds the ticket, this round is its", clock: () => ""},   // your own session holds the ticket: PR Watch tells its fix session nothing
   };
   const URGENT = Object.keys(KINDS);
   const RANK = {red: 0, amber: 1, blue: 2};
   const TAKES = ["telling", "started", "no messaging"];  // the session told takes the open items in these states
-  const SESSION = ["stuck", "approval", "not mine", "on it", "sent"];   // a session's answers: in its group, by its name
+  const SESSION = ["stuck", "approval", "not mine", "on it", "sent", "holds"];   // a session's answers: in its group, by its name
 
   const WORK = ["finding", "comment", "change"];       // what a session takes
   const YOU = () => ({key: "you", who: "You", tone: "amber"});

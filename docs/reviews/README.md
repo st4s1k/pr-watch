@@ -3,7 +3,7 @@
 Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
 Back to the [README](../../README.md).
 
-**Run `./install.sh` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
+**Run `prw install` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
 to install background jobs ("Unauthorized Persistence").
 
 ## The skills
@@ -16,7 +16,7 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `tests` | The general rules for a test: red first and for the right reason, the smallest change, the two-edit test, expected values from the requirement, mocks only at a boundary. The session skills point at it instead of repeating them |
 | `diagnose` | How to find a cause: a command that fails on the bug first, ranked hypotheses, one change at a time, one tag for debug lines, a regression test at the end. pr-check, pr-fix and pr-implement point at it |
-| `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. Its `check.py` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
+| `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. `prw writing check` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
 | `write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
 | `pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
@@ -40,7 +40,7 @@ note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `n
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question` and
 `decided`. PR Watch's own commands read and resolve the threads, and the ticket is
 printed by its fetch. Only pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes load as skills, and your own verify-changes when you have one. A command it needs and is refused,
-it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
+it reports in the Errors panel.
 
 The old message skill moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.
 
@@ -51,9 +51,9 @@ without channels closes each channel pr-watch had opened for your PRs, with a la
 Set it up (the setup page's Extras step does the same):
 
 ```bash
-./install.sh --skills                          # installs the skills for Claude (a copy you may edit)
-./install.sh --session-list                    # new Claude sessions in a clone of a watched repo list the PRs waiting
-./install.sh --rules                           # the permission rules, with this install's real paths
+prw install --skills                           # installs the skills for Claude (a copy you may edit)
+prw install --session-list                     # new Claude sessions in a clone of a watched repo list the PRs waiting
+prw rules                                      # the permission rules, with this install's real paths
 ```
 
 ### Your copy of the skills
@@ -61,19 +61,17 @@ Set it up (the setup page's Extras step does the same):
 `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
 
 - It never overwrites a folder you already have there. `--force-skills` moves it to `~/.claude/skill-backups/` first.
-- A `write-ticket` you already have stays yours and is used in place of PR Watch's, even with `--force-skills`.
+- A `write-ticket` you already have stays yours and is used in place of PR Watch's, even with `--skills --force`.
 - The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
-- Each update merges them with the new release, file by file (`bin/skillsync.py`, against the release's copy in
+- Each update merges them with the new release, file by file (against the release's copy in
   `<state_dir>/skills-base/`):
   - A file you did not edit takes the release's; one the release did not change stays yours.
   - When both changed, a clean merge is written.
   - An edit the release already took in takes the release's copy, with no Errors line. Yours is kept in
-    `<state_dir>/skill-edits/<time>-taken/` (`bin/skilltaken.py`; the release lists the hashes of those edits in
-    `skills/.taken.json`).
+    `<state_dir>/skill-edits/<time>-taken/`.
   - When both changed the same lines, yours stays active and the release's goes next to it as `<file>.new`, named once
     in the Errors panel.
-  - Such a clash, or an edited script that no longer parses, goes to the Claude session that made the edit
-    (`bin/skillclash.py`, `bin/skilltalk.py`). PR Watch writes the question in a file in `<state_dir>/channels/` and
+  - Such a clash, or an edited script that no longer parses, goes to the Claude session that made the edit. PR Watch writes the question in a file in `<state_dir>/channels/` and
     sends it there. The session answers in that file. When the session is closed, does not answer in 30 min, or asks
     for you, you get one notification. The Errors line then says what waits and where.
 - An older install's links into the app or the checkout are copied out at the next update, with the edits made
@@ -92,7 +90,7 @@ hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at ea
   it prints nothing.
 - At each prompt it says only one thing, once per review: on the branch of a PR of yours whose own Auto-fix is on,
   its open findings and the command that answers them, unless pr-watch told that session already, or another session
-  is the PR's ticket's (the first to hear becomes it; `bin/threadhint.py`, `bin/ticketsession.py`;
+  is the PR's ticket's (the first to hear becomes it;
   [My PRs](../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Otherwise nothing. pr-watch's own review sessions never hear it.
 - Nothing is ever written in a repo. An update takes out the per-repo hooks and backups an older version left in
   `.claude/` (only its own; never a file git tracks), and pr-watch's own copies keep `.claude/` out of git
@@ -146,7 +144,7 @@ answering your session, planning a ticket, building a ticket).
 - Sonnet, Haiku or a lower effort uses less of your plan; Opus, Fable or a higher effort finds more in large or tricky PRs.
 - Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
   findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
-  pass, `bin/passfound.py`), and the use in units a pass and its share. Units weigh tokens as the plan does, so the
+  pass), and the use in units a pass and its share. Units weigh tokens as the plan does, so the
   shares compare; ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
 
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos & rules).
@@ -172,8 +170,8 @@ that PR, with the claim and release steps and the session's id.
 - The newer session wins: the session's hook refuses any change (Edit, Write, a gh call that posts, a git command that
   writes, `rm`, pr-watch's write steps) from a reopened session while a newer pass of the PR runs, is queued or ran
   since, with "A newer review of this PR (…) is running since …: close this terminal and reopen it". Reading stays
-  allowed. One file stays its own: the findings file of a push `threadread.py start` handed it, while it reads that
-  push. A queued review waits for that reading. `threadread.py start` hands no push whose file the hook would refuse.
+  allowed. One file stays its own: the findings file of a push `prw review threads` handed it, while it reads that
+  push. A queued review waits for that reading. `prw review threads` hands no push whose file the hook would refuse.
   A new window that answers your session, opened when the review's own session could not come back, is newer than
   every review that started before it.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
@@ -190,17 +188,17 @@ that PR, with the claim and release steps and the session's id.
   issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
   workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
   command that does nothing.
-- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `review-plan.py` (the lock's questions), `refs.py`, `prw libfile`: a file of a library the repo
+- pr-watch's own words (`prw review` (its steps, the lock's questions included), `prw read refs`, `prw libfile`: a file of a library the repo
   pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's, Cargo's or NuGet's
-  cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
-  notices) and the skills' helpers (also written `~/.claude/skills/...`).
+  cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `prw report` (only that one of its commands: a PR Watch problem the review
+  notices) and the skills' words (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.
-- While the skill runs, its own list (`allowed-tools` in `skills/pr-review/SKILL.md`) counts too, and so do the allow
+- While the skill runs, its own list (`allowed-tools` in the `pr-review` skill) counts too, and so do the allow
   rules in your own `~/.claude/settings.json`.
 - Anything else is refused (`--permission-mode dontAsk`): nothing waits for an answer while nobody watches.
 - A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
-  say one plain command per call, and the GraphQL steps are pr-watch commands (`watch-prs.py hide`, `resolve`,
+  say one plain command per call, and the GraphQL steps are pr-watch commands (`prw review hide`, `resolve`,
   `threads`).
 - Every command says why it runs: its description is "<what it does> — to <why>" (the prompt asks for it, and
   the card's **What it did** shows it). A session hook refuses a command without one, with what to
@@ -254,7 +252,7 @@ that PR, with the claim and release steps and the session's id.
 - Each session's start and end, with why it ended, is a line in `<state_dir>/sessions.log` (kept as long as the logs: `keep_logs_days`, 7): the
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
 
-**Review now is a full review** (`bin/reviews/fullreview.py`), on every card no review runs on or waits for, others' PRs and
+**Review now is a full review** , on every card no review runs on or waits for, others' PRs and
 yours, also at a head reviewed before with nothing new since. On others' PRs its prompt starts `start-pass` with
 `--full`, which prints `pass: a full review (Review now)` in place of `since:` or `after the update:`: the pass reads
 the whole PR and its ticket as a first review, and the skill's rules for earlier comments stay (a resolved thread is
@@ -297,7 +295,7 @@ When a pass cannot start:
 ### Private reviews of your own PRs
 
 The **My PRs** tab runs a background pass on a PR of yours in private mode (the pr-review skill's "Private mode";
-`bin/selfreview.py`). It takes the same limits as the other passes and counts toward the daily limit. It goes in a
+the review pass). It takes the same limits as the other passes and counts toward the daily limit. It goes in a
 queue of its own, **My PRs**, with its own workers (`auto_review.at_once.mine`, 1 to 8, default 1): yours never
 makes theirs wait, and theirs never make yours wait.
 
@@ -306,8 +304,8 @@ makes theirs wait, and theirs never make yours wait.
 - With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
-  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `watch-prs.py self-start` and
-  `self-end`, `pr-watch-ctl.sh report` (only that command), and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
+  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `prw review self-start` and
+  `self-end`, `prw report` (only that command), and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
 - It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
@@ -325,13 +323,13 @@ makes theirs wait, and theirs never make yours wait.
   16:07**. One that runs goes on; a push meanwhile gets one more, after the same wait. **Review now** does not wait.
   `0`: each push starts one at once.
 - An edit of only the title or description, at the head already reviewed, gets a short pass on the text, not a full
-  review (`bin/myprs/textpass.py`): it reads the new title and description against the review it has, checks the claims
+  review : it reads the new title and description against the review it has, checks the claims
   they make (the tests and commits they name, the ticket's acceptance criteria they say are met), marks the earlier
   findings about them fixed or still open, and may add findings about the text only. The code's findings stay as they
   are. It waits and counts as one event, as a push does; actions.log says "short pass on the title and description
   queued". A push before it starts makes it a full review; a push after it started makes `self-start` refuse it
   and queue the full review in its place. Someone else's PR gets none: an edit of its text alone is no news.
-- After the first private review, a pass is a recheck, as on others' PRs (`bin/selfrecheck.py`): its prompt starts
+- After the first private review, a pass is a recheck, as on others' PRs : its prompt starts
   `self-start` with `--recheck`, which prints `pass: a recheck since <head>` and the range (`git diff old..new`, or
   `git range-diff origin/<base> old new` after a rebase). The pass reads the range and the code it calls and that
   calls it, checks each earlier finding, raises a new one elsewhere only for a real defect, and never raises again one
@@ -361,10 +359,10 @@ makes theirs wait, and theirs never make yours wait.
 
 When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
 (`git merge-tree`, `bin/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
-is one event (*"conflicts with main after #12 merged: app.py"*) and, with **Suggest conflict fixes** (Settings › Automation)
+is one event (*"conflicts with main after #12 merged: app.js"*) and, with **Suggest conflict fixes** (Settings › Automation)
 on, one short pass in its queue (PR reviews; none for your own PRs, whose conflict gets a conflict session), after the full reviews there:
 
-- Its session may run only `watch-prs.py conflict-start` (per file: the PR's change, main's change since the PR's
+- Its session may run only `prw review conflict-start` (per file: the PR's change, main's change since the PR's
   base, the merge's conflict hunks) and `conflict-end`, and read; it writes one file in its own folder.
 - `conflict-end` posts it as ONE PR comment, per file what each side changed and a suggested resolution, the
   earlier one deleted; on your own PR it keeps it for the My PRs card, nothing on GitHub. No lock, approval, change
@@ -376,12 +374,12 @@ on, one short pass in its queue (PR reviews; none for your own PRs, whose confli
 
 The cards' read already knows each PR's failing checks (others' PRs and yours, required or not). A check failing at
 a PR's head is one event (*"test failed"*) and, with **Look into failing checks** on (Settings › Automation), one short pass in its queue,
-after the full reviews there, once per (head, check) (`bin/checkpass.py`). Only a check GitHub requires gets a pass.
+after the full reviews there, once per (head, check). Only a check GitHub requires gets a pass.
 One it does not require, such as a PR size labeler, blocks no merge: its event says *"no failing-check pass (not
 required)"*, and it gets no fold on GitHub.
 
-- `watch-prs.py checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
-  check, read in code (`bin/failingchecks/checkread.py`): its attempts on this commit and the workflow's other runs there (red, then
+- `prw review checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
+  check, read in code: its attempts on this commit and the workflow's other runs there (red, then
   green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last runs of
   the same workflow (the same failure there: not the PR) and its artifacts. Each run's line has every attempt (*"attempt
   1 failure, attempt 2 failure, attempt 3 queued"*), never only the newest. The session reads the failing test and the
@@ -419,7 +417,7 @@ required)"*, and it gets no fold on GitHub.
 While a session runs, it follows the watcher live with a background monitor on `<state_dir>/events.log` and
 `<state_dir>/actions.log` (`bin/watch-events.sh`).
 
-- After a review, mark the PR seen: `bin/watch-prs.py mark <repo> <pr> <head>`.
+- After a review, mark the PR seen: `prw review mark <repo> <pr> <head>`.
 - The dashboard shows a running review on its card (step, progress bar, what it waits for) and turns it red when the
   lock has not moved for 10 minutes.
 - The card of a running review shows who claimed it.
@@ -440,12 +438,12 @@ While a session runs, it follows the watcher live with a background monitor on `
 
 **A pass does its bookkeeping in two calls**, so it spends fewer model turns on it:
 
-- `bin/watch-prs.py start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
+- `prw review start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
   and prints what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
   first status on: grey in the lock's stepper, as a step to come, with why on its line ("· Ticket skipped: no
   ticket"), **no ticket** on the card, and the review reads the PR against its description.
-- `bin/watch-prs.py end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
+- `prw review end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
   `[--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
 - **No approval on a branch that must be updated first.** While the PR conflicts with main (on GitHub; while GitHub has no answer
@@ -469,7 +467,7 @@ While a session runs, it follows the watcher live with a background monitor on `
   could not take off is critical: the next check tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.
 - A second session is refused (exit 3, with the holder) and skips the event.
-- A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock
+- A claim expires after 2 hours. `prw review release <repo> <pr> <session>` drops it on a stop before the lock
   (only its holder can). `claim`, `mark` and `release` stay as single steps.
 
 **The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
@@ -485,7 +483,7 @@ someone, grey to come or skipped. It is one line of inline math, which GitHub En
 
 - One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
   comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one closed fold,
-  **What the review checked** · "7 questions, 16 files, its limits". The session writes it with `review-plan.py`.
+  **What the review checked** · "7 questions, 16 files, its limits". The session writes it with `prw review ask`.
   Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
   its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
   checked** (what it left out, one line each) and **How this review works** (the six steps in a line each; step 2, Ticket, names the reference repos
@@ -496,10 +494,10 @@ someone, grey to come or skipped. It is one line of inline math, which GitHub En
 
 **The same on the card.** The status loop writes each step's count and the rows of What it did into
 `<status>.steps.json` as they change, and `--final` the finished steps with every row and its kind (also with no
-lock: `-`); the reviewing card reads them there (`bin/reviews/passcard.py`), never from GitHub, and the finished
+lock: `-`); the reviewing card reads them there, never from GitHub, and the finished
 card's What it did panel shows every row, with when the pass ran from its session's record. A private review has no lock: `self-start` writes its status
 file and starts the loop with `-` (Lock, Comments and Verdict skipped), its session rewrites the file at each step,
-and `self-end` keeps the finished steps (`bin/reviews/passloop.py`).
+and `self-end` keeps the finished steps.
 
 ## Automatic review: on, off, or limited
 
@@ -582,9 +580,9 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 ## Permission rules
 
 If you do want a session to run the installer, the rules go in `permissions.allow` in `~/.claude/settings.json`:
-`launchctl`, `plutil`, this install's plist, `install.sh` and `pr-watch-ctl.sh`.
+`launchctl`, `plutil`, this install's plist, `prw install` and `prw`.
 
 - **Add them for me** in ⚙ Settings → Permission rules puts them there: each rule once, the rest of the file as it
   was, the old file kept in `<state_dir>/backups/`.
 - A file that is not valid JSON is left alone; the page and **Errors** say why.
-- Or copy the ones `./install.sh --rules` prints.
+- Or copy the ones `prw rules` prints.

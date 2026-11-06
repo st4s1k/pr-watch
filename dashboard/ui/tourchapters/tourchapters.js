@@ -1,7 +1,7 @@
 // ---------- the tour's chapters, in their order, each one a list of stops in the page's order ----------
 // The maintainer (2026-10-09): "it jumps around", "those are explanation tooltips not manuals", then "go, queue them"
 // to five chapters. A stop lights `at` (or `or` when none of `at` shows) and says a title of up to 4 words and one line
-// of up to 15 (skills/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
+// of up to 15 (skills-prw/writing-std, screen text). Inside a chapter each stop is below the one before, or on its row to
 // the right of it; a stop in a panel or a menu the tour opened counts in that one. panel: in a panel or a menu, opened at
 // it (ui/tourpanel/); the Settings chapter is the gear's two stops (ui/toursettings/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
 // its `in`; tile: the menu-bar panel's tile it picks while it shows (ui/tourtile/). A chapter's tab: the page's tab it

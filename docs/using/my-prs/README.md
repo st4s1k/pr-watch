@@ -359,7 +359,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - Each review thread a teammate started on a PR of yours is a finding of its own group, **From
   reviewers**, under the private review's. Opened: its first comment in full (*"lena · 14:05 · …"*), *"outdated"*
   when GitHub says so, its replies (the newest 3; older ones fold, *"2 earlier replies"*), then one row: its place
-  (*"src/db.py:42"*) opening the thread on GitHub, a status menu (**Open**, **Done**, **Not relevant**, **Left as
+  (*"src/db.js:42"*) opening the thread on GitHub, a status menu (**Open**, **Done**, **Not relevant**, **Left as
   is**) that marks it here only (nothing changes on GitHub) and **Copy as prompt**. One you started yourself does
   not show.
 - A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more

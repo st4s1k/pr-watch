@@ -4,7 +4,19 @@ Newest first. The changes since the last release sit on top under "## Unreleased
 then one to four bullets that start with **Added**, **Changed** or **Fixed**. `bin/release.sh vX.Y.Z` turns
 that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes on GitHub, and the dashboard
 shows it before an update and in "What's new". The sections from before the first release
-("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
+("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
+
+## Unreleased
+
+### The old Python app is gone from the repository
+
+- **Changed** Nothing changes for you. The app has run `prw` since the switch; the repository no longer keeps the Python it replaced, its tests or the old `skills/` folder.
+- **Changed** `bin/release.sh` cuts a release without Python. It checks the version and `CHANGELOG.md`, tags, pushes and runs `gh release create`.
+  It no longer retakes the README pictures, and its default test is `cargo nextest run` in `rust/`.
+- **Changed** The root installers, `launchd/`, and the docs that named them now point to `prw install` and `prw uninstall`. `ARCHITECTURE.md` and `docs/development/README.md` describe the Rust code.
+- **Added** `python_gone.rs` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a deleted file in the docs comes back.
+  `release_cut.rs` tests the release cut, and `page_rules.rs` keeps the page's rules for colours, the server and htm templates.
+- **Fixed** `prw serve` no longer lists `ui/updatejobs/updatejobs.css`, a file that does not exist.
 
 ## v1.310.5 · 2026-11-06
 

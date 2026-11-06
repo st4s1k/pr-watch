@@ -20,9 +20,8 @@ Write the plan by the `writing-std` skill (`skills-prw/writing-std/SKILL.md`).
    - Goal: one line. A plan, like an item, is short: what you'll see first, then the smallest build (the maintainer,
      2026-10-22: "is our development too 'right', this is a pet project after all"); an XL item is split into parts,
      each its own item, never planned whole.
-   - Files: each file and the change in it, by function (new PR Watch code goes in bin/<feature>/; a loose file the build
-     changes under 200 lines moves into its plugin, a bigger one gets its move-out queued; never raise
-     tests/architecture.json); and in those files, the small cleanups near the change
+   - Files: each file and the change in it, by function (new PR Watch code goes in its feature crate under
+     rust/features/); and in those files, the small cleanups near the change
      the boy-scout rule asks (DECISIONS.md), at most about one function each.
    - Tests: only for PR Watch's pushes, merges, replies and state; none for looks; Write no page test (a test that draws the dashboard or panel in a browser); do not fix one. each by file and name,
      what it asserts, its command run alone.

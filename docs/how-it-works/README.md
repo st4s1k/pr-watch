@@ -40,8 +40,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - The app's own log: `~/Library/Logs/PR Watch`. A dashboard that does not start: the app shows its error and **Open the
   Log**.
 
-**In the state folder** (every path, its owner and its lifetime: `bin/statefolder/table.py`; a test refuses one
-it does not list):
+**In the state folder** (every path, its owner and its lifetime: `rust/core/src/paths.rs`):
 
 - `events.log` and `actions.log`: what the watcher saw and what it did. A log holds today; each past day is
   `archive/<name>-<day>.log.gz` (read with `zless`), kept 7 days (`bin/logs/`). `errors.log`, the open errors, stays.

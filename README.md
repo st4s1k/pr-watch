@@ -50,7 +50,7 @@ Claude Code is optional. [More](docs/install/README.md).
 
 ## For developers
 
-Clone this repo and double-click **`Install PR Watch.command`**. Then read [Development](docs/development/README.md)
+Clone this repo and read [Development](docs/development/README.md)
 and [How it works](docs/how-it-works/README.md).
 
 ## Docs

@@ -6,14 +6,12 @@ In this mode your session ends as soon as you end your reply: never end it while
 and never start anything with run_in_background.
 
 0. Skill edits by other sessions come first. Other Claude sessions edit the installed skills (~/.claude/skills/<name>,
-   today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills/<name> at
+   today links into /Applications/PR Watch.app). Compare each installed skill folder with the repo's skills-prw/<name> at
    your base, and look in {STATE_DIR}/skill-edits/ for kept folders newer than
    {TOOLS}/state/.skill-edits-seen. For every real edit not yet in the repo (not just an older or newer
    release's text): bring it into the repo's skill, made neutral (no personal or company names; "the maintainer"),
-   keeping its "Why"; then, in your build folder, `bin/skilltaken.py record {STATE_DIR} <skill>...`
-   (each skill you brought an edit in from: it writes the installed files' hashes to skills/.taken.json, so the next
-   update replaces them quietly instead of "kept both versions"); commit the skill and skills/.taken.json together on
-   their own ("Skills: edits from other sessions"), then `touch
+   keeping its "Why"; commit the skill on its own ("Skills: edits from other sessions"; the update merges the
+   installed copy with the release's by git), then `touch
    {TOOLS}/state/.skill-edits-seen`, then go on with your item on top of that commit (READY names the
    top commit). Never edit the installed copies yourself.
 1. Read WORK.md's Resume here and Rules for building, and your item's own
@@ -30,11 +28,11 @@ and never start anything with run_in_background.
 3. Build it yourself, the smallest build (an item is about 10 lines; an XL is split into parts, each its own item (a fold, an item with several content files, is built whole in one session, XL too)).
    Tests: the TESTS part of the RUNNER NOTE below (WORK.md's Tests section) is the rule; with no such part,
    read WORK.md's Tests section.
-   A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
+   A new skill in `skills-prw/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:
    neutral, paths from the config). The maintainer, 2026-10-09: "will the builder use create-skill?"
    A skill you change: run update-skill's own check on it before and after your change,
-   `~/.claude/skills/update-skill/scripts/audit-skill.sh ../pr-watch-work/dev/skills/<name>`, and fix each check that
+   `~/.claude/skills/update-skill/scripts/audit-skill.sh ../pr-watch-work/dev/skills-prw/<name>`, and fix each check that
    fails after your change but passed before (one that failed before stays). Do not start update-skill itself: only
    the maintainer can (the Skill tool refuses it in a build), and its knowledge refresh and version stamp wait for
    them.
@@ -95,10 +93,8 @@ and never start anything with run_in_background.
 Clean code is part of done (the maintainer, 2026-10-03: "it would be your responsibility to keep everything modular and
 clean, and SOLID"). For every change:
 - One job per module and per component; a new concern gets its own file, never another section in a big one. The big
-  legacy files (dashboard/index.html, dashboard/server.py, bin/prwatch.py, bin/background.py) may only shrink: move
-  what you touch out into its own module when it is reasonable, never add a new feature inside them. New PR Watch
-  code goes in bin/<feature>/; a loose file your build changes under 200 lines moves into its plugin, a bigger one
-  gets its move-out queued as an item; never raise tests/architecture.json (the maintainer, 2026-10-22).
+  legacy file dashboard/index.html may only shrink: move what you touch out into its own module when it is
+  reasonable, never add a new feature inside it. New PR Watch code goes in its feature crate under rust/features/.
 - SOLID in plain terms: a component or function does one thing (S); new states/kinds are added to a table or registry,
   not to an if-chain (O); things that look alike take the same shape of data (L); a component gets only the props it
   uses, never the whole state (I); network, clock, files and GitHub are reached through one module each that tests

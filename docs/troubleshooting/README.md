@@ -2,7 +2,7 @@
 
 The usual problems and their fix. Back to the [README](../../README.md).
 
-**The setup or `./install.sh` says gh is not logged in.**
+**The setup or `prw install` says gh is not logged in.**
 Press **Log in** on the setup page (it shows a one-time code and the GitHub page to enter it), or run
 `gh auth login --hostname <host>`.
 
@@ -26,7 +26,7 @@ GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
 The watcher reads it at every start, `check_interval` too. A new `label`, or Manual (`0`) switched on
-or off, needs **Save** in Settings, or `./install.sh`.
+or off, needs **Save** in Settings, or `prw install`.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a tab shows a red "!".**
 `gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay,
@@ -34,12 +34,12 @@ greyed, "as of" the last good check.
 
 **No notifications appear.**
 Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (or, from a checkout, *Script Editor* or
-*terminal-notifier*) in System Settings → Notifications. `bin/pr-watch-ctl.sh notify-test` sends one.
+*terminal-notifier*) in System Settings → Notifications. `prw notify-test` sends one.
 
 **"Update" never shows up, or "What's new" says the last look failed.**
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
-- `bin/update.py check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
+- `prw update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
 - The app reads the releases with `gh`: on an Enterprise host it must be logged in there (the setup page's **Log in**).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
   (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses `gh` as its credential helper.

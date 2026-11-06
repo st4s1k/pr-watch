@@ -1,5 +1,5 @@
 //! What a ticket's own session says about it, as `prw step | ask | unask | question | decided | repo | ticket-needed`
-//! (skills/pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
+//! (skills-prw/pr-implement). Each is a move of a table or a kept note; a step, a question or a repo that is not one gets
 //! one line saying why and nothing is kept.
 use prw_core::door::{self, Call};
 use prw_core::store::Connection;

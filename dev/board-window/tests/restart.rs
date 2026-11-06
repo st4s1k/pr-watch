@@ -1,7 +1,7 @@
 // The window's Restart to update, the parts that need no window: which built commit is older than main's newest
 // program commit (a temp git repo, no network), the pid file only its own window removes, and the place a restart hands
 // over. No window opens.
-use prw_dev::restart::{due, handed, let_go, Restart};
+use prw_dev::restart::{due, handed, let_go, rebuild, Restart};
 use prw_dev::stamp::older;
 use eframe::egui::{pos2, vec2};
 use std::path::Path;
@@ -81,4 +81,106 @@ fn the_restart_starts_only_on_newer_code_with_no_popup_open() {
     assert!(!due(true, &Restart { building: true, ..Default::default() }, false));
     assert!(!due(true, &Restart { closed: true, ..Default::default() }, false));
     assert!(!due(true, &Restart { tried: true, ..Default::default() }, false), "once per window");
+}
+
+/// A repo shaped as the real one (the crate in dev/board-window); its crate folder
+fn repo(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    dir
+}
+
+/// Commits all of `files` at once, each under the crate folder unless it starts with "/"
+fn commit_all(dir: &Path, files: &[&str]) -> String {
+    for f in files {
+        let path = dir.join(f.trim_start_matches('/'));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        std::fs::write(&path, format!("{old}x")).unwrap();
+    }
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", &files.join(" ")]);
+    git(dir, &["rev-parse", "HEAD"])
+}
+
+const CRATE: &str = "dev/board-window";
+
+#[test]
+fn a_commit_of_only_dev_commands_offers_no_restart() {
+    let dir = repo("restart-quiet");
+    let krate = dir.join(CRATE);
+    let built = commit_all(&dir, &["dev/board-window/src/lib.rs", "dev/board-window/src/notes.rs"]);
+    // e750b1079: the topics command, its test, the setup script, its test and a decision
+    commit_all(&dir, &[
+        "DECISIONS.md",
+        "dev/board-window/src/topics.rs",
+        "dev/board-window/tests/topics.rs",
+        "dev/runner/ts/tests/setup.test.mjs",
+        "dev/setup.sh",
+    ]);
+    assert!(!older(&krate, Some(&built)), "a topics-only commit offered a restart");
+    // each other command-only file: the guard and its hooks, away, a moved command, the groom check
+    for file in [
+        "src/guard.rs", "src/notetime.rs", "src/away.rs", "src/held.rs", "src/openquestion.rs", "src/settle.rs",
+        "src/bin/dev-guard.rs", "src/bin/dev-open-question.rs", "src/cmds/endsession.rs", "src/cmds/gateset.rs",
+        "src/cmds/lanemark.rs", "src/cmds/overlap.rs", "src/cmds/setsetting.rs", "src/cmds/switches.rs",
+        "src/cmds/groomcheck/checks.rs",
+    ] {
+        commit_all(&dir, &[&format!("{CRATE}/{file}")]);
+        assert!(!older(&krate, Some(&built)), "{file} offered a restart");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_commit_of_window_code_still_offers_a_restart() {
+    let dir = repo("restart-window");
+    let krate = dir.join(CRATE);
+    let mut built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
+    for file in [
+        "src/notes.rs", "src/reader/usage.rs", "src/cmds/mod.rs", "src/cmds/files.rs", "src/cmds/usage/figures.rs",
+        "src/cmds/restart.rs", "src/stamp.rs", "src/main.rs", "assets/a.png", "fixtures/a.json", "Cargo.toml", "Cargo.lock",
+    ] {
+        commit_all(&dir, &[&format!("{CRATE}/{file}")]);
+        assert!(older(&krate, Some(&built)), "{file} offered no restart");
+        built = git(&dir, &["rev-parse", "HEAD"]);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_command_only_commit_builds_quietly_once_and_a_window_one_leaves_the_build_to_the_restart() {
+    let dir = repo("restart-rebuild");
+    let krate = dir.join(CRATE);
+    let built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
+    let mut last = None;
+    let mut builds = 0;
+    let mut go = |last: &mut Option<String>, newer: bool| rebuild(&krate, newer, last, || { builds += 1; Ok(()) });
+    assert_eq!(go(&mut last, false), None);
+    assert_eq!(last.as_deref(), Some(built.as_str()), "the first check builds, as a window start finds the program stale");
+    assert_eq!(go(&mut last, false), None);
+    let topics = commit_all(&dir, &["dev/board-window/src/topics.rs"]);
+    go(&mut last, false);
+    assert_eq!(last.as_deref(), Some(topics.as_str()));
+    go(&mut last, false);
+    commit_all(&dir, &["dev/board-window/src/notes.rs"]);
+    go(&mut last, true);
+    assert_eq!(last.as_deref(), Some(topics.as_str()), "a window with newer code built; the restart builds");
+    assert_eq!(builds, 2, "one build for the first check, one for the topics commit");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_failed_quiet_build_is_told_once_and_not_repeated_for_the_same_commit() {
+    let dir = repo("restart-rebuild-fail");
+    let krate = dir.join(CRATE);
+    let built = commit_all(&dir, &["dev/board-window/src/lib.rs"]);
+    let mut last = None;
+    let said = rebuild(&krate, false, &mut last, || Err("error: no".into()));
+    assert_eq!(said.as_deref(), Some("error: no"));
+    assert_eq!(last.as_deref(), Some(built.as_str()));
+    assert_eq!(rebuild(&krate, false, &mut last, || panic!("built the same commit again")), None);
+    let _ = std::fs::remove_dir_all(&dir);
 }

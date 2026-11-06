@@ -1,0 +1,113 @@
+//! A ticket whose session ended with no Stop of yours (dev/specs/ticket-states.md, side state Ended): its step is still
+//! reading, planning, building or testing, no plan or build session of PR Watch's runs on it and its owner reported no
+//! done. With Plan by itself on the check starts it again once (`claude --resume`, the same conversation); the end
+//! word of the session's hook starts it again too, and either one spends the single start. After a second end the row
+//! says "Its session ended", goes amber with Resume, and one record in Errors names the ticket; Resume takes the
+//! conversation up again and gives it its one start again. The record clears once a session runs.
+use std::path::Path;
+
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_core::{clock, log};
+use prw_errors::Report;
+use prw_sessions::record::{self, Record};
+use prw_sessions::{end, launch};
+use serde_json::{json, Value};
+
+use crate::flow::live_sessions_of;
+use crate::work::{last_session, step_of};
+use crate::{auto, read, work};
+
+/// The steps whose session has work to do: its end leaves the ticket with nobody on it.
+const WORKING: [&str; 4] = ["read", "plan", "build", "test"];
+/// The note of the tickets whose record in Errors is open.
+const NOTE: &str = "session-ended";
+/// What the resumed session is told: its conversation has its first prompt already.
+const GO_ON: &str = "Go on where you stopped.";
+
+/// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on or its owner
+/// reported its done.
+pub fn of(conn: &Connection, key: &str) -> Option<Record> {
+    step_of(conn, key).filter(|step| WORKING.contains(&step.as_str()))?;
+    if !live_sessions_of(conn, key).is_empty() {
+        return None;
+    }
+    last_session(conn, key)
+        .filter(|one| one.state == "ended" && !record::done_since(conn, one).unwrap_or(true))
+}
+
+/// The row's words for the ticket, none when its session did not end: amber, with the button Resume (button.rs).
+pub fn line(conn: &Connection, key: &str) -> Option<Value> {
+    of(conn, key).map(|_| {
+        json!({"kind": "ended", "tone": "you", "text": "Its session ended",
+            "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
+    })
+}
+
+fn source(key: &str) -> String {
+    format!("session-ended:{key}")
+}
+
+/// Resume on a ticket whose session ended: the same conversation goes on, and a later end is started again once.
+pub fn resume(state_dir: &Path, conn: &mut Connection, key: &str) -> Result<String, String> {
+    let session = of(conn, key).ok_or_else(|| format!("{key} has no ended session to resume"))?;
+    if let Some(line) = work::on_it(state_dir, conn, key)? {
+        return Err(line);
+    }
+    record::set_restarted(conn, &session.id, false)?;
+    launch::resume_with(state_dir, &session.id, GO_ON)?;
+    Ok(format!("{key}: resumed, session {} goes on", session.id))
+}
+
+/// The check's turn: an ended session not yet started again is, once, while Plan is on and the hours allow; one that
+/// ended a second time gets its one record in Errors; a record whose session runs again, or whose ticket moved on,
+/// clears.
+pub fn follow(state_dir: &Path, conn: &mut Connection, data: &Value, now: i64) -> Vec<String> {
+    let _ = end::reap(conn, state_dir);
+    let mut lines = Vec::new();
+    for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
+        let Some(session) = of(conn, key) else {
+            if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
+                prw_errors::recovered(state_dir, &source(key));
+                let _ = keep::note_del(conn, NOTE, key);
+            }
+            continue;
+        };
+        if session.restarted {
+            lines.extend(second(state_dir, conn, key));
+        } else if auto::switch(state_dir, "auto_plan") && auto::working(state_dir, now) {
+            lines.push(again(state_dir, conn, key, &session, now));
+        }
+    }
+    lines
+}
+
+fn again(state_dir: &Path, conn: &mut Connection, key: &str, session: &Record, now: i64) -> String {
+    let said = record::set_restarted(conn, &session.id, true)
+        .and_then(|()| launch::resume_with(state_dir, &session.id, GO_ON))
+        .map_or_else(
+            |why| format!("{key}: its session ended; starting it again failed: {why}"),
+            |()| {
+                format!(
+                    "{key}: its session ended; started again at {}",
+                    clock::stamp(now)
+                )
+            },
+        );
+    log::action(&said);
+    said
+}
+
+fn second(state_dir: &Path, conn: &mut Connection, key: &str) -> Option<String> {
+    if keep::note_get(conn, NOTE, key).ok().flatten().is_some() {
+        return None;
+    }
+    let what = format!("{key}: its session ended a second time");
+    let mut error = Report::new(&source(key), "error", &what);
+    error.detail =
+        Some("PR Watch started it again once. Resume on its row goes on from its plan.".into());
+    prw_errors::report(state_dir, &error);
+    let _ = keep::note_put(conn, NOTE, key, "1");
+    log::action(&what);
+    Some(what)
+}

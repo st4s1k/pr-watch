@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
 use crate::{
-    branches, button, claims, click, left, others, pick, pickcode, prs, read, sprintmove,
+    branches, button, claims, click, ended, left, others, pick, pickcode, prs, read, sprintmove,
     startfiles, who,
 };
 
@@ -329,6 +329,9 @@ pub fn start_by(
     match step_of(conn, key).as_deref() {
         None => {}
         Some("stopped") if by == "you" => return resume(state_dir, reg, conn, key, version, now),
+        Some(_) if by == "you" && ended::of(conn, key).is_some() => {
+            return ended::resume(state_dir, conn, key)
+        }
         Some(state) => return Err(format!("{key} is already {}", state.replace('_', " "))),
     }
     if let Some(line) = claims::held(conn, key) {

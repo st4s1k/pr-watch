@@ -11,8 +11,8 @@ use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
 use crate::{
-    auto, button, card, flow, moves, mysession, order, others, prstand, read, stage, storywork,
-    triage, waiting, who,
+    auto, button, card, ended, flow, moves, mysession, order, others, prstand, read, stage,
+    storywork, triage, waiting, who,
 };
 
 const NOBODY: &str = "Nobody";
@@ -125,6 +125,8 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
             .or(kept.sorted)
             .unwrap_or(NOBODY);
         json!({"kind": "theirs", "tone": "", "text": whose, "title": "Not yours: PR Watch leaves it alone"})
+    } else if let Some(line) = ended::line(kept.conn, key) {
+        line
     } else if let Some(shown) = (!read::done(row)).then(|| prs::shown(kept.prs)).flatten() {
         stage::pr_line(kept.conn, kept.prs, stage_state.as_deref()).unwrap_or_else(|| {
             json!({"kind": "pr", "text": format!("PR #{} · on My PRs", shown.number),

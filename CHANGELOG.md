@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket whose session ended is started again once, then yours
+
+- **Fixed** A ticket whose plan or build session ended without your Stop was left with no row words and no button. Its row never said so.
+  With Plan by itself on, the check now starts that session again once, in the same conversation.
+- **Added** After a second end the row says "Its session ended" in amber and offers Resume, and Errors holds one record naming the ticket.
+  Resume goes on from the same conversation, clears the record and gives the session its one start again.
+
 ### Review words: verdicts, criteria, rechecks and a report that reaches the story's session
 
 - **Added** Every message to a story's session now carries the state of the story's PRs under it, for example `#167 1 finding`. A report from a private review reaches that session in one line: `ORD-5 review of #167 reported: ... (record <id>)`.

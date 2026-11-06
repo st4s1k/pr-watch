@@ -1,12 +1,12 @@
-//! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped, none otherwise. Both
-//! press `start` (a stopped ticket's Start is its Resume). Nothing is on a ticket when it has no PR in any state, no
+//! A row's one button: Start on a ticket of yours that nothing is on, Resume on one you stopped or whose session ended,
+//! none otherwise. Both press `start` (a stopped or ended ticket's Start is its Resume). Nothing is on a ticket when it has no PR in any state, no
 //! kept step, no session of PR Watch's, no teammate's PR and no branch on origin that names it (as the check last saw
 //! them; Start looks at the branches again when it is pressed).
 use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
-use crate::{read, who};
+use crate::{ended, read, who};
 
 fn button(label: &str) -> Value {
     json!({"label": label, "act": "start", "primary": false})
@@ -41,6 +41,7 @@ pub fn of(
     let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
     match step {
         Some("stopped") => button("Resume"),
+        Some(_) if ended::of(conn, row["key"].as_str().unwrap_or("")).is_some() => button("Resume"),
         None if startable && nobody(conn, row["key"].as_str().unwrap_or(""), has_pr) => {
             button("Start")
         }

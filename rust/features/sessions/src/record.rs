@@ -312,6 +312,17 @@ pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Re
     tx.commit().map_err(broken)
 }
 
+/// Whether the session's one start again is spent: set when it is started again, cleared when it is resumed on your word.
+pub fn set_restarted(conn: &mut Connection, id: &str, spent: bool) -> Result<(), String> {
+    let tx = store::write(conn).map_err(broken)?;
+    tx.execute(
+        "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
+        params![id, spent],
+    )
+    .map_err(broken)?;
+    tx.commit().map_err(broken)
+}
+
 /// A session taken up again: a new host begins now.
 pub fn restart(conn: &mut Connection, id: &str, began: i64) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;

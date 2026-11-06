@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::plan::Plan;
 use crate::prs::Pr;
-use crate::{dialog, flow, words, work};
+use crate::{dialog, ended, flow, words, work};
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -73,6 +73,11 @@ pub fn of(conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
     } else if step == Some("stopped") {
         (
             "you stopped it. Resume goes on from its plan.".to_string(),
+            true,
+        )
+    } else if ended::of(conn, key).is_some() {
+        (
+            "its session ended. Resume goes on from its plan.".to_string(),
             true,
         )
     } else if step == Some("not_yours") {

@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::moves::lowered;
 use crate::prs::Pr;
-use crate::{claims, remind, step, waiting, words, work};
+use crate::{claims, ended, remind, step, waiting, words, work};
 
 /// Whose move it is, as the row says it.
 fn owner_word(owner: Owner) -> &'static str {
@@ -36,6 +36,7 @@ pub fn of(conn: &Connection, key: &str, blocker: Option<&str>, by_itself: bool) 
     let whose = match (kept.state.as_str(), blocker) {
         ("waits", Some(sibling)) => format!("waits for {sibling}"),
         _ if claimed => "you claimed it".to_string(),
+        _ if ended::of(conn, key).is_some() => "yours".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
     let text = if kept.state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {

@@ -165,6 +165,7 @@ mod tickets_auto;
 mod tickets_branch_errors;
 mod tickets_choose;
 mod tickets_done_from_any_step;
+mod tickets_ended;
 mod tickets_finish;
 mod tickets_first_pr;
 mod tickets_flow;

@@ -20,11 +20,11 @@ use crate::{branches, button, claims, order, prs, read, who, work};
 const BUSY: [&str; 5] = ["read", "plan", "plan_ready", "build", "test"];
 const DEFAULT_AT_ONCE: u64 = 1;
 
-fn switch(state_dir: &Path, name: &str) -> bool {
+pub(crate) fn switch(state_dir: &Path, name: &str) -> bool {
     settings::setting(state_dir, "tickets")[name] == true
 }
 
-fn working(state_dir: &Path, now: i64) -> bool {
+pub(crate) fn working(state_dir: &Path, now: i64) -> bool {
     settings::within(
         settings::working_hours(state_dir),
         clock::local_minutes(now),

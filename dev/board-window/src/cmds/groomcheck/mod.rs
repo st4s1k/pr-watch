@@ -1,0 +1,202 @@
+// `prw-dev run groom-check`: the queue groom's code, no model and no usage (the maintainer, 2026-11-06 10:27: "I need a
+// scheduled or conditional grooming sweep of all queue items, in all quques, for consistency and relevance, it should be
+// in rust in the devboard app"). It reads every lane, parked and later, and writes what it finds as asks into
+// state/groom.json, the file the devboard shows under "Waiting on the side". It drops nothing.
+//   groom-check                  the checks now; the asks written whole (each ask of this check replaced by today's)
+//   groom-check tick             the watchdog's call: the checks at most once an hour and when the queue changed; the
+//                                line "sweep due: daily|weekly" when the model should sweep
+//   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
+//                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
+//   groom-check sweep            when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
+//                                as begun; nothing when none is due
+mod checks;
+mod sweep;
+mod world;
+
+use self::checks::Flag;
+use self::sweep::{due, key, Seen, Sweep};
+use self::world::{load, Entry, Place, World};
+use super::files::{object, say, update_record};
+use super::overlap::files;
+use crate::reader::items::{dots_off, Kind, Size};
+use serde_json::{json, Map, Value};
+use std::collections::HashSet;
+use std::fs;
+use std::path::Path;
+
+const USAGE: &str = "usage: groom-check [tick | add <title>... | sweep]";
+const HOUR: i64 = 3600;
+
+fn state_file(tools: &Path) -> std::path::PathBuf {
+    tools.join("state/groom-check.json")
+}
+
+fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
+    o.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect()
+}
+
+fn seen_of(o: &Map<String, Value>) -> Seen {
+    let n = |k: &str| o.get(k).and_then(Value::as_i64).unwrap_or(0);
+    Seen { daily: n("daily"), full: n("full"), decisions: set_of(o, "decisions"), flagged: set_of(o, "flagged") }
+}
+
+/// The queue's files by name, size and time, as one word: it changes when an item is added, moved, changed or cut
+fn fingerprint(tools: &Path) -> String {
+    let mut parts = vec![];
+    for (folder, _) in crate::reader::items::lanes() {
+        for sub in [folder.to_string(), format!("parked/{folder}"), format!("later/{folder}")] {
+            let Ok(names) = fs::read_dir(tools.join("queue").join(&sub)) else { continue };
+            for e in names.filter_map(Result::ok) {
+                let m = e.metadata().ok();
+                let at = m.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+                parts.push(format!("{sub}/{}:{}:{at}", e.file_name().to_string_lossy(), m.map_or(0, |m| m.len())));
+            }
+        }
+    }
+    parts.sort();
+    sweep::hash(&parts.join("\n"))
+}
+
+fn stamp(at: i64) -> String {
+    jiff::Timestamp::from_second(at).map_or_else(|_| String::new(), |t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string())
+}
+
+/// The checks run: asks written, the record kept. The flags, and the report's lines
+fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), String> {
+    let flags = checks::all(w, tools);
+    let before = set_of(&object(&state_file(tools)), "flagged");
+    let keys: HashSet<String> = flags.iter().map(key).collect();
+    update_record(&tools.join("state/groom.json"), |r| {
+        if r.get("at").and_then(Value::as_str).is_none() {
+            r.insert("at".into(), json!(stamp(now)));
+        }
+        r.entry("dropped").or_insert_with(|| json!([]));
+        let asks = r.entry("asks").or_insert_with(|| json!([]));
+        let mine = |a: &Value| a["by"] == "check";
+        if let Some(list) = asks.as_array_mut() {
+            list.retain(|a| !mine(a));
+            list.extend(flags.iter().map(|f| json!({"list": f.state, "title": f.title, "why": f.why, "by": "check"})));
+        }
+    })?;
+    let fp = fingerprint(tools);
+    update_record(&state_file(tools), |s| {
+        s.insert("at".into(), json!(now));
+        s.insert("queue".into(), json!(fp));
+        s.insert("flagged".into(), json!(keys.iter().collect::<std::collections::BTreeSet<_>>()));
+    })?;
+    if keys != before {
+        say(tools, &format!("groom: code check, {} flagged", flags.len()));
+    }
+    let mut lines: Vec<String> = flags.iter().map(|f| format!("{} · {}: {}", f.state, f.title, f.why)).collect();
+    lines.extend(w.notes.iter().cloned());
+    lines.push(format!("{} flagged, {} other notes", flags.len(), w.notes.len()));
+    Ok((flags, lines.join("\n")))
+}
+
+/// The DECISIONS titles the last sweep did not see, and the flags new since it
+fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, HashSet<String>) {
+    let gained = w.decisions.iter().filter(|t| !seen.decisions.contains(&sweep::hash(t))).collect();
+    let fresh = flags.iter().filter(|f| !seen.flagged.contains(&key(f))).map(|f| f.title.clone()).collect();
+    (gained, fresh)
+}
+
+fn tick(tools: &Path, now: i64) -> Result<String, String> {
+    let state = object(&state_file(tools));
+    let (at, same) = (state.get("at").and_then(Value::as_i64).unwrap_or(0), state.get("queue").and_then(Value::as_str) == Some(&fingerprint(tools)));
+    if now - at < HOUR && same {
+        return Ok(String::new());
+    }
+    let w = load(tools);
+    let (flags, report) = check(tools, &w, now)?;
+    let seen = seen_of(&state);
+    let (gained, fresh) = news(&w, &flags, &seen);
+    Ok(match due(now, &seen, gained.len(), fresh.len()) {
+        Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
+        None => report,
+    })
+}
+
+fn queued_at(e: &Entry) -> i64 {
+    let Some(q) = e.item.queued.as_deref() else { return 0 };
+    let civil: Result<jiff::civil::DateTime, _> = q.replace(' ', "T").parse();
+    civil.ok().and_then(|c| c.to_zoned(jiff::tz::TimeZone::system()).ok()).map_or(0, |z| z.timestamp().as_second())
+}
+
+fn sweep_now(tools: &Path, now: i64) -> Result<String, String> {
+    let (w, state) = (load(tools), object(&state_file(tools)));
+    let flags = checks::all(&w, tools);
+    let seen = seen_of(&state);
+    let (gained, fresh) = news(&w, &flags, &seen);
+    let Some(kind) = due(now, &seen, gained.len(), fresh.len()) else { return Ok(String::new()) };
+    let list = match kind {
+        Sweep::Weekly => sweep::all_live(&w),
+        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, queued_at),
+    };
+    let titles: Vec<String> = w.decisions.iter().map(|t| sweep::hash(t)).collect();
+    let keys: Vec<String> = flags.iter().map(key).collect();
+    update_record(&state_file(tools), |s| {
+        s.insert("daily".into(), json!(now));
+        if kind == Sweep::Weekly {
+            s.insert("full".into(), json!(now));
+        }
+        s.insert("decisions".into(), json!(titles));
+        s.insert("flagged".into(), json!(keys));
+    })?;
+    if list.is_empty() {
+        return Ok(String::new()); // a day with nothing to read: marked, no session
+    }
+    let new: Vec<&String> = if kind == Sweep::Weekly { vec![] } else { gained };
+    let prompt = sweep::prompt(tools, &w.repo, kind, &list, &new, &flags);
+    say(tools, &format!("groom: {} sweep of {} items", kind.word(), list.len()));
+    Ok(json!({"kind": kind.word(), "count": list.len(), "prompt": prompt}).to_string())
+}
+
+/// Why the model should look at these just-added items, or none
+fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
+    let mut why = vec![];
+    for t in titles {
+        let Some(e) = w.live.iter().find(|e| e.place != Place::Later && dots_off(&e.item.title) == dots_off(t)) else {
+            why.push(format!("{t}: not in a queue folder"));
+            continue;
+        };
+        if flags.iter().any(|f| f.state == e.state && f.title == dots_off(&e.item.title)) {
+            why.push(format!("{t}: the code check flags it"));
+        }
+        let mine = files(&e.text, e.folder, &w.tracked);
+        if let Some(o) = w.live.iter().find(|o| o.item.id != e.item.id && o.place != Place::Later && !mine.is_disjoint(&files(&o.text, o.folder, &w.tracked))) {
+            why.push(format!("{t}: shares a file with {}", o.item.title));
+        }
+        let rule = match (&e.item.kind, e.item.size) {
+            _ if e.item.title.starts_with("Move-out:") => Some("a Move-out folds into a wave"),
+            (Kind::Docs, _) => Some("docs items fold"),
+            (Kind::Other(_), _) => Some("its kind is not in the Kinds line"),
+            (_, Size::XL) => Some("an XL is split"),
+            _ if e.item.pinned == Some(true) => Some("a pin may need moving"),
+            _ => None,
+        };
+        if let Some(r) = rule {
+            why.push(format!("{t}: {r}"));
+        }
+    }
+    why
+}
+
+pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String> {
+    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] => check(tools, &load(tools), now).map(|(_, report)| report),
+        ["tick"] => tick(tools, now),
+        ["sweep"] => sweep_now(tools, now),
+        ["add", titles @ ..] if !titles.is_empty() => {
+            let w = load(tools);
+            let flags = checks::all(&w, tools);
+            let titles: Vec<String> = titles.iter().map(|t| t.to_string()).collect();
+            let why = unclean(&w, &flags, &titles);
+            Ok(if why.is_empty() { "clean".into() } else { format!("not clean: {}", why.join("; ")) })
+        }
+        _ => Err(USAGE.into()),
+    }
+}
+
+pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
+    run_at(tools, args, jiff::Timestamp::now().as_second())
+}

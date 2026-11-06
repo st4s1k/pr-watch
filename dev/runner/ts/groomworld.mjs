@@ -4,6 +4,8 @@
 // through its runner's inbox. Its folders: world.mjs's folders().
 import { appendFileSync, closeSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { programOf } from './boardread.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { ageOf, alive, readText, sayer, tool } from './world.mjs'
 
@@ -36,6 +38,9 @@ export function groomWorld(f, scope) {
     const pid = readText(lock).trim()
     return age < LONGEST && (/^\d+$/.test(pid) ? alive(pid) : age < 10)
   }
+  // prw-dev run groom-check <args> (the Rust program last built); not built or failed: no answer, the model runs as before
+  const check = (...args) => spawnSync(programOf(f.t), ['run', 'groom-check', ...args],
+    { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_REPO: f.repo } })
   return {
     t: f.t,
     repo: f.repo,
@@ -70,6 +75,18 @@ export function groomWorld(f, scope) {
       tool('groom', 'begin', scope)
     },
     summary: () => tool('groom', 'summary', scope).out,
+    clean: (titles) => {
+      const ran = check('add', ...titles)
+      return ran.status === 0 && ran.stdout.trim() === 'clean'
+    },
+    sweepTask: () => {
+      const ran = check('sweep')
+      try {
+        return ran.status === 0 ? JSON.parse(ran.stdout) : null
+      } catch {
+        return null                                 // nothing due prints nothing
+      }
+    },
     session: sessionIn(f, f.repo),
     say: sayer(f),
   }

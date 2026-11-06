@@ -100,8 +100,7 @@ export function buildWorld(f, shipHow = undefined) {
   const lane = laneOf(f)
   const pass = passWorld(f, lane.idle)               // the bug and tests runners wait for an item; the feature runner ends
   const shipping = shipWorld(f)
-  const testfix = f.lane === 'testfix'               // no groom session and no docs sweep: its items are the tests job's
-  const ungroomed = testfix || f.lane === 'rust'     // the groom looks at the app and bug lists only
+  const testfix = f.lane === 'testfix'               // no groom session and no docs sweep: its items are the tests job's (the Rust lane is groomed with the app and bugs)
   const runner = (name) => join(f.t, 'runner', name)
   const fl = lane.folder
   const seenFile = join(f.s, `queue-seen-${fl}.json`)
@@ -135,7 +134,7 @@ export function buildWorld(f, shipHow = undefined) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: ungroomed ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
+    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, folderAdded.splice(0)),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
     // the hand-dropped items, into the queue folder
     applyInbox: () => {

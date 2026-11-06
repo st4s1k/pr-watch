@@ -17,7 +17,7 @@ const SHIPWORLD = new URL('../shipworld.mjs', import.meta.url).href
 const SHIP_CLI = "import { writeFileSync } from 'node:fs'\nwriteFileSync(process.argv[4], 'shipped\\n')\n"
 
 // <code> run with w (the build world of the clone's app lane, its ship a fake) and f (its folders); what it printed
-function inWorld(k, code) {
+function inWorld(k, code, env = {}) {
   const cli = k.write('ship-cli.mjs', SHIP_CLI)
   const ran = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', `
 import { existsSync, writeFileSync } from 'node:fs'
@@ -25,7 +25,7 @@ import { buildWorld } from '${BUILDWORLD}'
 import { folders } from '${WORLD}'
 const f = folders()
 const w = buildWorld(f, { node: process.execPath, cli: '${cli}', again: 0 })
-${code}`], { encoding: 'utf8', env: envOf(k.tools) })
+${code}`], { encoding: 'utf8', env: envOf(k.tools, env) })
   if (ran.status) throw new Error(ran.stderr)
   return ran.stdout.trim().split('\n').at(-1)
 }
@@ -116,4 +116,18 @@ q.add('app', 'first-one', ${JSON.stringify(item('First one.', 'M', 'bug'))}); q.
   assert.deepEqual(titles(), ['First one.', 'Plain one.'])
   k.node(`q.done('app', 'first-one', 'abc1234'); q.save('done')`)
   assert.deepEqual(titles().sort(), ['Later one.', 'Plain one.'])
+})
+
+test('an item added to the Rust lane is wanted by the groom like an app item (the groom looks at the Rust lane too)', (it) => {
+  const k = appClone(it)
+  mkdirSync(join(k.tools, 'inbox', 'rust'), { recursive: true })
+  mkdirSync(join(k.tools, 'state'), { recursive: true })
+  writeFileSync(join(k.tools, 'state', '.groom.lock'), String(process.pid))   // a live holder: the groom wants it, runs no session
+  const out = inWorld(k, `
+w.applyInbox()                                      // the first pass only sees what is there
+writeFileSync('${join(k.tools, 'inbox', 'rust', '01-new.item')}', ${JSON.stringify(item('A rust one.'))})
+w.applyInbox()
+await w.groom('Rust', [])
+console.log(JSON.stringify(f.s))`, { LANE: 'rust' })
+  assert.match(k.read(JSON.parse(out), '.groom-wanted'), /^Rust\tA rust one\.$/m)
 })

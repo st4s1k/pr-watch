@@ -7,11 +7,11 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { groomOn, groomPrompt, startedBy } from '../groom.ts'
+import { groomOn, groomPrompt, startedBy, sweepOn } from '../groom.ts'
 
 // A made-up world: its scope, the wants kept, the lock, the session's result; each step it took, in order. during: a
 // function the session calls (an add made meanwhile)
-function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {} } = {}) {
+function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {}, clean = false, sweep = null } = {}) {
   const w = {
     t: '/t', repo: '/r', scope, steps: [], wants: [], locked, running: 0, tasks: [],
     want: (lines) => w.wants.push(...lines),
@@ -20,6 +20,14 @@ function world({ scope = 'queues', result = 'READY groom', locked = false, durin
     lock: () => (w.locked ? false : (w.locked = true)),
     unlock: () => {
       w.locked = false
+    },
+    clean: (titles) => {
+      w.asked = titles
+      return clean
+    },
+    sweepTask: () => {
+      w.steps.push('sweepTask')
+      return sweep
     },
     groomed: () => w.steps.push('groomed'),
     begin: () => w.steps.push('begin'),
@@ -140,10 +148,11 @@ test("the tools' groom: says its own list, and its task names the queue folder a
 test("the queues' task names the lists, the decisions, the new titles and the one last line", () => {
   const task = groomPrompt('/t', '/r', 'queues', ['New bug.'])
   assert.match(task, /New: "New bug\."\./)
-  assert.match(task, /\(\/t\/queue\/app\/\), the Bugs \(\/t\/queue\/bugs\/\) and the parked ones .* the inbox's pending items \(\/t\/inbox\/\*\.item, /)
+  assert.match(task, /\(\/t\/queue\/app\/\), the Bugs \(\/t\/queue\/bugs\/\), the Rust lane \(\/t\/queue\/rust\/\) and the parked ones .* the inbox's pending items \(\/t\/inbox\/\*\.item, /)
   assert.match(task, /against DECISIONS\.md \(git -C \/r show origin\/main:DECISIONS\.md/)
   assert.match(task, /git -C \/r log -5 -p origin\/main -- DECISIONS\.md/)
-  assert.match(task, /proven: \/t\/run-queue\.sh groom drop <queue\|bugs> /)
+  assert.match(task, /parked\/rust\/; ask about one/)
+  assert.match(task, /proven: \/t\/run-queue\.sh groom drop <queue\|bugs\|rust> /)
   assert.ok(!task.includes('Once a day'))
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })
@@ -166,13 +175,50 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
   }
   const q = groomPrompt('/t', '/r', 'queues', ['N.'])
   assert.match(q, /\/t\/queue\/app\//)
-  assert.match(q, /\/t\/run-queue\.sh groom drop <queue\|bugs> /)
+  assert.match(q, /\/t\/run-queue\.sh groom drop <queue\|bugs\|rust> /)
   assert.match(q, /folded into/)
   assert.ok(!q.includes('remove-<name>'))
   assert.doesNotMatch(q, NO_LIST)
-  assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> \[--lane bugs for a Bugs item\] --force/)
-  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs> /)
+  assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> \[--lane bugs for a Bugs item, --lane rust for a Rust item\] --force/)
+  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs\|rust> /)
   const tools = groomPrompt('/t', '/r', 'tools', ['N.'])
   assert.match(tools, /\/t\/run-queue\.sh queue-add <name> <file> --lane tools --force, then for each part still queued \/t\/run-queue\.sh groom drop tools /)
   assert.ok(!tools.includes('remove-<name>'))
+})
+
+test('an add the code check finds nothing about: no session, no record afresh, one line saying so, the wants gone', async () => {
+  const w = world({ clean: true })
+  assert.equal(await groomOn(w, 'Rust', ['A clean one.', 'Another.']), 0)
+  assert.deepEqual(w.asked, ['A clean one.', 'Another.'])
+  assert.deepEqual(w.steps, ['say groom: 2 added to the Rust lane: the code check found nothing, no session'])
+  assert.deepEqual(w.wants, [])
+  assert.equal(w.locked, false)
+})
+
+test('an add the code check does not clear still gets its session', async () => {
+  const w = world({ clean: false })
+  assert.equal(await groomOn(w, 'Rust', ['A flagged one.']), 1)
+  assert.ok(w.steps.includes('session groom'))
+})
+
+test('a sweep: the lock, the task from the Rust command, one session with that task, its record afresh, its summary said', async () => {
+  const w = world({ sweep: { kind: 'weekly', count: 54, prompt: 'Sweep these.' } })
+  assert.equal(await sweepOn(w), true)
+  assert.deepEqual(w.steps, ['sweepTask', 'groomed', 'begin', 'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+  assert.deepEqual(w.tasks, ['Sweep these.'])
+  assert.equal(w.locked, false)
+})
+
+test('a sweep with nothing due: no session, no record afresh, the lock let go', async () => {
+  const w = world({ sweep: null })
+  assert.equal(await sweepOn(w), false)
+  assert.deepEqual(w.steps, ['sweepTask'])
+  assert.equal(w.locked, false)
+})
+
+test('a sweep while another groom holds the lock: not asked for, so not marked as begun', async () => {
+  const w = world({ locked: true, sweep: { kind: 'daily', count: 1, prompt: 'x' } })
+  assert.equal(await sweepOn(w), false)
+  assert.deepEqual(w.steps, [])
+  assert.equal(w.locked, true)
 })

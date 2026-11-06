@@ -129,6 +129,7 @@ const myTickets = (() => {
       key=${r.key + ":card"} c=${r.card || null} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       readComments=${t.readComments}
       onAnswer=${sendAnswer(t.onAct)} onMark=${markRound(t.onAct)} why=${q => (refused[q.key] || {}).until > Date.now() ? refused[q.key].why : ""} onChoose=${choose(r.key, t.onAct)} onPress=${r.button && pressed(r, t)}
+      onSub=${s => pressed(s, t)()}
       onMove=${(s, yes) => press(s.key, "jiramove", t.onAct, {point: s.jira.ask.point, yes})()}
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
       ...(t.needs[r.key] || []).map(t.need)];

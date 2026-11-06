@@ -57,7 +57,7 @@ const ticketCard = (() => {
   const flow = (prs, busy, onAct) => named("Flow", autoSwitch(prs, busy, onAct));
   // c: the row's card, none for a ticket PR Watch has no session on; r: its row (key, url, button, subtasks, onPrs); busy: a press waits; local: the page runs on the Mac;
   // onAct(act, more): a press ("stop", "auto" with {on}); onPress(): the row's own button (Start asks how far first);
-  // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onTerm(button): Open terminal; sent(q): your answer {text, why} to
+  // onMove(subtask, yes): Move or Not now on a subtask's Jira move; onSub(subtask): its own button; onTerm(button): Open terminal; sent(q): your answer {text, why} to
   // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onMark(q, marks): a press on a round of
   // questions (marks: answerround.js's), why(q): its refusal; onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its comments read again); readComments: theirs, the server's by default
@@ -69,14 +69,14 @@ const ticketCard = (() => {
   // what the card draws below: its Subtasks, the later line, or the session's parts while it is not on My PRs
   const holds = r => !!((r.subtasks && r.subtasks.length) || r.later || (r.card && !r.onPrs));
 
-  function TicketCard({c, r, busy, local, onAct, onPress, onMove, onTerm, sent, onAnswer, onMark, why, onChoose, stamp, readComments}) {
+  function TicketCard({c, r, busy, local, onAct, onPress, onMove, onSub, onTerm, sent, onAnswer, onMark, why, onChoose, stamp, readComments}) {
     const got = jiraComments.useComments(r.key, stamp, readComments);   // the story's and its subtasks': one read
     const shown = !r.onPrs, stop = shown && slot(c, r, busy, onAct, onPress);   // none of the end buttons when a session runs
     const primary = shown && r.button && r.button.primary, term = shown && local && c && c.term;
     const qs = c ? c.questions || [] : [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key), full = c && !r.onPrs;
     return html`<div class="tkcard" data-key=${r.key}>
       ${r.later && html`<p class="tkhead tdim tklater">${r.later}</p>`}
-      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} comments=${got}/>`}
+      ${r.subtasks && html`<${ticketSubs.Part} r=${r} busy=${busy} onMove=${onMove} onSub=${onSub} comments=${got}/>`}
       ${full && c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${full && qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer, onMark, why))}</div>`)}
       ${full && c.steps && named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
@@ -96,9 +96,9 @@ const ticketCard = (() => {
     </div>`;
   }
 
-  const draw = (el, {c, r, busy = false, local = true, onAct = () => {}, onPress = () => {}, onMove = () => {},
+  const draw = (el, {c, r, busy = false, local = true, onAct = () => {}, onPress = () => {}, onMove = () => {}, onSub = () => {},
     onTerm = () => {}, sent = null, onAnswer = () => {}, onMark = () => {}, why = () => "", onChoose = () => {}, stamp, readComments}) => render(html`<${TicketCard}
-      c=${c} r=${r} busy=${busy} local=${local} onAct=${onAct} onPress=${onPress} onMove=${onMove} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onMark=${onMark} why=${why} onChoose=${onChoose}
+      c=${c} r=${r} busy=${busy} local=${local} onAct=${onAct} onPress=${onPress} onMove=${onMove} onSub=${onSub} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onMark=${onMark} why=${why} onChoose=${onChoose}
       stamp=${stamp} readComments=${readComments}/>`, el);
 
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended

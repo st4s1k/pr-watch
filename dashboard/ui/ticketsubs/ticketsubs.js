@@ -7,7 +7,7 @@
 // A subtask never opens (the maintainer, 2026-10-25: "do we need expandable subtasks? what could be their content?"): a
 // click on its box but its key picks it for the side column (ui/ticketside/), where its comments, "My PRs" (ui/tabjump/)
 // and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now right
-// after its words (onMove(subtask, yes)). comments: the one read of the story's card (jiraComments.useComments).
+// after its words (onMove(subtask, yes)); a subtask's own button (its "button": Resume, Start, Build it) is there too (onSub(subtask)). comments: the one read of the story's card (jiraComments.useComments).
 // r: the story's row (bin/tickets/view.py's line: "subtasks", "onPrs", "card" with "merged"). A part of My tickets'
 // plugin: ui/tickettab/ fetches it with ui/ticketcard/ (dashboard/pages.py's LATER).
 const ticketSubs = (() => {
@@ -22,13 +22,17 @@ const ticketSubs = (() => {
 
   const asked = s => s.jira && s.jira.ask;              // a Jira move asked of you on this subtask
   const stuck = s => s.jira && s.jira.stuck;           // a Jira move with no path: its words are the line's owner, amber in the row
-  const moves = (s, busy, onMove) => asked(s) && html`<span class="s2act"><button class="small primary" disabled=${busy}
-    onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></span>`;
+  // the subtask's own button (Resume, Start, Build it: Rust runs one session per subtask, the maintainer, 2026-11-06) and its
+  // Jira move's Move and Not now, in one span after its words
+  const acts = (s, busy, onMove, onSub) => (s.button || asked(s)) && html`<span class="s2act">${s.button && html`<button
+    class=${"small" + (s.button.primary ? " primary" : "")} disabled=${busy} onClick=${() => onSub(s)}>${s.button.label}</button>`}${asked(s) && html`<button
+    class="small primary" disabled=${busy} onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy}
+    onClick=${() => onMove(s, false)}>Not now</button>`}</span>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
   // where a subtask is: the move asked of you, a failed one, its session's owner line, else the words of its row
   const words = s => asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
     : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : closed(s) ? "Nothing left" : "No session on it.";
-  const line = (s, busy, onMove, got) => {
+  const line = (s, busy, onMove, onSub, got) => {
     const chosen = ticketSide.chosenKey() === s.key, pick = () => ticketSide.choose(s.key), said = words(s);
     return html`<div key=${s.key} data-key=${s.key} role="button" tabIndex="0" aria-current=${chosen ? "true" : undefined}
       class=${"s2" + (s.theirs ? " theirs" : "") + (chosen ? " chosen" : "")}
@@ -36,15 +40,15 @@ const ticketSubs = (() => {
       <a class="tkey" href=${s.url} target="_blank" rel="noopener">${s.key}<span class="tgo"> ↗</span></a>
       <span class="s2t" title=${s.title}>${s.title}</span>
       <span class=${"s2st" + (s.tone ? " " + s.tone : "")}>${s.status}</span>
-      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${moves(s, busy, onMove)}</span>
+      <span class="s2nx"><span class=${"says" + (asked(s) || stuck(s) ? " you" : "")} title=${said}>${said}${comments(got, s.key)}</span>${acts(s, busy, onMove, onSub)}</span>
     </div>`;
   };
 
-  function Part({r, busy = false, onMove = () => {}, comments: got = null}) {
+  function Part({r, busy = false, onMove = () => {}, onSub = () => {}, comments: got = null}) {
     const subs = r.subtasks, merged = (r.card || {}).merged || 0;
     return html`<div class="tpart tksubs"><b>Subtasks · ${subs.length}</b>
       <div class="s2head">${counts(subs, merged)}</div>
-      <div class="fpbody"><div class="fpin">${subs.map(s => line(s, busy, onMove, got))}</div></div>
+      <div class="fpbody"><div class="fpin">${subs.map(s => line(s, busy, onMove, onSub, got))}</div></div>
     </div>`;
   }
 
@@ -62,6 +66,8 @@ const ticketSubs = (() => {
         title: "Building · the change, 1 of 3 criteria"}}),
     sub("API-216", "Payouts: answer the bank", "In Progress", "prog", {now: {kind: "asks", tone: "you", label: "You:",
       text: "answer its question before the build."}, card: {owner: "You:", say: "answer its question before the build."}}),
+    sub("API-218", "Payouts: answer the bank's second question", "In Progress", "prog", {card: {owner: "You:",
+      say: "its session ended. Resume goes on from its plan."}, button: {act: "start", label: "Resume"}}),
     sub("API-217", "Payouts: close the batch", "Closed", "done")]}, more);
   return Object.assign(part("ticketsubs", {draw, frame: "ticketsubs-frame", states: {
     "a story's subtasks": {r: story()},

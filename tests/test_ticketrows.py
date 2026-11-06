@@ -191,6 +191,29 @@ class TicketRows(unittest.TestCase):
         page.wait("done.length === 1")
         self.assertEqual(page.js("done"), [["API-31", "jiramove", {"point": "pr", "yes": True}]])
 
+    def test_a_subtask_with_its_own_button_draws_it_in_its_line_and_the_press_sends_the_subtask_key(self):
+        """API-4849 (2026-11-06): Rust runs one session per subtask, so Resume, Start and Build it belong to the
+        subtask's line (the story's row has none). A subtask with no button draws none."""
+        page = self.rows()
+        page.js("window.done = []; (() => { const line = (key, more) => Object.assign({key, title: key, url: '#', status: 'To Do',"
+                " tone: 'todo', points: '', priority: '', ptone: '', hover: '', now: null, button: null, menu: []}, more);"
+                " const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'own'}),"
+                " document.body.firstChild);"
+                " myTickets.draw(frame, {opened: ['API-50'], onAct: async (key, act, more) => (done.push([key, act, more]), {ok: true}),"
+                " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {},"
+                " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-50', {subtasks: ["
+                " line('API-51', {button: {act: 'start', label: 'Resume'}}),"
+                " line('API-52', {button: {act: 'build', label: 'Build it', primary: true}}),"
+                " line('API-53')]})]}]}}); })(); 0")
+        page.wait("!!document.querySelector('#own .s2 .s2act')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#own .s2')].map(l => [l.dataset.key,"
+                                 " [...l.querySelectorAll('.s2act button')].map(b => b.textContent)])"),
+                         [["API-51", ["Resume"]], ["API-52", ["Build it"]], ["API-53", []]])
+        page.js("document.querySelector('#own .s2[data-key=\"API-51\"] .s2act button').click(); 0")
+        page.wait("done.length === 1")
+        self.assertEqual(page.js("[done, ticketSide.chosenKey() === 'API-51']"), [[["API-51", "start", None]], False],
+                         "the press names the subtask and does not pick its line")
+
     def test_start_on_a_card_asks_how_far_first_as_the_row_does(self):
         page = self.rows()
         page.js("window.pressed = []; window.acted = []; (() => { const frame = document.body.insertBefore("

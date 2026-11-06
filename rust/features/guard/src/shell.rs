@@ -1,6 +1,10 @@
 //! A Bash command read for the guard: one plain command per call. Quotes and escapes as Bash has them; anything that
 //! makes a second command, a redirect or an expansion is refused, so what is read is what runs.
 
+/// Inside double quotes Bash expands `$` and a backtick, so the text would not be what is read.
+const EXPANDS: &str =
+    "a $ or backtick inside double quotes is expanded by the shell: use single quotes";
+
 pub const PLAIN: &str =
     "one plain command per call: no pipe, &&, ;, redirect or $(…); run each on its own";
 
@@ -28,7 +32,7 @@ pub fn words(text: &str) -> Result<Vec<String>, String> {
                     match chars.next() {
                         Some('"') => break,
                         Some('\\') => word.extend(chars.next()),
-                        Some('$' | '`') => return Err(PLAIN.into()),
+                        Some('$' | '`') => return Err(EXPANDS.into()),
                         Some(inner) => word.push(inner),
                         None => return Err("a quote is not closed".into()),
                     }

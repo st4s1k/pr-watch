@@ -143,7 +143,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
+        "button": button::of(kept.conn, row, stage_state.as_deref(), (!kept.prs.is_empty(), kept.head)), "card": card::of(kept.state_dir, kept.conn, key, kept.prs), "menu": mysession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row),
         "stage": stage_line.unwrap_or(Value::Null),
     });
     if theirs {
@@ -481,7 +481,8 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     merged(base, &answer)
 }
 
-/// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, one group per key asked, from the kept read.
+/// GET /api/tickets/groups?keys=A-1,B-2: {"ok", "login", "tickets"}, `tickets` a map by key: one group per key asked,
+/// the story of each, and each story whose plan or build session lives, from the kept read.
 pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str]) -> Value {
     let site = site_of(state_dir);
     let shown = answer(state_dir, conn);
@@ -501,23 +502,32 @@ pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str])
             );
         }
     }
-    let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
-    for key in asked {
-        if let Some((_, story)) = rows.get(*key) {
-            keys.push(story.clone());
-        }
-    }
-    keys.dedup();
-    let mut seen = Vec::new();
-    let tickets: Vec<Value> = keys
+    // the stories whose plan or build session lives, on the story or on one of its subtasks
+    let started: Vec<String> = flow::live_keys(conn)
         .iter()
-        .filter(|key| !seen.contains(key) && { seen.push(key); true })
         .map(|key| {
-            let (head, story) = rows.get(key).cloned().unwrap_or((Value::Null, key.clone()));
-            json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
-                "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
-                "now": head["now"], "card": head["card"], "running": false, "version": "0.0", "listed": rows.contains_key(key)})
+            rows.get(key)
+                .map_or(key.clone(), |(_, story)| story.clone())
         })
         .collect();
+    let mut keys: Vec<String> = asked.iter().map(|key| key.to_string()).collect();
+    keys.extend(
+        asked
+            .iter()
+            .filter_map(|key| rows.get(*key).map(|(_, story)| story.clone())),
+    );
+    keys.extend(started.iter().cloned());
+    let mut tickets = serde_json::Map::new();
+    for key in keys {
+        let (head, story) = rows
+            .get(&key)
+            .cloned()
+            .unwrap_or((Value::Null, key.clone()));
+        let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
+            "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
+            "now": head["now"], "card": head["card"], "running": started.contains(&key),
+            "version": shown["versions"][&key].as_str().unwrap_or("0.0"), "listed": rows.contains_key(&key)});
+        tickets.insert(key, group);
+    }
     json!({"ok": true, "login": shown["login"], "tickets": tickets})
 }

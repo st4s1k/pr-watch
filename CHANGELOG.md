@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The page's two answers keep the old shape
+
+- **Fixed** My tickets no longer shows "undefined undefined" under a subtask with a session, and My PRs groups its PRs under their story again. The ticket's card in the Rust app now says `say`, `owner` and `tone` as before, and `/api/tickets/groups` answers `tickets` as a map by key.
+- **Fixed** A story's group card on My PRs shows Stop while a plan or build session lives. That is a session of the story or of one of its subtasks. `running` was always false.
+
 ### Fixed the failing-checks pass log command on an Enterprise repo
 
 - **Fixed** A failing-checks pass now prints `gh run view <run> -R <host>/<owner>/<repo> --log-failed`, so the session reads the log on your Enterprise host. Before, the command named no repo and got a 404 from github.com. On github.com it prints `-R <owner>/<repo>`.

@@ -194,8 +194,8 @@ fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions
     let groups = server
         .api("GET", "/api/tickets/groups?keys=API-2,API-7", &json!({}))
         .json();
-    assert_eq!(groups["tickets"][0]["listed"], true);
-    assert_eq!(groups["tickets"][1]["listed"], false);
+    assert_eq!(groups["tickets"]["API-2"]["listed"], true);
+    assert_eq!(groups["tickets"]["API-7"]["listed"], false);
     reads(
         &server
             .api("GET", "/api/tickets/jiramoves", &json!({}))

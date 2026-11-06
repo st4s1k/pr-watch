@@ -6,7 +6,8 @@ use std::path::Path;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{autofix, dialog, drafts, flow, plan, round, stage, unsent, words, work};
+use crate::prs::Pr;
+use crate::{autofix, dialog, drafts, flow, plan, round, say, stage, unsent, words, work};
 
 /// The link from a row to its card on My PRs while PR Watch's session runs on the ticket: the card of its story.
 pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
@@ -14,8 +15,8 @@ pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<Strin
         .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
 }
 
-/// The card of `key`, or null: `state_dir` holds the drafts.
-pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
+/// The card of `key`, or null: `state_dir` holds the drafts, `prs` are the ticket's PRs.
+pub fn of(state_dir: &Path, conn: &Connection, key: &str, prs: &[Pr]) -> Value {
     let Some(work) = work::work_of(conn, key) else {
         return Value::Null;
     };
@@ -44,6 +45,7 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
         .into_iter()
         .collect();
     let plan = plan::of(state_dir, key);
+    let said = say::of(conn, key, &plan, prs);
     let criteria: Vec<Value> = plan
         .criteria
         .iter()
@@ -66,7 +68,8 @@ pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Value {
         .untested
         .map(|why| format!("Tests not run here: {why}"))
         .unwrap_or_default();
-    json!({"questions": questions, "dialog": dialog::of(conn, key), "stop": !flow::live_sessions_of(conn, key).is_empty(),
+    json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
+        "questions": questions, "dialog": dialog::of(conn, key), "stop": !flow::live_sessions_of(conn, key).is_empty(),
         "prs": {"full": autofix::chosen(conn, state_dir, key)}, "repo": repo, "untested": untested,
         "criteria": criteria, "empty": empty})
 }

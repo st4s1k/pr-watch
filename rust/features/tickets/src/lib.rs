@@ -44,6 +44,7 @@ mod read;
 mod remind;
 mod repomove;
 mod round;
+mod say;
 mod sprintmove;
 mod stage;
 mod startfiles;

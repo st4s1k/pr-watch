@@ -4,6 +4,7 @@
 mod claude;
 mod flow;
 mod github;
+mod lines;
 mod local;
 mod missed;
 mod truth;
@@ -94,12 +95,12 @@ const RULES: [(&str, &str, &str); 13] = [
         "Check the repo's name and that your gh login can read it.",
     ),
     (
-        "claude",
-        "Claude Code",
+        "background",
+        "Background reviews",
         "Run claude auth login in a terminal.",
     ),
     (
-        "folder",
+        "state",
         "State folder",
         "Clear old logs and backups in the state folder.",
     ),
@@ -132,9 +133,22 @@ const RULES: [(&str, &str, &str); 13] = [
     ),
 ];
 
+fn red(problem: &Problem, name: &str, fix: &str) -> Value {
+    json!({"id": problem.id, "level": "red", "name": name, "text": problem.line(), "fix": fix})
+}
+
 pub struct Health {
     pub problems: Vec<Problem>,
     pub at: i64,
+    listed: Vec<lines::Line>,
+}
+
+/// What to do when the rule is red.
+pub(crate) fn fix_of(rule: &str) -> &'static str {
+    RULES
+        .iter()
+        .find(|(id, _, _)| *id == rule)
+        .map_or("", |(_, _, fix)| fix)
 }
 
 impl Health {
@@ -144,25 +158,37 @@ impl Health {
 
     pub fn json(&self) -> Value {
         json!({
-            "green": self.green(), "at": clock::stamp(self.at),
+            "ok": true, "green": self.green(), "at": clock::stamp(self.at),
             "checks": self.checks(),
             "problems": self.problems.iter().map(|p| json!({"id": p.id, "text": p.text, "rule": p.rule(), "owner": p.owner(), "since": p.since.map(clock::stamp), "detail": p.detail, "line": p.line()})).collect::<Vec<_>>(),
         })
     }
 
-    /// What the Health tab lists: for each rule its red lines, or one green line when nothing is wrong.
+    /// What the Health tab lists: each listed check green (or amber with its warning) or red with its lines, then the
+    /// red lines of the rules that list nothing while all is well.
     fn checks(&self) -> Vec<Value> {
         let mut shown: Vec<Value> = Vec::new();
-        for (rule, name, fix) in RULES {
-            let found: Vec<&Problem> = self.problems.iter().filter(|p| p.rule() == rule).collect();
+        for one in &self.listed {
+            let found: Vec<&Problem> = self.problems.iter().filter(|p| p.id == one.id).collect();
             if found.is_empty() {
+                let (level, text) = match &one.warning {
+                    Some(why) => ("amber", why.as_str()),
+                    None => ("green", "ok"),
+                };
                 shown.push(
-                    json!({"id": rule, "level": "green", "name": name, "text": "ok", "fix": ""}),
+                    json!({"id": one.id, "level": level, "name": one.name, "text": text, "fix": if level == "green" { "" } else { one.fix }}),
                 );
             }
-            shown.extend(found.iter().map(
-                |p| json!({"id": p.id, "level": "red", "name": name, "text": p.line(), "fix": fix}),
-            ));
+            shown.extend(found.iter().map(|p| red(p, &one.name, one.fix)));
+        }
+        for (rule, name, fix) in RULES {
+            let listed = |p: &&Problem| self.listed.iter().any(|one| one.id == p.id);
+            shown.extend(
+                self.problems
+                    .iter()
+                    .filter(|p| p.rule() == rule && !listed(p))
+                    .map(|p| red(p, name, fix)),
+            );
         }
         shown
     }
@@ -184,6 +210,7 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
         return Health {
             problems: vec![broken],
             at,
+            listed: Vec::new(),
         };
     }
     // gh is the slow probe: it runs beside the local ones, not before them.
@@ -201,7 +228,12 @@ pub fn check(state_dir: &Path, registry: &Registry) -> Health {
         (remote.join().unwrap_or_default(), local)
     });
     problems.extend(local);
-    Health { problems, at }
+    let listed = lines::listed(state_dir, &problems);
+    Health {
+        problems,
+        at,
+        listed,
+    }
 }
 
 static LAST: Mutex<Option<Value>> = Mutex::new(None);

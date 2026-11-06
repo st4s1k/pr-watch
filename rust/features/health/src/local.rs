@@ -53,7 +53,7 @@ pub fn folder(state_dir: &Path) -> Option<Problem> {
     let used = size(state_dir, &NOT_COUNTED) / (1024 * 1024);
     (used > limit).then(|| {
         Problem::new(
-            "folder",
+            "state",
             format!("the state folder is {used} MB, over its limit of {limit} MB"),
         )
     })

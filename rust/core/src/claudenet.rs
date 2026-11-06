@@ -24,7 +24,7 @@ static LAST: Mutex<Option<(i64, Option<String>)>> = Mutex::new(None);
 static WAITING: AtomicBool = AtomicBool::new(false);
 
 /// Background reviews are wanted while Automatic review is on (on until the config says off).
-fn wanted(state_dir: &Path) -> bool {
+pub fn wanted(state_dir: &Path) -> bool {
     settings::setting(state_dir, "auto_review")["on"]
         .as_bool()
         .unwrap_or(true)

@@ -6990,3 +6990,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   is renamed and works (settings-pages-ux-check, in Later, with a need on python-goes).
   Why: the port is nearly done, and the Python can go only after the parity run. The runner fixes block both, so they go
   first. The maintainer: "Start now".
+
+- **Health has no Watcher check.** `prw serve` is the watcher, so the old app's `watcher` line and problem are dropped.
+  Health lists `config`, `login:<host>`, `repo:<name>`, `state`, `background` (while background reviews are wanted)
+  and `updates`, each green, amber or red, and `ok` with `problems`; a rule that finds nothing (sessions, errors,
+  moves) has a line only while it is red. Why: the parity run (2026-11-06) found the page keyed on these ids.
+  The maintainer: "The old app wins every difference".

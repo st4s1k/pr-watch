@@ -84,6 +84,7 @@ TABLE = [
     ("heard.json", "bin/threadhint.py", "kept"),
     ("instructions/*", "bin/tickets/", "kept"),
     ("locks-left.json", "bin/locksleft.py", "kept"),
+    ("looked-repos.json", "rust/features/reviews/", "kept"),
     ("main-ci.json", "bin/mainred/", "kept"),
     ("merged/*", "bin/merged/read.py", "kept"),
     ("myprs/*", "bin/myprs/", "kept"),

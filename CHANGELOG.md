@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.307.1 · 2026-11-06
 
+### A subtask line gives the title more room, steps in under its story and has a one-line head
+
+- **Changed** The status and button columns of a subtask line fit their content, so a long title shows about 38 characters in the left column, not 28. A line with no button takes no width.
+- **Changed** A subtask steps in under its story's key, so the nesting reads.
+- **Changed** The head is one line: "Subtasks · 4 · 1 closed". A Jira move's Move and Not now moved to the second row, beside the question they answer.
+
 ### A subtask line keeps one row and its buttons at the far right
 
 - **Changed** The buttons of a subtask line now sit at the card's right edge, after the status, not before it. A line with none keeps the column empty.

@@ -78,7 +78,7 @@ class TicketRows(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelectorAll('#rows .tkcard').length,"
                                  " document.querySelectorAll('#rows .tkcard .tksubs .s2').length,"
                                  " document.querySelector('#rows .tkcard .tksubs > b').textContent]"),
-                         [1, 2, "Subtasks · 2"], "one card, the story's, with its subtasks inside")
+                         [1, 2, "Subtasks · 2 · 1 closed"], "one card, the story's, with its subtasks inside")
         self.assertEqual(page.js(SHOWN), ["API-12", "API-20", "API-21", "API-22"], "still no subtask rows")
         row = ROW.format("API-12")
         self.assertEqual(page.js(f"[{row}.classList.contains('open'), {row}.getAttribute('aria-expanded'), {row}.tabIndex]"),
@@ -183,11 +183,15 @@ class TicketRows(unittest.TestCase):
                 " answer: {login: true, note: '', stale: false, refused: false, count: 1, points: false, flow: {},"
                 " groups: [{id: 'open', title: '', note: '', fold: false, rows: [line('API-30', {subtasks: ["
                 " line('API-31', {jira: {text: 'its PR opened. Move it to Pending?', ask: {point: 'pr'}, failed: false}})]})]}]}}); })(); 0")
-        page.wait("!!document.querySelector('#asked .s2 .s2act')")
-        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2 .s2act button')].map(b => b.textContent)"), ["Move", "Not now"])
+        page.wait("!!document.querySelector('#asked .s2 .s2ask')")
+        self.assertEqual(page.js("[...document.querySelectorAll('#asked .s2 .s2ask button')].map(b => b.textContent)"), ["Move", "Not now"])
         self.assertEqual(page.js("document.querySelector('#asked .s2 .says').textContent"),
                          "You: its PR opened. Move it to Pending?")
-        page.js("document.querySelector('#asked .s2act button.primary').click(); 0")
+        self.assertEqual(page.js("(l => (a => [a.right === l.querySelector('.s2nx').getBoundingClientRect().right,"
+                                 " a.top >= l.querySelector('.s2st').getBoundingClientRect().bottom - 1])"
+                                 "(l.querySelector('.s2ask').getBoundingClientRect()))(document.querySelector('#asked .s2'))"), [True, True],
+                         "the pair sits in the words row, at the line's right edge, by the question it answers: it takes no width of the first row")
+        page.js("document.querySelector('#asked .s2ask button.primary').click(); 0")
         page.wait("done.length === 1")
         self.assertEqual(page.js("done"), [["API-31", "jiramove", {"point": "pr", "yes": True}]])
 
@@ -238,7 +242,9 @@ class TicketRows(unittest.TestCase):
                        " return {key: l.dataset.key, right: A && Math.round(A.right), edge: Math.round(L.right - pad),"
                        " status: Math.round(st.left), afterStatus: A ? A.left >= st.right : true,"
                        " statusRow: Math.abs(st.top - k.top) < 8, buttonRow: A ? A.bottom <= l.querySelector('.s2nx').getBoundingClientRect().top + 1 : true,"
-                       " cut: t.scrollWidth > t.clientWidth, title: Math.round(t.getBoundingClientRect().width)}; })")
+                       " cut: t.scrollWidth > t.clientWidth, title: Math.round(t.getBoundingClientRect().width), tip: t.title,"
+                       " keyX: Math.round(k.left), storyX: Math.round(document.querySelector('#col .tkrow .tkey').getBoundingClientRect().left),"
+                       " statusW: Math.round(st.width)}; })")
 
     def test_a_subtasks_buttons_are_one_column_at_the_far_right_after_its_status(self):
         """The maintainer, 2026-11-06: "buttons are chaotically placed, unpredictable, should be aligned right", then
@@ -263,6 +269,36 @@ class TicketRows(unittest.TestCase):
         self.assertTrue(got[0]["cut"] and got[0]["title"] >= 120, f"the long title is cut, and still readable: {got}")
         narrow = self.lines_in_a_card(380)
         self.assertFalse(any(g["statusRow"] for g in narrow), f"under 420 px the status goes under the title: {narrow}")
+
+    def test_the_columns_fit_their_content_so_the_title_gets_the_room(self):
+        """The maintainer, 2026-11-06 12:54, after a ux-check of the line: the status column is sized to its text (about
+        75 px for "In Progress", not 110) and the button column takes no width on a line with none, so the title gets the
+        rest: at the real card width (550 css px) the long title shows well over the 28 characters it showed. The statuses
+        still start at one x and the buttons share one right edge; a cut title has its whole text on hover."""
+        got = self.lines_in_a_card(550)          # one of its lines has a Jira move asked: its Move and Not now take no width from the title
+        self.assertLessEqual(got[1]["statusW"], 90, f"the status column fits its text: {got}")
+        self.assertGreaterEqual(got[0]["title"], 210, f"the cut title shows over 35 characters: {got}")
+        self.assertEqual(len({g["status"] for g in got}), 1, f"every status starts at the same x: {got}")
+        self.assertEqual(len({g["right"] for g in got if g["right"] is not None}), 1, f"one right edge: {got}")
+        self.assertTrue(got[0]["cut"] and got[0]["tip"].startswith("[BE] Obtain Compliance confirmation that"), f"hover has the whole title: {got}")
+
+    def test_a_subtask_line_is_indented_under_its_story_so_the_nesting_reads(self):
+        """The maintainer, 2026-11-06 12:54: a subtask's key started at the story's key's x. It steps in 12 to 16 px."""
+        got = self.lines_in_a_card(550)
+        for g in got:
+            self.assertTrue(12 <= g["keyX"] - g["storyX"] <= 16, f"{g['key']} steps in under the story: {got}")
+            self.assertGreater(g["keyX"], g["storyX"], f"{g['key']} starts right of the story's key: {got}")
+
+    def test_the_subtasks_head_is_one_line_with_its_counts(self):
+        """The maintainer, 2026-11-06 12:54: "Subtasks · 4" and "1 closed" were two lines; now "Subtasks · 4 · 1 closed"."""
+        page = self.rows()
+        page.js(f"{ROW.format('API-12')}.querySelector('.otitle').click(); 0")
+        page.wait("!!document.querySelector('#rows .tkcard .tksubs .s2')")
+        got = page.js("(b => [b.textContent, Math.round(b.getBoundingClientRect().height), document.querySelectorAll('#rows .tksubs .s2head').length,"
+                      " getComputedStyle(b).lineHeight])(document.querySelector('#rows .tkcard .tksubs > b'))")
+        self.assertEqual(got[0], "Subtasks · 2 · 1 closed")
+        self.assertEqual(got[2], 0, "no second line for the counts")
+        self.assertLess(got[1], 24, f"one line high: {got}")
 
     def test_the_label_of_a_small_button_is_centred_in_it(self):
         """The maintainer, 2026-11-06: "the text inside the button is not centered". The label's ink (not its font box,

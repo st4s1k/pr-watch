@@ -100,6 +100,14 @@ fn queued(
     card
 }
 
+/// A short pass is no review: its queued note carries its kind (`checks`, `conflict`), as the page reads it.
+fn with_short(ctx: &Ctx, key: &str, mut note: Value) -> Value {
+    if let Some((kind, _)) = crate::short::of(ctx.conn, key) {
+        note[kind.key] = json!(true);
+    }
+    note
+}
+
 pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let waiting = pass::keys_in(ctx, "queued")?;
     let entries: Vec<_> = queue::all(ctx.conn)?
@@ -145,7 +153,7 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             (waits, entry.late(ctx.now, rules.max_wait)),
             blocker,
         );
-        cards.push((key.clone(), json!({"queued": note})));
+        cards.push((key.clone(), json!({"queued": with_short(ctx, key, note)})));
     }
     let mut running: Vec<String> = Vec::new();
     for (state, paused) in [("running", false), ("paused", true)] {
@@ -158,6 +166,9 @@ pub fn write(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 "startedAt": since, "since": since, "byHand": pass::by_hand(ctx, &key)?,
                 "goesOnNext": pass::goes_on_next(ctx, &key)?, "held": held, "holds": all,
             });
+            if let Some((kind, _)) = crate::short::of(ctx.conn, &key) {
+                phase[kind.key] = json!(true);
+            }
             if paused {
                 phase["paused"] = json!(since);
                 phase["resume"] = phase["goesOnNext"].clone();

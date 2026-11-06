@@ -81,15 +81,21 @@ pub fn replace(ctx: &mut Ctx, state_dir: &Path, key: &str, id: &str) -> Result<b
         return Ok(false);
     }
     end::close(ctx.conn, state_dir, &session).map_err(refused)?;
+    let short = crate::short::of(ctx.conn, key).map(|(kind, _)| kind.noun);
     log::action(&format!(
         "{key}: {id} closed: {}",
-        if session.kind == "review" {
-            "replaced by a newer review"
-        } else {
-            "its job ended, the review starts"
-        }
+        why_closed(&session.kind, short)
     ));
     Ok(true)
+}
+
+/// What the log says closed a session: a newer review, or the short pass (named) that is about to start.
+fn why_closed(kind: &str, short: Option<&str>) -> String {
+    match (kind, short) {
+        ("review", Some(noun)) => format!("replaced by the {noun}"),
+        ("review", None) => "replaced by a newer review".into(),
+        _ => "its job ended, the review starts".into(),
+    }
 }
 
 /// The live session that keeps the review of `key` from starting and why, as the card says it: {session, state, at},
@@ -151,4 +157,23 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_closed_review_window_names_what_replaced_it() {
+        assert_eq!(
+            why_closed("review", Some("failing-check pass")),
+            "replaced by the failing-check pass"
+        );
+        assert_eq!(
+            why_closed("review", Some("conflict pass")),
+            "replaced by the conflict pass"
+        );
+        assert_eq!(why_closed("review", None), "replaced by a newer review");
+        assert_eq!(why_closed("fix", None), "its job ended, the review starts");
+    }
 }

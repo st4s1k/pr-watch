@@ -12,7 +12,7 @@ use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 
 use crate::short::{self, Kind};
-use crate::shortpost::{file_of, replace, running};
+use crate::shortpost::{self, file_of, replace, running};
 
 const FILE: &str = "conflicts.md";
 /// The files in conflict at `conflict-start` (key: the PR), one a line: `conflict-end` wants a section for each.
@@ -159,7 +159,19 @@ pub fn start(
     Ok(out)
 }
 
+/// Posts the session's file (or nothing, with `--none`) and ends the pass at once.
 pub fn end(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    (repo, number): (&Repo, u64),
+    (session, none): (&str, bool),
+) -> Result<String, Failure> {
+    let said = post(ctx, state_dir, (repo, number), (session, none))?;
+    shortpost::finish(ctx, state_dir, &format!("{}#{number}", repo.name), session)?;
+    Ok(said)
+}
+
+fn post(
     ctx: &mut Ctx,
     state_dir: &Path,
     (repo, number): (&Repo, u64),

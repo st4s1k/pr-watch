@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check or conflict pass shows as itself and ends at its end word
+
+- **Fixed** A failing-check or conflict pass on a teammate's PR no longer looks like a review stuck at Get code. Its card
+  in Reviewing now has no review bar, and a queued one reads "Investigating its failing checks" (or the conflict
+  words).
+- **Fixed** `prw review checks-end` and `prw review conflict-end`, also with `--none`, now end the pass at once. The
+  card leaves Reviewing now and the worker is free. Before, the pass ran on until its session went idle.
+- **Fixed** The log names what closed an idle review window for a short pass: "replaced by the failing-check pass" or
+  "replaced by the conflict pass".
+
 ## v1.308.1 · 2026-11-06
 
 ### A teammate's reply in an old thread is shown and counts as new

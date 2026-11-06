@@ -45,7 +45,7 @@ pub fn run(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
+pub(crate) fn ended_head(ctx: &Ctx, key: &str) -> Result<String, Failure> {
     Ok(match pass::head_read(ctx, key)? {
         Some(head) => head,
         None => ctx.picture(key)?.head,

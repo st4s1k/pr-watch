@@ -15,6 +15,7 @@ mod render;
 mod states;
 mod status;
 mod transition;
+mod worklog;
 mod xml;
 
 use std::path::Path;
@@ -26,8 +27,10 @@ pub use adf::plain;
 pub use comment::OWN;
 pub use create::{copy_fields, create_value, markdown_to_adf};
 pub use status::{comments, status_text};
+pub use transition::send as send_transition;
+pub use worklog::{body as worklog_body, post as post_worklog, seconds_of};
 
-const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
+const WORDS: &str = "prw jira login | fetch <KEY> [file] | root <KEY>... | sync <KEY> [service] | text <KEY>... | comment <KEY> <file> [--update <id>] [--reply-to <id>] [--dry-run] | qa <KEY> <file> [--dry-run] | create <body.md> --project <P> --type <T> --like <KEY> [--parent <KEY>] [--relates <K1,K2>] [--labels <A,B>] [--dry-run] | description <KEY> get|put <file> [--dry-run] | transition <KEY> [<id>] | worklog <KEY> <time> [--comment <text>] [--started <time>] [--dry-run] | changes [--mark] <KEY>... | attachments <KEY> <dir> | render <file.xml> [--comments] [--no-desc]";
 
 /// A Jira failure as the word's one line: no login and a refused one are refused (exit 1), any other broken (exit 2).
 pub fn failure(fail: Fail) -> Failure {
@@ -57,6 +60,7 @@ pub fn run(state_dir: &Path, args: &Args, rest: &[&str]) -> Reply {
         ["description", key, "put", file] => description::put(state_dir, args, key, file),
         ["transition", key] => transition::run(state_dir, key, None),
         ["transition", key, id] => transition::run(state_dir, key, Some(id)),
+        ["worklog", key, time] => worklog::run(state_dir, args, key, time),
         ["changes", keys @ ..] if !keys.is_empty() => changes::run(state_dir, args, keys),
         ["attachments", key, dir] => attachments::run(state_dir, key, dir),
         ["render", file] => render::run(args, file),

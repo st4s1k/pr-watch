@@ -19,6 +19,7 @@ pub mod story;
 pub mod tell;
 pub mod usage;
 pub mod view;
+pub mod worked;
 pub mod yours;
 
 use prw_core::states;

@@ -7,6 +7,7 @@ use prw_core::store::Connection;
 use prw_core::{clock, log, settings};
 
 use crate::record::{self, Record};
+use crate::worked;
 
 /// A session is Starting from its claim until its host answers; this long before a silent host counts as gone.
 const START_GRACE: i64 = 30;
@@ -19,6 +20,7 @@ const CLOSING: Duration = Duration::from_secs(3);
 pub fn close(conn: &mut Connection, state_dir: &Path, session: &Record) -> Result<(), String> {
     let _ = client::end(state_dir, &session.host);
     wait_gone(state_dir, &session.host, CLOSING);
+    worked::log(conn, state_dir, session, None);
     record::set_state(conn, &session.id, "ended")
 }
 
@@ -50,6 +52,7 @@ pub fn reap(conn: &mut Connection, state_dir: &Path) -> Result<(), String> {
         let starting = session.state == "starting" && session.began + START_GRACE > now;
         let info = client::info(state_dir, &session.host);
         if !starting && info.is_err() {
+            worked::log(conn, state_dir, &session, None);
             record::set_state(conn, &session.id, "ended")?;
             continue;
         }

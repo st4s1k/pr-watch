@@ -449,7 +449,7 @@ mod tests {
             .lock()
             .unwrap_or_else(|held| held.into_inner());
         let home = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(format!("../../target/{name}-{}", std::process::id()));
+            .join(format!("../../../target/{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&home);
         let state = home.join("state");
         fs::create_dir_all(home.join(".claude/skills")).unwrap();

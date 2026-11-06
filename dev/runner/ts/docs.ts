@@ -17,7 +17,7 @@ const leftOut = (t: string) => isPageTest(t) || BROWSER.some((p) => t.startsWith
 export const MAX_TESTS = 12
 
 // The failure lines of a test log: each failed test and check (failedLines) and each entry a message lists, like
-// `rust/features/tickets/src/claims.rs:151: API-5121`
+// `crates/features/tickets/src/claims.rs:151: API-5121`
 export const failureLines = (lines: string[]) =>
   [...new Set([...failedLines(lines), ...lines.filter((l) => /^[\p{L}\p{N}_./-]+:\d+: \S/u.test(l))])]
 

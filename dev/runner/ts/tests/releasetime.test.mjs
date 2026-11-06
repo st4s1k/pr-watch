@@ -48,8 +48,8 @@ test('the tests, the dev tools, the plugins and the notes for sessions ship noth
   try {
     change(repo, 'tests/looks/a.png', 'dev/b.ts', 'plugins/x/y.md', 'WORK.md', 'DECISIONS.md')
     assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), [])
-    change(repo, 'rust/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md', 'README.md')
-    assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), ['README.md', 'rust/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md'])
+    change(repo, 'crates/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md', 'README.md')
+    assert.deepEqual(releaseClock(repo).shippedSince('HEAD'), ['README.md', 'crates/prw/src/main.rs', 'skills-prw/pr-fix/SKILL.md'])
   } finally {
     rmSync(repo, { recursive: true, force: true })
   }

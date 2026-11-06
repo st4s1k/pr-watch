@@ -1,17 +1,17 @@
-// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under rust/ or crates/ ships only
+// The cargo check before a push, after the parse check (syntax.ts): a commit that changed a file under crates/ (or rust/, before the rename), the root Cargo.toml or Cargo.lock ships only
 // when cargo fmt, clippy, nextest and the doctests pass on it, in the fix folder (the maintainer, 2026-10-29: "yes to all four": the
 // Rust lane ships only what cargo accepts). A commit that changes nothing there runs nothing. Pure: the runner's world
 // comes in as a CargoWorld, the real one in shipworld.mjs.
 import { short } from './names.ts'
 
 export const CARGO_MISSING = 'cargo missing'      // the step cargo.cargo names when the program is not there
-export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under rust/ or crates/, the root Cargo.toml and Cargo.lock
+export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under crates/ (rust/ until the rename), the root Cargo.toml and Cargo.lock
 
 // The Rust runner's note, added to its build prompt (buildloop.ts's LANE_NOTE)
 export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-watch-work/rust wherever the steps say ' +
   'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/rust-fix. Your item moves one piece of PR Watch ' +
-  "into `prw` (rust/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
-  'through PATH. Before READY, in rust/: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
+  "into `prw` (crates/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
+  'through PATH. Before READY, at the build folder root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
   'test <each test you wrote, by name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run ' +
   "once a day on main's head (runner/ts/systemsday.ts), never before a ship; if you must test on Linux, only through " +
   "`run-queue.sh linux-test <your build folder>` (one named container, always removed), never your own `docker run`. " +
@@ -40,7 +40,7 @@ export type CargoWorld = {
   say(line: string): void                           // a queue.log line
 }
 
-// The steps of cargo that fail on <sha> and their log; none when they pass or no rust/ file changed; null when the fix
+// The steps of cargo that fail on <sha> and their log; none when they pass or no Rust file changed; null when the fix
 // folder could not be put at <sha> (no step ran: the ship stops, the watchdog's doctor looks)
 export function cargoCheck(w: CargoWorld, sha: string): { bad: string[]; log: string } | null {
   if (!w.changed(sha).some((path) => RUST.test(path))) return { bad: [], log: '' }

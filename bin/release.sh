@@ -5,14 +5,14 @@
 #                                         changes nothing
 #   bin/release.sh vX.Y.Z --no-dmg        no desktop app: the release gets no DMG from this Mac
 #   bin/release.sh vX.Y.Z --prerelease    a beta: published as a pre-release, which only installs with Beta updates
-#                                         on take (rust/features/updates)
+#                                         on take (crates/features/updates)
 #   bin/release.sh --promote vX.Y.Z       makes that pre-release a full release (and GitHub's latest), once its full
 #                                         tests passed: one GitHub call, never tried again once it reached GitHub;
 #                                         no other check (the tests job runs it at the tag it tested)
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
-# (cargo nextest in rust/, or the command in RELEASE_TESTS); the upstream branch did not move meanwhile. Then that
+# (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move meanwhile. Then that
 # heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the tag vX.Y.Z goes on
 # that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the tag
 # are pushed together, `gh release create` makes the release with that section as its notes, a draft until
@@ -153,7 +153,7 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build.log"
 }
 
 cargo=${CARGO:-$HOME/.cargo/bin/cargo}
-tests=${RELEASE_TESTS:-"cd rust && \"$cargo\" nextest run && \"$cargo\" test --doc"}
+tests=${RELEASE_TESTS:-"\"$cargo\" nextest run && \"$cargo\" test --doc"}
 say "running the tests: $tests"
 bash -c "$tests" || fail "the tests failed: no release"
 if ! level; then   # main moved during the tests: by notes only (files that never ship), the release goes on

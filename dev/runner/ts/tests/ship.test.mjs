@@ -371,7 +371,7 @@ test('its item is unchanged: pushed as before', async () => {
 })
 
 test('a rust commit whose cargo test fails twice is parked, never pushed', async () => {
-  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' }, { 'rust/src/main.rs': 'fn main() {}\n' })
+  const w = world({ 'crates/prw/src/main.rs': 'fn main() {}\n' }, { 'crates/prw/src/main.rs': 'fn main() {}\n' })
   w.cargoFailing = ['test']
   w.sessions = [{ result: `READY ${FIXED} fix` }]
   assert.equal(await ship(w, BUILT), 'parked')
@@ -383,7 +383,7 @@ test('a rust commit whose cargo test fails twice is parked, never pushed', async
 })
 
 test('a rust commit that passes cargo ships as any other', async () => {
-  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
+  const w = world({ 'crates/prw/src/main.rs': 'fn main() {}\n' })
   assert.equal(await ship(w, BUILT), 'shipped')
   assert.ok(w.steps.some((s) => s.startsWith('cargo ')))
 })
@@ -391,7 +391,7 @@ test('a rust commit that passes cargo ships as any other', async () => {
 // The three systems run once a day on main's head (systemsday.ts), never before a ship (the maintainer, 2026-10-29:
 // "yes to all five and the split"): a rust commit ships on this Mac's cargo alone, whatever the systems would say
 test('a rust commit ships on cargo alone: the three systems are not asked', async () => {
-  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
+  const w = world({ 'crates/prw/src/main.rs': 'fn main() {}\n' })
   w.systems = () => {
     throw new Error('the ship asked the three systems')
   }
@@ -402,7 +402,7 @@ test('a rust commit ships on cargo alone: the three systems are not asked', asyn
 
 // The 2026-11-02 ship that waited 4.5 h for a fix session of an item another ship had put on main
 const cargoWorld = () => {
-  const w = world({ 'rust/src/main.rs': 'fn main() {}\n' })
+  const w = world({ 'crates/prw/src/main.rs': 'fn main() {}\n' })
   w.cargoFailing = ['test']
   return w
 }

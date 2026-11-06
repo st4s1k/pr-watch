@@ -10,7 +10,7 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
 - Read only. Write only a "## Dig" section at the end of the topic's file. Change no queue file. Commit nothing. Press no button. Message no session. Post nothing on GitHub or Jira.
 - Check every claim in a file, log, picture or table before you write it. Name a screen by its top bar. Read the app's version from its Info.plist and `ps`.
 - How a ticket or PR moves comes from `dev/specs/ticket-states.md` and `dev/specs/state-machine.md`. For a Rust bug, say what the old Python app did (`bin/`).
-- A button you say the maintainer can press must be one the page draws on that row. Read the code that draws it, such as `rust/features/tickets/src/button.rs`, against the row's state in `~/.pr-watch/pr-watch.db`.
+- A button you say the maintainer can press must be one the page draws on that row. Read the code that draws it, such as `crates/features/tickets/src/button.rs`, against the row's state in `~/.pr-watch/pr-watch.db`.
 - Overlap: grep `dev/queue/{rust,bugs,app,tools,parked,later}` and `dev/queue/items/` by the topic's words and files. Name items by title. Read `dev/state/queue.log` for what is building.
 - Before you write a question for the maintainer, grep DECISIONS.md for its words. A question DECISIONS answers is a fact.
 - Before you name where a value comes from, grep every place that sets it. Name the last one.

@@ -40,7 +40,7 @@ jobs:
 
       - name: Rust
         run: |
-          # bin/prw (rust/prw) is built here for both CPUs: rustup if the runner has none (as dev/setup.sh rust)
+          # bin/prw (crates/prw) is built here for both CPUs: rustup if the runner has none (as dev/setup.sh rust)
           # The runner may have cargo with no rustup (a Homebrew Rust): the second CPU target needs rustup, so it is
           # installed whenever rustup is missing, and its cargo goes first on PATH
           command -v rustup > /dev/null || [ -x "$HOME/.cargo/bin/rustup" ] \

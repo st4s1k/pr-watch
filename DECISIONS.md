@@ -71,7 +71,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   a "More" link at the tooltip's end, the tooltip kept open while the pointer is on it. What a setup step cannot be
   done without (where to find a token) stays on the page. Why: the maintainer, 2026-10-29: "in setup gray explaining
   text can be hidden behind a questionmark tooltip, to make it less noisy", then "both" (Settings and the setup page).
-  In the Rust pages it is one piece, `tip(words, docs, page)` (`rust/features/pages/src/tip.rs`, `static/tip.js`,
+  In the Rust pages it is one piece, `tip(words, docs, page)` (`crates/features/pages/src/tip.rs`, `static/tip.js`,
   `templates/help.css`): the More link goes to the section's docs page where the copy is installed from (the app's
   `UPSTREAM` or the checkout's remote), and is left out where that is not known.
   Was: the Settings fields of Notifications and Working hours keep their own help line, and the setup page its own
@@ -2214,7 +2214,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-06) the exception is gone. The Rust app starts every session in don't-ask mode, ticket sessions too.
   A plan session gets a fixed list of reads. A build session may run any command, and the guard checks each one. A
   plan or build session also gets its ticket's notes folder (`$WORK`) with `--add-dir`, made first if it is missing
-  (`ticket_work()` in `rust/features/sessions/src/launch.rs`). Its first prompt says one refused command does not shut
+  (`ticket_work()` in `crates/features/sessions/src/launch.rs`). Its first prompt says one refused command does not shut
   the shell.
   Why: the Rust launch moved ticket sessions to don't-ask in v1.267.0, and nobody wrote it down. On 2026-11-05 one
   `ls` of API-4849's notes folder was refused, and its plan session stopped. Since 2026-11-01, outside reviews,
@@ -3414,7 +3414,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   implemented rather than ignored". The rule above already says it. It now sits in the shared rules file
   (`skills/pr-implement/references/rules.md`, and `skills-prw/` beside it) that a fix session reads through pr-fix's
   "The shared rules" line. The Rust test `the_shared_rules_file_holds_the_optional_comment_rule`
-  (`rust/prw/tests/testsuite/skills.rs`) holds that file to the rule's words in both trees; the Python test
+  (`crates/prw/tests/testsuite/skills.rs`) holds that file to the rule's words in both trees; the Python test
   `tests/test_settlebyrule.py` is not kept up.
   Why: the maintainer, 2026-10-13, a thought experiment of a ticket going from assigned to merged with nobody
   touching it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated",
@@ -4433,7 +4433,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: Fixing #108 was refused a handed rebase and sat idle an hour; Fixing #108 and #109 were refused
   `pr-watch-ctl.sh now`.
 - **PR Watch's commands in Rust are subcommands of one binary, `prw` (2026-10-19; the trial ended in Rust's favour,
-  2026-10-29).** The source is `rust/` (one cargo workspace, crate `prw`); `prw libfile <path> [<entry>]` is the first
+  2026-10-29).** The source is `crates/` (one cargo workspace; it was `rust/` until 2026-11-06, crate `prw`); `prw libfile <path> [<entry>]` is the first
   and replaced `bin/jarentry.py`. The binary is `bin/prw` (built, never tracked): the app's build puts one signed file
   for both CPUs in it, a checkout builds it with cargo or downloads the release's `prw-<tag>` (SHA-256 checked) in
   `./install.sh`. `libfile` reads a file only inside six caches (Maven's and Gradle's jars, this checkout's
@@ -4469,7 +4469,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   PR is read again at every post or `--update` of that comment, "Open", "Merged (`<merge sha>`)" or "Closed" (closed
   unmerged), every row and not only the subtask that edits it; "Unknown" when GitHub does not answer. The maintainer,
   of API-5127's comment showing platform #369 and orders #167 "Open" a day after both merged: "isn't \"Open\"
-  incorrect", then "yes" to prw filling it. Built in `prw jira comment` (rust/features/jira/src/states.rs).
+  incorrect", then "yes" to prw filling it. Built in `prw jira comment` (crates/features/jira/src/states.rs).
   Then (2026-10-09 23:40): the one Jira move that exists first (To Do to In Progress when Build it starts, v1.145.0)
   is confirmed. The maintainer: "it's good to update jira status". Also "ok when ships then we'll integrate":
   ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds
@@ -4644,7 +4644,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   session at 16:34 and rebased the branch under it at 16:38. The maintainer: "there should be a priority to states,
   if from one state you can get to multiple states, like rebasing, or fixing, then there should be a priority", then
   "yes" to this order.
-  Then (2026-10-30, built in prw, `rust/features/pr`): a change you asked for in a chat sits in the priority between
+  Then (2026-10-30, built in prw, `crates/features/pr`): a change you asked for in a chat sits in the priority between
   behind main and a failing check, so the rework runs on a rebased head and a merge never goes ahead of it; the job
   that ends says what it leaves (a push or a rebase leaves a head that is not reviewed yet, a rebase leaves the PR
   level with main) and the next state is picked on the picture as it is then; when the pick is the state the job just
@@ -4701,7 +4701,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
   (2026-10-19): the backend moves to Rust. A lane of its own (`rust`: its queue folder, runner and dev board card, a
   quarter of each week) moves one piece per item: one of the 33 `pr-watch-ctl.sh` commands, one of about 60 dashboard
-  routes, a step of the check, the state machine. The piece becomes a subcommand of the one binary `prw` (`rust/`),
+  routes, a step of the check, the state machine. The piece becomes a subcommand of the one binary `prw` (`crates/`),
   its Python caller switches to it, and the Python code goes in the same item, so the app works after every item.
   Each item first writes a test that drives the piece from outside and passes on the Python; the Rust must then pass
   it. Its spec is its DECISIONS entries and docs, with the Python as reference. The Rust keeps ARCHITECTURE.md's layers
@@ -4956,7 +4956,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   start or work; they go on and call the new `prw`. The ask, the wait for sessions, `autoWait`'s job list, `stop` and
   the `--jobs` flag go. Kept: the wait of up to 5 minutes for a running check, and the refusals for local changes and
   own commits. A session keeps its commands because the new version still understands them: a test
-  (`rust/prw/tests/testsuite/session_surface.rs`, its fixture `shapes/session_surface.txt`) holds every word and flag
+  (`crates/prw/tests/testsuite/session_surface.rs`, its fixture `shapes/session_surface.txt`) holds every word and flag
   `prw guard words <kind>` lists, and every `prw` form the shipped prompts and skills name, and fails a release that
   removes or renames one. Taking one away is a conscious edit of the fixture. Why: the maintainer, 2026-11-05: "why do
   running sessions prevent app update? can't the app pick up sessions after update? don't sessions run in another
@@ -5466,7 +5466,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   boxes).
   Then (2026-11-03): Rust draws the maps the old way. It ports the hand-placed table (`statelayout.py`), the
   drawer and its checks to Rust. It keeps the same boxes, OPEN frame, bends and theme rules, and no label on a label. A new
-  state is one line with its place. The grid in `rust/features/cards/src/diagram.rs` goes. A teammate's PR shows
+  state is one line with its place. The grid in `crates/features/cards/src/diagram.rs` goes. A teammate's PR shows
   the review pass's 4 states for now; the 10 state table waits until Rust keeps it. Why: the Rust switch drew a
   grid with 129 arrows and a light style. Every box was faint and the labels piled up (topic stages-style). The
   maintainer, 2026-11-03: "old way was really neat", "can we achievie it in rust? same style modern look", then
@@ -6596,7 +6596,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Claude sessions folded; every session row ends from its right-click menu. Why: the maintainer, "would be nice Your
   pr-watch sessions to be under the Runners", quiz "One column" (tools item away-sessions-end-in-menu).
 - **The htmx pages' plumbing: pages.rs's crate, a fold sends the state it will have, the live stream is the one address
-  without the token (2026-10-31).** The pages live in `rust/features/pages` (templates, the packed copy, the live reload,
+  without the token (2026-10-31).** The pages live in `crates/features/pages` (templates, the packed copy, the live reload,
   the vendored htmx at `/vendor/htmx.js`); prw-serve only merges its routes. A fold's summary posts `open=1` or `open=0`
   (the state a click gives it) and the answer is its new summary, so a phone and a Mac that disagree still end
   with the db saying what the last click did; htmx runs with eval off, same-origin requests only and no history (it keeps
@@ -6774,7 +6774,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   live bugs' fixes too. The maintainer, quiz 2026-11-02: "Record it, start with the Windows work".
 
 - **Test programs start without macOS's first-start check: the Rust tests are one program, and a developer's terminal
-  is listed under Developer Tools (2026-11-02).** rust/prw/tests is one test program (tests/testsuite/), and a test
+  is listed under Developer Tools (2026-11-02).** crates/prw/tests is one test program (tests/testsuite/), and a test
   refuses any other top-level file there. A developer adds their terminal under System Settings › Privacy & Security ›
   Developer Tools; no script can do it, so `dev/setup.sh` times a freshly built small program and, when its first start
   takes over a second, prints one line saying where to add the terminal (item setup-checks-developer-tools). Why: on
@@ -6928,7 +6928,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   plus `cargo test --doc` (nextest skips doctests), as the runner's check does. So a pass by hand is a pass in the
   check, with the same limits and output. The maintainer's quiz pick, "nextest everywhere". The devboard has its own small
   `dev/board-window/.config/nextest.toml`, with no setup scripts.
-- **Rust builds here carry no debug info (2026-11-05).** `rust/Cargo.toml` and `dev/board-window/Cargo.toml` set
+- **Rust builds here carry no debug info (2026-11-05).** `Cargo.toml` and `dev/board-window/Cargo.toml` set
   `[profile.dev] debug = 0`, and the test profile follows. On macOS, debug info leaves one `.o` file per code unit, and
   cargo never deletes the old ones. The fix folder's `deps` held 870,634 files from 1,774 builds. Each of the 31 doctest
   runs read all of them, so doctests took 17 of the check's 42 minutes. A panic still names its file and line. Only

@@ -286,6 +286,8 @@ def api():
     login = host_state(HOST).get("login")
     if path == "user":
         return emit({"login": login}, expr)
+    if path == "rate_limit":                           # `prw`'s look at the network before a check
+        return emit({"resources": {"core": {"limit": 5000, "remaining": 4999}}}, expr)
     person = re.match(r"^users/([^/]+)$", path)
     if person:                                         # hosts.json "users": {"<login>": {"name"}}; others: no name
         return emit({"login": person.group(1), "name": None, **host_state(HOST).get("users", {}).get(person.group(1), {})},
@@ -410,6 +412,9 @@ def graphql(fields, expr):
         return merged_search(fields, expr)
     if first and last and ALIAS.search(query):
         return yours(fields, expr, int(first.group(1)), int(last.group(1)))
+    if not first and not last and re.search(r"pullRequest\(number: \$number\) \{ comments\(last: 100\)", query):
+        data = repo(f"{fields.get('owner')}/{fields.get('name')}")           # `prw` reading a PR's conversation alone
+        return emit({"data": {"repository": {"pullRequest": {"comments": {"nodes": comment_nodes(data, fields["number"])}}}}}, expr)
     if not first and not last:
         die(f"fake gh: no fixture for graphql {' '.join(query.split())[:80]}", kind="graphql")
     full = f"{fields.get('owner')}/{fields.get('name')}"
@@ -884,6 +889,9 @@ def answer():
         return release()
     if ARGS[:2] == ["run", "rerun"]:
         return rerun()
+    if ARGS[:2] == ["run", "list"]:
+        import rustreads                               # `prw`'s list of a head's failed runs
+        return rustreads.failed_runs(option("-R"), option("--commit"))
     if ARGS[0] == "repo":
         return clone()
     die(f"fake gh: unsupported call: {' '.join(ARGS)}", kind="other")

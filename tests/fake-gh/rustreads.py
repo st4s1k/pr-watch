@@ -1,8 +1,9 @@
-"""The two reads Rust's check makes of a repo, answered from the fixtures the old app's tests use (fakegh.py), so one
+"""The reads Rust's check makes of a repo, answered from the fixtures the old app's tests use (fakegh.py), so one
 fixture folder feeds the old app and `prw` alike (the parity run, rust/prw/tests/testsuite/parity_both.rs):
   gh api repos/<o>/<n>/pulls?state=open&per_page=100 --paginate --jq .[].number   the open PRs' numbers, one a line
   gh api graphql -f query=<defaultBranchRef and pr<N>: pullRequest(number: N) ...>  the PRs' nodes (query.rs)
-A PR's optional fixture keys on top of the old ones: "headRefName", "body", "mergeStateStatus", "reviewRequests" (logins).
+A PR's optional fixture keys on top of the old ones: "headRefName", "body", "mergeStateStatus". Its "reviewRequests" are
+the old app's own: gh's objects, {"login": ...}.
 """
 import fakegh
 
@@ -13,6 +14,15 @@ def open_numbers(full):
     """The numbers of the repo's open PRs, one a line: every PR of the fixture's "prs" is open."""
     for pr in fakegh.repo(full).get("prs", []):
         print(pr["number"])
+
+
+def failed_runs(full, head):
+    """gh run list -R <repo> --commit <sha> --status failure --json databaseId --jq .[].databaseId: the ids of the head's
+    failed runs, the number the run's address ends in (the old app reads the same id from the check's address)."""
+    runs = fakegh.repo(full).get("runs", {}).get(head, [])
+    for run in runs:
+        if run.get("conclusion") == "failure":
+            print(run["html_url"].rsplit("/", 1)[-1])
 
 
 def person(login, name=None, bot=False):
@@ -37,8 +47,8 @@ def thread(item):
     seen = item.get("comments", {}).get("nodes", [])
     plain = [dict({"author": {"login": c.get("author", {}).get("login", "")}, "body": "", "url": "", "createdAt": ""}, **c)
              for c in seen]
-    return dict({"isOutdated": False, "line": None, "resolvedBy": None}, **item,
-                comments={"nodes": plain[:1]}, last={"nodes": plain[-3:]})
+    return {"isOutdated": False, "line": None, "resolvedBy": None, **item,
+            "comments": {"nodes": plain[:1]}, "last": {"nodes": plain[-3:]}}
 
 
 def node(data, full, number):
@@ -53,7 +63,7 @@ def node(data, full, number):
         "mergeable": mergeable, "mergeStateStatus": pr.get("mergeStateStatus", "DIRTY" if mergeable == "CONFLICTING" else "CLEAN"),
         "additions": pr["additions"], "deletions": pr["deletions"],
         "author": person(pr["author"]["login"], pr["author"].get("name")),
-        "reviewRequests": {"nodes": [{"requestedReviewer": {"login": login}} for login in pr.get("reviewRequests", [])]},
+        "reviewRequests": {"nodes": [{"requestedReviewer": {"login": asked["login"]}} for asked in pr.get("reviewRequests", [])]},
         "comments": {"nodes": [comment(full, number, c) for c in data.get("issue_comments", {}).get(key, [])[-100:]]},
         "reviews": {"nodes": [review(full, number, r) for r in data.get("reviews", {}).get(key, [])[-100:]]},
         "reviewThreads": {"nodes": [thread(t) for t in data.get("review_threads", {}).get(key, [])[:THREADS]]},

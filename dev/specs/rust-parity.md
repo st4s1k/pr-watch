@@ -21,23 +21,57 @@ addresses, so the same views are cut from each: every PR's row (turn, reason, ch
 the header's numbers, the sessions listed, the notices and every call that changes GitHub. A place only one app has is a
 difference too (`(absent)` on the other side). The old app wins every difference.
 
-Run it: `tests/parity_run.py <fixture> <prw>` (JSON with both views and `differences`). The test is
-`rust/prw/tests/testsuite/parity_both.rs`. The fake gh answers `prw`'s two reads of a repo from the same fixtures
-(`tests/fake-gh/rustreads.py`: the numbers of the open PRs and the batch of PR nodes), so no fixture is written twice.
-The old app runs cheaply: about 8 s a scenario, `prw` about 7 s.
+Run it: `tests/parity_run.py <scenario> <prw>` (JSON with both views and `differences`). A scenario is a fixture folder, or a
+name of `tests/fixtures/parity-scenarios.json` (a fixture and the switches it runs with, set in the one config both apps
+read; background sessions get a stub `pr-review` skill). The old app runs the watcher's check once (`bin/pr-watchd.py`)
+before the cards' read, so what a check posts, merges and starts is in its view; `prw` runs its own first check. The test
+is `rust/prw/tests/testsuite/parity_both.rs`. The fake gh answers `prw`'s reads of a repo from the same fixtures
+(`tests/fake-gh/rustreads.py`: the numbers of the open PRs, the batch of PR nodes, a head's failed runs), so no fixture is
+written twice. The run lists the calls the fake could not answer (`unanswered`); the three it first found were fixed in the
+kit (`gh run list --commit`, `gh api rate_limit`, one PR's conversation), so a difference is never the kit's gap. Each
+scenario takes about 15 s for both apps.
 
-Not yet compared (parts 2 and 3): Settings, Activity, the panel, My tickets, Jira writes, git pushes, and any scenario that
-needs the old app's own memory (`state-seed/`: its events and claims have no Rust side; a scenario must carry what
-GitHub shows, such as your earlier reviews, or steps that make the app write them).
+Scenarios (all one repo `acme/api` unless said; "mine" = your PRs):
 
-| Scenario | What differs | Item |
+| Scenario | Fixture and switches | From the old tests |
 |---|---|---|
-| `parity-quiet` (your PR #199 and a draft #212, nothing else) | the check state of both PRs: old `none` (no checks), Rust `success` | rust-parity-ci-words |
-| `default` (the old kit's scenario, 8 PRs of 2 repos, no seed) | check state words: old `green`, `red`, `running`, `none`; Rust `success`, `failure`, `pending`, and `success` where the old app says `none` (api#199, #212, #214, web#81). The page's `ci` and `cidot` read `red`, `amber`, `green` | rust-parity-ci-words |
-| `default` | turn and reason of the 7 teammates' PRs without a lock: old `me`, "New PR by <name>"; Rust `queued`, "Needs your review · <login>". The #214 lock text ("Reviewing · step 4 of 6 · Find", turn `reviewing`) is not read either. The old app shows a name where Rust shows the login | rust-parity-turn-words (to queue after part 2 settles which are the scenario's seed) |
-| `default` | sessions started: old none (Auto review is on, background is off: "a session you open follows the events"); Rust starts a review pass for each of the 7 (`review-api-203` ... `review-web-81`), the live bug of 2026-11-03 22:12 | not-reviewed-pr-quiet family: rust-parity-background-off (to queue after part 2) |
-| `default` | the header's "your turn": old 0, Rust 7 (it counts the passes it started) | follows the line above |
-| every write call, GitHub (parts 1 and 3 of the earlier check) | none in either scenario above; the write scenarios come in part 2 | - |
+| `parity-quiet` | your PR #199, a teammate's draft #212; defaults | nothing to differ on, the base case |
+| `default` | the old kit's 8 PRs of 2 repos; defaults, background off | the kit every old test starts from |
+| `parity-merge` | five PRs of yours (approved and green into main, another base, no approval, a failing build, a draft); Merge on, Auto review off | test_mergestep |
+| `parity-mine-auto` | six PRs of yours (changes requested with a thread, waiting, conflicting, failing, a question and a running build, a draft); background on, Merge on | test_conflicts, test_checkrerun, test_sessions |
+| `parity-reviewed-quiet` | seven teammates' PRs with your GitHub history (approved at head, change request on an older head, change request at head, your comment and the author's answer, asked for review, a draft you commented on, someone else's approval); Auto review off | test_watcher, test_sessions |
+| `parity-reviewed-auto` | the same seven; background on | the same |
+
+Not run, and why: **My tickets and Jira writes**: the old app reaches Jira through `acli` and the tests fake it inside the
+Python process (`tests/fakes.py`), so no fake Jira answers a started `bin/` program; a scenario needs a fake `acli` in
+`tests/fake-gh/` first (part 3). **Git pushes and rebases**: the old tests build a local remote per test
+(`Sandbox.reference_repo`); a fixture folder cannot hold it (part 3). **A second check after a push**: the old app's
+first look reviews nothing and the next push does; `prw serve` checks every minute, so a scenario that changes the fixture
+and waits for the second check is part 3. **The old app's memory** (`state-seed/`: its events and claims have no Rust side):
+a scenario carries what GitHub shows (your earlier reviews), so the old app's words for a teammate's PR are the words of a
+PR it has just met. Settings, Activity and the panel: part 3.
+
+What comes out **the same** in all six: every PR's title, lines, draft flag and author; the notices (none); the merge of
+#199 and no merge of #201 to #204; the rerun of the failed run of #203 and #313 (once the kit answered Rust's
+`gh run list`); no write and no session with Auto review off.
+
+What differs, by group (the old app wins each):
+
+| Group | Scenarios | Old app | Rust | Item |
+|---|---|---|---|---|
+| Check state of a PR with no checks | all | `none` (no dot); words `green`, `red`, `running` | `success` (a green dot); words `success`, `failure`, `pending` (the page reads `red`, `amber`, `green`) | rust-parity-ci-no-checks |
+| Sessions with background off | `default` | none by itself ("a session you open follows the events") | a review pass for each of the 7 teammates' PRs | rust-parity-background-off |
+| First look at a repo | `parity-reviewed-auto` | reviews nothing: the card says "from the next push (repo just added)", no queue, no session | queues and starts a review for the 4 PRs that need one; "your turn" 4 where the old says 6 | rust-parity-first-look |
+| Turn and reason of a teammate's PR | `default`, `parity-reviewed-*` | turn `me`, reason "New PR by <name>"; a standing lock reads "Reviewing · step 4 of 6 · Find" (turn `reviewing`) | turn `queued` or `author`, "Needs your review · <login>" or "Waits for GitHub · GitHub"; the lock text is not read | rust-parity-turn-words |
+| Auto-fix on the card of a PR first met | all with PRs of yours | off (DECISIONS: new PRs of yours start with Fix and Push off) | on | rust-parity-card-switches-off |
+| Words on a PR's card | `parity-merge`, `parity-mine-auto`, `default` | merge line only while Merge is on and says "waits for an approval" or "waits: a check failed"; a failing check reads "build failed · you" | a merge line always, "waits for its private review"; "1 required check failing · GitHub" | rust-parity-mine-card-words |
+| A stale hold of the old guard | `default` (web#80) | the first check dismisses a standing hold of the Stale-main guard and folds it away (`PUT .../reviews/8002/dismissals`, one `graphql`) | nothing | rust-parity-guard-hold-released |
+| Private review of a PR of yours never met | `parity-mine-auto` | queues one for each, starts the first (`review-api-315`, "private review") and its timer; the card says "Private review runs" | none; the card says "No private review of this head" | rust-fold-review-words (it holds rust-parity-private-review) |
+
+Queued Rust items checked against the scenarios: none leaves the queue. `rust-fold-review-words` is the one the table
+points at (its scenario `parity-mine-auto` still differs). `rust-fold-watcher` (pause rules, stuck check ends, errors
+panel, small state, updates look), `rust-fold-ticket-rows`, `rust-fold-chat-export` and `rust-maps-old-look` are about
+screens and flows no scenario here reaches yet (tickets, chats, Errors, Stages maps): part 3 or a scenario of their own.
 
 ## Queued items (one per group of gaps)
 

@@ -1,0 +1,254 @@
+{
+ "host": "github.com",
+ "full_name": "acme/api",
+ "default_branch": "main",
+ "private": true,
+ "main_sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+ "permissions": {
+  "push": true,
+  "pull": true
+ },
+ "prs": [
+  {
+   "number": 199,
+   "title": "My change 199",
+   "author": {
+    "login": "octo-reviewer"
+   },
+   "additions": 20,
+   "deletions": 4,
+   "headRefOid": "1990000000000000000000000000000000000199",
+   "headRefName": "feature-199",
+   "baseRefName": "main",
+   "reviewDecision": "APPROVED",
+   "latestReviews": [
+    {
+     "author": {
+      "login": "lena"
+     },
+     "state": "APPROVED",
+     "body": "",
+     "commit": {
+      "oid": "1990000000000000000000000000000000000199"
+     }
+    }
+   ]
+  },
+  {
+   "number": 201,
+   "title": "My change 201",
+   "author": {
+    "login": "octo-reviewer"
+   },
+   "additions": 20,
+   "deletions": 4,
+   "headRefOid": "2010000000000000000000000000000000000201",
+   "headRefName": "feature-201",
+   "baseRefName": "feature/base",
+   "reviewDecision": "APPROVED",
+   "latestReviews": [
+    {
+     "author": {
+      "login": "lena"
+     },
+     "state": "APPROVED",
+     "body": "",
+     "commit": {
+      "oid": "2010000000000000000000000000000000000201"
+     }
+    }
+   ]
+  },
+  {
+   "number": 202,
+   "title": "My change 202",
+   "author": {
+    "login": "octo-reviewer"
+   },
+   "additions": 20,
+   "deletions": 4,
+   "headRefOid": "2020000000000000000000000000000000000202",
+   "headRefName": "feature-202",
+   "baseRefName": "main",
+   "reviewDecision": "REVIEW_REQUIRED"
+  },
+  {
+   "number": 203,
+   "title": "My change 203",
+   "author": {
+    "login": "octo-reviewer"
+   },
+   "additions": 20,
+   "deletions": 4,
+   "headRefOid": "2030000000000000000000000000000000000203",
+   "headRefName": "feature-203",
+   "baseRefName": "main",
+   "reviewDecision": "APPROVED",
+   "latestReviews": [
+    {
+     "author": {
+      "login": "lena"
+     },
+     "state": "APPROVED",
+     "body": "",
+     "commit": {
+      "oid": "2030000000000000000000000000000000000203"
+     }
+    }
+   ]
+  },
+  {
+   "number": 204,
+   "title": "My change 204",
+   "author": {
+    "login": "octo-reviewer"
+   },
+   "additions": 20,
+   "deletions": 4,
+   "headRefOid": "2040000000000000000000000000000000000204",
+   "headRefName": "feature-204",
+   "baseRefName": "main",
+   "reviewDecision": "APPROVED",
+   "isDraft": true,
+   "latestReviews": [
+    {
+     "author": {
+      "login": "lena"
+     },
+     "state": "APPROVED",
+     "body": "",
+     "commit": {
+      "oid": "2040000000000000000000000000000000000204"
+     }
+    }
+   ]
+  }
+ ],
+ "reviews": {
+  "199": [
+   {
+    "id": 1990,
+    "user": {
+     "login": "lena"
+    },
+    "state": "APPROVED",
+    "commit_id": "1990000000000000000000000000000000000199",
+    "body": "",
+    "submitted_at": "{{now-2h}}"
+   }
+  ],
+  "201": [
+   {
+    "id": 2010,
+    "user": {
+     "login": "lena"
+    },
+    "state": "APPROVED",
+    "commit_id": "2010000000000000000000000000000000000201",
+    "body": "",
+    "submitted_at": "{{now-2h}}"
+   }
+  ],
+  "203": [
+   {
+    "id": 2030,
+    "user": {
+     "login": "lena"
+    },
+    "state": "APPROVED",
+    "commit_id": "2030000000000000000000000000000000000203",
+    "body": "",
+    "submitted_at": "{{now-2h}}"
+   }
+  ],
+  "204": [
+   {
+    "id": 2040,
+    "user": {
+     "login": "lena"
+    },
+    "state": "APPROVED",
+    "commit_id": "2040000000000000000000000000000000000204",
+    "body": "",
+    "submitted_at": "{{now-2h}}"
+   }
+  ]
+ },
+ "runs": {
+  "1990000000000000000000000000000000000199": [
+   {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/acme/api/actions/runs/199",
+    "pull_requests": [
+     {
+      "base": {
+       "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+      }
+     }
+    ]
+   }
+  ],
+  "2010000000000000000000000000000000000201": [
+   {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/acme/api/actions/runs/201",
+    "pull_requests": [
+     {
+      "base": {
+       "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+      }
+     }
+    ]
+   }
+  ],
+  "2020000000000000000000000000000000000202": [
+   {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/acme/api/actions/runs/202",
+    "pull_requests": [
+     {
+      "base": {
+       "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+      }
+     }
+    ]
+   }
+  ],
+  "2030000000000000000000000000000000000203": [
+   {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "failure",
+    "html_url": "https://github.com/acme/api/actions/runs/203",
+    "pull_requests": [
+     {
+      "base": {
+       "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+      }
+     }
+    ]
+   }
+  ],
+  "2040000000000000000000000000000000000204": [
+   {
+    "name": "build",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/acme/api/actions/runs/204",
+    "pull_requests": [
+     {
+      "base": {
+       "sha": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

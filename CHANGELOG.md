@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The old app and Rust run six scenarios and the differences are queued
+
+- **Changed** Nothing changes for you, only the check of the move to Rust. `tests/parity_run.py <scenario> <prw>` runs the old
+  app's check first. A scenario in `tests/fixtures/parity-scenarios.json` is a fixture with its switches.
+- **Added** Six scenarios with GitHub history, such as your PRs approved, failing, conflicting and waiting, and a teammate's
+  PRs you reviewed before. `dev/specs/rust-parity.md` lists what comes out the same and eight groups of differences. Seven Rust items
+  are queued, one per group. The test is `parity_both.rs`.
+- **Fixed** The tests' fake `gh` did not answer three reads of `prw` (`gh run list --commit`, `gh api rate_limit` and one PR's
+  conversation). It also read a teammate's review thread wrongly. It does now, so a difference is never the fake's gap.
+
 ### The Stages maps look as before the switch
 
 - **Fixed** A PR's Stages map is the old hand-placed picture again, with its boxes, the OPEN frame and the bent arrows,

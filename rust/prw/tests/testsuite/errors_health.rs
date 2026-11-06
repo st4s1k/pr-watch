@@ -346,7 +346,7 @@ fn the_health_tab_gets_its_checks_and_claude_login() {
             assert!(check[key].is_string(), "{key} in {check}");
         }
     }
-    assert!(checks.iter().any(|c| c["id"] == "claude"), "{green}");
+    assert!(checks.iter().any(|c| c["id"] == "background"), "{green}");
 
     let (code, found) = {
         let run = s.prw_with(
@@ -364,7 +364,7 @@ fn the_health_tab_gets_its_checks_and_claude_login() {
         .filter(|c| c["level"] == "red")
         .collect();
     assert_eq!(red.len(), 1, "{found}");
-    assert_eq!(red[0]["id"], "claude");
+    assert_eq!(red[0]["id"], "background");
     assert!(red[0]["text"].as_str().unwrap().contains("not logged in"));
     assert!(!red[0]["fix"].as_str().unwrap().is_empty());
 

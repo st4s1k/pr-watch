@@ -1913,6 +1913,7 @@ dependencies = [
  "prw-errors",
  "prw-loop",
  "prw-sessions",
+ "prw-updates",
  "rusqlite",
  "serde_json",
 ]

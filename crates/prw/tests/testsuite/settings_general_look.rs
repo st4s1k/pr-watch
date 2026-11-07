@@ -89,16 +89,15 @@ fn typed_values_dropdown_values_and_the_sheets_other_controls_start_at_one_left_
     keep: inner(document.querySelector('main input[type=number]:not(.tnum)')),
     dropdown: words(document.querySelector('.timefield .tpick + .wp .wp-w')),
     mode: words(document.querySelector('.tt-label')),
-    toggle: left(motion.querySelector('.track')),
     tile: left(document.querySelector('.tt-tile')) }};
   const off = Object.entries(at).filter(([, x]) => Math.abs(x - edge) > .6);
   const nav = document.querySelector('.cfgnav a.here');
   const box = [nav, ...document.querySelectorAll('.cfgfoot a'), document.getElementById('cfgUninstall')].map(left);
   const label = [nav.querySelector('.nm'), ...document.querySelectorAll('.cfgfoot a')].map(words);
-  const name = motion.querySelector('.name'), track = motion.querySelector('.track');
+  const name = motion.querySelector('.name'), track = motion.querySelector('.cb');
   const mid = r => (r.top + r.bottom) / 2;
   const range = document.createRange(); range.selectNodeContents(name.firstChild);
-  return {{ edge, off, box, label, toggle: mid(track.getBoundingClientRect()), name: mid(range.getBoundingClientRect()) }};"#
+  return {{ edge, off, checkbox: left(track) - left(document.querySelector('.field:not(.swf) .name')), box, label, toggle: mid(track.getBoundingClientRect()), name: mid(range.getBoundingClientRect()) }};"#
     );
     let Some(got) = browser::run(&server, "/settings/general", &script) else {
         return;
@@ -118,6 +117,10 @@ fn typed_values_dropdown_values_and_the_sheets_other_controls_start_at_one_left_
         all.iter().all(|x| (x - all[0]).abs() < 0.6)
     };
     assert!(
+        got["checkbox"].as_f64().unwrap().abs() < 0.6,
+        "a toggle's checkbox is flush with the labels' left edge, ahead of its own label: {got}"
+    );
+    assert!(
         same("box"),
         "the pill, the links and Uninstall start together: {got}"
     );
@@ -127,7 +130,7 @@ fn typed_values_dropdown_values_and_the_sheets_other_controls_start_at_one_left_
     );
     assert!(
         (got["toggle"].as_f64().unwrap() - got["name"].as_f64().unwrap()).abs() < 1.0,
-        "the toggle is level with its label's middle: {got}"
+        "the checkbox is level with its label's middle: {got}"
     );
 }
 

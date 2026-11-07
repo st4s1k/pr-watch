@@ -17,6 +17,12 @@ shows it before an update and in "What's new". The sections from before the firs
   `sessions/<id>.screen`, and the daily step deletes it after "Keep logs for N days".
 - **Changed** `prw screen --json` also gives `ansi`, the screen with its formatting.
 
+### Settings fields: a wash under the pointer, a thick line while you type
+
+- **Changed** A field and a dropdown in Settings get the faint wash the rows have when the pointer is on them. Their
+  line stays grey. While you type, the line is thicker and in the theme's accent, with no box. Before, a dark rounded
+  box with a green line showed on hover.
+
 ### Mark closes a teammate's comment again
 
 - **Fixed** A comment you mark Done or Not relevant in its menu is closed: it leaves the card's open comments and their

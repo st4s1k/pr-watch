@@ -183,6 +183,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "Model per review ›" link again. Why, the maintainer at 12:10: "can checkbox border not be colored and thinner?" and
   "highlight on hover a bit to show what is selected and can be clicked". His quiz pick at 12:25: "Build B (Recommended)".
   Was: a 1.5 px border, green when checked; no mark under the pointer; the Read box alone under the numbers.
+  Then (2026-11-07): a typed field and a dropdown change their hover and typing, not their rest. Under the pointer they
+  get the faint wash of the rows (the text colour at 5 %), top corners rounded, and the line stays neutral. While you
+  type there is no fill and the line is 2 px in the theme's accent, with no ring. A dropdown keeps its dotted line and
+  gets the same 2 px accent line in focus. The line grows in place of a padding, so nothing moves. This changes the soft
+  box on hover and focus of 2026-11-06 above (the line or the box takes the accent). Why, the maintainer at 12:15:
+  "there's this dark rounded background on hover ... is that how inputs were decided?"; his quiz pick at 12:31: "Build B
+  (Recommended)". Was: a dark rounded box with the accent line on hover and in focus. A dropdown under the pointer had
+  an accent line and chevron, and a ring in focus.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

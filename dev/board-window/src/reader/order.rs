@@ -21,7 +21,7 @@ const CYCLE: [Size; 6] = [Size::S, Size::S, Size::S, Size::M, Size::M, Size::L];
 const JUMP: i64 = 72 * 3600;
 
 /// When an item was queued (this Mac's time); none with none, or a date that is not one
-fn queued(item: &Item) -> Option<i64> {
+pub(crate) fn queued(item: &Item) -> Option<i64> {
     let at: jiff::civil::DateTime = item.queued.as_deref()?.replace(' ', "T").parse().ok()?;
     Some(at.to_zoned(TimeZone::system()).ok()?.timestamp().as_second())
 }

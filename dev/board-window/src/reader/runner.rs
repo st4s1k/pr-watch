@@ -71,6 +71,11 @@ const ROWS: [Row; 6] = [
     Row { key: "rust2", tmux: "pr-watch-rust-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Rust items queued" },
 ];
 
+/// A runner's tmux session name from its key in the read
+pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
+    ROWS.iter().find(|r| r.key == key).map(|r| r.tmux)
+}
+
 /// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, rust, rust2)
 pub fn trees(table: &[Proc], panes: &[(String, String)]) -> Vec<HashSet<String>> {
     procs::trees_in(table, panes, &ROWS.map(|r| r.tmux))

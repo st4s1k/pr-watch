@@ -14,7 +14,7 @@ With the read on, the tab shows PR Watch's share first: "about 6 % of your week 
 come your plan's numbers as `/usage` shows them, led by the plan's name (read from Claude Code's login): the week's %,
 when it resets, the 5-hour window's % and when they were read. A plan with no 5-hour limit, such as Ultra, has no window
 in its answer: the tab shows no window, and no 5-hour limit holds anything. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never
-held. "Model per review" opens the model and effort per kind, to spend less.
+held. "Model per review ›" on the line under the table opens the model and effort per kind, to spend less.
 
 A share is PR Watch's use on this Mac since the plan last reset, over what one % of your plan costs here. PR Watch
 learns that cost from each reading of 10 % or more, and shows no share before it has one. A reading is kept for 5

@@ -7,7 +7,7 @@
   {% if data.waits %}<div class="small warn">{{ data.waits }}</div>{% endif %}
   {% if data.kinds %}
   <table class="ukinds"><thead><tr><th scope="col">Session</th><th scope="col">Passes</th><th scope="col">Share</th></tr></thead>{% for k in data.kinds %}<tr><td>{{ k.label }}</td><td class="m">{{ k.facts }}</td><td class="r">{{ k.share }}</td></tr>{% endfor %}</table>
-  <div class="small">{{ data.spend }}</div>
+  <div class="small">{{ data.spend }} · <a class="linkbtn" href="/settings/reviews?t={{ token }}&amp;find=model+effort+starts">Model per review ›</a></div>
   {% endif %}
   {% if data.chart %}
   <div class="uchartbox">

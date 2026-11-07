@@ -18,6 +18,7 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** In Usage, the box "Read my plan's usage" sits left of its own title, with your plan's numbers under it. It
   used to stand alone under the "Spend less" line.
+- **Fixed** The "Spend less" line has its "Model per review ›" link again, to the model and effort per kind.
 
 ## v1.313.2 · 2026-11-07
 

@@ -410,6 +410,24 @@ fn usage_shows_your_plans_numbers_and_what_pr_watch_used() {
         assert!(on.contains(needed), "{needed}: {on}");
     }
     assert!(!on.contains("Turn on the read"), "{on}");
+    // the "Spend less" line leads to the models, as the old app's did (specs/usage-tab.md item 3)
+    let link = on
+        .split("Model per review ›")
+        .next()
+        .and_then(|before| before.rsplit("href=\"").next())
+        .map(|href| href.trim_end_matches("\">").replace("&amp;", "&"))
+        .filter(|href| href.starts_with("/settings/reviews?t="))
+        .unwrap_or_else(|| panic!("a link Model per review ›: {on}"));
+    let models = server.page(&link).body;
+    assert!(
+        models.contains("Full review of others&#x27; PRs")
+            || models.contains("Full review of others' PRs"),
+        "the link lands on the model rows: {models}"
+    );
+    assert!(
+        models.contains("<details class=\"advanced\" id=\"advanced-reviews\" open"),
+        "opened: {models}"
+    );
     server.stop();
 }
 

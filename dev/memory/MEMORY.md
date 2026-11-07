@@ -23,3 +23,4 @@
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quote the maintainer only in a Confirmed line, a carried message, a waiting topic; new text passes prw writing check
 - [Job first](job-first.md) — the paid job comes first; job-session asks (ticket board, ticket-workflow, PR notes) jump the line, built right after their dig; no questions mid-workday
 - [Session name](session-name.md) — this chat is always pr-watch-dev; nothing renames it
+- [Judging a layout](judging-a-layout.md) — look before measuring: controls line up on one edge, each in its own box; row lines meeting a divider read as a spreadsheet

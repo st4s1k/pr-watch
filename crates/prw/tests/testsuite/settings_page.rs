@@ -305,6 +305,57 @@ fn jira_waits_behind_one_line_until_it_is_connected() {
     server.stop();
 }
 
+/// The headings and the field names of Automation under its fold, in the order drawn: a heading as `# Name`.
+fn fold_order(html: &str) -> Vec<String> {
+    let fold = html.split_once("<details class=\"advanced\"").expect("a fold").1;
+    let mut order = vec![];
+    let mut rest = fold;
+    while let Some(at) = rest.find(|c| c == 'a' || c == 'd') {
+        rest = &rest[at..];
+        if let Some(after) = rest.strip_prefix("agroup\">") {
+            order.push(format!("# {}", after.split('<').next().unwrap().replace("&#x27;", "'")));
+        } else if let Some(after) = rest.strip_prefix("data-name=\"") {
+            order.push(after.split('"').next().unwrap().to_string());
+        }
+        rest = &rest[1..];
+    }
+    order
+}
+
+#[test]
+fn automation_under_the_fold_groups_its_switches_by_what_they_act_on() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "jira_site": "https://acme.example"}"#);
+    world(&s);
+    // Not connected: Finish in Jira waits behind the line, the rest keeps its heading.
+    let server = Server::start(&s, &[]);
+    let order = fold_order(&page(&server, "/settings/automation").body);
+    assert_eq!(
+        order,
+        [
+            "# Your tickets", "Ask for reviewers",
+            "# Your PRs", "Post every reply", "Ask again after fixes", "Solve conflicts by itself",
+            "# Teammates' PRs", "Suggest conflict fixes", "Look into failing checks",
+        ],
+        "not connected"
+    );
+    server.stop();
+
+    s.jira_login();
+    let server = Server::start(&s, &[]);
+    let order = fold_order(&page(&server, "/settings/automation").body);
+    assert_eq!(
+        order,
+        [
+            "# Your tickets", "Finish in Jira", "Ask for reviewers",
+            "# Your PRs", "Post every reply", "Ask again after fixes", "Solve conflicts by itself",
+            "# Teammates' PRs", "Suggest conflict fixes", "Look into failing checks",
+        ],
+        "connected"
+    );
+    server.stop();
+}
+
 #[test]
 fn the_repos_and_groups_lists_keep_what_a_row_or_a_line_does_not_say() {
     let (s, server) = started();

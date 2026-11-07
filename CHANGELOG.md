@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Automation: the switches under the fold sit under the same three headings
+- **Changed** Under More options, Settings › Automation now has the same three headings as above it. Your tickets: Finish in Jira, Ask for reviewers. Your PRs: Post every reply, Ask again after fixes, Solve conflicts by itself. Teammates' PRs: Suggest conflict fixes, Look into failing checks. No switch, default or word changes.
+
 ## v1.312.0 · 2026-11-06
 
 ### The Rust source moves from `rust/` to `crates/`

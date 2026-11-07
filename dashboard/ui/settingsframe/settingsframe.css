@@ -52,18 +52,23 @@
   .field .control .err { flex-basis: 100%; }
 
   /* a toggle is a checkbox (the maintainer, 2026-11-07, IntelliJ's Settings): a dark box with a green tick, never a solid
-     green one. In a row of its own (.field.swf) it comes first, then the label, then the "?"; rows 29 px apart, flush
-     left, inset 20 px under a group title (.agroup). A click on the label flips it (a real label, for=), not the "?". */
-  .cb { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0;
-    border: 1.5px solid var(--muted); border-radius: var(--radius-s); background: var(--bg); color: var(--text); }
-  .cb:checked { border-color: var(--primary-ink); }
-  .cb:checked::after { content: ""; position: absolute; left: 3.5px; top: .5px; width: 3px; height: 7px;
+     green one, and one thin neutral line, ticked or empty ("can checkbox border not be colored and thinner?"). In a row of
+     its own (.field.swf) it comes first, then the label, then the "?"; rows 29 px apart, the box flush left, inset 20 px
+     under a group title (.agroup). A click on the label flips it (a real label, for=), not the "?". The row under the
+     pointer gets the faint wash of My PRs' rows (the text colour at 5 %, specs/rowhover.md) around what clicks: the
+     box, the label and the "?" (the row is as wide as they are, its 10 px padding sits inside the margin). */
+  .cb { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0; cursor: pointer;
+    border: 1px solid var(--field-line); border-radius: var(--radius-s); background: var(--bg); color: var(--text); }
+  .cb:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px;
     border: solid var(--primary-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .cb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .cb:disabled { opacity: .5; }
+  .cb:disabled { opacity: .5; cursor: default; }
   .control > .cb { order: -1; }   /* a part's box comes before its words (Resume, From) */
-  .field.swf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 29px; padding: 0; border-top: 0; }
-  .agroup ~ .field.swf { padding-left: 20px; }
+  .field.swf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; width: fit-content; min-height: 29px; margin-left: -10px;
+    padding: 0 10px; border-top: 0; border-radius: var(--radius-m); }
+  .agroup ~ .field.swf { margin-left: 10px; }
+  .field.swf:hover, .repo-row:not(.stopped):not(:has(.rdetails[open])):hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .field.swf .name { cursor: pointer; }
   .field.swf .control { min-height: 0; }
   .field.swf .top { align-items: center; }
   .field.swf .name { padding-top: 0; }
@@ -117,11 +122,15 @@
   .rid .rname { font-weight: 650; overflow-wrap: anywhere; }
   .rfull { color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
   .rsw, .rsw label { display: flex; align-items: center; gap: var(--space-s); }
+  .rsw label { cursor: pointer; }
   .phone .rsw { min-height: 30px; }
   .repo-row { position: relative; }
+  .repo-row:first-child { border-radius: var(--radius-m) var(--radius-m) 0 0; }
+  .repo-row:last-child { border-radius: 0 0 var(--radius-m) var(--radius-m); }
+  .repo-row:only-child { border-radius: var(--radius-m); }
   /* the head row is the summary: the whole row opens the card, the shared caret (ui/caret/) on its left; the switch is a
      control of its own beside it, never inside it, so a click on it cannot open the card */
-  .rdetails summary.rhead { display: flex; align-items: center; min-height: 40px; padding-right: 150px; cursor: default; color: var(--text); }
+  .rdetails summary.rhead { display: flex; align-items: center; min-height: 40px; padding-right: 150px; cursor: pointer; color: var(--text); }
   .rdetails summary.rhead::before { color: var(--muted); }
   .rdetails summary.rhead:hover::before { color: var(--text); }
   .repo-row.stopped summary.rhead { pointer-events: none; }

@@ -17,6 +17,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("quiz-away", "a quiz in mode night, remote or backpack, or on a turn the settle mod's resume started and the maintainer has typed nothing in, is refused (away.rs)"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
+    ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (pngread.rs)"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it

@@ -1,5 +1,5 @@
 // The dev chat's second guard (`dev-guard`): a quiz or a message to a PR Watch session is held once, with the DECISIONS
-// lines on its words and the refusals of that session's own guard. The same call sent again passes
+// lines on its words, the pictures it names that the session never read (pngread.rs) and the refusals of that session's own guard. The same call sent again passes
 // (the maintainer, 2026-11-03: "Queue it").
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
@@ -41,6 +41,10 @@ pub fn hold(hook: &Value, world: &World) -> Option<String> {
         _ => return None,
     };
     let mut lines = decisions_lines(&text, &world.decisions);
+    if session.is_none() && text.to_lowercase().contains(".png") {
+        let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+        lines.extend(crate::pngread::unread(&text, &transcript));
+    }
     if let Some(guard) = session.flatten() {
         lines.extend(session_refusals(&text, &guard));
     }

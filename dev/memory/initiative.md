@@ -130,3 +130,7 @@ it belongs to, or in DECISIONS when it passes the bar. I say so in one line. I n
 this". **Why:** on 2026-11-05 at 03:04 the maintainer asked whether a two-line cleanup needed the queue. I fixed the
 job and saved nothing until they said "learn from this", then "and learn about learning". **How to apply:** after a
 correction, ask which note it belongs to, write the rule with its why, run the writing check and push.
+
+When a tool leaves its own job undone (the groom only asking about dead paths), the first fix goes into the tool, and a
+hand fix is at most a one-time workaround beside it. On 2026-11-07 at 02:52 I offered to clear the groom's asks by
+hand. The maintainer: "shouldn't groom do that?", "cause otherwise you're grooming the groom".

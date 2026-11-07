@@ -220,3 +220,7 @@ A ux-check covers only the picture it was given. On 2026-11-06 at 13:20 the main
 the cramped Move / Not now row. The check had run on the 12:48 picture. The build that followed moved that row on
 its own, and nothing checked the new picture. So every build brief that changes a screen ends with a ux-check on
 its own final picture, and I look at that picture before showing it.
+
+Never point back at a question ("needs your yes", "the question above"). Ask it again in full, every time. On
+2026-11-07 at 02:51 the maintainer missed one: "please never mention a question without repeating it, cause there's
+a lot of text in the session".

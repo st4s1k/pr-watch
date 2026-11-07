@@ -61,7 +61,7 @@ export function refusalUntil(line: string, now: Date) {
 // 2026-11-04: "ok" to skipping Argon under 10 % left and showing the percent)
 export const TOO_LOW = 10
 export type Quota = { percent: number; of: string; until: number }   // of: "the week" or "the five hours"; until: its refill, seconds since 1970
-export function quotaOf(json: string, pool: Pool, now: Date): Quota | null {
+export function quotaOf(json: string, pool: Pool, now: Date, model = ''): Quota | null {   // model: a Gemini setting reads Flash's family
   let read: { at?: number; out?: string }
   try {
     read = JSON.parse(json)
@@ -69,7 +69,7 @@ export function quotaOf(json: string, pool: Pool, now: Date): Quota | null {
     return null
   }
   if (typeof read.at !== 'number' || now.getTime() / 1000 - read.at > 15 * 60) return null
-  const family = pool === 'gemini' ? 'Gemini 4 Argon' : 'Claude and GPT models'
+  const family = pool === 'gemini' ? (isGemini(model) ? 'Gemini Models' : 'Gemini 4 Argon') : 'Claude and GPT models'
   let low: Quota | null = null
   for (const line of (read.out ?? '').split('\n')) {
     const [fam, limit, left, refill] = line.split('\t')

@@ -584,6 +584,14 @@ test('a docs sweep or triage whose setting is a Gemini model runs it on the Gemi
   }
 })
 
+test('Argon nearly spent does not skip Flash: the quota asked for a Gemini model setting is that model\'s (2026-11-08)', async () => {
+  const quota = (pool, model) => ({ percent: model ? 98 : 1, of: 'the week', until: 1793000000 })
+  const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off', quota,
+    runs: [{ answer: 'READY x\n', tokens: 1 }] })
+  await session(w, 'Sweep.', 'docsweep')
+  assert.deepEqual([w.skipped, argonRun(w, 0)], [[], 'gemini-3.8-flash-high'])
+})
+
 test('Flash refused: the docs sweep goes on at once on the subscription with no Gemini model, and the log names what ran', async () => {
   const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off',
     runs: [{ answer: '', err: QUOTA }, { answer: 'READY x\n' }] })

@@ -19,7 +19,7 @@
 - [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": the post-merge hook runs it when this checkout pulls, check dev/state/live-after.log; a commit runs here only once this checkout's main has it; a mod runs in a chat only after /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing; agy is signed in
 - [Weekends](weekends.md) — Sat and Sun: no job questions or job PR news for the maintainer; their own preference, not a rule for PR Watch or the flow watch
-- [Settle reminder](settle-reminder.md) — clear by topic, not size; decision recorded + item queued + no follow-up: "Settled: <topic>. Time to /settle."; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once
+- [Settle reminder](settle-reminder.md) — clear by topic, not size; once a topic settles, run /settle myself at once, never ask the maintainer to type it; a new topic: run /settle yourself; one while a topic is open waits in dev/topics/ with its pictures, and an agent digs into it at once
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quote the maintainer only in a Confirmed line, a carried message, a waiting topic; new text passes prw writing check
 - [Job first](job-first.md) — the paid job comes first; job-session asks (ticket board, ticket-workflow, PR notes) jump the line, built right after their dig; no questions mid-workday
 - [Session name](session-name.md) — this chat is always pr-watch-dev; nothing renames it

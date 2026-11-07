@@ -59,6 +59,7 @@ mod guard_gh_api;
 mod guard_own_output;
 mod handed_closed;
 mod health_flow;
+mod health_red_rows;
 mod health_stream;
 mod held_session_told;
 mod install;

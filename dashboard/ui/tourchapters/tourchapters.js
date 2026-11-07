@@ -52,7 +52,7 @@ const TOUR = (() => {
     ["Comments", "Posts one comment per problem, on its line, with a fix"], ["Verdict", "Posts the verdict and takes the lock off"]];   // bin/reviews/steps.py
   const reviewStep = ([name, what], i) => ({name, what, state: ["done", "done", "working"][i] || "waiting", actions: [2, 3, 4][i] ?? null});
   // a lock read from GitHub comes with liveLock (bin/cardread.py): without it the card draws no stages' bar (ui/stageline/)
-  const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing · step 3 of 6 · Code", liveLock: true,
+  const reviewing = pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Reviewing", liveLock: true,
     lock: {step: 3, of: 6, name: "Code", changedAt: ago(40), actions: 9, steps: STEPS.map((step, i) => reviewStep(step, i))}}));
 
   // My PRs: one of yours, opened, as a private review left it: its sentence, a required check that runs, two findings

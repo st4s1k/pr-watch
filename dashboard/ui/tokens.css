@@ -57,7 +57,6 @@
   --blur: 1;                                                      /* 0 in the light themes: a ring without its blur */
   --flow-on: linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green));   /* the lit flow line */
   --flow-glow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent);
-  --rail-now: 0 0 0 3px color-mix(in srgb, var(--blue) 24%, transparent), 0 0 18px var(--blue);   /* the running step's bar */
   --dot-run: 0 0 6px var(--blue);                                 /* a running CI dot */
   --live-wash: radial-gradient(640px 260px at 72% -60px, color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%);   /* Reviewing now */
   --live-top: 0 0 transparent;                                    /* its top edge: the light themes' */
@@ -98,7 +97,6 @@ button {
   --track-ring: inset 0 0 0 1.5px var(--knob-off); --track-still: 0 0 transparent;
   --well-edge: var(--edge); --blur: 0;
   --flow-on: var(--green); --flow-glow: 0 0 transparent;
-  --rail-now: 0 0 0 2px var(--panel), 0 0 0 3.5px color-mix(in srgb, var(--blue) 55%, transparent);
   --dot-run: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
   --live-wash: none; --live-top: inset 0 3px 0 var(--blue); --sweep: var(--blue);
 }

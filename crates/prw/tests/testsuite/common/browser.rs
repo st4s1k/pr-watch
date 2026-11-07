@@ -48,6 +48,11 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
         &format!("<head><base href=\"http://127.0.0.1:{}/\">", server.port),
         1,
     );
+    let shot_js = if std::env::var_os("PRW_BROWSER_SHOT").is_some() {
+        "document.querySelectorAll('script, base').forEach(e => e.remove()); const shot = document.createElement('pre'); shot.id = 'prw-shot'; shot.textContent = '<!DOCTYPE html>\\n' + document.documentElement.outerHTML; document.body.append(shot);"
+    } else {
+        ""
+    };
     let runner = format!(
         "<script>addEventListener('load', async () => {{
   const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -55,6 +60,7 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
   let out;
   try {{ out = JSON.stringify(await (async () => {{ {script}
   }})()); }} catch (why) {{ out = JSON.stringify({{error: String(why && why.stack || why)}}); }}
+  {shot_js}
   const pre = document.createElement('pre'); pre.id = 'prw-out'; pre.textContent = out; document.body.append(pre);
 }});</script>"
     );
@@ -92,19 +98,26 @@ pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<V
         .expect("Chrome runs");
     let _ = std::fs::remove_dir_all(&dir);
     let dom = String::from_utf8_lossy(&out.stdout).into_owned();
-    let said = dom
-        .split("<pre id=\"prw-out\">")
-        .nth(1)
-        .and_then(|rest| rest.split("</pre>").next())
-        .unwrap_or_else(|| panic!("the script did not finish: {dom}"));
-    let said = said
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&");
+    if let (Ok(shot), Some(html)) = (std::env::var("PRW_BROWSER_SHOT"), pre(&dom, "prw-shot")) {
+        let _ = std::fs::write(shot, html);
+    }
+    let said = pre(&dom, "prw-out").unwrap_or_else(|| panic!("the script did not finish: {dom}"));
     let value: Value = serde_json::from_str(&said).unwrap_or_else(|why| panic!("{why}: {said}"));
     assert!(value.get("error").is_none(), "the script failed: {value}");
     Some(value)
+}
+
+fn pre(dom: &str, id: &str) -> Option<String> {
+    dom.split(&format!("<pre id=\"{id}\">"))
+        .nth(1)?
+        .split("</pre>")
+        .next()
+        .map(|s| {
+            s.replace("&quot;", "\"")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+        })
 }
 
 /// The page without the script that listens for the dev server's live reload.

@@ -31,18 +31,19 @@ const sessionLine = (() => {
 
   // the line under the title, no button; said: the head it names; res: the last review's {tone, words}, or null;
   // quiet: the review line says the result and the past review's head and time (ui/reviewline/), so they stay out here
-  function facts(pr, said = "", res = null, quiet = false) {
+  function factList(pr, said = "", res = null, quiet = false) {   // facts() as a list of HTML: the running card's meta line joins them
     const b = pr.background, p = pr.past, shown = quiet ? null : res;
     if (b) {
       const running = b.phase === "reviewing";
       const endWord = res && res.tone === "red" ? "ended" : "done";   // stopped early: not "done"
       const what = running && b.asking ? asking(b) : running ? "" : `review ${endWord} · open ${until(b)}`;
-      return line([what && meta(what, tipOf(b), shown), model(b), pr.claim && claim(pr)]);
+      return [what && meta(what, tipOf(b), shown), model(b), pr.claim && claim(pr)];
     }
-    if (!p || !LOCAL_PAGE) return line([shown && result(shown)]);   // the phone: the result alone
-    return line([!quiet && meta(`${pastHead(p, said)}${when(p.at)}`, "", shown), p.ended && !p.open && meta(p.ended),
-      p.why && meta(`Nothing to reopen: ${p.why}`, NOTHING)]);
+    if (!p || !LOCAL_PAGE) return [shown && result(shown)];   // the phone: the result alone
+    return [!quiet && meta(`${pastHead(p, said)}${when(p.at)}`, "", shown), p.ended && !p.open && meta(p.ended),
+      p.why && meta(`Nothing to reopen: ${p.why}`, NOTHING)];
   }
+  const facts = (pr, said, res, quiet) => line(factList(pr, said, res, quiet));
 
   // the same, short, for a My PRs card's review line (ui/mineparts/): {facts, notes}, each a list of HTML. facts go
   // on the line (the model, "questions until 14:41", who claimed it), notes above it ("review done", but not when the
@@ -76,5 +77,5 @@ const sessionLine = (() => {
     p.open && endButton(key)]};
   }
 
-  return {facts, brief, buttons, claim, done, endButton, END_TIP};
+  return {facts, factList, brief, buttons, claim, done, endButton, END_TIP};
 })();

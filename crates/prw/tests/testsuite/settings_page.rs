@@ -307,13 +307,19 @@ fn jira_waits_behind_one_line_until_it_is_connected() {
 
 /// The headings and the field names of Automation under its fold, in the order drawn: a heading as `# Name`.
 fn fold_order(html: &str) -> Vec<String> {
-    let fold = html.split_once("<details class=\"advanced\"").expect("a fold").1;
+    let fold = html
+        .split_once("<details class=\"advanced\"")
+        .expect("a fold")
+        .1;
     let mut order = vec![];
     let mut rest = fold;
-    while let Some(at) = rest.find(|c| c == 'a' || c == 'd') {
+    while let Some(at) = rest.find(['a', 'd']) {
         rest = &rest[at..];
         if let Some(after) = rest.strip_prefix("agroup\">") {
-            order.push(format!("# {}", after.split('<').next().unwrap().replace("&#x27;", "'")));
+            order.push(format!(
+                "# {}",
+                after.split('<').next().unwrap().replace("&#x27;", "'")
+            ));
         } else if let Some(after) = rest.strip_prefix("data-name=\"") {
             order.push(after.split('"').next().unwrap().to_string());
         }
@@ -333,9 +339,15 @@ fn automation_under_the_fold_groups_its_switches_by_what_they_act_on() {
     assert_eq!(
         order,
         [
-            "# Your tickets", "Ask for reviewers",
-            "# Your PRs", "Post every reply", "Ask again after fixes", "Solve conflicts by itself",
-            "# Teammates' PRs", "Suggest conflict fixes", "Look into failing checks",
+            "# Your tickets",
+            "Ask for reviewers",
+            "# Your PRs",
+            "Post every reply",
+            "Ask again after fixes",
+            "Solve conflicts by itself",
+            "# Teammates' PRs",
+            "Suggest conflict fixes",
+            "Look into failing checks",
         ],
         "not connected"
     );
@@ -347,9 +359,16 @@ fn automation_under_the_fold_groups_its_switches_by_what_they_act_on() {
     assert_eq!(
         order,
         [
-            "# Your tickets", "Finish in Jira", "Ask for reviewers",
-            "# Your PRs", "Post every reply", "Ask again after fixes", "Solve conflicts by itself",
-            "# Teammates' PRs", "Suggest conflict fixes", "Look into failing checks",
+            "# Your tickets",
+            "Finish in Jira",
+            "Ask for reviewers",
+            "# Your PRs",
+            "Post every reply",
+            "Ask again after fixes",
+            "Solve conflicts by itself",
+            "# Teammates' PRs",
+            "Suggest conflict fixes",
+            "Look into failing checks",
         ],
         "connected"
     );

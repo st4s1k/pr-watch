@@ -2,7 +2,7 @@
 // The maintainer: "when I toggle Auto-review, no idea what's going on, what is being prepared, what are the stages of
 // autoreview, at what stage am I now?". Each stage done, current or waiting, with a few words; the running Review cut
 // in one part per step of the review (ui/cardsteps/). Since look A no row draws them: Reviewing now's bar
-// (ui/reviewrail/) and a My PRs row whose review runs (ui/minerow/) do. stages() builds them from what the status
+// (ui/reviewrail/, in four sections) and a My PRs row whose review runs (ui/minerow/) do. stages() builds them from what the status
 // already has (the queue entry and its preparing mark, bin/preparing.py, the review's record and lock); result() is
 // the last review's here, on a PR row's review line (ui/sessionline/): amber findings, green nothing found, red a pass
 // that stopped before its end; found(n) the same for n findings; nextIn() is the seconds to the next check, the
@@ -39,11 +39,16 @@ const stageLine = (() => {
     const done = [queuedAt ? `seen ${page.when(queuedAt)}` : "seen", got ? waited(page, q.at, got.at) : waited(page, pass.queuedAt, pass.startedAt),
       head || "done"];                                  // Review: running, never done here
     const now = ["", props.queueWords || "queued", got ? GETTING[got.what](head) : "starting the reviewer",   // Next check: always done
-      [(lock.detail || "").split(" · ").pop() || lock.name, `step ${lock.step} of ${lock.of || 6}`].filter(Boolean).join(" · ")];
+      (lock.detail || "").split(" · ").pop() || lock.name || ""];
     return NAMES.map((name, i) => i < at ? {name, state: "done", words: done[i]}
-      : i === at ? {name, state: "now", words: now[i], parts: i === 3 ? cardSteps.parts(lock) : ["now"]}   // ui/cardsteps/
-      : {name, state: "wait", words: i === 3 ? "6 steps" : ""});
+      : i === at ? {name, state: "now", words: now[i], parts: i === 3 ? cardSteps.parts(lock) : []}   // ui/cardsteps/
+      : {name, state: "wait", words: ""});
   }
 
-  return {stages, result, found, nextIn};
+  // what the done stages say ("seen 11:15", "waited 0 s", the head): the running card's meta line; the bare fallbacks
+  // ("seen", "taken", "done": an older record, no head) mean nothing without their stage's name, so they stay out
+  const BARE = ["seen", "taken", "done"];
+  const facts = list => (list || []).filter(s => s.state === "done" && !BARE.includes(s.words)).map(s => s.words);
+
+  return {stages, facts, result, found, nextIn};
 })();

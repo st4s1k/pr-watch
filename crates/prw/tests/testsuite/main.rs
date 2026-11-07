@@ -113,6 +113,7 @@ mod release_cut;
 mod reply_answered;
 mod reply_drop;
 mod reply_in_old_thread;
+mod review_card_look;
 mod review_words;
 mod reviews_background_off;
 mod reviews_ended_head_reviewed;

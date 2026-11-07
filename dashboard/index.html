@@ -831,7 +831,7 @@ function ageHtml(pr) {
   if (s === null) return "";
   return `<span class="age ${s > limits().ageOld ? "old" : ""}" data-age="${esc(pr.activeAt)}">${span(s)}</span>`;
 }
-function lockHtml(pr, facts, menu) {                    // Reviewing now's row, its step large over the stages' bar (ui/reviewrail/)
+function lockHtml(pr, facts, menu, bar, steps) {       // Reviewing now's card: row, meta line, controls (bar), step large over the bar, step list (steps)
   const lock = pr.lock || {};
   const changed = lock.changedAt || (pr.background || {}).startedAt;   // a background pass before its lock: since its start
   const age = secondsSince(changed) ?? 0, L = limits();
@@ -839,17 +839,17 @@ function lockHtml(pr, facts, menu) {                    // Reviewing now's row, 
   // a lock seen only on GitHub (a pass run by hand elsewhere) is as fresh as the check that read it: quiet until then
   const quiet = !lock.local && pr.readAt ? Math.max(0, age - (secondsSince(pr.readAt) ?? 0)) : age;
   const level = queueRow.held(pr.background) ? "paused" : asking ? "slow" : !lock.changedAt ? "ok" : quiet >= L.lockStuck ? "stuck" : quiet >= L.lockSlow ? "slow" : "ok";   // no lock: nothing is stuck
-  let what = lock.step ? `Reviewing · ${lock.step}/${lock.of} ${esc(lock.name)}` : pr.liveLock ? "Reviewing now"
+  let what = lock.step ? "Reviewing" : pr.liveLock ? "Reviewing now"
     : asking ? "May be waiting for your answer" : "Starting in the background";
   if (level === "slow" && !asking) what = `Reviewing · no update ${span(quiet)}`;
   if (level === "stuck") what = `Lock stuck: no update for ${span(quiet)}`; if (level === "paused") what = queueRow.cardWord(pr.background);
   const link = lock.url ? `<a href="${esc(lock.url)}" target="_blank" rel="noopener" title="The lock on GitHub">` : "<span>";
-  const actions = lock.actions != null ? `<span class="meta">${lock.actions} action${lock.actions === 1 ? "" : "s"}</span>` : "";
-  const under = actions + (pr.claim && !pr.background ? sessionLine.claim(pr) : "") + sessionLine.facts(pr) + facts;   // under the row, in the card's body
+  const stages = stageLine.stages(pr, stageProps(pr, "prs"));
+  const under = cardBar.meta([lock.actions != null && `<span class="meta">${lock.actions} action${lock.actions === 1 ? "" : "s"}</span>`, pr.claim && !pr.background && sessionLine.claim(pr), ...sessionLine.factList(pr), ...stageLine.facts(stages), facts]);
   const time = changed ? `<span class="age lock" data-age="${esc(changed)}">${span(age)}</span>` : "";
   return `<div class="lockbox ${level}" data-lock="${esc(changed || "")}">`
     + prRow.row(pr, {kind: "run", words: `${link}<span class="what">${what}</span>${lock.url ? "</a>" : "</span>"}`, time, menu})
-    + (under ? `<div class="lockfacts">${under}</div>` : "") + reviewRail.html(stageLine.stages(pr, stageProps(pr, "prs")), lock) + "</div>";
+    + under + bar + reviewRail.html(stages, lock) + steps + "</div>";
 }
 checkPills.listen(render);                            // a row's "+2 more" shows all its failing checks (ui/checkpills/)
 function cardOf(pr) {
@@ -876,12 +876,12 @@ function cardOf(pr) {
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
-  const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: ""};   // an opened card's one review line
+  const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), steps = running ? cardSteps.running(key, pr.lock, false) : "", rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: steps && cardSteps.didRunning(key)};   // an opened card's one review line; a running one's What it did
   const menu = cardBar.menu(key, session.more);          // ⋯ at the right of the title's line (ui/prrow/)
   const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + session.main, more: []}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${rv ? " revcard" : ""}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
-  if (running) return card + lockHtml(pr, facts, menu) + (rv ? `<div class="revbody">${bar + cardSteps.running(key, pr.lock)}</div>` : bar + cardSteps.running(key, pr.lock)) + "</div>";
+  if (running) return card + lockHtml(pr, facts, menu, bar, steps) + "</div>";
   const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "", short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? pr.reason : "";
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)

@@ -15,8 +15,6 @@ import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
 import { laneMark, setLaneMark } from './lanestate.mjs'
 import { pastLines } from './logrotateworld.mjs'
-import { parkFacts, sortParked, unparkAll } from './queuedir.mjs'
-import { SORT } from './parksort.ts'
 import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
@@ -41,18 +39,6 @@ function claudeWrite() {
   return newest === null ? null : newest / 1000
 }
 
-// <fn> run with the queue.log line saying <who> made the move (only for this call)
-function by(who, fn) {
-  const was = process.env.QUEUE_BY
-  process.env.QUEUE_BY = who
-  try {
-    return fn()
-  } finally {
-    if (was === undefined) delete process.env.QUEUE_BY
-    else process.env.QUEUE_BY = was
-  }
-}
-
 // The WatchWorld of runner/ts/watchdog.ts
 export function watchWorld(given) {
   const f = noRunner(given)
@@ -65,9 +51,6 @@ export function watchWorld(given) {
     groomTick: () => spawnSync(programOf(f.t), ['run', 'groom-check', 'tick'],
       { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_REPO: f.repo } }).stdout ?? '',   // not built: ''
     sweptAgo: () => ageOf(join(f.s, '.docswept')),
-    parkFacts,
-    sortParked: () => by('the watchdog', () => sortParked(SORT)),
-    unparkAll: (back) => by('the watchdog', () => unparkAll(back)),
     laneMark: (key, kind) => laneMark(f.s, key, kind),
     setLaneMark: (key, kind, text) => setLaneMark(f.s, key, kind, text),
     stopped: loop.stopped,

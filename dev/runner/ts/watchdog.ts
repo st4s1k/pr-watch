@@ -7,9 +7,8 @@
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
-// It also reads PR Watch's moves through prw every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts), puts a parked
-// item back in its lane when all its Waits are met (parkwaits.ts), and starts the three systems' daily run once a day
-// (systemsday.ts).
+// It also reads PR Watch's moves through prw every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts),
+// and starts the three systems' daily run once a day (systemsday.ts).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -26,7 +25,6 @@ import { HAND, laneLines, LANES, leftToYou, type Lane } from '../../devboard/hoo
 import { flowLook, type FlowWorld } from './flowlook.ts'
 import { docsLook, type DocsLookWorld } from './docsweep.ts'
 import { groomLook, type GroomLookWorld } from './groomtick.ts'
-import { parkLook, type ParkWorld } from './parkwaits.ts'
 import { waitsIn, type MacRead } from './macwait.ts'
 import { cutDue, type ReleaseWorld } from './release.ts'
 import { procsOf, releaseIn } from './trouble.ts'
@@ -46,7 +44,7 @@ export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the 
 const SYSTEMS_TRIED = '.watchdog-systems'           // when it last started that run: once a day
 const DAY = 24 * 3600                               // seconds between two starts of it
 
-export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<DocsLookWorld, 'sweptAgo'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
+export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<DocsLookWorld, 'sweptAgo'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
   unreleased(): boolean                             // main has app changes and an Unreleased section after the newest tag
   table(): Proc[]                                   // every process (ps)
@@ -329,11 +327,6 @@ export async function watch(w: WatchWorld): Promise<number> {
       systemsDue(w)                                 // the three systems' daily run, in a session of its own (systemsday.ts)
     } catch (e) {
       w.say(`watchdog: systems look failed (${e instanceof Error ? e.message : e})`)
-    }
-    try {
-      parkLook(w)                                   // parked items whose Waits are met go back to their lane (parkwaits.ts)
-    } catch (e) {
-      w.say(`watchdog: parked look failed (${e instanceof Error ? e.message : e})`)
     }
     try {
       groomLook(w)                                  // the queue groom's code check, and its model sweep when due (groomtick.ts)

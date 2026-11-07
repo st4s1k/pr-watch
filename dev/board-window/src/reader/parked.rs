@@ -20,14 +20,14 @@ pub struct ParkedRow {
     pub md: String,
 }
 
-/// What a wait is (parkwait.ts waitOf): met by a step done, by maintenance mode, or by the maintainer's word; else unknown
+/// What a wait is: met by a step done, by maintenance mode, or by the maintainer's word; else unknown
 fn known(wait: &str) -> bool {
     let w = wait.trim().to_lowercase();
     let step = w.strip_prefix("state machine step ").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()));
     step || w == "maintenance mode" || w == "the maintainer's word" || w == "the maintainer\u{2019}s word" || w == "the maintainers word"
 }
 
-/// The words a parked row shows for its waits (parkwait.ts waitLabel): "" for none
+/// The words a parked row shows for its waits: "" for none
 fn wait_label(waits: &[String]) -> String {
     match waits.iter().find(|w| !known(w)) {
         Some(bad) => format!("can't check '{}'", bad.trim()),

@@ -112,14 +112,7 @@ Three signals of the old state-machine.log reads are gone (the maintainer's yes 
 
 A signal closes when its key moves on. `state/flow.json` is `{at, failed, signals}`. A read that fails (prw missing, an
 exit code, no JSON, another version, no list) is one queue.log line, "watchdog: flow: <reason>", said again only when
-the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`reader/sleep.ts`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)"; a parked look that throws: "watchdog: parked look failed (<why>)").
-
-**The parked look** (each look; `runner/ts/parkwaits.ts`, `devboard/hooks/reader/parkwait.ts`): a parked item whose `Waits:`
-lines are all met goes back to its lane, its Waits cleared (`queuedir.mjs` `unparkAll`, by "the watchdog"). Kinds:
-`state machine step N` (met when done/ has `sm-stepN` or `sm-stepN-...` and none is queued or parked), `maintenance mode`
-(the file `state/MAINTENANCE`), `the maintainer's word` (never by itself). One line a condition, "Moved to queue: N items
-(<condition>)", in queue.log and to pr-watch-dev. A wait it cannot read keeps the item parked (its Parked row says "can't
-check '<text>'"); a move that fails is one Errors row, tried again at the next look. An item with no Waits is left alone.
+the reason changes; the signals stay as they were and are not told again. The Mac's sleep never counts as time in a state (`reader/sleep.ts`, as the stuck rule). A table field of the wrong kind is left out, never a stop of the watchdog (a look that throws is one queue.log line, "watchdog: cut or flow look failed (<why>)").
 
 One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps it) per look with something new, one
 line a new signal, once: said stays set. A session that is not there, or a send that fails, leaves them unsaid for the

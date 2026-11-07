@@ -52,7 +52,7 @@
 /* Stop watching a repo: the row greys until Save, with Undo */
 .repo-row.stopped > :not(.rundo) { opacity: .45; }
 .rundo { display: flex; align-items: center; gap: var(--space-s); margin-top: var(--space-xs); color: var(--muted); font-size: var(--size-small); }
-.rsw.off .switch { pointer-events: none; opacity: .5; }
+.rsw.off .cb { pointer-events: none; opacity: .5; }
 
 /* The two questions: Undo last save's list and Save changes? */
 dialog.sheetdlg { width: min(520px, calc(100vw - 32px)); padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-l); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }

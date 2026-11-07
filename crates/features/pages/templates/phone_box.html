@@ -1,5 +1,5 @@
 <div class="phone" id="phone-box" hx-get="/settings/phone/state?t={{ token }}" hx-trigger="every 5s" hx-swap="outerHTML">
-  <label class="rsw"><span class="switch"><input type="checkbox" id="f-tools_phone" aria-label="Open on your phone" hx-post="/settings/phone/switch?t={{ token }}" hx-vals='{"on": "{{ "0" if data.on else "1" }}"}' hx-target="#phone-box" hx-swap="outerHTML"{% if data.on %} checked{% endif %}><span class="track"></span></span> {{ "On" if data.on else "Off" }}</label>
+  <label class="rsw"><input type="checkbox" class="cb" id="f-tools_phone" aria-label="Open on your phone" hx-post="/settings/phone/switch?t={{ token }}" hx-vals='{"on": "{{ "0" if data.on else "1" }}"}' hx-target="#phone-box" hx-swap="outerHTML"{% if data.on %} checked{% endif %}> {{ "On" if data.on else "Off" }}</label>
   {% if data.url %}
   <div class="paddr"><code id="phone-url">{{ data.url }}</code><button type="button" id="phone-copy" data-copy="{{ data.url }}">Copy</button></div>
   <div class="pqr" id="phone-qr" role="img" aria-label="QR code of the address">{{ data.qr|safe }}</div>

@@ -1,7 +1,8 @@
 /* Settings › Automation (ui/automation/): the head of each group. Values from mockups/automation-tab's extra.css
    (.agroup); the rows are Settings' own. */
 @layer components {
-  .agroup { margin: 16px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--title); font-weight: 650; font-size: var(--size-body); }
+  .agroup { display: flex; align-items: center; gap: var(--space-s); margin: var(--space-m) 0 var(--space-xs); color: var(--title); font-weight: 650; font-size: var(--size-body); }
+  .agroup::after { content: ""; flex: 1; height: 1px; background: var(--line); }   /* a thin line runs right from the title to the content edge */
   #settings.searching .agroup { display: none; }   /* a search shows the matching rows only */
-  .secsub + .agroup { border-top: 0; padding-top: 0; margin-top: 4px; }
+  .secsub + .agroup { margin-top: var(--space-xs); }
 }

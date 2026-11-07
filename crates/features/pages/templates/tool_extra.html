@@ -1,5 +1,5 @@
 <div class="extra" data-extra="{{ data.which }}" data-on="{{ 1 if data.on else 0 }}">
-  <span class="switch"><input type="checkbox" id="f-{{ data.which }}" name="on" value="1" aria-label="{{ item.name }}"{% if data.on %} checked{% endif %}{% if data.locked %} disabled{% endif %} hx-post="/settings/claude/switch?t={{ token }}" hx-vals='{"which": "{{ data.which }}"}' hx-trigger="change" hx-target="#section-claude" hx-swap="outerHTML"><span class="track"></span></span>
+  <input type="checkbox" class="cb" id="f-{{ data.which }}" name="on" value="1" aria-label="{{ item.name }}"{% if data.on %} checked{% endif %}{% if data.locked %} disabled{% endif %} hx-post="/settings/claude/switch?t={{ token }}" hx-vals='{"which": "{{ data.which }}"}' hx-trigger="change" hx-target="#section-claude" hx-swap="outerHTML">
   <span class="meta">{{ data.status }}</span>
   {% if data.how %}
   <details class="how">

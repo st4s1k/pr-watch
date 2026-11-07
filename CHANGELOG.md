@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings: every toggle is a checkbox, in one column
+- **Changed** In every Settings section, the toggles are checkboxes like IntelliJ's: a dark box with a green tick, then the label, then the "?". Rows stand closer together, 29 px apart, in one column at any width. This replaces the two-column boxes of the last release. A group title has a thin line running right from it. A click on the label flips the box; the "?" does not. Keys, defaults and saving are as before.
+
 ## v1.312.1 · 2026-11-07
 
 ### Settings: a group's switches are boxes, two to a row on a wide page

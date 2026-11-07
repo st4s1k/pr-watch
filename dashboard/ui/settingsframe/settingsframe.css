@@ -50,24 +50,25 @@
   .field.wide .control { display: block; }
   .field .control > input[type=text], .field .control > input[type=number], .field .control > textarea { flex: 1; min-width: 0; }
   .field .control .err { flex-basis: 100%; }
-  .field.swf .control { min-height: 30px; }
 
-  /* a group's switches: a box each, its label and "?" at the left, the switch at the right edge; one full-width box per
-     row, two to a row once the content column (.cfgmain, the container) has 520 px. A click anywhere in a box but the "?"
-     flips its switch: the label's ::after covers the box. The keyboard stays on the switch, with its own ring. */
-  .cfgmain { container-type: inline-size; container-name: cfg; }
-  .agrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-s); margin: var(--space-s) 0 var(--space-m); }
-  .agrid > .field.swf { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-m);
-    min-width: 0; padding: var(--space-xs) 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--well); cursor: pointer; }
-  .agrid > .field.swf:hover { background: var(--grey-bg); }
-  .agrid > .field.swf > .top { align-items: center; flex: none; }
-  .agrid > .field.swf > .top .name { padding-top: 0; }
-  .agrid > .field.swf > .top .name::after { content: ""; position: absolute; inset: 0; }
-  .agrid > .field.swf > .top .swhelp { margin-top: 0; z-index: 1; }
-  .agrid > .field.swf > .controls { flex: none; }
-  @container cfg (min-width: 520px) {
-    .agrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
+  /* a toggle is a checkbox (the maintainer, 2026-11-07, IntelliJ's Settings): a dark box with a green tick, never a solid
+     green one. In a row of its own (.field.swf) it comes first, then the label, then the "?"; rows 29 px apart, flush
+     left, inset 20 px under a group title (.agroup). A click on the label flips it (a real label, for=), not the "?". */
+  .cb { appearance: none; position: relative; flex: none; box-sizing: border-box; width: 15px; height: 15px; margin: 0;
+    border: 1.5px solid var(--muted); border-radius: var(--radius-s); background: var(--bg); color: var(--text); }
+  .cb:checked { border-color: var(--primary-ink); }
+  .cb:checked::after { content: ""; position: absolute; left: 3.5px; top: .5px; width: 3px; height: 7px;
+    border: solid var(--primary-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .cb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cb:disabled { opacity: .5; }
+  .control > .cb { order: -1; }   /* a part's box comes before its words (Resume, From) */
+  .field.swf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 29px; padding: 0; border-top: 0; }
+  .agroup ~ .field.swf { padding-left: 20px; }
+  .field.swf .control { min-height: 0; }
+  .field.swf .top { align-items: center; }
+  .field.swf .name { padding-top: 0; }
+  .field.swf .top .swhelp { margin: 0 0 0 6px; }
+  .field.swf .err { flex-basis: 100%; }
   .plabel { color: var(--muted); font-size: var(--size-small); }
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }
@@ -79,7 +80,7 @@
   .field input[type=text], .field input[type=number], .field input[type=password], .repo-row input[type=text], .raddrow input,
   .changebox input[type=text], .addrow input[type=text] { width: 100%; padding: 6px 9px; border: 1px solid transparent;
     border-bottom: 1px solid var(--field-line); border-radius: 0; background: none; color: var(--text); font: inherit; }
-  .field:not(.wide) .control > input:first-child { margin-left: calc(-1 * var(--field-edge)); }
+  .field:not(.wide) .control > input:first-child:not(.cb) { margin-left: calc(-1 * var(--field-edge)); }
   .field input:not(:disabled):hover, .field input:focus, .repo-row input:not(:disabled):hover, .repo-row input:focus,
   .raddrow input:not(:disabled):hover, .raddrow input:focus, .changebox input:not(:disabled):hover, .changebox input:focus,
   .addrow input:not(:disabled):hover, .addrow input:focus { border: 1px solid var(--hl); border-radius: var(--radius-m); background: var(--bg); }
@@ -116,7 +117,9 @@
   .repo-row .rrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: var(--space-xs) var(--space-m); align-items: center; }
   .rid .rname { font-weight: 650; overflow-wrap: anywhere; }
   .rfull { color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
-  .rsw { display: flex; align-items: center; gap: var(--space-s); font-weight: 600; font-size: var(--size-small); }
+  .rsw, .rsw label { display: flex; align-items: center; gap: var(--space-s); }
+  .rsw { font-weight: 600; font-size: var(--size-small); }
+  .phone .rsw { min-height: 30px; }
   .rmore { border: 0; background: none; padding: 2px 9px; font-size: var(--size-sheet); line-height: 1; color: var(--muted); border-radius: var(--radius-s); }
   .rstop { padding: var(--space-xs) 12px; font-size: var(--size-small); }
   .rdetails[open] { margin-top: var(--space-s); padding: 10px 12px; border-radius: var(--radius-m); background: var(--grey-bg); }
@@ -161,7 +164,6 @@
     .actions { margin: var(--space-m) -16px 0; padding: 10px var(--space-l); border-radius: 0; flex-wrap: nowrap; }
     .field { grid-template-columns: 1fr; }
     .field .err { grid-column: 1; }
-    .field.swf { grid-template-columns: minmax(0, 1fr) auto; }
     .cfgsheet:not(.picked) .cfgmain, .cfgsheet:not(.picked) .cfgback { display: none; }
     .cfgsheet.picked .cfgside, .cfgsheet.picked .cfghead { display: none; }
     .cfgsheet.searching .cfgmain { display: block; }

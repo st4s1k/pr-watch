@@ -15,7 +15,7 @@ pub struct Checks {
     pub rows: Vec<FailedCheck>,
     /// Required checks that have not finished.
     pub pending: u32,
-    /// Every check of the head, required or not, but the repo's Stale main: none means no dot.
+    /// Every check of the head, required or not, but the repo's Stale main (it is never failing, pending or a row either): none means no dot.
     pub total: u32,
 }
 

@@ -308,6 +308,20 @@ fn a_failing_required_check_gets_one_short_pass_that_posts_one_comment_and_reads
 }
 
 #[test]
+fn a_red_stale_main_alone_gets_no_failing_check_pass() {
+    let w = World::new(&config("", ""));
+    let remote = remote(&w.s);
+    let stale = json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+        {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "isRequired": true,
+         "description": "main moved, update this branch", "createdAt": "2026-11-03T09:00:00Z"}]}}}}]}});
+    github(&w, &remote.head, &stale, &[]);
+    check(&w, T0);
+    check(&w, T1);
+    assert_eq!(pass(&w), None);
+    assert!(posts(&w).is_empty(), "{:?}", posts(&w));
+}
+
+#[test]
 fn the_failing_check_comment_replaces_the_one_before_and_a_stopped_pass_posts_nothing() {
     let w = World::new(&config("", ""));
     let mut remote = remote(&w.s);

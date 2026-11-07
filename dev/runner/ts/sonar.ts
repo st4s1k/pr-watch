@@ -13,7 +13,7 @@ export type SonarWorld = Pick<World, 'now' | 'say'> & {
   mainCommit(): string                              // origin/main now
   seen(): Seen | null                               // none: no scan yet
   saveSeen(s: Seen): void
-  scan(): { skipped?: string; failed?: string; note?: string }   // sonar-rescan.sh --quiet; skipped: Docker or the server is down; note: a stopped container was started
+  scan(): { skipped?: string; failed?: string; note?: string }   // run-queue.sh sonar-rescan --quiet; skipped: Docker or the server is down; note: a stopped container was started
   issues(): Issue[]                                 // the open reliability and security issues
   maintainability(): number                         // the open maintainability count
   add(item: Item, lane: 'bugs' | 'tools'): { ok: boolean; said: string }

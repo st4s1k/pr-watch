@@ -18,9 +18,9 @@
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         guard (dev-guard) before a tool call, the topic check, the session size reminder, the open topics at a new chat and after /clear, the settle mod (/clear and resume after /settle), the open-choice check (dev-open-question), and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
-# githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
-#         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer,
-#         pre-push holds a push to main while the ship lock is held
+# githooks core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (Rust, build it with the board part):
+#         pre-commit refuses personal and company strings (tests/strings.sh), commit-msg drops Claude's
+#         Co-Authored-By and footer, pre-push holds a push to main while the ship lock is held
 # rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
 # mirror  where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease
 #         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up
@@ -46,7 +46,7 @@ say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,33p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,34p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 [ -e "$T/state/queue.log" ] && ran_before=1 || ran_before=""     # before the work folders: ensuring dev/queue may write to it
 
@@ -248,9 +248,11 @@ memory() {
 
 githooks() {
   echo "Git hooks, core.hooksPath"
-  if [ "$(git -C "$REPO" config core.hooksPath)" = dev/git-hooks ]; then say "dev/git-hooks"
-  else git -C "$REPO" config core.hooksPath dev/git-hooks && say "dev/git-hooks (set)"
-  fi
+  local prw=$T/board-window/target/release/prw-dev
+  [ -x "$prw" ] || { need "dev/setup.sh board, then dev/setup.sh githooks"; return; }
+  local said
+  if said=$(PR_WATCH_TOOLS="$T" "$prw" run git-hooks 2>&1); then say "$said"
+  else say "$said"; need "dev/setup.sh board, then dev/setup.sh githooks"; fi
 }
 
 NEXTEST=0.9.150                                    # the pinned cargo-nextest, a prebuilt binary

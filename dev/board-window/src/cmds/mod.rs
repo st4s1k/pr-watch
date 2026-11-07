@@ -11,6 +11,8 @@ pub mod lanemark;
 pub mod overlap;
 pub mod restart;
 pub mod setsetting;
+pub mod sonar;
+pub mod sonarscan;
 pub mod switches;
 pub mod usage;
 
@@ -18,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each moved command: its name, its arguments and what it does (the words of `prw-dev run help`)
-const HELP: [(&str, &str, &str); 11] = [
+const HELP: [(&str, &str, &str); 14] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
@@ -29,6 +31,9 @@ const HELP: [(&str, &str, &str); 11] = [
     ("board-window", "[restart] [place]", "an old window's name for prw-dev."),
     ("overlap", "<item id | title start>", "each queued item, in any lane, that names a file the item names, with the shared files (the dev chat folds them by hand)."),
     ("groom-check", "[tick | tend | add <title>... | sweep [--now | on | off] | start]", "the queue groom's code checks over every lane, parked and later, no model: its flags written as asks into state/groom.json (nothing dropped). tick: the watchdog's call, at most hourly and on a queue change; tend: later or parked items whose needs are done go back, a down runner whose lane holds an item starts; add: whether just-added items need the model; sweep: the model sweep's task when one is due (--now: the weekly one even when none is; off: no sweep is due until on, the code check and tend go on); start: the devboard's Run, the model sweep now in its own tmux session, none while it runs."),
+    ("sonar-up", "", "makes sure the local SonarQube (localhost:9000) is up before a scan, starting its stopped Docker container: exit 0 up, 3 it cannot be (one line says why)."),
+    ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
+    ("git-hooks", "", "the git hooks installed: dev-git-hook linked as commit-msg, pre-commit and pre-push in state/git-hooks, and core.hooksPath set to that folder (dev/setup.sh githooks)."),
     ("usage", "[--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]", "no argument: the units used, the week in words, per day, the biggest sessions and the builds' share; --series: the week every 15 minutes as JSON, for the devboard's chart; --figures: the Usage card's numbers as JSON; --gate: before a build, exit 2 and the words why when it waits for room (R: what the builds running still spend, C: this build's cost, both in % of the week); --session: the units of those sessions alone; --since: all use since a moment; --calibrate: what /usage says now, W % of the week, F % of the 5 h window and when each resets."),
 ];
 
@@ -52,6 +57,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
         "overlap" => overlap::run(tools, rest),
         "groom-check" => groomcheck::run(tools, rest),
         "usage" => usage::run(tools, rest),
+        "git-hooks" => crate::githooks::install(tools),
         _ => return None,
     })
 }
@@ -87,6 +93,9 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
     };
+    if name == "sonar-up" || name == "sonar-rescan" {
+        return sonar::main(&tools, args); // they exit 3 when the server cannot be up, which `run` cannot
+    }
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     match run(&tools, args, board) {
         Some(Ok(said)) => {

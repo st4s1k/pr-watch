@@ -194,6 +194,7 @@ async fn host(state_dir: &std::path::Path, meta: Meta) -> Result<u8, String> {
         }
     }
     let code = exit_code(child.as_mut());
+    super::last::keep(state_dir, &meta.id, &screen(&terminal), clock::now());
     lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
     tokio::time::sleep(Duration::from_millis(200)).await;
     listener.close();
@@ -263,7 +264,10 @@ fn info(terminal: &Shared, meta: &Meta) -> serde_json::Value {
 fn screen(terminal: &Shared) -> serde_json::Value {
     let terminal = lock(terminal);
     let (rows, cols) = terminal.screen.screen().size();
-    json!({"cols": cols.get(), "rows": rows.get(), "lines": terminal.lines()})
+    json!({
+        "cols": cols.get(), "rows": rows.get(), "lines": terminal.lines(),
+        "ansi": terminal.screen.screen().contents_formatted(),
+    })
 }
 
 /// A message typed in as a line: pasted when the program asks for pastes, then Enter.

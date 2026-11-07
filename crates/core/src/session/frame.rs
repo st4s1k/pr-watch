@@ -25,7 +25,7 @@ pub enum Kind {
     Detach,
     /// To the host: a message typed in as a line; answered `Reply`.
     Send,
-    /// To the host: the screen as lines; answered `Reply` with JSON.
+    /// To the host: the screen as lines and as the terminal's own formatted text (`ansi`); answered `Reply` with JSON.
     Screen,
     /// To the host: what the session is; answered `Reply` with JSON.
     Info,

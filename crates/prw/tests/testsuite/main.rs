@@ -145,6 +145,7 @@ mod session_events;
 mod session_now;
 mod session_page;
 mod session_row;
+mod session_screen;
 mod session_skills;
 mod session_surface;
 mod session_ticket_folder;

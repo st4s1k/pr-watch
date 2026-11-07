@@ -1,6 +1,6 @@
 //! The fake terminal program, in place of claude where a test needs a session's screen. It says `ready`, then reads
 //! lines: `size` answers `size <cols>x<rows>`, `quit` ends it, any other line is appended to the file in
-//! `FAKE_TTY_LOG` and answered `got: <line>`. With `FAKE_TTY_ARGS` set, it first appends one JSON line there with
+//! `FAKE_TTY_LOG` and answered `got: <line>`; `paint` draws one line of every color and style a screen has. With `FAKE_TTY_ARGS` set, it first appends one JSON line there with
 //! how it was started: its `args`, its folder as `cwd` and the `env` that matters to a session. Started as
 //! `claude -p <prompt> ...` (a one-off turn) it answers with the text of the file in `FAKE_CLAUDE_ANSWER` and ends.
 use std::io::{BufRead, Write};
@@ -12,6 +12,11 @@ const ENV: [&str; 5] = [
     "GH_HOST",
     "PR_WATCH_BACKGROUND",
 ];
+
+/// One line for each kind of look: the 16 colors, a 256-color and an RGB one, and each style.
+const PAINT: &str = "\x1b[31mred\x1b[0m \x1b[92mbright-green\x1b[0m \x1b[44mblue-ground\x1b[0m \x1b[38;5;208morange256\x1b[0m \
+\x1b[38;2;1;2;3mrgb\x1b[0m \x1b[48;2;250;240;230mrgb-ground\x1b[0m\r\n\
+\x1b[1mbold\x1b[0m \x1b[2mdim\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4munder\x1b[0m \x1b[7minverse\x1b[0m \x1b[1;7;31mred-inverse\x1b[0m\r\n";
 
 /// `claude plugin install|uninstall <name> ...`: the plugin listed in (or taken out of) `~/.claude/plugins/
 /// installed_plugins.json`, as Claude Code keeps it; `marketplace add` and the rest just succeed.
@@ -79,6 +84,7 @@ fn main() {
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         match line.as_str() {
             "quit" => return,
+            "paint" => print!("{PAINT}"),
             "size" => {
                 let (cols, rows) = crossterm::terminal::size().unwrap_or((0, 0));
                 println!("size {cols}x{rows}");

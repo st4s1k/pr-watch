@@ -20,7 +20,7 @@ Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then 
 each sentence it lists, and say what changed.
 
 Before you post or save any text, save it to a file, run `prw writing check <file>` and fix each sentence it flags.
-When a file already holds older text, check only the new text: copy it to a scratch file and check that. Do not
+When a file already holds older text, copy only the new text to a scratch file and check that. Do not
 rewrite the older text.
 
 ## For every text

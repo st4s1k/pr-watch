@@ -6100,6 +6100,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Antigravity Argon before the subscription. Why: the maintainer, "I want to be able to configure in settings what I
   want for plan and for build, what kind of approach, not hardcode (no argon for planning) what if google releases a
   cool coding model", quiz "One per stage" and "Runner's model".
+  Then (2026-11-08, 01:32). The docs sweep and the errors triage run on Gemini 3.8 Flash through Antigravity again,
+  reversing "keep all claude" (2026-11-01). Saves up to 3 % of a week. Risk: Flash once called two unshipped items
+  shipped. The maintainer picked it (topic week-split).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they
@@ -6679,6 +6682,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: the maintainer, 14:21, "chevrons should be all aligned in settings and I think by aligning the contents fo the
   columns to the right". The dev chat picked one width for a column over text set to the right, because a label is
   read from its start. Then "yes" at 15:26 to the mock.
+  Then (2026-11-08, 01:32). XL builds run at high, not xhigh. 10 xhigh builds cost 3.3 % of a week (3.05 M each against
+  0.32 M at medium). The maintainer picked it (topic week-split).
 - **Chats settle by topic, not by size (2026-11-01).** Each topic has its own notes file (dev/topics/), kept in a
   done folder when finished; a new chat in the clone starts with only the open topics, one line each, like the skills
   list, and reads one topic's file when named. /settle checks the decision is recorded and the item queued, saves the

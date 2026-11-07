@@ -175,6 +175,14 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   toggles in settings replaced with intellij style checkboxes". Was: a group's switches were boxes, two to a row on a
   wide page (a container query on `.cfgmain` at 520 px), a lone switch a plain row with its switch; the maintainer had
   picked A (a line between the columns, 02:11), then B: "I actually like this" (02:15). B is replaced; A stays dropped.
+  Then (2026-11-07): a checkbox has one thin neutral line, ticked or empty (`--field-line`, 1 px). Only the tick is
+  green, so the green border above is gone. The row under the pointer gets a faint wash (the text colour at 5 %, as My
+  PRs' rows, no new token) and the pointer hand. On a checkbox row the wash covers only what clicks: the box, the label
+  and the "?". On a repo row in Repos it covers the whole row, which opens the repo. "Read my plan's usage" is a checkbox
+  row of its own. Its box is left of its title and the numbers sit under it. The "Spend less" line has its
+  "Model per review ›" link again. Why, the maintainer at 12:10: "can checkbox border not be colored and thinner?" and
+  "highlight on hover a bit to show what is selected and can be clicked". His quiz pick at 12:25: "Build B (Recommended)".
+  Was: a 1.5 px border, green when checked; no mark under the pointer; the Read box alone under the numbers.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

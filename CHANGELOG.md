@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Health list no longer shows two false red rows
+
+- **Fixed** After an update, Background reviews no longer turns red. The restarted server now works in its own
+  folder, and the login check runs in the state folder.
+- **Fixed** A teammate's PR with a failing check no longer gives a "State against the world" row.
+- **Changed** The login fix, `Run claude auth login in a terminal.`, shows only when Claude says it is logged out.
+  Any other failure shows its own words and `Open Logs.`.
+- **Changed** A Health line that began on another day says its date, not only the time.
+
 ## v1.319.0 · 2026-11-07
 
 ### Docs sweep: using, reviews, install, troubleshooting and settings pages

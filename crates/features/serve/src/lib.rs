@@ -9,6 +9,7 @@ mod exportpress;
 mod files;
 mod firstrun;
 mod fixpress;
+mod folder;
 mod guard;
 mod header;
 mod installpress;
@@ -58,6 +59,7 @@ pub fn run(
     registry: Registry,
     after_listen: Box<dyn FnOnce() + Send>,
 ) -> Reply {
+    folder::settle();
     let pages = page::find_dir(args.flag("--page-dir")).map_err(usage)?;
     let _lock = match once::take(state_dir, args.has("--restarted"))? {
         Ok(lock) => lock,

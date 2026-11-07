@@ -186,3 +186,73 @@ fn a_ticket_step_jira_contradicts_is_a_truth_problem() {
         "API-2: the app says Finishing since 09:00 UTC: Jira says To Do · app · truth"
     );
 }
+
+/// A kept `Merged` on a PR GitHub still says is open: the truth problem, when it is looked at from `now`.
+fn merged_while_open(s: &Sandbox, kept_at: &str, github_at: &str, now: &str) -> Option<String> {
+    pictures(s, kept_at, &[open(190, "")]);
+    let moved = s.prw_with(
+        &[("PRW_NOW", kept_at)],
+        "",
+        &[
+            "state",
+            "move",
+            "pr",
+            "orders#190",
+            "merged",
+            "--by",
+            "check",
+        ],
+    );
+    assert_eq!(moved.code, 0, "{}{}", moved.out, moved.err);
+    pictures(s, github_at, &[open(190, "")]);
+    found(s, now, "truth")
+}
+
+#[test]
+fn a_truth_line_of_another_day_says_its_date_and_one_of_today_only_the_time() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let today = merged_while_open(&s, T0, "2026-11-02T09:20:00Z", "2026-11-02T09:22:00Z");
+    assert_eq!(
+        today.as_deref(),
+        Some("orders#190: the app says Merged since 09:00 UTC: GitHub says open · app · truth")
+    );
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    let before = merged_while_open(&s, T0, "2026-11-03T09:20:00Z", "2026-11-03T09:22:00Z");
+    assert_eq!(
+        before.as_deref(),
+        Some("orders#190: the app says Merged since 2026-11-02 09:00 UTC: GitHub says open · app · truth")
+    );
+}
+
+fn failing(number: u32, mine: bool) -> Value {
+    json!({"key": format!("orders#{number}"), "mine": mine, "head": "h1", "base": "main", "reviews": [],
+        "checks": {"failing": 1, "total": 1}})
+}
+
+#[test]
+fn a_teammates_pr_with_a_failing_check_waits_for_github_with_no_truth_line() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    pictures(&s, T0, &[failing(191, false)]);
+    pictures(&s, "2026-11-02T09:20:00Z", &[failing(191, false)]);
+    // the teammate's PR waits for GitHub (the author's turn), whatever its checks say
+    assert_eq!(found(&s, "2026-11-02T09:22:00Z", "truth"), None);
+    let listed = s.prw_with(&[("PRW_NOW", T0)], "", &["state", "list", "pr", "--json"]);
+    let states: Vec<(String, String)> = listed.json()["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            (
+                one["key"].as_str().unwrap().into(),
+                one["state"].as_str().unwrap().into(),
+            )
+        })
+        .collect();
+    assert!(
+        states.contains(&("orders#191".into(), "waits_for_github".into())),
+        "{states:?}"
+    );
+}

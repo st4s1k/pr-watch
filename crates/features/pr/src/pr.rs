@@ -233,7 +233,6 @@ pub fn table() -> TableDef {
         .quiet(def, &quiet)
         .undraw(|row| row.from.is_none())
         .expecting(id(Pr::Merged), THEN_FINISHING)
-        .true_while(&[id(Pr::WaitsForGitHub)], &["open"])
         .true_while(&[id(Pr::Merging)], &["open", "merged", "gone"])
         .true_while(&[id(Pr::Merged)], &["merged", "gone"])
         .true_while(&[id(Pr::Closed)], &["gone"]);

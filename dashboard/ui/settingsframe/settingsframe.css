@@ -107,6 +107,8 @@
   .rcount { margin-left: auto; }
   .field.wide > .top .name { padding-top: 0; font-size: var(--size-title); font-weight: 650; color: var(--title); }
   .field.wide > .controls { margin-top: var(--space-s); }
+  .field.bare { border-top: 0; padding-top: 0; }
+  .field.bare > .controls { margin: 0 0 0 23px; }   /* the numbers under a box row stand in line with its label: 15 px box and 8 px gap */
 
   /* a choice: the system's select drawn as the dropdown's box (ui/dropdown/: its edge, its fill, its chevron) */
   select { appearance: none; -webkit-appearance: none; min-width: 160px; padding: 6px 28px 6px 9px; border: 1px solid var(--line);

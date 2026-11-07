@@ -48,3 +48,7 @@ do not count against the weekly usage numbers; the subscription stays for the ma
 
 **Why:** 2026-10-24 the maintainer picked "Now, until spent": the subscription week was at 98.3 % and the credit expires
 anyway. The 2026-10-22 "API credit used up" line was false (the credit was not granted yet): see DECISIONS.
+
+How much is left comes from the live quota read (the devboard's quota tooltip), never from a wait file in dev/state.
+On 2026-11-07 at 02:51 I said Argon was used up until Wed, because the file antigravity-gemini-until said so. The
+tooltip showed 100 % left. The file was stale.

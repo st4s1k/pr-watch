@@ -134,3 +134,5 @@
 | A dig names a button only after reading the code that draws it on that row. | dev/agents/dig.md | The plan-no-shell dig said API-4849 needed a hand Start or Resume. Its row draws neither. |
 | A ux-check runs on the build's final picture, and I look at it before showing it | dev/memory/talking-to-the-maintainer.md | The 12:48 ux-check never saw the Move row a later build moved; I showed the picture unchecked |
 | This chat is always pr-watch-dev; nothing renames it | dev/memory/session-name.md | A topic hook renamed the chat away after the maintainer typed away mode |
+| Read and open a mockup before relaying its pick or quizzing on it | dev/board-window/src/pngread.rs | Relayed the agent's pick A and quizzed with only a path, unread and unopened |
+| Judge a layout by alignment and boxes before distance | dev/memory/judging-a-layout.md | Rated A on distance; missed its zigzag switches and table lines |

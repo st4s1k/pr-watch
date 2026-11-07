@@ -127,7 +127,7 @@
   .repo-row.stopped summary.rhead { pointer-events: none; }
   .rsw { position: absolute; top: var(--space-s); right: 12px; z-index: 1; height: 40px; font-weight: 600; font-size: var(--size-small); }
   .rdetails[open] .rfields { margin-top: var(--space-xs); padding: 10px 12px; border-radius: var(--radius-m); background: var(--grey-bg); }
-  .rdetails .rfields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-xs) 12px; align-items: baseline; }
+  .rdetails .rfields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-xs) 12px; align-items: baseline; }   /* the label column fits the longest label: each stays on one line */
   .rstop { justify-self: start; white-space: nowrap; padding: var(--space-xs) 12px; font-size: var(--size-small); }
   @media (max-width: 700px) {   /* a phone: the switch drops to its own line under the card */
     .repo-row { display: flex; flex-direction: column; }

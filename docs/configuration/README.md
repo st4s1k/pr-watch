@@ -28,7 +28,7 @@ key in `config.json`, its default and its rule.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
 - [Claude Code](claude-code/README.md): the waiting PRs in your own sessions, permission rules.
 - [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.
-- [Advanced](advanced/README.md): the LaunchAgent name, the update branch.
+- [Advanced](advanced/README.md): the update branch.
 
 ![Settings](general/settings-general.png)
 
@@ -73,7 +73,7 @@ key in `config.json`, its default and its rule.
   5 min", "Repos: + web, − auth"), and which save it undoes; it changes nothing until you press the red **Undo these
   changes**. Settings stays open, with the form showing what it put back. With nothing to undo it is greyed, and its
   hover says why.
-- It reloads the watcher only when Manual is switched on or off, or the LaunchAgent name changes.
+- It reloads the watcher only when Manual is switched on or off.
 
 **A `config.json` that does not read** (a typo by hand) does not take the dashboard down. Its red line says what is
 wrong ("config.json does not parse: line 12: …") and that nothing is checked until it reads again, with **Open
@@ -103,7 +103,7 @@ in seconds.
 | `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
 | `session_list` | [Claude Code](claude-code/README.md) |
 | `phone_access` | [Phone](phone/README.md) |
-| `label`, `update_branch` | [Advanced](advanced/README.md) |
+| `update_branch` | [Advanced](advanced/README.md) |
 
 Only in `config.json`:
 

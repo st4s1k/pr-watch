@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Docs sweep: Advanced, Configuration, How it works, Phone
+
+- **Changed** Nothing changes for you, only the docs. They no longer mention the State folder or the LaunchAgent name
+  in Advanced, which has only Update from branch since v1.273.0.
+- **Changed** How it works says `prw serve` checks by itself and the old LaunchAgent is removed. The Phone page names
+  `prw`, not Python, in the macOS network question.
+- **Changed** The pictures `settings-advanced.png`, `settings-general.png` and `phone.png` are not retaken here.
+  No picture tool for them runs on this runner, and they are not drawn by hand.
+
 ## v1.316.0 · 2026-11-07
 
 ### The page can watch a session, part 2: the viewer

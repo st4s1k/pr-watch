@@ -7,18 +7,6 @@ Open it with ⚙, or the link `#settings/advanced`.
 
 ![Settings, Advanced](settings-advanced.png)
 
-### State folder
-
-It is no setting. PR Watch keeps its logs, errors, review state, switches and your own team presets in `~/.pr-watch`,
-or in the folder of the file `PR_WATCH_CONFIG` names, for a second copy on one Mac.
-
-### LaunchAgent name
-
-The name macOS runs the watcher under. Change it only to run a second copy of pr-watch next to this one. The
-watcher reloads.
-
-Key `label`, default `local.pr-watch`. Rule: letters, digits, dots, dashes only.
-
 ### Update from branch
 
 Change it only to install releases (tags like `v1.2.0`) from another branch. Empty: the branch this copy tracks.

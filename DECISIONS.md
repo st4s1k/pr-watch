@@ -6213,6 +6213,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   means checking..."). Why: the maintainer, 2026-11-07 01:45, "not only when dry, the groom is an overseer of the whole
   devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator".
   Was: "no timer, no question", and later was never looked at again.
+  Then (2026-11-07): a done item leaves the folder once a release carries it. The overseer deletes its json and its
+  text; git keeps them and the log line says which commit to restore from. One index on the queue branch keeps the
+  item's id, title, size, kind, sha and release, so a "Needs: item X done" check still holds. The item stays until Mark
+  all seen has passed it, so the Done list keeps its text. Why: the maintainer, 2026-11-07 02:26, "also queue groom
+  should cleanup released items, no need for them to occupy space". Built in groom-overseer, part 5. Was: done items
+  stayed in done/ for good (569 of them).
   Then (2026-10-27): an item that depends on other items is not parked. It stays in the queue with the items it needs
   listed (`Needs:`); the runner skips it, in any lane, until each needed item is done, and picks the next one. The board
   shows it in the queue list as "waits for <item title>", never under Parked; a needed item that was cut or does not

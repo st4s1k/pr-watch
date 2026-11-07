@@ -18,7 +18,6 @@ pub const RULES: &[(&str, &str)] = &[
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
     ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (pngread.rs)"),
-    ("build-load", "a build agent while the load is above twice the cores, the runners' hold: one build at a time, wait for the load"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it
@@ -28,11 +27,6 @@ pub fn refusal(hook: &Value) -> Option<String> {
 
 /// `refusal` with the local clock given (a test sets it)
 pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
-    refusal_with_load(hook, now, system_load())
-}
-
-/// `refusal_at` with the load given too: (1-minute load, cores), None when unreadable (a test sets it)
-pub fn refusal_with_load(hook: &Value, now: DateTime, load: Option<(f64, usize)>) -> Option<String> {
     let input = hook.get("tool_input")?;
     let text = |k: &str| input.get(k).and_then(Value::as_str);
     let tool = hook.get("tool_name")?.as_str()?;
@@ -45,7 +39,7 @@ pub fn refusal_with_load(hook: &Value, now: DateTime, load: Option<(f64, usize)>
         "Edit" | "Write" => text("file_path").filter(|p| p.contains("/dev/queue/")).map(|_| {
             "queue-edit: never edit a file under dev/queue/. Remove it and run `run-queue.sh queue-add`.".to_string()
         }),
-        "Agent" => agent(input, load),
+        "Agent" => agent(input),
         _ => None,
     }
 }
@@ -80,32 +74,11 @@ fn glob(path: &str, pattern: &str) -> Option<String> {
     (wide && pattern.contains("**")).then(wide_glob_message)
 }
 
-fn agent(input: &Value, load: Option<(f64, usize)>) -> Option<String> {
+fn agent(input: &Value) -> Option<String> {
     let kind = input.get("subagent_type").and_then(Value::as_str);
-    if let Some(held) = kind.filter(|k| *k == "build" || k.ends_with("(build)")).and_then(|_| build_load(load?)) {
-        return Some(held);
-    }
     let no_model = input.get("model").and_then(Value::as_str).is_none_or(str::is_empty);
     (no_model && matches!(kind, None | Some("general-purpose") | Some("Plan"))).then(|| {
         "agent-model: name a model. sonnet for work, opus only for a design debate or a hard bug (dev/specs/model-effort-tree.md).".into()
-    })
-}
-
-/// The Mac's 1-minute load and its cores; None when either cannot be read
-fn system_load() -> Option<(f64, usize)> {
-    let mut one = [0f64; 1];
-    // SAFETY: getloadavg fills at most the one slot we give it.
-    let got = unsafe { libc::getloadavg(one.as_mut_ptr(), 1) };
-    let cores = std::thread::available_parallelism().ok()?.get();
-    (got >= 1).then_some((one[0], cores))
-}
-
-// A build agent waits while the load is above the runners' hold, twice the cores. 2026-11-07, the dev chat added it:
-// three times it started builds beside the runners, and the load reached 218 on 10 cores.
-fn build_load((load, cores): (f64, usize)) -> Option<String> {
-    let hold = 2 * cores;
-    (load > hold as f64).then(|| {
-        format!("build-load: the load is {load:.0} on {cores} cores, above the runners' hold of {hold}. One build agent at a time: wait until the load is under {hold} (an until-loop in Bash run_in_background), or send \"go\" to a build agent that already waits.")
     })
 }
 

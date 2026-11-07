@@ -7,8 +7,11 @@
 //                                line "sweep due: daily|weekly" when the model should sweep
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
-//   groom-check sweep            when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
-//                                as begun; nothing when none is due
+//   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
+//                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
+//                                too): the due one, else the weekly one, due or not
+//   groom-check start            the devboard's Run: `run-queue.sh groom sweep` with PRW_GROOM_NOW=1 in the tmux session
+//                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
 mod sweep;
 mod world;
@@ -24,7 +27,10 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "usage: groom-check [tick | add <title>... | sweep]";
+const USAGE: &str = "usage: groom-check [tick | add <title>... | sweep [--now] | start]";
+
+/// The tmux session of a model sweep (runner/ts/groomtick.ts: SWEEP): the watchdog starts it, the devboard's Run too
+pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
@@ -122,12 +128,16 @@ fn queued_at(e: &Entry) -> i64 {
     civil.ok().and_then(|c| c.to_zoned(jiff::tz::TimeZone::system()).ok()).map_or(0, |z| z.timestamp().as_second())
 }
 
-fn sweep_now(tools: &Path, now: i64) -> Result<String, String> {
+fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let (w, state) = (load(tools), object(&state_file(tools)));
     let flags = checks::all(&w, tools);
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    let Some(kind) = due(now, &seen, gained.len(), fresh.len()) else { return Ok(String::new()) };
+    let kind = match due(now, &seen, gained.len(), fresh.len()) {
+        Some(kind) => kind,
+        None if asked => Sweep::Weekly,
+        None => return Ok(String::new()),
+    };
     let list = match kind {
         Sweep::Weekly => sweep::all_live(&w),
         Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, queued_at),
@@ -185,7 +195,9 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String>
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
         ["tick"] => tick(tools, now),
-        ["sweep"] => sweep_now(tools, now),
+        ["sweep"] => sweep_now(tools, now, false),
+        ["sweep", "--now"] => sweep_now(tools, now, true),
+        ["start"] => start(tools),
         ["add", titles @ ..] if !titles.is_empty() => {
             let w = load(tools);
             let flags = checks::all(&w, tools);
@@ -197,6 +209,32 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String>
     }
 }
 
+/// Starts the sweep session unless one lives: `has` says whether a tmux session of that name runs, `spawn` starts one
+/// detached with its command. The sweep is asked for now (PRW_GROOM_NOW), as the Run button means it
+pub fn start_with(tools: &Path, has: impl Fn(&str) -> bool, spawn: impl FnOnce(&str, &str) -> Result<(), String>) -> Result<String, String> {
+    if has(SWEEP) {
+        return Ok("a sweep already runs".into());
+    }
+    spawn(SWEEP, &format!("PRW_GROOM_NOW=1 {}/run-queue.sh groom sweep", tools.display()))?;
+    Ok(format!("sweep started: tmux attach -t {SWEEP}"))
+}
+
+fn tmux(args: &[&str]) -> Result<bool, String> {
+    let status = std::process::Command::new("tmux").args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    status.map(|s| s.success()).map_err(|e| format!("tmux: {e}"))
+}
+
+fn start(tools: &Path) -> Result<String, String> {
+    start_with(tools, |name| tmux(&["has-session", "-t", name]).unwrap_or(false), |name, command| {
+        tmux(&["new-session", "-d", "-s", name, command]).and_then(|ok| ok.then_some(()).ok_or_else(|| "tmux did not start the sweep".to_string()))
+    })
+}
+
 pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
-    run_at(tools, args, jiff::Timestamp::now().as_second())
+    let now = jiff::Timestamp::now().as_second();
+    // the sweep the Run button started asks for itself: the groom's sweep call is `groom-check sweep`, no more
+    if args == ["sweep"] && std::env::var_os("PRW_GROOM_NOW").is_some_and(|v| v == "1") {
+        return run_at(tools, &["sweep".into(), "--now".into()], now);
+    }
+    run_at(tools, args, now)
 }

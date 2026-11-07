@@ -79,6 +79,9 @@ me links always".
 And open each new mockup on screen yourself (`open <png>`) when you present it: 2026-10-27, "you didn't open the
 mockup". Again 2026-10-31, after a quiz that gave only a path: "you didn't show me what's drawn". So: `open` it and
 SendUserFile it (display render) BEFORE the quiz that asks about it, every time.
+Again 2026-11-07 02:16 (settings-two-columns): I relayed the agent's pick A and quizzed with only a path, without
+opening or reading the picture; the maintainer opened it, liked B, and asked "have you compared a and b?" then "or
+without opening the image for me". Order: Read the PNG, `open` it, compare, then pick and quiz.
 
 ## Check an agent's claim before relaying it
 

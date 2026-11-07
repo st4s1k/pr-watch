@@ -13,7 +13,6 @@ export function docsWorld(f) {
   return {
     t: f.t,
     repo: f.repo,
-    lane: f.lane,
     sweptAgo: () => ageOf(swept),
     allAgo: () => ageOf(sweptAll),
     swept: (all) => {

@@ -1,6 +1,6 @@
 // The feature, bug and tests runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
-// (originlock.ts: one Mac builds), the daily docs sweep (docsweep.ts), the inbox on the base (inbox.ts), the groom
+// (originlock.ts: one Mac builds), the inbox on the base (inbox.ts), the groom
 // after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's stateOf the same), or
@@ -43,7 +43,6 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
   turn(item: string): void                          // groom turn: the list's turn moves on past the item started
-  docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   subjects(from: string, to: string): string[]      // the commit subjects after <from> up to <to>, oldest first
   workAt(sha: string): Queued[]                     // the queue folder's items in order, as of that commit
@@ -240,7 +239,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
           continue
         }
       }
-      await w.docs()                                // once a day: a page that no longer matches the app is queued
       w.fetch()
       if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
       const from = start || base || w.mainHead()

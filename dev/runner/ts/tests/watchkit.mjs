@@ -63,6 +63,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     tables: () => ({ json: { version: 1, tables: [] } }),
     moves: () => ({ json: { version: 1, moves: [] } }),
     groomTick: () => '',
+    sweptAgo: () => 0,
     parkFacts: () => null,
     sortParked: () => null,
     unparkAll: () => [],

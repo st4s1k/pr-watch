@@ -20,7 +20,7 @@ import { SORT } from './parksort.ts'
 import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
-import { clocksSlept, darkWake, noRunner, readText } from './world.mjs'
+import { ageOf, clocksSlept, darkWake, noRunner, readText } from './world.mjs'
 
 const out = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? ''
 
@@ -64,6 +64,7 @@ export function watchWorld(given) {
     ...releaseClock(f.repo),
     groomTick: () => spawnSync(programOf(f.t), ['run', 'groom-check', 'tick'],
       { encoding: 'utf8', env: { ...process.env, PR_WATCH_TOOLS: f.t, PR_WATCH_REPO: f.repo } }).stdout ?? '',   // not built: ''
+    sweptAgo: () => ageOf(join(f.s, '.docswept')),
     parkFacts,
     sortParked: () => by('the watchdog', () => sortParked(SORT)),
     unparkAll: (back) => by('the watchdog', () => unparkAll(back)),

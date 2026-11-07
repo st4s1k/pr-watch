@@ -1,18 +1,19 @@
-// The daily docs sweep (runner/ts/docsweep.ts) on a made-up world: the feature runner only, once a day, every page once
-// a week, marked as begun before its session, its record afresh, its two queue.log lines (even when the session did not
-// finish), no session when nothing was released since the last sweep; its task names the pages, the releases and the
-// one last line. The item it queues: docsitem.test.mjs.
+// The daily docs sweep (runner/ts/docsweep.ts) on a made-up world: started by the watchdog once a day in its own tmux
+// session (held by a Pause, independent of the Features runner), every page once a week, marked as begun before its
+// session, its record afresh, its two queue.log lines (even when the session did not finish), no session when nothing
+// was released since the last sweep; its task names the pages, the releases and the one last line. The item it queues:
+// docsitem.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DAY, docsDay, sweepPrompt, WEEK } from '../docsweep.ts'
+import { DAY, DOCS_SWEEP, docsDay, docsLook, sweepPrompt, WEEK } from '../docsweep.ts'
 
-// A made-up world: the lane, the seconds since the last sweep and the last of every page (null: never), the releases
-// begin finds, the session's result; each step it took, in order
-function world({ lane = '', ago = null, allAgo = 2 * DAY, from = 'v1.2.0', upto = 'v1.3.1', result = 'READY docs' } = {}) {
+// A made-up world: the seconds since the last sweep and the last of every page (null: never), the releases begin finds,
+// the session's result; each step it took, in order
+function world({ ago = null, allAgo = 2 * DAY, from = 'v1.2.0', upto = 'v1.3.1', result = 'READY docs' } = {}) {
   const w = {
-    t: '/t', repo: '/r', lane, steps: [],
+    t: '/t', repo: '/r', steps: [],
     sweptAgo: () => ago,
     allAgo: () => allAgo,
     swept: (all) => w.steps.push(all ? 'swept all' : 'swept'),
@@ -84,12 +85,52 @@ test('nothing released since the last sweep: no session, nothing queued, said', 
   assert.deepEqual(w.steps, ['swept', 'begin', 'say docs sweep: nothing released since v1.3.1'])
 })
 
-test('the bug runner and the tools runner never sweep', async () => {
-  for (const lane of ['bugs', 'tools']) {
-    const w = world({ lane })
-    assert.equal(await docsDay(w), false)
-    assert.deepEqual(w.steps, [])
+test('now skips the day check', async () => {
+  const w = world({ ago: 60 })
+  assert.equal(await docsDay(w, true), true)
+  assert.equal(w.steps[0], 'swept')
+})
+
+function lookWorld({ has = () => false, held = () => false, ago = null } = {}) {
+  const w = {
+    t: '/t', started: [], said: [],
+    has, held,
+    sweptAgo: () => ago,
+    start: (name, cmd) => w.started.push([name, cmd]),
+    say: (line) => w.said.push(line),
   }
+  return w
+}
+
+test('docsLook starts it once a day', () => {
+  const due = lookWorld({ ago: DAY + 60 })
+  assert.equal(docsLook(due), true)
+  assert.deepEqual(due.started, [[DOCS_SWEEP, '/t/run-queue.sh docsweep run']])
+  assert.deepEqual(due.said, [`watchdog: started ${DOCS_SWEEP}`])
+  const running = lookWorld({ has: (s) => s === DOCS_SWEEP, ago: null })
+  assert.equal(docsLook(running), false)
+  assert.deepEqual(running.started, [])
+  const now = lookWorld({ ago: 60, held: () => true })
+  assert.equal(docsLook(now, true), true)
+  assert.deepEqual(now.started, [[DOCS_SWEEP, '/t/run-queue.sh docsweep run --now']])
+})
+
+test('a Pause holds it', () => {
+  const w = lookWorld({ held: () => true, ago: null })
+  assert.equal(docsLook(w), false)
+  assert.deepEqual(w.started, [])
+})
+
+test('it starts with the Features runner stopped', () => {
+  const w = lookWorld({ has: () => false, ago: null })
+  assert.equal(docsLook(w), true)
+  assert.deepEqual(w.started, [[DOCS_SWEEP, '/t/run-queue.sh docsweep run']])
+})
+
+test('a session that died a minute ago is not run again for a day', () => {
+  const w = lookWorld({ has: () => false, ago: 60 })
+  assert.equal(docsLook(w), false)
+  assert.deepEqual(w.started, [])
 })
 
 test("the sweep's task names the releases, the pages, how to note a drift and a picture, and the one last line", () => {

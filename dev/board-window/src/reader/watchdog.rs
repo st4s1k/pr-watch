@@ -18,13 +18,15 @@ pub struct Watchdog {
     pub running: Result<bool, String>,
     pub doctors: usize,
     pub full: Vec<Full>,
+    #[serde(default)]
+    pub each: Vec<(String, usize)>,
     pub last: String,
 }
 
 /// Before it is read: not known, said so
 impl Default for Watchdog {
     fn default() -> Self {
-        Watchdog { running: Err("not read".into()), doctors: 0, full: vec![], last: String::new() }
+        Watchdog { running: Err("not read".into()), doctors: 0, full: vec![], each: vec![], last: String::new() }
     }
 }
 
@@ -37,9 +39,9 @@ impl Watchdog {
 
 /// The watchdog as of `now` (seconds since 1970): `log` is queue.log's lines, `table` the process table or why it is none
 pub fn read(kept: &mut Kept, state: &Path, log: &[String], table: &Result<Vec<Proc>, String>, now: i64) -> Watchdog {
-    let (doctors, full) = doctors::read(kept, state, now);
+    let (doctors, full, each) = doctors::read(kept, state, now);
     let running = table.as_ref().map(|t| t.iter().any(|p| p.command.contains(COMMAND))).map_err(Clone::clone);
-    Watchdog { running, doctors, full, last: lines(log, "").0 }
+    Watchdog { running, doctors, full, each, last: lines(log, "").0 }
 }
 
 /// The text after the first `sep`, "" when it is not there

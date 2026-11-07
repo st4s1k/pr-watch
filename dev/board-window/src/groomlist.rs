@@ -2,17 +2,11 @@
 // item: its title, then its reasons (the asks' own words, each once, in one line). The check's words are plain
 // (cmds/groomcheck/checks.rs); a model-written ask brings its own.
 use crate::cards::chevron;
-use crate::controls::{action, button_face, Kind};
-use crate::icons::Icon;
 use crate::parts::{cut, fill};
-use crate::reader::groomclock::GroomClock;
 use crate::reader::waiting::Ask;
-use crate::run::cmd;
-use crate::tips::tip;
-use crate::widths::width;
 use crate::theme::{regular, BODY, TEXT, TEXT2, TEXT3};
-use crate::Board;
-use eframe::egui::{self, Align, Label, Layout, RichText, Sense, Ui};
+use crate::widths::width;
+use eframe::egui::{self, Label, RichText, Sense, Ui};
 
 /// The asks by item, in the order the titles first come, each reason once
 pub fn by_item(asks: &[Ask]) -> Vec<(&str, Vec<&str>)> {
@@ -27,25 +21,6 @@ pub fn by_item(asks: &[Ask]) -> Vec<(&str, Vec<&str>)> {
         }
     }
     out
-}
-
-/// The Groom row's end: the Run now button at the edge, the code check's clock left of it, and `left` (the count and the
-/// fold) in what is left. Run starts the model sweep now (`groom-check start`); while a sweep's session lives it reads
-/// "Running", greyed, and starts nothing
-pub fn with_clock<R>(ui: &mut Ui, b: &mut Board, clock: &GroomClock, left: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        if clock.running {
-            ui.add_enabled(false, button_face(Icon::Play, "Running", Kind::Plain)).on_disabled_hover_text(tip("Running", "groom"));
-        } else {
-            action(ui, b, Icon::Play, "Run now", "groom", Kind::Plain, cmd(&["groom-check", "start"]));
-        }
-        let line = ui.add(Label::new(RichText::new(&clock.line).font(regular(BODY)).color(TEXT3)).truncate());
-        if !clock.tip.is_empty() {
-            line.on_hover_text(&clock.tip);
-        }
-        ui.with_layout(Layout::left_to_right(Align::Center), left).inner
-    })
-    .inner
 }
 
 fn open_id() -> egui::Id {

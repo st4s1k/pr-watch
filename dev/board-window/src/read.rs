@@ -7,6 +7,7 @@ use crate::reader::holds::Holds;
 use crate::reader::lanes::GatePause;
 use crate::reader::originlock::BuildLock;
 use crate::reader::items::Listed;
+use crate::reader::jobrows::{self, Job};
 use crate::reader::later::LaterRow;
 use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
@@ -152,8 +153,16 @@ pub fn waiting(r: &Value) -> Waiting {
         Value::Null => Waiting::default(),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             let why = format!("waiting: {e}");
-            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), needs: Err(why.clone()), docs: Err(why), clock: Default::default() }
+            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), needs: Err(why) }
         }),
+    }
+}
+
+/// The background Claude jobs as the reader made them (reader/jobrows.rs); the four defaults before they are made
+pub fn jobs(r: &Value) -> Vec<Job> {
+    match &r["jobs"] {
+        Value::Null => jobrows::defaults(),
+        v => serde_json::from_value(v.clone()).unwrap_or_else(|_| jobrows::defaults()),
     }
 }
 
@@ -286,10 +295,15 @@ pub fn log(r: &Value) -> Result<Vec<String>, String> {
     }
 }
 
-/// A runner's session, when one runs: the one whose lane is the runner's (the features runner's has none)
+/// A runner's session, when one runs: the one whose lane is the runner's (the features runner's has none, and is no job)
 pub fn runner_session(r: &Value, lane: &str) -> Option<RunnerSession> {
     let own = if lane == "queue" { "" } else { lane };
-    sessions(r).runner.into_iter().find(|s| s.lane == own)
+    sessions(r).runner.into_iter().find(|s| s.lane == own && !crate::reader::settings::JOBS.iter().any(|(k, _, _)| *k == s.label))
+}
+
+/// A job's session, when one runs: the one whose label is the job's key
+pub fn job_session(r: &Value, key: &str) -> Option<RunnerSession> {
+    sessions(r).runner.into_iter().find(|s| s.label == key)
 }
 
 /// A lane's folder in dev/queue (the features lane's is app, the tests lane's tests)

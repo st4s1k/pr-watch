@@ -70,6 +70,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
         },
         |ui, b| {
             now(ui, b);
+            crate::jobs::jobs(ui, b);
             part(
                 ui,
                 b,
@@ -97,10 +98,21 @@ fn stop_now(b: &Board, cmd: Cmd) -> Ask {
 
 /// A runner's share of the week as the Share column says it: its words, the bar's length, and why it is not known when it is
 /// not (red, with the reason as its hover)
-struct Share {
-    words: String,
-    bar: f32,
-    why: Option<String>,
+pub(crate) struct Share {
+    pub(crate) words: String,
+    pub(crate) bar: f32,
+    pub(crate) why: Option<String>,
+}
+
+/// The largest share bar across the runners, the jobs and Others, at least 1.0
+pub(crate) fn most_share(shares: &Shares, unit: Option<f64>) -> f32 {
+    RUNNERS
+        .iter()
+        .map(|(k, _)| if k.is_empty() { "runner" } else { *k })
+        .chain(crate::reader::settings::JOBS.iter().map(|(k, _, _)| *k))
+        .chain(["others"])
+        .map(|k| share(shares, unit, k).bar)
+        .fold(1.0, f32::max)
 }
 
 /// A runner's row: its key, its name, its state, its share of the week, and whether it runs
@@ -122,11 +134,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
         })
         .collect();
     let others = share(&shares, unit, "others");
-    let most = rows
-        .iter()
-        .map(|x| x.3.bar)
-        .fold(others.bar, f32::max)
-        .max(1.0);
+    let most = most_share(&shares, unit);
     // the share column takes what is left of the card: a scroll area has no end, so the table is told where the card's is
     let label_w = rows
         .iter()
@@ -198,9 +206,9 @@ fn now(ui: &mut Ui, b: &mut Board) {
 /// the numbers lined up there. The bar is as long as the column leaves, so a wide card has a long bar (the same
 /// length for every row: the words' slot is as wide as the widest). No track behind the bar: a track reads as a
 /// scale to 100 %, and these only compare the runners
-fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
+pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
     let label_w = label_w + 4.0; // a point or two of air at the right edge, which would cut the % sign
-    let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(24.0);
+    let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(6.0);
     ui.scope(|ui| {
         ui.visuals_mut().extreme_bg_color = egui::Color32::TRANSPARENT;
         ui.add(
@@ -229,7 +237,7 @@ fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
 
 /// What a runner's own sessions used of the week: its units over the week's unit (the Usage card's way); "reading" until every
 /// session of the week was read once, and "unknown" in red, with the reason, when the shares or the unit cannot be said
-fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
+pub(crate) fn share(shares: &Shares, unit: Option<f64>, lane: &str) -> Share {
     let unknown = |why: String| Share { words: "unknown".into(), bar: 0.0, why: Some(why) };
     match (shares, unit) {
         (Err(why), _) => unknown(why.clone()),

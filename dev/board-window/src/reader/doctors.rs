@@ -29,17 +29,17 @@ pub struct Full {
     pub down: bool,
 }
 
-/// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label, tmux session. The first five
-/// are the runners
-const LANES: [(&str, &str, &str, &str, &str); 8] = [
-    ("app", "queue", "runner", "the runner", "pr-watch-queue"),
-    ("bugs", "bugs", "bugs", "the bug runner", "pr-watch-bugs"),
-    ("tests", "testfix", "testfix", "the tests runner", "pr-watch-testfix"),
-    ("tools", "tools", "tools", "the tools runner", "pr-watch-tools-runner"),
-    ("rust", "rust", "rust", "the Rust runner", "pr-watch-rust"),
-    ("suite", "tests", "tests", "the tests job", "pr-watch-tests"),
-    ("errors", "errors", "errors", "the errors loop", "pr-watch-errors"),
-    ("health", "health", "health", "the health loop", "pr-watch-health"),
+/// The lanes table's columns the doctors need: id, state name, session (the watchdog's key), label, tmux session, short name.
+/// The first five are the runners
+pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
+    ("app", "queue", "runner", "the runner", "pr-watch-queue", "Features"),
+    ("bugs", "bugs", "bugs", "the bug runner", "pr-watch-bugs", "Bugs"),
+    ("tests", "testfix", "testfix", "the tests runner", "pr-watch-testfix", "Tests"),
+    ("tools", "tools", "tools", "the tools runner", "pr-watch-tools-runner", "Tools"),
+    ("rust", "rust", "rust", "the Rust runner", "pr-watch-rust", "Rust"),
+    ("suite", "tests", "tests", "the tests job", "pr-watch-tests", "Tests job"),
+    ("errors", "errors", "errors", "the errors loop", "pr-watch-errors", "Errors loop"),
+    ("health", "health", "health", "the health loop", "pr-watch-health", "Health loop"),
 ];
 const RUNNERS: usize = 5;
 
@@ -67,14 +67,15 @@ fn hm(secs: i64) -> String {
     at.to_zoned(jiff::tz::TimeZone::system()).strftime("%H:%M").to_string()
 }
 
-/// The watchdog's `doctors` and `full` as of `now` (seconds since 1970)
-pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>) {
+/// The watchdog's `doctors`, `full` and each lane's count as of `now` (seconds since 1970)
+pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(String, usize)>) {
     let moved = kept.read(&state.join(".lane-ids")).is_some(); // the files are named by the ids
     let mut names: Vec<String> = std::fs::read_dir(state)
         .map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
         .unwrap_or_default();
     names.sort();
     let (mut most, mut full) = (0, Vec::new());
+    let mut each: Vec<(String, usize)> = LANES.iter().map(|l| (l.5.to_string(), 0)).collect();
     for file in names {
         let Some(named) = file.strip_prefix("lane-").and_then(|n| n.strip_suffix(".json")) else {
             continue;
@@ -89,6 +90,11 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>) {
             .filter(|t| *t > now - HOURS_12)
             .collect();
         times.sort_unstable();
+        if let Some(l) = lane {
+            if let Some(slot) = each.iter_mut().find(|(name, _)| name == l.5) {
+                slot.1 = times.len();
+            }
+        }
         most = most.max(times.len());
         if times.len() < MOST {
             continue;
@@ -102,7 +108,7 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>) {
             down: false,
         });
     }
-    (most, full)
+    (most, full, each)
 }
 
 /// What `down` needs besides the lanes: the runners and the lanes' In flight as read, the holds, the process table and tmux panes
@@ -126,7 +132,7 @@ pub fn down(full: &mut [Full], d: &Down) {
     }
     for x in full.iter_mut() {
         let Some(at) = LANES.iter().position(|l| l.2 == x.lane) else { continue };
-        let (_, state_name, _, _, tmux) = LANES[at];
+        let (_, state_name, _, _, tmux, _) = LANES[at];
         let top = at < RUNNERS && d.held.pause.as_ref().is_some_and(|p| p.by == By::You);
         let off = d.held.off.iter().any(|o| o == LANES[at].0);
         if planned(d.state, tmux, d.now.into()) || top || off || d.held.lanes.contains_key(state_name) {

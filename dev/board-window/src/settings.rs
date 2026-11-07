@@ -9,7 +9,7 @@
 // (reader/settings.rs): a value it does not know is shown red as it is stored, the reason on hover, never as a default.
 use crate::controls::{face_width, flip, pick};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{BySize, Known, LaneSet, Settings, SIZE_EFFORTS};
+use crate::reader::settings::{job, BySize, JobSet, Known, LaneSet, Settings, JOBS, JOB_EFFORTS, SIZE_EFFORTS};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::sources::{self, source_pick};
@@ -60,7 +60,11 @@ fn one_row_width(ui: &Ui) -> Option<f32> {
         })
     };
     let columns = [
-        LANES.iter().fold(words("Runner"), |m, l| m.max(text_width(ui, l, semibold(BODY)))),
+        LANES
+            .iter()
+            .copied()
+            .chain(JOBS.iter().map(|(_, n, _)| *n))
+            .fold(words("Runner"), |m, l| m.max(text_width(ui, l, semibold(BODY)))),
         widest(&|o| format!("{o} plan model"), "Plan model")?,
         widest(&|o| format!("{o} plan effort"), "Plan effort")?,
         widest(&|o| format!("{o} build model"), "Build model")?,
@@ -111,6 +115,31 @@ fn bad_value(why: &str) -> &str {
 /// A runner's settings; the runner's own defaults when the read has none for its key
 fn lane_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, LaneSet> {
     s.lanes.get(key).map_or_else(|| std::borrow::Cow::Owned(LaneSet::default()), std::borrow::Cow::Borrowed)
+}
+
+/// A background job's settings; its fallback when the read has none for its key
+fn job_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, JobSet> {
+    s.jobs
+        .get(key)
+        .map_or_else(|| std::borrow::Cow::Owned(job(&serde_json::Map::new(), key)), std::borrow::Cow::Borrowed)
+}
+
+/// A dropdown of a background job's model or effort (no By size)
+fn job_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, what: &str) {
+    let j = job_of(s, key);
+    let id = format!("{key} {what}");
+    let run = |value: &str| cmd(&["set-setting", key, what, value]);
+    if what == "model" {
+        match &j.model {
+            Ok(alias) => pick(ui, b, &id, &model(s, alias), &models(s), &[], None, |label| run(&model_key(s, label))),
+            Err(why) => red_pick(ui, b, &id, why, &models(s), |label| run(&model_key(s, label))),
+        }
+    } else {
+        match &j.effort {
+            Ok(e) => pick(ui, b, &id, &effort(e), &JOB_EFFORTS, &[], None, run),
+            Err(why) => red_pick(ui, b, &id, why, &JOB_EFFORTS, run),
+        }
+    }
 }
 
 /// A dropdown of a runner's plan or build: `what` is "model" or "effort"
@@ -310,6 +339,20 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings) {
                     });
                 });
             }
+            for (key, name, _) in JOBS {
+                body.row(CONTROL_HIGH, |mut row| {
+                    row.col(|ui| {
+                        ui.label(row_name(name));
+                    });
+                    for what in ["model", "effort"] {
+                        row.col(|ui| job_pick(ui, b, s, key, what));
+                    }
+                    row.col(|_| {});
+                    row.col(|_| {});
+                    row.col(|ui| source_pick(ui, b, s, key));
+                    row.col(|_| {});
+                });
+            }
         });
 }
 
@@ -355,6 +398,24 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings) {
                                 ui.label(RichText::new("Workflows").color(TEXT3));
                             });
                         });
+                    });
+                });
+            }
+            for (key, name, _) in JOBS {
+                body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
+                    row.col(|ui| {
+                        ui.label(row_name(name));
+                    });
+                    row.col(|ui| {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 4.0;
+                            job_pick(ui, b, s, key, "model");
+                            job_pick(ui, b, s, key, "effort");
+                        });
+                    });
+                    row.col(|_| {});
+                    row.col(|ui| {
+                        source_pick(ui, b, s, key);
                     });
                 });
             }

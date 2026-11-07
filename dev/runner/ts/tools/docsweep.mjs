@@ -30,16 +30,20 @@ import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isoSeconds, ymd } from '../../../devboard/hooks/reader/clock.ts'
 import { bullets, isSweep, item, laneOf, pictureLinks, pngSize, stillQueued, summary, swept, sweepPages } from '../docsitem.ts'
+import { DOCS_SWEEP, docsDay, docsLook } from '../docsweep.ts'
+import { docsWorld } from '../docsweepworld.mjs'
 import { deletePair, filesIn } from '../item.mjs'
 import { titleOf } from '../queuedir.ts'
 import { append, load as loadRecord, save } from '../records.mjs'
-import { folders } from '../world.mjs'
+import { tmuxWorld } from '../tmux.mjs'
+import { ageOf, folders, sayer } from '../world.mjs'
 
 export const USAGE = {
-  args: 'begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished]',
-  help: `the daily docs sweep's record (state/docsweep.json) and its queue item (the maintainer, 2026-10-13: "dont forget a docs sweep periodically\n` +
+  args: 'begin | drift <page> <old> <new> <vX.Y.Z> | picture <page> <picture> <vX.Y.Z> | queue [--unfinished] | run [--now] | start',
+  help: `the daily docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: "dont forget a docs sweep periodically\n` +
     `to keep everything up to date, images docs etc"). begin: the sweep starts; prints the releases it reads. drift, picture: the session found a page\n` +
-    'or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY.',
+    'or a picture that shows an old look. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY.\n' +
+    'run [--now]: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs.',
 }
 
 const f = folders()
@@ -193,7 +197,7 @@ function queue(finished) {
 
 const WRONG = `usage: run-queue.sh docsweep ${USAGE.args}`
 
-export function main(args) {
+export async function main(args) {
   const [how = ''] = args
   mkdirSync(f.s, { recursive: true })
   if (how === 'begin' && args.length === 1) begin()
@@ -208,6 +212,17 @@ export function main(args) {
     console.log(`picture to re-shoot on ${page}: ${picture}`)
   } else if (how === 'queue' && (args.length === 1 || (args.length === 2 && args[1] === '--unfinished'))) {
     queue(args.length === 1)
+  } else if (how === 'run' && (args.length === 1 || (args.length === 2 && args[1] === '--now'))) {
+    await docsDay(docsWorld(f), args[1] === '--now')
+  } else if (how === 'start' && args.length === 1) {
+    const started = docsLook({
+      t: f.t,
+      ...tmuxWorld,
+      say: sayer(f),
+      sweptAgo: () => ageOf(join(f.s, '.docswept')),
+      held: () => false,
+    }, true)
+    console.log(started ? `started ${DOCS_SWEEP}` : `${DOCS_SWEEP} is already running`)
   } else {
     console.error(WRONG)
     return 1

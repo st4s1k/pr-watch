@@ -100,11 +100,15 @@ pub fn name(model: &str) -> String {
     }
 }
 
-/// What a .how file says: the model or alias the session ran with first (the stage, if there is one, off)
+/// What a .how file says: the model or alias the session ran with first (the stage or job key, if there is one, off)
 fn ran_first(text: &str) -> String {
     let mut parts = text.lines().next().unwrap_or("").split(" · ").map(str::trim);
     let first = parts.next().unwrap_or("");
-    let first = if matches!(first, "plan" | "build" | "retry") { parts.next().unwrap_or("") } else { first };
+    let first = if matches!(first, "plan" | "build" | "retry" | "groom" | "docsweep" | "doctor" | "triage") {
+        parts.next().unwrap_or("")
+    } else {
+        first
+    };
     first.to_string()
 }
 

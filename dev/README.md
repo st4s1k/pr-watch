@@ -130,7 +130,7 @@ up to the calendar, their own budget, their own rate. Each keeps its own numbers
 
 `run-queue.sh start` works through `dev/queue/<lane>/` in tmux, one item at a time: the usage gate, then a fresh
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
-goes on a branch `stopped/pr-watch-dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
+goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item, pushes and releases; each failed check gets one fix session, then the item
 parks and the queue goes on. Shipping never waits for the full suite.
 - Tests go along but do not decide the release (the maintainer, 2026-10-23: "tests go along but don't decide the
@@ -151,7 +151,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.
 - Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and
   cheaper"; `specs/plan-build-split.md`): an item of size M or larger gets a plan session, then a build session that
-  follows the plan, test first. A build or fix that fails gets one more session on Opus, high, then today's path.
+  follows the plan, test first; the Rust lane gets no plan session and builds straight from the spec. A build or fix that fails gets one more session on Opus, high, then today's path.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never
@@ -177,8 +177,8 @@ parks and the queue goes on. Shipping never waits for the full suite.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (`runner/ts/mergedrivers.ts`). Only a replay that cannot stops the runner.
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
-  when I clear the session and go to sleep"): a suite still red after its fix session ships when each failing test
-  passes 3 of 3 alone, else the item is parked. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items.
+  when I clear the session and go to sleep"): shipping never runs the full suite; a failed check part reruns once alone,
+  and a pass is a flake, named in `flaky.log`. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items.
   A session stopped by the account's usage limit is tried again after the limit resets, never parked.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of
@@ -199,8 +199,7 @@ item and asks about each one it names. It never folds. While `dev/queue/rust/` h
 tools or app item with neither `Speeds:` nor `Placed: last` (DECISIONS 2026-11-03 22:30). `--force` skips it.
 
 Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
-one order of a list (pinned first, then turns over size, S S S M M L, and an item over 3 days old goes after the pinned
-ones). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
+one order of a list (pinned first, then S docs items, oldest first, then items over 3 days old, then the turns S S S M M L). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
 together, tools are another thing, groom it only when a tool item is added to the queue") one short groom session
 starts. It drops only what it proves shipped or duplicated and asks the maintainer about the rest. It carries out three
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
@@ -251,7 +250,7 @@ mockup B); % and $ are never on one axis.
 
 A runner can pick Antigravity (the maintainer, 2026-10-30: "I don't want any approvals blocking work", "make sure
 antigravity usage doesn't block work, if exhausted, switch"): its sessions start `agy -p` in the same folder, with no
-approvals and no input, on the Google AI Pro plan's Claude Sonnet 5.5 or Opus 5.5. None of it counts in the Claude week:
+approvals and no input, on the Google AI Pro plan. Builds and fixes try agy Claude first, then Gemini 4 Argon, then the subscription; each pool has its own wait file. None of it counts in the Claude week:
 the usage gate is not asked for such a runner, and it adds nothing to the others' `--running`.
 
 - Two master switches (Rust, `prw-dev run <command>`): `run-queue.sh api-credit` and `antigravity on|off` (state/antigravity.on). On also
@@ -343,7 +342,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 ## Health, the dev board and the session
 
 - `run-queue.sh health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
-  I healthy?" itself, five rules, each a function and a test (`runner/ts/tests/devhealth.test.mjs`). No AI, reads only.
+  I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a function and a test (`runner/ts/tests/devhealth.test.mjs`). No AI, reads only.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change ends "by you, on the board" or "by
   Claude, from the command line".
 - `run-queue.sh ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
@@ -357,7 +356,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 The dev board is a window of its own, the Rust crate `board-window/` drawn with egui (DECISIONS "The dev board is a
 window of its own, drawn with egui, not a Claude Code plugin"; the maintainer, 2026-10-29: "can't wait to get rid of
-this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Seven of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity` and the restart), `overlap`, `groom-check`, `usage` (every form) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
+this laggy devboard plugin/mod"). Open it: `/devboard` (`prw-dev open`), the PR Watch (Devboard) app, or `run-queue.sh prw-dev`. Ten of its own commands (`gate-set`, `lane-mark`, `endsession`, `set-setting`, `api-credit`, `antigravity`, the restart, `overlap`, `groom-check` and `usage`, every form) run in Rust, in the window's process and as `prw-dev run <command>` (`board-window/src/cmds/`); `run-queue.sh` forwards them there, and `prw-dev run help` says what each does. When main has newer window code it restarts itself in
 its place, unless a popup is open. If that build fails, "Restart to update" shows beside Live: it builds again, opens the new window in the same place and closes the old one. Left of them the header shows the Mac's load ("Load 12.0 · 10 cores" and 10 cells that fill up to
 the runners' limit of 20), and left of that Status (a green check, or an amber or red mark and a count) that opens a popup with Stuck, Watchdog, Builds (which Mac builds) and Read.
 Its layout and looks: `mockups/board-window/`. How it reads, acts and is tested: `specs/devboard.md` ("The window").

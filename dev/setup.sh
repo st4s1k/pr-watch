@@ -20,7 +20,8 @@
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at state/git-hooks, for every worktree: links to dev-git-hook (Rust, build it with the board part):
 #         pre-commit refuses personal and company strings (tests/strings.sh), commit-msg drops Claude's
-#         Co-Authored-By and footer, pre-push holds a push to main while the ship lock is held
+#         Co-Authored-By and footer, pre-push holds a push to main while the ship lock is held, post-merge runs the
+#         "Live after dev/setup.sh <parts>" parts of pulled commits (log: state/live-after.log)
 # rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
 # mirror  where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease
 #         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up
@@ -248,10 +249,9 @@ memory() {
 
 githooks() {
   echo "Git hooks, core.hooksPath"
-  local prw=$T/board-window/target/release/prw-dev
-  [ -x "$prw" ] || { need "dev/setup.sh board, then dev/setup.sh githooks"; return; }
   local said
-  if said=$(PR_WATCH_TOOLS="$T" "$prw" run git-hooks 2>&1); then say "$said"
+  # run-queue.sh builds the program first, so the links point at a build that has every hook (post-merge too)
+  if said=$("$T/run-queue.sh" git-hooks 2>&1); then say "$said"
   else say "$said"; need "dev/setup.sh board, then dev/setup.sh githooks"; fi
 }
 

@@ -3,7 +3,7 @@
 // job's Start job, Pause job, Resume job and Log (in the Test runs part, testruns.rs), with the suite log opened under
 // it (read by the window itself, no command).
 use crate::cards::{part, Head};
-use crate::controls::{action, Kind};
+use crate::controls::{self, action, Kind};
 use crate::icons::Icon;
 use crate::parts::{cut, quiet};
 use crate::read::{folder, holds, tests_job as job_of, Lane};
@@ -47,7 +47,7 @@ pub fn suite_log(ui: &mut Ui, b: &mut Board) {
         false,
         Head::new("TESTS SUITE LOG", "Suite log"),
         |ui, b| {
-            if action(ui, b, Icon::Close, "Close log", "tests job", Kind::Plain, vec![]) {
+            if controls::quiet(ui, b, Icon::Close, "Close log", "tests job", true, vec![]) {
                 b.suite = None;
             }
         },

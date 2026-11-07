@@ -6,6 +6,7 @@ use eframe::Storage;
 use serde_json::{json, Value};
 
 const LEFT: &str = "left column";
+const SESSION: &str = "session high"; // the session view's height, only once dragged
 const FOLDS: &str = "folds"; // {card: folded}, only the cards you touched
 const ROWS: &str = "rows"; // {list: how many rows}, usize::MAX for all
 const CHART: &str = "chart"; // "Week" or "Day"
@@ -20,6 +21,7 @@ fn object(s: &dyn Storage, key: &str) -> serde_json::Map<String, Value> {
 
 pub fn restore(b: &mut Board, s: &dyn Storage) {
     b.left = s.get_string(LEFT).and_then(|w| w.parse().ok()).unwrap_or(columns::LEFT);
+    b.session_high = s.get_string(SESSION).and_then(|h| h.parse().ok());
     for (key, folded) in object(s, FOLDS) {
         let Some(folded) = folded.as_bool() else { continue };
         b.touched.insert(key.clone(), folded);
@@ -42,6 +44,10 @@ pub fn restore(b: &mut Board, s: &dyn Storage) {
 
 pub fn save(b: &Board, s: &mut dyn Storage) {
     s.set_string(LEFT, b.left.to_string());
+    match b.session_high {
+        Some(high) => s.set_string(SESSION, high.to_string()),
+        None => s.remove_string(SESSION),
+    }
     s.set_string(FOLDS, json!(b.touched).to_string());
     s.set_string(ROWS, json!(b.rows).to_string());
     match b.picks.get("chart") {

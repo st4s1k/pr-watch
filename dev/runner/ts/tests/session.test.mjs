@@ -572,6 +572,42 @@ test('a resting Claude pool is passed over: a build starts on Argon; a plan neve
   assert.deepEqual(plan.calls.map((c) => c.bin), ['agy', 'claude'])
 })
 
+test('a docs sweep or triage whose setting is a Gemini model runs it on the Gemini pool alone, at its effort (nothing above high)', async () => {
+  const geminiOnly = (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription')
+  for (const [label, effort, id] of [['docsweep', 'medium', 'medium'], ['triage', 'max', 'high']]) {
+    const w = world({ source: geminiOnly, said: `gemini-3.8-flash ${effort} off`, runs: [{ answer: 'READY x\n', tokens: 7 }] })
+    await session(w, 'Sweep.', label)
+    assert.deepEqual([w.calls.length, w.calls[0].bin, argonRun(w, 0)], [1, 'agy', `gemini-3.8-flash-${id}`], label)
+    assert.match(w.said.at(-1), new RegExp(`gemini-3\\.8-flash-${id} · ${effort} · workflows off$`))
+    assert.deepEqual(JSON.parse(w.files.get(ANSWER.replace('build', label) + '.source')),
+      { source: 'antigravity', model: 'gemini-3.8-flash', effort: id, out_till: 0 })
+  }
+})
+
+test('Flash refused: the docs sweep goes on at once on the subscription with no Gemini model, and the log names what ran', async () => {
+  const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off',
+    runs: [{ answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
+  await session(w, 'Sweep.', 'docsweep')
+  assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])
+  assert.equal(w.calls[1].args.includes('--model'), false)
+  assert.deepEqual(w.refusals.map((r) => r[2]), ['gemini'])
+  assert.match(w.said.at(-1), /default · high · workflows off$/)
+})
+
+test('a docs sweep or triage on a Claude model stays on the Claude pool; a groom with a Gemini setting too; a build still has Argon second', async () => {
+  for (const label of ['docsweep', 'triage']) {
+    const w = world({ source: 'both', said: 'sonnet medium off', runs: [{ answer: 'READY x\n', tokens: 1 }] })
+    await session(w, 'Sweep.', label)
+    assert.deepEqual(bins(w), ['agy:claude-sonnet-5-5-medium'], label)
+  }
+  const groom = world({ source: 'both', said: 'gemini-3.8-flash high off', runs: [{ answer: 'READY x\n', tokens: 1 }] })
+  await session(groom, 'Groom.', 'groom')
+  assert.deepEqual(bins(groom), ['agy:claude-sonnet-5-5-high'])
+  const build = world({ source: 'both', said: 'opus medium off', runs: [{ answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
+  await session(build, 'Build.', 'build')
+  assert.deepEqual([argonRun(build, 0), argonRun(build, 1)], ['claude-opus-5-5-medium', 'gemini-4-argon-medium'])
+})
+
 test('both pools resting or off: a build runs on Claude Code at once', async () => {
   const w = world({ source: 'subscription' })
   await session(w, 'Do it.', 'build')

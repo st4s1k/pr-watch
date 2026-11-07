@@ -8,6 +8,8 @@ Open it with ⚙, or the link `#settings/usage`.
 
 ### What the tab shows
 
+The tab opens with the box **Read my plan's usage**, and the numbers sit under it.
+
 With the read on, the tab shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". Under it
 come your plan's numbers as `/usage` shows them, led by the plan's name (read from Claude Code's login): the week's %,
 when it resets, the 5-hour window's % and when they were read. A plan with no 5-hour limit, such as Ultra, has no window

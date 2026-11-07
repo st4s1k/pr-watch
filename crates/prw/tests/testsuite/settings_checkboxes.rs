@@ -231,3 +231,32 @@ fn the_row_under_the_pointer_gets_a_faint_wash_and_the_hand() {
     assert_eq!(got["whole"], true, "the whole row: {got}");
     assert_eq!(got["hand"], "pointer", "the row opens the repo: {got}");
 }
+
+/// "Read my plan's usage" is a box row like every other: its box left of its own title, on the one left edge of the
+/// rows, the numbers under it. Key, name of the field and its off value stay (`usage.read`, a hidden 0 before it).
+#[test]
+fn read_my_plans_usage_is_a_box_row_with_the_numbers_under_it() {
+    let (_s, server) = started();
+    let script = r#"
+  const row = document.getElementById('read-my-plan-s-usage'), box = row.querySelector('input.cb'), name = row.querySelector('.name');
+  const b = box.getBoundingClientRect(), n = name.getBoundingClientRect();
+  const numbers = document.getElementById('usage-numbers').getBoundingClientRect();
+  const edges = [...document.querySelectorAll('.field.swf input.cb')].map(i => Math.round(i.getBoundingClientRect().left));
+  return {box: [row.classList.contains('swf'), box.name, box.type, row.querySelector('input[type=hidden]').name, name.tagName],
+    left: b.right <= n.left && Math.abs((b.top + b.bottom) / 2 - (n.top + n.bottom) / 2) < 3,
+    under: numbers.top >= n.bottom && numbers.left >= b.left,
+    edge: edges.every(e => e === edges[0]), alone: row.querySelectorAll('.cb').length === 1, help: !!row.querySelector('.swhelp')};"#;
+    let Some(got) = browser::run_at(&server, "/settings/usage", 1240, script) else {
+        return;
+    };
+    assert_eq!(
+        got["box"],
+        json!([true, "usage.read", "checkbox", "usage.read", "LABEL"]),
+        "{got}"
+    );
+    assert_eq!(got["left"], true, "the box is left of its own title: {got}");
+    assert_eq!(got["under"], true, "the numbers sit under it: {got}");
+    assert_eq!(got["edge"], true, "one left edge for every box: {got}");
+    assert_eq!(got["alone"], true, "{got}");
+    assert_eq!(got["help"], true, "its ? stays: {got}");
+}

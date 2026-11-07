@@ -24,7 +24,7 @@
     </div>
     {% endfor %}
   </div>{% endset %}
-<div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}{% if item.models %} mrow{% endif %}{% if checkbox %} swf{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}">
-  {% if checkbox %}{{ controls }}{{ top }}{% else %}{{ top }}{{ controls }}{% endif %}
+<div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}{% if item.models %} mrow{% endif %}{% if item.bare %} bare{% endif %}{% if checkbox %} swf{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}"{% if item.bare %} role="group" aria-label="{{ item.name }}"{% endif %}>
+  {% if checkbox %}{{ controls }}{{ top }}{% elif item.bare %}{{ controls }}{% else %}{{ top }}{{ controls }}{% endif %}
 </div>
 {% endif %}

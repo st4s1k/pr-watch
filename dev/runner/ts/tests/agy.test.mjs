@@ -71,7 +71,10 @@ test('the Gemini pool rests apart from the Claude one', async (it) => {
 
 test('build and fix try the Claude pool then the Gemini pool on Argon (the lane effort, nothing above high); the rest Claude only', () => {
   for (const l of ['build', 'fix']) assert.deepEqual(poolsOf(l), ['claude', 'gemini'])
-  for (const l of ['plan', 'groom', 'doctor', 'triage', 'docs']) assert.deepEqual(poolsOf(l), ['claude'])
+  for (const l of ['plan', 'groom', 'doctor', 'triage', 'docs', 'docsweep']) assert.deepEqual(poolsOf(l, { model: 'sonnet', effort: '', flows: '' }), ['claude'])
+  for (const l of ['docsweep', 'triage']) assert.deepEqual(poolsOf(l, { model: 'gemini-3.8-flash', effort: '', flows: '' }), ['gemini'])
+  assert.deepEqual(poolsOf('groom', { model: 'gemini-3.8-flash', effort: '', flows: '' }), ['claude'])
+  assert.equal(agyModel({ model: 'gemini-3.8-flash', effort: 'max', flows: '' }, 'gemini'), 'gemini-3.8-flash-high')
   for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['max', 'high'], ['', 'high']]) {
     assert.equal(agyModel({ model: 'opus', effort, flows: '' }, 'gemini'), `gemini-4-argon-${id}`)
   }

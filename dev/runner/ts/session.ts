@@ -12,7 +12,7 @@
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { JOBS } from '../../devboard/hooks/reader/sessionsettings.ts'
-import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
+import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, isGemini, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
 import { modelNote } from './keepworking.ts'
@@ -220,7 +220,9 @@ export const endLines = (end: SessionEnd) => [end.answer, end.result,
 export async function session(w: SessionWorld, task: string, label: string, opts: SessionOpts = {}): Promise<SessionEnd> {
   const stage = opts.retry ? 'retry' : stageOf(label)
   const s = opts.retry ? RETRY : w.settings(stage, opts.size ?? '')
-  const ran = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
+  const ranOf = (m: string) => `${m || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
+  const ran = ranOf(s.model)
+  const cs = isGemini(s.model) ? { ...s, model: '' } : s   // the subscription has no Gemini: its own default model
   const how = `${stage} · ${ran}`                   // the .how file; queue.log's line has the stage when label is not it
   const costs = opts.plans?.length || opts.before?.length   // the dev board adds these sessions to this one's cost
     ? `${(opts.plans ?? []).join(' ')}\n${(opts.before ?? []).join(' ')}\n` : ''
@@ -237,7 +239,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   let cuts = 0
   let onAgy = false
   let outTill = 0                                   // when Antigravity's refusal ends, once it has refused here
-  const pools = poolsOf(label)                      // the Antigravity pools to try in turn, then the subscription
+  const pools = poolsOf(label, s)                    // the Antigravity pools to try in turn, then the subscription
   let at = 0                                        // the pool tried now
   let pool = pools[0]!
   const goOnAtOnce = (next: string, nextSid: string) => {   // the credit's end and Antigravity's: no cut counted, no wait
@@ -267,9 +269,9 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
-    w.write(answer + '.source', sourceOf(onAgy, s, pool, outTill))   // where it runs, for the board's row
+    w.write(answer + '.source', sourceOf(onAgy, onAgy ? s : cs, pool, outTill))   // where it runs, for the board's row
     if (onAgy) await w.claude(answer, label, agyArgs(sid ? prompt : prompt + '\n\n' + w.agyNote, sid, s, pool), 'agy')
-    else await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label), w.mcp))
+    else await w.claude(answer, label, claudeArgs(prompt, sid, cs, w.guard, sessionName(w.lane, label), w.mcp))
     const sidText = w.read(answer + '.sid')
     const own = sidText.split('\n')[0] ?? ''
     if (own && !onAgy && !sids.includes(own)) sids.push(own)
@@ -314,10 +316,10 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     cuts = 0                                        // Claude's cut-offs are counted from none
   }
   const used = onAgy ? tokensLine(Number(w.read(answer + '.tokens')) || 0) : w.usage(sids)
-  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', agyModel(s, pool)) : ran   // the log names the model that ran
+  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', agyModel(s, pool)) : onAgy ? ran : ranOf(cs.model)   // the log names the model that ran
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? shown : `${stage} · ${shown}`}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),
-    credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),
+    credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: cs.model || w.read(answer + '.model').trim(),
     stopped: false }
 }

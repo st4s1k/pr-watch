@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A delivered ticket shows Done as finished
+
+- **Fixed** In Stages, a ticket that reached Done now ends green, with "5 done · Done" and no "now" or "to go". Before,
+  its Done step showed amber, as if it still waited.
+- **Fixed** In a story's Stages, each delivered subtask has a green check, not an amber dot.
+
 ## v1.313.0 · 2026-11-07
 
 ### The running review card has one look

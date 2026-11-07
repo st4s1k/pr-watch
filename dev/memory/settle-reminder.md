@@ -58,5 +58,5 @@ skill myself. **Why:** that evening I twice ended a reply with "Time to /settle"
 hooks yet, then told me to change whatever made me ask. The size hook in dev/hooks/sessionsize.ts says the same now.
 
 Settle after every settled topic, at once. On the night of 2026-11-07 to 11-08 this chat settled about fifteen topics
-without one /settle, and the week split found the dev chat's own replies cost 22.6 % of the week, mostly context
-reread. The maintainer, 2026-11-08 01:32: "settle should happen after every settled topic". No size cap is wanted.
+without one /settle. The week split then found the dev chat's own replies cost 22.6 % of the week, mostly
+context reread. The maintainer, 2026-11-08 01:32: "settle should happen after every settled topic". No size cap is wanted.

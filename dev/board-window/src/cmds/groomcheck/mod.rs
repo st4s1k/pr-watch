@@ -3,8 +3,10 @@
 // in rust in the devboard app"). It reads every lane, parked and later, and writes what it finds as asks into
 // state/groom.json, the file the devboard shows under "Waiting on the side". It drops nothing.
 //   groom-check                  the checks now; the asks written whole (each ask of this check replaced by today's)
-//   groom-check tick             the watchdog's call: the checks at most once an hour and when the queue changed; the
-//                                line "sweep due: daily|weekly" when the model should sweep
+//   groom-check tick             the watchdog's call: tend, then the checks at most once an hour and when the queue
+//                                changed; the line "sweep due: daily|weekly" when the model should sweep
+//   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
+//                                runner whose lane holds an item starts
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
@@ -14,24 +16,31 @@
 //                                the watchdog uses (SWEEP); none while that session lives
 mod checks;
 mod sweep;
+mod tend;
 mod world;
 
 use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
-use self::world::{load, Entry, Place, World};
+pub use self::tend::tend_at;
+use self::world::{load, Place, World};
 use super::files::{object, say, update_record};
 use super::overlap::files;
 use crate::reader::items::{dots_off, Kind, Size};
+use crate::reader::{order, procs};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "usage: groom-check [tick | add <title>... | sweep [--now] | start]";
+const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
 
 /// The tmux session of a model sweep (runner/ts/groomtick.ts: SWEEP): the watchdog starts it, the devboard's Run too
 pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
+
+fn up_now() -> HashSet<String> {
+    procs::panes().into_iter().map(|(s, _)| s).collect()
+}
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
     tools.join("state/groom-check.json")
@@ -112,20 +121,16 @@ fn tick(tools: &Path, now: i64) -> Result<String, String> {
     if now - at < HOUR && same {
         return Ok(String::new());
     }
+    let tended = tend_at(tools, &up_now(), now)?;
     let w = load(tools);
     let (flags, report) = check(tools, &w, now)?;
+    let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
     Ok(match due(now, &seen, gained.len(), fresh.len()) {
         Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
         None => report,
     })
-}
-
-fn queued_at(e: &Entry) -> i64 {
-    let Some(q) = e.item.queued.as_deref() else { return 0 };
-    let civil: Result<jiff::civil::DateTime, _> = q.replace(' ', "T").parse();
-    civil.ok().and_then(|c| c.to_zoned(jiff::tz::TimeZone::system()).ok()).map_or(0, |z| z.timestamp().as_second())
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
@@ -140,7 +145,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     };
     let list = match kind {
         Sweep::Weekly => sweep::all_live(&w),
-        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, queued_at),
+        Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| order::queued(&e.item).unwrap_or(0)),
     };
     let titles: Vec<String> = w.decisions.iter().map(|t| sweep::hash(t)).collect();
     let keys: Vec<String> = flags.iter().map(key).collect();
@@ -195,6 +200,7 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String>
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
         ["tick"] => tick(tools, now),
+        ["tend"] => tend_at(tools, &up_now(), now),
         ["sweep"] => sweep_now(tools, now, false),
         ["sweep", "--now"] => sweep_now(tools, now, true),
         ["start"] => start(tools),

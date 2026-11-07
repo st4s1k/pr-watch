@@ -1,13 +1,14 @@
-// The watchdog's groom look (runner/ts/groomtick.ts): it asks the Rust code check (prw-dev run groom-check tick) each look and
-// starts the model sweep in a tmux session of its own when the check says one is due; not twice, not while the runners
-// are held. Made-up worlds. Run:
+// The watchdog's groom look (runner/ts/groomtick.ts): it asks the Rust code check (prw-dev run groom-check tick) each look,
+// tells pr-watch-dev the tick's moves and starts in one message, and starts the model sweep in a tmux session of its own
+// when the check says one is due; not twice, not while the runners are held. Made-up worlds. Run:
 //   node --no-warnings --test runner/ts/tests/groomtick.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { DEV } from '../flow.ts'
 import { groomLook, SWEEP } from '../groomtick.ts'
 
-function world(said, { held = false, running = false } = {}) {
-  const w = { t: '/t', asked: 0, started: [], lines: [] }
+function world(said, { held = false, running = false, told = { status: 'sent', why: '' } } = {}) {
+  const w = { t: '/t', asked: 0, started: [], lines: [], told: [] }
   return Object.assign(w, {
     groomTick: () => {
       w.asked++
@@ -17,6 +18,10 @@ function world(said, { held = false, running = false } = {}) {
     has: (name) => running && name === SWEEP,
     start: (name, command) => w.started.push([name, command]),
     say: (line) => w.lines.push(line),
+    tell: (name, text) => {
+      w.told.push([name, text])
+      return told
+    },
   })
 }
 
@@ -49,4 +54,35 @@ test('a sweep running already, or the runners held: not started again', () => {
     groomLook(w)
     assert.deepEqual(w.started, [])
   }
+})
+
+test("the tick's moves and starts are told to pr-watch-dev in one message", () => {
+  const w = world([
+    'groom moved: Devtools in Rust: later → queued, its needs are all done',
+    'groom started: pr-watch-rust: its lane holds 2 items',
+    'groom could not: start-tools: stopped',
+    'rust · Other item: needs x: no such item',
+    '1 flagged, 0 other notes',
+  ].join('\n'))
+  groomLook(w)
+  assert.deepEqual(w.told, [[DEV, [
+    'groom moved: Devtools in Rust: later → queued, its needs are all done',
+    'groom started: pr-watch-rust: its lane holds 2 items',
+    'groom could not: start-tools: stopped',
+  ].join('\n')]])
+  assert.deepEqual(w.lines, [])
+})
+
+test('a tick that moved nothing tells nobody', () => {
+  const w = world('rust · Other item: needs x: no such item\n1 flagged, 0 other notes')
+  groomLook(w)
+  assert.deepEqual(w.told, [])
+})
+
+test('an unreached dev chat is said in queue.log', () => {
+  const w = world('groom moved: Devtools in Rust: later → queued, its needs are all done', {
+    told: { status: 'unreached', why: 'no tmux session' },
+  })
+  groomLook(w)
+  assert.deepEqual(w.lines, ['watchdog: groom: pr-watch-dev not reached (no tmux session)'])
 })

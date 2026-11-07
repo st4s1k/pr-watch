@@ -4,10 +4,12 @@
 // title. No model, nothing real read.
 mod common;
 use common::Tools;
-use prw_dev::cmds::groomcheck::run_at;
+use prw_dev::cmds::groomcheck::{run_at, tend_at};
 use prw_dev::reader::{parked, waiting, Kept};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -322,4 +324,116 @@ fn the_sweep_session_starts_once_in_a_tmux_session_of_its_own_with_the_sweep_ask
     start_with(t.path(), |_| false, spawn).unwrap();
     let want = format!("PRW_GROOM_NOW=1 {}/run-queue.sh groom sweep", t.path().display());
     assert_eq!(*started.borrow(), [("pr-watch-groom-sweep".to_string(), want)]);
+}
+
+fn write_queue(t: &Tools, body: &str) {
+    let sh = t.path().join("run-queue.sh");
+    fs::write(&sh, format!("#!/bin/bash\n{body}\n")).unwrap();
+    fs::set_permissions(&sh, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn fake_queue(t: &Tools) {
+    write_queue(t, "echo \"$QUEUE_BY|$*\" >> \"$(dirname \"$0\")/calls.txt\"");
+}
+
+fn failing_queue(t: &Tools, why: &str) {
+    write_queue(t, &format!("echo \"{why}\" >&2\nexit 1"));
+}
+
+fn calls(t: &Tools) -> Vec<String> {
+    let text = fs::read_to_string(t.path().join("calls.txt")).unwrap_or_default();
+    let _ = fs::remove_file(t.path().join("calls.txt"));
+    text.lines().map(str::to_string).collect()
+}
+
+fn all_up() -> HashSet<String> {
+    ["pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-rust"]
+        .into_iter()
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn tend_brings_back_a_later_or_parked_item_whose_needs_are_all_done() {
+    let t = Tools::new("gc-tend-back");
+    fake_queue(&t);
+    done(&t, "python-goes");
+    t.item("rust", "queued-one", json!({"title": "Queued one."}));
+    t.item("later/tools", "devtools-rust", json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}));
+    t.item("parked/rust", "rust-session-screen", json!({"title": "The page watches a session.", "needs": ["python-goes"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    t.item("later/rust", "still-waits", json!({"title": "Still waits.", "needs": ["queued-one"], "valuable": "v"}));
+    t.item("later/rust", "no-needs", json!({"title": "No needs.", "valuable": "v"}));
+    let out = tend_at(t.path(), &all_up(), T0).unwrap();
+    assert_eq!(
+        calls(&t),
+        [
+            "the groom|queuedir queue-it tools devtools-rust",
+            "the groom|queuedir unpark rust rust-session-screen",
+        ]
+    );
+    assert!(out.contains("groom moved: The dev tools move to Rust: later → queued, its needs are all done"), "{out}");
+    assert!(out.contains("groom moved: The page watches a session: parked → queued, its needs are all done"), "{out}");
+}
+
+#[test]
+fn tend_fills_a_lane_only_up_to_five_and_a_bug_goes_first() {
+    let t = Tools::new("gc-tend-cap");
+    fake_queue(&t);
+    done(&t, "python-goes");
+    for i in 1..=4 {
+        t.item("app", &format!("q{i}"), json!({"title": format!("Queued {i}.")}));
+    }
+    t.item("later/app", "feat-one", json!({"title": "Feature one.", "kind": "feature", "needs": ["python-goes"], "valuable": "v"}));
+    t.item("later/app", "bug-one", json!({"title": "Bug one.", "kind": "bug", "needs": ["python-goes"], "valuable": "v"}));
+    tend_at(t.path(), &all_up(), T0).unwrap();
+    assert_eq!(calls(&t), ["the groom|queuedir queue-it app bug-one"]);
+}
+
+#[test]
+fn tend_starts_a_runner_that_is_down_while_its_lane_holds_an_item() {
+    let t = Tools::new("gc-tend-start");
+    fake_queue(&t);
+    t.item("rust", "r1", json!({"title": "Rust one."}));
+    let out = tend_at(t.path(), &HashSet::new(), T0).unwrap();
+    assert_eq!(calls(&t), ["the groom|start-rust"]);
+    assert_eq!(out, "groom started: pr-watch-rust: its lane holds 1 items");
+    let up: HashSet<String> = ["pr-watch-rust".to_string()].into_iter().collect();
+    assert_eq!(tend_at(t.path(), &up, T0).unwrap(), "");
+    assert!(calls(&t).is_empty());
+    t.file("state/.restart-pr-watch-rust", "");
+    assert_eq!(tend_at(t.path(), &HashSet::new(), T0).unwrap(), "");
+    assert!(calls(&t).is_empty());
+}
+
+#[test]
+fn tend_starts_no_runner_you_stopped_paused_or_turned_off() {
+    for (i, (rel, content)) in [
+        ("state/STOPPED", "2026-11-06T10:00:00 now\n".to_string()),
+        ("state/holds.json", json!({"paused": {"all": "2026-11-06T10:00:00"}}).to_string()),
+        ("state/holds.json", json!({"paused": {"rust": "2026-11-06T10:00:00"}}).to_string()),
+        ("state/holds.json", json!({"stopped": {"rust": {"why": ""}}}).to_string()),
+        ("state/holds.json", json!({"waiting": {"rust": "switched off: start turns it on"}}).to_string()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let t = Tools::new(&format!("gc-tend-held-{i}"));
+        fake_queue(&t);
+        t.item("rust", "r1", json!({"title": "Rust one."}));
+        t.file(rel, &content);
+        assert_eq!(tend_at(t.path(), &HashSet::new(), T0).unwrap(), "", "case {i}");
+        assert!(calls(&t).is_empty(), "case {i}");
+    }
+}
+
+#[test]
+fn a_move_that_fails_is_said_in_queue_log_and_in_the_report() {
+    let t = Tools::new("gc-tend-fail");
+    failing_queue(&t, "queue branch locked\nmore words");
+    done(&t, "python-goes");
+    t.item("later/tools", "devtools-rust", json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}));
+    let out = tend_at(t.path(), &all_up(), T0).unwrap();
+    assert_eq!(out, "groom could not: The dev tools move to Rust: queue branch locked");
+    let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
+    assert!(log.contains("groom could not: The dev tools move to Rust: queue branch locked"), "{log}");
 }

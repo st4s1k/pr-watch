@@ -6299,8 +6299,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   it (Recommended)". Was: the groom looked at queued items, asked about parked ones and never opened later.
   Then (2026-11-07, 03:09). The groom has its own model, effort and source in the devboard's Settings. Its state is a
   row of the Jobs table ("Background Claude jobs are jobs, not runners").
-- **Background Claude jobs are jobs, not runners. One Jobs table shows them, and each has its own model, effort and
-  source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane and no items. The
+- **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
+  model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
+  and no items. The
   devboard shows them in a Jobs table under Runners, in the same look. Each row has the job's state, its last run, its
   next run ("on trouble" for the doctors), its share of the week and its Session. The groom and the docs sweep also
   have Run now. The Settings table has a row for each job, with one model, one effort and a source. Each starts at
@@ -6313,6 +6314,22 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   by hand. They also asked to set its model and effort, and what the doctors are. A sixth runner would add a "not a
   lane" case to about 8 devboard files that count five runners. A runner's Start, load hold and build steps give a job
   nothing. The known pattern is a scheduled job with a Run now button, as in GitHub Actions. Tools item jobs-table.
+  Then (2026-11-07, 14:16). Each row says when its job runs, and a cron line in Settings sets it. The table also gets
+  the release cut, the tests job's night run and the Windows and Linux check. Next run shows the local time, the line
+  in words and any event rule, such as "after each release". The Groom row's times are its model sweep, with what the
+  last sweep did. Its hourly code check moves to the hover. The doctors and the errors triage start on trouble and
+  show that rule as text, and their off stays the Pause. Each job's row in Settings gets a When field with the line
+  and its words under it. The three timers' rows hold only that field. A wrong line is refused as you type, and an
+  empty line means Off. A job is due at the first watchdog look after a cron time. So a time missed while the Mac
+  sleeps runs at the next look, as anacron does. Its own rule still says whether there is work, such as a DECISIONS
+  change for the groom's sweep. The defaults keep today's times. The croner crate reads the line and writes its words,
+  with jiff. The docs sweep reads the changed pages daily and every page weekly.
+  Was: the heading said "One Jobs table shows them, and each has its own model, effort and source". Three jobs ran 24 h
+  after their last start, so their time of day drifted. The Groom row showed its code check's times, and only a
+  command turned its sweep off. This entry said the docs sweep ran once a day and left out the weekly read.
+  Why: on 2026-11-07 the maintainer asked that each job say when it runs and that it can be set. In their quiz they
+  picked a cron line with its words over three fixed choices. They also picked croner over cron and saffron, and the
+  three timers in the same item. Tools item job-when.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,

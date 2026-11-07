@@ -4,6 +4,7 @@
 // call's figures and its series are kept whole in state/.progress-usage and state/.progress-series, and the quota's
 // answer, or why it failed, in state/.progress-quota.json, where the read takes them, and each run asks for a read. After
 // each fetch the clone's main is checked for newer program code (restart.rs: Restart to update).
+// A quota answer also ends the refusal wait of a pool it shows above 0 % left (stalewait.rs).
 use notify::{RecursiveMode, Watcher};
 use crate::restart;
 use std::io::Read;
@@ -169,7 +170,12 @@ pub fn start(tools: &Path, calls: Calls, wake: Sender<()>, newer: Arc<AtomicBool
     let (quota_wake, quota_in) = (wake.clone(), tools.clone());
     let (quota_call, quota_dir) = (calls.quota.clone(), calls.quota_dir.clone());
     std::thread::spawn(move || loop {
-        keep(&quota_in, ".progress-quota.json", &quota_json(&ran(&quota_call, &quota_dir, QUOTA_LIMIT)));
+        let answer = ran(&quota_call, &quota_dir, QUOTA_LIMIT);
+        keep(&quota_in, ".progress-quota.json", &quota_json(&answer));
+        if let Ok(out) = &answer {   // a pool the read shows free loses its stale refusal wait (stalewait.rs)
+            let at = jiff::Timestamp::now().as_second();
+            crate::stalewait::clear(&quota_in.join("state"), &crate::reader::quota::Quota { at, limits: crate::reader::quota::parse(out) });
+        }
         if quota_wake.send(()).is_err() {
             return;
         }

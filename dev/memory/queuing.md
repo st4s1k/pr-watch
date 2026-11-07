@@ -21,6 +21,8 @@ queued item it fits, several at once, up to XL. A fold has no size cap. The main
 "I propose you to fold as soon as we discuss an item to add, you analyze the queue or section you want to add it to,
 and suggest folding if possible". The groom runs on a schedule, so it is not the one to fold. The fold-gain dig
 found that folds save check-lock time, not usage, and clash with main more often.
+Why it matters to the maintainer, 2026-11-08 01:07: ideas come in chunks, each a topic and then an item. Ideas with a
+common root fold together, since writing code is fast and waiting for the cargo check is slow.
 
 A fix with no choice in it goes in with `queue-add --force`, as the refusal itself says. On 2026-11-07 at 22:25 my
 brief told a queue agent never to force, and three such fixes came back refused, one round trip lost. At 22:14 I had

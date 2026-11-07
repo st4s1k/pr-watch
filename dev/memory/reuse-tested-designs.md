@@ -26,4 +26,4 @@ logrotate way. Never lean on GitHub repo settings: see [[github-settings-out-of-
 Our own tools count too. On 2026-11-07 at 12:07 the maintainer asked whether the mode mod should send the chat a
 message on Off. I wrote a topic file and was about to weigh options. The settle mod already sends "resume" the same
 way, and the maintainer said "you already know how to send commands and messages from the mod". When a tool of ours
-already does the thing, I build at once by its pattern and say so in one line, with no dig and no quiz.
+already does the thing, I build at once by its pattern. I say so in one line, with no dig and no quiz.

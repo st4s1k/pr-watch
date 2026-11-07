@@ -270,7 +270,7 @@ fn repo_rows(ask: &Ask, value: &str) -> Value {
                 .get(&format!("repos.{n}"))
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let details = ["short name", "host", "local folder"]
+            let details = ["short name", "host", "local folder", "auto-rebase check"]
                 .iter()
                 .any(|word| error.starts_with(word));
             json!({"n": n, "repo": row.repo, "on": row.review, "name": row.short(), "host": row.host,

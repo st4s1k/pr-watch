@@ -56,21 +56,21 @@ fn there_is_a_row_for_each_of_the_four_jobs() {
 fn the_doctors_and_the_triage_run_next_on_trouble() {
     let t = Tools::new("jobs-trouble");
     let now = local("2026-11-06T14:00:00").unwrap().timestamp().as_second();
-    t.file("state/lane-rust.json", &json!({"tries": format!("{}", now - 600)}).to_string());
+    t.file("state/lane-refactor.json", &json!({"tries": format!("{}", now - 600)}).to_string());
     t.file("sessions/20261106-130500-doctor.txt", "READY\n");
     t.file("sessions/20261106-121500-triage.txt", "READY\n");
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let doc = rows.iter().find(|j| j.key == "doctor").unwrap();
     let tri = rows.iter().find(|j| j.key == "triage").unwrap();
-    assert_eq!(doc.state, "Rust 1 of 3 in 12 h");
+    assert_eq!(doc.state, "Refactor 1 of 3 in 12 h");
     assert_eq!(doc.last, "13:05");
     assert_eq!(doc.next, "on trouble");
-    assert!(doc.tip.contains("Features: 0 of 3 in 12 h") && doc.tip.contains("Rust: 1 of 3 in 12 h"), "{}", doc.tip);
+    assert!(doc.tip.contains("Features: 0 of 3 in 12 h") && doc.tip.contains("Refactor: 1 of 3 in 12 h"), "{}", doc.tip);
     assert_eq!(tri.last, "12:15");
     assert_eq!(tri.next, "on trouble");
     let mut h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
     assert_eq!(h.query_all_by_label("on trouble").count(), 2);
-    hover(&mut h, "Rust 1 of 3 in 12 h");
+    hover(&mut h, "Refactor 1 of 3 in 12 h");
     h.get_by_label_contains("Features: 0 of 3 in 12 h");
 }
 

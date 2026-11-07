@@ -1,4 +1,4 @@
-// The In flight of the Features, Bugs, Tests and Rust lanes, read by the window from made-up files: a queue.log, a ps sample,
+// The In flight of the Features, Bugs, Tests and Refactor lanes, read by the window from made-up files: a queue.log, a ps sample,
 // the tmux panes given, real item, session and sleep-note files, and a temp git repo with commits and a tag. Four stages, each
 // waiting, running, done, failed or held; a stage that is stuck; the title of a part; what a build cost; the last release. No
 // tmux, no real state.
@@ -164,27 +164,27 @@ fn an_item_built_in_parts_reads_its_part_and_its_total() {
 #[test]
 fn an_item_marked_vip_is_vip_in_flight_under_its_part_title_and_as_builder_2s() {
     let mut w = Lanes::new("vip", &format!("{LOOPS}  201   200     9:00 claude -p go\n  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
-    w.panes.push(("pr-watch-rust-2".into(), "600".into()));
+    w.panes.push(("pr-watch-refactor-2".into(), "600".into()));
     let title = "One look across the app: each section one surface.";
     w.t.item("app", "one-look", json!({"title": title, "size": "L"}));
     w.t.file("queue/items/one-look.md", "Why: x.\nBuilt in five parts. Part 1 built 2026-10-29: the head.\nNext, part 2: the main page's rows (the rows only).\n");
-    w.t.item("rust", "second", json!({"title": "The second builder's item."}));
-    w.sessions.runner = vec![session("", "build", "201", 9, ""), session("rust2", "build", "601", 9, "")];
-    let log = [format!("10:20 start: {title}"), "10:21 [rust 2] start: The second builder's item.".to_string()];
+    w.t.item("refactor", "second", json!({"title": "The second builder's item."}));
+    w.sessions.runner = vec![session("", "build", "201", 9, ""), session("refactor2", "build", "601", 9, "")];
+    let log = [format!("10:20 start: {title}"), "10:21 [refactor 2] start: The second builder's item.".to_string()];
     let log: Vec<&str> = log.iter().map(String::as_str).collect();
-    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "rust2"));
+    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "refactor2"));
     assert_eq!(first.item, "One look across the app, part 2 of 5: the main page's rows");
     assert!(!first.vip && !second.vip, "no mark, no VIP");
     w.t.file("state/vip-queue.json", &json!([{"title": title}]).to_string());
-    w.t.file("state/vip-rust.json", &json!([{"title": "The second builder's item."}]).to_string());
-    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "rust2"));
+    w.t.file("state/vip-refactor.json", &json!([{"title": "The second builder's item."}]).to_string());
+    let (first, second) = (item_of(&w.flights(&log), "queue"), item_of(&w.flights(&log), "refactor2"));
     assert!(first.vip, "the part title is not the item's title: the id says it is marked");
     assert!(second.vip, "builder 2's item is not in the Rust rows: its id says it is marked");
     // an item that a VIP needs is VIP too
     w.t.file("state/vip-queue.json", "[]");
-    w.t.item("rust", "third", json!({"title": "A third.", "needs": ["second"]}));
-    w.t.file("state/vip-rust.json", &json!([{"title": "A third."}]).to_string());
-    assert!(item_of(&w.flights(&log), "rust2").vip, "what the VIP needs counts as VIP");
+    w.t.item("refactor", "third", json!({"title": "A third.", "needs": ["second"]}));
+    w.t.file("state/vip-refactor.json", &json!([{"title": "A third."}]).to_string());
+    assert!(item_of(&w.flights(&log), "refactor2").vip, "what the VIP needs counts as VIP");
 }
 
 #[test]
@@ -264,7 +264,7 @@ fn nothing_in_flight_is_the_last_release_or_nothing() {
 #[test]
 fn a_runner_that_could_not_be_read_has_no_in_flight_of_its_own() {
     let w = Lanes::new("unread", LOOPS);
-    let runners: Vec<_> = ["queue", "bugs", "testfix", "tools", "rust"].iter().map(|k| (*k, Err("ps: exit 1".to_string()))).collect();
+    let runners: Vec<_> = ["queue", "bugs", "testfix", "tools", "refactor"].iter().map(|k| (*k, Err("ps: exit 1".to_string()))).collect();
     let with = flight::Inputs { tools: w.t.path(), test_dir: &w.test, runners: &runners, apart: &[], log: &[], table: &[], panes: &[], sessions: &w.sessions, held: &w.held, built: &[], usual: &[], watchdog: &w.watchdog };
     assert!(flight::read(&mut Default::default(), &with, w.now).is_empty(), "its card already says why");
 }

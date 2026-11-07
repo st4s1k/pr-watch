@@ -1,6 +1,6 @@
 pr-watch-queue 100
 pr-watch-bugs 200
 pr-watch-testfix 300
-pr-watch-rust 500
+pr-watch-refactor 500
 pr-watch-tests 600
 pr-watch-watchdog 700

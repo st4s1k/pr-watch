@@ -1,6 +1,6 @@
 // The daily run's world for real (runner/ts/systemsday.ts): origin/main's head, fetched first; state/.systems-day, the head
 // the last daily run looked at; the files changed since it; the run on the private github.com copy (systemsworld.mjs),
-// pushed from the clone, which has the commit; queue-add with --force in the Rust lane for a fix item. Its folders:
+// pushed from the clone, which has the commit; queue-add with --force in the Bugs lane for a fix item. Its folders:
 // world.mjs's folders(). The push and the run are not tested for real (no test pushes or runs gh).
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

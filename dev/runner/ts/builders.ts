@@ -1,17 +1,17 @@
-// How many builders a lane has, and which item each holds (the Rust lane builds two at once; the maintainer,
+// How many builders a lane has, and which item each holds (the Refactor lane builds two at once; the maintainer,
 // 2026-11-03: "go with A"). Pure: the files are read in the world (buildworld.mjs, control.ts).
 import { sameTitle } from '../../devboard/hooks/reader/items.ts'
-import { RUST2 } from '../../devboard/hooks/reader/watchlanes.ts'
-import { RUST2 as RUST2_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { REFACTOR2 } from '../../devboard/hooks/reader/watchlanes.ts'
+import { REFACTOR2 as REFACTOR2_TAG } from '../../devboard/hooks/reader/lanes.ts'
 
-export { RUST2 }                                   // the second Rust builder's tmux session
-export { RUST2_TAG }                               // its queue.log tag, the board reader's twin
+export { REFACTOR2 }                                   // the second Refactor builder's tmux session
+export { REFACTOR2_TAG }                               // its queue.log tag, the board reader's twin
 
-// The lane's builders: state/sessions.json says {"rust": {"builders": 1}} to turn the second off; else rust 2, others 1
+// The lane's builders: state/sessions.json says {"refactor": {"builders": 1}} to turn the second off; else refactor 2, others 1
 export function buildersOf(sessionsText: string, lane: string): number {
-  if (lane !== 'rust') return 1
+  if (lane !== 'refactor') return 1
   try {
-    const n = JSON.parse(sessionsText)?.rust?.builders
+    const n = JSON.parse(sessionsText)?.refactor?.builders
     return n === 1 ? 1 : 2
   } catch {
     return 2

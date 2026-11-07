@@ -60,7 +60,7 @@ test("its lines in a lane's log move no ship's stage (hang.ts reads two spaces a
   for (const answer of [ALL, { ...ALL, windows: 'failure' }, { ...ALL, linux: '' }]) {
     const w = world(['Cargo.toml'], answer)
     systemsCheck(w, SHA)
-    const lines = w.said.map((line) => `2026-10-30 04:10 [rust] ${line}`)
+    const lines = w.said.map((line) => `2026-10-30 04:10 [refactor] ${line}`)
     const stage = shipStage(lines, new Date(2026, 9, 30, 4, 0), usuals(lines))
     assert.deepEqual([stage?.stage, stage?.first], ['Check', true], lines.join('\n'))   // still the ship's own first Check
   }

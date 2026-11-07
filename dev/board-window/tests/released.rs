@@ -165,10 +165,10 @@ fn a_git_that_fails_is_red() {
 #[test]
 fn two_systems_in_one_line_are_two_notes_the_same_twice_one() {
     let lines: Vec<String> = [
-        "2026-10-31 09:00 [rust] systems abc1234: fails on windows, linux",
+        "2026-10-31 09:00 [refactor] systems abc1234: fails on windows, linux",
         "2026-10-31 09:05 systems abc1234: fails on windows",
-        "2026-10-31 09:10 [rust] systems def5678: fails on linux",
-        "2026-10-30 09:00 [rust] systems 1111111: fails on windows", // over a day ago
+        "2026-10-31 09:10 [refactor] systems def5678: fails on linux",
+        "2026-10-30 09:00 [refactor] systems 1111111: fails on windows", // over a day ago
         "2026-10-31 09:15 systems abc12345: fails on mac",           // not a sha of 7
     ]
     .iter()

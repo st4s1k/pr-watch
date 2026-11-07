@@ -41,7 +41,7 @@
   ],
   "claim": null
  },
- "rust": {
+ "refactor": {
   "args": [
    "--cost",
    "0",

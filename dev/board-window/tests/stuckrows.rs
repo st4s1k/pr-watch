@@ -1,6 +1,6 @@
 // The stuck rows, made by the window from made-up files (the read in Rust, part 13): a queue.log, a ps sample, the tmux panes
 // given, real lane files in a temp state/. A runner stopped for a reason, a test that failed since the last pass, the bug,
-// tests and Rust runners off with items waiting, a lane out of doctors (red only while it is down), your Stop and Pause, and
+// tests and Refactor runners off with items waiting, a lane out of doctors (red only while it is down), your Stop and Pause, and
 // the watchdog off, which is not a row (Status's Watchdog row says it, so it is counted once).
 mod common;
 use prw_dev::reader::doctors::{self, Down, Full};
@@ -86,10 +86,10 @@ fn a_bug_runner_that_is_not_running_with_bugs_queued_is_amber() {
     // none waiting, or the Stop: no row
     assert_eq!(rows_of(&w, &["10:00 start: x"], &[("bugs", 0)], &dog(true, vec![]), false), vec![]);
     assert_eq!(rows_of(&w, &["10:00 start: x"], &[("bugs", 3)], &dog(true, vec![]), true), vec![]);
-    // the tests and Rust runners are told the same way
-    let rows = rows_of(&w, &["10:00 start: x"], &[("testfix", 1), ("rust", 2)], &dog(true, vec![]), false);
+    // the tests and Refactor runners are told the same way
+    let rows = rows_of(&w, &["10:00 start: x"], &[("testfix", 1), ("refactor", 2)], &dog(true, vec![]), false);
     let words: Vec<&str> = rows.iter().map(|r| r.what.as_str()).collect();
-    assert_eq!(words, vec!["1 failing test wait: the tests runner is not running", "2 Rust items wait: the Rust runner is not running"]);
+    assert_eq!(words, vec!["1 failing test wait: the tests runner is not running", "2 Refactor items wait: the Refactor runner is not running"]);
 }
 
 #[test]

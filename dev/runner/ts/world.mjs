@@ -14,7 +14,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { laneBy, RUNNERS as LANE_RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
 import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
-import { RUST2, RUST2_TAG } from './builders.ts'
+import { REFACTOR2, REFACTOR2_TAG } from './builders.ts'
 import { RUNNERS } from './hold.ts'
 import { filesIn, onceTo } from './item.mjs'
 import { pastLines } from './logrotateworld.mjs'
@@ -238,7 +238,7 @@ const OWN = {
   bugs: { dev: 'bugs', fix: 'bugfix', marks: 'bugs' },
   testfix: { dev: 'testfix', fix: 'testfix-fix', marks: 'testfix' },
   tools: { dev: 'dev', fix: 'fix', marks: '' },
-  rust: { dev: 'rust', fix: 'rust-fix', marks: 'rust' },
+  refactor: { dev: 'refactor', fix: 'refactor-fix', marks: 'refactor' },
 }
 const LANES = Object.fromEntries(LANE_RUNNERS.map((r) => [r.env, { ...OWN[r.env], pauses: r.state, tag: r.tag, stop: r.id }]))
 
@@ -257,10 +257,10 @@ export function folders(env = process.env) {
   const w = existsSync(w0) ? realpathSync(w0) : w0   // setup.sh's link to pr-watch-work.noindex: the real folder, always
   const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
-  const second = lane === 'rust' && env.BUILDER === '2'   // the Rust lane's second builder: its own folders and tag; its stop and pauses are the lane's
-  const own = second ? { ...LANES.rust, dev: 'rust-2', fix: 'rust-2-fix', marks: 'rust2', tag: RUST2_TAG } : LANES[lane] ?? LANES['']
+  const second = lane === 'refactor' && env.BUILDER === '2'   // the Refactor lane's second builder: its own folders and tag; its stop and pauses are the lane's
+  const own = second ? { ...LANES.refactor, dev: 'refactor-2', fix: 'refactor-2-fix', marks: 'refactor2', tag: REFACTOR2_TAG } : LANES[lane] ?? LANES['']
   return { builder: env.BUILDER || '1', t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
-    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane, tmux: second ? RUST2 : laneBy('env', lane)?.tmux ?? '',
+    dev: work(own.dev), fix: work(own.fix), marks: own.marks, stop: own.stop, tag: own.tag, lane, tmux: second ? REFACTOR2 : laneBy('env', lane)?.tmux ?? '',
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 

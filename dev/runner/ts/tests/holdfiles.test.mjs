@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const DEV = fileURLToPath(new URL('../../../', import.meta.url))
 const OLD = /['"`](?:PAUSED|STOP)(?:-[^'"`]*)?['"`]|PAUSED-\$|STOP-\$|PAUSE-AT|\.off-/
 const STOPPED = /['"`]STOPPED['"`]/
-const OWNERS = ['devboard/hooks/reader/holds.ts', 'runner/ts/control.ts', 'runner/ts/holdmove.mjs', 'runner/ts/laneids.mjs']   // they may name the old files (laneids.mjs gives them the ids first)
+const OWNERS = ['devboard/hooks/reader/holds.ts', 'runner/ts/control.ts', 'runner/ts/holdmove.mjs', 'runner/ts/laneids.mjs', 'runner/ts/lanerefactor.mjs']   // they may name the old files (laneids.mjs gives them the ids first)
 const code = (line) => line.replace(/\s\/\/ .*$/, '')
 const comment = (line) => /^(\/\/|#|\*)/.test(line.trim())
 
@@ -37,7 +37,7 @@ const found = (rule, except) => {
   return lines
 }
 
-test('no code but holds.ts, control.ts, holdmove.mjs and laneids.mjs names an old hold file', () => {
+test('no code but holds.ts, control.ts, holdmove.mjs, laneids.mjs and lanerefactor.mjs names an old hold file', () => {
   assert.deepEqual(found(OLD, OWNERS), [])
 })
 

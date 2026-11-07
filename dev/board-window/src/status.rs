@@ -100,7 +100,7 @@ fn watchdog_check(r: &Value) -> Check {
     let w = watchdog_of(r);
     let (_, mut tone, state) = watchdog_words(&w);
     let held = holds(r);
-    let runs = ["queue", "bugs", "testfix", "tools", "rust"].iter().any(|lane| runner_of(r, lane).is_ok_and(|x| x.running));
+    let runs = ["queue", "bugs", "testfix", "tools", "refactor"].iter().any(|lane| runner_of(r, lane).is_ok_and(|x| x.running));
     let alarm = w.running == Ok(false) && runs && held.stop.is_none() && !held.off.iter().any(|id| id == "watchdog");
     if w.running == Ok(false) && !alarm {
         tone = Tone::Plain;

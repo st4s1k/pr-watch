@@ -175,7 +175,7 @@ test('a build that finds its item already in the base gets no second session', a
   assert.equal(alreadyBuilt('FAILED x · red'), false)
 })
 
-test('a Rust item (noPlan) has no plan session whatever its size (the maintainer, 2026-10-30)', async () => {
+test('a Refactor item (noPlan) has no plan session whatever its size (the maintainer, 2026-10-30)', async () => {
   const w = kit({ size: 'L', ends: [ready] })
   w.run.noPlan = true
   await planAndBuild(w, w.run)

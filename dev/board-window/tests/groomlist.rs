@@ -19,9 +19,9 @@ fn board(t: &Tools) -> common::H {
 fn asked() -> Tools {
     let t = Tools::new("groomlist");
     for id in ["one", "two", "three"] {
-        t.item("rust", id, json!({}));
+        t.item("refactor", id, json!({}));
     }
-    let ask = |title: &str, why: &str| json!({"list": "rust", "title": title, "why": why, "by": "check"});
+    let ask = |title: &str, why: &str| json!({"list": "refactor", "title": title, "why": why, "by": "check"});
     let asks = json!({"at": "2026-11-06T12:00:00", "asks": [
         ask("Title of one", "parked, and its needs are all done: is it still waiting?"),
         ask("Title of one", "names a file git deleted: bin/old.py"),
@@ -74,8 +74,8 @@ fn its_fold_opens_one_line_per_item_with_its_reasons_once_each() {
 #[test]
 fn one_item_is_not_items() {
     let t = Tools::new("groomlist-one");
-    t.item("rust", "one", json!({}));
-    t.file("state/groom.json", &json!({"at": "2026-11-06T12:00:00", "asks": [{"list": "rust", "title": "Title of one", "why": "w"}]}).to_string());
+    t.item("refactor", "one", json!({}));
+    t.file("state/groom.json", &json!({"at": "2026-11-06T12:00:00", "asks": [{"list": "refactor", "title": "Title of one", "why": "w"}]}).to_string());
     board(&t).get_by_label_contains("· 1 item");
 }
 

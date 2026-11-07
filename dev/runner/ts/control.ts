@@ -3,14 +3,14 @@
 // stopped after their items; Pause and Resume; the status in a few lines. Pure: the runner's world comes in as a
 // ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS as BUG_TAG, RUST as RUST_TAG, TESTFIX as TESTFIX_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
+import { BUGS as BUG_TAG, REFACTOR as REFACTOR_TAG, TESTFIX as TESTFIX_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
 import { ALL, held, heldWords, HOLDS, holdsRead, oldNames, oldPauseAt, OFF_WHY, WATCHDOG_KEY, type Kind, type Stop } from
   '../../devboard/hooks/reader/holds.ts'
 import { idOf, LANE_IDS, laneBy, LANE_ROWS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
-import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, QUEUE, RUNNER_PAUSES, RUST, TESTFIX, TESTS, TOOLS } from
+import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, QUEUE, RUNNER_PAUSES, REFACTOR, TESTFIX, TESTS, TOOLS } from
   '../../devboard/hooks/reader/watchlanes.ts'
-import { buildersOf, RUST2 } from './builders.ts'
+import { buildersOf, REFACTOR2 } from './builders.ts'
 import { addHeld, heldStart } from './heldflight.ts'
 import { REACHED } from './pauseat.ts'
 
@@ -35,7 +35,7 @@ export type ControlWorld = TmuxWorld & {
   named(start: string): string[]                    // the files in state/ whose names begin so, in name order
   forgetSeen(): void                                // every lane's seen mark gone (lane-<lane>.json)
   pids(lane?: string): string[]                     // the pids the runners' sessions wrote (sessions/*.pid); with
-  // <lane> (queue, bugs, testfix, tools, rust), only that runner's: the sessions its own Pause holds
+  // <lane> (queue, bugs, testfix, tools, refactor), only that runner's: the sessions its own Pause holds
   end(pid: string): void                            // that process ended (kill)
   tail(n: number): string[]                         // queue.log's last <n> lines
   say(line: string): void                           // a queue.log line
@@ -50,14 +50,14 @@ export type ControlWorld = TmuxWorld & {
 export const whoIs = (w: Pick<ControlWorld, 'board'>) => (w.board ? 'by you, on the board' : 'by Claude, from the command line')
 
 export const WATCHDOG = 'pr-watch-watchdog'
-export { BUGS, ERRORS, HEALTH, QUEUE, RUST, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
+export { BUGS, ERRORS, HEALTH, QUEUE, REFACTOR, TESTFIX, TESTS, TOOLS }   // the lanes' (devboard/hooks/reader/watchlanes.ts)
 export const RESTART = 'pr-watch-restart'
 export const MARK = '.restart-'                     // state/.restart-<tmux session>: that runner restarts (restart.ts)
 export const STOP = 'pr-watch-stop'
 
 // Each runner's tmux session and its lane id
 export const RUNNERS = [{ name: QUEUE, id: 'app' }, { name: BUGS, id: 'bugs' }, { name: TESTFIX, id: 'tests' },
-  { name: TOOLS, id: 'tools' }, { name: RUST, id: 'rust' }, { name: RUST2, id: 'rust' }] as const
+  { name: TOOLS, id: 'tools' }, { name: REFACTOR, id: 'refactor' }, { name: REFACTOR2, id: 'refactor' }] as const
 
 type Reading = Pick<ControlWorld, 'there' | 'read'>
 type Writing = Pick<ControlWorld, 'there' | 'read' | 'remove' | 'update'>
@@ -104,11 +104,11 @@ const NICE = 'nice -n 10 caffeinate -i'             // no idle sleep while it wo
 // tests mostly to the 2 efficiency cores, one test 9.1 s against 6.3 s, and the full suite took 44 min (the
 // maintainer: "even our services run under 15 min")
 
-// A runner's tmux command; <first>: a built commit the feature, bug, tests or Rust runner ships first (the watchdog's
+// A runner's tmux command; <first>: a built commit the feature, bug, tests or Refactor runner ships first (the watchdog's
 // restart of a lane whose ship hung); LANE= is the lane's env name in the lanes table ('' for the feature runner)
 const runnerCommand = (t: string, name: string, first: string) => {
   if (name === TOOLS) return `LANE=tools ${NICE} ${t}/runner/tools-runner.sh loop`
-  if (name === RUST2) return `LANE=rust BUILDER=2 FIRST=${first} ${NICE} ${t}/run-queue.sh loop`   // the Rust lane's second builder
+  if (name === REFACTOR2) return `LANE=refactor BUILDER=2 FIRST=${first} ${NICE} ${t}/run-queue.sh loop`   // the Refactor lane's second builder
   const lane = laneBy('tmux', name)?.env
   return `${lane ? `LANE=${lane} ` : ''}FIRST=${first} ${NICE} ${t}/run-queue.sh loop`
 }
@@ -144,9 +144,9 @@ export function startRunner(w: ControlWorld, name: string, first = ''): boolean 
   return true
 }
 
-// The Rust lane's second builder started, unless state/sessions.json says one builder (builders.ts)
-const startSecondRust = (w: ControlWorld) => {
-  if (buildersOf(w.read('sessions.json'), 'rust') === 2) startRunner(w, RUST2)
+// The Refactor lane's second builder started, unless state/sessions.json says one builder (builders.ts)
+const startSecondRefactor = (w: ControlWorld) => {
+  if (buildersOf(w.read('sessions.json'), 'refactor') === 2) startRunner(w, REFACTOR2)
 }
 
 // run-queue.sh start [sha]: every loop that does not run starts (the watchdog, the health loop, the errors loop, the
@@ -157,27 +157,27 @@ export function startAll(w: ControlWorld, first: string) {
   startRunner(w, BUGS)
   startRunner(w, TESTFIX)
   startRunner(w, TOOLS)
-  startRunner(w, RUST)
-  startSecondRust(w)
+  startRunner(w, REFACTOR)
+  startSecondRefactor(w)
   if (!startRunner(w, QUEUE, first)) return w.print(`already running: tmux attach -t ${QUEUE}`)
   if (!w.has(RESTART)) w.remove('.restarting')      // a restart that waits keeps its mark
   w.print(`started: tmux attach -t ${QUEUE} (log: ${w.log})`)
 }
 
 // run-queue.sh start-<each runner's name> (the board's Start on a runner's row): that runner alone runs, its stop gone;
-// the others stay as they are (start-rust starts the Rust lane's second builder too)
+// the others stay as they are (start-refactor starts the Refactor lane's second builder too)
 export const STARTS: Record<string, { name: string; said: string }> = {
   'start-queue': { name: QUEUE, said: 'the runner runs' },
   'start-bugs': { name: BUGS, said: 'the bug runner runs' },
   'start-testfix': { name: TESTFIX, said: 'the tests runner runs' },
   'start-tools': { name: TOOLS, said: 'the tools runner runs' },
-  'start-rust': { name: RUST, said: 'the Rust runner runs' },
+  'start-refactor': { name: REFACTOR, said: 'the Refactor runner runs' },
 }
 // A Start press says "started:", never "start:": the readers take every " start: " line for an item's build start
 export function startOne(w: ControlWorld, command: string) {
   const how = STARTS[command]!
   startRunner(w, how.name)
-  if (how.name === RUST) startSecondRust(w)
+  if (how.name === REFACTOR) startSecondRefactor(w)
   w.say(`${laneBy('tmux', how.name)?.tag ?? ''}started: ${how.said}, ${whoIs(w)}`)
   w.print(`${how.said}: tmux attach -t ${how.name}`)
 }
@@ -195,13 +195,13 @@ export const STOPS: Record<string, { name: string; said: string }> = {
   'stop-bugs': { name: BUGS, said: 'the bug runner stops after the item it runs now' },
   'stop-testfix': { name: TESTFIX, said: 'the tests runner stops after the item it runs now' },
   'stop-tools': { name: TOOLS, said: 'the tools runner stops after the item it runs now' },
-  'stop-rust': { name: RUST, said: 'the Rust runner stops after the item it runs now' },
+  'stop-refactor': { name: REFACTOR, said: 'the Refactor runner stops after the item it runs now' },
 }
 export function stopAfter(w: ControlWorld, command: string) {
   const how = STOPS[command]!
   setHold(w, 'stopped', keyOf(how.name), { at: isoSeconds(w.now()), why: '' })
   w.remove(MARK + how.name)
-  if (how.name === RUST) w.remove(MARK + RUST2)
+  if (how.name === REFACTOR) w.remove(MARK + REFACTOR2)
   w.say(`stop: ${how.said}, ${whoIs(w)}`)
   w.print(how.said)
 }
@@ -223,7 +223,7 @@ export function turnOff(w: ControlWorld, command: string) {
   w.print(`${off.what} is off (start turns it on)`)
 }
 
-// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, testfix, tools, rust:
+// The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, testfix, tools, refactor:
 // an In flight card's Pause; the maintainer, 2026-10-09: "pause not stop, is it possible to pause and resume their
 // work, so that they don't start over again?"): that runner's only, the others go on; its line in its own lines.
 // tests: the Tests card's Pause (pauseTests). 2 for a lane that is none
@@ -301,7 +301,7 @@ function pauseOthers(w: ControlWorld, lane: string) {
 // title takes the mark away (its line's ×). The mark is the lane's own, in its marks file. 2 for a lane that is none
 export function pauseAt(w: Pick<ControlWorld, 'markHere' | 'remove' | 'say' | 'print' | 'board'>, lane: string, title: string) {
   if (!(RUNNER_PAUSES as readonly string[]).includes(lane)) {
-    w.print(`no runner ${lane}: queue, bugs, testfix, tools or rust`)
+    w.print(`no runner ${lane}: queue, bugs, testfix, tools or refactor`)
     return 2
   }
   if (title.trim()) w.markHere(lane, title.trim())
@@ -313,7 +313,7 @@ export function pauseAt(w: Pick<ControlWorld, 'markHere' | 'remove' | 'say' | 'p
 }
 
 const runnerOf = (lane: string) => LANES.find((l) => l.pause === lane)?.name ?? lane   // "the bug runner"
-const TAGS: Record<string, string> = { bugs: BUG_TAG, testfix: TESTFIX_TAG, tools: TOOLS_TAG, rust: RUST_TAG }
+const TAGS: Record<string, string> = { bugs: BUG_TAG, testfix: TESTFIX_TAG, tools: TOOLS_TAG, refactor: REFACTOR_TAG }
 const tagOf = (lane: string) => TAGS[lane] ?? ''   // its queue.log lines'
 
 // No lane, or one that pauses (the lanes table's runners and the tests job); else said

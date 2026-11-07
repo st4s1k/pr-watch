@@ -39,12 +39,12 @@ test('a clone anywhere, by any name: its work folders beside it; the bug runner 
   assert.equal(folders({ HOME: '/h', PR_WATCH_TOOLS: join(clone, 'dev') }).dev, join(top, 'src', 'pr-watch-work.noindex', 'dev'))
 })
 
-test("the second Rust builder has its own folders and tag, the Rust lane's stop and pauses; ownEnv drops BUILDER", () => {
-  const one = folders({ HOME: '/h', LANE: 'rust' })
-  const two = folders({ HOME: '/h', LANE: 'rust', BUILDER: '2' })
+test("the second Refactor builder has its own folders and tag, the Refactor lane's stop and pauses; ownEnv drops BUILDER", () => {
+  const one = folders({ HOME: '/h', LANE: 'refactor' })
+  const two = folders({ HOME: '/h', LANE: 'refactor', BUILDER: '2' })
   assert.deepEqual([two.dev, two.fix, two.marks, two.tag, two.stop, two.pauses, two.builder],
-    [join(two.w, 'rust-2'), join(two.w, 'rust-2-fix'), 'rust2', '[rust 2] ', one.stop, one.pauses, '2'])
-  assert.deepEqual([one.dev, one.marks, one.tag, one.builder], [join(one.w, 'rust'), 'rust', '[rust] ', '1'])
+    [join(two.w, 'refactor-2'), join(two.w, 'refactor-2-fix'), 'refactor2', '[refactor 2] ', one.stop, one.pauses, '2'])
+  assert.deepEqual([one.dev, one.marks, one.tag, one.builder], [join(one.w, 'refactor'), 'refactor', '[refactor] ', '1'])
   process.env.BUILDER = '2'
   try {
     assert.equal('BUILDER' in ownEnv({}), false)

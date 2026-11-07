@@ -15,7 +15,7 @@ pub(crate) const PAUSE_ROWS: [(&str, &str); 6] = [
     ("bugs", "bugs"),
     ("tests", "testfix"),
     ("tools", "tools"),
-    ("rust", "rust"),
+    ("refactor", "refactor"),
     ("suite", "tests"),
 ];
 pub(crate) const RUNNERS: usize = 5;
@@ -70,7 +70,7 @@ pub struct Holds {
     /// What it could not read in holds.json (not JSON, or a paused value that is no text)
     #[serde(default)]
     pub bad: Vec<String>,
-    /// The lanes (by id: app, bugs, tests, tools, rust, suite, errors, health) and the watchdog (`watchdog`) you switched off
+    /// The lanes (by id: app, bugs, tests, tools, refactor, suite, errors, health) and the watchdog (`watchdog`) you switched off
     /// (`run-queue.sh stop-tests`, `stop-errors`, `unwatch`): the watchdog leaves them be
     #[serde(default)]
     pub off: Vec<String>,
@@ -261,7 +261,7 @@ const OFF_FILES: [(&str, &str); 9] = [
     ("bugs", "pr-watch-bugs"),
     ("tests", "pr-watch-testfix"),
     ("tools", "pr-watch-tools-runner"),
-    ("rust", "pr-watch-rust"),
+    ("refactor", "pr-watch-refactor"),
     ("suite", "pr-watch-tests"),
     ("errors", "pr-watch-errors"),
     ("health", "pr-watch-health"),

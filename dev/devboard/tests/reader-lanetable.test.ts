@@ -22,5 +22,5 @@ test('a lane is found by any of its names', () => {
 })
 
 test('the queue folders come in table order', () => {
-  expect(FOLDERS.map((r) => r.folder)).toEqual(['app', 'bugs', 'tests', 'tools', 'rust'])
+  expect(FOLDERS.map((r) => r.folder)).toEqual(['app', 'bugs', 'tests', 'tools', 'refactor'])
 })

@@ -29,7 +29,7 @@ const ENDED: i64 = 12 * 3600;
 /// The same week's start, give or take its seconds (usage.ts sameReset)
 const SAME_START: i64 = 3600;
 /// The runners' session names, as the second line of an answer's .how gives them
-const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"];
+const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
 /// The labels of a runner's own sessions
 const OWN: [&str; 4] = ["plan", "build", "fix", "rebase"];
 
@@ -40,14 +40,14 @@ pub struct ByRunner {
     pub bugs: f64,
     pub testfix: f64,
     pub tools: f64,
-    pub rust: f64,
+    pub refactor: f64,
     pub others: f64,
     #[serde(default)]
     pub jobs: BTreeMap<String, f64>,
 }
 
 impl ByRunner {
-    /// A runner's or job's share by its name (runner or queue for the features runner, bugs, testfix, tools, rust, or a job key);
+    /// A runner's or job's share by its name (runner or queue for the features runner, bugs, testfix, tools, refactor, or a job key);
     /// the rest is others
     pub fn of(&self, lane: &str) -> f64 {
         if let Some(v) = self.jobs.get(lane) {
@@ -58,7 +58,7 @@ impl ByRunner {
             "bugs" => self.bugs,
             "testfix" => self.testfix,
             "tools" => self.tools,
-            "rust" => self.rust,
+            "refactor" => self.refactor,
             _ => self.others,
         }
     }
@@ -284,7 +284,7 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
         bugs: lane("bugs"),
         testfix: lane("testfix"),
         tools: lane("tools"),
-        rust: lane("rust"),
+        refactor: lane("refactor"),
         others,
         jobs,
     }))

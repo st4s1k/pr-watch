@@ -12,7 +12,7 @@ import { folders } from '../world.mjs'
 import { RUNNERS as CONTROLLED } from '../control.ts'
 
 const DEV = fileURLToPath(new URL('../../../', import.meta.url))
-const NAME = '(?:app|queue|runner|bugs|testfix|tests|tools|suite|rust)'   // a lane's name
+const NAME = '(?:app|queue|runner|bugs|testfix|tests|tools|suite|refactor)'   // a lane's name
 const Q = `'(${NAME}?)'`                                                  // a quoted name, or '' (the feature runner's env name)
 const LIST = new RegExp(`\\[\\s*${Q}\\s*,\\s*${Q}`)                          // ['bugs', 'testfix']
 const MAP = new RegExp(`\\b\\w+\\s*:\\s*${Q}\\s*,\\s*\\w+\\s*:\\s*${Q}`)       // app: 'queue', bugs: 'bugs'
@@ -59,10 +59,10 @@ test('the guard catches a list or a map of lane names', () => {
   assert.ok(!holds("const lane = 'bugs'"))
 })
 
-test('rust is a runner everywhere: the table, the control, the folders', () => {
-  assert.ok(RUNNERS.some((r) => r.id === 'rust' && r.tmux === 'pr-watch-rust' && r.tag === '[rust] '))
-  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-rust' && r.id === 'rust'))
-  const f = folders({ LANE: 'rust', HOME: '/h', PR_WATCH_WORK: '/w' })
-  assert.deepEqual([f.dev, f.fix, f.tag, f.pauses], ['/w/rust', '/w/rust-fix', '[rust] ', 'rust'])
-  assert.equal(f.stop, 'rust')                     // its stop is its lane id (holds.ts)
+test('refactor is a runner everywhere: the table, the control, the folders', () => {
+  assert.ok(RUNNERS.some((r) => r.id === 'refactor' && r.tmux === 'pr-watch-refactor' && r.tag === '[refactor] '))
+  assert.ok(CONTROLLED.some((r) => r.name === 'pr-watch-refactor' && r.id === 'refactor'))
+  const f = folders({ LANE: 'refactor', HOME: '/h', PR_WATCH_WORK: '/w' })
+  assert.deepEqual([f.dev, f.fix, f.tag, f.pauses], ['/w/refactor', '/w/refactor-fix', '[refactor] ', 'refactor'])
+  assert.equal(f.stop, 'refactor')                     // its stop is its lane id (holds.ts)
 })

@@ -18,7 +18,7 @@ export type PlanWorld = {
 // The lane's own parts of one item
 export type Run = {
   slug: string                                      // the item's name in a file name
-  noPlan?: boolean                                  // the Rust lane: it builds straight from the spec (2026-10-30)
+  noPlan?: boolean                                  // the Refactor lane: it builds straight from the spec (2026-10-30)
   size: string                                      // S, M, L or XL; '' when its text has none
   planTask(file: string, wrong: string): string     // the plan session's task; <wrong>: the build's words, '' at first
   buildTask(plan: string): string                   // the build session's task, with the plan ('' for none)

@@ -47,7 +47,7 @@ fn world(after: bool) -> Value {
         item("rust-switch", 8, &[]),
     ];
     next.extend((9..20).map(|n| item(&format!("rust-more-{n}"), n, &[])));
-    common::queue(&mut r, "rust", |q| q.rows = next);
+    common::queue(&mut r, "refactor", |q| q.rows = next);
     r["parked"]["tools"] = json!({"rows": [
         {"id": "p1", "day": "10-30 00:32", "title": "First parked one", "why": "waits for the switch"},
         {"id": "p2", "day": "10-30 00:33", "title": "Second parked one", "why": "waits for the switch"},
@@ -63,7 +63,7 @@ fn board(read: Value, high: f32) -> H {
         b.folded.insert(k.to_string());
     }
     b.folded.remove("TOOLS");
-    b.rows.insert("RUST QUEUE".into(), usize::MAX);
+    b.rows.insert("REFACTOR QUEUE".into(), usize::MAX);
     let mut h = Harness::builder()
         .with_size(vec2(700.0, high))
         .with_pixels_per_point(2.0)
@@ -147,7 +147,7 @@ fn sections_sit_one_step_in_with_a_guide() {
     assert!(guide[0].y > lane.frame.min.y && guide[0].y < queue.frame.min.y, "it starts under the header");
     assert!(guide[1].y >= last - 4.0, "it ends at the lane's last part");
     // the gap between two lanes: the tree's 10 pt over today's
-    let gap = card(&h, "RUST").frame.min.y - lane.frame.max.y;
+    let gap = card(&h, "REFACTOR").frame.min.y - lane.frame.max.y;
     assert!(gap >= 10.0 + 6.0, "{gap} pt between two lanes");
 }
 
@@ -159,7 +159,7 @@ fn each_lane_has_its_own_icon() {
         settle(&mut h);
     }
     let mut seen = vec![];
-    for (key, name) in [("FEATURES", "Features"), ("BUGS", "Bugs"), ("TESTS", "Tests"), ("TOOLS", "Tools"), ("RUST", "Rust")] {
+    for (key, name) in [("FEATURES", "Features"), ("BUGS", "Bugs"), ("TESTS", "Tests"), ("TOOLS", "Tools"), ("REFACTOR", "Refactor")] {
         let frame = card(&h, key).frame;
         let title = words(&h, name).into_iter().find(|t| frame.contains(t.rect.center())).expect("the lane's name");
         // the picture nearest to the name, on its left
@@ -178,16 +178,16 @@ fn each_lane_has_its_own_icon() {
 fn the_stack_pins_lane_section_columns() {
     let mut h = board(world(true), 400.0);
     // Rust's queue, scrolled about three rows in
-    scroll_past(&mut h, "RUST QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
-    let lane = on_top(&h, "Rust", 60.0);
+    scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
+    let lane = on_top(&h, "Refactor", 60.0);
     let top = lane.rect.center().y - 13.0; // the pinned header row is 26 high
     let part = on_top(&h, "Queue", 120.0);
     let column = on_top(&h, "Title", 120.0);
     assert!(lane.rect.center().y < part.rect.center().y && part.rect.center().y < column.rect.center().y);
     assert!(column.rect.center().y < top + 26.0 + 26.0 + 20.0, "the stack is lane, part, column row");
-    let name = heads(&h.ctx, "RUST QUEUE").into_iter().find(|(n, _)| n == "Title").expect("the table's Title").1;
+    let name = heads(&h.ctx, "REFACTOR QUEUE").into_iter().find(|(n, _)| n == "Title").expect("the table's Title").1;
     assert!((column.rect.min.x - name.min.x).abs() <= 0.5, "pinned x {} against {}", column.rect.min.x, name.min.x);
-    for (n, at) in heads(&h.ctx, "RUST QUEUE") {
+    for (n, at) in heads(&h.ctx, "REFACTOR QUEUE") {
         let pinned = on_top(&h, &n, 120.0);
         assert!((pinned.rect.min.x - at.min.x).abs() <= 0.5, "{n}: pinned x {} against {}", pinned.rect.min.x, at.min.x);
     }
@@ -209,28 +209,28 @@ fn the_stack_pins_a_parked_table_too() {
 #[test]
 fn the_pinned_header_folds_its_lane() {
     let mut h = board(world(true), 400.0);
-    scroll_past(&mut h, "RUST QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
+    scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
     on_top(&h, "Queue", 120.0);
     // the pinned header folds its lane
-    h.query_all(By::new().label("fold Rust"))
+    h.query_all(By::new().label("fold Refactor"))
         .find(|n| n.rect().center().y > 0.0 && n.rect().center().y < 60.0)
         .expect("the pinned fold arrow")
         .click();
     for _ in 0..12 {
         settle(&mut h);
     }
-    let rust = card(&h, "RUST").frame;
-    assert!(rust.height() < 40.0, "Rust is folded: {} pt", rust.height());
+    let refactor = card(&h, "REFACTOR").frame;
+    assert!(refactor.height() < 40.0, "Refactor is folded: {} pt", refactor.height());
 }
 
 #[test]
 fn places_run_one_to_n() {
     let h = board(world(true), 2200.0);
-    let left = card(&h, "RUST QUEUE").frame.min.x;
+    let left = card(&h, "REFACTOR QUEUE").frame.min.x;
     let mut cells: Vec<(f32, String)> = texts_and_dots(&h)
         .0
         .into_iter()
-        .filter(|t| t.rect.center().x < left + 60.0 && t.rect.top() > card(&h, "RUST QUEUE").frame.min.y && t.words.parse::<usize>().is_ok_and(|n| (1..=19).contains(&n)))
+        .filter(|t| t.rect.center().x < left + 60.0 && t.rect.top() > card(&h, "REFACTOR QUEUE").frame.min.y && t.words.parse::<usize>().is_ok_and(|n| (1..=19).contains(&n)))
         .map(|t| (t.rect.center().y, t.words))
         .collect();
     cells.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -259,7 +259,7 @@ fn a_need_in_another_lane_does_not_move_the_row() {
     let mut r = saved();
     // b waits for a, which is in this queue; a waits for x, which is not: a stands first, b right after it
     let next = vec![item("rust-b", 1, &["rust-a"]), item("rust-a", 2, &["x"])];
-    common::queue(&mut r, "rust", |q| q.rows = next);
+    common::queue(&mut r, "refactor", |q| q.rows = next);
     let h = board(r, 2200.0);
     let y = |w: &str| h.get_by_label_contains(w).rect().center().y;
     assert!(y("Title of rust-a") < y("Title of rust-b"));
@@ -286,11 +286,11 @@ fn the_lane_line_is_below_the_top_bar() {
         release_eta: String::new(),
         vip: false,
     };
-    common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
+    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
     let mut h = board(r, 400.0);
-    scroll_past(&mut h, "RUST QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
+    scroll_past(&mut h, "REFACTOR QUEUE", 20.0 + 26.0 + 3.0 * 22.0 - 40.0);
     let bar = h.query_all_by_label_contains("Status").map(|n| n.rect().bottom()).fold(0.0, f32::max);
-    let (lane, waiting, part) = (on_top(&h, "Rust", 60.0), on_top(&h, "waiting", 60.0), on_top(&h, "Queue", 120.0));
+    let (lane, waiting, part) = (on_top(&h, "Refactor", 60.0), on_top(&h, "waiting", 60.0), on_top(&h, "Queue", 120.0));
     for t in [&lane, &waiting] {
         assert!(t.rect.top() >= bar, "{} at {} is under the top bar ending at {bar}", t.words, t.rect.top());
         assert!(t.rect.bottom() <= part.rect.top(), "{} is above the pinned Queue", t.words);
@@ -319,12 +319,12 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
 fn a_vip_row_has_a_bar_and_a_tint() {
     use prw_dev::theme::VIOLET;
     let mut r = world(false);
-    common::queue(&mut r, "rust", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
+    common::queue(&mut r, "refactor", |q| q.rows.iter_mut().take(2).for_each(|x| x.vip = true));
     let mut h = board(r, 2200.0);
-    let frame = card(&h, "RUST QUEUE").frame;
+    let frame = card(&h, "REFACTOR QUEUE").frame;
     for sorted in [false, true] {
         if sorted {
-            common::click_in(&mut h, "RUST QUEUE", "Title");
+            common::click_in(&mut h, "REFACTOR QUEUE", "Title");
         }
         assert!(words(&h, "VIP · 2").is_empty(), "no label row (sorted: {sorted})");
         let (vip, plain) = (words(&h, "Title of rust-serve").remove(0), words(&h, "Title of rust-chat").remove(0));
@@ -343,7 +343,7 @@ fn a_vip_row_has_a_bar_and_a_tint() {
     common::picture(&mut h, "vip-bar-and-tint", Some(frame));
 }
 
-/// The Rust lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
+/// The Refactor lane with "Running" in flight, VIP or not as its flight says (the reader sets that from the item's id: tests/flight.rs)
 fn running(vip: bool) -> H {
     let mut r = world(false);
     let stage = |name, state| Stage { name, state, value: String::new(), unit: String::new(), detail: String::new(), weight: 1.0, fraction: None, step: String::new(), stuck: false };
@@ -361,7 +361,7 @@ fn running(vip: bool) -> H {
         release_eta: String::new(),
         vip,
     };
-    common::flight(&mut r, "rust", |f| *f = InFlight::Item(flight));
+    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
     board(r, 2200.0)
 }
 
@@ -373,7 +373,7 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     use prw_dev::theme::{GREEN, VIOLET};
     for vip in [true, false] {
         let mut h = running(vip);
-        let frame = card(&h, "RUST IN FLIGHT").frame;
+        let frame = card(&h, "REFACTOR IN FLIGHT").frame;
         let bar = |c| fills(&h, c).into_iter().filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r)).count();
         let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
         let title = words(&h, "Running").into_iter().find(|t| frame.contains_rect(t.rect)).expect("the title");
@@ -389,7 +389,7 @@ fn a_vip_item_in_flight_has_a_tag_and_a_violet_bar() {
     }
 }
 
-/// The Rust lane read from real files by the real reader (the lanes case, with a VIP item being built in parts): In flight
+/// The Refactor lane read from real files by the real reader (the lanes case, with a VIP item being built in parts): In flight
 /// shows the item by its part's title, with a VIP tag right of it and a violet bar, and the Building line under it, which
 /// names the item's full title, has the tag too
 #[test]
@@ -397,16 +397,16 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
     use prw_dev::theme::{GREEN, VIOLET};
     let case = common::Case::new("lanes");
     let title = "My tickets in Rust: Start and the plan as the old app did them";
-    case.tools.item("rust", "my-tickets", json!({"title": title, "size": "L"}));
+    case.tools.item("refactor", "my-tickets", json!({"title": title, "size": "L"}));
     case.tools.file("queue/items/my-tickets.md", "Why: x.\nBuilt in 8 parts. Part 6 built 2026-11-05: the sessions.\nNext, part 7: sessions in other repos named by the plan.\n");
-    case.tools.file("state/vip-rust.json", &json!([{"title": title}]).to_string());
+    case.tools.file("state/vip-refactor.json", &json!([{"title": title}]).to_string());
     let log = std::fs::read_to_string(case.path().join("state/queue.log")).unwrap();
-    case.tools.file("state/queue.log", &format!("{log}2026-10-31 14:15 [rust] start: {title}\n"));
+    case.tools.file("state/queue.log", &format!("{log}2026-10-31 14:15 [refactor] start: {title}\n"));
     let mut read = json!({});
     let at = prw_dev::reader::Moment::made_up(case.path(), &common::source("lanes"));
     prw_dev::reader::overlay_at(&mut prw_dev::reader::Kept::default(), case.path(), &at, &mut read);
     let mut h = board(read, 2200.0);
-    let frame = card(&h, "RUST IN FLIGHT").frame;
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
     let tags: Vec<Text> = words(&h, "VIP").into_iter().filter(|t| frame.contains_rect(t.rect)).collect();
     let part = texts_and_dots(&h).0.into_iter().find(|t| t.words.starts_with("My tickets in Rust, part 7 of 8") && frame.contains_rect(t.rect)).expect("the part's title");
     let full = texts_and_dots(&h).0.into_iter().find(|t| t.words == title && frame.contains_rect(t.rect)).expect("the Building line's title");
@@ -421,17 +421,17 @@ fn a_vip_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_l
 #[test]
 fn the_head_shows_no_vip_while_no_row_is_vip() {
     let h = board(world(false), 2200.0);
-    let frame = card(&h, "RUST QUEUE").frame;
+    let frame = card(&h, "REFACTOR QUEUE").frame;
     assert!(words(&h, "VIP").iter().all(|t| !frame.contains_rect(t.rect)));
 }
 
 #[test]
 fn the_building_item_is_under_in_flight() {
     let mut r = world(true);
-    common::queue(&mut r, "rust", |q| q.rows[0].building = true);
-    common::flight(&mut r, "rust", |f| *f = InFlight::Nothing);
+    common::queue(&mut r, "refactor", |q| q.rows[0].building = true);
+    common::flight(&mut r, "refactor", |f| *f = InFlight::Nothing);
     let h = board(r, 2200.0);
-    let (flight, queue) = (card(&h, "RUST IN FLIGHT").frame, card(&h, "RUST QUEUE").frame);
+    let (flight, queue) = (card(&h, "REFACTOR IN FLIGHT").frame, card(&h, "REFACTOR QUEUE").frame);
     let at = words(&h, "Title of rust-old-files").remove(0).rect.center();
     assert!(flight.contains(at) && !queue.contains(at), "the building item is under In flight");
     assert!(words(&h, "Nothing builds or ships now.").is_empty());
@@ -443,9 +443,9 @@ fn every_kind_shows() {
     let mut r = saved();
     let mut bug = item("rust-bug", 1, &[]);
     bug.kind = Some(Kind::Bug);
-    common::queue(&mut r, "rust", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
+    common::queue(&mut r, "refactor", |q| q.rows = vec![bug, item("rust-feat", 2, &[])]);
     let h = board(r, 1500.0);
-    let frame = card(&h, "RUST QUEUE").frame; // the other lanes' queues have kinds of their own
+    let frame = card(&h, "REFACTOR QUEUE").frame; // the other lanes' queues have kinds of their own
     let kind = |word: &str| words(&h, word).into_iter().filter(|t| frame.contains_rect(t.rect)).count();
     assert_eq!(kind("bug"), 1);
     assert_eq!(kind("feature"), 1);
@@ -455,7 +455,7 @@ fn every_kind_shows() {
 fn all_five_lanes_show_the_same_four_headings() {
     // the maintainer, 2026-10-30: "make sure all queues have all sections"
     let mut r = saved();
-    for key in ["queue", "bugs", "testfix", "tools", "rust"] {
+    for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
         common::queue(&mut r, key, |q| q.rows = vec![item(&format!("{key}-one"), 1, &[])]);
         r["done"][key] = json!({"Ok": [{"day": "10-30 12:00", "title": format!("{key} done"), "sha": "abc1234"}]});
         r["parked"][key] = json!({"rows": [{"id": "p", "day": "10-30 00:32", "title": format!("{key} parked"), "why": "waits"}]});
@@ -464,7 +464,7 @@ fn all_five_lanes_show_the_same_four_headings() {
     let mut b = Board::new(r);
     b.folded.remove("TOOLS"); // folded at first
     let h = common::drawn_from(b, common::WIDE);
-    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "RUST"] {
+    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
         for part in ["QUEUE", "DONE", "PARKED", "LATER"] {
             common::card(&h, &format!("{lane} {part}"));
         }

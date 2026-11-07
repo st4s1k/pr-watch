@@ -24,26 +24,26 @@ function world({ status = 0, timedOut = false, up = true, image = true, log = 'a
 
 test('a normal end: green, the log tail printed, no container left', async () => {
   const w = world()
-  assert.equal(await linuxTest(w, 'rust'), 'Linux: green')
+  assert.equal(await linuxTest(w, 'refactor'), 'Linux: green')
   assert.deepEqual(w.lines, ['a', 'b', 'Linux: green'])
-  assert.equal(w.name, 'prw-linux-test-rust')
+  assert.equal(w.name, 'prw-linux-test-refactor')
   assert.equal(w.live.size, 0)
 })
 
 test('a failure and a timeout say so and leave no container', async () => {
   const bad = world({ status: 101 })
-  assert.equal(await linuxTest(bad, 'rust'), 'Linux: fails')
+  assert.equal(await linuxTest(bad, 'refactor'), 'Linux: fails')
   assert.equal(bad.live.size, 0)
   const slow = world({ timedOut: true, status: 137 })
-  assert.equal(await linuxTest(slow, 'rust'), 'Linux: timed out')
+  assert.equal(await linuxTest(slow, 'refactor'), 'Linux: timed out')
   assert.equal(slow.live.size, 0)
 })
 
 test('the image is built once, only when missing; Docker down is skipped', async () => {
   const w = world({ image: false })
-  await linuxTest(w, 'rust')
+  await linuxTest(w, 'refactor')
   assert.equal(w.built, 1)
-  assert.equal(await linuxTest(world({ up: false }), 'rust'), 'Linux: skipped, Docker not running')
+  assert.equal(await linuxTest(world({ up: false }), 'refactor'), 'Linux: skipped, Docker not running')
 })
 
 test('a lane name with odd characters still makes a valid container name', () => {
@@ -70,7 +70,7 @@ esac
   return { root, live, bin, work: join(root, 'work') }
 }
 const runCli = (s, env = {}) => spawn('node', ['--no-warnings', CLI, 'linux-test', s.work],
-  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, LANE: 'rust', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  { env: { ...process.env, PATH: `${s.bin}:${process.env.PATH}`, LANE: 'refactor', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 const ended = (child) => new Promise((done) => { let out = ''; child.stdout.on('data', (c) => { out += c }); child.on('close', (code) => done({ code, out })) })
 
 test('the command ends green and the container is gone', async (t) => {
@@ -93,8 +93,8 @@ test('the command stopped by a signal removes the container before it exits', as
   const s = standIn(t, 'exec sleep 30')   // exec: the recorded pid is the sleep itself
   const child = runCli(s)
   const done = ended(child)
-  for (let i = 0; i < 100 && !existsSync(join(s.live, 'prw-linux-test-rust')); i++) await new Promise((r) => setTimeout(r, 50))
-  assert.ok(existsSync(join(s.live, 'prw-linux-test-rust')), 'the container was started and named')
+  for (let i = 0; i < 100 && !existsSync(join(s.live, 'prw-linux-test-refactor')); i++) await new Promise((r) => setTimeout(r, 50))
+  assert.ok(existsSync(join(s.live, 'prw-linux-test-refactor')), 'the container was started and named')
   child.kill('SIGTERM')
   await done
   assert.deepEqual(readdirSync(s.live), [])

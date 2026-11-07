@@ -26,13 +26,13 @@ const switches = (...names) => ({ ...holdsRead((n) => (names.includes(n) ? '' : 
   restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))) })
 
 const lane = () => ({ queue: { count: 0 }, runner: { running: true }, building: null })
-const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, bugs: lane(), testfix: lane(), rust: lane(),
+const BOARD = { queue: { count: 0 }, runner: { running: true }, building: null, bugs: lane(), testfix: lane(), refactor: lane(),
   tools: { queue: { count: 0 }, runner: { running: true, item: '' } } }
 
 // A world where everything is fine; <over> changes some of it
 const world = (over = {}) => ({ now: NOW, watchdogLook: ago(1), up: new Set([WATCHDOG, HEALTH, ...LANES.map((l) => l.tmux)]), logsDay: ymd(NOW),
   ...switches(), lines: [], lastLook: ago(60), health: { green: true, at: isoSeconds(ago(1)), failing: [], red_since: null },
-  builders: 2, folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
+  builders: 2, folders: { app: 0, bugs: 0, refactor: 0, tests: 0, tools: 0 }, board: structuredClone(BOARD), ...over })
 const without = (f, ...names) => ({ ...f, up: new Set([...f.up].filter((n) => !names.includes(n))) })
 const lines = (rule, f) => rule(f).map((p) => p.line)
 
@@ -91,14 +91,14 @@ test('left for the maintainer, or a runner park, after the last look; nothing be
 test('the board agrees with the folders, the tmux sessions and the log, lane by lane', () => {
   assert.deepEqual(lines(boardAgrees, world()), [])
   const tools = (over) => world({ board: { ...BOARD, tools: { ...BOARD.tools, ...over } } })
-  assert.deepEqual(lines(boardAgrees, { ...tools({ queue: { count: 31 } }), folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 32 } }),
+  assert.deepEqual(lines(boardAgrees, { ...tools({ queue: { count: 31 } }), folders: { app: 0, bugs: 0, refactor: 0, tests: 0, tools: 32 } }),
     ['board: the tools runner shows 31 waiting, its folder holds 32 · tools'])
   assert.deepEqual(lines(boardAgrees, without(world(), 'pr-watch-tools-runner')),
     ['board: the tools runner shows running, its tmux session is not running · tools'])
   assert.deepEqual(lines(boardAgrees, tools({ runner: { running: false } })),
     ['board: the tools runner shows not running, its tmux session is running · tools'])
   const flying = world({ board: { ...BOARD, tools: { ...BOARD.tools, queue: { count: 31 }, flight: {} } },
-    folders: { app: 0, bugs: 0, rust: 0, tests: 0, tools: 32 } })   // an item past its check: the folder still holds it
+    folders: { app: 0, bugs: 0, refactor: 0, tests: 0, tools: 32 } })   // an item past its check: the folder still holds it
   assert.deepEqual(lines(boardAgrees, flying), [])
   assert.equal(lines(boardAgrees, { ...flying, board: { ...flying.board, tools: { ...flying.board.tools, flight: null } } }).length, 1)
   assert.deepEqual(lines(boardAgrees, { ...without(world(), 'pr-watch-tools-runner'), ...switches('.restart-pr-watch-tools-runner') }), [])
@@ -172,7 +172,7 @@ test("the board's read gives each lane its count, whether it runs and its item (
     assert.deepEqual(lane(d), [10, true, null])
     assert.deepEqual(lane(d.bugs), [12, true, null])
     assert.deepEqual(lane(d.testfix), [3, true, null])
-    assert.deepEqual(lane(d.rust), [2, true, null])
+    assert.deepEqual(lane(d.refactor), [2, true, null])
     assert.deepEqual([d.tools.queue.count, d.tools.runner.running, d.tools.runner.item, d.tools.flight.stage], [4, true, 'The groom runs once a day', 'build'])
   } finally {
     rmSync(w.root, { recursive: true })
@@ -189,7 +189,7 @@ test("a program that is not built: the board's read says why, in a line", () => 
 })
 
 test('builder 2 down is a problem only with two builders', () => {
-  const gone = without(world(), 'pr-watch-rust-2')
-  assert.deepEqual(lines(lanesRun, gone), ['the second Rust runner is not running · watchdog'])
+  const gone = without(world(), 'pr-watch-refactor-2')
+  assert.deepEqual(lines(lanesRun, gone), ['the second Refactor runner is not running · watchdog'])
   assert.deepEqual(lines(lanesRun, { ...gone, builders: 1 }), [])
 })

@@ -6,7 +6,7 @@
 #   dev/setup.sh <part>...    only those
 # work    the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in
 #         .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a
-#         worktree of this clone at origin/main: dev, bugs, testfix, rust, fix, bugfix, testfix-fix, rust-fix, park, park-bugs,
+#         worktree of this clone at origin/main: dev, bugs, testfix, refactor, fix, bugfix, testfix-fix, refactor-fix, park, park-bugs,
 #         park-testfix, release, ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
 #         And dev/queue, the queue's item files: the worktree of the branch `queue` (run-queue.sh queuedir ensure).
 # state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none. A
@@ -37,7 +37,7 @@ set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
 REPO=$(dirname "$T")                     # the clone
 WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folders are really in $WORK.noindex
-FOLDERS="dev bugs testfix rust fix bugfix testfix-fix rust-fix park park-bugs park-testfix release ship test"
+FOLDERS="dev bugs testfix refactor fix bugfix testfix-fix refactor-fix park park-bugs park-testfix release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
 PARTS="work state agent board hooks memory githooks rust mirror sonar ci macos check"

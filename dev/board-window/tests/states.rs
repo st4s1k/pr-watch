@@ -16,8 +16,8 @@ const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
 const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
 const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 
-const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "rust"];
-const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Rust runner"];
+const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
+const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Refactor runner"];
 
 fn read() -> Value {
     saved()
@@ -91,7 +91,7 @@ fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
     set_top_pause(&mut r, "09:00");
     set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let h = rows(r, WIDE);
-    for name in ["Runner", "Bug runner", "Tests runner", "Rust runner"] {
+    for name in ["Runner", "Bug runner", "Tests runner", "Refactor runner"] {
         says(&h, name, "Paused by you · 09:00", AMBER);
     }
     says(&h, "Tools runner", "Paused by you · 08:15", AMBER);
@@ -160,9 +160,9 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     assert_eq!(common::read_row(&mut h), "5 read problems"); // Status's Read row
     // one runner unread, the others fine
     let mut r = read();
-    r["runners"]["rust"] = json!({ "Err": "state/queue.log is not there" });
+    r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
-    says(&h, "Rust runner", "state/queue.log is not there", red);
+    says(&h, "Refactor runner", "state/queue.log is not there", red);
     says(&h, "Bug runner", "Waits for room", TEXT2);
     h.get_by_label_contains("Not read"); // the lane's pill, where nothing is in flight
 }
@@ -180,7 +180,7 @@ fn the_header_names_what_it_acts_on() {
     assert!(has(&h, "Pause all") && !has(&h, "Resume all"), "one runner paused still gives Pause all");
 
     let mut r = read();
-    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("rust", "1")]);
+    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("refactor", "1")]);
     let h = rows(r, WIDE);
     assert!(has(&h, "Resume all") && !has(&h, "Pause all"), "all five paused on their own");
 
@@ -211,10 +211,10 @@ fn the_header_runs_its_calls() {
     assert_eq!(press(r, "Resume all", 1), ["resume"]);
 
     let mut r = read();
-    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("rust", "1")]);
+    set_lane_pauses(&mut r, &[("queue", "1"), ("bugs", "1"), ("testfix", "1"), ("tools", "1"), ("refactor", "1")]);
     assert_eq!(
         press(r, "Resume all", 5),
-        ["resume queue", "resume bugs", "resume testfix", "resume tools", "resume rust"]
+        ["resume queue", "resume bugs", "resume testfix", "resume tools", "resume refactor"]
     );
 
     let mut r = read();

@@ -1,5 +1,5 @@
 // The three systems' check of one commit, the daily run's (systemsday.ts; the maintainer, 2026-10-29: "all your picks",
-// then "yes to all five and the split": a Rust item ships on this Mac's cargo, Windows and Linux run once a day on
+// then "yes to all five and the split": a Refactor item ships on this Mac's cargo, Windows and Linux run once a day on
 // main's head). A commit that changed a file under crates/ is green only when its run on the private github.com copy is
 // green on windows, linux and macos; a system that fails and one that does not answer (a machine that is off, GitHub
 // silent: no code can mend that) are each said. A commit that changes nothing under crates/ starts no run. Its lines start

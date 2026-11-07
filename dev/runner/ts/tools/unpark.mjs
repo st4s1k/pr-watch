@@ -1,4 +1,4 @@
-// run-queue.sh unpark <app|bugs|tests|tools|rust> <title> [item file]: a parked item back in its queue, as the board's Unpark
+// run-queue.sh unpark <app|bugs|tests|tools|refactor> <title> [item file]: a parked item back in its queue, as the board's Unpark
 // does it. A pair (<id>.json) of dev/queue/parked/ moves back to its lane through queuedir.mjs (unpark), whatever the
 // lane. Another item file: its text goes back through queue-add (its place by the queue rule). Exit 1 with why when it
 // cannot.

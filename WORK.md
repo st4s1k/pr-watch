@@ -15,7 +15,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 4. The running app is `/Applications/PR Watch.app`, installed from the DMG and updated by its **Update** from
    releases; the watcher runs as `local.pr-watch`. This checkout is for development only: never run `prw install` here
    and never start its dashboard (its `config.json` is unused); the tests run in sandboxes. To deliver: push to
-   `main`; a push of the app, bugs or Rust lane cuts a release at once, and the app offers it.
+   `main`; a push of the app, bugs or Refactor lane cuts a release at once, and the app offers it.
 5. **Tools**, in `dev/` (the maintainer, 2026-10-13: "I want to be able to continue development from any github host
    or machine, so pr-watch-tools has to become part of the repo"), each one in `dev/README.md`: the queue runner
    (`dev/run-queue.sh`), the dev board, the build workflow for one queue item (build, one reviewer (Opus), fix),
@@ -108,7 +108,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   `### Changed` or `### Fixed`, as the last releases do). A test fix or a dev tool adds none and never cuts a release
   by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one.
-- A push of the app, bugs or Rust lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
+- A push of the app, bugs or Refactor lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
   1 hour after the newest tag. To release by hand, run `./dev/run-queue.sh release`. It is the
   runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
   `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.

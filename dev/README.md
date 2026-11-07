@@ -49,8 +49,8 @@ login):
   runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. The screen guard refuses a session's own `docker run`.
 
-The Rust lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
-and the split"): a Rust item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
+The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
+and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
 `run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `crates/` since the
 last daily run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
 (`runner/ts/systems.ts`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
@@ -152,7 +152,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
   No session may set a wakeup or a timer, because `claude -p` stays up until a wakeup fires.
 - Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and
   cheaper"; `specs/plan-build-split.md`): an item of size M or larger gets a plan session, then a build session that
-  follows the plan, test first; the Rust lane gets no plan session and builds straight from the spec. A build or fix that fails gets one more session on Opus, high, then today's path.
+  follows the plan, test first; the Refactor lane gets no plan session and builds straight from the spec. A build or fix that fails gets one more session on Opus, high, then today's path.
 - Ticket work comes first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): while a ticket
   session waits for the Mac, no runner starts an item, a session, a check or a release.
 - Nothing on the maintainer's screen: every session's prompt says no window, no app, no `open`, no osascript, never
@@ -209,7 +209,7 @@ together, tools are another thing, groom it only when a tool item is added to th
 starts. On an add it also drops what it proves shipped or duplicated. It carries out three
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
 S · docs items fold into one; small refactor items fold into a wave of at most 6 parts; a pin that puts a refactor ahead
-of a fix is moved. The Rust lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check
+of a fix is moved. The Refactor lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check
 finds nothing about (`prw-dev run groom-check add`: no flag, no shared file, no fold or pin rule) starts no session.
 
 The groom's code check (2026-11-06, the maintainer: "I need a scheduled or conditional grooming sweep of all queue items,
@@ -325,17 +325,17 @@ different from pause". The board's Stop (`run-queue.sh stop-all now|after`, `run
 ends every loop and runner session (`run-queue.sh stop` is the same Stop, after the current items); Start (`run-queue.sh start`) starts everything again, and interrupted items build
 again from scratch. Kept: the queues, the inbox, the logs, the branches. Never touched: your own sessions. Stop now asks first, in a dialog that names the sessions it ends.
 
-## The Rust runner (2026-10-29)
+## The Refactor runner (was the Rust runner until 2026-11-08)
 
-The maintainer, 2026-10-29: "yes to all four". The fifth runner (tmux `pr-watch-rust`) is the bug runner's loop on
-`dev/queue/rust/`; each item moves one piece of PR Watch into `prw` (`specs/rust-migration.md`). A commit that touches
+The maintainer, 2026-10-29: "yes to all four"; 2026-11-08: "rename the rust queue to Improvements how we planned" (DECISIONS "The Refactor lane makes the code better and changes no behaviour"). The fifth runner (tmux `pr-watch-refactor`) is the bug runner's loop on
+`dev/queue/refactor/`; each item makes the Rust code faster, simpler or closer to Rust's idiom and changes no behaviour, and names its gain as a number. The port's items went to the app and bugs lanes, which build Rust the same way (the cargo check, the rebase, the release). A commit that touches
 `crates/` ships only when cargo fmt, clippy and test pass on this Mac (`runner/ts/cargo.ts`); the three systems run once a day
 on main's head, never before a ship (above). Its test steps, the devboard's window tests and `linux-test` take one lock on this Mac (`~/.cargo/prw-test.lock`): one full cargo test run at a time; a wait is said in queue.log and the check's log with who holds it and since when.
 
-Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-rust` (folders `rust`, `rust-fix`) and
-`pr-watch-rust-2` (`rust-2`, `rust-2-fix`; queue.log lines `[rust 2] `) build the next free item each. `state/builders-rust.json`
-holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Rust
-lane's Pause and Stop after. `"rust": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Rust card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-rust-2`.
+Two builders (2026-11-04; the maintainer, 2026-11-03: "go with A"): `pr-watch-refactor` (folders `refactor`, `refactor-fix`) and
+`pr-watch-refactor-2` (`refactor-2`, `refactor-2-fix`; queue.log lines `[refactor 2] `) build the next free item each. `state/builders-refactor.json`
+holds the titles each one builds or ships. The other never takes them, nor another part of the same item. Both obey the Refactor
+lane's Pause and Stop after. `"refactor": {"builders": 1}` in `state/sessions.json` turns the second off. Tests and pushes stay one at a time. The Refactor card shows builder 2 as a second In flight. The watchdog and the restart watch `pr-watch-refactor-2`. The move of the old names (state files, the `rust` key in holds.json, queue-turns.json and sessions.json) is `runner/ts/lanerefactor.mjs`, run by start while the old runner is down.
 
 A fold (an item with 2 or more part files) is built whole, as one commit. Its build runs `run-queue.sh part-built <N> <words>`
 after each part (the build prompt says so); that is one line in queue.log. In flight then says "part 3 of 7: <words>" while

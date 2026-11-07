@@ -7,7 +7,7 @@ import { MAINTAINERS, said, STOP } from '../../devboard/hooks/reader/lanehang.ts
 import { ALL, held, OFF_WHY, WATCHDOG_KEY, type Holds } from '../../devboard/hooks/reader/holds.ts'
 import { idOf, RUNNERS as LANE_RUNNERS, type LaneId } from '../../devboard/hooks/reader/lanetable.ts'
 import { LANES, laneLines, leftToYou } from '../../devboard/hooks/reader/watchlanes.ts'
-import { RUST2 } from './builders.ts'
+import { REFACTOR2 } from './builders.ts'
 import { HEALTH, keyOf, WATCHDOG } from './control.ts'
 
 export type Facts = {
@@ -22,7 +22,7 @@ export type Facts = {
   health: Record<string, unknown>                   // state/health.json
   logsDay: string                                   // state/.logs-day: the day of the last log cleanup, '' when none
   folders: Record<string, number>                   // the items waiting in dev/queue/<app|bugs|tests|tools>/
-  builders: number                                  // the Rust lane's builders: 1 or 2 (builders.ts)
+  builders: number                                  // the Refactor lane's builders: 1 or 2 (builders.ts)
   board: BoardData | string                         // the board's read (progress --peek --json), or why it failed
 }
 export type Problem = { rule: string; what: string; since: string; owner: string; line: string }
@@ -43,7 +43,7 @@ export function watchdogLooks(f: Facts): Problem[] {
 export function lanesRun(f: Facts): Problem[] {
   if (f.stopped) return []
   const own = laneLines(f.lines)
-  return LANES.filter((l) => l.tmux !== RUST2 || f.builders === 2).flatMap((l) => {   // builder 2 is no lane with one builder
+  return LANES.filter((l) => l.tmux !== REFACTOR2 || f.builders === 2).flatMap((l) => {   // builder 2 is no lane with one builder
     const mine = own[l.key] ?? []
     const last = mine.at(-1)
     const stopAt = mine.findLastIndex((x) => STOP.test(said(x)))   // its newest stop, though other lines came after it
@@ -76,7 +76,7 @@ const OF: { [id: string]: (d: BoardData) => Shown | null } = {   // each lane's 
   app: laneOf,
   bugs: (d) => laneOf(d.bugs),
   tests: (d) => laneOf(d.testfix),
-  rust: (d) => laneOf(d.rust),
+  refactor: (d) => laneOf(d.refactor),
   tools: (d) => d.tools ? { ...laneOf({ queue: d.tools.queue, runner: d.tools.runner,
     building: { item: d.tools.runner?.item } }), flying: !!d.tools.flight } : null,
 }

@@ -6919,6 +6919,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ran 3,160 Python tests after each release (89 min). The maintainer, 2026-11-02: "yes to all three" (port both to
   Rust and send app and bug work to the Rust lane; pause the tests job and the tests runner and queue "The Python
   goes"; fold the two Settings items into the decided layout).
+  Then (2026-11-08): the port and the Python are gone, so app and bug work builds in the app and bugs lanes again, in Rust; see "The Refactor lane makes the code better and changes no behaviour".
 
 - **An item that waits for another item is queued with `needs`, never parked; what waited for "the switch" moved
   (2026-11-02).** A park waits only on what the watchdog can read (`Waits:` a state machine step, maintenance mode, the
@@ -7033,7 +7034,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (Devboard)" and the window stays "the devboard". The folder `dev/board-window/` moves to `dev/devboard/` once the
   old TypeScript has left that folder. Folded into tools item devboard-install. Why: the program holds more than the
   board (progress, settle, topics, run). The maintainer: "I don't like board window name", then "prw-dev, go ahead".
-- **The Rust lane builds the port first (2026-11-04).** The four new things in the Rust lane wait in `later/rust/`
+- **(Retired 2026-11-08) The Rust lane builds the port first (2026-11-04).** The Rust lane is now the Refactor lane, below. The four new things in the Rust lane wait in `later/rust/`
   until the 52 parity items are done: jira-worklog-auto, prw-jira-assign-and-mention, review-steps-as-rows and
   session-names-widest-scope-first. Bugs stay in the lane. rust-lane-two-builders is VIP in tools. Why: the lane's
   74 items take about 7 days at 10 a day, and the maintainer: "its at least twice as long as I hoped", then "yes,
@@ -7046,6 +7047,31 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-05 02:57), quiz picks "Yes, all" and "XL for big folds". More joins take the lane to about 33 items. A
   fold of 5 parts, or with 3 or more M parts, is XL and builds at Sonnet xhigh; XL waits behind the L items in L's turn.
   This replaces "Its size stays L" in "A fold is built whole". Why: the maintainer, 2026-11-05, "we have XL as well, never used".
+  Then (2026-11-08): the port is done and the lane is the Refactor lane, below. Its port items left it.
+- **The Refactor lane makes the code better and changes no behaviour (2026-11-08).** The Rust lane is the Refactor lane
+  (tools item rust-lane-becomes-improve-lane). Its queue is `dev/queue/refactor/`, its runner `pr-watch-refactor` (builder 2
+  `pr-watch-refactor-2`), its folders `refactor` and `refactor-fix`, its queue.log tag `[refactor] `. Its items make the Rust
+  code faster, simpler or closer to Rust's own idiom, and each names its gain as a number: ms saved, lines deleted, lints
+  cleared. An item changes no behaviour, so its tests pass unchanged. No number, no item: that keeps the lane from
+  rewriting working code without end. Its push is released at once, like the app's and the bugs' (2026-11-06).
+  The port's items left the lane. A bug goes to the bugs lane; a behaviour, feature, parity or polish item goes to the app
+  lane. Both lanes build Rust and ship it as the Refactor lane does: the cargo check (fmt, clippy, nextest, doctests),
+  the rebase with a short session on a clash, the release; their build prompts carry the cargo words too
+  (`runner/ts/cargo.ts`, CARGO_NOTE). On 2026-11-08 twelve items moved with their queued time and needs: to app
+  backups-kept-7-days, pr-review-two-checks, prw-skill-rename, rust-fixed-words-pass-writing-check, rust-session-screen,
+  rust-start-pass-prints-mergeable-state, session-names-widest-scope-first, subtask-run-dot, and from later
+  settings-pages-ux-check; to bugs fixing-no-session, rust-usage-follows-plan, and from parked linux-test-command.
+  Five stayed: row-sender-test, typed-pr-step-events, one-private-door-per-machine, job-trait, pr-ticket-types. A fix
+  item the daily systems run and the errors loop queue now goes to the bugs lane. Older lines here that say the Rust
+  lane mean this lane before the rename. The lane's finder pass (new items from clippy's pedantic lints, the slowest
+  checks and requests, the biggest files and functions) is not built yet.
+  Why: the maintainer, 2026-11-08 00:32: "move rust items to the other queues, including parked and later, and rename the
+  rust queue to Improvements how we planned, cause we got rid of python already". The item first picked the name Improve.
+  Then (2026-11-08 00:53): the name is Refactor, key `refactor`: the maintainer's "ok" to the pick "Refactor: the standard
+  term for same behaviour, better code".
+  Then (2026-11-08, the dev chat added it). settings-pages-ux-check went to the app lane by that rule: it is polish and
+  changes what people see. Its 2026-11-06 12:59 yes asked for the Improve (now Refactor) lane, so the maintainer may send
+  it back.
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,
@@ -7159,6 +7185,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   is renamed and works (settings-pages-ux-check, in Later, with a need on python-goes).
   Why: the port is nearly done, and the Python can go only after the parity run. The runner fixes block both, so they go
   first. The maintainer: "Start now".
+  Then (2026-11-08): (5) is moved to the app lane, see "The Refactor lane makes the code better and changes no behaviour".
 
 - **Health has no Watcher check.** `prw serve` is the watcher, so the old app's `watcher` line and problem are dropped.
   Health lists `config`, `login:<host>`, `repo:<name>`, `state`, `background` (while background reviews are wanted)

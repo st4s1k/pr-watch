@@ -105,8 +105,8 @@ export type Watchdog = { running: boolean; doctors: number; doctors_max: number;
 export type Pause = { by: string; since: string; waiting_for: string[] }
 
 // Each runner paused by you on its own (its In flight card's Pause), and the tests job (its card's): since when
-// ("21:04"), by its name (queue, bugs, testfix, tools, rust, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
-export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; rust?: string; tests?: string }
+// ("21:04"), by its name (queue, bugs, testfix, tools, refactor, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
+export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; refactor?: string; tests?: string }
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }
@@ -147,14 +147,14 @@ export type RunnerSession = {
 
 // A runner's session settings (run-queue.sh settings, state/sessions.json): a plan and a build line (model, effort: "by-size"
 // is S medium, else high), workflows. "" the runner's, bugs the bug runner's, testfix the tests runner's, tools the tools
-// runner's, rust the Rust runner's
+// runner's, refactor the Refactor runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
 // what a runner's sessions run on: its subscription, the API credit or Antigravity; each source but the
 // subscription has a master switch (state/api-key.on, state/antigravity.on), off for every runner
 export type Source = 'subscription' | 'api' | 'antigravity'
 export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; source: Source }
-export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; rust: SessionSetting }
+export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting; refactor: SessionSetting }
 
 // A session followed in a window of its own (the old /devboard command): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
@@ -217,7 +217,7 @@ export type BoardData = {
   stop?: Stop | null
   bugs?: Bugs | null
   testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/queue/tests/
-  rust?: Bugs | null            // the Rust runner's: the same block, its queue dev/queue/rust/
+  refactor?: Bugs | null            // the Refactor runner's: the same block, its queue dev/queue/refactor/
   queue?: Queue
   sessions?: Sessions
   stuck?: StuckRow[]

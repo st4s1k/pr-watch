@@ -79,8 +79,8 @@ export const TESTS_BUILDING: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.run
 export const TESTS_STOPPED: Bugs = { ...TESTS_QUEUED, runner: { ...TESTS_QUEUED.runner, running: false, state: 'stopped', last: '01:40 stopping: x',
   stopped: { item: 'test_x.A.test_a fails on v1.72.3.', why: 'the build session did not finish', said: '', time: '01:40' } } }
 
-// The Rust runner (reader/building.ts's laneRunner on dev/queue/rust/): waiting for a Rust item; one in its queue
-export const RUST_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no Rust items queued: waiting for one' } }
+// The Refactor runner (reader/building.ts's laneRunner on dev/queue/refactor/): waiting for a Refactor item; one in its queue
+export const RUST_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no Refactor items queued: waiting for one' } }
 export const RUST_ITEMS = Array.from({ length: 3 }, (_, i) => ({ n: i + 1, title: 'Rust piece ' + (i + 1), size: 'S', kind: 'behaviour', building: false }))
 export const RUST_QUEUED: Bugs = { ...RUST_IDLE, runner: { ...RUST_IDLE.runner, state: 'running', last: '11:00 start: x' },
   queue: { next: RUST_ITEMS, count: 3 } }

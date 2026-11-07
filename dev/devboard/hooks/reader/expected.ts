@@ -11,7 +11,7 @@ import { median, round } from './clock.ts'
 export type Built = { units: number; size: string; kind: string; minutes?: number | null }
 
 // The runners that have a queue: the features runner is 'queue' (lanetable.ts state names)
-export type QueueKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'rust'
+export type QueueKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'refactor'
 
 const LAST = 10
 
@@ -54,7 +54,7 @@ export function queuesOf(d: BoardData): Lane[] {
     { lane: 'bugs', items: d.bugs?.queue?.next, build: d.bugs?.building },
     { lane: 'testfix', items: d.testfix?.queue?.next, build: d.testfix?.building },
     { lane: 'tools', items: d.tools?.queue?.next, build: toolsBuild, over: !toolsBuild && d.tools?.flight?.stage === 'check' },
-    { lane: 'rust', items: d.rust?.queue?.next, build: d.rust?.building },
+    { lane: 'refactor', items: d.refactor?.queue?.next, build: d.refactor?.building },
   ]
 }
 

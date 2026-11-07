@@ -69,10 +69,10 @@ test('sessions.json is read by the id or the old key; written by the old key unt
   const keys = () => Object.keys(JSON.parse(readFileSync(file, 'utf8')))
   writeFileSync(file, JSON.stringify(old))
   setSetting(dir, 'testfix', 'workflows', 'true')
-  assert.deepEqual(keys(), ['', 'bugs', 'testfix', 'tools', 'rust'])   // no state/.lane-ids: the runners on old code read these
+  assert.deepEqual(keys(), ['', 'bugs', 'testfix', 'tools', 'refactor'])   // no state/.lane-ids: the runners on old code read these
   writeFileSync(join(dir, 'state', '.lane-ids'), 'x\n')
   setSetting(dir, 'testfix', 'workflows', 'false')
-  assert.deepEqual(keys(), ['app', 'bugs', 'tests', 'tools', 'rust'])
+  assert.deepEqual(keys(), ['app', 'bugs', 'tests', 'tools', 'refactor'])
 })
 
 test('by size reads the saved rows: a Plan row and a Build row, an old flat map is the Plan row, a bad cell its default', () => {

@@ -2,8 +2,9 @@
 // exhausted, switch"): the master switch antigravity.on (as api-key.on, apikey.mjs), and antigravity-until, the seconds
 // since 1970 Antigravity rests until after a refusal (runner/ts/agy.ts). Beside them antigravity-misses counts the
 // sessions in a row that ended with no result and no refusal: two count as a refusal.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { quotaOf } from './agy.ts'
 
 // <name>'s file in state/; the Gemini pool's has "gemini-" before its last word (antigravity-gemini-until)
 const file = (stateDir, name, pool = 'claude') => join(stateDir, pool === 'gemini' ? name.replace('antigravity-', 'antigravity-gemini-') : name)
@@ -20,11 +21,27 @@ export function setAntigravity(stateDir, on) {
   } else rmSync(file(stateDir, 'antigravity.on'), { force: true })
 }
 
+// A wait of <pool> still ahead that the devboard's last quota read (under 15 minutes old, state/.progress-quota.json, newer than
+// the wait) shows over: the pool has more than 0 % left. The wait file is removed. The devboard does the same after each
+// read (board-window/src/stalewait.rs), but only while it is open (2026-11-07: Argon at 100 % stayed off for a day)
+function staleWait(stateDir, now, pool) {
+  try {
+    const text = readFileSync(join(stateDir, '.progress-quota.json'), 'utf8')
+    const q = quotaOf(text, pool, now)
+    const wait = file(stateDir, 'antigravity-until', pool)
+    if (!q || q.percent <= 0 || statSync(wait).mtimeMs >= JSON.parse(text).at * 1000) return false
+    rmSync(wait, { force: true })
+    return true
+  } catch {
+    return false                                    // no read, no wait file
+  }
+}
+
 // The switch is on and no wait of <pool> runs at <now> (a Date)
 export function agyReady(stateDir, now, pool = 'claude') {
   if (!existsSync(file(stateDir, 'antigravity.on'))) return false
   try {
-    return secondsOf(stateDir, pool) * 1000 <= now.getTime()
+    return secondsOf(stateDir, pool) * 1000 <= now.getTime() || staleWait(stateDir, now, pool)
   } catch {
     return true                                     // no wait file
   }

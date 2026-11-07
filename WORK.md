@@ -108,7 +108,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
   by itself; every cut skips when no shipped file changed since the last tag. Without that section nothing is released: the cut says
   "nothing to release" and the commit waits for the next item that has one.
 - A push of the app, bugs or Rust lane cuts a release at once. A tools or tests push waits, and the watchdog cuts what is left
-  3 hours after the newest tag. To release by hand, run `./dev/run-queue.sh release`. It is the
+  1 hour after the newest tag. To release by hand, run `./dev/run-queue.sh release`. It is the
   runners' own cut: it picks the version (a feature is minor, a bug fix patch), cuts it in the clean copy
   `../pr-watch-work/release` under the ship lock, and cuts again if main moved meanwhile.
 - Never run `bin/release.sh` by hand: from this checkout it skips the ship lock and the version rule, and without

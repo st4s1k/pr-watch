@@ -6275,6 +6275,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   all seen has passed it, so the Done list keeps its text. Why: the maintainer, 2026-11-07 02:26, "also queue groom
   should cleanup released items, no need for them to occupy space". Built in groom-overseer, part 5. Was: done items
   stayed in done/ for good (569 of them).
+  Then (2026-11-07, 23:56). A done item leaves 14 days after its commit, released or not, unless a queued, later or
+  parked item still needs it. No index is kept. A need whose item is gone counts as met when the queue branch's log
+  shows it moved to done. The Done list reads a cleaned item's text back from git. Was: it left once a release carried
+  it and Mark all seen had passed it, with an index. Tools items are never released, so 237 of 578 would have stayed.
+  The maintainer, "yes" (groom-overseer part 5).
   Then (2026-10-27): an item that depends on other items is not parked. It stays in the queue with the items it needs
   listed (`Needs:`); the runner skips it, in any lane, until each needed item is done, and picks the next one. The board
   shows it in the queue list as "waits for <item title>", never under Parked; a needed item that was cut or does not

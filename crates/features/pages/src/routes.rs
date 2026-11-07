@@ -10,6 +10,7 @@ use axum::routing::get;
 use axum::Router;
 
 use crate::look::Pages;
+use crate::screen;
 use crate::settings;
 use crate::setup::{self, Setup};
 use crate::templates::Templates;
@@ -41,6 +42,7 @@ pub fn router<S: Clone + Send + Sync + 'static>(
         .route("/tip.js", get(tip))
         .route("/look.css", get(look).with_state(pages.clone()))
         .merge(settings::routes().with_state(pages.clone()))
+        .merge(screen::routes().with_state(pages.clone()))
         .merge(setup::routes(pages, first_run));
     match live {
         Some(layer) => router

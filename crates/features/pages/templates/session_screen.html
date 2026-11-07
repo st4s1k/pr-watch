@@ -1,0 +1,13 @@
+{%- if screen -%}
+<div class="screen{% if not screen.live %} ended{% endif %}" id="screen-{{ id }}" data-session="{{ id }}"
+{%- if screen.live %} hx-get="/session/{{ id }}/screen?t={{ token }}" hx-trigger="every 2s [!document.hidden]" hx-swap="outerHTML"{% endif %}>
+{%- if not screen.live %}<div class="screen-note">Ended{% if screen.ended %} {{ screen.ended }}{% endif %} · last screen</div>{% endif -%}
+<pre class="screen-text">
+{%- for row in screen.rows %}{% for r in row -%}
+{%- if r.class or r.style %}<span{% if r.class %} class="{{ r.class }}"{% endif %}{% if r.style %} style="{{ r.style }}"{% endif %}>{{ r.text }}</span>{% else %}{{ r.text }}{% endif -%}
+{%- endfor %}
+{% endfor -%}
+</pre></div>
+{%- else -%}
+<div class="screen none" id="screen-{{ id }}">No screen for this session.</div>
+{%- endif -%}

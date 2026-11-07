@@ -15,6 +15,7 @@ mod reposearch;
 mod routes;
 mod rules;
 mod rulesview;
+mod screen;
 mod sections;
 mod settings;
 mod setup;

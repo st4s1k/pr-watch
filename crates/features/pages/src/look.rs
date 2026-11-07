@@ -30,6 +30,7 @@ const STYLE: &[&str] = &[
     "ui/instructions/instructions.css",
     "ui/dropdown/dropdown.css",
     "ui/wordpick/wordpick.css",
+    "ui/sessionscreen/sessionscreen.css",
 ];
 
 #[derive(Clone)]

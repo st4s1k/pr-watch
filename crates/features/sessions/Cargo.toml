@@ -16,3 +16,4 @@ prw-pr.workspace = true
 prw-usage.workspace = true
 serde_json.workspace = true
 rusqlite.workspace = true
+vt100.workspace = true

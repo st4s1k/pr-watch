@@ -1,18 +1,15 @@
 <div class="repo-row" data-repo="{{ r.repo }}">
   <input type="hidden" name="repos.repo" value="{{ r.repo }}">
-  <div class="rrow">
-    <div class="rid"><b class="rname">{{ r.name }}</b><div class="rfull">{{ r.repo }}</div></div>
-    <input type="hidden" name="repos.auto_review" value="0">
-    <div class="rsw{% if rp.review_off %} off{% endif %}"{% if rp.review_off %} title="Automatic review is off for all repos: turn it on in Settings › Automation"{% endif %}><label><input type="checkbox" class="cb" name="repos.auto_review" value="1" aria-label="Auto review {{ r.repo }}"{% if r.on %} checked{% endif %}> Auto review</label></div>
-  </div>
+  <input type="hidden" name="repos.auto_review" value="0">
+  <div class="rsw{% if rp.review_off %} off{% endif %}"{% if rp.review_off %} title="Automatic review is off for all repos: turn it on in Settings › Automation"{% endif %}><label><input type="checkbox" class="cb" name="repos.auto_review" value="1" aria-label="Auto review {{ r.repo }}"{% if r.on %} checked{% endif %}> Auto review</label></div>
   <details class="rdetails"{% if r.open %} open{% endif %}>
-    <summary class="rmore" title="Details" aria-label="Details of {{ r.repo }}">⋯</summary>
+    <summary class="rhead" aria-label="Details of {{ r.repo }}"><div class="rid"><b class="rname">{{ r.name }}</b><div class="rfull">{{ r.repo }}</div></div></summary>
     <div class="rfields">
       <label>Short name <input type="text" name="repos.name" value="{{ r.name }}" autocomplete="off"></label>
       <label>Host <input type="text" name="repos.host" value="{{ r.host }}" placeholder="{{ rp.host }} (your default)" autocomplete="off"></label>
       <label>Local folder <input type="text" name="repos.folder" value="{{ r.folder }}" placeholder="empty: a copy PR Watch keeps" autocomplete="off"></label>
       <label>Auto-rebase check <input type="text" name="repos.rebase_check" value="{{ r.rebase_check }}" placeholder="none, e.g. make test" autocomplete="off"></label>
-      <button type="button" class="rstop" data-stop-repo aria-label="Stop watching {{ r.repo }}" title="Stop watching this repo">Stop watching</button>
+      <span></span><button type="button" class="danger rstop" data-stop-repo aria-label="Stop watching {{ r.repo }}" title="Stop watching this repo">Stop watching <span class="rstopname">{{ r.name }}</span></button>
     </div>
   </details>
   <div class="err" id="e-repo-{{ r.n }}">{{ r.error }}</div>

@@ -160,6 +160,7 @@ mod settings_keep;
 mod settings_look;
 mod settings_page;
 mod settings_pieces;
+mod settings_repo_card;
 mod settings_rows;
 mod settings_screens;
 mod settings_stylesheet;

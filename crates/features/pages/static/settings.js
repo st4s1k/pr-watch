@@ -153,6 +153,7 @@
     row.querySelector('[name="repos.name"]').value = repo.split("/").pop();
     row.querySelector('[name="repos.auto_review"][type=checkbox]').setAttribute("aria-label", `Auto review ${repo}`);
     row.querySelector("[data-stop-repo]").setAttribute("aria-label", `Stop watching ${repo}`);
+    row.querySelector(".rstopname").textContent = repo.split("/").pop();
     document.getElementById("repo-list").append(row);
     document.getElementById("repo-find").value = "";
     document.getElementById("repo-found").replaceChildren();

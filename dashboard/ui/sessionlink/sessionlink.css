@@ -1,0 +1,13 @@
+/* A session's name as a link (ui/sessionlink/sessionlink.js): a small screen icon, its name, optionally its live words;
+   the blue link look, underlined under the pointer (look A of mockups/session-view). Flat selectors: macOS 13 */
+@layer components {
+  .seslink { display: inline-flex; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; box-shadow: none; min-height: 0;
+    font: inherit; color: var(--blue); text-align: left; white-space: nowrap; border-radius: var(--radius-s); }
+  .seslink .slmk { width: 13px; height: 13px; flex: none; align-self: center; opacity: .75; }
+  .seslink .slname { font-weight: 600; }
+  .seslink .sllive { color: var(--muted); font-weight: 400; }
+  .seslink:hover .slname { text-decoration: underline; text-underline-offset: 3px; }
+  .seslink:hover { background: var(--tint-hover); box-shadow: 0 0 0 3px var(--tint-hover); }
+  .seslink.ended { color: var(--muted); }
+  .seslink.ended .slname { font-weight: 500; }
+}

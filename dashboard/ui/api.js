@@ -21,6 +21,9 @@ const api = {
   async get(path, params) {                             // the answer's JSON
     return (await fetch(api.url(path, params), {cache: "no-store"})).json();
   },
+  async html(path) {                                    // a card as htmx asks for it: the answer's HTML, a 404's card too
+    return (await fetch(api.url(path), {headers: {"HX-Request": "true"}, cache: "no-store"})).text();
+  },
   async post(path, body) {                              // the answer's JSON; one that is not JSON: {ok: false, message}
     const answer = await fetch(api.url(path), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
     try { return await answer.json(); } catch (e) { return {ok: false, message: "HTTP " + answer.status}; }

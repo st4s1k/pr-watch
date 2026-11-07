@@ -17,6 +17,11 @@ topic's turn. Before the save in step 4, wait for the digs still running.
 
 Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
+First, delete every settled or closed topic whose file has not changed for over a day: `dev/topics/<name>.md`, its
+pictures `dev/topics/images/<name>-*` and its types `.claude/agents/<name> (*).md`. Follow-up topics stay. Git ignores
+`dev/topics`, so this cannot be undone. The maintainer, 2026-11-07 23:52, "yes" to "more than a day old topics
+deleted", with "a bit of a buffer".
+
 1. The topic's decision is a line in DECISIONS.md (or, below the bar at its top, its item's Confirmed line) and its
    item is in `dev/queue/<lane>/` (grep both). One missing: say which in one line and stop.
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a

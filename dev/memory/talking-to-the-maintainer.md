@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-07T10:54:15.425Z
+  modified: 2026-11-07T11:53:49.702Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -126,6 +126,8 @@ A screen's parts too. On 2026-11-07 I briefed the fix-beside-ticket picture with
 "on it 2 min" line, words from a build note of 2026-11-06. The Session part had been gone since 2026-10-13, and the
 line read "with <session>". The agent found it, at ten minutes. Before a brief names a screen's parts, I grep the code
 that draws them.
+Seen twice that day. At 12:14 I briefed the settings-look picture with "the Spend less box". The box was the switch
+"Read my plan's usage", and the words above it were plain text.
 
 Versions too. Read the app's version at brief time, from its Info.plist and `ps`, never from an older dig. On
 2026-11-03 at 16:18 I briefed the review-queue dig with v1.286.0, a fact from a dig at 15:40. The app had updated itself

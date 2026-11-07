@@ -4813,6 +4813,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the switch releases" no longer holds for releases. Kept: the cut skips when no shipped file changed, and the watchdog's
   cut 3 h after the newest tag as the backstop. The maintainer picked it on 2026-11-06 (topic release-not-cut). Why: a
   Rust fix sat unreleased until the 3 h cut, though nothing in a release step spends Claude usage.
+  Then (2026-11-07, 22:37). The watchdog cuts 1 h after the newest tag, not 3 h, so a hand push goes out within
+  about an hour. The Settings commits of 02:22 to 03:33 that night went out only with the 03:52 app push. A fix
+  session inside a ship runs while the usage gate is shut, and only the start of a new build waits on the gate. A held
+  fix would leave a paid build unshipped for hours, and one fix costs under 0.02 % of the week. The maintainer, "yes
+  both" (topic release-not-cut).
 
 - **Rust for everything but UI (2026-10-30).** PR Watch's backend and its dev tools are Rust. JavaScript or
   TypeScript stays only for UI: the page, and the Claude Code plugin behind /devboard (Claude Code loads only

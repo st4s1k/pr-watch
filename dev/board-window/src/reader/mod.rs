@@ -38,6 +38,7 @@ mod claudes;
 pub mod doctors;
 pub mod done;
 pub(crate) mod donegit;
+pub mod docsclock;
 pub mod errors;
 pub mod flight;
 pub mod fold;
@@ -46,6 +47,7 @@ pub mod groomclock;
 pub mod hang;
 pub mod holds;
 pub mod items;
+pub mod jobrows;
 mod jobs;
 mod kept;
 pub mod lanes;
@@ -197,8 +199,8 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
-    let mut waiting = waiting::read_at(kept, tools, &parked, zoned);
-    waiting.clock = groomclock::read(kept, tools, zoned, panes);
+    let waiting = waiting::read(kept, tools, &parked);
+    let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner);
     let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),
         Err(why) => Err(format!("the sessions that run are not known: {why}")),
@@ -236,6 +238,7 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     read.insert("parked".into(), by_key(&parked));
     read.insert("later".into(), by_key(&later));
     read.insert("waiting".into(), json!(waiting));
+    read.insert("jobs".into(), json!(job_rows));
     read.insert("now".into(), json!(zoned.strftime("%H:%M").to_string()));
     read.insert("stuck".into(), json!(rows));
     read.insert("build_lock".into(), json!(lock));

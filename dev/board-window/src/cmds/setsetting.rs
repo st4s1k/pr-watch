@@ -4,7 +4,7 @@
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
 use super::files::{object, pretty, put_beside, say, with_lock};
-use crate::reader::settings::{by_size, lane, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, LANES, SIZE_EFFORTS};
+use crate::reader::settings::{by_size, job, lane, model_ok, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
@@ -15,7 +15,8 @@ const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|rust> \
-<plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | keep-logs-days <7 to 365> | \
+<plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
+<groom|docsweep|doctor|triage> <model|effort|source> <value> | keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort>";
 
 /// The text of a known value, or its default
@@ -137,11 +138,44 @@ fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Res
     })
 }
 
+fn job_part(tools: &Path, key: &str, part: &str, value: &str) -> Result<Option<(String, String, String)>, String> {
+    let ok = match part {
+        "model" => model_ok(value),
+        "effort" => JOB_EFFORTS.contains(&value),
+        "source" => SOURCES.contains(&value),
+        _ => false,
+    };
+    if !ok {
+        return Err(USAGE.into());
+    }
+    edit(tools, |all| {
+        let mut without = all.clone();
+        without.remove(key);
+        let fallback = job(&without, key);
+        let current = job(all, key);
+        let source = match current.source.as_ref().or(fallback.source.as_ref()) {
+            Ok(Source::Subscription) => "subscription",
+            Ok(Source::Antigravity) => "antigravity",
+            _ => "api",
+        };
+        let mut now = json!({
+            "model": current.model.as_deref().or(fallback.model.as_deref()).unwrap_or("opus"),
+            "effort": current.effort.as_deref().or(fallback.effort.as_deref()).unwrap_or("high"),
+            "source": source,
+        });
+        let was = shown(&now, part);
+        now[part] = json!(value);
+        all.insert(key.into(), now);
+        Some((format!("{key} {part}"), was, value.into()))
+    })
+}
+
 pub fn run(tools: &Path, args: &[String], board: bool) -> Result<String, String> {
     let at = |i: usize| args.get(i).map(String::as_str);
     let said = match at(0).unwrap_or("") {
         "keep-logs-days" => keep_days(tools, at(1).unwrap_or(""))?,
         "by-size" => by_size_cell(tools, at(1).unwrap_or(""), at(2).unwrap_or(""), at(3).unwrap_or(""))?,
+        job if JOBS.iter().any(|(k, ..)| *k == job) => job_part(tools, job, at(1).unwrap_or(""), at(2).unwrap_or(""))?,
         runner => lane_part(tools, runner, at(1).unwrap_or(""), at(2))?,
     };
     tell(tools, board, said);

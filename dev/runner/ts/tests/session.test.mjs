@@ -344,9 +344,9 @@ test("both build prompts' step 4 start the review agent in the foreground", () =
   }
 })
 
-test('the stage of a label picks the settings: plan, doctor, triage and groom the plan line, the rest the build line; the size goes with it', async () => {
+test('the stage of a label picks the settings: each job its own key, plan the plan line, the rest the build line; the size goes with it', async () => {
   assert.deepEqual(['plan', 'doctor', 'triage', 'groom', 'build', 'fix', 'rebase', 'docsweep'].map(stageOf),
-    ['plan', 'plan', 'plan', 'plan', 'build', 'build', 'build', 'build'])
+    ['plan', 'doctor', 'triage', 'groom', 'build', 'build', 'build', 'docsweep'])
   const w = world()
   const asked = []
   w.settings = (stage, size) => (asked.push([stage, size]), settingsOf('sonnet high off'))

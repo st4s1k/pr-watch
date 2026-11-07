@@ -18,9 +18,18 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("tools", "tools"),
     ("rust", "rust"),
 ];
+/// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrowed before
+pub const JOBS: [(&str, &str, &str); 4] = [
+    ("groom", "Groom", "plan"),
+    ("docsweep", "Docs sweep", "build"),
+    ("doctor", "Doctors", "plan"),
+    ("triage", "Errors triage", "plan"),
+];
 const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];
+/// The efforts a job can take (EFFORTS less "by-size")
+pub const JOB_EFFORTS: [&str; 6] = ["default", "low", "medium", "high", "xhigh", "max"];
 /// The efforts a size can take
 pub const SIZE_EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// What each size takes till set: the Plan row and the Build row
@@ -53,6 +62,14 @@ pub struct LaneSet {
     pub plan: Stage,
     pub build: Stage,
     pub workflows: bool,
+    pub source: Result<Source, String>,
+}
+
+/// One background job's settings
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct JobSet {
+    pub model: Known,
+    pub effort: Known,
     pub source: Result<Source, String>,
 }
 
@@ -93,6 +110,9 @@ impl Default for BySize {
 pub struct Settings {
     /// By the settings key: "" (the features runner), bugs, testfix, tools, rust
     pub lanes: BTreeMap<String, LaneSet>,
+    /// By the job key: groom, docsweep, doctor, triage
+    #[serde(default)]
+    pub jobs: BTreeMap<String, JobSet>,
     pub by_size: BySize,
     pub api_credit: bool,
     pub antigravity_on: bool,
@@ -105,8 +125,10 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
+        let empty = Map::new();
         Settings {
             lanes: LANES.iter().map(|(key, _)| ((*key).to_string(), LaneSet::default())).collect(),
+            jobs: JOBS.iter().map(|(key, ..)| ((*key).to_string(), job(&empty, key))).collect(),
             by_size: BySize::default(),
             api_credit: false,
             antigravity_on: false,
@@ -118,7 +140,7 @@ impl Default for Settings {
 }
 
 /// A /config name: no space, nothing a shell would read
-fn model_ok(m: &str) -> bool {
+pub(crate) fn model_ok(m: &str) -> bool {
     (1..=40).contains(&m.len())
         && m.chars()
             .all(|c| c.is_ascii_alphanumeric() || "._[]-".contains(c))
@@ -200,23 +222,52 @@ pub(crate) fn by_size(all: &Map<String, Value>) -> BySize {
     }
 }
 
-/// sessions.json's lanes and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
-fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BySize) {
+/// A background job's settings: its own key in `all`, falling back to the Features runner's line for the stage it borrowed
+/// (with `by-size` read as M's cell of that stage's By size row)
+pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
+    let app = lane(&record(all.get("app").or_else(|| all.get(""))), "app");
+    let sizes = by_size(all);
+    let stage_name = JOBS.iter().find(|(k, ..)| *k == key).map_or("plan", |(.., s)| *s);
+    let part = if stage_name == "plan" { &app.plan } else { &app.build };
+    let default_model = part.model.as_deref().unwrap_or(if stage_name == "plan" { "opus" } else { "sonnet" });
+    let m_effort = sizes.row(stage_name).get("M").and_then(|e| e.as_deref().ok()).unwrap_or(if stage_name == "plan" { "high" } else { "medium" });
+    let default_effort = match part.effort.as_deref() {
+        Ok(e) if e != "by-size" => e,
+        _ => m_effort,
+    };
+    let default_source = app.source.unwrap_or(Source::Api);
+    let got = record(all.get(key));
+    let src = if field(&got, "source").is_some() { source(&got, key) } else { Ok(default_source) };
+    JobSet {
+        model: known(&got, "model", &format!("{key} model"), model_ok, default_model),
+        effort: known(&got, "effort", &format!("{key} effort"), |e| JOB_EFFORTS.contains(&e), default_effort),
+        source: src,
+    }
+}
+
+/// sessions.json's lanes, jobs and sizes; a file that is no JSON, or no object, is an error in every model, effort and source
+fn sessions_json(kept: &mut Kept, state: &Path) -> (BTreeMap<String, LaneSet>, BTreeMap<String, JobSet>, BySize) {
     let broken = |why: String| {
         let stage = Stage { model: Err(why.clone()), effort: Err(why.clone()) };
         let lane = LaneSet { plan: stage.clone(), build: stage, workflows: false, source: Err(why.clone()) };
         let lanes = LANES.iter().map(|(key, _)| ((*key).to_string(), lane.clone())).collect();
+        let bad_job = JobSet { model: Err(why.clone()), effort: Err(why.clone()), source: Err(why.clone()) };
+        let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), bad_job.clone())).collect();
         let red = |row: &[(&str, &str)]| row.iter().map(|(size, _)| ((*size).to_string(), Err(why.clone()))).collect();
-        (lanes, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD) })
+        (lanes, jobs, BySize { plan: red(&BY_SIZE_PLAN), build: red(&BY_SIZE_BUILD) })
     };
-    let Some(text) = kept.read(&state.join("sessions.json")) else { return (Settings::default().lanes, Settings::default().by_size) };
+    let Some(text) = kept.read(&state.join("sessions.json")) else {
+        let def = Settings::default();
+        return (def.lanes, def.jobs, def.by_size);
+    };
     match serde_json::from_str::<Value>(&text) {
         Ok(Value::Object(all)) => {
             let lanes = LANES.iter().map(|(key, id)| {
                 let got = record(all.get(*id).or_else(|| all.get(*key)));
                 ((*key).to_string(), lane(&got, id))
             });
-            (lanes.collect(), by_size(&all))
+            let jobs = JOBS.iter().map(|(key, ..)| ((*key).to_string(), job(&all, key)));
+            (lanes.collect(), jobs.collect(), by_size(&all))
         }
         Ok(_) => broken(format!("{FILE} is not an object")),
         Err(e) => broken(format!("{FILE} does not parse: {e}")),
@@ -250,9 +301,10 @@ fn used_up(kept: &mut Kept, state: &Path) -> Result<Option<String>, String> {
 /// Everything Settings shows, from the files in `state`; `sessions` holds the answers (for the model rows), `home`
 /// Claude Code's config folder
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
-    let (lanes, by_size) = sessions_json(kept, state);
+    let (lanes, jobs, by_size) = sessions_json(kept, state);
     Settings {
         lanes,
+        jobs,
         by_size,
         api_credit: kept.read(&state.join("api-key.on")).is_some(),
         antigravity_on: kept.read(&state.join("antigravity.on")).is_some(),
@@ -270,6 +322,10 @@ impl Settings {
             let known = [&l.plan.model, &l.plan.effort, &l.build.model, &l.build.effort];
             bad.extend(known.into_iter().filter_map(|k| k.as_ref().err()));
             bad.extend(l.source.as_ref().err());
+        }
+        for j in self.jobs.values() {
+            bad.extend([&j.model, &j.effort].into_iter().filter_map(|k| k.as_ref().err()));
+            bad.extend(j.source.as_ref().err());
         }
         for row in [&self.by_size.plan, &self.by_size.build] {
             bad.extend(row.values().filter_map(|k| k.as_ref().err()));

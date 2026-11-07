@@ -64,7 +64,6 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     room: () => rooms.shift() ?? '',                 // the room time of the gate's note ('' none)
     now: () => new Date(2026, 9, 20, 11, 10),        // Tue 2026-10-20 11:10
     groom: async (list) => step(`groom ${list} ${inbox.splice(0).map((l) => l.split('\t')[0]).join('; ')}`.trim()),   // the groom after an add
-    docs: async () => step('docs'),
     turn: (item) => w.turned.push(item),             // the list's turn moves on past the item started
     fetch: () => {},
     onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
@@ -140,8 +139,8 @@ const ready = (sha, title = 'x') => ({ result: `READY ${sha} ${title}` })
 test('an item built on main and shipped beside the next pass; the queue empty: it waits for one, then the STOP ends it', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.steps, ['dev tree', 'docs', 'groom Queue', 'base main0', 'session build', 'ship sha1', 'docs',
-    'groom Queue', 'base sha1', 'docs', 'groom Queue', 'base main0', 'unstop'])
+  assert.deepEqual(w.steps, ['dev tree', 'groom Queue', 'base main0', 'session build', 'ship sha1',
+    'groom Queue', 'base sha1', 'groom Queue', 'base main0', 'unstop'])
   assert.deepEqual(w.said, ['start: First.', 'no features queued: waiting for one', 'STOP file: the wait ends', 'stopped (STOP file)'])
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, '', 'RULES@main0', 'First.'))
 })
@@ -311,7 +310,7 @@ test("the inbox's new items are named to the groom before the build; nothing is 
   for (const [end, ship] of [[{ result: '' }, ''], [{ limited: true }, ''], [ready('a'), 'parked']]) {
     const w = world({ items: ['A.', ''], sessions: [end, ready('a')], ships: [ship || 'shipped'], inbox: ['New.\t01-new.item'] })
     await buildLoop(w, '')
-    assert.deepEqual(w.steps.slice(1, 5), ['docs', 'groom Queue New.', 'base main0', 'session build'])
+    assert.deepEqual(w.steps.slice(1, 4), ['groom Queue New.', 'base main0', 'session build'])
     assert.ok(!w.steps.some((s) => s.startsWith('push')))
   }
   const failed = world({ items: ['A.'], sessions: [{ result: '' }] })
@@ -397,7 +396,7 @@ test('the bug runner: an empty Bugs list waits for a bug, said once, then builds
 test('a commit to ship first: said, and the first item builds on it', async () => {
   const w = world({ items: ['A.', ''], sessions: [ready('a')] })
   assert.equal(await buildLoop(w, 'first00aaa'), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 5), ['dev tree', 'ship first00aaa', 'docs', 'groom Queue', 'base first00aaa'])
+  assert.deepEqual(w.steps.slice(0, 4), ['dev tree', 'ship first00aaa', 'groom Queue', 'base first00aaa'])
   assert.equal(w.said[0], 'shipping first00 first (the next item builds on it meanwhile)')
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
 })
@@ -452,7 +451,7 @@ test('a STOP while paused before the item: stopped, nothing built', async () => 
 test('the queue empty: it waits, the groom told of no new item', async () => {
   const empty = world({ items: [''] })
   assert.equal(await buildLoop(empty, ''), 'stopped')
-  assert.deepEqual(empty.steps.slice(2, 3), ['groom Queue'])   // nothing added to look at
+  assert.deepEqual(empty.steps.slice(1, 2), ['groom Queue'])   // nothing added to look at
 })
 
 test('node failing midway: the item being shipped ends first, the error goes on', async () => {
@@ -493,7 +492,7 @@ test('an M item: a plan session first (the base to read at, the plan file), then
   const w = world({ items: ['First.', ''], sessions: [{ result: `READY ${file}` }, ready('sha1', 'First.')] })
   w.size = 'M'
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.steps.slice(4, 7), ['session plan', 'session build', 'ship sha1'])
+  assert.deepEqual(w.steps.slice(3, 6), ['session plan', 'session build', 'ship sha1'])
   assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', 'main0', DEV, '', file, '', 'First.'))
   assert.match(w.tasks[0], /git -C \.\.\/pr-watch-work\/dev checkout --detach main0.* Write the plan to \/t\/state\/plans\/runner-first\.md\./)
   assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, '', 'RULES@main0', 'First.') +
@@ -520,7 +519,7 @@ test('a build that fails on a cheaper model gets one more on Opus, high; its REA
     ready('sha1', 'First.')] })
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, true])
-  assert.deepEqual(w.steps.slice(4, 7), ['session build', 'session build', 'ship sha1'])
+  assert.deepEqual(w.steps.slice(3, 6), ['session build', 'session build', 'ship sha1'])
   assert.equal(w.kept.length, 2)                                  // a clean folder for the retry
   assert.ok(w.said.includes('  the build did not finish: one more, on Opus, high'))
   const opus = world({ items: ['First.'], sessions: [{ result: 'FAILED First. · red' }] })

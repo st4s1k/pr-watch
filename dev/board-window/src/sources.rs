@@ -5,7 +5,7 @@ use crate::cards::split;
 use crate::controls::{flip, pick, web_link};
 use crate::parts::{fill, grid};
 use crate::read::quota as quota_of;
-use crate::reader::settings::{Settings, Source};
+use crate::reader::settings::{Settings, Source, JOBS};
 use crate::reader::when;
 use crate::run::{cmd, Cmd};
 use crate::settings::{owner, red_pick};
@@ -38,8 +38,11 @@ pub fn on_agy(s: &Settings, settings_key: &str) -> bool {
     picked(s, settings_key) == Some(Source::Antigravity) && agy_runs(s)
 }
 
-/// The source a runner picked; none when it is unreadable
+/// The source a runner or job picked; none when it is unreadable
 fn picked(s: &Settings, key: &str) -> Option<Source> {
+    if JOBS.iter().any(|(k, ..)| *k == key) {
+        return s.jobs.get(key)?.source.clone().ok();
+    }
     s.lanes.get(key)?.source.clone().ok()
 }
 
@@ -78,7 +81,11 @@ pub fn source_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
         cmd(&["set-setting", owner(key), "source", value])
     };
     let words = SOURCES.map(|(_, _, words)| words);
-    let own = s.lanes.get(key).map(|l| l.source.clone()).unwrap_or(Ok(Source::Api));
+    let own = if JOBS.iter().any(|(k, ..)| *k == key) {
+        s.jobs.get(key).map(|j| j.source.clone()).unwrap_or(Ok(Source::Api))
+    } else {
+        s.lanes.get(key).map(|l| l.source.clone()).unwrap_or(Ok(Source::Api))
+    };
     match own {
         Ok(source) => {
             let read = SOURCES.iter().find(|(v, ..)| *v == runs_on(s, source)).map_or("", |(.., words)| *words);

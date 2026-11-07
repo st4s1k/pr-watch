@@ -1,13 +1,11 @@
-// The Waiting card's three rows, read from files (the item "The devboard reads Parked, Later and the Waiting card itself
-// in Rust", the read in Rust, part 2): the inbox's items to apply (dev/inbox/*.item), the groom's asks whose item is
-// still in a queue or parked folder (state/groom.json) and the docs sweep (state/docsweep.json). A row that cannot be
-// read is an Err with its reason, drawn in red and counted in the header. And `needs`, "Needs your answer" (part 3; the
-// list /progress prints): the groom's asks, then what is parked and waits on you. The Doctors row comes from watchdog.rs.
-use super::groomclock::GroomClock;
+// The Waiting card's two rows, read from files (the item "The devboard reads Parked, Later and the Waiting card itself
+// in Rust", the read in Rust, part 2): the inbox's items to apply (dev/inbox/*.item) and the groom's asks whose item is
+// still in a queue or parked folder (state/groom.json). A row that cannot be read is an Err with its reason, drawn in red
+// and counted in the header. And `needs`, "Needs your answer" (part 3; the list /progress prints): the groom's asks, then
+// what is parked and waits on you.
 use super::holds::iso;
 use super::items::{lanes, titles, Listed};
 use super::parked::{waits_on_you, ParkedRow};
-use super::when::said;
 use super::Kept;
 use crate::room::plain;
 use serde::{Deserialize, Serialize};
@@ -15,13 +13,6 @@ use serde_json::Value;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
-
-/// The docs sweep: how many pages it queued a fix for, and when it looked ("14:41", "yesterday 14:41" ...)
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-pub struct Docs {
-    pub queued: usize,
-    pub when: String,
-}
 
 /// A question the groom asks: its list ("tools" or "waiting"), the title of the item and why
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -45,15 +36,11 @@ pub struct Waiting {
     pub inbox: Result<usize, String>,
     pub groom: Result<Vec<Ask>, String>,
     pub needs: Result<Vec<Need>, String>,
-    pub docs: Result<Option<Docs>, String>,
-    /// The Groom row's clock and its Run button's state (groomclock.rs); read apart, with the tmux panes
-    #[serde(default)]
-    pub clock: GroomClock,
 }
 
 impl Default for Waiting {
     fn default() -> Self {
-        Waiting { inbox: Ok(0), groom: Ok(vec![]), needs: Ok(vec![]), docs: Ok(None), clock: GroomClock::default() }
+        Waiting { inbox: Ok(0), groom: Ok(vec![]), needs: Ok(vec![]) }
     }
 }
 
@@ -64,7 +51,6 @@ impl Waiting {
             ("Inbox", self.inbox.as_ref().err()),
             ("Groom", self.groom.as_ref().err()),
             ("Needs", self.needs.as_ref().err()),
-            ("Docs", self.docs.as_ref().err()),
         ];
         rows.into_iter().filter_map(|(name, why)| Some(format!("Waiting's {name}: {why}", why = why?))).collect()
     }
@@ -123,22 +109,8 @@ fn needs(groom: &Result<Vec<Ask>, String>, parked: &[(&str, Listed<ParkedRow>)])
     Ok(out)
 }
 
-/// The docs sweep: None before the first
-fn docs(kept: &mut Kept, tools: &Path, now: &jiff::Zoned) -> Result<Option<Docs>, String> {
-    let Some(json) = state(kept, tools, "docsweep.json")? else { return Ok(None) };
-    let Some(at) = json["at"].as_str() else { return Ok(None) };
-    let Some(at) = iso(at) else { return Err(format!("state/docsweep.json: at \"{at}\" is not a time")) };
-    let queued = json["queued"].as_array().map_or(0, Vec::len);
-    Ok(Some(Docs { queued, when: said(at, now) }))
-}
-
 /// The Waiting card's rows; `parked` is every lane's Parked rows (parked::read)
 pub fn read(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)]) -> Waiting {
-    read_at(kept, tools, parked, &jiff::Zoned::now())
-}
-
-/// The same as of `now`
-pub fn read_at(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)], now: &jiff::Zoned) -> Waiting {
     let groom = groom(kept, tools);
-    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom, docs: docs(kept, tools, now), clock: GroomClock::default() }
+    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom }
 }

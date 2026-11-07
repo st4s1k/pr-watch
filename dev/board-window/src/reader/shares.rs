@@ -33,7 +33,7 @@ const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"];
 /// The labels of a runner's own sessions
 const OWN: [&str; 4] = ["plan", "build", "fix", "rebase"];
 
-/// What each runner's sessions used of the week so far, M units
+/// What each runner's and job's sessions used of the week so far, M units
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct ByRunner {
     pub runner: f64,
@@ -42,11 +42,17 @@ pub struct ByRunner {
     pub tools: f64,
     pub rust: f64,
     pub others: f64,
+    #[serde(default)]
+    pub jobs: BTreeMap<String, f64>,
 }
 
 impl ByRunner {
-    /// A runner's share by its name (runner or queue for the features runner, bugs, testfix, tools, rust); the rest is others
+    /// A runner's or job's share by its name (runner or queue for the features runner, bugs, testfix, tools, rust, or a job key);
+    /// the rest is others
     pub fn of(&self, lane: &str) -> f64 {
+        if let Some(v) = self.jobs.get(lane) {
+            return *v;
+        }
         match lane {
             "queue" | "runner" => self.runner,
             "bugs" => self.bugs,
@@ -257,5 +263,29 @@ pub fn read(kept: &mut Kept, tools: &Path, claude: &Path, alive: &[Proc], week: 
         return Ok(None);
     }
     let lane = |l: &str| (store.sids.values().filter(|s| s.lane == l).map(|s| s.week).sum::<f64>() + 0.0) / 1e6; // + 0.0: an empty sum is -0.0
-    Ok(Some(ByRunner { runner: lane("runner"), bugs: lane("bugs"), testfix: lane("testfix"), tools: lane("tools"), rust: lane("rust"), others: lane("others") }))
+    let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
+    let jobs: BTreeMap<String, f64> = job_keys
+        .into_iter()
+        .map(|k| {
+            let sum = (store.sids.values().filter(|s| s.lane == "others" && s.label == k).map(|s| s.week).sum::<f64>() + 0.0) / 1e6;
+            (k.to_string(), sum)
+        })
+        .collect();
+    let others = (store
+        .sids
+        .values()
+        .filter(|s| s.lane == "others" && !job_keys.contains(&s.label.as_str()))
+        .map(|s| s.week)
+        .sum::<f64>()
+        + 0.0)
+        / 1e6;
+    Ok(Some(ByRunner {
+        runner: lane("runner"),
+        bugs: lane("bugs"),
+        testfix: lane("testfix"),
+        tools: lane("tools"),
+        rust: lane("rust"),
+        others,
+        jobs,
+    }))
 }

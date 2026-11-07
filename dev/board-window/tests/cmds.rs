@@ -96,6 +96,26 @@ fn set_setting_writes_the_lane_by_its_id_and_says_who() {
 }
 
 #[test]
+fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() {
+    let t = tools("setting-jobs");
+    press(&t, &["set-setting", "groom", "model", "sonnet"]).unwrap();
+    press(&t, &["set-setting", "docsweep", "effort", "low"]).unwrap();
+    press(&t, &["set-setting", "doctor", "source", "subscription"]).unwrap();
+    press(&t, &["set-setting", "triage", "effort", "max"]).unwrap();
+    let file = json_of(&t.join("state/sessions.json"));
+    assert_eq!(file["groom"], json!({"model": "sonnet", "effort": "high", "source": "api"}));
+    assert_eq!(file["docsweep"], json!({"model": "sonnet", "effort": "low", "source": "api"}));
+    assert_eq!(file["doctor"], json!({"model": "opus", "effort": "high", "source": "subscription"}));
+    assert_eq!(file["triage"], json!({"model": "opus", "effort": "max", "source": "api"}));
+    let said = log(&t);
+    assert!(said.contains("setting: groom model: opus → sonnet, by you, on the board"), "{said}");
+    assert!(said.contains("setting: docsweep effort: medium → low, by you, on the board"), "{said}");
+    assert!(press(&t, &["set-setting", "groom", "model", "bad model!"]).unwrap_err().starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "docsweep", "source", "cloudy"]).unwrap_err().starts_with("usage:"));
+    assert!(press(&t, &["set-setting", "doctor", "effort", "by-size"]).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
 fn set_setting_by_size_writes_both_rows() {
     let t = tools("bysize");
     press(&t, &["set-setting", "by-size", "plan", "S", "high"]).unwrap();

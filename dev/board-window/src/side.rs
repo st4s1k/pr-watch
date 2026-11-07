@@ -11,8 +11,7 @@ use crate::groomlist::{self, by_item};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
 use crate::lane::unread_lines;
-use crate::read::{log as log_of, released as released_of, sessions as sessions_of, waiting as waiting_of, watchdog as watchdog_of};
-use crate::reader::doctors::MOST;
+use crate::read::{log as log_of, released as released_of, sessions as sessions_of, waiting as waiting_of};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::links::{commit, named, release};
@@ -25,7 +24,7 @@ use eframe::egui::{
 use jiff::{tz::TimeZone, Timestamp};
 
 pub fn waiting(ui: &mut Ui, b: &mut Board) {
-    let (w, mine) = (watchdog_of(&b.read), waiting_of(&b.read));
+    let mine = waiting_of(&b.read);
     // a row that could not be read shows "?" and its reason, in red
     let row = |name, shown: Result<(String, String), String>| match shown {
         Ok((n, words)) => (name, n, words, false),
@@ -33,18 +32,9 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
     };
     let items = by_item(mine.groom.as_deref().unwrap_or_default());
     let groom = Some(items.len()).filter(|n| *n > 0);
-    let clock = mine.clock.clone();
     let rows = [
         row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
-        ("Doctors", format!("{} of {MOST}", w.doctors), w.last.clone(), false),
         row("Groom", mine.groom.as_ref().map(|a| (a.len().to_string(), if a.is_empty() { "Nothing asked" } else { "" }.to_string())).map_err(Clone::clone)),
-        row(
-            "Docs",
-            mine.docs.map(|docs| match docs {
-                Some(d) => (d.queued.to_string(), format!("Queued, last {}", d.when)),
-                None => ("0".to_string(), "No sweep yet".to_string()),
-            }),
-        ),
     ];
     section(
         ui,
@@ -52,7 +42,7 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         false,
         Head::new("WAITING", "Waiting on the side"),
         |_, _| {},
-        |ui, b| {
+        |ui, _| {
             let mut open = false;
             grid(ui, "waiting", 3, |ui| {
                 for (name, n, words, red) in rows {
@@ -60,14 +50,9 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        let mut left = |ui: &mut Ui| match groom.filter(|_| name == "Groom") {
+                        match groom.filter(|_| name == "Groom") {
                             Some(n) => open = groomlist::cell(ui, n),
                             None => drop(cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 })),
-                        };
-                        if name == "Groom" {
-                            groomlist::with_clock(ui, b, &clock, left);
-                        } else {
-                            left(ui);
                         }
                     });
                     ui.end_row();

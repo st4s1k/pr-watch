@@ -8,8 +8,8 @@ import { settingsLine } from '../settingsline.ts'
 import { folders } from '../world.mjs'
 
 export const USAGE = {
-  args: '[lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --source',
-  help: "a runner's session settings from state/sessions.json, as runner/ts/settingsline.ts says them.",
+  args: '[lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source',
+  help: "a runner's or a job's session settings from state/sessions.json, as runner/ts/settingsline.ts says them.",
 }
 
 export function settingsAt(t, args, pool = 'claude') {

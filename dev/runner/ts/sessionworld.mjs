@@ -7,6 +7,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync }
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { backAt, ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { JOBS } from '../../devboard/hooks/reader/sessionsettings.ts'
 import { poolName, quotaOf } from './agy.ts'
 import { missed, noMiss, rest } from './antigravity.mjs'
 import { creditUsedUp, withApiKey } from './apikey.mjs'
@@ -27,7 +28,7 @@ async function runClaude(f, dir, answer, label, args, bin = 'claude') {
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
   const { env, line } = bin === 'agy' ? { env: { ...process.env, WHO: f.who }, line: '' }
-    : withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [f.lane, '--source']))   // the API credit for a runner on it
+    : withApiKey({ ...process.env, WHO: f.who }, settingsAt(f.t, [...(label in JOBS ? ['--job', label] : [f.lane]), '--source']))   // the API credit for a runner or job on it
   if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
   const claude = spawn(bin, args, { cwd: dir, stdio: [bin === 'agy' ? 'ignore' : 'inherit', live.stdin, err], env })
   closeSync(err)
@@ -79,8 +80,8 @@ export function sessionWorld(given, dir, got) {
     guard: guardSettings(f.t),
     mcp: mcpWithout(userServers()),
     now: () => new Date(),
-    settings: (stage, size) => settingsOf(tool('settings', f.lane, '--stage', stage,
-      ...(size ? ['--size', size] : []), '--says-default').out),
+    settings: (stage, size) => settingsOf(tool('settings', ...(stage in JOBS ? ['--job', stage] : [f.lane, '--stage', stage,
+      ...(size ? ['--size', size] : [])]), '--says-default').out),
     answerFile: (label) => {
       mkdirSync(join(f.t, 'sessions'), { recursive: true })
       return join(f.t, 'sessions', `${fileStamp(new Date())}-${label}.txt`)
@@ -91,7 +92,7 @@ export function sessionWorld(given, dir, got) {
     write: (path, text) => writeFileSync(path, text),
     read: readText,
     claude: (answer, label, args, bin) => runClaude(f, dir, answer, label, args, bin),
-    source: (pool) => settingsAt(f.t, [f.lane, '--source'], pool),
+    source: (pool, stage = '') => settingsAt(f.t, [...(stage in JOBS ? ['--job', stage] : [f.lane]), '--source'], pool),
     agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
     agyQuota: (pool) => quotaOf(readText(join(f.s, '.progress-quota.json')), pool, new Date()),
     agySkipped: (pool, q) => {                      // rests until the limit's refill, like a refusal; the line says the percent
@@ -107,8 +108,8 @@ export function sessionWorld(given, dir, got) {
     },
     agyMissed: (pool) => missed(f.s, pool),
     agyOk: (pool) => noMiss(f.s, pool),
-    creditUsedUp: () => {                           // said once: only the runner that took the flag off tells it
-      if (settingsAt(f.t, [f.lane, '--source']) !== 'api' || !creditUsedUp(f.s)) return   // a runner not on the credit leaves it on
+    creditUsedUp: (label) => {                         // said once: only the runner that took the flag off tells it
+      if (settingsAt(f.t, [...(label in JOBS ? ['--job', label] : [f.lane]), '--source']) !== 'api' || !creditUsedUp(f.s)) return   // a runner not on the credit leaves it on
       const line = 'API credit used up: back on the subscription'
       appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line}\n`)
       tellSession('pr-watch-dev', line, f.s)

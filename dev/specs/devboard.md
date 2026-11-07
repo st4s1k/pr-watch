@@ -226,14 +226,18 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Either way the row moves at once (`board-window/src/lanecmd.rs`); an entry whose title is queued again (an Unpark half applied) is
   left out of Parked. No park goes to WORK.md, work.md or main.
 - Later, in every lane: read the same way (`reader/later.rs`), newest first, a red line for a file that fails its checks.
-- Waiting on the side: Inbox, Groom and Docs are read by `reader/waiting.rs`, Doctors by `reader/watchdog.rs` (the doctors used
-  of 3, and the watchdog's last line). `waiting.needs` is "Needs your answer", the list /progress prints (`progress/lines.rs`): the groom's asks first, then each lane's parked rows (the lanes' order, newest first) that wait on you. A cut item,
-  a parked item the groom asks about (it is listed once, as its ask) and one that waits for the switch or for another item
-  are left out: its why starts "after the switch", or says "waits for" and not "waits for the maintainer" (judged on the
-  words before the " · waits: " tail). Those stay under Parked, with their why. A row
-  that cannot be read (a groom.json or docsweep.json that is no JSON) has "?" and its reason in red, counted in the header.
-  Docs says "No sweep yet" before the first sweep; a time is said by `reader/when.rs` (14:41, yesterday 14:41, Sat 14:41,
-  26 Sept 14:41).
+- The Jobs table under Runners (`jobs.rs`, `reader/jobrows.rs`) has one row each for Groom, Docs sweep, Doctors and
+  Errors triage. Each row has Session, State, Last run, Next run ("on trouble" for the doctors and the triage) and Share
+  of the week (`reader/shares.rs`). Groom and Docs sweep also have Run now (`groom-check start` and `docsweep start`).
+  Doctors names the lane and its count ("Rust 1 of 3 in 12 h", or "None in 12 h"), with every lane in its hover.
+  An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
+  and Next run.
+- Waiting on the side. Inbox and Groom are read by `reader/waiting.rs`. `waiting.needs` is "Needs your answer", the list
+  /progress prints (`progress/lines.rs`) with the groom's asks first, then each lane's parked rows that wait on you. Cut
+  items, parked items the groom asks about and items waiting for a switch or another item are left out.
+  Its why starts "after the switch", or says "waits for" and not "waits for the maintainer" (judged on the words before
+  the " · waits: " tail). Those stay under Parked, with their why. A row that cannot be read (a groom.json that is no
+  JSON) has "?" and its reason in red, counted in the header.
 
 ## The Tests lane (2026-10-22)
 
@@ -247,7 +251,9 @@ test", "building", "stops after this test"), "No test queued. It looks at main e
 RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). The Mac's load never
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/runner.rs`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
-Tools) are another item. SETTINGS has a "Tests runner" block as the others.
+Tools) are another item. SETTINGS has a "Tests runner" block as the others. It also has one row for each of the four
+jobs (Groom, Docs sweep, Doctors and Errors triage), with model, effort and source (`set-setting <job> <model|effort|source>
+<value>`).
 SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
 18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours
 or the week, red at 0 %, plain otherwise. A click opens a popup, "Antigravity quota" and "read HH:MM", with a row for the

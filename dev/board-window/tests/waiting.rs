@@ -3,8 +3,9 @@
 // a time said as pr-watch says it.
 mod common;
 use common::saved;
+use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::parked;
-use prw_dev::reader::waiting::{self, Docs, Need, Waiting};
+use prw_dev::reader::waiting::{self, Need, Waiting};
 use prw_dev::reader::when::said;
 use prw_dev::reader::{overlay, Kept};
 use prw_dev::Board;
@@ -24,9 +25,17 @@ fn drawn(t: &Tools) -> common::H {
     overlay(&mut Kept::default(), t.path(), &mut made);
     let mut r = saved();
     r["waiting"] = made["waiting"].clone();
+    r["jobs"] = made["jobs"].clone();
     let own = made["unread"].as_array().unwrap().iter().filter(|x| x.as_str().unwrap().starts_with("Waiting"));
     r["unread"] = json!(own.collect::<Vec<_>>());
     drawn_from(Board::new(r), WIDE)
+}
+
+fn docs_job(t: &Tools) -> Job {
+    let mut made = json!({});
+    overlay(&mut Kept::default(), t.path(), &mut made);
+    let jobs: Vec<Job> = serde_json::from_value(made["jobs"].clone()).unwrap();
+    jobs.into_iter().find(|j| j.key == "docsweep").unwrap()
 }
 
 #[test]
@@ -44,11 +53,10 @@ fn a_groom_ask_whose_item_is_gone_is_not_shown() {
 }
 
 #[test]
-fn no_docs_sweep_says_no_sweep_yet() {
+fn no_docs_sweep_says_not_yet() {
     let t = Tools::new("nosweep");
-    assert_eq!(waiting_in(&t).docs, Ok(None));
-    let h = drawn(&t);
-    h.get_by_label_contains("No sweep yet");
+    let job = docs_job(&t);
+    assert_eq!((job.last.as_str(), job.next.as_str(), job.why), ("not yet", "at the next look", None));
 }
 
 #[test]
@@ -57,9 +65,9 @@ fn a_docs_sweep_says_its_count_and_when() {
     let now = jiff::Zoned::now();
     t.file("state/docsweep.json", &json!({"at": now.strftime("%Y-%m-%dT%H:%M:%S").to_string(), "queued": ["a", "b"]}).to_string());
     let hm = now.strftime("%H:%M").to_string();
-    assert_eq!(waiting_in(&t).docs, Ok(Some(Docs { queued: 2, when: hm.clone() })));
-    let h = drawn(&t);
-    h.get_by_label_contains(&format!("Queued, last {hm}"));
+    let job = docs_job(&t);
+    assert_eq!(job.last, hm);
+    assert!(job.tip.contains("Last sweep queued: 2."), "{}", job.tip);
 }
 
 #[test]
@@ -94,35 +102,10 @@ fn when_says_a_time_as_pr_watch_does() {
     assert_eq!(said(at(9, 26), &now), "26 Sept 14:41");
 }
 
-/// The painted texts that hold `words`: each with its words, how wide it is drawn and how wide it would be whole
-fn painted(h: &common::H, words: &str) -> Vec<(String, f32, f32)> {
-    let font = prw_dev::theme::regular(prw_dev::theme::BODY);
-    let (texts, _) = texts_and_dots(h);
-    let mut seen = vec![];
-    for t in texts.iter().filter(|t| t.words.contains(words)) {
-        let whole = h.ctx.fonts_mut(|f| f.layout_no_wrap(t.words.clone(), font.clone(), t.colour).size().x);
-        seen.push((t.words.clone(), t.rect.width(), whole));
-    }
-    seen
-}
-
-/// The time is the part that stays: "Queued, last 14:41" gives way in its words before it, a note with no time ends in …
+/// A long note in Waiting is cut with …
 #[test]
-fn the_queued_time_is_never_cut() {
+fn a_long_note_in_waiting_is_cut() {
     let t = Tools::new("queuedtime");
-    let now = jiff::Zoned::now();
-    t.file("state/docsweep.json", &json!({"at": now.strftime("%Y-%m-%dT%H:%M:%S").to_string(), "queued": ["a", "b"]}).to_string());
-    let hm = now.strftime("%H:%M").to_string();
-    for width in [560.0] {
-        let mut h = drawn(&t);
-        h.set_size(eframe::egui::vec2(width, 3000.0));
-        h.run_steps(4);
-        let time: Vec<_> = painted(&h, &hm).into_iter().filter(|(w, _, _)| w.ends_with(&hm)).collect();
-        assert!(!time.is_empty(), "no text ends in {hm} at {width}");
-        for (words, drawn, whole) in time {
-            assert!(drawn >= whole - 0.5, "{words:?} is cut at {width}: {drawn} of {whole}");
-        }
-    }
     t.file("state/groom.json", "{ not json at all, and a long word after it to be cut somewhere in the middle of the line");
     let mut h = drawn(&t);
     h.set_size(eframe::egui::vec2(560.0, 3000.0));

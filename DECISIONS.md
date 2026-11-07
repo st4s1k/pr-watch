@@ -6280,6 +6280,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   shows it moved to done. The Done list reads a cleaned item's text back from git. Was: it left once a release carried
   it and Mark all seen had passed it, with an index. Tools items are never released, so 237 of 578 would have stayed.
   The maintainer, "yes" (groom-overseer part 5).
+  Then (2026-11-08, 00:00). Shipping does it, not the groom. When an item moves to done, the code drops it from the
+  needs of every queued, later and parked item. A later or parked item with no needs left moves to the queue.
+  The done file goes in the same commit, and the Done list reads it back from git. No item stores its dependents,
+  since two lists of one fact drift. Was: the groom deleted done items at a sweep. The maintainer, "it's not a grooms
+  job, an item that other items depend on is done - those items unwait anymore, automatically, in code".
   Then (2026-10-27): an item that depends on other items is not parked. It stays in the queue with the items it needs
   listed (`Needs:`); the runner skips it, in any lane, until each needed item is done, and picks the next one. The board
   shows it in the queue list as "waits for <item title>", never under Parked; a needed item that was cut or does not

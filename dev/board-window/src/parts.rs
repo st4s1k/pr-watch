@@ -125,7 +125,7 @@ pub fn figure(
     beside: &[(String, Tone, String)], // pills after the value: words, tone, hover text (none when empty)
     note: &str,
 ) {
-    ui.label(RichText::new(name).color(TEXT2));
+    ui.add(Label::new(RichText::new(name).color(TEXT2)).extend()); // never broken inside a word
     let colour = if tone == Tone::Plain {
         TEXT
     } else {

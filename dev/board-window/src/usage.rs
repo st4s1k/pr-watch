@@ -18,7 +18,7 @@ use crate::week::when;
 use crate::weekchart::runs_out;
 use crate::Board;
 use jiff::tz::TimeZone;
-use eframe::egui::{self, vec2, Color32, RichText, Sense, Ui};
+use eframe::egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
 
 pub fn usage(ui: &mut Ui, b: &mut Board) {
     crate::cards::section(
@@ -98,6 +98,39 @@ mod tests {
         }
         assert_eq!(tone(&Usage::default()), Tone::Plain, "no line: no claim");
     }
+
+    /// The figures alone in a box `width` wide: where each name and its value stand
+    fn drawn(width: f32) -> egui_kittest::Harness<'static> {
+        use egui_kittest::kittest::Queryable;
+        let line = Line { window: Some(45.0), week: 80.0, week_used: Some(80.0), calendar: Some(76.9), ..Line::default() };
+        let u = Usage { line: Ok(line), ..Usage::default() };
+        let mut h = egui_kittest::Harness::builder()
+            .with_size(vec2(width, 400.0))
+            .with_pixels_per_point(2.0)
+            .with_context_setup(crate::fonts::install)
+            .build_ui(move |ui| figures(ui, &u, ""));
+        h.run_ok();
+        assert!(h.query_by_label("This week").is_some());
+        h
+    }
+
+    #[test]
+    fn a_name_is_never_broken_and_goes_above_its_value_where_it_cannot_stand_beside_it() {
+        use egui_kittest::kittest::Queryable;
+        for (width, above) in [(900.0, false), (460.0, false), (150.0, true), (110.0, true)] {
+            let mut h = drawn(width);
+            let line = h.ctx.fonts_mut(|f| f.row_height(&regular(BODY)));
+            for name in ["5-hour window", "This week", "Calendar", "Runs out"] {
+                let r = h.get_by_label(name).rect();
+                assert!(r.height() < line * 1.5, "{name} at {width} is {} high, a line is {line}", r.height());
+            }
+            let (name, value) = (h.get_by_label("This week").rect(), h.get_by_label_contains("80.0").rect());
+            assert_eq!(name.max.y <= value.min.y + 1.0, above, "at {width}: {name:?} against {value:?}");
+            if let Ok(folder) = std::env::var("BOARD_PICTURES") {
+                h.render().expect("render").save(format!("{folder}/usage-labels-figures-{width}.png")).expect("save");
+            }
+        }
+    }
 }
 
 /// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
@@ -169,7 +202,9 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     let under = total < 700.0;
     let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
         if under {
-            grid(ui, id, 2, |ui| rows.iter().for_each(|f| stacked(ui, f)));
+            // a name is never broken: where its column and the value's do not both fit, each name goes above its value
+            let above = ui.available_width() < beside(ui, rows);
+            grid(ui, id, if above { 1 } else { 2 }, |ui| rows.iter().for_each(|f| stacked(ui, f, above)));
         } else {
             grid(ui, id, 3, |ui| {
                 for (name, value, tone, beside, note) in rows {
@@ -196,10 +231,11 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     }
 }
 
-/// One figure with its note under the value: name, then the value with its pills and the note beneath
-fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure) {
-    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| ui.label(RichText::new(*name).color(TEXT2)));
-    ui.vertical(|ui| {
+/// One figure with its note under the value: name, then the value with its pills and the note beneath; with `above`
+/// the name is over the value in one cell, else beside it in its own. The name is one line, never broken
+fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure, above: bool) {
+    let name = |ui: &mut Ui| ui.add(Label::new(RichText::new(*name).color(TEXT2)).extend());
+    let body = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let colour = if *tone == Tone::Plain { crate::theme::TEXT } else { tone.colour() };
         ui.label(RichText::new(value).font(semibold(BODY)).color(colour));
@@ -214,8 +250,25 @@ fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure) {
             });
         }
         ui.label(RichText::new(note).color(TEXT3));
-    });
+    };
+    if above {
+        ui.vertical(|ui| {
+            name(ui);
+            body(ui);
+        });
+    } else {
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| name(ui));
+        ui.vertical(body);
+    }
     ui.end_row();
+}
+
+/// How wide a column of stacked figures must be for each name to stand beside its value: the widest name, the widest
+/// value (its pills and note wrap), the gap between and the grid's margin
+fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
+    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
+    let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
+    widest(&|f| width(ctx, f.0, regular(BODY))) + widest(&|f| width(ctx, &f.1, semibold(BODY))) + gap + 4.0
 }
 
 /// How wide a column of stacked figures needs to be: the widest name, then the widest value or note (pills wrap)

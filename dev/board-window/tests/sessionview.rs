@@ -64,7 +64,9 @@ fn a_cut_result_opens_whole_on_a_click() {
     let mut h = showing(View::from_entries("SESSIONS", "build", &steps));
     assert!(h.query_by_label("out 3").is_some());
     assert!(h.query_by_label("out 4").is_none(), "three lines show");
-    common::fold(&mut h, "step 1");
+    // by accesskit, not the pointer: the board scrolls this step up under its sticky header (y 9.5), which takes a click there
+    h.get_by_label("fold step 1").click_accesskit();
+    settle(&mut h);
     assert!(h.query_by_label("out 400").is_some(), "the whole result shows");
 }
 

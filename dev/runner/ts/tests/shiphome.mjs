@@ -44,7 +44,7 @@ export function shipHome(it) {
   write(join(h.repo, 'bin', 'release.sh'), RELEASE, 0o755)
   h.git(h.repo, 'init', '-q', '-b', 'main')
   h.git(h.repo, 'add', '-A')
-  h.env.GIT_COMMITTER_DATE = '2020-01-01T00:00:00'   // an old start: its tag v1.2.3 is over 3 h old, a release is due
+  h.env.GIT_COMMITTER_DATE = '2020-01-01T00:00:00'   // an old start: its tag v1.2.3 is over 1 h old, a release is due
   h.git(h.repo, 'commit', '-q', '-m', 'start')
   delete h.env.GIT_COMMITTER_DATE
   h.git(h.repo, 'remote', 'add', 'origin', origin)

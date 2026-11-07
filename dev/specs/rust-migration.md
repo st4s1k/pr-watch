@@ -530,7 +530,7 @@ state machine and rust-* items among them).
 | 9 | rust-chat: the chat part and its read list; the Ticket chat; the New ticket chat | L | 8 | |
 | 10 | rust-settings: config.json, Undo, presets, rules, switches, refs, `prw config`; Usage | L | 3, 6, 7 | |
 | 11 | rust-install: the lighter first run; Settings' folds; `prw install`, Uninstall; updates; the shipped skills in prw's words, `prw writing` | L | 4, 6, 7, 8, 9, 10 | the switch's install; after the switch prw brings its own next release |
-| 12 | rust-switch: the controls list of today's page, then one install makes prw the app | L | 4, 5, 6, 7, 9, 10, 11 | the only release of the lane |
+| 12 | rust-switch: the controls list of today's page, then one install makes prw the app | L | 4, 5, 6, 7, 9, 10, 11 | the switch itself; every push of the lane that changes a shipped file is released at once (since 2026-11-06) |
 
 ## After the switch
 

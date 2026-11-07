@@ -10,7 +10,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { holdWhile, type MacWaitWorld } from './macwait.ts'
 import { short } from './names.ts'
 
-export const GAP = 3 * 3600                        // seconds: the watchdog cuts what is left once the newest tag is this old
+export const GAP = 3600                            // seconds: the watchdog cuts what is left once the newest tag is this old
 export const RECUTS = 3                             // a cut that main moved under is cut again at most 3 times
 
 export type Kind = '' | 'minor' | 'patch'
@@ -87,6 +87,6 @@ export function releaseCut(w: ReleaseWorld) {
 export const appUnreleased = (w: Pick<ReleaseWorld, 'shippedSince' | 'changelogAt' | 'newestTag'>, sha: string) =>
   w.shippedSince(sha).length > 0 && nextVersion(w.newestTag(), w.changelogAt(sha)) !== ''
 
-// Whether the watchdog cuts now: main has app changes and an Unreleased section after the newest tag, and that tag is 3 h old (so nothing finished
+// Whether the watchdog cuts now: main has app changes and an Unreleased section after the newest tag, and that tag is 1 h old (so nothing finished
 // waits overnight: a day with no release at 21:00 has its tag over 21 h old)
 export const cutDue = (now: number, tagAt: number, unreleased: boolean) => unreleased && tagAt + GAP <= now

@@ -59,6 +59,7 @@ pub fn map(
     reg: &Registry,
     key: &str,
     which: &Which,
+    stopped: bool,
 ) -> Result<Option<Value>, Failure> {
     let (tbl, part) = match which {
         Which::Pr => (PR, "pr"),
@@ -135,7 +136,7 @@ pub fn map(
             "part": part, "state": word(table, &kept.state), "label": word(table, &kept.state),
             "since": clock::stamp(kept.since),
             "words": me.map_or(String::new(), |card| card.say()),
-            "running": !ended && !kept.parked && matches!(owner, Owner::Session(_) | Owner::App),
+            "running": !ended && !kept.parked && !stopped && matches!(owner, Owner::Session(_) | Owner::App),
         },
         "keptFrom": moves.first().map(|row| row.at.clone()),
         "partial": partial,

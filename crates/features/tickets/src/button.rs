@@ -8,7 +8,7 @@ use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
-use crate::{ended, read, who};
+use crate::{ended, read, who, work};
 
 fn button(label: &str) -> Value {
     json!({"label": label, "act": "start", "primary": false})
@@ -29,6 +29,13 @@ pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
     !has_pr && no_session(conn, key) && who::line(conn, key).is_none()
 }
 
+/// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
+/// Resume for it, and its map does not run.
+pub fn stopped(state_dir: &Path, conn: &Connection, key: &str) -> bool {
+    work::step_of(conn, key).is_some_and(|step| step == "stopped")
+        || ended::of(state_dir, conn, key).is_some()
+}
+
 /// The row's button, `null` for none. `step` is its kept step's state, `has_pr` that a PR of yours names it in any
 /// state, `head` that it is a story with subtasks (its subtasks are started, never the story).
 pub fn of(
@@ -42,14 +49,10 @@ pub fn of(
         return Value::Null;
     }
     let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
+    let key = row["key"].as_str().unwrap_or("");
     match step {
-        Some("stopped") => button("Resume"),
-        Some(_) if ended::of(state_dir, conn, row["key"].as_str().unwrap_or("")).is_some() => {
-            button("Resume")
-        }
-        None if startable && nobody(conn, row["key"].as_str().unwrap_or(""), has_pr) => {
-            button("Start")
-        }
+        Some(_) if stopped(state_dir, conn, key) => button("Resume"),
+        None if startable && nobody(conn, key, has_pr) => button("Start"),
         _ => Value::Null,
     }
 }

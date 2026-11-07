@@ -247,3 +247,24 @@ fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() 
     assert!(errors(&w).is_empty(), "{:?}", errors(&w));
     server.stop();
 }
+
+#[test]
+fn a_tickets_own_map_runs_blue_only_while_a_session_is_on_it() {
+    let (w, server, _jira) = planning();
+    let running = |server: &common::server::Server| {
+        common::chatworld::get(server, &format!("/api/map?ticket={KEY}"))["now"]["running"].clone()
+    };
+    assert_eq!(running(&server), true, "its session is alive");
+
+    // the session ends twice with no Stop: Resume is on the row, so the map must not say it runs
+    vanishes(&w);
+    check_with(&w, AT, ID.1);
+    assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
+    assert_eq!(running(&server), true, "started again, so alive");
+    vanishes(&w);
+    check_with(&w, LATER, ID.1);
+    assert_eq!(row(&w, KEY)["button"], resume());
+    let map = common::chatworld::get(&server, &format!("/api/map?ticket={KEY}"));
+    assert_eq!(map["now"]["state"], "Planning", "{map}");
+    assert_eq!(map["now"]["running"], false, "the map is {map}");
+}

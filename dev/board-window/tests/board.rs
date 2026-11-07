@@ -564,7 +564,7 @@ fn one_look_per_kind() {
                 "{name} is {} tall, not 22 ({mode})",
                 r.height()
             );
-            if ["Previous page", "Next page", "Dismiss"].contains(&name.as_str()) {
+            if ["Previous page", "Next page", "Dismiss", "Close", "Close log"].contains(&name.as_str()) {
                 assert!((r.width() - 22.0).abs() <= 0.5, "{name} is not 22 wide ({mode})");
             }
         }

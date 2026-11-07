@@ -6,14 +6,15 @@
 use crate::cards::{chevron, part, Head};
 use crate::cells::ROW_HIGH;
 use crate::cmds::files::{alive, claude_dir};
-use crate::controls::{action, Kind};
+use crate::controls::quiet;
 use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
-use crate::theme::{GREEN, RED, TEXT, TEXT2, TEXT3};
+use crate::theme::{ACCENT, GREEN, LINE, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{self, vec2, Align, Label, Layout, RichText, ScrollArea, Ui};
+use eframe::egui::accesskit::Role;
+use eframe::egui::{self, vec2, Align, CursorIcon, Label, Layout, RichText, ScrollArea, Sense, Stroke, Ui, WidgetInfo};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -27,6 +28,10 @@ const SHOWN: usize = 3; // a step's lines shown before its chevron opens the res
 const TIME: f32 = 40.0; // the columns: the time, the word, the chevron
 const WORD: f32 = 52.0;
 const MARK: f32 = 20.0;
+const SHARE: f32 = 0.55; // the steps area's height at first, of the window's
+const LEAST: f32 = 96.0; // it drags between this and the window's height less ROOM
+const ROOM: f32 = 120.0;
+const GRIP: f32 = 6.0; // the strip under the area that drags it
 const IDLE: f64 = 3.0; // seconds with nothing new before a session whose process is gone is said to have ended
 const AGY: &str = "Antigravity keeps no transcript, so its steps cannot show here.";
 const NONE: &str = "No transcript for this session: it ended, or it is no Claude session.";
@@ -224,22 +229,29 @@ pub fn under(ui: &mut Ui, b: &mut Board, at: &str) {
     view.poll();
     let title = view.title();
     let top = ui.cursor().top();
+    let window = ui.ctx().content_rect().height();
+    let most = (window - ROOM).max(LEAST);
+    let high = b.session_high.unwrap_or(SHARE * window).clamp(LEAST, most);
+    let mut moved = 0.0;
     part(
         ui,
         b,
         false,
         Head::new(KEY, &title),
         |ui, b| {
-            if action(ui, b, Icon::Close, "Close", "session", Kind::Plain, vec![]) {
+            if quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
                 b.session = None;
             }
         },
         |ui, b| {
             if let Some(view) = b.session.as_mut() {
-                view.show(ui);
+                moved = view.show(ui, high);
             }
         },
     );
+    if moved != 0.0 {
+        b.session_high = Some((high + moved).clamp(LEAST, most));
+    }
     if let Some(view) = b.session.as_mut().filter(|v| v.fresh) {
         view.fresh = false;
         let shown = egui::Rect::from_min_max(egui::pos2(ui.max_rect().left(), top), egui::pos2(ui.max_rect().right(), ui.min_rect().bottom()));
@@ -265,15 +277,16 @@ fn line(ui: &mut Ui, words: &str, colour: egui::Color32, mono: bool) {
 }
 
 impl View {
-    fn show(&mut self, ui: &mut Ui) {
+    /// The steps in an area `high` tall, and the grip under it; how far the grip was dragged this frame
+    fn show(&mut self, ui: &mut Ui, high: f32) -> f32 {
         if let Some(said) = &self.said {
             ui.label(RichText::new(said).color(TEXT3));
-            return;
+            return 0.0;
         }
         if self.steps.is_empty() {
             ui.label(RichText::new("No steps yet.").color(TEXT3));
         }
-        ScrollArea::vertical().id_salt("session steps").max_height(480.0).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
+        ScrollArea::vertical().id_salt("session steps").max_height(high).min_scrolled_height(high).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
             let mut last = "";
             for (i, step) in self.steps.iter().enumerate() {
@@ -287,7 +300,22 @@ impl View {
                 ui.add_space(4.0);
             }
         });
+        grip(ui)
     }
+}
+
+/// The strip under the steps that drags their height, as the border between the top's columns does: a line, the accent
+/// while the pointer is on it; how far it moved this frame
+fn grip(ui: &mut Ui) -> f32 {
+    let (strip, drag) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP), Sense::drag());
+    drag.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, "Session height"));
+    let active = drag.hovered() || drag.dragged();
+    if active {
+        ui.ctx().set_cursor_icon(CursorIcon::ResizeRow);
+    }
+    let colour = if active { ACCENT } else { LINE };
+    ui.painter().hline(strip.x_range(), strip.center().y, Stroke::new(1.0, colour));
+    drag.drag_delta().y
 }
 
 /// One step: the row, then what hangs under it; true when its chevron was pressed. `time` says the minute changed

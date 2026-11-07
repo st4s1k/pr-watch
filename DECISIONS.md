@@ -4262,6 +4262,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   (bin/health/login.py).
   Why: on the maintainer's Mac the check takes about 24 s even when logged in, more while builds run; reviews said
   "not logged in" twice in a day (2026-10-06) while Claude Code was logged in all day.
+  Then (2026-11-07, 22:40). The login fix shows only when Claude says it is logged out. A failed check with no
+  answer in it shows its own words and Open Logs. Was: such a check was "not logged in", with the login fix. On
+  2026-11-07 a server left in a deleted app folder failed the check. The row said to log in, though Claude Code was
+  logged in. The maintainer picked C (topic health-red-rows).
 - **Every tab of the Logs sheet shows the newest on top.** Events and Errors as Activity: the days newest first, in a
   day the newest row first, Show older at the list's bottom. No Follow new lines: a new line comes in on top; while
   you have scrolled down the view holds still and a "3 new" line at the top takes you up. Every tab's foot says

@@ -56,3 +56,7 @@ Since 2026-11-05 I never ask the maintainer to type /settle. The settle mod clea
 itself. So once a topic settles, or the size hook fires while the open topic waits only on agents, I run the settle
 skill myself. **Why:** that evening I twice ended a reply with "Time to /settle". The maintainer asked if I had no
 hooks yet, then told me to change whatever made me ask. The size hook in dev/hooks/sessionsize.ts says the same now.
+
+Settle after every settled topic, at once. On the night of 2026-11-07 to 11-08 this chat settled about fifteen topics
+without one /settle, and the week split found the dev chat's own replies cost 22.6 % of the week, mostly context
+reread. The maintainer, 2026-11-08 01:32: "settle should happen after every settled topic". No size cap is wanted.

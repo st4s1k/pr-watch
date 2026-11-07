@@ -2129,6 +2129,7 @@ dependencies = [
  "prw-usage",
  "rusqlite",
  "serde_json",
+ "vt100",
 ]
 
 [[package]]

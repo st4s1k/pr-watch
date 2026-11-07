@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The page can draw a session's screen in its colors, part 1: the card
+
+- **Added** Nothing shows in the dashboard yet, the next parts add the viewer. `prw serve` now answers `/session/<id>/screen` with
+  the session's screen as HTML, with its colors, bold, dim, italic and underline.
+- **Added** The card asks for itself again every 2 s while the page is visible. The phone's address gets it too, and it has no way to type.
+- **Added** An ended session's card shows its last screen greyed, with "Ended 14:02 · last screen". The host keeps that screen in
+  `sessions/<id>.screen`, and the daily step deletes it after "Keep logs for N days".
+- **Changed** `prw screen --json` also gives `ansi`, the screen with its formatting.
+
 ### Mark closes a teammate's comment again
 
 - **Fixed** A comment you mark Done or Not relevant in its menu is closed: it leaves the card's open comments and their

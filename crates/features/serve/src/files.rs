@@ -165,6 +165,7 @@ pub const UI_CSS: &[&str] = &[
     "ui/hairline/hairline.css",
     "ui/sidegrip/sidegrip.css",
     "ui/sessions/sessions.css",
+    "ui/sessionscreen/sessionscreen.css",
     "ui/logsheet/logsheet.css",
     "ui/modelweek/modelweek.css",
     "ui/heldpass/heldpass.css",

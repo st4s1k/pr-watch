@@ -1,0 +1,26 @@
+/* A session's screen card (crates/features/pages, /session/<id>/screen): the host's screen as text in Claude's colors.
+   The 16 colors are the dashboard's own tokens, so every theme paints them; the other colors come in the card's markup.
+   An ended session's last screen is greyed. The card scrolls sideways when the room is narrower than the screen. */
+@layer components {
+  .screen { --c0: var(--grey); --c1: var(--red); --c2: var(--green); --c3: var(--amber); --c4: var(--blue);
+    --c5: color-mix(in srgb, var(--red) 55%, var(--blue)); --c6: color-mix(in srgb, var(--blue) 55%, var(--green)); --c7: var(--text);
+    --b0: var(--grey-bg); --b1: var(--red-bg); --b2: var(--green-bg); --b3: var(--amber-bg); --b4: var(--blue-bg);
+    --b5: color-mix(in srgb, var(--red-bg) 55%, var(--blue-bg)); --b6: color-mix(in srgb, var(--blue-bg) 55%, var(--green-bg)); --b7: var(--line);
+    background: var(--grey-bg); border: 1px solid var(--line); border-radius: var(--radius-s); overflow-x: auto; }
+  .screen-text { margin: 0; padding: var(--space-s) var(--space-m); color: var(--text); white-space: pre; tab-size: 8;
+    font: var(--size-small)/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .screen-note { padding: var(--space-xs) var(--space-m); border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--size-small); }
+  .screen.ended .screen-text { opacity: .55; filter: grayscale(1); }
+  .screen.none { padding: var(--space-m); color: var(--muted); }
+  .screen .fg0, .screen .fg8 { color: var(--c0); } .screen .fg1, .screen .fg9 { color: var(--c1); }
+  .screen .fg2, .screen .fg10 { color: var(--c2); } .screen .fg3, .screen .fg11 { color: var(--c3); }
+  .screen .fg4, .screen .fg12 { color: var(--c4); } .screen .fg5, .screen .fg13 { color: var(--c5); }
+  .screen .fg6, .screen .fg14 { color: var(--c6); } .screen .fg7, .screen .fg15 { color: var(--c7); }
+  .screen .bg0, .screen .bg8 { background: var(--b0); } .screen .bg1, .screen .bg9 { background: var(--b1); }
+  .screen .bg2, .screen .bg10 { background: var(--b2); } .screen .bg3, .screen .bg11 { background: var(--b3); }
+  .screen .bg4, .screen .bg12 { background: var(--b4); } .screen .bg5, .screen .bg13 { background: var(--b5); }
+  .screen .bg6, .screen .bg14 { background: var(--b6); } .screen .bg7, .screen .bg15 { background: var(--b7); }
+  .screen .fg-ground { color: var(--grey-bg); } .screen .bg-text { background: var(--text); }
+  .screen .bold { font-weight: 700; } .screen .dim { opacity: .6; }
+  .screen .italic { font-style: italic; } .screen .under { text-decoration: underline; }
+}

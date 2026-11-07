@@ -31,7 +31,7 @@ no finding, no comment, no other PR. Below, `$REPO` and `$PR` are the repo name 
 
 If neither the code nor the PR's commit messages say which side should win (two behaviours that cannot both stay), do not
 guess: run `prw conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and
-asks your user.
+asks your user. Write that why by the `writing-std` skill.
 
 ## Never
 

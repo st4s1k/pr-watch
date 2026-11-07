@@ -19,6 +19,10 @@ rules.
 Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
 each sentence it lists, and say what changed.
 
+Before you post or save any text, save it to a file, run `prw writing check <file>` and fix each sentence it flags.
+When a file already holds older text, check only the new text: copy it to a scratch file and check that. Do not
+rewrite the older text.
+
 ## For every text
 
 1. Say the point first, which is what the reader must know or do. (GOV.UK; references/govuk/clear-structure.md)

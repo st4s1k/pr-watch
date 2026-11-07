@@ -22,3 +22,8 @@ has tested", 2026-10-29).
 **How to apply:** in every proposal, one line "tested way: <tool or pattern>, fits / does not fit because ...".
 Check the fit with facts: e.g. Python's midnight log rotation is for one process only, so many writers need the
 logrotate way. Never lean on GitHub repo settings: see [[github-settings-out-of-reach]].
+
+Our own tools count too. On 2026-11-07 at 12:07 the maintainer asked whether the mode mod should send the chat a
+message on Off. I wrote a topic file and was about to weigh options. The settle mod already sends "resume" the same
+way, and the maintainer said "you already know how to send commands and messages from the mod". When a tool of ours
+already does the thing, I build at once by its pattern and say so in one line, with no dig and no quiz.

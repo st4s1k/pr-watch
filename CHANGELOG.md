@@ -15,6 +15,16 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** A review's own text that only comments (GitHub cannot resolve it) is settled once your session said "not
   changed" and its reply went up. Before, only an approving review's note could be settled so.
 
+### A story's card says each thing once
+
+- **Fixed** A story no longer has a Resume of its own, at the top and again at the bottom. Each subtask keeps its own
+  Start or Resume in its line.
+- **Fixed** The story's PR line counts a PR that PR Watch merged itself as merged: "6 PRs merged", not "PRs open · 2 of 6
+  merged".
+- **Changed** The story's top line shows its subtask in work, with the key ("API-24: its session ended. Resume goes on
+  from its plan."), and nothing when no subtask is open. It no longer says "No session on it" for a story.
+- **Fixed** A closed subtask always says "Nothing left", and no line puts a full stop before the dot of "· 1 comment".
+
 ## v1.314.0 · 2026-11-07
 
 ### Settings checkboxes have a thin grey line and light up under the pointer

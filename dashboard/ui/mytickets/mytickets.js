@@ -12,7 +12,8 @@
 // when it waits for you or "Nothing for you now:" and the words (bin/tickets/card.py's table, one for the row and the
 // card); the status, points and priority are in the side column (ui/ticketside/). A Done ticket's title is muted. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is; a row with no session of PR Watch's says "No session on
-// it". Start and Resume are on a story's row, never a subtask's. Any click on a row but its key (Enter or Space too)
+// it". Start and Resume are on a subtask's own line, never a story's (DECISIONS, 2026-11-06); a story's header shows the owner
+// line of its subtask in work, with its key, and none when no subtask is open. Any click on a row but its key (Enter or Space too)
 // shows the ticket in the side column (ui/ticketside/) and opens its card under it (ui/ticketcard/) when the card holds
 // something (ticketCard.holds): one rounded surface with the row as its top; a story's subtasks are a part of it
 // (ui/ticketsubs/), never rows under the story. A row whose card holds nothing has no chevron (its column stays) and
@@ -104,6 +105,7 @@ const myTickets = (() => {
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", label: "You:", text: refused[r.key].why})
     : r.jira && (r.jira.ask || r.jira.stuck)      // a move asked of you, or one Jira has no path for (its hover: what Jira offers)
       ? now({tone: "you", label: "You:", text: r.jira.text, title: r.jira.hover || undefined})
+    : r.subtasks && !r.now ? null                 // a story has no session of its own: no subtask in work, no line
     : now(r.onPrs ? {...r.now, href: ""} : r.now || NO_SESSION);   // a ticket in progress: "My PRs" in the row's slot is its one link
   // Start (not Resume) first asks how far PR Watch goes (ui/startdialog/); the others press at once
   const asksFirst = b => b.act === "start" && b.label === "Start";

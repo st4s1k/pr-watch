@@ -16,6 +16,9 @@ Three lines in words are not enough for anything that changes the look. Behaviou
 lines: "what you'll see / what happens by itself / what stays". Queue it only after a yes (queue-add wants a line
 Confirmed: "<their words>"). Small behaviour fixes with no choice in them need no step. Never stop a running build for a
 wording change; queue a follow-up instead unless the build would ship something the maintainer just ruled out.
+A fix with no choice in it goes in with `queue-add --force`, as the refusal itself says. On 2026-11-07 at 22:25 my
+brief told a queue agent never to force, and three such fixes came back refused, one round trip lost. At 22:14 I had
+also asked the maintainer for a yes on two of them, which they never needed to give.
 
 **Why:** 2026-10-06 the maintainer agreed ("ok") after I listed the cost: four builds stopped or redone in one evening
 (Connect three times, then "Fix" becoming a per-PR toggle), each 6-30 M units and 20-40 min, because items were queued

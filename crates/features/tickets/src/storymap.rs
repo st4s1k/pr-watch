@@ -1,5 +1,5 @@
 //! The map of a story, GET /api/map?ticket=<story>: a row per subtask (yours then the others'), each with the step kept
-//! for it, "not started" when it has none. The page draws each subtask's key under its step in the diagram.
+//! for it, "not started" when it has none, and "Done" when Jira closed it though PR Watch never started it. The page draws each subtask's key under its step in the diagram.
 use prw_core::clock;
 use prw_core::door;
 use prw_core::store::Connection;
@@ -9,6 +9,8 @@ use crate::flow::TABLE;
 use crate::{read, step, storywork};
 
 const NOT_STARTED: &str = "not started";
+/// The state a subtask Jira closed shows without a step, as a delivered one does (ticket-states.md, row 12).
+const CLOSED: &str = "Done";
 
 /// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since"}]}; none when `key` is no story of
 /// the kept read or no subtask of it has a step kept.
@@ -17,7 +19,7 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
     let rows = read::all(&data);
     let head = rows.iter().find(|row| row["key"] == key)?;
     let table = step::table();
-    let subtasks: Vec<Value> = storywork::families(&rows)
+    let subtasks: Vec<(bool, Value)> = storywork::families(&rows)
         .remove(key)?
         .iter()
         .map(|sub| {
@@ -29,16 +31,21 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
                 .as_ref()
                 .and_then(|kept| table.state(&kept.state))
                 .map(|state| state.word);
-            let title = rows
-                .iter()
-                .find(|row| row["key"] == sub.as_str())
-                .map_or("", |row| row["title"].as_str().unwrap_or(""));
-            json!({"key": sub, "title": title, "state": word,
-                "label": word.unwrap_or(NOT_STARTED),
-                "since": kept.as_ref().map(|kept| clock::stamp(kept.since))})
+            let row = rows.iter().find(|row| row["key"] == sub.as_str());
+            let title = row.map_or("", |row| row["title"].as_str().unwrap_or(""));
+            let closed = word.is_none() && row.is_some_and(|row| read::done(row));
+            let shown = word.or(closed.then_some(CLOSED));
+            let started = word.is_some();
+            (
+                started,
+                json!({"key": sub, "title": title, "state": shown,
+                    "label": shown.unwrap_or(NOT_STARTED),
+                    "since": kept.as_ref().map(|kept| clock::stamp(kept.since))}),
+            )
         })
         .collect();
-    subtasks.iter().any(|one| !one["state"].is_null()).then(|| {
+    subtasks.iter().any(|(started, _)| *started).then(|| {
+        let subtasks: Vec<Value> = subtasks.into_iter().map(|(_, one)| one).collect();
         json!({"ok": true, "story": key, "title": head["title"].as_str().unwrap_or(""), "subtasks": subtasks})
     })
 }

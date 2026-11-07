@@ -113,3 +113,55 @@ fn the_page_marks_a_done_subtask_with_a_check_and_a_started_one_with_a_dot() {
     assert_eq!(got["API-214"], "sm-dot waits", "{got}");
     assert_eq!(got["API-216"], "sm-ring", "{got}");
 }
+
+#[test]
+fn a_subtask_jira_closed_that_never_had_a_step_reads_done_but_an_open_one_reads_not_started() {
+    let family = [
+        issue(
+            "API-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        ),
+        sub("API-2", ("In Progress", "indeterminate"), "API-1"),
+        sub("API-3", ("Closed", "done"), "API-1"),
+        sub("API-4", ("To Do", "new"), "API-1"),
+    ];
+    let jira = jira_of(&family);
+    let w = world(&jira);
+    check(&w, T0);
+    let run = w.run(
+        &[],
+        "",
+        &[
+            "state",
+            "move",
+            "step",
+            "API-2",
+            "plan",
+            "--by",
+            "session:t",
+        ],
+    );
+    assert_eq!(run.code, 0, "plan: {}", run.err);
+    let server = serve_at(&w, "t", T0);
+    let story = get(&server, "/api/map?ticket=API-1");
+    server.stop();
+    let one = |key: &str| {
+        story["subtasks"]
+            .as_array()
+            .and_then(|all| all.iter().find(|one| one["key"] == key))
+            .unwrap_or_else(|| panic!("no {key} in {story}"))
+            .clone()
+    };
+    assert_eq!(one("API-2")["state"], "Planning", "{story}");
+    assert_eq!(one("API-3")["state"], "Done", "{story}");
+    assert_eq!(one("API-3")["label"], "Done", "{story}");
+    assert!(
+        one("API-3")["since"].is_null(),
+        "no step, no since: {story}"
+    );
+    assert!(one("API-4")["state"].is_null(), "{story}");
+    assert_eq!(one("API-4")["label"], "not started", "{story}");
+}

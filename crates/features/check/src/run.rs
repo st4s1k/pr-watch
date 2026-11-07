@@ -197,6 +197,9 @@ pub fn once(
         })
         .collect();
     settled::mute(ctx.conn, &mut found);
+    found
+        .iter_mut()
+        .for_each(|picture| prw_pr::closed::settle(ctx.conn, picture));
     prw_rebase::trial::run(state_dir, &mut found);
     let main = gh
         .as_ref()

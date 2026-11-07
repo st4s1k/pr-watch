@@ -73,7 +73,8 @@ fn comment(t: &Thread, resolved: bool) -> Value {
     json!({
         "id": t.id, "path": t.path, "line": t.line, "by": t.by, "name": t.name,
         "url": t.url, "kind": if t.kind.is_empty() { "thread" } else { &t.kind }, "resolved": resolved,
-        "outdated": t.outdated, "answered": t.answered,
+        "outdated": t.outdated, "answered": t.answered, "mark": t.marked,
+        "noted": t.closed && t.marked.is_empty(),
         "comments": comments,
         "words": first_line(&t.body),
     })

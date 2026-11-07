@@ -2,10 +2,8 @@
 //! nothing more, so the note is no open comment and Merge does not wait for it.
 use prw_core::keep;
 use prw_core::store::Connection;
+use prw_pr::closed::UNCHANGED;
 use prw_pr::picture::Picture;
-
-/// The word your session gave the comment (`prw comment`): "not changed: <why>".
-const UNCHANGED: &str = "not changed";
 
 /// Take out of each picture the approving notes settled with "not changed", and their count.
 pub fn mute(conn: &Connection, pictures: &mut [Picture]) {

@@ -76,11 +76,11 @@ impl Open {
     }
 }
 
-/// The comments whose last word is not ours: one our own reply ends is not work for a session.
+/// The comments whose last word is not ours: one our own reply ends, or you closed here, is not work for a session.
 fn unanswered(threads: &[Thread]) -> Vec<Thread> {
     threads
         .iter()
-        .filter(|thread| !thread.answered)
+        .filter(|thread| !thread.answered && !thread.closed)
         .cloned()
         .collect()
 }

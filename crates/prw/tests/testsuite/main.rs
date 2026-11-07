@@ -177,6 +177,7 @@ mod status_threads;
 mod switch;
 mod switch_app;
 mod switch_old_files;
+mod teammates_closed;
 mod teammates_comments;
 mod teammates_post;
 mod tickets_assignee;

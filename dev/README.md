@@ -91,8 +91,9 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   answer and logs), `inbox/`. Which file is whose: `runner/ts/world.mjs` and `devboard/hooks/statefiles.ts`.
 - The queue is the folder `queue/<lane>/` (items `<id>.json` plus `queue/items/<id>.md`, written only by code:
   `queue-add`, `queuedir`), the worktree of the branch `queue`, ignored by main. Parked, done and later items have
-  their own folders there. A parked item that names a condition (`Waits:`) goes back by itself when it is met
-  (`runner/ts/parkwaits.ts`). Every move is one `queue.log` line; a delete names the commit to restore from.
+  their own folders there. A parked or later item goes back by itself when its reason is gone.
+  The groom's tend moves one whose needs are done, and its sweep moves the rest (see "Grooming by itself").
+  Every move is one `queue.log` line; a delete names the commit to restore from.
 
 Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` hold only today. Once a day the health
 loop moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
@@ -195,13 +196,18 @@ through and the queue lost an item, so a count that differs removes what was wri
 the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`).
 
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
-item and asks about each one it names. It never folds. While `dev/queue/rust/` holds an item, `queue-add` refuses a
+item and asks about each one it names. For a shared file it only asks; it never folds that itself. While `dev/queue/rust/` holds an item, `queue-add` refuses a
 tools or app item with neither `Speeds:` nor `Placed: last` (DECISIONS 2026-11-03 22:30). `--force` skips it.
 
-Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
+Grooming by itself. The groom oversees every queue (the maintainer, 2026-11-07 01:45: "the groom is an overseer of the whole
+devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator").
+A code step moves what it can prove. A model session decides the rest. It asks the maintainer only about the maintainer's
+word, a look change with no mockup, and two decisions that disagree. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
+A model sweep is a refill, a daily or a weekly one. No sweep starts while a Pause or a red health check holds the sessions
+(the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
 one order of a list (pinned first, then S docs items, oldest first, then items over 3 days old, then the turns S S S M M L). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
 together, tools are another thing, groom it only when a tool item is added to the queue") one short groom session
-starts. It drops only what it proves shipped or duplicated and asks the maintainer about the rest. It carries out three
+starts. On an add it also drops what it proves shipped or duplicated. It carries out three
 rules itself (2026-10-20: "make sure what we did now with the queue becomes part of the grooming session"): two or more
 S · docs items fold into one; small refactor items fold into a wave of at most 6 parts; a pin that puts a refactor ahead
 of a fix is moved. The Rust lane is groomed with the app and bugs lanes (2026-11-06). An add whose items the code check

@@ -25,9 +25,6 @@
 //   retry <lane> <name> <why>       the item stays queued, pinned first and marked "Retry alone" (the tests runner builds it alone)
 //   unpark <lane> <name>            a parked item back into <lane>/ without them, its queued time new
 //
-// For the watchdog (parkwaits.ts): parkFacts() lists the parked items with their Waits and the ids done, queued and parked;
-// unparkAll(back) moves the ones whose Waits are met back, one commit; sortParked(steps) does today's parked sort once (parksort.ts).
-//
 // A move changes the JSON's folder and field; the .md stays. An old .item file is not moved: it is refused until `sync`
 // has turned it into a pair. <name> is the item's id, or its title (its start). Every change is one commit on `queue`
 // pushed at once: 3 tries, each failure a line in queue.log.
@@ -37,13 +34,12 @@ import { basename, dirname, join } from 'node:path'
 import { inboxTitle } from '../../devboard/hooks/reader/asks.ts'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { cutWhy, exactNames, isReplaced, noDots, titleOf } from './queuedir.ts'
-import { sortLine, stepsDue } from './parksort.ts'
 import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
-import { convertAll, deletePair, FOLDERS, doneIds, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
+import { convertAll, deletePair, FOLDERS, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
@@ -359,18 +355,12 @@ export function retry(lane, name, why) {
   return move(lane, name, 'queued', 'queued', (i) => ({ ...i, pinned: true, retry: why }), `retry alone: ${why}`)
 }
 
-// The parked item <name> stays parked with the Waits lines <waits> (the Parked row shows them, the watchdog reads them)
-export function wait(lane, name, waits) {
-  return move(lane, name, 'parked', 'parked', (i) => ({ ...i, waits }), `waits: ${waits.join('; ')}`)
-}
-
 const unmarked = ({ parked, cut: gone, retry: _r, ...i }) => i   // the item without its parked, cut and retry fields
 
 // The parked item back in <lane>/ without its parked and cut fields, its queued time new (the age starts again: the maintainer,
-// 2026-10-27: "yes to both, reset age on return"); its id, or Refused. <met>: its Waits are met, so they go: a later park of
-// it is not undone at the next look
-export function unpark(lane, name, why = 'unparked', met = false) {
-  const back = move(lane, name, 'parked', 'queued', (i) => ({ ...unmarked(i), ...(met ? { waits: [] } : {}), queued: ymdhm(new Date()) }), why)
+// 2026-10-27: "yes to both, reset age on return"); its id, or Refused.
+export function unpark(lane, name, why = 'unparked') {
+  const back = move(lane, name, 'parked', 'queued', (i) => ({ ...unmarked(i), queued: ymdhm(new Date()) }), why)
   return isRefused(back) ? back : name
 }
 
@@ -401,76 +391,6 @@ export function drop(lane, name, why) {
   }
   const went = item.valuable === undefined ? deleteSaved(lane, pair, 'queued', why) : move(lane, name, 'queued', 'later', (i) => i, why)
   return isRefused(went) ? went : { to: item.valuable === undefined ? 'deleted' : 'later' }
-}
-
-// What the watchdog's look at the parked needs: { parked: [{ lane, id, title, waits }], facts: { maintenance, done, open } },
-// the ids from the file names; null when the folder is not there
-export function parkFacts() {
-  if (!existsSync(join(ROOT, '.git'))) return null
-  const ids = (dir) => {
-    try {
-      return readdirSync(dir).filter((n) => n.endsWith('.json') && !n.startsWith('.')).map((n) => n.slice(0, -5))
-    } catch {
-      return []
-    }
-  }
-  const lanes = LANES.map((lane) => ({ lane, parked: join(ROOT, 'parked', lane) }))
-  return {
-    parked: lanes.flatMap(({ lane, parked }) => pairsIn(ROOT, parked, tellOnce)
-      .map(({ item: i }) => ({ lane, id: i.id, title: i.title, waits: i.waits }))),
-    facts: {
-      maintenance: existsSync(join(f.s, 'MAINTENANCE')),
-      done: [...doneIds(ROOT)],
-      open: lanes.flatMap(({ lane, parked }) => [...ids(folder(lane)), ...ids(parked)]),
-    },
-  }
-}
-
-// The parked items in <back> ({ lane, id, why }) moved back to their lanes, one commit; a refused move is one Errors row
-// and the item stays parked (the next look tries it again). The ones that moved
-export function unparkAll(back) {
-  return locked(() => {
-    const went = []
-    for (const b of back) {
-      const moved = unpark(b.lane, b.id, b.why, true)
-      if (isRefused(moved)) notQueued(`queue move: ${moved.refused}`)
-      else went.push(b)
-    }
-    if (went.length > 0) save(`unparked: ${went.length} item${went.length === 1 ? '' : 's'} (${[...new Set(went.map((b) => b.why))].join(', ')})`)
-    return went
-  })
-}
-
-const SORTED = () => join(f.s, '.parked-sorted')   // there once today's parked items are sorted
-
-const SORT_DO = {
-  waits: (s) => wait(s.lane, s.id, [s.why]),
-  later: (s) => later(s.lane, s.id, s.why),
-  remove: (s) => remove(s.lane, s.id, s.why),
-  unpark: (s) => unpark(s.lane, s.id, s.why),
-}
-
-// Today's parked items sorted once (parksort.ts): each step whose item is still parked done, one commit; a refused step is one
-// Errors row, the rest go on, and with no marker the next call tries it again. The line to tell, or null (done before, or
-// nothing moved)
-export function sortParked(steps) {
-  if (existsSync(SORTED())) return null
-  return locked(() => {
-    const got = parkFacts()                         // read under the lock: a step never moves an item queued in between
-    if (!got) return null
-    const went = []
-    let refusals = 0
-    for (const s of stepsDue(steps, got.parked)) {
-      const done = SORT_DO[s.do](s)
-      if (isRefused(done)) {
-        notQueued(`queue move: ${done.refused}`)
-        refusals++
-      } else went.push(s)
-    }
-    if (went.length > 0) save(`queue: parked items sorted once (${went.length})`)
-    if (refusals === 0) writeFileSync(SORTED(), `${ymdhm(new Date())}\n`)
-    return sortLine(went) || null
-  })
 }
 
 // A parked pair deleted: the item went back through another door

@@ -78,27 +78,32 @@
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }
   /* a one-line field (Settings and setup) is a value on a thin solid line (solid means type, dotted means pick, as the
-     dropdowns): no box, no fill, the line at 3:1 against the panel (--field-line); hover and focus show a rounded box in
-     the theme's accent in the same space, so nothing moves. The first field of a row sits its edge and padding (--field-edge)
-     left, so its text starts where a dropdown's word, the switch and the tiles do. The search and a box of several lines
+     dropdowns): no box, no fill, the line at 3:1 against the panel (--field-line); hover and typing are below. The first
+     field of a row sits its edge and padding (--field-edge) left, so its text starts where a dropdown's word, the switch and the tiles do. The search and a box of several lines
      keep their box. */
   .field input[type=text], .field input[type=number], .field input[type=password], .repo-row input[type=text], .raddrow input,
   .changebox input[type=text], .addrow input[type=text] { width: 100%; padding: 6px 9px; border: 1px solid transparent;
     border-bottom: 1px solid var(--field-line); border-radius: 0; background: none; color: var(--text); font: inherit; }
   .field:not(.wide) .control > input:first-child:not(.cb) { margin-left: calc(-1 * var(--field-edge)); }
-  .field input:not(:disabled):hover, .field input:focus, .repo-row input:not(:disabled):hover, .repo-row input:focus,
-  .raddrow input:not(:disabled):hover, .raddrow input:focus, .changebox input:not(:disabled):hover, .changebox input:focus,
-  .addrow input:not(:disabled):hover, .addrow input:focus { border: 1px solid var(--hl); border-radius: var(--radius-m); background: var(--bg); }
+  /* hover and typing (the maintainer, 2026-11-07, "Build B"): hover is the faint wash of the rows (the text colour at 5 %)
+     with the line kept neutral; typing has no fill and a thicker line in the accent, 2 px in the place of 1 px and a
+     padding, so nothing moves. The dropdown does the same (pages.css). */
+  :is(.field, .repo-row, .changebox, .addrow) input:is([type=text], [type=number], [type=password]):not(:disabled):not(:focus):hover,
+  .raddrow input:not(:disabled):not(:focus):hover { background: color-mix(in srgb, var(--text) 5%, transparent); border-radius: var(--radius-m) var(--radius-m) 0 0; }
+  :is(.field, .repo-row, .changebox, .addrow) input:is([type=text], [type=number], [type=password]):focus, .raddrow input:focus {
+    background: none; border-bottom: 2px solid var(--hl); border-radius: 0; padding-bottom: 5px; }   /* the ring is off in pages.css: it must beat common.css's */
+  .rdetails input[type=text]:focus { padding-bottom: 4px; }
   .field input[type=number]::-webkit-inner-spin-button, .field input[type=number]::-webkit-outer-spin-button { opacity: 0; }   /* both number fields: arrows on hover and focus only */
   .field input[type=number]:hover::-webkit-inner-spin-button, .field input[type=number]:focus::-webkit-inner-spin-button { opacity: 1; }
   .field input[type=search]:hover, .field input[type=search]:focus { background: var(--bg); }
+  .field input[type=search]:focus { border-color: var(--hl); }
   .field input::placeholder, .repo-row input::placeholder, .raddrow input::placeholder, .changebox input::placeholder,
   .addrow input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
   .field input:disabled { opacity: .5; }
   .field textarea { min-height: 56px; resize: vertical; }
   .field.bad textarea, .field.bad select, .field.bad input[type=search] { border-color: var(--red); }
   .field.bad input, .repo-row.bad input { border-bottom-color: var(--red); }
-  .field.bad input:hover, .field.bad input:focus, .repo-row.bad input:hover, .repo-row.bad input:focus { border-color: var(--red); }
+  .field.bad input:focus, .repo-row.bad input:focus { border-bottom-color: var(--red); }
   .jira-line { align-items: center; }
   .jira-line .controls { flex-direction: row; align-items: center; }
   .field.wide { display: block; }

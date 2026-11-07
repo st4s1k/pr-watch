@@ -1,7 +1,7 @@
 //! Settings › General, after the maintainer's look findings (2026-11-06, the dev chat's UX pass): the custom minutes field
 //! has its example, the bar sits at the bottom of the sheet, typed values and dropdown values start at one left edge,
 //! the sidebar has one, the page's fold is "More options", a typed field has a thin solid line reaching 3:1 that turns
-//! to the theme's accent on hover and focus (a dropdown keeps its dotted line), both number fields show their arrows
+//! to the theme's accent in focus only (a dropdown keeps its dotted line), both number fields show their arrows
 //! alike, and Mode's chosen segment wears the accent. Each runs in headless Chrome against the real server.
 use crate::common;
 
@@ -201,19 +201,24 @@ fn a_typed_field_has_a_thin_solid_line_reaching_3_to_1_and_a_dropdown_keeps_its_
 }
 
 #[test]
-fn hover_and_focus_take_the_themes_accent_for_a_typed_field_and_a_dropdown() {
+fn only_focus_takes_the_themes_accent_for_a_typed_field_and_a_dropdown_and_hover_is_a_wash() {
     let (_s, server) = started();
     let script = format!(
         r#"{TOOLS}
   const out = {{}};
-  const hits = (has) => sheet().filter(r => r.selectorText && r.selectorText.includes(':hover') && has(r.selectorText) && r.style.cssText.includes('var(--hl)'));
-  out.hoverField = hits(s => /input/.test(s) && !s.includes('.wp')).length > 0;
-  out.hoverWord = hits(s => /\.wp:hover/.test(s)).length > 0;
+  const hovers = (has) => sheet().filter(r => r.selectorText && r.selectorText.includes(':hover') && has(r.selectorText));
+  out.accentOnHover = hovers(s => /input|\.wp/.test(s) && !s.includes('.rsw') && !s.includes('.swf')).filter(r => r.cssText.includes('var(--hl)')).map(r => r.selectorText);
+  out.washField = hovers(s => /input/.test(s) && !s.includes('.wp')).some(r => r.cssText.includes('var(--text) 5%'));
+  out.washWord = hovers(s => /\.wp/.test(s)).some(r => r.cssText.includes('var(--text) 5%'));
+  const wp = document.querySelector('.wp'), button = wp.querySelector('button');
   for (const t of ['spring', 'springnight', 'steampunk']) {{
     document.documentElement.dataset.theme = t;
     const accent = token('hl');
-    const bad = typed().filter(el => {{ el.focus(); const s = getComputedStyle(el); const c = [s.borderTopColor, s.borderLeftColor, s.borderRightColor, s.borderBottomColor].map(px); el.blur(); return c.some(x => x !== accent); }});
+    const bad = typed().filter(el => {{ el.focus(); const s = getComputedStyle(el); const ok = px(s.borderBottomColor) === accent && s.borderBottomWidth === '2px' && s.borderBottomStyle === 'solid'; el.blur(); return !ok; }});
     out['focus ' + t] = bad.map(el => el.name);
+    button.focus(); const w = getComputedStyle(wp);
+    out['word ' + t] = [px(w.borderBottomColor) === accent, w.borderBottomWidth, w.borderBottomStyle, w.outlineStyle];
+    button.blur();
     const on = document.querySelector('.tseg > label.on');
     out['mode ' + t] = [px(getComputedStyle(on).color) === accent, px(getComputedStyle(on).backgroundColor) === token('hl-bg', 'backgroundColor')];
   }}
@@ -223,18 +228,28 @@ fn hover_and_focus_take_the_themes_accent_for_a_typed_field_and_a_dropdown() {
         return;
     };
     assert_eq!(
-        got["hoverField"], true,
-        "hovering a field shows the accent: {got}"
+        got["accentOnHover"],
+        json!([]),
+        "hovering a field or a dropdown never shows the accent: {got}"
     );
     assert_eq!(
-        got["hoverWord"], true,
-        "hovering a dropdown shows the accent: {got}"
+        got["washField"], true,
+        "hovering a field shows the faint wash: {got}"
+    );
+    assert_eq!(
+        got["washWord"], true,
+        "hovering a dropdown shows the same wash: {got}"
     );
     for theme in ["spring", "springnight", "steampunk"] {
         assert_eq!(
             got[format!("focus {theme}")],
             json!([]),
-            "focus is the accent in {theme}: {got}"
+            "focus is a 2 px accent line in {theme}: {got}"
+        );
+        assert_eq!(
+            got[format!("word {theme}")],
+            json!([true, "2px", "dotted", "none"]),
+            "a dropdown in focus has a 2 px dotted accent line and no ring in {theme}: {got}"
         );
         assert_eq!(
             got[format!("mode {theme}")],

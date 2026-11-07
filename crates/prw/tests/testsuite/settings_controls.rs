@@ -47,7 +47,7 @@ fn a_choice_is_a_word_with_an_underline_and_a_list_of_our_own_never_the_systems(
   out.native = [...document.querySelectorAll('select')].filter(s => getComputedStyle(s).display !== 'none').length;
   out.hoverRule = [...document.styleSheets].some(s => [...s.cssRules].some(r => r.cssText.includes('.wp') && r.cssText.includes(':hover')));
   button.focus();
-  out.focus = getComputedStyle(wp).outlineStyle;
+  out.focus = getComputedStyle(wp).borderBottomWidth + ' ' + getComputedStyle(wp).borderBottomStyle;
   let changes = 0; select.addEventListener('change', () => changes++);
   out.closed = rows();
   out.opened = await open('review_level');
@@ -87,7 +87,10 @@ fn a_choice_is_a_word_with_an_underline_and_a_list_of_our_own_never_the_systems(
     assert_ne!(got["caret"], "none", "a small caret: {got}");
     assert_eq!(got["native"], 0, "no native select on the page: {got}");
     assert_eq!(got["hoverRule"], true, "hovering changes the word: {got}");
-    assert_eq!(got["focus"], "solid", "focus is visible: {got}");
+    assert_eq!(
+        got["focus"], "2px dotted",
+        "focus is a thicker accent line, no ring: {got}"
+    );
     assert_eq!(got["closed"], json!([]), "{got}");
     assert_eq!(
         got["opened"],

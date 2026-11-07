@@ -10,14 +10,19 @@ a.button { color: var(--btn-ink); }   /* over common.css's link colour: a link t
 a.button.primary { color: var(--btn-primary-ink); }
 
 /* A choice is a word (ui/wordpick/): its value as text with a dotted underline and a small caret, no box and no fill;
-   the underline darkens on hover and the focus ring is the word's. Its list is ui/dropdown/'s. */
+   hover is the rows' faint wash behind it with the line kept (the maintainer, 2026-11-07, "Build B"), and in focus the line
+   is 2 px in the accent, in place of 1 px and a padding. Its list is ui/dropdown/'s. */
 .wp { padding-bottom: 1px; vertical-align: baseline; }
 .wp::after { content: ""; display: inline-block; width: 4px; height: 4px; margin: 0 1px 2px 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.wp:hover { border-bottom-color: var(--hl); }
-.wp:hover::after { border-color: var(--hl); }
+.wp::before { content: ""; position: absolute; inset: -4px -7px -2px; border-radius: var(--radius-m) var(--radius-m) 0 0; pointer-events: none; }
+.wp:hover:not(.off):not(:focus-within)::before { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.wp:focus-within { outline: none; border-bottom: 2px dotted var(--hl); border-radius: 0; padding-bottom: 0; }
+.wp:focus-within::after { border-color: var(--hl); }
 .wp.off, select:disabled + .wp { opacity: .5; }
-.wp.off:hover { border-bottom-color: var(--muted); }
 .field.bad .wp { border-bottom-color: var(--red); }
+
+/* A typed field in focus has its thicker accent line as the mark (ui/settingsframe/), no ring: over common.css's. */
+:is(.field, .repo-row, .changebox, .addrow) input:is([type=text], [type=number], [type=password]):focus-visible, .raddrow input:focus-visible { outline: none; }
 
 /* The type scale: a section's title 15.5/650, a group's head 14/650, a row's name 13/600, a control 14/400, help, column
    heads and captions 12.5/400. A name is never bigger than the head above it. */

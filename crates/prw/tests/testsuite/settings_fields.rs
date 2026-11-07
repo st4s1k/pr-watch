@@ -1,7 +1,9 @@
 //! A one-line text or number field on Settings and setup is a value on a thin solid line (dotted is for a dropdown) (the
-//! maintainer, 2026-11-06: "build it now"): no fill and no box at rest, a soft box on hover and on focus, a grey
-//! example when empty, a click on the value side focuses it, and control text is 14 px. The search and a box of several
-//! lines keep their box. Each runs in headless Chrome against the real server (`common/browser.rs`).
+//! maintainer, 2026-11-06: "build it now"): no fill and no box at rest, the rows' faint wash on hover with the line kept
+//! neutral and, while typing, no fill and a thicker line in the accent (the maintainer, 2026-11-07, quiz pick "Build B
+//! (Recommended)"), a grey example when empty, a click on the value side focuses it, and control text is 14 px. The
+//! search and a box of several lines keep their box. Each runs in headless Chrome against the real server
+//! (`common/browser.rs`).
 use crate::common;
 
 use common::browser;
@@ -25,7 +27,9 @@ const READ: &str = r#"
   const rest = el => { const s = getComputedStyle(el); return {
     sides: [s.borderTopColor, s.borderLeftColor, s.borderRightColor], bottom: s.borderBottomStyle + ' ' + s.borderBottomWidth,
     fill: s.backgroundColor, size: s.fontSize, weight: s.fontWeight }; };
-  const lit = el => { el.focus(); const s = getComputedStyle(el); const got = { sides: [s.borderTopColor, s.borderLeftColor, s.borderRightColor, s.borderBottomColor], fill: s.backgroundColor }; el.blur(); return got; };
+  const lit = el => { const high = el.getBoundingClientRect().height; el.focus(); const s = getComputedStyle(el);
+    const got = { sides: [s.borderTopColor, s.borderLeftColor, s.borderRightColor], fill: s.backgroundColor, line: s.borderBottomStyle + ' ' + s.borderBottomWidth,
+      colour: s.borderBottomColor, outline: s.outlineStyle, moved: el.getBoundingClientRect().height - high }; el.blur(); return got; };
   const quiet = el => !el.closest('.wp-in, #groupRows');
   const fields = () => [...document.querySelectorAll('main input[type=text], main input[type=number], main input[type=password]')].filter(quiet);
 "#;
@@ -42,8 +46,12 @@ fn script() -> String {
   out.names = list.map(el => el.name);
   out.boxed = list.filter(el => {{ const r = rest(el); return r.fill !== clear || r.sides.some(c => c !== clear) || !r.bottom.startsWith('solid 1'); }}).map(el => el.name);
   out.size = [...new Set(list.map(el => rest(el).size))];
-  out.focus = list.filter(el => {{ const f = lit(el); return f.fill === clear || f.sides.some(c => c === clear); }}).map(el => el.name);
-  out.hoverRule = [...document.styleSheets].some(s => [...s.cssRules].some(r => r.cssText.includes('input') && r.cssText.includes(':hover') && r.cssText.includes('background')));
+  const accent = (() => {{ const i = document.createElement('i'); i.style.color = 'var(--hl)'; document.body.append(i); return getComputedStyle(i).color; }})();
+  out.focus = list.filter(el => {{ const f = lit(el); return f.fill !== clear || f.sides.some(c => c !== clear) || f.line !== 'solid 2px' || f.colour !== accent || f.outline !== 'none' || f.moved !== 0; }}).map(el => el.name);
+  const flat = l => [...l].flatMap(r => r.cssRules && !r.selectorText ? flat(r.cssRules) : [r]);
+  const hovers = flat(document.styleSheets).filter(r => r.selectorText && r.selectorText.includes(':hover') && /input/.test(r.selectorText) && !r.selectorText.includes('.wp') && !r.selectorText.includes('.rsw'));
+  out.hoverWash = hovers.some(r => r.cssText.includes('color-mix') && r.cssText.includes('var(--text) 5%'));
+  out.hoverAccent = hovers.filter(r => r.cssText.includes('var(--hl)')).map(r => r.selectorText);
   const empty = list.filter(el => !el.value && el.type !== 'number');
   out.noExample = empty.filter(el => !el.placeholder).map(el => el.name);
   const probe = document.createElement('i'); probe.style.color = 'var(--muted)'; document.body.append(probe);
@@ -58,7 +66,8 @@ fn script() -> String {
 }
 
 #[test]
-fn a_one_line_field_is_a_value_on_a_solid_underline_with_a_soft_box_on_hover_and_focus() {
+fn a_one_line_field_is_a_value_on_a_solid_underline_with_a_faint_wash_on_hover_and_a_thick_accent_line_in_focus(
+) {
     let (_s, server) = started();
     let Some(got) = browser::run(&server, "/settings/jira", &script()) else {
         return;
@@ -69,9 +78,21 @@ fn a_one_line_field_is_a_value_on_a_solid_underline_with_a_soft_box_on_hover_and
         json!([]),
         "no box, no fill, a solid bottom line at rest: {got}"
     );
-    assert_eq!(got["focus"], json!([]), "a soft box on focus: {got}");
+    assert_eq!(
+        got["focus"],
+        json!([]),
+        "in focus: no fill, no box, a 2 px accent line, no ring, the field does not move: {got}"
+    );
     assert_eq!(got["size"], json!(["14px"]), "control text is 14px: {got}");
-    assert_eq!(got["hoverRule"], true, "hovering shows the box: {got}");
+    assert_eq!(
+        got["hoverWash"], true,
+        "hovering gives the rows' faint wash (the text colour at 5 %): {got}"
+    );
+    assert_eq!(
+        got["hoverAccent"],
+        json!([]),
+        "the line stays neutral on hover, the accent is for typing: {got}"
+    );
     assert_eq!(
         got["noExample"],
         json!([]),

@@ -27,3 +27,8 @@ Our own tools count too. On 2026-11-07 at 12:07 the maintainer asked whether the
 message on Off. I wrote a topic file and was about to weigh options. The settle mod already sends "resume" the same
 way, and the maintainer said "you already know how to send commands and messages from the mod". When a tool of ours
 already does the thing, I build at once by its pattern. I say so in one line, with no dig and no quiz.
+
+Libraries count when I price an option. On 2026-11-07 the job-schedule quiz called cron text the costliest choice. It
+said cron needs a parser, a check of each line, UTC rules and error states. The maintainer picked it and asked whether
+a cron-to-text library exists. The croner crate does all of that, so cron cost about the same as my pick. Before an
+option's cost goes into a quiz, I search crates.io for a crate that does its hard part.

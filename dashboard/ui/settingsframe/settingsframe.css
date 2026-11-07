@@ -51,6 +51,23 @@
   .field .control > input[type=text], .field .control > input[type=number], .field .control > textarea { flex: 1; min-width: 0; }
   .field .control .err { flex-basis: 100%; }
   .field.swf .control { min-height: 30px; }
+
+  /* a group's switches: a box each, its label and "?" at the left, the switch at the right edge; one full-width box per
+     row, two to a row once the content column (.cfgmain, the container) has 520 px. A click anywhere in a box but the "?"
+     flips its switch: the label's ::after covers the box. The keyboard stays on the switch, with its own ring. */
+  .cfgmain { container-type: inline-size; container-name: cfg; }
+  .agrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-s); margin: var(--space-s) 0 var(--space-m); }
+  .agrid > .field.swf { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-m);
+    min-width: 0; padding: var(--space-xs) 12px; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--well); cursor: pointer; }
+  .agrid > .field.swf:hover { background: var(--grey-bg); }
+  .agrid > .field.swf > .top { align-items: center; flex: none; }
+  .agrid > .field.swf > .top .name { padding-top: 0; }
+  .agrid > .field.swf > .top .name::after { content: ""; position: absolute; inset: 0; }
+  .agrid > .field.swf > .top .swhelp { margin-top: 0; z-index: 1; }
+  .agrid > .field.swf > .controls { flex: none; }
+  @container cfg (min-width: 520px) {
+    .agrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
   .plabel { color: var(--muted); font-size: var(--size-small); }
   .field input[type=search], .field textarea { width: 100%; padding: 6px 9px; border-radius: var(--radius-m); border: 1px solid var(--line);
     background: var(--bg); color: var(--text); font: inherit; }

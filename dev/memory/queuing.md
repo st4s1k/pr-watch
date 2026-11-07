@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 2c3c9790-8824-4174-9839-c254f3b2a092
-  modified: 2026-11-02T05:09:18.899Z
+  modified: 2026-11-07T13:35:29.492Z
 ---
 
 ## Show it before it is queued
@@ -44,6 +44,12 @@ side by side, name them (A/B/M1...), recommend one.
 - Check the shot before showing it (2026-10-14): the maintainer asked "have you seen the mockup?" when legend marks were
   misaligned (the bar sits at a cell's right edge, the dotted mark in its middle). Before `open`, look at every column
   of marks and every label against its line; draw marks as CSS bars of one width, not mixed glyphs.
+- A mock draws every row the ask covers, even rows a queued item adds later. On 2026-11-07 the Jobs card mock left
+  the three timers out of the jobs' table, since job-when adds them later. So they had no Pause and no Session, and the
+  maintainer, who had asked to pause any job, was "unsatisfied with UI/UX".
+- Before I show a mock, I read the agent's ux-check verdict on its final picture, and the brief asks for that table.
+  On 2026-11-07 the first Jobs card mock put Run now's Play 8 pt from the blue share bar. The two read as a player,
+  and a paused row showed two Play icons. The agent had run the skill but wrote no verdict, and I showed it as it was.
 
 ## Check the queue before queuing
 

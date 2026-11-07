@@ -81,6 +81,7 @@ mod side;
 mod spin;
 mod steps;
 pub mod slow;
+pub mod stalewait;
 pub mod stamp;
 mod status;
 mod suite;

@@ -88,3 +88,43 @@ test('the last quota read: the pool\'s limit with least left; disabled, old or n
   assert.equal(quotaOf(read('2026-11-04T03:43:00Z', 'Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n'), 'gemini', now), null)
   assert.equal(quotaOf('', 'gemini', now), null)
 })
+
+test('a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Argon at 100 % left; a spent pool keeps its wait', async (it) => {
+  const { existsSync, utimesSync, writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { agyReady } = await import('../antigravity.mjs')
+  const { tempDir } = await import('./tempdir.mjs')
+  const dir = tempDir(it, 'agy-stale')
+  const secs = (stamp) => Date.parse(stamp) / 1000
+  const now = new Date('2026-11-07T02:49:00Z')
+  writeFileSync(join(dir, 'antigravity.on'), 'x')
+  for (const name of ['antigravity-gemini-until', 'antigravity-until']) {
+    writeFileSync(join(dir, name), `${secs('2026-11-11T02:17:00Z')}\n`)
+    utimesSync(join(dir, name), secs('2026-11-06T13:36:00Z'), secs('2026-11-06T13:36:00Z'))
+  }
+  const out = 'Claude and GPT models\tWeekly Limit Remaining\t0%\t2026-11-13T16:41:42Z\n'
+    + 'Gemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n'
+  writeFileSync(join(dir, '.progress-quota.json'), JSON.stringify({ at: secs('2026-11-07T02:48:00Z'), ok: true, out }))
+  assert.deepEqual([agyReady(dir, now, 'gemini'), agyReady(dir, now, 'claude')], [true, false])
+  assert.deepEqual([existsSync(join(dir, 'antigravity-gemini-until')), existsSync(join(dir, 'antigravity-until'))], [false, true])
+})
+
+test('a wait written after the quota read stays, and so does one under an old read', async (it) => {
+  const { utimesSync, writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { agyReady } = await import('../antigravity.mjs')
+  const { tempDir } = await import('./tempdir.mjs')
+  const dir = tempDir(it, 'agy-stale2')
+  const secs = (stamp) => Date.parse(stamp) / 1000
+  writeFileSync(join(dir, 'antigravity.on'), 'x')
+  const argon = 'Gemini 4 Argon\tGemini 4 Argon Weekly Limit\t100%\t2026-11-14T00:54:15Z\n'
+  const wait = (written) => {
+    writeFileSync(join(dir, 'antigravity-gemini-until'), `${secs('2026-11-11T02:17:00Z')}\n`)
+    utimesSync(join(dir, 'antigravity-gemini-until'), secs(written), secs(written))
+  }
+  writeFileSync(join(dir, '.progress-quota.json'), JSON.stringify({ at: secs('2026-11-07T02:48:00Z'), ok: true, out: argon }))
+  wait('2026-11-07T02:48:30Z')                                              // the refusal came after the read
+  assert.equal(agyReady(dir, new Date('2026-11-07T02:49:00Z'), 'gemini'), false)
+  wait('2026-11-06T13:36:00Z')                                              // the read is 20 minutes old by now
+  assert.equal(agyReady(dir, new Date('2026-11-07T03:08:00Z'), 'gemini'), false)
+})

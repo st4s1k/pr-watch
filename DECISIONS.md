@@ -6365,6 +6365,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   pushed, so the next job's lease is the head just pushed.
   Why: the item "What prw does to a PR" part 3 (the maintainer, 2026-10-30, "No releases, bigger items"): on 2026-10-29
   PR Watch rebased orders #170 under a running fix session, and the old rebase was 2,356 lines in `bin/rebase/`.
+  Then (2026-11-07, 01:47). On your PR, a conflict found at PR Watch's first look starts a conflict session at once,
+  as `prw` does. The old app only noted it at the first look. This is the one place where the Rust way wins in the
+  parity run. Why: the maintainer, asked which way, "that's the point of auto, auto push, auto fix, auto merge, fully
+  auto, etc., isn't it?". The parked item rust-parity-git-conflict is removed with no change.
 - **What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).** Ask for reviewers: once per PR, when prw first
   sees it with nobody asked (GitHub asked no person and no person reviewed), one person who reviewed the repo's PRs
   merged in the last 30 days, in turn by login; every PR of yours, a subtask's too. After a push, whoever's last review
@@ -6826,6 +6830,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-06, 13:55, from review-card-look). One exception to the hold. The running review card's look A2
   (review-card-look-a2, chosen 2026-10-26) builds now, after the card's data fix 6b0c89bbe. Why: the maintainer
   called the card "not polished/beautiful" on 2026-11-06. Quiz pick "Build A2 now".
+  Then (2026-11-07, 01:47). The port works as before. The parity run (4a5cf70, 2026-11-06) found eight differences. Seven
+  are built. The eighth is settled as the Rust way, above under "Behind main is the app's rebase". So the 2026-11-03 hold
+  on comfort work ends by its own words. Later items may come back, and the groom decides the order (queue-groom).
 - **The devboard's usage figures and its own commands move to Rust now (2026-11-04).** The devboard runs `usage` and
   its eight own commands in Rust, as `devboard run <command>` inside its own program. The eight are gate-set,
   session-window, lane-mark, endsession, set-setting, api-credit, antigravity and the restart. `run-queue.sh` forwards them, so hooks and

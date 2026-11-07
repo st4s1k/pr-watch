@@ -11,7 +11,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
  GitHub (one or more hosts)
         │  gh, check_interval seconds after the last check ended (Manual: on Check now) — as you, nothing else is contacted
         ▼
- watcher  (LaunchAgent: runs without any app open, survives restarts)
+ watcher  (`prw serve`: checks by itself, no LaunchAgent)
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
    ├── background reviews ─────── Claude Code in tmux, one per queue by default, up to 8 at once (automatic review on)
@@ -22,7 +22,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
              the menu bar shows the "your turn" count)
 ```
 
-- **The watcher** is a background job (a LaunchAgent). It runs without any app open and survives restarts. It talks
+- **The watcher** is `prw serve`. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
   to GitHub through `gh` and `git fetch`, as you; nothing else is contacted. A plain REST read (a PR's reviews, the
   repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
   your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.

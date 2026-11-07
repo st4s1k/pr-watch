@@ -132,3 +132,49 @@ fn a_phone_card_has_no_sideways_scroll_with_the_switch_on_its_own_line() {
     assert_eq!(got["below"], true, "{got}");
     server.stop();
 }
+
+#[test]
+fn every_label_in_the_card_stays_on_one_line() {
+    let (_s, server) = started();
+    let script = r#"
+  const card = document.querySelector('.repo-row details');
+  card.open = true;
+  return [...card.querySelectorAll('.rfields > label')].map((label) => {
+    const range = document.createRange();
+    range.selectNodeContents(label.firstChild);
+    return [label.firstChild.textContent.trim(), range.getClientRects().length];
+  });"#;
+    let Some(got) = browser::run(&server, "/settings/repos", script) else {
+        return;
+    };
+    let labels = got.as_array().unwrap();
+    assert_eq!(labels.len(), 4, "{got}");
+    for one in labels {
+        assert_eq!(one[1], 1, "{} wraps: {got}", one[0]);
+    }
+    server.stop();
+}
+
+/// The Auto review box in a repo row is the same box as every other Settings checkbox (`.cb`): not the browser's own.
+#[test]
+fn the_repo_rows_checkbox_looks_like_the_checkboxes_of_a_group() {
+    let (_s, server) = started();
+    let script = r#"
+  const box = [...document.querySelectorAll('input.cb:checked')][0];
+  const look = getComputedStyle(box);
+  const after = getComputedStyle(box, '::after');
+  return {found: !!box, look: ['appearance', 'width', 'height', 'borderTopWidth', 'borderTopColor', 'borderRadius', 'backgroundColor']
+    .map((key) => look[key]), tick: [after.content, after.borderRightColor, after.transform]};"#;
+    let (Some(row), Some(group)) = (
+        browser::run(&server, "/settings/repos", script),
+        browser::run(&server, "/settings/automation", script),
+    ) else {
+        return;
+    };
+    assert_eq!(row["found"], true, "{row}");
+    assert_eq!(group["found"], true, "{group}");
+    assert_eq!(row["look"][0], "none", "not the browser's own box: {row}");
+    assert_eq!(row["look"], group["look"], "{row} / {group}");
+    assert_eq!(row["tick"], group["tick"], "{row} / {group}");
+    server.stop();
+}

@@ -32,6 +32,7 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 ### How to build
 
 - Build in a worktree on a branch, directly in a session opened here. No build workflow from a service-repo session.
+- A hand build's worktree goes under `../pr-watch-work.noindex/<item>`, never beside the repo, so Spotlight skips its build folder.
 - Items that touch different files may build side by side, each in its own folder `../pr-watch-<item>` on a branch
   named after it. A running build agent must not be messaged directly (that starts a second copy editing the same files).
 - The item's text is the spec: its Where, its Fix steps, its Test.

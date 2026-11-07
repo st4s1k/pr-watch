@@ -6263,7 +6263,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   plugins, modules ... like unix philosophy"; then "Write all".
   Then (2026-10-27): five, not nine: simplicity, order, rules, honest state, undo (restraint, small pieces and one voice
   fold into them; proof is how a change is judged). The maintainer: "five is good, keep undo and honest state".
-- **Queued, parked, later, deleted: one meaning each, moved by the runner, every move one line (2026-10-27).**
+- **Queued, parked, waiting, deleted: one meaning each, moved by the runner, every move one line (2026-10-27).**
   Queued: do it, in order. Parked: blocked on a named condition the runner checks ("Waits: item X done", "state
   machine step N", "maintenance mode", "the maintainer's word"); met, it goes back by itself and the maintainer gets one
   line of what moved. Later (`dev/queue/later/<lane>/`, its row button "Queue it"): valuable, not now, with a "Valuable:" line; no timer, no
@@ -6302,6 +6302,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   maintainer, "why do we need parking with waits for if we have a queue which is ordered", picking "needs in the queue;
   park only non-item waits". It fixes: alive-readers stayed parked after alive-one-check shipped; sm-step6-3 had to be
   parked by hand because the runner ignores `Needs:` lines.
+  Then (2026-11-08, 01:28). Later becomes Waiting. It holds only items with a need still open, each need a real item
+  in its `needs` field, never words alone. The queue holds only items that can build now, the first of each chain.
+  When a need ships, its waiting items move to the queue by themselves. Parked keeps one meaning, something went wrong.
+  Was: an item with open needs stayed in the queue as "waits for" (Then 2026-10-27), and later held items kept for a
+  reason in words. The maintainer: "the first in the chain to be built, that doesn't wait for anything, should be in
+  the queue, other items in chain waiting, should be in Parked, or renamed to Waiting".
 - **"Groom the queue" means checking every queued item against the latest decisions; order is not grooming
   (2026-10-13, updated 2026-11-06).** An item that disagrees with a decision is merged into the item it belongs to,
   moved to later if it is valuable, or deleted (git keeps it), as in "Queued, parked, later, deleted". The order is

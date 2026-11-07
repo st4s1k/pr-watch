@@ -19,6 +19,7 @@ a.button.primary { color: var(--btn-primary-ink); }
 .wp:focus-within { outline: none; border-bottom: 2px dotted var(--hl); border-radius: 0; padding-bottom: 0; }
 .wp:focus-within::after { border-color: var(--hl); }
 .wp.off, select:disabled + .wp { opacity: .5; }
+select[data-gate]:disabled + .wp { opacity: 1; }   /* a gated part's container is dimmed (ui/settingsframe/) */
 .field.bad .wp { border-bottom-color: var(--red); }
 
 /* A typed field in focus has its thicker accent line as the mark (ui/settingsframe/), no ring: over common.css's. */
@@ -41,7 +42,6 @@ a.button.primary { color: var(--btn-primary-ink); }
 /* Working hours: the switch, "From 07:00 to 23:59" on one line, two compact 24 h text fields */
 .field:has(input.clock) .controls { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-s) 10px; }
 .field input.clock { width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
-.field input.clock:disabled { opacity: .5; }
 
 /* Usage: the old grid, a name then the 5-hour window then the week; grey while the read is off (the words dim themselves) */
 .ugrid { display: grid; grid-template-columns: minmax(150px, 1fr) 150px 150px; gap: var(--space-s) 14px; align-items: center; margin: 4px 0 6px; padding: 9px 0; border-top: 1px solid var(--hair); }

@@ -4814,6 +4814,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   The mode skill stays the way to set it from the phone. The mod is local only, like `mode.sh`, and ships with
   nothing. Why: the maintainer said yes at 13:16 to option 3 of the topic "mode-indicator". Claude Code loads only
   JavaScript or TypeScript mods.
+  Then (2026-11-07): Off in the pr-watch chat also runs "/mode off" from remote, night or backpack, as the settle
+  mod runs /clear. So the chat reads the notes of the ended mode back. The other three buttons stay no-turn. The
+  resume after a clear also names the mode, its notes file and that no quiz is asked. Why: the maintainer turned
+  night mode off at 11:44 and no recap came. They said: "whorth adding hooks for messages from the mod, when off -
+  recap" and "you already know how to send commands and messages from the mod".
 
 - **The Rust plan's last calls (2026-10-30).** (1) Four new crates: reqwest with rustls (Jira and the usage read over
   HTTPS), chrono (local time: the working hours and the reminders), qrcode (the phone's code) and sha2 (an update's

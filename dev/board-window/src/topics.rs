@@ -65,11 +65,19 @@ const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settl
 crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
 then go on.";
 
-/// What the hook hands Claude, in order: the /clear words, the hand-over, the list, how to pick
-pub fn context(source: &str, handover: &str, topics: &[Topic]) -> String {
+/// The dev mode, its notes file and the quiz rule, for a chat that cleared in night, remote or backpack. The chat has
+/// kept no night notes after a clear that did not say the mode (2026-11-07 05:17).
+fn mode_line(mode: &str) -> String {
+    let notes = if mode == "night" { "dev/topics/overnight.md" } else { "dev/topics/away.md" };
+    format!("Dev mode is {mode}. Its notes go in {notes}. No quiz is asked until the maintainer asks something.")
+}
+
+/// What the hook hands Claude, in order: the /clear words, the dev mode when away, the hand-over, the list, how to pick
+pub fn context(source: &str, mode: Option<&str>, handover: &str, topics: &[Topic]) -> String {
     let mut parts = Vec::new();
     if source == "clear" {
         parts.push(RESUME_WORDS.to_string());
+        parts.extend(mode.map(mode_line));
     }
     if !handover.trim().is_empty() {
         parts.push(format!("The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"));
@@ -86,7 +94,8 @@ fn start(tools: &Path) -> Option<()> {
     let source = hook["source"].as_str().unwrap_or("");
     let handover_file = tools.join("state/settle-handover.md");
     let handover = fs::read_to_string(&handover_file).unwrap_or_default();
-    let text = context(source, &handover, &open(tools));
+    let mode = crate::away::away_mode(&crate::away::mode_file());
+    let text = context(source, mode.as_deref(), &handover, &open(tools));
     println!("{}", json!({ "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": text } }));
     let _ = fs::remove_file(&handover_file);
     Some(())

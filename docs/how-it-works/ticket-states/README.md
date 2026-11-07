@@ -10,7 +10,7 @@ The picture and this page are kept by hand since the old app's drawing script we
 
 ## Rules on every state
 
-Some of these are built today. The 4-hour reminder, chat and rework, and one job at a time on the branch come in a later step.
+Some of these are built today. The reminder is built: Settings › Tickets › Remind after, 4 h by default; Reworking has rows. Chat and one job at a time on the branch come in a later step.
 
 - Each automatic move names its switch, such as Plan, Build, Auto-fix or Auto-merge. With the switch off, the state waits for you.
 - Paused, from any state, back where it was after: outside the working hours (automatic moves only), a usage limit, or the network down. A session that crashed is restarted once, then stopped. A push refused because someone pushed meanwhile goes back to In review.
@@ -75,10 +75,10 @@ A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers rep
 - It logs each move of a ticket's step and of a story's session in `state-machine.log`, in the state folder, one line per move.
 - The step words and asks of a ticket's session are decided by the table: one it has no row for is refused with one line and logged as `refused`; nothing is kept.
 - Start, Resume, Stop and Build it are moves by you, decided by the table: one it has no row for is refused with one line (`ABC-11's session runs: Stop it first`), nothing starts or stops, and nothing is kept. A session is kept under its own ticket's key, a subtask's too.
-- The other moves are still only logged: one the table has no row for is logged as `would refuse`, and kept.
+- Every move goes through the door: a move the table has no row for is refused and its key is parked.
 - Your answer is a message, not a move: it is refused with "This ticket changed: reload" when the ticket moved since the page showed it. So is a click that read an old version.
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
-- A line reads `<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
-- Six more tables log their moves the same way: `stack` (a PR built on another, after the one below merged or moved), `review` (a review of one head) and `pass` (a short pass in the review queue), `finding` (your session and the review settling one finding; it ends when the PR merges or closes), `jira` (a Jira move reached or asked of you) and `question` (a session's question on a ticket).
-- Every state but an end has a time limit (`limits`, in minutes): about three times its usual time in the log, 12 hours where it waits on a person. `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
-- `pr-watch-ctl.sh states --json` prints every table with its limits and next steps, and the log's path.
+- A line reads `<time> [refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
+- The tables are `pr`, `item`, `step`, `question`, `pass` and `session`; each logs its moves the same way.
+- The waiting states (Draft, Waits for GitHub, Staged, Your call, Held) have no time limit. The session states, Working and Idle, have one: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
+- `prw tables --json` prints every table with its limits and next steps, and the log's path.

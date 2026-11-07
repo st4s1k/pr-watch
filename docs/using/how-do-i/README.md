@@ -44,7 +44,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   its plan is ready, in the ticket's chat on **My PRs**. [More](../README.md#what-you-see-first)
 - **Get the findings into your session**: turn on **Fix** under the **My PRs** title, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
-- **Ask the review about its findings**: your session runs `pr-watch-ctl.sh reply <repo> <pr> <id> "<text>"`, and
+- **Ask the review about its findings**: your session runs `prw reply <repo> <pr> <id> "<text>"`, and
   the answer comes back to it. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
 - **Hold the reviews of your own PRs**: turn off **Review** under the **My PRs** title. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
@@ -63,8 +63,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 - **Set how PRs are reviewed per repo or author**: open ⚙ Settings → Repos & rules → **Rules**. The most specific
   rule wins. [More](../../configuration/repos-and-rules/README.md#rules)
-- **Pick the model per kind of review**: open ⚙ Settings → Reviews → **Model per review**.
-  [More](../../configuration/reviews/README.md#model-per-review)
+- **Pick the model per kind of review**: open ⚙ Settings → Reviews → **Model per kind of session**.
+  [More](../../configuration/reviews/README.md#model-per-kind-of-session)
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
 - **Use the keyboard**: **⌘R** checks now, **⌘L** opens the logs, **⌘,** opens Settings.
   [All the keys](../../install/README.md#its-menus-and-keys)
@@ -75,5 +75,5 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../logs/README.md)
 - **See every session it started, and any rogue one**: open **Sessions**, next to Activity. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
-- **Report a PR Watch problem from any session**: run `pr-watch-ctl.sh report "<what went wrong>"`. It adds one
-  warning to **Errors**. [More](../errors/README.md)
+- **Report a PR Watch problem from any session**: run `prw report "<what went wrong>"`. It adds one
+  Error, announced once. [More](../errors/README.md)

@@ -13,7 +13,7 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
 4. The first launch opens the setup; later ones the dashboard.
 
-The setup checks what a DMG cannot hold, each with a **Fix** button:
+The setup checks what a DMG cannot hold, each with a button (**Install GitHub CLI**, **Sign in to GitHub**, **Install Claude Code**):
 
 - `gh` and its login.
 - Claude Code (optional, for automatic reviews).
@@ -53,7 +53,7 @@ anything was found. To open it, once:
    Mac". Click **Open Anyway** and confirm with your password or Touch ID.
 3. Open PR Watch again from Applications and click **Open Anyway** in the dialog.
 
-From then on it opens normally, and its updates too (the app installs them itself, after checking each DMG's SHA-256).
+From then on it opens normally, and its updates too (the app installs them itself, after checking each release's SHA-256).
 
 - In a terminal instead of steps 1-3: `xattr -dr com.apple.quarantine "/Applications/PR Watch.app"`.
 - To check you have the real file first: `shasum -a 256 PR-Watch-*.dmg` must print the value in the `.sha256` file
@@ -73,29 +73,18 @@ Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app
 
 ### The setup, step by step
 
-1. **Check**: what your Mac needs, each with a **Fix** button, e.g. `brew install gh` or its download page, or a GitHub
-   login with a one-time code.
-2. **You & repos**: your GitHub host and login, then the list of your repos to tick.
+1. **Before you start** (only when something blocks): what your Mac needs, as buttons: **Install git**, **Install GitHub
+   CLI**, **Sign in to GitHub** (a one-time code), **Install Claude Code**.
+2. **Your repos**: your GitHub host and login, then the list of your repos to tick.
    - **Your team (optional)** is there only with [team presets](../configuration/repos-and-rules/README.md#team-presets). Pick
-     your team and **Use it**: it ticks its repos with their switches and fills its hours and interval. **Undo**
-     takes it back.
-3. **Options**: notifications, automatic review and its hours, and how often to check
-   (`0`: only when you press **Check now**).
-4. **Extras** (optional): the switches below. Each skill row has **How it works ›**, its steps read from its own file.
-   - **Install the review skills**: what Claude follows to review a PR, and to fix one of yours. Needed for automatic reviews,
-     for the session Auto-fix starts, and whenever you ask Claude to review one. On while automatic review is on, until you switch them; **Install** warns when they are off.
-   - **The ticket-workflow skill** and **the ticket board** (off by default): a skill that takes a Jira ticket from plan to
-     merge, and a Claude Code pane for it. [More](../using/ticket-workflow-and-ticket-board/README.md)
-   - **Show waiting PRs when you start Claude in one of these repos**: one hook in `~/.claude/settings.json`; nothing
-     is written in your repos.
-   - **Jira**: so Claude can read the ticket behind a PR.
-   - Reviews run in copies pr-watch keeps of your repos. A repo's own local folder and the
-     [permission rules](../reviews/README.md#permission-rules) are in ⚙ Settings.
-5. **Install**: one button.
-   - It ends with **Installed and working** (the first check and a test notification), then the dashboard.
-   - In Manual it ends with **Installed** and a test notification; the first check waits for **Check now**.
+     your team and **Use it**: it ticks its repos with their switches and fills its hours and interval.
+3. **Start watching**: one button.
+   - It ends with **Watching N repos, first check passed**, then the dashboard.
+   - The skills, the ticket-workflow skill, the ticket board and Jira are set in ⚙ Settings. Reviews run in copies pr-watch
+     keeps of your repos. A repo's own local folder and the
+     [permission rules](../reviews/README.md#permission-rules) are in ⚙ Settings too.
 
-![The setup: check, repos, options, extras, install](setup-wizard.png)
+![The setup: before you start, your repos, start watching](setup-wizard.png)
 
 In a terminal instead: `prw install`. `prw install --check` lists what is missing and the command
 that fixes it.
@@ -105,7 +94,7 @@ that fixes it.
 You can change every setting on the dashboard (⚙ Settings), or run the setup again from there.
 
 - A setup run again has **✕ Cancel** at the top: back to the dashboard, nothing saved.
-- After a change it asks first (**Keep editing** / **Discard**). Escape, closing the app's window, quitting the app,
+- After a change it asks first (**Keep editing** / **Leave**). Escape, closing the app's window, quitting the app,
   **Settings…** (in both its menus) and the menu-bar menu's **Update to …** ask the same.
 - The browser asks before its tab closes.
 
@@ -115,22 +104,18 @@ A git checkout gets the same window and menu bar, built on your Mac.
 
 - `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` puts it on the Desktop, running the checkout's own files and `config.json`.
 - It needs `swiftc`, from the Command Line Tools.
-- Its notifications still come from Script Editor or terminal-notifier.
+- Only the PR Watch app posts notifications.
 - It opens at login only once you tick **Open at Login**.
 
 ### Moving from a checkout to the app
 
-The app's first setup offers **Import its settings**: the checkout's repos and switches; its state folder is the same `~/.pr-watch`, so its review
-marks, logs and your own team presets go on. The last step, **Install**, then moves the watcher to the app.
-
-A dashboard whose watcher runs another copy says so on top, with **Run it from here**. Only these two move the
-watcher: an update, an interval or a Settings save in a copy that does not run it leaves it where it is.
+Both use the same state folder, `~/.pr-watch`, so the review marks, logs and your own team presets go on. One `prw serve`
+runs at a time.
 
 ## What macOS will ask
 
-- **Notifications** for *PR Watch* (the app), or *Script Editor* / *terminal-notifier* (a git checkout): allow them,
-  or you get no pop-ups.
-- **"Background Items Added"**: that is the watcher, and the app when it opens at login. They must stay allowed in
+- **Notifications** for *PR Watch* (the app): allow them, or you get no pop-ups. Only the app posts them.
+- **"Background Items Added"**: the app, when it opens at login. It must stay allowed in
   System Settings → General → Login Items.
 - **Open Anyway**, once, for an app that is not signed (see [The app is not signed](#the-app-is-not-signed)).
 - **Desktop access**, once, when a checkout's Desktop app is built. No Gatekeeper prompt: that app is built on your Mac.
@@ -141,31 +126,29 @@ The setup page checks all of this for you. For reference:
 
 | Dependency | Needed for | How to set it up |
 |---|---|---|
-| **macOS** | the background job (launchd) and notifications | — |
+| **macOS** | the app and notifications | — |
 | **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **gh logged in** to every host you watch | reading PRs, posting reviews | `gh auth login --hostname <host>` |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
-| terminal-notifier *(optional)* | a click on a notification opens the PR's card in the dashboard (the PR on GitHub while the dashboard is not running) | `brew install terminal-notifier` |
-| Jira API token *(optional)* | the `jira-ticket` skill | `prw jira login` |
+| Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `prw jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
-| tmux *(optional)* | automatic reviews in the background, in a session you can open | `brew install tmux` |
 | `swiftc` *(a checkout's Desktop app, and releases)* | building the app | `xcode-select --install` |
 
 - `gh` needs the scopes `repo` and `read:org`, logged in as the login in `me`.
-- `prw install --check` tests all of this in one go. It also checks that `gh` works **without a login shell** (the
-  way the background job runs it) and that it posts as the login in `me`.
-- It prints `OK` or `MISSING` with the fix. Config values still copied from the example are reported as such; no fix
+- `prw install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
+  skills as `OK`, `MISSING` or optional.
+- It prints the fix with each. Config values still copied from the example are reported as such; no fix
   points at a made-up host.
 
 ### Jira credentials
 
-Only for the `jira-ticket` skill. The site is `jira_site` in the config (Settings); the credentials file keeps only
-your email and token.
+My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill. ⚙ Settings → Jira has **Work email** and
+**API token**; the site is `jira_site` in the config. The credentials file keeps only your email and token.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
 2. `prw jira login` asks for your email and the token, and saves them to `~/.config/jira/credentials`
-   (mode 600). The setup page's Extras step does the same and tests the token.
+   (mode 600). Settings → Jira does the same.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
 ## Updating
@@ -189,17 +172,16 @@ release yet is never installed.
    release).
 2. Click it to read what changed: the section of every release after yours, from [CHANGELOG.md](../../CHANGELOG.md), so
    two releases behind shows both. Then **Update now** (or **Cancel**).
-3. A checkout fast-forwards to that release, refreshes what the new version needs (Desktop app, background job — only
-   what changed — and the skills, merged with your edits), and the dashboard restarts itself. The page reloads on its
-   own.
-4. The app instead downloads the release's DMG, checks its SHA-256 and signature, swaps itself in Applications and
+3. A checkout fast-forwards to that release, then merges the skills only (`prw update skills`, merged with your edits); there is no background job or app
+   step. The page reloads on its own.
+4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and
    restarts by itself within seconds, in the background (its window comes back only if it was open). Right before
    the swap, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; never while it downloads or
    waits for a running check. The watcher's next check runs the new version.
 5. After an update, **What's new** opens by itself, once, with every release since the version you last saw. It
    waits while Settings, a dialog or the tour is open, and never brings the app to the front (a hidden window shows
    it when it opens). Tick **Don't show this after updates** to get a short note "Updated to vX.Y.Z" instead;
-   ⚙ Settings → Updates → **Show What's new after an update** (`update_show_whats_new`) turns it back on.
+   ⚙ Settings → Updates → **Show What's new** (`update_show_whats_new`) turns it back on.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
 
@@ -212,7 +194,7 @@ release yet is never installed.
   dialog say why and when it tries again, and actions.log has one line. A release whose download is not attached
   yet is no update until it is.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.
-- A fetch or a download that fails, or an app's DMG that fails its checks, is tried again 30 minutes later, without a
+- A fetch or a download that fails, or an app's `.zip` that fails its checks, is tried again 30 minutes later, without a
   notification.
 - The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
@@ -220,8 +202,8 @@ release yet is never installed.
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, at
 the top of the side column, looks right away.
 
-**For the app:** a release is offered only once its DMG and `.sha256` are attached. On an Enterprise host `gh` must be
-logged in there to see the releases: the setup page has its **Log in**.
+**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host `gh` must be
+logged in there to see the releases: the setup page has its **Sign in to GitHub**.
 
 **A checkout only ever fast-forwards.** It refuses, and tells you why, when:
 
@@ -255,5 +237,4 @@ prw uninstall --dry-run         # says what it would remove
 prw uninstall                   # also deletes config.json, the state folder and the app's logs
 ```
 
-- The app dragged to the Trash without Uninstall: the watcher finds its scripts gone and says so once in Errors
-  (critical), instead of failing every few seconds. Put the app back and it goes on.
+- The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.

@@ -9,7 +9,7 @@ Open it with ⚙, or the link `#settings/jira`.
 
 ![Settings, Jira](settings-jira.png)
 
-### Jira site
+### Site
 
 Lets a review read the ticket a PR names, to check the PR does what the ticket asks. Your email and API token live
 in `~/.config/jira/credentials`, never in `config.json`. Save drops a last `/`.

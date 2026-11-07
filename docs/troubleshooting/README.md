@@ -2,8 +2,8 @@
 
 The usual problems and their fix. Back to the [README](../../README.md).
 
-**The setup or `prw install` says gh is not logged in.**
-Press **Log in** on the setup page (it shows a one-time code and the GitHub page to enter it), or run
+**The setup or `prw install` says you are not signed in.**
+Press **Sign in to GitHub** on the setup page (it shows a one-time code and the GitHub page to enter it), or run
 `gh auth login --hostname <host>`.
 
 **"gh is logged in as X, not Y".**
@@ -16,16 +16,15 @@ Docker Desktop's login helper caused it. PR Watch's sessions now use their own D
 macOS keychain. Your `~/.docker` is not changed. The prompt on a session started by an older version stops after the
 next update.
 
-**The chip says "Stopped".**
-Press **Power on**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the job, and errors are in
-`<state_dir>/pr-watchd.out`.
+**The chip says "Off".**
+It says so after **Shut down**. Press **Power on**: it restarts. There is no launchd job.
 
 **A card says "Lock stuck".**
 A review session stopped without taking its lock off, so the PR cannot merge. Click the pill to open the lock on
 GitHub and dismiss it, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
-The watcher reads it at every start, `check_interval` too. A new `label`, or Manual (`0`) switched on
+`prw` rereads it at every use, `check_interval` too. A new `label`, or Manual (`0`) switched on
 or off, needs **Save** in Settings, or `prw install`.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a tab shows a red "!".**
@@ -33,14 +32,13 @@ or off, needs **Save** in Settings, or `prw install`.
 greyed, "as of" the last good check.
 
 **No notifications appear.**
-Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (or, from a checkout, *Script Editor* or
-*terminal-notifier*) in System Settings → Notifications. `prw notify-test` sends one.
+Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (only the app posts them) in System Settings → Notifications. `prw notify-test` sends one.
 
 **"Update" never shows up, or "What's new" says the last look failed.**
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
 - `prw update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
-- The app reads the releases with `gh`: on an Enterprise host it must be logged in there (the setup page's **Log in**).
+- The app reads the releases with `gh`: on an Enterprise host it must be logged in there (the setup page's **Sign in to GitHub**).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
   (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses `gh` as its credential helper.
 

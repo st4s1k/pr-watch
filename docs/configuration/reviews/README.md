@@ -57,10 +57,8 @@ Key `auto_review.max_wait`, default `900` (15 min), in seconds; `0` is Off. Rule
 
 More workers, more reviews done in the same time: this many of each queue run side by side, 1 to 8. **PR reviews**
 are other people's PRs, **My PRs** the private reviews of yours; each queue has its own, so neither waits for the
-other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. A higher number asks
-first ("Add another PR-review worker?"); after a yes it stays quiet for 1 day, then 1 week, then 4 weeks (kept in
-the state folder, `at-once.json`). Past 4 it asks every time, and says what each review of that queue took on this
-Mac: the average memory of its last 10 reviews, at their peak ("not known yet" with fewer than 3). A change applies
+other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. Every raise
+asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. A change applies
 at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head.
 
 Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
@@ -84,9 +82,9 @@ Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add anot
 
 ### Review in the background
 
-The watcher starts the Claude Code session itself, in tmux, one per worker, as set above, in the repo's local folder (a repo's
-⋯ in Repos & rules) or in a copy it keeps. The dashboard has a terminal for it. Needs tmux, Claude Code and the
-review skills. Off: a session you open yourself follows the events.
+The watcher starts the Claude Code session itself, one per worker, as set above, in the repo's local folder (click the
+repo's row, its chevron, in Repos & rules) or in a copy it keeps. Sessions run in prw's own host, no tmux. The dashboard
+has a terminal for it. Needs Claude Code and the review skills. Off: a session you open yourself follows the events.
 
 Key `auto_review.background`, default `true`.
 
@@ -106,7 +104,7 @@ once.
 
 Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minutes, 0 or more.
 
-### Model per review
+### Model per kind of session
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict

@@ -128,12 +128,13 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your
   move · 1 failing check** (or your calls, an approval, the open items), with who is on the rest under it (*"API-7 on
   2 items"*), else why (*"test failed"*, *"pick a session"*).
-- While its private review runs, the step it is at is written large under the row, over one bar of the stages
-  (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
+- While its private review runs, the step it is at is written large under the row, over one bar of four sections
+  (**Get ready**, **Read**, **Find**, **Finish**); the byline says **Reviewing**. As in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - Closed, a card is its row and one line: **Not ready · 3 left before merge** (**Not ready** amber) or **Ready to
-  merge · all clear** (green, nothing to open). When only a teammate's approval is left (checks still running
-  too), it says **Ready for review · waits for a teammate's approval** in blue.
+  merge · all clear** (green, nothing to open). When only a teammate's approval is left it says
+  **Ready for review · waits for a teammate's approval** in blue; with checks still running it reads **waits for checks
+  and a teammate's approval**.
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
   row; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; the **Not ready**
   fold (below); the **Review** row (below); the ticket's chat; the buttons last. Every fold is a **›** with words saying
@@ -152,8 +153,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   with its details and **Re-run**. With no row left it reads **Ready to merge · all clear**, in green.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
   unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
-  count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
-  wait mark, for now); every required check is green and it is not behind main or in conflict; nothing waits for
+  count); nothing is waited for (no wait mark, the PR it builds on is merged); no question for others blocks the ticket (it
+  shows **Waits for a decision**, with who decides); every required check is green and it is not behind main or in conflict; nothing waits for
   your call. The **Approval** row waits for a teammate until one approves; a push that dismisses an approval is
   not a missing point.
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now*, *Mark it
@@ -161,7 +162,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   the next review confirms"*, grey: it is nobody's move.
 - A session's name in the fold is a menu: pick another session there, or **Stop telling** or **Tell again**. Its hover
   says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
-  `pr-watch-ctl.sh now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
+  `prw now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
   API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*; on a phone *"pushed ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
@@ -313,8 +314,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   against its description, and the card says **no ticket**.
 - A review with nothing left to answer ends its session by itself: one that found nothing within a minute of its end,
   one with open findings when you mark the last one (else it stays open 30 min for your questions, as before). Not
-  while you have its terminal open; a question your session asks later opens it again with its memory. The card then
-  says *"session ended: nothing to answer"*, with **Reopen terminal**.
+  while you have its terminal open; a question your session asks later opens it again with its memory. The card shows no
+  ended text; only the action log says *"closed: nothing to answer"*.
 
 ## Findings
 
@@ -390,7 +391,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   it spoke opens the comment again, and it waits for your session's next word.
 - A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the fix
   is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your
-  session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies <repo>
+  session posts a fix's reply itself once its push is seen, by the same path (`prw post-replies <repo>
   <pr>`). With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
   after the push, or at once when no push is due. That comment then shows *"waits for lena to read your reply"*, and
   **Merge** waits until lena replies, resolves the thread or approves after your reply; an approving review's note holds
@@ -406,14 +407,14 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 ## A change handed to the fix session
 
 When the ticket's session (or any session) gets an answer a PR needs, such as an architect's call, it hands that PR's
-fix session the change through PR Watch, never as its own message: `pr-watch-ctl.sh change <repo> <pr> "<what>"
+fix session the change through PR Watch, never as its own message: `prw change <repo> <pr> "<what>"
 [--why <link>]`. It prints the change's id (`h1`).
 
 - **On the card** it is an open item under the session it went to, *"h1 Drop the lock's timer · handed"*: opened, what
   to change, who handed it, the link, and what the fix session did. It counts in **Open**. With no session to take it
   yet, it is under **Nobody yet**.
 - **The fix session** is told it at once, with Auto-fix on or off. It makes the change, runs the tests, stages it,
-  then says it is done in its worktree: `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>"
+  then says it is done in its worktree: `prw change-done <repo> <pr> <h-id> "<what it did>"
   [--folder <path> | --diff <file>]`. The review reads that local work again, as it does a teammate's comment fixed.
 - **Auto-push** waits for every handed change as for every finding: one not done holds the push (*"h1 waits for the
   fix session to say it is done"*). Once it is done and read, and the fix session said its fixes are staged, PR Watch pushes it, also with
@@ -477,18 +478,18 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
   session you rename or resume stays the ticket's, under its new name.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
-  `pr-watch-ctl.sh claim api 199` (`unclaim` lets it go): from then on the sentence says *"API-12 is on 2 findings"*
+  `prw claim api 199` (`unclaim` lets it go): from then on the sentence says *"API-12 is on 2 findings"*
   (*"claimed #199 at 14:52"* under it), PR Watch tells it and only it, and never picks another over it. PR Watch knows which session ran the
   command from its process, not from its folder, branch or name. Every message says how to claim and how to answer.
 - **The first message says why.** It tells the session why the PR is its own. It names the story, and says whether
   the session claimed the PR, you gave it, or PR Watch picked it. A session on another branch, or in another repo's
   folder, is told to fix the PR in a worktree of its branch. Its checkout stays as it is. An answer or a
   claim on a PR merged or closed changes nothing, and the command says where the ticket's open items are.
-- **Every message gets an answer, or turns red.** A session answers with one command: `pr-watch-ctl.sh ack api 199`
-  (taking it: *"API-12 is on it · 3 min"*), `pr-watch-ctl.sh not-mine api 199 "<why>"` or a reply; only the
+- **Every message gets an answer, or turns red.** A session answers with one command: `prw ack api 199`
+  (taking it: *"API-12 is on it · 3 min"*), `prw not-mine api 199 "<why>"` or a reply; only the
   session told, or the ticket's own, may answer. An ack with no id takes only what is still open; a finding already
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
-  shows under the comment; the clock below runs for findings and checks only. No answer in 10 min: one reminder,
+  shows under the comment; the 20 min stuck clock below covers findings and teammates' comments, not checks. No answer in 10 min: one reminder,
   or, with the PR's Auto-fix on, PR Watch's own session takes the PR (below). In 20 min: the item says *"Stuck 22
   min: API-12 has not answered · nudged at 15:02 · switch the session above"* in red, the card turns red (*"2
   findings · stuck 22 min"*), its sentence says *"**API-12 ⌄** has not answered 2 findings for 22 min"*, and you get
@@ -500,7 +501,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - **A session held by a prompt.** A session that waits at a prompt in its window gets no reminder, and PR Watch does
   not take its PR. Its items say *"Waits for your approval in its window"*, and the card needs your call. Its 10 and
   20 min count again once you answer the prompt. **Open terminal** shows the prompt of a session PR Watch started.
-  PR Watch's own sessions may always run `pr-watch-ctl.sh`, so their answers never wait on a prompt. Its own fixer
+  PR Watch's own sessions may always run `prw`, so their answers never wait on a prompt. Its own fixer
   runs only the words pr-fix answers with, such as `ack`, `reply` and `report`: a comment cannot make it turn on
   Auto-merge.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
@@ -518,7 +519,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   checkout, in its own window. The card says *"Auto-fix: started ABC-123's session · fixing f1, f2"*, with **Open
   terminal** to watch it, and it becomes the ticket's session. A guard holds it to its limits, whatever a comment
   says ([Reviews with Claude Code](../../reviews/README.md#the-skills)). One that cannot start says why in amber and
-  needs your call: no clone of the repo, 3 of them running, or the branch gone. PR Watch tries again at the next check.
+  needs your call. A failed start is retried at each check, and the 3rd in a row is your call.
   A session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
@@ -526,9 +527,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   The row says *"PR Watch's own session fixes this: no session of yours answered in 10 min"* (or *"API-12 ended"*),
   with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
   comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
-  picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from, and one that
-  ended by itself is not started again by itself, except after a restart of the Mac: then it starts again, once per
-  restart.
+  picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from. A fix
+  session that ended with work waiting is started once more, a third never.
 - **Your own work comes first.** When the repo has a **Local folder** and your branch there has commits not on
   GitHub, or its checkout has uncommitted changes, PR Watch's own session does not start and does not push. This
   holds for every PR of the ticket. The card needs your call: *"Not fixed by PR Watch: your local branch … has
@@ -561,22 +561,22 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 ## Your session and the review: a thread under each finding
 
 - **Your session answers with one command**, named in every message pr-watch sends it:
-  `pr-watch-ctl.sh reply api 199 f1 "fixed locally"` (several findings: `f1,f3`; every open one: `all`). pr-watch
+  `prw reply api 199 f1 "fixed locally"` (several findings: `f1,f3`; every open one: `all`). pr-watch
   keeps it in the finding's thread, under it, and types it into the review's window: the window of its pass while it
   is open for questions, else its session reopened with its memory, else a new session with the review's findings and
   the PR's diff. While a pass of the PR runs, it waits: that pass answers once it ends. The review answers with the same
   command, and pr-watch brings the answer to your session (also with the PR's Auto-fix off: your session asked).
   The answer comes back even when a newer pass has since recorded the finding as fixed.
 - **A teammate's comment your session fixed locally**: the review reads that work and answers by the comment's id
-  (`c14628`), *"ready to push"* included. Your session's own word on a comment goes with `pr-watch-ctl.sh comment`,
+  (`c14628`), *"ready to push"* included. Your session's own word on a comment goes with `prw comment`,
   and a fix names its folder or diff as a reply does.
 - **The review never asks in its own window**, because nobody reads it: it runs the reply and its marks itself. If
   it asks anyway, the card shows the question at once (*"the review asks: …"*), and **Open terminal** answers it.
 - **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines shows its first
-  6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | pr-watch-ctl.sh reply api 199 f1
+  6 and **Show all**. A diff goes as a file, never in the text: `git diff --staged | prw reply api 199 f1
   "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
   Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
-- **A failing check takes your session's word too.** `pr-watch-ctl.sh reply api 199 check:labeler "noted, no change:
+- **A failing check takes your session's word too.** `prw reply api 199 check:labeler "noted, no change:
   not required"` keeps it under the check in its **Open** row, as a finding's thread. It goes to no review, since none
   answers a check, so it waits for nobody. The session's ack and the check's owner line stay as they are. A check
   that does not fail now is refused, and the command lists the ones that do.
@@ -725,8 +725,8 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
   deletes the merged branch but leaves the PR above it on that branch, so it gets no CI. Auto-rebase first sets the
   PR's base to main (`gh pr edit <n> --base main`). Then it moves only the PR's own commits onto main, with the same
   skips and one comment: *"#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."* A PR already on
-  main only gets the new base. A PR on someone else's open PR is left alone, and so is one whose base branch is
-  not deleted after the merge (such as `develop`).
+  main only gets the new base. A PR on someone else's open PR is left alone. A PR stacked on a PR that merged gets main as its
+  base, even if the merged PR's branch lives on.
 - The PR's ticket's Claude session hears each push or skip in one line, so it never rebases the same branch at
   once. A push: *"pr-watch, api #199 (feature/retry): rebased onto main a718468, new head 9f8e7d6, patches
   unchanged"*. A skip says why and whose it is: *"not rebased: conflicts with main in app.txt, yours to do"*. It goes
@@ -769,8 +769,8 @@ Push go on.
 - **On the card**: its **⋯** menu, **Waits for someone…**, opens a small form: who, what, a link (optional), and
   what it holds: **This PR and the ones on it** (the default) or **The whole story**. The
   form is on the Mac only; **Clear** works from the phone too.
-- **From a session or a tool**: `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story]`, and
-  `pr-watch-ctl.sh unwait <repo> <pr>`. Without `--story` it holds that PR and the PRs on it. PR Watch's messages to your session name both commands. Each one is a line
+- **From a session or a tool**: `prw wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story]`, and
+  `prw unwait <repo> <pr>`. Without `--story` it holds that PR and the PRs on it. PR Watch's messages to your session name both commands. Each one is a line
   in Activity.
 - **The story** is the PR's ticket, the same one a dev session takes. A PR with no ticket is its own. A story has one
   mark: a new one replaces it. A mark kept from an earlier version holds the whole story.
@@ -798,11 +798,10 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   one PR merges per repo at a check; the others wait for the next one.
 - **What the card says**, while Merge is on: a green *"merges when approved and green"* when nothing waits, or the first
   thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open findings"*, *"waits
-  for your call"*, *"waits for 1 open comment"*, *"waits for lena to read your reply"*, *"waits: changes requested"*,
-  *"waits for an approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits:
-  behind main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
-  *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a compare with main"* (no Stale main check,
-  and PR Watch could not compare it with main yet), *"waits for GitHub to check it merges"*.
+  for your call"*, *"waits for 1 open comment"*, *"waits for your push of the fixes"*, *"waits: changes requested"*,
+  *"waits for an approval"*, *"waits: it conflicts with main"*, *"waits: behind main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
+  *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for the next check"* (GitHub has not said yet
+  that it merges), *"waits: Auto-merge is off"*.
 - **Asked again.** A push that loses someone's approval or change request asks them to review again on GitHub,
   once per push, after their comments are answered ([Ask again after fixes](../../configuration/automation/README.md#ask-again-after-fixes)).
   A push that only rebased loses nothing.

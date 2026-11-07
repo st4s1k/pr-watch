@@ -1,6 +1,7 @@
 //! The row's Start and Resume, end to end: `prw` run as a program in the sandbox with the fake Jira, the fake gh and the
 //! fake claude. A To Do or In Progress ticket of yours that nothing is on shows Start; one with a PR in any state, a
-//! step, a story's subtasks or a Done status shows none; a stopped one shows Resume. An In Progress ticket with a branch
+//! step or a Done status shows none; a story shows none of its own and its subtasks each their own; a stopped one shows
+//! Resume. An In Progress ticket with a branch
 //! on origin that names its key is refused at the press, and nothing moves.
 use crate::common;
 
@@ -45,10 +46,14 @@ fn a_ticket_nothing_is_on_shows_start_and_one_with_a_pr_or_a_step_shows_none() {
     assert_eq!(row(&w, "API-4")["button"], Value::Null, "a merged PR");
     assert_eq!(
         row(&w, "API-5")["button"],
-        start(),
-        "a story whose subtask nobody is on: the story starts, as the old app had it"
+        Value::Null,
+        "a story draws no button of its own (2026-11-06)"
     );
-    assert_eq!(row(&w, "API-51")["button"], Value::Null, "a subtask");
+    assert_eq!(
+        row(&w, "API-51")["button"],
+        start(),
+        "a subtask nobody is on keeps its own Start"
+    );
     assert_eq!(row(&w, "API-6")["button"], Value::Null, "Done");
 
     // started: no button while it runs; stopped: Resume

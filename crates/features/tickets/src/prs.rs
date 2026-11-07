@@ -2,8 +2,8 @@
 //! a teammate's open one that names it.
 use std::collections::HashMap;
 
-use prw_core::keep;
 use prw_core::store::Connection;
+use prw_core::{door, keep};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
@@ -43,11 +43,17 @@ pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
             continue;
         }
         let (repo, number) = key.split_once('#').unwrap_or((&key, ""));
+        // PR Watch's own merge moves the state and leaves the picture as it was read: the kept state counts too
+        let state = door::read(conn, PR, &key)
+            .ok()
+            .flatten()
+            .map(|kept| kept.state);
+        let ended = |word: &str| state.as_deref() == Some(word);
         found.entry(picture.ticket).or_default().push(Pr {
             repo: repo.into(),
             number: number.into(),
-            merged: picture.merged,
-            closed: picture.closed,
+            merged: picture.merged || ended("merged"),
+            closed: picture.closed || ended("closed"),
         });
     }
     for prs in found.values_mut() {

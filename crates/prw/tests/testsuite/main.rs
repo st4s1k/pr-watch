@@ -202,6 +202,7 @@ mod tickets_parts;
 mod tickets_plan_card;
 mod tickets_round;
 mod tickets_start_button;
+mod tickets_story_card;
 mod tickets_testing;
 mod tickets_unsent;
 mod tickets_waiting;

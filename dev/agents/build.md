@@ -15,6 +15,8 @@ You build one small change to pr-watch, as the brief says.
 - Push only when the brief says so, by WORK.md "Commit and push". A dev tools push names the setup part that makes it live.
 - After the push, run `git -C "$(git rev-parse --path-format=absolute --git-common-dir)/.." merge --ff-only origin/main` (the main checkout). The ticket board and the
   dev tools load from that checkout, so a fix is live only once it has the commit. A refused merge goes in your report.
+- Then remove your worktree and its branch (`git worktree remove <path>`, `git branch -d <branch>`), unless the brief
+  asks to keep them. On 2026-11-07 the dev chat found ten finished build worktrees left in ~/Workspace.
 - A DECISIONS.md or spec line you write names the maintainer only when the brief quotes their yes. Otherwise it
   gives the date and says the dev chat added it.
 - Report what changed, the tests, and each picture's full path.

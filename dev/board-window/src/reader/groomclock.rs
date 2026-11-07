@@ -1,0 +1,75 @@
+// The Groom row's clock (the maintainer asked, 2026-11-07: "how can I see when it is going to run"): when the code check
+// last ran, when it runs next, and the model sweeps' times for the hover; and whether a sweep's tmux session runs now.
+// state/groom-check.json holds `at` (the last code check), `daily` and `full` (the last daily and weekly sweep), seconds
+// since 1970. The rules are the watchdog's (cmds/groomcheck: `tick` looks at least hourly and at once when the queue
+// changed; a daily sweep needs a day, a weekly one a week). Pure: the file's JSON, the clock and the panes come in.
+use super::Kept;
+use crate::cmds::groomcheck::SWEEP;
+use jiff::{tz::TimeZone, Timestamp, Zoned};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::path::Path;
+
+const HOUR: i64 = 3600;
+const DAY: i64 = 24 * HOUR;
+
+/// The row's words (the line and the hover) and whether a sweep session runs now
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct GroomClock {
+    pub line: String,
+    pub tip: String,
+    pub running: bool,
+}
+
+/// A time ahead of `now` in words: "03:32" today, else "Mon 9 Nov 08:00"
+fn ahead(at: i64, now: &Zoned) -> String {
+    let t = Timestamp::from_second(at).unwrap_or_default().to_zoned(TimeZone::system());
+    let hm = t.strftime("%H:%M");
+    if t.date() == now.date() { hm.to_string() } else { format!("{} {hm}", t.strftime("%a %-d %b")) }
+}
+
+/// "from <when>", or "now" once the time is past
+fn from(at: i64, now: &Zoned) -> String {
+    if at <= now.timestamp().as_second() { "now".into() } else { format!("from {}", ahead(at, now)) }
+}
+
+fn seen(at: i64, now: &Zoned) -> String {
+    super::when::said(Timestamp::from_second(at).unwrap_or_default(), now)
+}
+
+/// The row's line ("checked 02:32 · next ≤03:32") and its hover, from the state file's JSON
+pub fn words(state: &Value, now: &Zoned) -> (String, String) {
+    let secs = |k: &str| state[k].as_i64().filter(|s| *s > 0);
+    let line = match secs("at") {
+        None => "not checked yet".to_string(),
+        Some(at) if at + HOUR > now.timestamp().as_second() => format!("checked {} · next ≤{}", seen(at, now), ahead(at + HOUR, now)),
+        Some(at) => format!("checked {} · next at the next look", seen(at, now)),
+    };
+    let mut tip = vec!["Code check: every hour, and at once when the queue changes.".to_string()];
+    tip.push(match secs("daily") {
+        None => "Last daily sweep: none yet.".into(),
+        Some(d) => format!("Last daily sweep: {}.", seen(d, now)),
+    });
+    tip.push(match secs("daily") {
+        None => "Next daily: now, if DECISIONS gained a title or a flag is new.".into(),
+        Some(d) => format!("Next daily: {}, if DECISIONS gained a title or a flag is new.", from(d + DAY, now)),
+    });
+    tip.push(match secs("full") {
+        None => "Weekly sweep: none yet, due at the next look.".into(),
+        Some(f) => format!("Last weekly sweep: {}. Next weekly: {}.", seen(f, now), from(f + 7 * DAY, now)),
+    });
+    (line, tip.join("\n"))
+}
+
+/// The clock from state/groom-check.json; `panes` are tmux's (session, pid) pairs
+pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String)]) -> GroomClock {
+    let running = panes.iter().any(|(session, _)| session == SWEEP);
+    let text = kept.read(&tools.join("state/groom-check.json"));
+    let state = match text.as_deref().map(serde_json::from_str::<Value>) {
+        None => Value::Null,
+        Some(Ok(v)) => v,
+        Some(Err(e)) => return GroomClock { line: format!("state/groom-check.json does not parse: {e}"), tip: String::new(), running },
+    };
+    let (line, tip) = words(&state, now);
+    GroomClock { line, tip, running }
+}

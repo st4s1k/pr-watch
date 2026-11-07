@@ -295,3 +295,31 @@ fn a_wrong_call_says_how_to_call_it_and_the_help_lists_the_command() {
     assert!(run_at(t.path(), &args(&["nope"]), T0).unwrap_err().starts_with("usage:"));
     let _ = Path::new("");
 }
+
+#[test]
+fn a_sweep_asked_for_now_runs_though_none_is_due_and_is_marked_like_the_due_one() {
+    let t = Tools::new("gc-now");
+    t.item("app", "a", json!({"title": "An app one."}));
+    check(&t, &["sweep"], T0); // the weekly one
+    assert_eq!(check(&t, &["sweep"], T0 + 100), "", "none is due");
+    let out: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + 100)).unwrap();
+    assert_eq!((out["kind"].as_str(), out["count"].as_u64()), (Some("weekly"), Some(1)), "every live item");
+    assert_eq!(check(&t, &["sweep"], T0 + 200), "", "begun: the due check does not start it again");
+    assert!(run_at(t.path(), &args(&["sweep", "--later"]), T0).unwrap_err().starts_with("usage:"));
+}
+
+#[test]
+fn the_sweep_session_starts_once_in_a_tmux_session_of_its_own_with_the_sweep_asked_for_now() {
+    use prw_dev::cmds::groomcheck::start_with;
+    let t = Tools::new("gc-start");
+    let started = std::cell::RefCell::new(vec![]);
+    let spawn = |name: &str, command: &str| {
+        started.borrow_mut().push((name.to_string(), command.to_string()));
+        Ok(())
+    };
+    assert_eq!(start_with(t.path(), |_| true, spawn).unwrap(), "a sweep already runs");
+    assert!(started.borrow().is_empty(), "never a second");
+    start_with(t.path(), |_| false, spawn).unwrap();
+    let want = format!("PRW_GROOM_NOW=1 {}/run-queue.sh groom sweep", t.path().display());
+    assert_eq!(*started.borrow(), [("pr-watch-groom-sweep".to_string(), want)]);
+}

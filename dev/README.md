@@ -217,6 +217,11 @@ twin by title or files, a later item with no Valuable line. It drops nothing. Th
 each look (at most hourly and when the queue changed, `runner/ts/groomtick.ts`). When it says a sweep is due, `run-queue.sh
 groom sweep` starts in a tmux session of its own: one Opus session reads the list the Rust command built, a short one once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
+The Groom row shows when the code check last ran and when it runs next ("checked 02:32 · next ≤03:32": it looks again
+an hour after the last check, sooner when the queue changes; the hover has the daily and weekly sweeps' times). Its Run now
+button (2026-11-07, the dev chat added it) runs `groom-check start`: `run-queue.sh groom sweep` with `PRW_GROOM_NOW=1` in the
+same tmux session (`pr-watch-groom-sweep`), so the due sweep, else the weekly one, runs now; the button reads
+"Running" and is greyed while that session lives, so a second never starts.
 
 The docs sweep (2026-10-13, the maintainer: "dont forget a docs sweep periodically to keep everything up to date,
 images docs etc"): once a day the feature runner starts one short session that checks the pages the new releases touch.

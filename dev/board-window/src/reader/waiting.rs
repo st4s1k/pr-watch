@@ -3,6 +3,7 @@
 // still in a queue or parked folder (state/groom.json) and the docs sweep (state/docsweep.json). A row that cannot be
 // read is an Err with its reason, drawn in red and counted in the header. And `needs`, "Needs your answer" (part 3; the
 // list /progress prints): the groom's asks, then what is parked and waits on you. The Doctors row comes from watchdog.rs.
+use super::groomclock::GroomClock;
 use super::holds::iso;
 use super::items::{lanes, titles, Listed};
 use super::parked::{waits_on_you, ParkedRow};
@@ -45,11 +46,14 @@ pub struct Waiting {
     pub groom: Result<Vec<Ask>, String>,
     pub needs: Result<Vec<Need>, String>,
     pub docs: Result<Option<Docs>, String>,
+    /// The Groom row's clock and its Run button's state (groomclock.rs); read apart, with the tmux panes
+    #[serde(default)]
+    pub clock: GroomClock,
 }
 
 impl Default for Waiting {
     fn default() -> Self {
-        Waiting { inbox: Ok(0), groom: Ok(vec![]), needs: Ok(vec![]), docs: Ok(None) }
+        Waiting { inbox: Ok(0), groom: Ok(vec![]), needs: Ok(vec![]), docs: Ok(None), clock: GroomClock::default() }
     }
 }
 
@@ -136,5 +140,5 @@ pub fn read(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)])
 /// The same as of `now`
 pub fn read_at(kept: &mut Kept, tools: &Path, parked: &[(&str, Listed<ParkedRow>)], now: &jiff::Zoned) -> Waiting {
     let groom = groom(kept, tools);
-    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom, docs: docs(kept, tools, now) }
+    Waiting { inbox: inbox(tools), needs: needs(&groom, parked), groom, docs: docs(kept, tools, now), clock: GroomClock::default() }
 }

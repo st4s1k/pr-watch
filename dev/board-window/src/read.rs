@@ -152,7 +152,7 @@ pub fn waiting(r: &Value) -> Waiting {
         Value::Null => Waiting::default(),
         v => serde_json::from_value(v.clone()).unwrap_or_else(|e| {
             let why = format!("waiting: {e}");
-            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), needs: Err(why.clone()), docs: Err(why) }
+            Waiting { inbox: Err(why.clone()), groom: Err(why.clone()), needs: Err(why.clone()), docs: Err(why), clock: Default::default() }
         }),
     }
 }

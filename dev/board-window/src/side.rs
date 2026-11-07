@@ -33,6 +33,7 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
     };
     let items = by_item(mine.groom.as_deref().unwrap_or_default());
     let groom = Some(items.len()).filter(|n| *n > 0);
+    let clock = mine.clock.clone();
     let rows = [
         row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
         ("Doctors", format!("{} of {MOST}", w.doctors), w.last.clone(), false),
@@ -51,7 +52,7 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         false,
         Head::new("WAITING", "Waiting on the side"),
         |_, _| {},
-        |ui, _| {
+        |ui, b| {
             let mut open = false;
             grid(ui, "waiting", 3, |ui| {
                 for (name, n, words, red) in rows {
@@ -59,10 +60,14 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        if let Some(n) = groom.filter(|_| name == "Groom") {
-                            open = groomlist::cell(ui, n);
+                        let mut left = |ui: &mut Ui| match groom.filter(|_| name == "Groom") {
+                            Some(n) => open = groomlist::cell(ui, n),
+                            None => drop(cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 })),
+                        };
+                        if name == "Groom" {
+                            groomlist::with_clock(ui, b, &clock, left);
                         } else {
-                            cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 });
+                            left(ui);
                         }
                     });
                     ui.end_row();

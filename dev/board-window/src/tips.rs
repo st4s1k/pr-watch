@@ -17,6 +17,8 @@ const BUTTONS: &[(&str, &str, &str)] = &[
     ("Unpause", "", "The runner no longer stops before this item."),
     ("Queue it", "", "Back into its lane's queue, as newly queued."),
     ("API credit", "", "On: the runners whose Source is API credit use the API key. It goes off by itself when the credit is used up."),
+    ("Run now", "groom", "Starts the model sweep of the queues now, in its own tmux session: the due one, else a weekly one over every live item. It uses Claude."),
+    ("Running", "groom", "A sweep runs now (tmux pr-watch-groom-sweep). Another cannot start until it ends."),
     // the words say all
     ("Pause", "", ""),
     ("Resume", "", ""),

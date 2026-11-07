@@ -1,0 +1,103 @@
+// The Groom row's clock: when the code check last ran and when it runs next, the daily and weekly sweeps in the hover, and
+// the Run now button that starts the model sweep now (greyed "Running" while its tmux session lives).
+mod common;
+use common::{click, running, saved, Tools, WIDE};
+use eframe::egui::accesskit::Role;
+use egui_kittest::kittest::{NodeT, Queryable};
+use prw_dev::reader::groomclock::{self, GroomClock};
+use prw_dev::reader::moment::local;
+use prw_dev::reader::{overlay_at, Kept, Moment};
+use prw_dev::Recorder;
+use serde_json::{json, Value};
+
+fn secs(t: &str) -> i64 {
+    local(t).unwrap().timestamp().as_second()
+}
+
+fn state(at: &str, daily: &str, full: &str) -> Value {
+    json!({"at": secs(at), "daily": secs(daily), "full": secs(full)})
+}
+
+#[test]
+fn it_says_when_the_check_ran_and_that_it_runs_again_within_the_hour() {
+    let s = state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00");
+    let (line, _) = groomclock::words(&s, &local("2026-11-06T02:50:00").unwrap());
+    assert_eq!(line, "checked 02:32 · next ≤03:32");
+}
+
+#[test]
+fn a_check_older_than_an_hour_runs_at_the_watchdogs_next_look() {
+    let s = state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00");
+    let (line, _) = groomclock::words(&s, &local("2026-11-06T14:00:00").unwrap());
+    assert_eq!(line, "checked 02:32 · next at the next look");
+}
+
+#[test]
+fn no_check_yet_says_so() {
+    let (line, tip) = groomclock::words(&json!({}), &local("2026-11-06T14:00:00").unwrap());
+    assert_eq!(line, "not checked yet");
+    assert!(tip.contains("Weekly sweep: none yet"), "{tip}");
+}
+
+#[test]
+fn the_hover_has_the_last_daily_sweep_and_when_the_next_daily_and_weekly_are_due() {
+    let s = state("2026-11-06T02:32:00", "2026-11-05T21:05:00", "2026-11-02T08:00:00");
+    let (_, tip) = groomclock::words(&s, &local("2026-11-06T14:00:00").unwrap());
+    assert!(tip.contains("Code check: every hour, and at once when the queue changes."), "{tip}");
+    assert!(tip.contains("Last daily sweep: yesterday 21:05."), "{tip}");
+    assert!(tip.contains("Next daily: from 21:05, if DECISIONS gained a title or a flag is new."), "{tip}");
+    assert!(tip.contains("Next weekly: from Mon 9 Nov 08:00."), "{tip}");
+}
+
+#[test]
+fn a_sweep_session_in_tmux_makes_it_running() {
+    let t = Tools::new("clock-running");
+    t.file("state/groom-check.json", &state("2026-11-06T02:32:00", "2026-11-06T02:32:00", "2026-11-02T08:00:00").to_string());
+    let read = |panes: Vec<(String, String)>| {
+        let mut r = json!({});
+        let at = Moment { panes, ..Moment::made_up(t.path(), t.path()) };
+        overlay_at(&mut Kept::default(), t.path(), &at, &mut r);
+        serde_json::from_value::<GroomClock>(r["waiting"]["clock"].clone()).unwrap()
+    };
+    assert!(!read(vec![("pr-watch-queue".into(), "1".into())]).running);
+    let on = read(vec![("pr-watch-groom-sweep".into(), "7".into())]);
+    assert!(on.running);
+    assert!(on.line.starts_with("checked "), "{}", on.line);
+}
+
+fn with_clock(running: bool) -> Value {
+    let mut r = saved();
+    r["waiting"]["clock"] = json!({"line": "checked 02:32 · next ≤03:32", "tip": "the hover", "running": running});
+    r
+}
+
+#[test]
+fn the_row_shows_the_clock_and_a_run_button_that_starts_the_sweep() {
+    let rec = Recorder::new();
+    let mut h = running(with_clock(false), &rec, WIDE);
+    h.get_by_label_contains("checked 02:32 · next ≤03:32");
+    click(&mut h, "Run now", 0);
+    common::wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["groom-check start"]);
+}
+
+#[test]
+fn while_a_sweep_runs_the_button_reads_running_is_greyed_and_starts_nothing() {
+    let rec = Recorder::new();
+    let mut h = running(with_clock(true), &rec, WIDE);
+    assert!(h.query_by_label("Run now").is_none());
+    let b = h.get_by_role_and_label(Role::Button, "Running");
+    assert!(b.accesskit_node().is_disabled());
+    b.click();
+    h.run();
+    assert!(rec.calls().is_empty());
+}
+
+#[test]
+fn a_press_greys_the_button_at_once_so_it_cannot_start_a_second() {
+    let rec = Recorder::new();
+    let mut h = running(with_clock(false), &rec, WIDE);
+    click(&mut h, "Run now", 0);
+    h.run();
+    h.get_by_role_and_label(Role::Button, "Running");
+}

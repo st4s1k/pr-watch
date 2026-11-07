@@ -113,6 +113,12 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
                 }
             });
         }
+        // the Groom row's Run: the sweep session runs from now, so the button greys before the next read says it
+        "groom-check" if word(1) == "start" => {
+            let mut w = crate::read::waiting(read);
+            w.clock.running = true;
+            read["waiting"] = json!(w);
+        }
         _ => {}
     }
     (*read != before).then_some(before)

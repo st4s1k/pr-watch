@@ -27,7 +27,10 @@ const PKGS = [
 test('a changed file: its crate and every crate that depends on it, sorted; the rest none', () => {
   assert.deepEqual(cratesOf(['crates/features/cards/src/a.rs'], PKGS), ['prw', 'prw-cards'])
   assert.deepEqual(cratesOf(['crates/core/src/a.rs', 'crates/lone/x.rs'], PKGS), ['prw', 'prw-cards', 'prw-core', 'prw-lone'])
-  assert.deepEqual(cratesOf(['docs/a.md', 'dev/b.ts'], PKGS), [])
+  assert.deepEqual(cratesOf(['dev/b.ts'], PKGS), [])
+  for (const f of ['skills-prw/writing-std/SKILL.md', 'dashboard/ui/api.js', 'dev/notes/controls-list.md', 'bin/release.sh', 'docs/a.md']) {
+    assert.deepEqual(cratesOf([f], PKGS), ['prw'], f)
+  }
   assert.deepEqual(cratesOf([], PKGS), [])
 })
 
@@ -44,7 +47,9 @@ test("a run's plan: the night's when due or nothing tested yet, else the changed
   assert.equal(planRun(w, 'sha', '', false).kind, 'nightly')
   assert.deepEqual(planRun(w, 'sha', 'v1', false), { kind: 'changed', packages: ['prw', 'prw-cards'],
     said: "the changed files' tests (1 file since v1: prw prw-cards)" })
-  const docs = { ...w, changedSince: () => ['docs/a.md'] }
+  const docs = { ...w, changedSince: () => ['dev/b.ts'] }
   assert.deepEqual(planRun(docs, 'sha', 'v1', false).packages, [])
+  const skills = { ...w, changedSince: () => ['skills-prw/writing-std/SKILL.md'] }
+  assert.deepEqual(planRun(skills, 'sha', 'v1', false).packages, ['prw'])
   assert.equal(planRun({ ...w, changedSince: () => null }, 'sha', 'v1', false).packages, null)
 })

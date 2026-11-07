@@ -196,8 +196,7 @@ through and the queue lost an item, so a count that differs removes what was wri
 the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`).
 
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
-item and asks about each one it names. For a shared file it only asks; it never folds that itself. While `dev/queue/rust/` holds an item, `queue-add` refuses a
-tools or app item with neither `Speeds:` nor `Placed: last` (DECISIONS 2026-11-03 22:30). `--force` skips it.
+item and asks about each one it names. For a shared file it only asks; it never folds that itself. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
 Grooming by itself. The groom oversees every queue (the maintainer, 2026-11-07 01:45: "the groom is an overseer of the whole
 devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator").

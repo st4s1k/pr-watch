@@ -9,6 +9,10 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
 
 - Read only. Write only a "## Dig" section at the end of the topic's file. Change no queue file. Commit nothing. Press no button. Message no session. Post nothing on GitHub or Jira.
 - Check every claim in a file, log, picture or table before you write it. Name a screen by its top bar. Read the app's version from its Info.plist and `ps`.
+- pr-watch.db and the logs keep UTC, the times that end in Z. Write local times and say so. On 2026-11-05 a dig gave
+  #179's UTC times as local, and the next brief copied them.
+- Why a review waits is in `~/.pr-watch/logs/actions.log` ("the review did not start: X holds PR"). The holds in
+  `dev/state/queue.log` are the dev runners' own.
 - How a ticket or PR moves comes from `dev/specs/ticket-states.md` and `dev/specs/state-machine.md`. For a Rust bug, say what the old Python app did (`bin/`).
 - A button you say the maintainer can press must be one the page draws on that row. Read the code that draws it, such as `crates/features/tickets/src/button.rs`, against the row's state in `~/.pr-watch/pr-watch.db`.
 - Overlap: grep `dev/queue/{rust,bugs,app,tools,parked,later}` and `dev/queue/items/` by the topic's words and files. Name items by title. Read `dev/state/queue.log` for what is building.

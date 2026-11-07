@@ -49,8 +49,8 @@ pub fn words(state: &Value, now: &Zoned) -> (String, String, String) {
         Some(at) => (seen(at, now), "at the next look".to_string()),
     };
     let mut tip = vec![];
-    if state["sweep_off"] == true {
-        tip.push("Model sweeps are off until part 2 of the overseer lands (groom-check sweep on turns them on).".to_string());
+    if state["sweeps_off"] == true {
+        tip.push("Model sweeps are off (groom-check sweep on turns them on).".to_string());
     }
     tip.push("Code check: every hour, and at once when the queue changes.".to_string());
     tip.push(match secs("daily") {

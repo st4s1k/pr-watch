@@ -4,13 +4,13 @@
 // state/groom.json, the file the devboard shows under "Waiting on the side". It drops nothing.
 //   groom-check                  the checks now; the asks written whole (each ask of this check replaced by today's)
 //   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
-//                                the queue changed; the line "sweep due: daily|weekly" when the model should sweep
+//                                the queue changed; the line "sweep due: daily|weekly|refill" when the model should sweep
 //   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
 //                                runner whose lane holds an item starts
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
-//   groom-check sweep on|off    the model sweeps (daily, weekly) paused or on again; the code check and tend go on, and a
-//                                press of Run now still runs one (state/groom-check.json `sweep_off`, one line in queue.log)
+//   groom-check sweep on|off    the model sweeps (daily, weekly, refill) paused or on again; the code check and tend go on, and a
+//                                press of Run now still runs one (state/groom-check.json `sweeps_off`, one line in queue.log)
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
 //                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
 //                                too): the due one, else the weekly one, due or not
@@ -54,7 +54,9 @@ fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
 
 fn seen_of(o: &Map<String, Value>) -> Seen {
     let n = |k: &str| o.get(k).and_then(Value::as_i64).unwrap_or(0);
-    Seen { daily: n("daily"), full: n("full"), decisions: set_of(o, "decisions"), flagged: set_of(o, "flagged") }
+    let refills = o.get("refills").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).collect();
+    let refill_key = o.get("refill_key").and_then(Value::as_str).unwrap_or("").to_string();
+    Seen { daily: n("daily"), full: n("full"), decisions: set_of(o, "decisions"), flagged: set_of(o, "flagged"), refills, refill_key }
 }
 
 /// The queue's files by name, size and time, as one word: it changes when an item is added, moved, changed or cut
@@ -141,20 +143,22 @@ pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, S
     let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    Ok(match due(now, &seen, gained.len(), fresh.len()).filter(|_| !sweep_off(&state)) {
+    Ok(match due(now, &seen, gained.len(), fresh.len(), sweep::short_key(&w).as_deref()).filter(|_| !sweep_off(&state)) {
         Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
         None => report,
     })
 }
 
-/// The model sweeps are paused (`groom-check sweep off`)
+/// The model sweeps are paused (`groom-check sweep off`). The key is new: the pause of 2026-11-07 13:00 lasted "until part 2" (the
+/// maintainer's pick, 12:46 quiz), so the old `sweep_off` is not read
 pub fn sweep_off(state: &Map<String, Value>) -> bool {
-    state.get("sweep_off").and_then(Value::as_bool) == Some(true)
+    state.get("sweeps_off").and_then(Value::as_bool) == Some(true)
 }
 
 fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
     update_record(&state_file(tools), |s| {
-        s.insert("sweep_off".into(), json!(off));
+        s.remove("sweep_off");
+        s.insert("sweeps_off".into(), json!(off));
     })?;
     say(tools, if off { "groom: model sweeps off" } else { "groom: model sweeps on" });
     Ok(String::new())
@@ -165,30 +169,44 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let flags = checks::all(&w, tools);
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    let kind = match due(now, &seen, gained.len(), fresh.len()).filter(|_| asked || !sweep_off(&state)) {
+    let short = sweep::short_key(&w);
+    let kind = match due(now, &seen, gained.len(), fresh.len(), short.as_deref()).filter(|_| asked || !sweep_off(&state)) {
         Some(kind) => kind,
         None if asked => Sweep::Weekly,
         None => return Ok(String::new()),
     };
-    let list = match kind {
+    let mut list = match kind {
         Sweep::Weekly => sweep::all_live(&w),
         Sweep::Daily => sweep::short(&w, seen.daily, &fresh, &gained, |e| order::queued(&e.item).unwrap_or(0)),
+        Sweep::Refill => vec![],
     };
+    if kind != Sweep::Weekly {
+        let read: HashSet<&str> = list.iter().map(|e| e.item.id.as_str()).collect();
+        let more: Vec<_> = sweep::parked_later(&w).into_iter().filter(|e| !read.contains(e.item.id.as_str())).collect();
+        list.extend(more); // every later and parked item, each once
+    }
     let titles: Vec<String> = w.decisions.iter().map(|t| sweep::hash(t)).collect();
     let keys: Vec<String> = flags.iter().map(key).collect();
     update_record(&state_file(tools), |s| {
-        s.insert("daily".into(), json!(now));
-        if kind == Sweep::Weekly {
-            s.insert("full".into(), json!(now));
+        if kind == Sweep::Refill {
+            let mut refills: Vec<i64> = seen.refills.iter().copied().filter(|&at| now - at < sweep::DAY).collect();
+            refills.push(now); // a refill leaves the daily time, the decisions and the flags alone
+            s.insert("refills".into(), json!(refills));
+        } else {
+            s.insert("daily".into(), json!(now));
+            if kind == Sweep::Weekly {
+                s.insert("full".into(), json!(now));
+            }
+            s.insert("decisions".into(), json!(titles));
+            s.insert("flagged".into(), json!(keys));
         }
-        s.insert("decisions".into(), json!(titles));
-        s.insert("flagged".into(), json!(keys));
+        s.insert("refill_key".into(), json!(short.unwrap_or_default()));
     })?;
     if list.is_empty() {
         return Ok(String::new()); // a day with nothing to read: marked, no session
     }
-    let new: Vec<&String> = if kind == Sweep::Weekly { vec![] } else { gained };
-    let prompt = sweep::prompt(tools, &w.repo, kind, &list, &new, &flags);
+    let new: Vec<&String> = if kind == Sweep::Daily { gained } else { vec![] };
+    let prompt = sweep::prompt(tools, &w, now, kind, &list, &new, &flags);
     say(tools, &format!("groom: {} sweep of {} items", kind.word(), list.len()));
     Ok(json!({"kind": kind.word(), "count": list.len(), "prompt": prompt}).to_string())
 }

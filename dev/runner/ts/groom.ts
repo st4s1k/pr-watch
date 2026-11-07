@@ -6,9 +6,12 @@
 // groom: only an add does. What was added waits in a wants file until a session takes it; a lock keeps one session
 // per scope, and the one that holds it runs what was added meanwhile. Pure: the runner's world comes in as a
 // GroomWorld, the real one in groomworld.mjs.
+import { DEV } from './flow.ts'
+import type { FlowWorld } from './flowlook.ts'
+import { acted } from './groomsort.ts'
 import type { SessionEnd } from './session.ts'
 
-export type Scope = 'queues' | 'tools'
+export type Scope = 'queues' | 'tools' | 'all'      // all: the model sweep's, every lane
 
 export type GroomWorld = {
   t: string                                         // the tools root
@@ -23,6 +26,7 @@ export type GroomWorld = {
   groomed(): void                                   // state/.groomed: the last groom began now
   begin(): void                                     // groom begin <scope>: that scope's record afresh
   summary(): string                                 // groom summary <scope>: what the session did, in one line
+  tell(line: string): ReturnType<FlowWorld['tell']>   // a line told to the dev chat (pr-watch-dev): { status: sent | ..., why }
   clean(titles: string[]): boolean                  // prw-dev run groom-check add: the code finds nothing about these items, no session
   sweepTask(): { kind: string; count: number; prompt: string } | null   // groom-check sweep: the task of a sweep that is due (marked as
                                                     // begun by asking), else null
@@ -74,8 +78,12 @@ function foldRules(t: string, repo: string, scope: Scope): string {
 // The groom session's task: <added> the new titles, read first
 export function groomPrompt(t: string, repo: string, scope: Scope, added: string[]): string {
   const news = `New: ${added.map((a) => `"${a}"`).join('; ')}.`
-  const keep = 'Leave everything else as it is: never reorder (the runner does, by the rule), never change an item\'s ' +
-    'words, except inside these folds, never touch code, commit or push.'
+  const list = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
+  const moves = `A later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended) goes ` +
+    `back: ${t}/run-queue.sh groom move ${list} "<title start>" queued "<why>"; a queued item that disagrees with a decision ` +
+    `and is still valuable goes to later: ... later "<why>". Order only with a need, a pin or "Placed: last". `
+  const keep = moves + 'Leave everything else as it is: never change an item\'s words, except inside these folds, ' +
+    'never touch code, commit or push.'
   const folds = foldRules(t, repo, scope)
   const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". Ask about each item it names in your lists: ` +
     `${t}/run-queue.sh groom ask <list> "<new title start>" "could fold with <other title>: <shared files>". Never fold it yourself. `
@@ -93,8 +101,9 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
     `started by the runner; nobody is watching. ${news} The lists: the item files of the app queue (${t}/queue/app/), ` +
-    `the Bugs (${t}/queue/bugs/), the Rust lane (${t}/queue/rust/) and the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
-    `${t}/queue/parked/bugs/, ${t}/queue/parked/rust/; ask about one, never drop it), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
+    `the Bugs (${t}/queue/bugs/), the Rust lane (${t}/queue/rust/), the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
+    `${t}/queue/parked/bugs/, ${t}/queue/parked/rust/) and the later ones (${t}/queue/later/app/, ${t}/queue/later/bugs/, ` +
+    `${t}/queue/later/rust/), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
     `${t}/inbox/bugs/*.item). ` +
     'Read the new items first. ' + overlap + 'Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
     'origin/main:DECISIONS.md, its lines starting "- **") and the newest decisions (git -C ' + repo + ' log -5 -p ' +
@@ -105,6 +114,16 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     'the release or the other item>". Against a decision, or two items to merge: ' +
     `${t}/run-queue.sh groom ask <queue|bugs|rust> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
+}
+
+// What a groom session did, said in queue.log as "groom: <summary>" and told to the dev chat once when it did something (a
+// count above 0); one that did nothing tells nobody. A chat that is not reached is one queue.log line
+export function report(w: GroomWorld): void {
+  const done = w.summary()
+  w.say(`groom: ${done}`)
+  if (!acted(done)) return
+  const told = w.tell(`groom: ${done}`)
+  if (told.status !== 'sent') w.say(`groom: ${DEV} not reached (${told.why})`)
 }
 
 // After an add: <added> the titles just added to <list> (none: only what is wanted already). Runs a groom session
@@ -127,7 +146,7 @@ export async function groomOn(w: GroomWorld, list: string, added: string[]): Pro
       w.begin()
       w.say(`groom: ${startedBy(lines)}`)
       const end = await w.session(groomPrompt(w.t, w.repo, w.scope, titles), 'groom')
-      w.say(`groom: ${w.summary()}`)
+      report(w)
       if (end.limited || end.offline || end.login) {   // cut by the usage limit, the network or the login: wanted again, the next
         w.want(lines)                               // pass tries it (no loop here: it would spin)
         break
@@ -152,7 +171,7 @@ export async function sweepOn(w: GroomWorld): Promise<boolean> {
     w.groomed()
     w.begin()
     await w.session(task.prompt, 'groom')
-    w.say(`groom: ${w.summary()}`)
+    report(w)
     return true
   } finally {
     w.unlock()

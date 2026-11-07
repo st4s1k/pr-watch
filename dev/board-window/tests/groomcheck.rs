@@ -493,3 +493,81 @@ fn the_model_sweep_can_be_paused_while_the_code_check_goes_on() {
     assert!(fs::read_to_string(t.path().join("state/queue.log")).unwrap().contains("groom: model sweeps on"));
     assert!(check(&t, &["tick"], T0 + 8 * DAY).ends_with("sweep due: weekly"), "on again: the sweep is due as before");
 }
+
+fn kind_of(out: &str) -> Option<String> {
+    serde_json::from_str::<Value>(out).ok().and_then(|v| v["kind"].as_str().map(str::to_string))
+}
+
+#[test]
+fn a_refill_is_due_when_a_lane_runs_short_at_most_twice_a_day_and_only_after_a_change() {
+    let t = Tools::new("gc-refill");
+    t.item("rust", "r1", json!({"title": "Rust one."}));
+    t.item("later/rust", "l1", json!({"title": "Later one.", "valuable": "v"}));
+    assert_eq!(kind_of(&check(&t, &["sweep"], T0)).as_deref(), Some("weekly"), "the weekly one first");
+    assert_eq!(check(&t, &["sweep"], T0 + 100), "", "the weekly sweep saw the short lane: no refill for the same state");
+    t.item("later/rust", "l2", json!({"title": "Later two.", "valuable": "v"}));
+    assert!(check(&t, &["tick"], T0 + 200).ends_with("sweep due: refill"), "a change in a short lane");
+    let out = check(&t, &["sweep"], T0 + 200);
+    assert_eq!(kind_of(&out).as_deref(), Some("refill"));
+    let prompt = serde_json::from_str::<Value>(&out).unwrap()["prompt"].as_str().unwrap().to_string();
+    assert!(prompt.contains("Later two.") && !prompt.contains("Rust one."), "only later and parked items: {prompt}");
+    assert_eq!(check(&t, &["sweep"], T0 + 300), "", "no change since");
+    t.item("later/rust", "l3", json!({"title": "Later three.", "valuable": "v"}));
+    assert_eq!(kind_of(&check(&t, &["sweep"], T0 + 400)).as_deref(), Some("refill"), "the second of the day");
+    t.item("later/rust", "l4", json!({"title": "Later four.", "valuable": "v"}));
+    assert_eq!(check(&t, &["sweep"], T0 + 500), "", "a third one waits");
+    assert_eq!(kind_of(&check(&t, &["sweep"], T0 + DAY + 300)).as_deref(), Some("refill"), "a day after the first");
+    let state = fs::read_to_string(t.path().join("state/groom-check.json")).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&state).unwrap()["daily"], T0, "a refill leaves the daily time alone");
+}
+
+#[test]
+fn no_refill_when_every_lane_holds_three_items_or_has_nothing_to_give() {
+    let t = Tools::new("gc-refill-none");
+    for i in 0..3 {
+        t.item("rust", &format!("r{i}"), json!({}));
+    }
+    t.item("later/rust", "l1", json!({"title": "Later one.", "valuable": "v"}));
+    t.item("bugs", "b1", json!({}));
+    check(&t, &["sweep"], T0);
+    t.item("later/rust", "l2", json!({"title": "Later two.", "valuable": "v"}));
+    t.item("tests", "x", json!({}));
+    t.item("later/tests", "y", json!({"valuable": "v"}));
+    assert_eq!(check(&t, &["sweep"], T0 + 100), "", "bugs is short but has nothing later; tests is not a lane of the sweep");
+}
+
+#[test]
+fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts() {
+    let t = Tools::new("gc-digest");
+    let ten_days_ago = jiff::Timestamp::from_second(T0 - 10 * DAY).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
+    done(&t, "d1");
+    t.item("rust", "q1", json!({"title": "Queued one."}));
+    t.item("rust", "live-need", json!({"title": "A live need."}));
+    t.item("later/rust", "l1", json!({"title": "Later one.", "size": "M", "kind": "bug", "queued": ten_days_ago,
+        "needs": ["d1", "live-need", "nowhere"], "valuable": "after the port"}));
+    t.file("queue/parked/bugs/p1.json", &json!({"id": "p1", "title": "Parked one.", "size": "S", "kind": "feature", "lane": "bugs", "content": ["items/p1.md"],
+        "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}).to_string()); // no queued time: its age is ?
+    t.file("queue/items/p1.md", "Why: p1 text.\n");
+    t.item("later/tests", "tl", json!({"title": "Tests later.", "valuable": "v"}));
+    let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0)).unwrap();
+    let prompt = out["prompt"].as_str().unwrap();
+    let line = prompt.lines().find(|l| l.contains("Later one.")).unwrap();
+    assert!(line.starts_with("- rust · later · Later one. · M bug · 10d · needs: d1 (done), live-need (live), nowhere (missing) · valuable: after the port · items/l1.md"), "{line}");
+    let parked = prompt.lines().find(|l| l.contains("Parked one.")).unwrap();
+    assert!(parked.starts_with("- bugs · parked · Parked one. · S feature · ") && parked.contains(" · ? · ") && parked.contains(" · needs: none · parked: a question to the maintainer · items/p1.md"), "{parked}");
+    assert!(prompt.contains("Lanes now: queue 0 · bugs 0 · tools 0 · rust 2 queued"), "{prompt}");
+    assert!(!prompt.contains("Tests later."), "the tests lane is not the sweep's");
+    assert!(prompt.contains("groom move") && prompt.contains("groom words") && !prompt.contains("never reorder"), "{prompt}");
+}
+
+#[test]
+fn the_old_pause_is_not_read_and_sweep_off_still_pauses() {
+    let t = Tools::new("gc-pause-key");
+    t.item("rust", "r", json!({"title": "A rust one."}));
+    t.file("state/groom-check.json", &json!({"sweep_off": true}).to_string());
+    assert!(check(&t, &["tick"], T0).ends_with("sweep due: weekly"), "the pause of 2026-11-07 is over: the old key is not read");
+    check(&t, &["sweep", "off"], T0);
+    let state: Value = serde_json::from_str(&fs::read_to_string(t.path().join("state/groom-check.json")).unwrap()).unwrap();
+    assert_eq!((state["sweeps_off"].as_bool(), state.get("sweep_off")), (Some(true), None));
+    assert_eq!(check(&t, &["sweep"], T0 + 8 * DAY), "", "paused again");
+}

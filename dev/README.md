@@ -217,8 +217,16 @@ each look (the checks at most hourly and when the queue changed, `runner/ts/groo
 at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off, and tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `run-queue.sh
-groom sweep` starts in a tmux session of its own (`prw-dev run groom-check sweep off` pauses the model sweeps, `sweep on` turns them back on; the Run now press still runs one): one Opus session reads the list the Rust command built, a short one once
+groom sweep` starts in a tmux session of its own. `prw-dev run groom-check sweep off` pauses the model sweeps and `sweep on` turns them back on. The pause is `sweeps_off` in `state/groom-check.json`, and the Run now press still runs one. One Opus session reads the list the Rust command built. A short one runs once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
+Every sweep carries one line for each later or parked item and a count of queued items per lane. A line gives size, kind, age,
+each need and whether it is done, and why the item waits. The session moves items itself with `run-queue.sh groom`.
+`move <list> "<title start>" queued|later "<why>"` sends a later or parked item back to the queue, or a queued one to later.
+`words <list> "<title start>" <file>` rewrites an item's text, for a deleted path. `drop` now takes later and parked items too.
+It merges items that ask the same. It asks, and never moves, when the reason is the maintainer's word, a look change has
+no mockup, or two decisions disagree. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
+holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
+It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
 The Jobs table under Runners has one row each for Groom, Docs sweep, Doctors and Errors triage. Each row shows Session,
 State, Last run, Next run ("on trouble" for the doctors and the triage) and Share of the week. Groom and Docs sweep also
 have Run now. The Groom row shows when the code check last ran and when it runs next, with the sweep times in its hover.

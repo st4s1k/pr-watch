@@ -22,7 +22,7 @@ export function groomLook(w: GroomLookWorld): void {
     const told = w.tell(DEV, moves.join('\n'))
     if (told.status !== 'sent') w.say(`watchdog: groom: ${DEV} not reached (${told.why})`)
   }
-  const due = /^sweep due: (daily|weekly)$/m.exec(said)
+  const due = /^sweep due: (daily|weekly|refill)$/m.exec(said)
   if (!due || w.has(SWEEP) || w.held()) return
   w.start(SWEEP, `${w.t}/run-queue.sh groom sweep`)
   w.say(`watchdog: groom: a ${due[1]} sweep is due, started`)

@@ -801,3 +801,24 @@ test('sync commits an item of size XL', (t) => {
   ok(k.run('queuedir', ['sync']))
   assert.equal(JSON.parse(k.read(k.tools, 'queue', 'tools', 'big.json')).size, 'XL')
 })
+
+test('replace on a later or parked item keeps its head: Valuable, Queued, Parked, a need and Confirmed', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('good', item('Good idea.', 'S', 'bug', 'Valuable: worth a look\nConfirmed: "yes" (the maintainer)\n'))
+  ok(k.run('queuedir', ['later', 'tools', 'Good idea.', 'worth a look']))
+  const before = json(k, 'later', 'tools', 'good.json')
+  const words = k.write('words.txt', 'New words, no title line.\n')      // no bold title: the item keeps its head
+  ok(k.run('queuedir', ['replace', 'tools', 'Good idea.', words]))
+  const after = json(k, 'later', 'tools', 'good.json')
+  assert.deepEqual([after.title, after.valuable, after.queued, after.confirmed], [before.title, 'worth a look', before.queued, before.confirmed])
+  assert.equal(k.read(k.tools, 'queue', 'items', 'good.md').trim(), 'New words, no title line.')
+  const titled = k.write('titled.txt', '**Good idea.** *(S · bug)* Other words.\n')   // a bold title, no Valuable or Queued line
+  ok(k.run('queuedir', ['replace', 'tools', 'Good idea.', titled]))
+  const again = json(k, 'later', 'tools', 'good.json')
+  assert.deepEqual([again.valuable, again.queued], ['worth a look', before.queued])
+  k.add('held', item('Held thing.'))
+  ok(k.run('queuedir', ['park', 'tools', 'Held thing.', 'waits for the mockup']))
+  ok(k.run('queuedir', ['replace', 'tools', 'Held thing.', titled.replace('Good idea', 'Held thing')]))
+  assert.equal(json(k, 'parked', 'tools', 'held.json').parked.why, 'waits for the mockup')
+})

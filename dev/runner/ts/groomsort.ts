@@ -10,13 +10,14 @@ import type { Block } from './queuefile.ts'
 
 const state = (id: LaneId) => laneBy('id', id)!.state!      // a lane's name in queue-turns.json and the groom record (lanetable.ts)
 export const LISTS = [state('app'), state('bugs'), state('rust'), state('tools')]
-export const SCOPES: Record<string, string[]> = { queues: [state('app'), state('bugs'), state('rust')], tools: [state('tools')] }   // the lists
-                                                    // one groom session looks at
+export const SCOPES: Record<string, string[]> = { queues: [state('app'), state('bugs'), state('rust')], tools: [state('tools')],
+  all: LISTS }                                      // the lists one groom session looks at (all: the model sweep's, every lane)
 export type Turns = { [key: string]: unknown }
 export const EMPTY_TURNS = Object.fromEntries(RUNNERS.map((r) => [r.id, 0]))   // keyed by id (read by id or old name: keyed)
-export type Note = { list: string; title: string; why: string; to?: 'later' | 'deleted' | 'left' }   // to: where a dropped item went
-export type GroomRecord = { at: string; dropped: Note[]; asks: Note[] }
-export const EMPTY: GroomRecord = { at: '', dropped: [], asks: [] }
+export type Note = { list: string; title: string; why: string; to?: 'later' | 'deleted' | 'left' | 'queued' | 'reworded' }   // to: where
+                                                    // a dropped or moved item went, or 'reworded' (its words were rewritten)
+export type GroomRecord = { at: string; dropped: Note[]; asks: Note[]; changed: Note[] }   // changed: moves and rewrites
+export const EMPTY: GroomRecord = { at: '', dropped: [], asks: [], changed: [] }
 
 // (where a new item goes, 1 for the top; the list's items in order, without it): <items> the list's texts, <text> the
 // new item's, <turn> the list's slot (the saved turns)
@@ -39,16 +40,25 @@ export function turnPast(blocks: Block[], at: number, title: string, now: Date):
   return k < 0 ? null : (at + k + 1) % CYCLE.length
 }
 
-// What a scope's groom session did, in one line for queue.log: the cuts that went to later/, those deleted (one that left
-// outright counts as deleted), those cut through an inbox, the questions asked
+// What a scope's groom session did, in one line for queue.log: the cuts and moves that went to later/, those moved to the
+// queue, those deleted (one that left outright counts as deleted), those cut through an inbox, those reworded, the questions
+// asked. The moved-to-queued, cut and reworded parts show only above 0
 export function summary(record: Partial<GroomRecord>, scope: string): string {
   const mine = (notes: Note[] | undefined) => (notes ?? []).filter((x) => SCOPES[scope]!.includes(x.list))
   const dropped = mine(record.dropped)
-  const later = dropped.filter((x) => x.to === 'later')
+  const changed = mine(record.changed)
+  const later = [...dropped, ...changed].filter((x) => x.to === 'later')
+  const queued = changed.filter((x) => x.to === 'queued')
+  const reworded = changed.filter((x) => x.to === 'reworded')
   const deleted = dropped.filter((x) => x.to === 'deleted' || x.to === 'left')
   const cut = dropped.filter((x) => x.to === undefined)   // through an inbox: the runner parks it as cut
   const asks = mine(record.asks)
   const said = (xs: Note[]) => xs.map((x) => `${x.title} (${x.list}: ${x.why})`).join('; ')
   const part = (n: Note[], what: string) => `${n.length} ${what}` + (n.length ? `: ${said(n)}` : '')
-  return `${part(later, 'to later')} · ${part(deleted, 'deleted')}${cut.length ? ` · ${part(cut, 'cut')}` : ''} · ${part(asks, 'asked')}`
+  const more = (n: Note[], what: string) => (n.length ? [part(n, what)] : [])
+  return [part(later, 'to later'), ...more(queued, 'to queued'), part(deleted, 'deleted'), ...more(cut, 'cut'),
+    ...more(reworded, 'reworded'), part(asks, 'asked')].join(' · ')
 }
+
+// Whether a summary line says the session did something: any of its counts is above 0
+export const acted = (line: string) => line.split(' · ').some((p) => /^[1-9]\d* /.test(p))

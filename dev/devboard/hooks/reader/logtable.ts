@@ -12,6 +12,7 @@ export const LOGS = [
   { name: 'flaky.log', writer: 'world.mjs bugWorld, a test that passed in the rerun', where: 'state', keep: 'archive' },
   { name: 'prw-dev.log', writer: 'the devboard (board-window/src/cmds/restart.rs): what the program says', where: 'state', keep: 'archive' },
   { name: 'boot.log', writer: 'setup.sh, the LaunchAgent', where: 'state', keep: 'archive' },
+  { name: 'live-after.log', writer: 'the post-merge git hook (board-window/src/githooks.rs): the "Live after dev/setup.sh" parts it ran', where: 'state', keep: 'archive' },
   { name: 'sessions/', writer: 'every session: plans, answers, suites, checks', where: 'sessions', keep: 'last-write' },
   { name: '.chrome', writer: 'a mockup shot (pictures/panel-states.py)', where: 'mockups/*', keep: 'none' },
 ] as const

@@ -117,7 +117,7 @@ fn a_press_greys_the_button_at_once_so_it_cannot_start_a_second() {
 
 #[test]
 fn a_paused_model_sweep_says_so_in_the_hover() {
-    let s = json!({"at": secs("2026-11-06T02:32:00"), "sweep_off": true});
+    let s = json!({"at": secs("2026-11-06T02:32:00"), "sweeps_off": true});
     let (_, _, tip) = groomclock::words(&s, &local("2026-11-06T02:50:00").unwrap());
     assert!(tip.starts_with("Model sweeps are off"), "{tip}");
     let (_, _, tip) = groomclock::words(&json!({}), &local("2026-11-06T02:50:00").unwrap());

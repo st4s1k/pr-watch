@@ -77,3 +77,17 @@ test('a takeover guard another runner holds: no lock taken; one left long ago is
   ago(join(s, '.groom.lock.takeover'), 120)
   assert.equal(w.lock(), true)
 })
+
+test('the sweep (scope all) takes both locks, and none when one is held; an add\'s groom cannot run beside it', (t) => {
+  const { s, w } = made(t, 'all')
+  const tools = groomWorld({ s, t: '/t', repo: '/r', log: join(s, 'queue.log') }, 'tools')
+  writeFileSync(join(s, '.groom-tools.lock'), String(process.pid))   // a tools groom holds its lock
+  assert.equal(w.lock(), false)
+  assert.ok(!existsSync(join(s, '.groom.lock')), 'the first lock is let go when the second is not taken')
+  rmSync(join(s, '.groom-tools.lock'))
+  assert.ok(w.lock())
+  assert.ok(existsSync(join(s, '.groom.lock')) && existsSync(join(s, '.groom-tools.lock')))
+  assert.equal(tools.lock(), false)
+  w.unlock()
+  assert.ok(!existsSync(join(s, '.groom.lock')) && !existsSync(join(s, '.groom-tools.lock')))
+})

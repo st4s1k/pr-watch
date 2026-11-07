@@ -1,5 +1,5 @@
 // The dev session's guard (src/guard.rs): per rule the past mistake is refused and a clean input is allowed.
-use prw_dev::guard::refusal;
+use prw_dev::guard::{refusal, refusal_with_load};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -57,7 +57,7 @@ fn an_agent_without_a_model_is_refused() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_eleven_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_twelve_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -65,5 +65,29 @@ fn the_binary_exits_2_with_the_reason_and_lists_eleven_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 11);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 12);
+    assert!(String::from_utf8_lossy(&list.stdout).contains("build-load"));
+}
+
+fn agent_of(kind: &str) -> Value {
+    json!({"tool_name": "Agent", "tool_input": {"subagent_type": kind, "model": "sonnet"}})
+}
+
+fn now() -> jiff::civil::DateTime {
+    jiff::civil::date(2026, 11, 7).at(12, 0, 0, 0)
+}
+
+#[test]
+fn a_build_agent_is_refused_above_twice_the_cores_and_other_types_are_allowed() {
+    let at = |kind: &str, load: Option<(f64, usize)>| refusal_with_load(&agent_of(kind), now(), load);
+    let said = at("build", Some((218.0, 10))).expect("build at load 218 is refused");
+    assert!(said.starts_with("build-load: the load is 218 on 10 cores, above the runners' hold of 20."), "{said}");
+    assert!(said.contains("One build agent at a time"));
+    assert!(at("narrow-session (build)", Some((218.0, 10))).is_some());
+    assert!(at("dig", Some((218.0, 10))).is_none());
+    assert!(at("queue-edit", Some((218.0, 10))).is_none());
+    assert!(at("narrow-session (mock)", Some((218.0, 10))).is_none());
+    assert!(at("build", Some((12.0, 10))).is_none());
+    assert!(at("build", Some((20.0, 10))).is_none());
+    assert!(at("build", None).is_none());
 }

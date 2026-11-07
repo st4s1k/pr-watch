@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A stopped ticket's Stages no longer runs blue
+
+- **Fixed** In a ticket's own Stages, the "now" box is blue only while a session is on the ticket. When its session
+  ended or you stopped it, and My tickets shows Resume, the box no longer says it runs.
+
 ### A subtask Jira closed shows Done in Stages
 
 - **Fixed** In a story's Stages, a subtask Jira has closed now shows a green check and "Done", even if PR Watch never

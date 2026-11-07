@@ -140,7 +140,10 @@ async fn map(State(app): State<App>, Query(ask): Ask, which: Which) -> Response 
             {
                 return Ok(Some(story));
             }
-            prw_cards::map(&conn, &shared.registry, &key, &which).map_err(|why| why.line)
+            // a ticket the app treats as stopped (its row draws Resume) does not run on its map either
+            let stopped = matches!(which, Which::Ticket)
+                && prw_tickets::stopped(&shared.state_dir, &conn, &key);
+            prw_cards::map(&conn, &shared.registry, &key, &which, stopped).map_err(|why| why.line)
         });
     match read {
         Ok(Some(found)) => Json(found).into_response(),

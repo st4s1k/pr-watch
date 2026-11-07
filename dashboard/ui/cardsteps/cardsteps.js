@@ -1,24 +1,21 @@
 // ---------- A reviewing card's steps, live, as the lock says them (bin/reviews/passcard.py) ----------
-// Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
-// with its action count; then "What it did" at the right, which opens them in the panel (ui/didpanel/) as it does
-// for a finished pass, and keeps it current while the pass runs. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
+// Under the review's bar: the six steps, each with its mark, name, what it does (a skipped one: why) and its state (a
+// done one with its action count, the running one "working"); "What it did" opens them in the panel (ui/didpanel/) as
+// for a finished pass and keeps it current: in the card's control row (didRunning()), or under a My PRs card's steps. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
 // PRs card with the review's facts after it (line()); on an opened card of others' PRs the review line (ui/reviewline/)
-// takes its numbers (brief()) and its link (didLink()). Its bar's segments too. Your private reviews alike. The page's
+// takes its numbers (brief()) and its link (didLink()). Your private reviews alike. The page's
 // esc, span and ICON.
 const cardSteps = (() => {
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
-  const SEGMENT = {done: "done", working: "now", skipped: "skip"};
+  const PART = {done: "done", working: "now", skipped: "skip"};
   const actions = n => `${n} action${n === 1 ? "" : "s"}`;
   const code = text => esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");   // "read `src/app.py`", as on GitHub
-  const words = s => s.actions != null && (s.state === "done" || s.state === "working") ? `${s.state} · ${actions(s.actions)}` : s.state;
+  const words = s => s.actions != null && s.state === "done" ? `${s.state} · ${actions(s.actions)}` : s.state;   // working: no count
 
-  function parts(lock) {                                // each step's part: done, now, skip or "" (waiting); the stages' Review part too
+  function parts(lock) {                                // each step's part: done, now, skip or "" (waiting); the bar's sections (ui/reviewrail/) count them
     const steps = lock.steps || [], at = i => lock.step ? (i + 1 < lock.step ? "done" : i + 1 === lock.step ? "now" : "") : "";
-    return Array.from({length: steps.length || lock.of || 6}, (_, i) => steps[i] ? SEGMENT[steps[i].state] || "" : at(i));
+    return Array.from({length: steps.length || lock.of || 6}, (_, i) => steps[i] ? PART[steps[i].state] || "" : at(i));
   }
-
-  // a bar's segments, one per part: done green, the current one blue, skipped grey, waiting empty (ui/reviewrail/)
-  const segments = list => list.map(kind => `<i class="${kind}"></i>`).join("");
 
   const says = s => s.state === "skipped" && s.why ? s.why : s.what || "";   // what a step does; a skipped one: why
   const mark = state => MARK[state] || "";
@@ -34,11 +31,15 @@ const cardSteps = (() => {
 
   const askDid = (key, title, label = "What it did") => `<button class="linkbtn" data-csdid="${esc(key)}" title="${esc(title)}">${label}</button>`;
 
-  function running(key, lock) {                         // "" for a lock read from GitHub: a pass run by hand elsewhere
+  // the running pass's What it did: the panel's own link, where the card puts it (its control row)
+  const didRunning = key => askDid(key, "Every step and what it did so far, in a panel");
+
+  // link: What it did under the steps (a My PRs card); false: the card's control row has it (didRunning())
+  function running(key, lock, link = true) {            // "" for a lock read from GitHub: a pass run by hand elsewhere
     const steps = (lock || {}).steps || [];
     if (!steps.length) return "";
     opens[key] = {key, running: true, result: null, done: {steps, did: panelRows(lock.did), title: ""}};
-    return `<div class="csteps">${steps.map(row).join("")}<div class="csmore">${askDid(key, "Every step and what it did so far, in a panel")}</div></div>`;
+    return `<div class="csteps">${steps.map(row).join("")}${link ? `<div class="csmore">${didRunning(key)}</div>` : ""}</div>`;
   }
 
   const ran = done => !!done && (done.steps || []).length > 0;
@@ -106,5 +107,5 @@ const cardSteps = (() => {
     });
   }
 
-  return {parts, segments, running, finished, line, brief, didLink, numbers, says, mark, actions, code, follow, bind};
+  return {parts, running, didRunning, finished, line, brief, didLink, numbers, says, mark, actions, code, follow, bind};
 })();

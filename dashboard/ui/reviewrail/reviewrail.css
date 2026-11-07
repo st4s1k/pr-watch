@@ -1,13 +1,15 @@
-/* Reviewing now (ui/reviewrail/reviewrail.js): on its band only a faint blue wash (a light theme: a 3 px blue top edge), the current step large in the title
-   font, one segmented bar of the five stages (the running Review split in its steps, the current one lit), then what
-   it waits for; the same under a My PRs row whose review runs (ui/minerow/). Look A's values (mockups/redesign-rows, extra.css: .sec.live, .now, .rail, .stg, .wait). A slow or
-   paused review lights amber, a stuck one red, and neither breathes. Reduce animations: nothing breathes (common.css).
-   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+/* Reviewing now (ui/reviewrail/reviewrail.js): the current step large (heading size, 600) over one bar of four equal
+   sections (a section filled by its done steps, green; the running step blue), then what it waits for; the same under a
+   My PRs row whose review runs (ui/minerow/). Values of mockups/reviewing-card-calm (calm.css .vA, .secbar). A slow or
+   paused review lights amber, a stuck one red; reduce animations: nothing moves (common.css). Flat selectors (no CSS nesting) */
 @layer components {
   #prs > .band.reviewing { padding-bottom: 6px; background: var(--live-wash), var(--panel);
     box-shadow: inset 0 0 0 1px var(--edge), var(--live-top); }
-  .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: var(--size-big); font-weight: 650;
-    letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
+  .lockbox .grow .byline { font-size: var(--size-body); }
+  .lockbox .grow .byline .age { font-weight: 400; }
+  .lockbox .grow .byline .gst { font-weight: 600; }
+  .lockbox .bigstep, .minerail .bigstep { margin: 14px 0 10px; font-family: var(--font-title); font-size: var(--size-heading); font-weight: 600;
+    letter-spacing: 0; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
   /* a running review's step: a pale blue light sweeps its words (mockups/bigstep-motion, A; a redraw goes on: stepsweep.js).
      .sweep is a window over the words that moves by transform (the GPU draws it, nothing repaints): its mask lets a band of
      a second copy of the words through, in the light's colour; the copy moves back as far, so the words stay put. The words and the window share the step's one grid cell, so the copy is laid
@@ -29,36 +31,21 @@
     @keyframes stepsweep-words { from { transform: translateX(75%); } to { transform: translateX(-300%); } }
   }
   :root[data-motion="reduce"] .bigstep .sweep { display: none !important; }
-  .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 2.3fr .9fr; gap: 6px; }
-  .rail .stg { min-width: 0; }
-  .rail .bar { display: block; height: 10px; border-radius: 999px; background: var(--line); }
-  .rail .done .bar, .rail .split .bar i.done, .rail .res.green .bar { background: color-mix(in srgb, var(--green) 86%, var(--panel)); }
-  .rail .res.amber .bar { background: color-mix(in srgb, var(--amber) 86%, var(--panel)); }
-  .rail .res.red .bar { background: color-mix(in srgb, var(--red) 86%, var(--panel)); }
-  .rail .split .bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; background: none; }
-  .rail .split .bar i { border-radius: 999px; background: var(--line); }
-  .rail .split .bar i.skip { background: color-mix(in srgb, var(--muted) 40%, var(--line)); }
-  .rail .now:not(.split) .bar, .rail .split .bar i.now { background: var(--blue);
-    box-shadow: var(--rail-now);
-    animation: raillive 1.6s ease-in-out infinite alternate; }
-  @keyframes raillive { from { opacity: .82; } to { opacity: 1; } }
-  .lockbox.slow .rail .now:not(.split) .bar, .lockbox.slow .rail .split .bar i.now,
-  .lockbox.paused .rail .now:not(.split) .bar, .lockbox.paused .rail .split .bar i.now,
-  .minerail.slow .rail .now:not(.split) .bar, .minerail.slow .rail .split .bar i.now,
-  .minerail.paused .rail .now:not(.split) .bar, .minerail.paused .rail .split .bar i.now { background: var(--amber); box-shadow: none; animation: none; }
-  .lockbox.stuck .rail .now:not(.split) .bar, .lockbox.stuck .rail .split .bar i.now { background: var(--red); box-shadow: none; animation: none; }
-  .rail b { display: block; margin-top: 10px; font-size: var(--size-body); font-weight: 600; color: var(--text); white-space: nowrap;
+  .secbar { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-s); }
+  .secbar .sec { min-width: 0; }
+  .secbar .strack { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); }
+  .secbar .strack i { display: block; flex: none; }
+  .secbar .strack i.done { background: color-mix(in srgb, var(--green) 86%, var(--panel)); }
+  .secbar .strack i.now { background: var(--blue); }
+  .secbar .strack i.done:not(:last-child), .secbar .strack i.now:not(:last-child) { border-right: 2px solid var(--panel); }
+  .lockbox.slow .secbar .strack i.now, .lockbox.paused .secbar .strack i.now,
+  .minerail.slow .secbar .strack i.now, .minerail.paused .secbar .strack i.now { background: var(--amber); }
+  .lockbox.stuck .secbar .strack i.now { background: var(--red); }
+  .secbar b { display: block; margin-top: 8px; font-size: var(--size-body); font-weight: 400; color: var(--muted); white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }
-  .rail small { display: block; margin-top: 2px; font-size: var(--size-small); color: var(--muted); white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; }
-  .rail .now b { color: var(--blue); }
-  .rail .wait b { color: var(--muted); }
-  .rail .res.green b { color: var(--green); } .rail .res.amber b { color: var(--amber); } .rail .res.red b { color: var(--red); }
+  .secbar .now b { color: var(--blue); font-weight: 600; }
   .lockbox .waiting, .minerail .waiting { display: flex; align-items: center; gap: 8px; margin: 16px calc(var(--pad) * -1) 0;
-    padding: 11px var(--pad) 0; border-top: 1px solid var(--hair); font-size: var(--size-small); color: var(--muted); }
+    padding: 11px var(--pad) 0; border-top: 1px solid var(--hair); font-size: var(--size-body); color: var(--muted); }
   .lockbox .waiting svg, .minerail .waiting svg { width: 14px; height: 14px; flex: none; color: var(--faint); }
-  @media (max-width: 620px) {                         /* a phone: only the current stage's name fits under the bar */
-    .rail { grid-template-columns: 1fr 1fr 1fr 2fr 1fr; gap: 4px; }
-    .rail small, .rail .stg:not(.now) b { display: none; }
-  }
+  @media (max-width: 620px) { .secbar .sec:not(.now) b { display: none; } }   /* a phone: only the current section's name fits under the bar */
 }

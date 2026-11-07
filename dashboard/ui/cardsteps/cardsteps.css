@@ -1,14 +1,16 @@
-/* A reviewing card's steps and its What it did (ui/cardsteps/cardsteps.js); its step bar: ui/reviewrail/. A finished
+/* A reviewing card's steps (ui/cardsteps/cardsteps.js); its step bar: ui/reviewrail/. A finished
    review's one line: look A, mockups/reviewdid (.done1) */
 @layer components {
   .csteps { display: grid; grid-template-columns: 16px max-content 1fr max-content; gap: 4px 12px; margin: 0 0 8px; font-size: var(--size-body); }
   .cstep { display: contents; }
   .cstep .csmark { color: var(--muted); text-align: center; }
-  .cstep .csname { font-weight: 650; }
+  .cstep .csname { font-weight: 400; }
   .cstep .cswhat { color: var(--muted); overflow-wrap: anywhere; }
   .cstep .csstate { color: var(--muted); text-align: right; white-space: nowrap; }
   .cs-done .csmark, .cs-done .csstate { color: var(--green); }
   .cs-working .csmark, .cs-working .csname, .cs-working .csstate { color: var(--blue); }
+  .cs-working .csname { font-weight: 600; }
+  .cs-waiting .csname { color: var(--muted); }
   .csteps .csmore { grid-column: 1 / -1; text-align: right; }
   .csmore .linkbtn { padding: 0 2px; font-size: var(--size-body); }
   .csnotes { margin: 0 0 4px; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }   /* My PRs: what starts the next review */

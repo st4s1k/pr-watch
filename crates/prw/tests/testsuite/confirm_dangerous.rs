@@ -249,9 +249,11 @@ const SETTINGS: &str = r#"
   const dialog = () => document.querySelector('dialog[open]');
   const said = () => { const d = dialog(); return d && {id: d.id, title: d.querySelector('.dtitle').textContent, sub: d.querySelector('.dsub').textContent,
     buttons: [...d.querySelectorAll('.dbtns button')].map(b => [b.textContent, b.classList.contains('danger')]), focus: document.activeElement.textContent}; };
-  const press = async el => { el.click(); await sleep(60); };
-  const cancel = async () => { dialog().querySelector('[data-ask-no], [data-close]').click(); await sleep(60); };
-  const yes = async () => { dialog().querySelector('button.danger').click(); await sleep(60); };
+  // each step waits for what it causes, not a fixed time: under load the page answers late
+  const until = async (done) => { for (let i = 0; i < 100 && !done(); i++) await sleep(30); };
+  const press = async el => { el.click(); await until(dialog); };
+  const cancel = async () => { dialog().querySelector('[data-ask-no], [data-close]').click(); await until(() => !dialog()); await sleep(60); };
+  const yes = async () => { const n = sent.length; dialog().querySelector('button.danger').click(); await until(() => sent.length > n); };
 "#;
 
 #[test]

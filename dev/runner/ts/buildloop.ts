@@ -84,8 +84,8 @@ const rustNote = (dev: string) => {
   return RUST_NOTE.replace('pr-watch-work/rust-fix', `pr-watch-work/${own}-fix`).replace(/pr-watch-work\/rust(?!-)/, `pr-watch-work/${own}`)
 }
 
-// What an empty queue says for the runners that wait for items (the feature runner ends)
-const IDLE: Record<string, string> = { bugs: 'no bugs queued', testfix: 'no tests queued', rust: 'no Rust items queued' }
+// What an empty queue says for the runners that wait for items ('' the feature runner)
+const IDLE: Record<string, string> = { '': 'no features queued', bugs: 'no bugs queued', testfix: 'no tests queued', rust: 'no Rust items queued' }
 
 // The lane's words on tests: the tests runner's own, else WORK.md's Tests section, pasted word for word
 const testNote = (lane: string, tests: string) => {

@@ -1,6 +1,6 @@
 // The watchdog (tmux pr-watch-watchdog): every lane (the three runners, the tests job, the errors loop, the health
 // loop) and every kind of trouble gets a doctor session (doctor.ts; at most 3 in 12 h per lane, no usage gate): a
-// stop that is not the maintainer's (STOP, an empty queue); a release that failed, fixed and cut again; a stage or
+// stop that is not the maintainer's (STOP); a release that failed, fixed and cut again; a stage or
 // session stuck (devboard/hooks/reader/lanehang.ts), its hung process ended by the doctor, else the lane restarted (a
 // build being shipped ships first: nothing is lost). A lane gone with no word of its own starts again. The
 // maintainer, 2026-10-08: "I want to be out of the loop if possible ... fixing is your responsibility, or rather

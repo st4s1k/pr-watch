@@ -516,8 +516,8 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - **A switch on** (Automatic review, a repo's Auto review, or My PRs' Auto review: its switch on the page, in the
   menu-bar panel or on the phone; not a Save in Settings) starts a check at once, as Check now does: what it finds
   is queued now, not at the next check; one running checks again right after it. In Manual only Check now checks.
-  Reviewing now shows where a review is in five stages: Next check, Queue, Get code, Review, Result. A My PRs row
-  shows them while its review runs. After a review, its result joins the line under the row while automatic review
+  Reviewing now shows where a review is in four sections: Get ready (Next check, Queue, Get code), Read (Lock, Ticket,
+  Code), Find (Find, Comments) and Finish (Verdict, Result). A My PRs row shows them while its review runs. After a review, its result joins the line under the row while automatic review
   handles the PR.
 - **The working hours** (`working_hours`): local time, 24 h, off by default (always working); turned on, 08:00–19:00 unless you change them.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is

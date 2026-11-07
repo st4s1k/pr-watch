@@ -5,6 +5,10 @@
    lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .cardbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 10px 0 0; font-size: var(--size-body); }
+  .cmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: var(--size-body); color: var(--muted); }
+  .cmeta .dot { color: var(--faint); }
+  .cmeta .meta, .cmeta .pills, .cmeta .pills .pill { font-size: inherit; }
+  .cmeta .pills { margin: 0; display: inline-flex; }
   .cardbar.busy { opacity: .5; pointer-events: none; }
   :is(.card, .onerow).cbopen { position: relative; z-index: 1; opacity: 1; filter: none; }   /* its ⋯ open: over the next cards, clear while grey */
   .cardbar .cbleft { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; }

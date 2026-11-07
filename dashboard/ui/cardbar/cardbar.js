@@ -23,6 +23,12 @@ const cardBar = (() => {
       + `${round ? `<span class="cbround">${round}</span>` : ""}</div>`;
   }
 
+  // the running card's meta line: facts (HTML, falsy ones left out) joined by dots
+  function meta(facts) {
+    const shown = facts.filter(Boolean);
+    return shown.length ? `<div class="cmeta">${shown.join('<span class="dot" aria-hidden="true">·</span>')}</div>` : "";
+  }
+
   const menuOf = button => button.parentElement.querySelector(".cbmenu");
   const items = menu => [...menu.querySelectorAll("button:not([disabled])")];
   const shown = () => openKey && document.querySelector(`[data-cardmenu="${CSS.escape(openKey)}"]`);
@@ -74,5 +80,5 @@ const cardBar = (() => {
     else if (!button.parentElement.contains(e.target)) close(false);
   });
 
-  return {html, menu, bind, visible};
+  return {html, meta, menu, bind, visible};
 })();

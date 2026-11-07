@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The running review card has one look
+
+- **Changed** A running review on Reviewing now looks calmer. The bar has four sections called Get ready, Read, Find and
+  Finish. Each fills as its steps finish, and the running step is blue.
+- **Changed** One line of facts sits under the title. It holds the actions, model, session, seen, waited, head and
+  checks. **What it did** and **Stop** follow in one row. The title, facts, bar and step list start at one column.
+- **Changed** The card uses two weights and three sizes. The byline says just "Reviewing", and the running step says
+  "working" with no count.
+
 ### Settings: every toggle is a checkbox, in one column
 - **Changed** In every Settings section, the toggles are checkboxes like IntelliJ's: a dark box with a green tick, then the label, then the "?". Rows stand closer together, 29 px apart, in one column at any width. This replaces the two-column boxes of the last release. A group title has a thin line running right from it. A click on the label flips the box; the "?" does not. Keys, defaults and saving are as before.
 ### Settings: a repo opens from its whole row

@@ -43,8 +43,6 @@
   #prs > .band > .row.opened > .grow ~ * { margin-left: 42px; }   /* opened: after the caret too */
   #prs > .band > :is(.card:not(.revcard), .row) > .grow + * { margin-top: 8px; }
   .pills { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; font-size: var(--size-small); color: var(--muted); }
-  .lockfacts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 6px; font-size: var(--size-small); color: var(--muted); }
-  .lockfacts > .pills, .lockfacts > .bgline { flex-basis: 100%; margin: 0; }
   .prow { display: grid; grid-template-columns: minmax(0, 1fr) 236px 58px; gap: 18px; align-items: start; }
   /* the title, its number after it (62 px, as a line's), the repo under them */
   .prow { --caret-col: 18px; --caret-gap: 8px; }   /* the chevron's column and its gap: the narrow state block starts after both */

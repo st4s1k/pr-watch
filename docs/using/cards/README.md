@@ -26,13 +26,15 @@ row makes it a row again. There is no switch for this.
   not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
 - **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
   **Approve**.
-- **Reviewing now**: a review pass runs: its step (**4/6 Find**), since when, and what it waits for. What it does
-  now is written large (*"Looking for problems in 12 files"*) over one bar of the five stages, the Review part cut in
-  its six steps, the current one lit blue; what it waits for is on the last line. A PR whose
+- **Reviewing now**: a review pass runs. The byline says **Reviewing**; under it one line of facts (the actions so far,
+  the model, the session, when it was seen, how long it waited, the head, a check that runs), then **What it did** and
+  **Stop**. What it does now is written large (*"Looking for problems in 12 files"*) over one bar of four sections:
+  **Get ready**, **Read**, **Find** and **Finish**. A section fills as its steps are done (green), the running step is
+  blue, the rest grey; the running section's name is blue; what it waits for is on the last line. A PR whose
   branch, title and description name no ticket says **no ticket**: its review skips the Ticket step. Under that line
   a pass run on this Mac lists the six steps, live, as its status on GitHub does: each one ✓ done, working (a
   spinner), · waiting or – skipped (with why: *"no ticket named in the branch, title or description"*), what it does
-  and its action count (*"done · 3 actions"*). **What it did** under them opens the same panel as a finished
+  and, once done, its action count (*"done · 3 actions"*; the running one says *"working"*). **What it did** opens the same panel as a finished
   review's, titled **What the review is doing**: the running step lit blue, the steps to come grey, and the rows
   so far, which grow while it is open. In the bar a skipped step is grey. When the review ends the card keeps one
   result line (see below) until the PR's next pass. **What it did ›**, in the card's row of links, opens the panel
@@ -53,9 +55,11 @@ row makes it a row again. There is no switch for this.
 
 ## The review's stages
 
-No PR row draws them. They show in **Reviewing now**, as one bar of five parts under the step written large, and on a
-row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). Done parts are green, the current
-one blue; the Review part is cut in the review's six steps.
+No PR row draws them. They show in **Reviewing now**, as one bar of four equal sections under the step written large
+(**Get ready**: Next check, Queue, Get code; **Read**: Lock, Ticket, Code; **Find**: Find, Comments; **Finish**:
+Verdict, Result), and on a row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). A section
+fills in proportion to its done steps, green; the running step is blue, the rest grey. Each section has one label, the
+running one blue. The words of the stages below are on the card's line of facts, not under the bar.
 
 An opened card in **Reviewing now**, **Queued**, **Author's turn** and **Not reviewed** is calm: one rounded
 surface, the title in full, then one faint line and the body under the title text. It opens
@@ -72,7 +76,7 @@ on the same spot, its chevron and title where the row's were. The body has one r
 | **Next check** | none: the stages start once a check has seen the PR | *"seen 15:10"* |
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
 | **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
-| **Review** | *"Find, step 4 of 6"*, its part cut in the six steps; they fold open under the card as before | |
+| **Review** | *"Find"*, its six steps listed under the bar | |
 | **Result** | waits while the review runs; then its result joins the line under the row (above) | |
 
 ## A card

@@ -4748,6 +4748,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   sender, and Fixing sat over an hour. A sender had no guard, twice, on 11-03 and 11-05. The maintainer, 2026-11-07
   23:35, "B then C, A" (topic structs-and-traits).
 
+- **Code watches long sessions; a model looks only on a sign of trouble (2026-11-08).** Each minute, code reads every
+  long session's beats, the tool calls the PostToolUse hook stamps. Every 10 minutes it writes a progress line to the
+  session's capped watch log. On a sign, such as silence over 15 minutes, a refusal loop or a state past its limit,
+  code nudges the session once. With no progress 10 minutes later, a fresh Sonnet session reads the watch log. It
+  picks leave, tell, close and resume, or Your call. The app makes the move, at most 3 times a session in
+  12 hours. A PR's clocks count from the owner's last beat. Why: in two weeks every stuck case left a sign code can
+  read, and none needed a model to see it. A timer costs about 0.5 % of the week a weekday, a sign under 0.02 %. The
+  maintainer picked "Only on a sign" (topic session-watch).
+
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
   (2026-10-19): the backend moves to Rust. A lane of its own (`rust`: its queue folder, runner and dev board card, a

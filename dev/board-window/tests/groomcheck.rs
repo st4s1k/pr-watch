@@ -4,7 +4,7 @@
 // title. No model, nothing real read.
 mod common;
 use common::Tools;
-use prw_dev::cmds::groomcheck::{run_at, tend_at};
+use prw_dev::cmds::groomcheck::{run_at, tend_at, tick_at};
 use prw_dev::reader::{parked, waiting, Kept};
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -436,4 +436,60 @@ fn a_move_that_fails_is_said_in_queue_log_and_in_the_report() {
     assert_eq!(out, "groom could not: The dev tools move to Rust: queue branch locked");
     let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     assert!(log.contains("groom could not: The dev tools move to Rust: queue branch locked"), "{log}");
+}
+
+#[test]
+fn the_tick_starts_a_runner_that_went_down_within_the_hour_and_tells_it() {
+    let t = Tools::new("gc-tick-start");
+    fake_queue(&t);
+    t.item("rust", "r1", json!({"title": "Rust one."}));
+    assert!(tick_at(t.path(), &all_up(), T0).unwrap().contains("flagged"));
+    assert!(calls(&t).is_empty());
+    assert_eq!(tick_at(t.path(), &all_up(), T0 + 60).unwrap(), "", "all up and nothing changed: nothing said");
+    let out = tick_at(t.path(), &HashSet::new(), T0 + 120).unwrap();
+    assert_eq!(out, "groom started: pr-watch-rust: its lane holds 1 items");
+    assert_eq!(calls(&t), ["the groom|start-rust"]);
+}
+
+#[test]
+fn the_tick_brings_back_a_freed_item_at_once_and_looks_again_after_it() {
+    let t = Tools::new("gc-tick-back");
+    fake_queue(&t);
+    t.item("rust", "r1", json!({"title": "Rust one."}));
+    tick_at(t.path(), &all_up(), T0).unwrap();
+    done(&t, "python-goes");
+    t.item("later/tools", "devtools-rust", json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}));
+    let out = tick_at(t.path(), &all_up(), T0 + 60).unwrap();
+    assert!(out.contains("groom moved: The dev tools move to Rust: later → queued"), "{out}");
+    assert!(out.contains("flagged"), "the move is a queue change: the checks look again: {out}");
+}
+
+#[test]
+fn a_tend_that_failed_is_not_tried_again_within_the_hour_unless_the_queue_changed() {
+    let t = Tools::new("gc-tick-fail");
+    failing_queue(&t, "queue branch locked");
+    t.item("rust", "r1", json!({"title": "Rust one."}));
+    let first = tick_at(t.path(), &HashSet::new(), T0).unwrap();
+    assert!(first.contains("groom could not: start-rust: queue branch locked"), "{first}");
+    assert_eq!(tick_at(t.path(), &HashSet::new(), T0 + 60).unwrap(), "", "not again, not said again");
+    t.item("rust", "r2", json!({"title": "Rust two."}));
+    assert!(tick_at(t.path(), &HashSet::new(), T0 + 120).unwrap().contains("groom could not"), "a changed queue tries again");
+    assert!(tick_at(t.path(), &HashSet::new(), T0 + 120 + 3601).unwrap().contains("groom could not"), "and an hour later");
+}
+
+#[test]
+fn the_model_sweep_can_be_paused_while_the_code_check_goes_on() {
+    let t = Tools::new("gc-sweep-off");
+    t.item("rust", "r", json!({"title": "A rust one."}));
+    assert_eq!(check(&t, &["sweep", "off"], T0), "");
+    let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
+    assert!(log.contains("groom: model sweeps off"), "{log}");
+    let tick = check(&t, &["tick"], T0);
+    assert!(tick.contains("flagged") && !tick.contains("sweep due"), "the code check still looks, no sweep is due: {tick}");
+    assert_eq!(check(&t, &["sweep"], T0 + DAY), "", "the watchdog's sweep call starts nothing");
+    let now: Value = serde_json::from_str(&check(&t, &["sweep", "--now"], T0 + DAY)).unwrap();
+    assert_eq!(now["kind"], "weekly", "a press of Run now is the maintainer's own word");
+    assert_eq!(check(&t, &["sweep", "on"], T0 + 2 * DAY), "");
+    assert!(fs::read_to_string(t.path().join("state/queue.log")).unwrap().contains("groom: model sweeps on"));
+    assert!(check(&t, &["tick"], T0 + 8 * DAY).ends_with("sweep due: weekly"), "on again: the sweep is due as before");
 }

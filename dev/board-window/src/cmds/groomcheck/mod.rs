@@ -3,12 +3,14 @@
 // in rust in the devboard app"). It reads every lane, parked and later, and writes what it finds as asks into
 // state/groom.json, the file the devboard shows under "Waiting on the side". It drops nothing.
 //   groom-check                  the checks now; the asks written whole (each ask of this check replaced by today's)
-//   groom-check tick             the watchdog's call: tend, then the checks at most once an hour and when the queue
-//                                changed; the line "sweep due: daily|weekly" when the model should sweep
+//   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
+//                                the queue changed; the line "sweep due: daily|weekly" when the model should sweep
 //   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
 //                                runner whose lane holds an item starts
 //   groom-check add <title>...   "clean" when the code finds nothing about those just-added items (no flag, no shared
 //                                file, no fold or pin rule that wants the model), else "not clean: <why>"; reads only
+//   groom-check sweep on|off    the model sweeps (daily, weekly) paused or on again; the code check and tend go on, and a
+//                                press of Run now still runs one (state/groom-check.json `sweep_off`, one line in queue.log)
 //   groom-check sweep [--now]    when a sweep is due: {"kind", "count", "prompt"} for the session, and the sweep marked
 //                                as begun; nothing when none is due. --now (the environment's PRW_GROOM_NOW=1 says it
 //                                too): the due one, else the weekly one, due or not
@@ -32,7 +34,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
+const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now | on | off] | start]";
 
 /// The tmux session of a model sweep (runner/ts/groomtick.ts: SWEEP): the watchdog starts it, the devboard's Run too
 pub const SWEEP: &str = "pr-watch-groom-sweep";
@@ -115,22 +117,47 @@ fn news<'a>(w: &'a World, flags: &[Flag], seen: &Seen) -> (Vec<&'a String>, Hash
     (gained, fresh)
 }
 
-fn tick(tools: &Path, now: i64) -> Result<String, String> {
+/// The watchdog's call. `tend` looks at every call (a runner that went down, a lane that has a freed item, no reading of the
+/// whole queue), the checks at most hourly and when the queue changed. A tend that failed is not tried again within the hour
+/// while the queue is the same, so a stuck move is not said at every look.
+pub fn tick_at(tools: &Path, up: &HashSet<String>, now: i64) -> Result<String, String> {
     let state = object(&state_file(tools));
-    let (at, same) = (state.get("at").and_then(Value::as_i64).unwrap_or(0), state.get("queue").and_then(Value::as_str) == Some(&fingerprint(tools)));
-    if now - at < HOUR && same {
-        return Ok(String::new());
+    let failed = state.get("tend_failed").and_then(Value::as_i64).unwrap_or(0);
+    let stuck = now - failed < HOUR && state.get("tend_failed_queue").and_then(Value::as_str) == Some(&fingerprint(tools));
+    let tended = if stuck { String::new() } else { tend_at(tools, up, now)? };
+    let fp = fingerprint(tools);
+    if tended.contains("groom could not: ") {
+        update_record(&state_file(tools), |s| {
+            s.insert("tend_failed".into(), json!(now));
+            s.insert("tend_failed_queue".into(), json!(fp));
+        })?;
     }
-    let tended = tend_at(tools, &up_now(), now)?;
+    let at = state.get("at").and_then(Value::as_i64).unwrap_or(0);
+    if now - at < HOUR && state.get("queue").and_then(Value::as_str) == Some(&fp) {
+        return Ok(tended);
+    }
     let w = load(tools);
     let (flags, report) = check(tools, &w, now)?;
     let report = if tended.is_empty() { report } else { format!("{tended}\n{report}") };
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    Ok(match due(now, &seen, gained.len(), fresh.len()) {
+    Ok(match due(now, &seen, gained.len(), fresh.len()).filter(|_| !sweep_off(&state)) {
         Some(kind) => format!("{report}\nsweep due: {}", kind.word()),
         None => report,
     })
+}
+
+/// The model sweeps are paused (`groom-check sweep off`)
+pub fn sweep_off(state: &Map<String, Value>) -> bool {
+    state.get("sweep_off").and_then(Value::as_bool) == Some(true)
+}
+
+fn set_sweep(tools: &Path, off: bool) -> Result<String, String> {
+    update_record(&state_file(tools), |s| {
+        s.insert("sweep_off".into(), json!(off));
+    })?;
+    say(tools, if off { "groom: model sweeps off" } else { "groom: model sweeps on" });
+    Ok(String::new())
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
@@ -138,7 +165,7 @@ fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, String> {
     let flags = checks::all(&w, tools);
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);
-    let kind = match due(now, &seen, gained.len(), fresh.len()) {
+    let kind = match due(now, &seen, gained.len(), fresh.len()).filter(|_| asked || !sweep_off(&state)) {
         Some(kind) => kind,
         None if asked => Sweep::Weekly,
         None => return Ok(String::new()),
@@ -199,8 +226,10 @@ fn unclean(w: &World, flags: &[Flag], titles: &[String]) -> Vec<String> {
 pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, String> {
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
-        ["tick"] => tick(tools, now),
+        ["tick"] => tick_at(tools, &up_now(), now),
         ["tend"] => tend_at(tools, &up_now(), now),
+        ["sweep", "off"] => set_sweep(tools, true),
+        ["sweep", "on"] => set_sweep(tools, false),
         ["sweep"] => sweep_now(tools, now, false),
         ["sweep", "--now"] => sweep_now(tools, now, true),
         ["start"] => start(tools),

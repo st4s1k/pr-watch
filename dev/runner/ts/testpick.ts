@@ -29,15 +29,27 @@ export function lastNight(now: Date): Date {
 // The night's run is due: none ran since the last 02:00 (none ever: due)
 export const nightDue = (now: Date, ran: Date | null) => !ran || ran < lastNight(now)
 
+// Paths outside crates/ that the prw crate's tests read (grepped 2026-11-07), each with the tests that read it
+const PRW_READS = [
+  'skills-prw/',                                    // writing_tells, skills, session_surface, python_gone
+  'dashboard/',                                     // serve, settings_look, page_rules, controls, switch_app, confirm_dangerous
+  'bin/release.sh', 'bin/build-app.sh',             // release_cut, switch_app, python_gone
+  'docs/', '.github/', 'README.md',                 // python_gone: no document names a deleted file
+  'dev/notes/controls-list.md',                     // controls
+]
+const PRW_DIR = 'crates/prw'
+const readByPrw = (file: string) => PRW_READS.some((r) => (r.endsWith('/') ? file.startsWith(r) : file === r))
+
 // The crates <files> touch and the crates that depend on them, sorted; null: the whole workspace (the root Cargo.toml or
-// Cargo.lock changed, a file under crates/ is in no package, or the packages are not known). Files outside crates/ add none
+// Cargo.lock changed, a file under crates/ is in no package, or the packages are not known). Files outside crates/ add none, but those in PRW_READS add prw
 export function cratesOf(files: string[], pkgs: Pkg[] | null): string[] | null {
   if (!pkgs) return null
   const hit = new Set<string>()
   for (const file of files) {
     if (file === 'Cargo.toml' || file === 'Cargo.lock') return null
-    if (!file.startsWith('crates/')) continue
-    const owner = pkgs.find((p) => file === p.dir || file.startsWith(p.dir + '/'))
+    const path = readByPrw(file) ? PRW_DIR : file
+    if (!path.startsWith('crates/')) continue
+    const owner = pkgs.find((p) => path === p.dir || path.startsWith(p.dir + '/'))
     if (!owner) return null
     hit.add(owner.name)
   }

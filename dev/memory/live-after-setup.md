@@ -1,15 +1,26 @@
 ---
 name: live-after-setup
-description: "a tools push whose message says 'Live after dev/setup.sh <part>': run that part right after the push; a commit runs here only once this checkout's main has it"
+description: "a tools push saying 'Live after dev/setup.sh <part>': the post-merge hook runs the part when this checkout pulls, check dev/state/live-after.log; a commit runs here only once this checkout's main has it"
 metadata:
   node_type: memory
   type: feedback
 ---
 
-A tools push whose message says "Live after dev/setup.sh <part>" gets that part run right after it, by me.
+A tools push whose message says "Live after dev/setup.sh <part>" gets that part run by the post-merge hook (below), not by me.
 **Why:** 2026-11-02 /settle shipped at 12:01 and was live only at 12:55, when I ran `dev/setup.sh hooks` and linked its
 skill into .claude/skills.
 **How to apply:** the devboard restarts itself on new code now (2026-11-03), so no restart by hand. See [[devboard-name]].
+The one case the hook cannot cover is the push that adds the hook (it names githooks): run that part once by hand.
+
+## The post-merge hook runs the parts (2026-11-07)
+
+The dev-git-hook program runs as post-merge now. When this checkout pulls or fast-forwards commits whose message has a
+"Live after dev/setup.sh <parts>" line, the hook starts `dev/setup.sh <parts>` by itself, detached, in the main checkout
+only. Its output goes to dev/state/live-after.log, and it prints one line with the parts, the sha and the log.
+**Why:** the parts ran late twice: 2026-11-02 (54 min) and 2026-11-07 (da902b426, pushed 14:02, run 14:26).
+**How to apply:** after a push, do not run the parts; once this checkout has the commit, check dev/state/live-after.log
+shows the run. A `git pull`, a `merge --ff-only` (the build agents and the tools runner use it) and a pull that makes a
+merge fire it. A reset, an update-ref and a pull that rebases local commits do not: run the parts by hand then.
 
 ## A commit is live only when this checkout has it
 

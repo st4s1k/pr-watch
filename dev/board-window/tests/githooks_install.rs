@@ -1,4 +1,4 @@
-// `prw-dev run git-hooks` (githooks::install): three links in state/git-hooks to the built dev-git-hook, and the clone's
+// `prw-dev run git-hooks` (githooks::install): four links in state/git-hooks to the built dev-git-hook, and the clone's
 // core.hooksPath at that folder, an absolute path so every worktree runs the main clone's program.
 use prw_dev::githooks;
 use std::path::PathBuf;
@@ -24,12 +24,12 @@ fn hooks_path(repo: &PathBuf) -> String {
 }
 
 #[test]
-fn three_links_and_an_absolute_hooks_path_then_nothing_changes() {
+fn four_links_and_an_absolute_hooks_path_then_nothing_changes() {
     let (repo, tools) = clone("links", true);
     let said = githooks::install(&tools).unwrap();
     assert!(said.contains("core.hooksPath"), "{said}");
     let folder = tools.join("state/git-hooks");
-    for name in ["commit-msg", "pre-commit", "pre-push"] {
+    for name in ["commit-msg", "pre-commit", "pre-push", "post-merge"] {
         let target = std::fs::read_link(folder.join(name)).unwrap();
         assert_eq!(target, tools.join("board-window/target/release/dev-git-hook"));
     }

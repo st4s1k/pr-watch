@@ -151,6 +151,10 @@ A wait's cause too. On 2026-11-05 I named a topic review-mac-wait from the line 
 dev/state/queue.log. That line was the dev runners' hold. The review waited for #179's own fix session, as
 actions.log said. Why a review waits is read in actions.log.
 
+A release's wait too. On 2026-11-06 at 10:02 I told the maintainer the usage gate held a release. The gate holds only
+a new build's start, and the 3 h cut had held it. Why a release waits is read in `release.ts` and the cut lines of
+dev/state/queue.log.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from

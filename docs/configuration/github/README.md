@@ -7,7 +7,7 @@ Open it with ⚙, or the link `#settings/github`.
 
 ![Settings, GitHub](settings-github.png)
 
-### GitHub host
+### Host
 
 The host your repos live on when a repo does not name its own: `github.com`, or your company's GitHub Enterprise
 host. Change it only for Enterprise.
@@ -25,7 +25,7 @@ Key `me`, default `""`. Rule: required.
 ### Check GitHub access
 
 A button with its answer beside it. It reads every repo of the form and your login from GitHub, as Save does, and
-says what it read ("3 repos and your login read: all good") or the first problem. It uses the values as they stand
+says "GitHub access is fine": you are signed in and every repo reads, or lists each problem. It uses the values as they stand
 in the form, saved or not, and saves nothing.
 
 No key: nothing is kept.

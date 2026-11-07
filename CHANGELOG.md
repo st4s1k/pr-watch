@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Docs sweep: using, reviews, install, troubleshooting and settings pages
+
+- **Changed** Nothing changes for you, only the docs. The pages name `prw` where they named the gone script
+  `pr-watch-ctl.sh`, for example `prw tables`, `prw events --follow` and `prw queue-order --auto`.
+- **Changed** Reviews, Install, Activity, Errors and My PRs now match the app. Sessions run in their own host without
+  tmux. `jobs/<id>` replaces the pass worktree. Errors live in `pr-watch.db`. A review claim lasts 3 hours.
+- **Changed** The Settings pages use today's labels: `Host`, `Site`, `Model per kind of session`, `Read my plan's usage`
+  and `Show What's new`. The `pr-review` skill says a claim lasts 3 hours.
+- **Changed** The pictures of these pages and `states.svg` are not retaken here. No picture tool runs on this runner
+  since `tests/browser.py` and `install.sh` went, and they are not drawn by hand.
+
 ## v1.318.0 · 2026-11-07
 
 ### Every text is checked before it is posted or saved

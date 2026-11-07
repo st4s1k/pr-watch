@@ -5,7 +5,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 20 a page, with
+**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 50 a page, with
 ‹ 1 2 › over the list at the right, as in Recent; the foot says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
@@ -15,7 +15,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Old Stale-main guard**: what the guard did before it left pr-watch, and the release of its holds.
 
 **Models this week**, on top: a line per kind of session and the model it ran with (⚙ Settings → Reviews → Model per
-review), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
+kind of session), from the sessions of the last 7 days: its passes, new findings a pass (your private reviews only: a review of
 someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
 a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
 use. It is how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does,
@@ -27,7 +27,7 @@ or **What's new** at the release an update installed.
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,
 repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the picker's menu, the setup
-page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings** and **Run it from here**.
+page, `prw`, a team preset saved or deleted.
 
 ## Sessions
 
@@ -35,13 +35,10 @@ page, `pr-watch-ctl.sh`, a team preset saved or deleted, **Import its settings**
 Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
 More than a page: ‹ 1 2 › under the rows, at the right.
 
-One row per session: a review pass, a private review or recheck, a conflict pass, a failing-check pass, a reopened session (also one
-reopened to answer your session). Each row says its PR, its job and its head, then what it is now: **running**,
+One row per session. Its job reads review, fix session, conflict pass, check session, plan session, build session or chat.
+Each row says its PR and its job, then what it is now: **running**,
 **idle, open for questions until 18:27** (**idle, open until it answers your session** while it owes your session an
-answer), or **ended** with when and why (**finished: 2 findings**, **replaced by a
-newer review**, **Stop from the dashboard**, **time limit**, **died: exit 1**, **its window is gone**). Then when it started, the model it runs with (**Sonnet**, **Opus · high effort**), how many actions it took
-and how much of your Claude usage it used, in units from its
-own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that
+answer), or **ended**, which shows the time only. Head, model, actions and units are empty. The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
 
 A session's name is a link: it opens its screen as it is now, in Claude's colors, in the side column where the ticket chat opens (a
@@ -51,15 +48,12 @@ name closes it; another session's name switches it.
 
 **End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 
-- a window on PR Watch's tmux server that no record holds;
+- a session host that no live record holds;
 - a Claude Code process PR Watch started whose session no record holds;
-- a record whose window is gone;
-- a window older than its time limit plus its time open for questions (one you have open stays).
+- a record whose host is gone;
+- a host older than its time limit plus its time open for questions (one you have open stays).
 
 Each check looks for them; one found again at the next check is one warning in [Errors](../errors/README.md), marked
-recovered once none is left. PR Watch's own tmux server and the review timer show as such, never as rogue: `ps` shows
-the server as `tmux new-session -s review-billing-72`, the name of the first window it ever made, not a session.
+recovered once none is left.
 
-It is read from `sessions.log` in the state folder, with its past days in `archive/` (one line per start and per end, and one per private pass with
-what it found), the records of the sessions that
-run, `tmux` and `ps`.
+It is read from the records in `pr-watch.db` and the session hosts.

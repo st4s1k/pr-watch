@@ -34,6 +34,8 @@ Open it with ⚙, or the link `#settings/tickets`.
 
 ### Your instructions
 
+This field sits in ⚙ Settings → Claude Code, in the **Advanced** fold, not on this tab.
+
 Your own rules on top of PR Watch's own skill, `pr-implement`, which always runs when PR Watch's session plans and
 builds one of your tickets. A plain list: where it applies (**Every repo**, or one repo), its kind, what it is,
 **Edit** and **×**. Each change counts at once, so there is no **Save**. **×** asks first. It cannot be undone, and a
@@ -67,9 +69,9 @@ branch, a write in your own checkout and a write to Jira; a step it refuses is l
 
 ### Jira moves
 
-Four points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The points: **Work
-starts** (the subtask, and its story while it is in To Do), **Its PR opens**, **Its PR merges**, and **A story's last
-subtask merges** (also the PR of a ticket with no story). The statuses are your project's own, read from Jira once a
+Four points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The rows: **Start**
+(the subtask, and its story while it is in To Do), **PR opened**, **Merged**, and **Story done** (the last subtask
+merged, also the PR of a ticket with no story). The statuses are your project's own, read from Jira once a
 day; **Read again** under the rows reads them now. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
 moves it at the next check) or **Ask me** (the ticket's row on **My tickets** asks first: **Move** or **Not now**).
 The defaults, for a new install only: In Progress, Pending and Closed by itself, Ready to Test asked. A team with no
@@ -124,7 +126,7 @@ each row of **My tickets** gets a **⋯** menu at its right end, with **Start in
 session on that ticket. Its first prompt is *"Use the ticket-workflow skill: let's work on ABC-123"*, and you drive it.
 
 The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
-folder of the repo PR Watch picks for the ticket. Set that folder with the repo's **⋯** in Repos & rules. Its terminal
+folder of the repo PR Watch picks for the ticket. Set that folder by clicking the repo's row (its chevron) in Repos & rules. Its terminal
 opens on the page, and **Open terminal** in the same menu opens it again while it runs.
 
 PR Watch claims the ticket first, so its own session never starts there. The row then says *"You claimed it"*, and

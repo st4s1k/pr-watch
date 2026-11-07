@@ -18,6 +18,17 @@ applies from the next check.
 Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h) or
 type a number in min or h. Rule: at least 30 seconds, or Manual.
 
+### Notifications
+
+A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
+and once it has worked again for 10 min. A click on a PR's notification opens the dashboard at its card, scrolled to
+and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Without
+the app, while the dashboard is not running, the click opens the PR on GitHub. An error's opens what it names. Turn
+it off if you only want to look at the dashboard. A critical error
+(nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
+
+Key `notifications.on`, default `true`.
+
 ### Working hours
 
 Turn it on when you do not need checks a minute apart at night. Inside the hours: checks with the time between checks above,
@@ -40,7 +51,9 @@ When it ends. A window across midnight works (22:00 to 06:00); the same time twi
 
 Key `working_hours.to`, default `19:00`. Rule: a time of day, 24 h (HH:MM, e.g. 08:00).
 
-### Outside the hours, time between checks
+The next two sit in the page's fold.
+
+### Outside the hours
 
 How often it still checks outside the hours, quietly: PRs that came in are queued for the morning, only a critical
 error notifies. **Manual**: no check by itself outside the hours, only Check now. The first check of the working
@@ -49,17 +62,6 @@ hours comes at once.
 While Working hours is off, this row and the From and to fields are greyed and take no click.
 
 Key `after_hours_interval`, default `3600` (1 h), in seconds. Rule: at least 1 min, or Manual.
-
-### Notifications
-
-A macOS notification for each new PR event, and for an error: the first time, again while it goes on (below),
-and once it has worked again for 10 min. A click on a PR's notification opens the dashboard at its card, scrolled to
-and lit; **Open on GitHub** is on the card. A PR no longer open gets one line on its tab, with its GitHub link. Without
-the app, while the dashboard is not running, the click opens the PR on GitHub. An error's opens what it names. Turn
-it off if you only want to look at the dashboard. A critical error
-(nothing is checked or posted) notifies also when this is off, and in Manual; only Shut down silences it.
-
-Key `notifications.on`, default `true`.
 
 ### Still failing after (min)
 

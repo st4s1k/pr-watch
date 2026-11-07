@@ -99,12 +99,11 @@ on the same spot, its chevron and title where the row's were. The body has one r
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
-  grey line under it: when, full or recheck, and how it ended (*"nothing new"*, *"2 findings"*). A round from before
-  PR Watch kept results says *"outcome not kept"*. **Now** is amber while it waits and blue while a review runs.
+  grey line under it: when, review or recheck, and how it ended (*"reviewed"*, *"stopped"*, *"hung"* or *"dropped"*). **Now** is amber while it waits and blue while a review runs.
   **To go** is the way to merged. Tap a row for its when, who and why.
 - The diagram draws only this review's states. **Queued** (the app starts it) and **Your turn** (you start it) are two
   boxes in one frame, **Waits for a review**. A Comments-only review with nothing open sits in Quiet, in its own box.
-- Now is always the card's band. The history is read from the logs and GitHub's reviews, nothing new is kept; a PR
+- Now is always the card's band. The history comes from the moves prw keeps; a PR
   that PR Watch met late shows *"Kept from Oct 22"*.
 - On a phone the list stands alone; **The diagram** opens under it.
 
@@ -146,8 +145,8 @@ Off.
 
 Each fact is a few plain words under the row's sentence. One with ↗ opens what GitHub opens for it.
 
-- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Red: GitHub requires it, so it blocks the
-  merge, and the card says *"Author must fix: test red"*. Amber: not required; the PR stays where it was. A click
+- **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Only failing checks GitHub requires are read and listed, all red: they block the
+  merge, and the card says *"Author must fix: test red"*. A check that is not required is skipped. A click
   opens what GitHub's **Details** opens. Past 3: **+2 more**: a click shows them all, **Show less** folds them back.
   A short pass investigates each failing check GitHub requires and puts what failed, why and a suggested fix in the PR's triage note (a "Failing
   checks" section). On a card of yours, a check that is a GitHub Actions run has **Re-run**: it runs that run's

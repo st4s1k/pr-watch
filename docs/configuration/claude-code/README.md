@@ -22,7 +22,6 @@ Key `session_list`, default `false`.
 
 Only for Claude in auto mode (it acts without asking you): these rules let it install pr-watch or change its
 switches for you. The dashboard and the reviews do not need them. **Add them for me** puts them in
-`permissions.allow` in `~/.claude/settings.json`, after a backup of it in pr-watch's state folder; **Copy rules**
-copies them to paste yourself.
+`permissions.allow` in `~/.claude/settings.json`, after a backup of it in pr-watch's state folder; The rule line is shown to select.
 
 Not in `config.json`: they go to Claude Code's own settings.

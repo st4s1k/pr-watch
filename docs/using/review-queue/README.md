@@ -11,13 +11,11 @@ sessions). A finished review left open for questions holds none.
 
 - **Workers**: on each queue's head, **−** the number **+**, then "workers" and how many are busy. **+** adds one,
   **−** takes one away, 1 to 8, default 1; at an end it is greyed and its hover says why. More workers: more
-  reviews done in the same time, and more usage at the same time. **+** asks first
-  ("Add another PR-review worker?", Cancel or Add a worker); after a yes it asks again only after 1 day, then 1
-  week, then 4 weeks. Past 4 it asks every time and says how much memory each review of that queue took on this
-  Mac. **−** never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
-- A queued PR starts at once while its queue has a free worker: the check starts it right after it read its repo
-  (not at the end of the whole check), and between two checks the next tick (every 10 s) starts the next one when a
-  pass ends, a Stop or a time limit frees a worker. With every worker busy it waits, and its card has **Go first**.
+  reviews done in the same time, and more usage at the same time. Every raise asks first
+  ("Add another PR-review worker?", Cancel or Add a worker) and says how many reviews would run at the same time.
+  **−** never asks and stops nothing that runs. The same in ⚙ Settings → Reviews.
+- A queued PR starts at once while its queue has a free worker: the queue takes its turn once at the end of each
+  check and after a button press, never between checks. With every worker busy it waits, and its card has **Go first**.
 - In each queue, first the passes running now: their step and since when. A private review has no steps: it says
   "starting" only until it has read the PR. Each mark (place, spinner, pause) sits in one column, centered.
 - **Pause**, on a running row (and the menu-bar panel's): pr-watch presses Esc in that review's session, as you
@@ -52,7 +50,7 @@ sessions). A finished review left open for questions holds none.
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".
-- Each pass works in a folder of its own (a worktree of pr-watch's copy of the repo), at the PR's head. A repo with
+- Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `prw read code`. A repo with
   its own local folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
 
 ## The automatic order
@@ -75,4 +73,4 @@ sessions). A finished review left open for questions holds none.
 - A row that cannot start yet (it waits for its author) shows "–" in place of its number.
 - **Reset to automatic order**, under the queue, goes back.
 - The menu-bar panel's queued list has the same handle and buttons. In a terminal:
-  `pr-watch-ctl.sh queue-order <repo> <pr> ...` (`reset`: the automatic order).
+  `prw queue-order <repo>#<pr> ...`; `prw queue-order --auto` returns to the automatic order.

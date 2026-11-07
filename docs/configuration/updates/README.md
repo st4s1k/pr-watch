@@ -33,7 +33,7 @@ with it off, it takes only a tag whose full release is out on GitHub.
 
 Key `update_beta`, default `false`.
 
-### Show What's new after an update
+### Show What's new
 
 Opens the list of changes once after each update, with every release since you last saw it. Off: a short note
 "Updated to vX" with What's new instead. The box "Don't show this after updates" in What's new turns it off.

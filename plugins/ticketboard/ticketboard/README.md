@@ -1,8 +1,8 @@
 # Ticket board
 
 A Claude Code pane for one Jira story: its subtasks, the steps of each, the acceptance criteria, what is next and what
-waits. It only reads: your `WORK.md`, git, `gh` and Jira. Installed from PR Watch's Setup › Extras (a Claude Code
-plugin; off removes it), it works with the ticket-workflow skill.
+waits. It only reads: your `WORK.md`, git, `gh` and Jira. Installed from PR Watch's Settings › Claude Code, the Ticket board row (a Claude Code
+plugin; off removes it; setup has no Extras step), it works with the ticket-workflow skill.
 
 ## 1. Open it
 

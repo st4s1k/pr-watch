@@ -24,10 +24,7 @@ something new came. Back to [Using the dashboard](../README.md) · the [README](
      Notifications and Power. Then the links: Logs, Check for updates, Activity, Sessions and one session, and
      Errors. It presses nothing: no check, no update, no shut down, no setting saved. An empty list shows an
      example: an event, an action, a session or an error.
-  4. **Settings**: it opens by itself and walks each section in the sidebar's order: its heading, then every
-     setting in it from top to bottom. In Repos & rules that is the repos, each group of rules, Add rule, Effective
-     settings and Groups. Last come Search, the sidebar's foot and the Save bar. On a phone it starts at the list of
-     sections. It closes again and saves nothing.
+  4. **Settings**: two stops at the gear: the page's sections, and Setup, tour and Uninstall. It does not open Settings.
   5. **Menu-bar panel**: in the desktop app only. The panel opens under the menu-bar icon and walks itself from top
      to bottom: Power, how often it checks, Check now and the state. Then each tile, picked with its list under it:
      Your turn, Reviewing, Queued and My PRs. Last the switches, the menu's rows and Quit. An empty list shows an

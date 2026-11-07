@@ -17,12 +17,12 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
 - **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help.
-- In a terminal: `bin/pr-watch-ctl.sh errors` lists the open ones, newest first (`--all`: every one; `--json`: one
+- In a terminal: `prw errors` lists the open ones, newest first (`--all`: every one; `--json`: one
   list for a script, its fields only added to, never renamed).
-- `bin/pr-watch-ctl.sh errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
+- `prw errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
   many.
-- `bin/pr-watch-ctl.sh report "<what went wrong>"` adds one: a warning, from **reported by** the Claude session
-  that ran it (else **a terminal**), never a notification; `--pr web 77` names and links that PR, `--detail <text>`
+- `prw report "<what went wrong>"` adds one: an Error, announced once. **Details** says
+  *Reported by session <id>*, else *you*; `--pr web 77` names and links that PR, `--detail <text>`
   adds what it printed. It prints the record's id. The review sessions and the pr-review and jira-ticket skills
   report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's
   session as one message, and no session above it.
@@ -30,9 +30,8 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 What goes there: a check that failed, GitHub down, `gh` logged in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not
 start, was stopped at its time limit, or whose session died; a step a background session was refused, named by its
-pass (a review, a conflict pass or a failing-check pass); tmux, Claude Code or the review skill missing while
-background reviews are on; a problem a session or you reported. All in `<state_dir>/errors.log`, once per distinct
-error; the same error again only counts up. Tokens and passwords are blanked out first.
+pass (a review, a conflict pass or a failing-check pass); Claude Code not installed; a problem a session or you
+reported. All kept in `pr-watch.db`, once per distinct error; the same error again only counts up. Tokens and passwords are blanked out first.
 
 No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
 info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that
@@ -52,19 +51,16 @@ An Error or a Critical one is also a macOS notification:
 
 ## Health
 
-On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; the
-dashboard runs it every 5 minutes. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to
+On top: one line per part, green, amber or red, with the fix under a problem. **Check again** runs it now; it
+also runs when the page first opens. Pressed, it reads **Checking…** while it runs and the lines dim; then a line next to
 the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 changed: Skills** in amber, its line lit
 for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
-- **Watcher**: loaded, and its last check recent enough (or Manual, or shut down, or **Paused · can't reach GitHub
-  since 12:36**, which it says).
-- **Each repo**: its last good check; amber once older than three intervals.
-- **gh on each host**: logged in as you; amber **cannot reach github.com** while the network is out.
+- **Each repo**: it reads, or it is red.
+- **gh on each host**: logged in as you, or red; **cannot reach github.com** while the network is out.
 - **Background reviews**, while on: whether one can start, and which one runs.
 - **State folder**: can it be written, also on a full disk.
-- **The installed skills**: the files you edited, kept on updates.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
-- **Updates**: the last look for a new release.
+- **Updates**: the last look for a new release; the only line that goes amber.
 
 The menu-bar panel shows the open errors too, inside it: see [The menu-bar panel](../menu-bar-panel/README.md).

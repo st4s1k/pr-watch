@@ -91,7 +91,7 @@ A running ticket's card here has no session buttons: **Stop** and **Open termina
 Stop (it asks first, on either card) keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
-tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`
+tickets."* The check after each read looks for branches with the tickets' keys. `prw claim-ticket <KEY>`
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
 subtasks'); `unclaim-ticket <KEY>` lets it go.
@@ -111,7 +111,7 @@ in a paste is cut and the chat says so. A ticket made here is not started by My 
 ![New ticket: the chat, and the preview above its box](new-ticket.png)
 
 **A ticket is needed** shows under a story's row when its session finds work outside the ticket's criteria, or in a
-repo PR Watch does not watch. The session only says so (`pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
+repo PR Watch does not watch. The session only says so (`prw ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
 with its own work; it never drafts or opens a ticket. **Open a ticket…** opens the New ticket chat, which drafts at
 once. **Chat about it** opens the same chat, which talks first and drafts when you say. Either way the draft is a
 subtask of the story, assigned to you; change any of it in the chat. A second press reaches the chat that is open
@@ -130,7 +130,7 @@ is, with the **Link to where it was decided**: Send refuses an answer with no li
 Until the session has read it, the question stays with *"Decided: sent; the session reads it"* and **Answer again**; once the
 session has said what it read, the question leaves the list (the ticket's chat and history keep it). Only a question that
 blocks stops its ticket, and only the criterion it names: the row says *"Waits for a decision · the architect"*, and
-the PR's Ready line counts it at point 5. The session asks with `pr-watch-ctl.sh question` and never writes to Jira.
+the PR's Ready line counts it at point 5. The session asks with `prw question` and never writes to Jira.
 
 ![Questions for others: one opened, with its copies and the answer box](questions-for-others.png)
 
@@ -166,7 +166,7 @@ merged. Move it to Ready to Test?"*, with **Move** and **Not now** at its right.
 base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens its
 PR, *"Nothing for you now: PR #201 is open, on My PRs."*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
-review, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
+kind of session, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
 step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.
 
@@ -267,23 +267,22 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 
 | To | Run |
 |---|---|
-| Check now | `bin/pr-watch-ctl.sh run` |
-| See the status, the version and any update | `bin/pr-watch-ctl.sh status` |
-| Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
-| Stop everything, as the app's Quit | `pr-watch-ctl.sh quit` (`reopen` powers it on again) |
-| Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
-| See every state table, its time limits and next steps | `pr-watch-ctl.sh states [--json]` |
-| Silence notifications | `pr-watch-ctl.sh notify-off` |
-| Send a test notification | `bin/pr-watch-ctl.sh notify-test` |
-| Turn automatic review off | `pr-watch-ctl.sh auto-review-off [repo]` |
-| Set the working hours | `pr-watch-ctl.sh auto-review-hours 08:00 19:00` |
-| Review one PR now | `pr-watch-ctl.sh review-now web 77` |
-| Review your own PR in private | `pr-watch-ctl.sh review-mine web 78` |
-| See one PR's switches | `pr-watch-ctl.sh switches web 78` (`--json`: one object for a script) |
-| Put the review queue in your order | `pr-watch-ctl.sh queue-order <repo> <pr> ...` (`reset`: the automatic order) |
-| Stop a background review | `pr-watch-ctl.sh review-stop web 77` |
-| Read the logs | `pr-watch-ctl.sh events` / `log` |
-| List the open errors | `pr-watch-ctl.sh errors` (`--all`: every one; `--json`: one list for a script) |
-| Acknowledge errors | `pr-watch-ctl.sh errors-ack <id> ...` (`--all`: every one); prints how many |
-| Report a PR Watch problem | `pr-watch-ctl.sh report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
-| Ask PR Watch if it is healthy | `pr-watch-ctl.sh health` (`--json`: one answer for a script): "PR Watch: green", or one line per problem with its time, owner and rule; exit 1 when not green |
+| Check now | `prw run` |
+| See the status, the version and any update | `prw status` |
+| Shut down / power on | `prw shutdown` / `power-on` |
+| Stop everything, as the app's Quit | `prw quit` (`reopen` powers it on again) |
+| See every state table, its time limits and next steps | `prw tables [--json]` |
+| Silence notifications | `prw notify-off` |
+| Send a test notification | `prw notify-test` |
+| Turn automatic review off | `prw auto-review-off [repo]` |
+| Set the working hours | `prw auto-review-hours 08:00 19:00` |
+| Review one PR now | `prw review-now web 77` |
+| Review your own PR in private | `prw review-mine web 78` |
+| See one PR's switches | `prw switches web 78` (`--json`: one object for a script) |
+| Put the review queue in your order | `prw queue-order <repo>#<pr> ...` (`--auto`: the automatic order) |
+| Stop a background review | `prw review-stop web 77` |
+| Read the logs | `prw events --follow`, `prw logs open events` or `actions` |
+| List the open errors | `prw errors` (`--all`: every one; `--json`: one list for a script) |
+| Acknowledge errors | `prw errors-ack <id> ...` (`--all`: every one); prints how many |
+| Report a PR Watch problem | `prw report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
+| Ask PR Watch if it is healthy | `prw health` (`--json`: one answer for a script): "PR Watch: green", or one line per problem with its time, owner and rule; exit 1 when not green |

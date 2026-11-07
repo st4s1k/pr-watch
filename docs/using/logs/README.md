@@ -28,10 +28,9 @@ Events and Errors:
   filters stay while another tab shows.
 - New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
   line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000, back through the days kept ([Keep logs for](../../configuration/general/README.md#keep-logs-for-days)).
-- **Show the file in Finder**: the file itself (`events.log`, `errors-history.log` in the state folder), to copy it
-  or open it in another app. Only on the Mac itself.
+- **Show the file in Finder**: the file itself (`events.log` in the state folder; the Errors tab's file is
+  `pr-watch.db`), to copy it or open it in another app. Only on the Mac itself.
 
-`errors-history.log` gets one line each time an error is reported; past 5 MB it becomes `errors-history.log.1` (one
-older file kept). The Support bundle has it.
+The Support bundle holds `logs/*.log` and `errors.json`.
 
-In a terminal: `pr-watch-ctl.sh events` / `log`.
+In a terminal: `prw events --follow`, `prw logs open events|actions`.

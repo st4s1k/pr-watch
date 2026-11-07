@@ -45,10 +45,9 @@ its checks and a wait for a running check never cover the page: a release that w
 itself in Applications and restarts within seconds; the page reloads on its own. A checkout restarts its dashboard.
 
 The dashboard always runs the code on disk, never a mix of old and new: the update tells it once the new files are in
-place, and it restarts as soon as the update is done (never before). It also restarts by itself at its next request
-and every 15 s when that code changed, also with no page open and while phone access is on. Opening the app never
-reuses a dashboard on older code: it stops that one and starts the new one on the same port. The review timer starts
-again on the new code before its next turn.
+place, and it restarts as soon as the update is done (never before). The app relaunches within 2 s of a swap, and `prw serve`
+restarts itself. Opening the app never
+reuses a dashboard on older code: it stops that one and starts the new one on the same port.
 
 ## What's new
 
@@ -57,10 +56,10 @@ again on the new code before its next turn.
 After an update, **What's new** opens by itself, once, with every release since the one it last showed you. It waits
 while Settings, a dialog or the tour is open, and never brings the app to the front.
 
-- **Close** marks it seen. pr-watch keeps that in its state folder (`ui.json`), so a dashboard that came back on
+- **Close** marks it seen. pr-watch keeps that in its state folder (`pr-watch.db`), so a dashboard that came back on
   another port still knows it.
 - **Earlier releases**, at the end: five older releases a click, also in the one the version opens.
 - An update's row in [Recent](../recent/README.md) or in [Activity](../activity/README.md) opens What's new at the
   release it installed.
 - **Don't show this after updates**: a short note "Updated to v1.51.0" instead, with What's new. ⚙ Settings →
-  Updates → **Show What's new after an update** turns it back on.
+  Updates → **Show What's new** turns it back on.

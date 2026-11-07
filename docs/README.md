@@ -22,4 +22,4 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
 - [Reviews with Claude Code](reviews/README.md): automatic reviews, background sessions, limits, permissions.
 - [How it works](how-it-works/README.md): the watcher, the dashboard, where each file lives, and why it is light.
 - [Troubleshooting](troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.
-- [Development](development/README.md): the tests, the pictures, building the app, releases.
+- [Development](development/README.md): the tests, code layout, building, changelog, releases.

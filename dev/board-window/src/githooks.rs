@@ -1,15 +1,16 @@
-// The three git hooks, in Rust: one program, dev-git-hook (src/bin/dev-git-hook.rs), linked as commit-msg, pre-commit and
-// pre-push in state/git-hooks/ by `prw-dev run git-hooks` (dev/setup.sh githooks); core.hooksPath names that folder, so
+// The four git hooks, in Rust: one program, dev-git-hook (src/bin/dev-git-hook.rs), linked as commit-msg, pre-commit, pre-push and
+// post-merge in state/git-hooks/ by `prw-dev run git-hooks` (dev/setup.sh githooks); core.hooksPath names that folder, so
 // every worktree of the clone runs the main clone's program. Git skips a hook that is not there without a word, so
 // `install` refuses while the program is not built.
 use crate::reader::procs;
 use std::io::Read;
 use std::os::unix::fs::{symlink, PermissionsExt};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-const HOOKS: [&str; 3] = ["commit-msg", "pre-commit", "pre-push"];
+const HOOKS: [&str; 4] = ["commit-msg", "pre-commit", "pre-push", "post-merge"];
 const PROGRAM: &str = "board-window/target/release/dev-git-hook";
 
 /// Whether a line is an AI attribution: a Co-Authored-By trailer, Claude Code's session link or its "Generated with" line
@@ -140,19 +141,86 @@ pub fn pre_push(stdin: &str) -> i32 {
     0
 }
 
+/// The parts a pulled commit asks to run: the words after "Live after dev/setup.sh" at a line's start, up to the first word
+/// that is no part name or ends a sentence ("board githooks. Until it runs..." gives board and githooks)
+fn live_after_parts(message: &str) -> Vec<String> {
+    const MARK: &str = "Live after dev/setup.sh ";
+    let mut parts: Vec<String> = Vec::new();
+    for rest in message.lines().filter_map(|l| l.strip_prefix(MARK)) {
+        for word in rest.split_whitespace() {
+            let name = word.trim_end_matches(['.', ',', ';', ':']);
+            let is_part = name.starts_with(|c: char| c.is_ascii_lowercase()) && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+            if !is_part {
+                break;
+            }
+            if !parts.iter().any(|p| p == name) {
+                parts.push(name.to_string());
+            }
+            if name != word {
+                break;
+            }
+        }
+    }
+    parts
+}
+
+fn git_out(args: &[&str]) -> Option<String> {
+    let out = Command::new("git").args(args).output().ok().filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+/// post-merge: the "Live after dev/setup.sh <parts>" lines of the commits ORIG_HEAD..HEAD run `dev/setup.sh <parts>` of the
+/// main checkout, detached (the merge does not wait), its output appended to dev/state/live-after.log. core.hooksPath is
+/// shared by every worktree, so a worktree (its git dir is not the common one) runs nothing. The exit status is always 0:
+/// the merge is done
+pub fn post_merge() -> i32 {
+    let Some(dir) = git_out(&["rev-parse", "--path-format=absolute", "--git-dir"]) else { return 0 };
+    let Some(common) = git_out(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else { return 0 };
+    if std::fs::canonicalize(&dir).ok() != std::fs::canonicalize(&common).ok() {
+        return 0;
+    }
+    let Some(messages) = git_out(&["log", "--reverse", "--format=%B", "ORIG_HEAD..HEAD"]) else { return 0 };
+    let parts = live_after_parts(&messages);
+    if parts.is_empty() {
+        return 0;
+    }
+    let tools = Path::new(&common).parent().unwrap_or(Path::new("/")).join("dev");
+    let log = tools.join("state/live-after.log");
+    let sha = git_out(&["rev-parse", "--short", "HEAD"]).unwrap_or_default();
+    let started = std::fs::OpenOptions::new().create(true).append(true).open(&log).and_then(|out| {
+        let err = out.try_clone()?;
+        Command::new("sh")
+            .args(["-c", r#"setup=$1; sha=$2; shift 2; echo "== $(date '+%F %T') $sha: dev/setup.sh $* =="; "$setup" "$@""#, "live-after"])
+            .arg(tools.join("setup.sh"))
+            .arg(&sha)
+            .args(&parts)
+            .stdin(std::process::Stdio::null())
+            .stdout(out)
+            .stderr(err)
+            .process_group(0)
+            .spawn()
+    });
+    match started {
+        Ok(_) => println!("live-after: running dev/setup.sh {} ({sha}), output in {}", parts.join(" "), log.display()),
+        Err(e) => eprintln!("live-after: dev/setup.sh {} not started: {e}", parts.join(" ")),
+    }
+    0
+}
+
 /// The program, by the name it is called with (its link's name): the exit status
 pub fn main(argv0: &str, args: &[String]) -> i32 {
     let name = Path::new(argv0).file_name().and_then(|n| n.to_str()).unwrap_or("");
     match (name, args.first()) {
         ("commit-msg", Some(file)) => commit_msg(Path::new(file)),
         ("pre-commit", _) => pre_commit(),
+        ("post-merge", _) => post_merge(),
         ("pre-push", _) => {
             let mut stdin = String::new();
             let _ = std::io::stdin().read_to_string(&mut stdin);
             pre_push(&stdin)
         }
         _ => {
-            eprintln!("usage: commit-msg <message file> | pre-commit | pre-push (the name this program is linked as)");
+            eprintln!("usage: commit-msg <message file> | pre-commit | pre-push | post-merge (the name this program is linked as)");
             2
         }
     }
@@ -220,5 +288,14 @@ mod tests {
     fn a_note_with_a_colon_names_whose_what() {
         assert_eq!(waits_for("the runner: release v1", "9"), "the runner's release v1");
         assert_eq!(waits_for("", "9"), "the ship lock's holder (pid 9)");
+    }
+
+    #[test]
+    fn the_parts_come_from_the_live_after_lines_in_order_without_repeats() {
+        let real = "Part 1.\n\nLive after dev/setup.sh board githooks. Until it runs, git finds no hook.\n";
+        assert_eq!(live_after_parts(real), ["board", "githooks"]);
+        assert_eq!(live_after_parts("x\nLive after dev/setup.sh githooks board\nLive after dev/setup.sh board memory"), ["githooks", "board", "memory"]);
+        assert_eq!(live_after_parts("Live after dev/setup.sh hooks, then more"), ["hooks"]);
+        assert!(live_after_parts("Live after nothing\nlive after dev/setup.sh board\n  see Live after dev/setup.sh x").is_empty());
     }
 }

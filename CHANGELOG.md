@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A subtask Jira closed shows Done in Stages
+
+- **Fixed** In a story's Stages, a subtask Jira has closed now shows a green check and "Done", even if PR Watch never
+  started it. Before, it read "not started" with an empty ring.
+
 ## v1.313.1 · 2026-11-07
 
 ### A delivered ticket shows Done as finished

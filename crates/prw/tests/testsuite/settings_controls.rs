@@ -209,7 +209,7 @@ fn working_hours_are_two_text_fields_on_one_line_that_step_with_the_arrows() {
   press(from, 'Escape'); out.escaped = from.value;
   out.enabled = [from.disabled, to.disabled];
   on.checked = false; on.dispatchEvent(new Event('change', {{bubbles: true}}));
-  out.greyed = [from.disabled, to.disabled, getComputedStyle(from).opacity < 1];
+  out.greyed = [from.disabled, to.disabled, getComputedStyle(from.closest('.control')).opacity < 1];
   return out;"#
     );
     let Some(got) = browser::run(&server, "/settings/checking", &script) else {
@@ -271,7 +271,7 @@ fn usage_is_a_grid_of_two_columns_greyed_while_the_read_is_off() {
   on.checked = true; on.dispatchEvent(new Event('change', {{bubbles: true}}));
   out.live = [field('usage.window').disabled, field('usage.stop_week').disabled];
   on.checked = false; on.dispatchEvent(new Event('change', {{bubbles: true}}));
-  out.off = [field('usage.window').disabled, getComputedStyle(word('usage.window')).opacity < 1];
+  out.off = [field('usage.window').disabled, getComputedStyle(grid).opacity < 1];
   return out;"#
     );
     let Some(got) = browser::run(&server, "/settings/usage", &script) else {

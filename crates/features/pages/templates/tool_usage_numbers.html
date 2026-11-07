@@ -1,7 +1,7 @@
 {% if data.loaded %}
 <div id="usage-numbers" class="unums">
   {% if data.failed %}<div class="big warn">{{ data.failed }}</div>{% endif %}
-  {% for line in data.lines %}<div class="{{ 'big' if loop.first and data.read and not data.failed else 'small' }}">{{ line }}</div>
+  {% for line in data.lines %}<div class="{{ 'big' if loop.first and data.read and not data.failed else 'small' }}{{ ' hint' if line == data.hint }}">{{ line }}</div>
   {% endfor %}
   {% if data.head %}<div class="small">{{ data.head }}</div>{% endif %}
   {% if data.waits %}<div class="small warn">{{ data.waits }}</div>{% endif %}

@@ -36,7 +36,8 @@ Key `usage.read`, default `false`.
 
 ### PR Watch may use, and Stop PR Watch when I'm at
 
-A grid of four lists, a 5-hour window and a week each, greyed until the read is on. "PR Watch may use" is PR Watch's own
+A grid of four lists, a 5-hour window and a week each. While the read is off, the grid and the figures above it are
+greyed and take no click. The line that says how to turn the read on stays bright. "PR Watch may use" is PR Watch's own
 share: No limit, 5, 10, 20, 30 or 50 % of the window or of the week. The week's share is spread over the week with one
 day's head start, so on Monday it is a little, and it reaches the whole share before the reset. The window's is a plain
 cap. "Stop PR Watch when I'm at" counts everything: your sessions, the web and the phone. Off, 70, 80 or 90 %. Turning the
@@ -54,7 +55,7 @@ Keys `usage.window`, `usage.week`, `usage.stop_window`, `usage.stop_week`, defau
 Under the lists: "resume 18 % · gap [switch] 1 %". The switch picks the way the week's share holds. Off: a pass starts if one
 more of its kind fits under the budget line. On: passes stop at the budget line and go on only once PR Watch's use is under
 the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the budget line climbs in about
-8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's.
+8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's. The gap is greyed while the switch is off.
 
 ### The chart
 

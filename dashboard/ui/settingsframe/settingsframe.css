@@ -63,6 +63,13 @@
     border: solid var(--primary-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .cb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .cb:disabled { opacity: .5; cursor: default; }
+  /* a box that gates parts (data-gate on each part, `disabled` while the box is off, controls.js) greys what it controls and
+     shuts it to the pointer, the rule a disabled part has (the maintainer, 2026-11-07: "if checkbox is off, content is
+     grayed out"): a part's own control and label, the row of a time field, the grid of the usage limits. `disabled` stays on
+     the parts for the keyboard, the "?" stays live, and a part is not dimmed twice. */
+  .control:has(> [data-gate]:disabled), .field:has(.timefield [data-gate]:disabled), .ugrid:has([data-gate]:disabled) { opacity: .5; pointer-events: none; }
+  :is(.field:has(.timefield [data-gate]:disabled), .ugrid:has([data-gate]:disabled)) .swhelp { pointer-events: auto; }
+  .field input[data-gate]:disabled { opacity: 1; }
   .control > .cb { order: -1; }   /* a part's box comes before its words (Resume, From) */
   .field.swf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; width: fit-content; min-height: 29px; margin-left: -10px;
     padding: 0 10px; border-top: 0; border-radius: var(--radius-m); }

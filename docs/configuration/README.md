@@ -39,7 +39,9 @@ key in `config.json`, its default and its rule.
 - It is in sections, picked on the left; Advanced stands apart at the end. A typed field has a thin solid line and a
   pick a dotted one. Under the pointer either gets the faint wash the rows have, and its line stays grey. While you type,
   its line is thicker and in the theme's accent. A toggle is a checkbox with a thin grey line and a
-  green tick. The row under the pointer gets a faint wash and a hand. A click on its label flips it. The path of `config.json` ends every section.
+  green tick. The row under the pointer gets a faint wash and a hand. A click on its label flips it. A box that turns
+  other fields on (Read my plan's usage, Working hours, Resume) greys them while it is off. They are at half strength and
+  take no click, and the "?" still opens its help. The path of `config.json` ends every section.
   The search at the top finds a field by its name or help in every section; Escape clears it.
 - Each field has one line of help; **More** shows the rest.
 - A link opens a section or a field: `#settings/reviews`, `#settings/check_interval`.

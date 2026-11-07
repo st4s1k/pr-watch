@@ -44,6 +44,11 @@ and how much of your Claude usage it used, in units from its
 own session file (output 5, input 1, cache write 1.25 or 2, cache read 0.1; Sonnet 0.6, Haiku 0.2). The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
 
+A session's name is a link: it opens its screen as it is now, in Claude's colors, in the side column where the ticket chat opens (a
+sheet over the lower half on a phone). It is for watching only: no key is sent, so type in **Open terminal**. The screen
+reads again every 2 s while it shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc** or the same
+name closes it; another session's name switches it.
+
 **End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 
 - a window on PR Watch's tmux server that no record holds;

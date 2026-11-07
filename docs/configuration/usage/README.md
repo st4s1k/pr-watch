@@ -22,15 +22,14 @@ minutes. When a read fails (Claude Code logged out, an answer that changed), the
 PR Watch's use since, for up to an hour. After that it says "Can't read your plan since 14:20" and why, and Errors gets
 one line until a read works again.
 
-With the read off, the tab shows only what PR Watch used in the last 7 days on this Mac: passes and units, per kind.
+With the read off, the tab shows two lines: what PR Watch used this week on this Mac, with one total, and **Turn on the read**. No per-kind rows.
 
-### Read my plan's usage from Anthropic
+### Read my plan's usage
 
 Reads the numbers `/usage` shows, with your Claude Code login on this Mac (its keychain entry, "Claude Code-credentials"),
 from the address Claude Code itself calls. It is not a published address: an update of Claude Code may change it, and the
 tab then says "the answer changed". Read only. The login is never stored, refreshed or sent anywhere else; only the
-numbers and when they were read are kept on this Mac (`usage/plan.json`, `usage/perpoint.json`, `usage/failed.json` in
-the state folder). Off on a new install: PR Watch asks first, in the setup's Options and here.
+numbers and when they were read are kept on this Mac (as notes in `pr-watch.db`: `usage-plan`, `usage-per-point`). Off on a new install: PR Watch asks first, in the setup's Options and here.
 
 Key `usage.read`, default `false`.
 

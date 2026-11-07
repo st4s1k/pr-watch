@@ -33,7 +33,7 @@ guard pr-watch had before) is ignored and dropped on the next Save. Your login a
 
 ### Reference repos
 
-Under the repos you watch: local git folders the review skills read for decisions and contracts, e.g. an architecture repo or a shared
+Last on the page, in the Advanced fold after Groups: local git folders the review skills read for decisions and contracts, e.g. an architecture repo or a shared
 library, one per line. They are read at their latest main, fetched just before each pass, never from the files in
 the folder: your files and branches there are never changed. Each one shows its last fetch ("fetched 5 min ago ·
 main at abc1234") with **Fetch now**. A failed fetch does not stop a review; it says "as of" the last good one.
@@ -43,8 +43,9 @@ Key `reference_repos`, default `[]`.
 ### Team presets
 
 A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
-start for someone new on a team. **Apply a team preset…** (there only when presets exist) adds them; **Team
-presets…** makes your own.
+start for someone new on a team. It comes right after Repos. **Team presets** lists each preset with **Use**, **Edit**
+(your own), **Duplicate**, **Hide** or **Delete**, plus **New preset**, **New from your config** and **Restore
+built-ins**.
 
 See [How team presets work](#how-team-presets-work) below.
 
@@ -136,22 +137,21 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 - Your own are in `<state_dir>/presets.json` (`~/.pr-watch/presets.json`), in the same format. Each preset names its host; the
   evidence is optional.
 - An update never touches your file (the app's swaps only the app), and `prw uninstall --keep` keeps it,
-  as **Uninstall PR Watch…** does with **Keep my settings** ticked. The app's **Import its settings** keeps the
-  checkout's state folder, so its presets come along.
+  as **Uninstall PR Watch…** does with **Keep my settings** ticked.
 
 **In the setup:** step 2's **Your team (optional)** box lists them, yours first.
 
 - **Use it** ticks the team's repos in the list below, each tagged with the team's name (its evidence on hover), sets
   their switches and fills its hours and interval.
 - A green line says what changed, with **Undo**. A second team adds on top of the first.
-- You can still change every repo after; nothing is saved until **Install**.
+- You can still change every repo after; nothing is saved until **Start watching**.
 
-**Later:** ⚙ Settings → **Apply a team preset…** (under Repos): the same list and changes.
+**Later:** ⚙ Settings → **Team presets**, **Use** on a preset: the same changes.
 
-- **Apply** saves the form through the normal Save, with any other edit you have not saved yet (the changes say so).
+- **Use** refuses with unsaved changes (*Save your changes first*) and saves only the preset's merge.
 - It is checked with GitHub first.
 
-**Your own:** ⚙ Settings → **Team presets…**, next to it, lists yours and the built-in ones (tagged "built-in").
+**Your own:** ⚙ Settings → **Team presets** lists yours and the built-in ones (tagged "built-in").
 
 - **New preset** starts an empty one. **New from your config** fills it with the repos you watch and their switches,
   your hours, interval and Jira team.
@@ -167,8 +167,8 @@ Key `groups`, default `{}`. Each group is `{name: [logins]}`.
 
 **When there are none, or one is wrong:**
 
-- Without any preset there is no **Your team** box and no **Apply a team preset…**. **Team presets…** is always there.
+- Without any preset there is no **Your team** box. **Team presets** is always there.
 - A built-in file that is wrong: step 2 of the setup and Settings say what is wrong with it.
-- Your own file that is wrong: **Team presets…** says so, and your next change there keeps it as
+- Your own file that is wrong: **Team presets** says so, and your next change there keeps it as
   `presets.json.broken` and starts a new one.
 - Both also go to **Errors**.

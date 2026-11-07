@@ -20,26 +20,25 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 | `write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
 | `pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
-| `pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `pr-watch-ctl.sh step`, and asks with `ask` |
+| `pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `prw step`, and asks with `ask` |
 
 `check-reference` reads decision records, service docs, event schemas and API contracts; `pr-review` reads them the
 same way.
 
 A guard hook holds PR Watch's own sessions (pr-fix's and pr-implement's) to their limits,
-whatever a ticket or a comment says. It refuses a merge, and a push to any branch but the session's own. It refuses a
-push that overwrites without `--force-with-lease`, and one that deletes a branch. It refuses a write outside the
-session's own folders and the temp folder, and any write to Jira. pr-fix's session runs `pr-watch-ctl.sh` only with
+whatever a ticket or a comment says. It refuses a merge and every `git push`; PR Watch pushes. It refuses a write outside the
+session's own folders and the temp folder, and any write to Jira. pr-fix's session runs `prw` only with
 the words pr-fix answers with: a comment cannot talk it into `auto-merge-on`. The session reads why and goes on. The
-code: `bin/guard/` (its README).
+code: `crates/features/guard/`.
 
 pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
-`git add`, `git rm`, `git mv`, `git commit --amend` and the push with a lease. It holds gh's reads of the PR, and its description and push
-note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
-`claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question` and
-`decided`. PR Watch's own commands read and resolve the threads, and the ticket is
-printed by its fetch. Only pr-fix, tests, diagnose, check-reference, writing-std and prw-verify-changes load as skills, and your own verify-changes when you have one. A command it needs and is refused,
+only `git add`, `git rm` and `git mv`; it stages its fixes with `prw fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
+note from a file. It holds `prw` with pr-fix's words only: `ack`, `not-mine`, `open`, `reply`, `comment`, `change-done`,
+`claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question`,
+`decided`, `change`, `fixes-staged`, `threads`, `resolve`, `net-failed`, `step`, `config`, `writing check`, the Jira reads and
+`read refs`. Only pr-fix, tests, diagnose, check-reference, writing-std, prw-verify-changes, jira-ticket and code-style-rules load as skills, and your own verify-changes when you have one. A command it needs and is refused,
 it reports in the Errors panel.
 
 The old message skill moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. An install or an update removes the old copy and its link; a copy you edited is moved to `~/.claude/skill-backups` instead.
@@ -60,7 +59,8 @@ prw rules                                      # the permission rules, with this
 
 `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
 
-- It never overwrites a folder you already have there. `--force-skills` moves it to `~/.claude/skill-backups/` first.
+- It never overwrites a folder you already have there. `prw install --skills --force` moves it to `~/.claude/skill-backups/` first.
+- `pr-check`, `pr-conflict`, `pr-fix` and `pr-implement` are linked in `<state>/session-skills/skills/`, for PR Watch's own sessions only.
 - A `write-ticket` you already have stays yours and is used in place of PR Watch's, even with `--skills --force`.
 - The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
 - Each update merges them with the new release, file by file (against the release's copy in
@@ -101,17 +101,14 @@ Where a reviewed PR stands, what it went through and what comes next: **Stages**
 ## Background review sessions
 
 With automatic review on, the watcher starts the review itself: one Claude Code session per PR that needs a pass,
-inside tmux, so it survives a dashboard restart and you can open it.
+in its own host process, so it survives a dashboard restart and you can open it (**Open terminal**, or `prw attach <id>`).
 
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
   of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; − and + on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
-  hours, at once: the check starts it right after it read that PR's repo, not at the end of the check; the next
-  starts when a pass ends (between two checks the next 10 s tick starts it). A higher number asks first, as more workers use more usage (past 4 every time, with the memory each review of that queue took on this Mac); a lower one stops nothing that runs.
-- Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), at the
-  PR's head, so its files are the PR's. When the head cannot be fetched, the worktree starts at main, and the pass's
-  start lines say its files are not the PR's. A repo with its own local folder takes one pass at a time there, as it
-  is; its other PRs wait for it, other repos go on.
+  hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. Every raise asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
+- A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`. A repo
+  with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
   first after waiting**) goes first, oldest first. Its card says **next in the background · waited 18 min, goes
   first**. Its wait counts only while it could start (not outside the working hours, not while it waits for its
@@ -131,7 +128,7 @@ pass at once.
 - **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass within 10 s
   (in Manual, at the next **Check now**). `0`: never wait.
 
-**Model and effort.** ⚙ Settings → Reviews → **Model per review**: a model and an effort per kind of session (full
+**Model and effort.** ⚙ Settings → Reviews → **Model per kind of session**: a model and an effort per kind of session (full
 review, recheck, your first private review, your private recheck, description-only, conflict, failing-check,
 answering your session, planning a ticket, building a ticket).
 
@@ -150,38 +147,26 @@ answering your session, planning a ticket, building a ticket).
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos & rules).
 
 - Without one, in a clone pr-watch keeps in `<state_dir>/checkouts/`. Your own folders are never touched.
-- Before each pass it runs `git fetch origin` there, so the review compares with today's main. A fetch moves only
-  origin's branches, never your files or your branches.
+- A review reads code at origin/main of `checkouts/.repos/<repo>` with `prw read code`, so it compares with today's main.
+  Your files and branches are never touched.
 
-**What it runs.** `claude "<prompt>"` in tmux session `review-<repo>-<pr>`. The prompt: the `pr-review` skill on
+**What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `pr-review` skill on
 that PR, with the claim and release steps and the session's id.
 
-- **Open terminal** on its card opens it in the page: the dashboard's server runs `tmux attach` on a pseudo-terminal,
+- **Open terminal** on its card opens it in the page: the dashboard's server attaches to the session host,
   and the page shows it with xterm.js (MIT, in `dashboard/vendor/`). Closing the panel detaches.
 - Only on the Mac itself (never through the phone's address), with the page's token and its own Origin on every
   request.
-- Once its window has closed, the same button reads **Reopen terminal**: pr-watch keeps each pass's Claude Code
-  session id, folder and reviewed head (`<state_dir>/background/past.json`, the last 5 per PR) and starts the latest
-  one again with `claude --resume <id>` in tmux `review-<repo>-<pr>-2`, in its own folder (a pass's worktree,
-  `checkouts/.passes/<repo>-<pr>`, is added again at the reviewed head; a new pass meanwhile gets
-  `<repo>-<pr>-<session>`), with the same list and hook. It
+- Once its window has closed, the same button reads **Reopen terminal**: sessions are rows in `pr-watch.db`; an ended one
+  resumes with `claude --resume <id>` in a new host, in its own `jobs/<id>` folder, with the same list and hook. It
   closes `stay_open_minutes` after your last input. Nothing is typed into it: the terminal's top line says how far the
   PR moved since.
-- The newer session wins: the session's hook refuses any change (Edit, Write, a gh call that posts, a git command that
-  writes, `rm`, pr-watch's write steps) from a reopened session while a newer pass of the PR runs, is queued or ran
-  since, with "A newer review of this PR (…) is running since …: close this terminal and reopen it". Reading stays
-  allowed. One file stays its own: the findings file of a push `prw review threads` handed it, while it reads that
-  push. A queued review waits for that reading. `prw review threads` hands no push whose file the hook would refuse.
-  A new window that answers your session, opened when the review's own session could not come back, is newer than
-  every review that started before it.
+- A newer review of the PR closes the older idle session.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
   `<state_dir>/exports/`, in code: no session, no tokens.
-- `tmux -L pr-watch attach -t review-web-77` in a terminal opens it too (**Open terminal**'s hover has the command);
-  detach with Ctrl-b d. The sessions run on pr-watch's own tmux server (`-L pr-watch`), never on the one your own
-  tmux sessions use: macOS counts what runs on a server pr-watch started as PR Watch's, and says "PR Watch was
-  prevented from modifying apps" when one of your sessions builds or updates an app.
+- `prw attach <id>` in a terminal opens it too (**Open terminal**'s hover has the command).
 
-**What it may do without asking.** `--allowedTools`, a fixed list:
+**What it may do without asking.** `permissions.allow` in the launch's `--settings`, a fixed list:
 
 - The skill; reading files (Read, Grep, Glob); `gh`; `git`.
 - Never a page in your browser. `gh browse`, and `--web` (`-w`, also bundled as in `-cw`) of gh's PR, run, repo and
@@ -230,13 +215,10 @@ that PR, with the claim and release steps and the session's id.
   whose findings are all fixed or marked (done, not relevant, fixed locally), closes within a minute of its end, and
   one with open findings at once when you mark the last one on its card (else within a minute). It waits while you
   have its terminal open (it closes within a minute after you close it); a question your session asks later opens it
-  again with its memory. Its card then says "session ended: nothing to answer", with **Reopen terminal** as before.
+  again with its memory. The card shows no ended text.
   Other people's PRs keep their 30 min: you may want to ask a pass ready for your approval why.
-- Each end is a line in actions.log with its why: "nothing to answer (nothing open at 3b57126)", "its 30 min open for
-  questions are over", "closed from the dashboard" (End session), "its Claude Code ended", "its window was closed".
-- Between two checks (Manual, after hours) a small time keeper, tmux session `pr-watch-timer`, does this. It ends when no
-  session is left. A turn that fails (a tmux call that hangs) is a warning in Errors, and the next turn runs; a time
-  keeper that is gone while sessions are open is started again by the health check, within 5 min, and said in Errors.
+- Each end is a line in actions.log with its why: "closed: nothing to answer", "closed: idle too long",
+  "closed from the dashboard" (End session), "its Claude Code ended".
 
 **Stop and End session** on its card (**Reviewing now**: **Stop** in the card's bar, **Open terminal** in its **⋯** menu):
 
@@ -247,9 +229,9 @@ that PR, with the claim and release steps and the session's id.
 - **End session** ends a finished review's session early (also in its terminal); nothing changes on GitHub. While a
   recheck you asked for in that window runs, the card shows **Stop** in its place; the recheck also ends when the
   window closes after its time open for questions.
-- `pr-watch-ctl.sh review-stop <repo> <pr>` does the same.
+- `prw review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
-- Each session's start and end, with why it ended, is a line in `<state_dir>/sessions.log` (kept as long as the logs: `keep_logs_days`, 7): the
+- Each session's start and end, with why it ended, is a row in `pr-watch.db`: the
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
 
 **Review now is a full review** , on every card no review runs on or waits for, others' PRs and
@@ -264,12 +246,10 @@ limits below (hours, size, per day) and the switch keep it in check.
 
 ### What background sessions need
 
-tmux, Claude Code and the `pr-review` skill.
+Claude Code and the `pr-review` skill. No tmux: each session runs in its own host.
 
-- The setup's Check step has a **Fix** button for tmux (`brew install tmux`); its Extras step installs the skills
-  (**Install the review skills**).
-- The dashboard header says **Background reviews need tmux** (or **the pr-review skill**) until they are there.
-- **Review in the background** off in ⚙ Settings (`auto_review.background: false`), or one of the three missing,
+- The setup's Before you start step has an **Install Claude Code** button when it is missing.
+- **Review in the background** off in ⚙ Settings (`auto_review.background: false`), or one of the two missing,
   brings back [the session you open yourself](#a-session-you-open-without-background-sessions).
 
 When a pass cannot start:
@@ -277,17 +257,15 @@ When a pass cannot start:
 - Claude Code must be logged in (`claude auth login`; the Check step says so). Else no pass starts: the PRs wait in the queue
   and are tried again at each check, one notification says why, and the header says **Background reviews not
   starting** until one starts.
-- A login check that does not answer in 30 s (`claude auth status` takes about 24 s on a busy Mac) is not "not logged
-  in": it says **did not answer its login check**, with no login fix, and the PRs are tried again at each check. A
+- A login check that does not answer in 20 s is not "not logged
+  in": it says **claude did not answer in time**, with no login fix, and the PRs are tried again at each check. A
   good answer is kept 10 min, so the starts after it do not wait for the check again.
 - A repo whose folder, clone or fetch fails holds back only its own PRs.
-- A PR whose own start fails (tmux's *"command too long"*) holds back only itself: the next PR starts in the same
-  check, and it is tried again at each check. The header says **Review can't start: api #220**, its hover says why,
-  and so do its card and, in amber, the Health row. When a second PR fails the same way in that check, the cause is
-  not the PR (no tmux): no pass starts until the next check, as when Claude Code is logged out.
+- A PR whose own start fails holds back only itself: the next PR starts in the same
+  check, and it is tried again at each check. It shows in Errors and Health. When a second PR fails the same way in
+  that check, the cause is not the PR: no pass starts until the next check, as when Claude Code is logged out.
 - The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
-  says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `tmux
-  attach`) and answer, or **Stop** it.
+  says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `prw attach <id>`) and answer, or **Stop** it.
 - Each of these failures, a pass stopped at its time limit and a session that died are in **Errors** too, with what
   to do. Each is marked recovered once that works again (the tool is there, a PR starts, a pass of that repo
   finishes).
@@ -305,9 +283,9 @@ makes theirs wait, and theirs never make yours wait.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
   view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `prw review self-start` and
-  `self-end`, `prw report` (only that command), and writing only in `<state_dir>/self-review/<repo>/`. No claim, no lock, no comment, no approval:
+  `self-end`, `prw report` (only that command), and writing only in its `jobs/<session>/` folder. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
-- It writes its findings to `<state_dir>/self-review/<repo>/<pr>.new.json`; `self-end` reads them into
+- It writes its findings to `jobs/<session>/findings.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
 - With automatic review on, the watcher puts every PR of yours in the queue once per head: one never reviewed there (a
   new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
@@ -333,12 +311,9 @@ makes theirs wait, and theirs never make yours wait.
   `self-start` with `--recheck`, which prints `pass: a recheck since <head>` and the range (`git diff old..new`, or
   `git range-diff origin/<base> old new` after a rebase). The pass reads the range and the code it calls and that
   calls it, checks each earlier finding, raises a new one elsewhere only for a real defect, and never raises again one
-  marked Done or Not relevant. The record keeps `fullHead` (the last full review) and `recheck`; the card says
-  "recheck since 3b57126". A full review again: **Review now** (an asked entry, also at a head reviewed: its
-  findings marked Done or Not relevant stay settled), and by itself when 40 % or more of the PR's lines changed since
-  `fullHead` (GitHub's compare, measured when the head only added commits; a rebase is not measured), and with a
-  merge commit since the last review (it can hold any edit and range-diff skips it, as in `after_update()` for
-  others' PRs). Go first only moves a pass ahead. A rebase that changes no patch moves `fullHead` with the record.
+  marked Done or Not relevant. `self-start` says
+  "recheck since <head>" whenever the head differs from the last one read. A full review again: **Review now** (an
+  asked entry, also at a head reviewed: its findings marked Done or Not relevant stay settled).
   A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
   table in place of the old one.
 - Each finding's "fix" is the review's best fix, checked to close the problem: `prw review self-end` refuses one
@@ -358,7 +333,7 @@ makes theirs wait, and theirs never make yours wait.
 ### Conflict passes: a suggested resolution
 
 When main moves, the watcher's check tries each open PR's merge into main in pr-watch's own clone
-(`git merge-tree`, `bin/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
+(`git merge-tree`, `crates/features/rebase/`): no Claude, no usage, nothing checked out, never your folder. A PR in conflict
 is one event (*"conflicts with main after #12 merged: app.js"*) and, with **Suggest conflict fixes** (Settings › Automation)
 on, one short pass in its queue (PR reviews; none for your own PRs, whose conflict gets a conflict session), after the full reviews there:
 
@@ -372,80 +347,46 @@ on, one short pass in its queue (PR reviews; none for your own PRs, whose confli
 
 ### Failing-check passes: what failed, why, a suggested fix
 
-The cards' read already knows each PR's failing checks (others' PRs and yours, required or not). A check failing at
+The cards' read already knows each PR's failing required checks. A check failing at
 a PR's head is one event (*"test failed"*) and, with **Look into failing checks** on (Settings › Automation), one short pass in its queue,
 after the full reviews there, once per (head, check). Only a check GitHub requires gets a pass.
 One it does not require, such as a PR size labeler, blocks no merge: its event says *"no failing-check pass (not
 required)"*, and it gets no fold on GitHub.
 
 - `prw review checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
-  check, read in code: its attempts on this commit and the workflow's other runs there (red, then
-  green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last runs of
-  the same workflow (the same failure there: not the PR) and its artifacts. Each run's line has every attempt (*"attempt
-  1 failure, attempt 2 failure, attempt 3 queued"*), never only the newest. The session reads the failing test and the
-  code it runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder, without `-C`;
-  git's options that write a file or run a command, and gh's `--web`, stay refused. `checks-log <run>` prints the short
-  view of another run's log (with `--attempt <n>`: an attempt before its newest; with `--whole`: the run's whole failed
-  log, saved in a file of the pass's own folder to Read and Grep, and its path; a green run's whole log, as it has no
-  failed log), `checks-runs <workflow>` a workflow's last 15 runs on every branch (does it fail on other PRs too, does
-  it ever pass), `checks-summary <run>` a run's jobs, failed steps and annotations, and
-  `checks-artifact` downloads an artifact into its own folder (a scan's findings may be only there) and lists a Trivy
-  report's findings, one line each (severity, ID, package, versions, target), highest severity first.
-  `gh run view <run> --log-failed` is on its list only as written (nothing after it, no `>`), and so is
-  `gh pr view <n> --repo <host/owner/repo> --json baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup`
-  (the PR's branches, merge state and checks).
+  check, read in code: its attempts on this commit and the workflow's other runs there, its failed log's error lines
+  and end, main's last runs of the same workflow and its artifacts. The session reads the failing test and the code it
+  runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder, without `-C`; git's
+  options that write a file or run a command, and gh's `--web`, stay refused. These two are its only check words:
+  `checks-start` and `checks-end`.
 - It writes per check a verdict (the PR, slower since a commit, flaky or infra, and what to do) and what failed, why
-  and a suggested fix. A timing test (a measured number against a limit) gets its number read in main's earlier
-  runs' logs; when it climbs run after run, the verdict is *"slower since 4055370 (850 → 5090 ms)"*, never flaky or
-  re-run. It never suggests moving a failing test out of the required job, and never suggests splitting the PR.
-  `checks-end` puts them on GitHub as one fold per check, `❌ test (required) — the verdict` its line and the rest
-  inside, in a "Failing checks" section of the PR's triage note, edited in place (an edit notifies nobody); with no
-  triage note yet, one comment of its own, which the next triage note takes in. It prints the section as posted, so
-  the session checks its words without reading the PR. Your own PR: under the check's line on its My PRs card, with
-  Copy as prompt; nothing on GitHub.
-- Your own PR's red required check is yours to fix, whoever broke it (the ticket-workflow skill's rule). Its verdict
-  names the fix: in this PR, or in its own small PR to rebase this one on. A test already red on main or a flaky
-  test still gets a fix; flaky only when the same commit went red, then green. `checks-end` refuses a verdict that
-  says only "not this PR" or "re-run", and says why. A new failure of it on the same head, another attempt or run,
-  gets a new pass. Others' PRs keep one pass per (head, check) and today's verdicts.
-- A check that turns green leaves the section; the section goes, and the comment is deleted, when none is left. A
+  and a suggested fix. It never suggests moving a failing test out of the required job, and never suggests
+  splitting the PR. `checks-end` puts them on GitHub as one PR comment, **Failing checks at <sha>**, with a fold per
+  check, `❌ test (required) — the verdict` its line and the rest inside. It prints the comment as posted, so the
+  session checks its words without reading the PR. No failing-check pass runs on your own PR.
+- A check that turns green leaves the comment; the comment is deleted when none is left. A
   push starts over at the new head. No lock, approval or change request. The first look at a repo only notes what
   fails.
 
 ## A session you open *(without background sessions)*
 
-While a session runs, it follows the watcher live with a background monitor on `<state_dir>/events.log` and
-`<state_dir>/actions.log` (`bin/watch-events.sh`).
+A session you open follows no monitor: trouble shows in Errors and Health.
 
-- After a review, mark the PR seen: `prw review mark <repo> <pr> <head>`.
+- `prw review end-pass` marks the PR seen at the head it reviewed.
 - The dashboard shows a running review on its card (step, progress bar, what it waits for) and turns it red when the
   lock has not moved for 10 minutes.
 - The card of a running review shows who claimed it.
 
-**One session per review pass.** Only one session follows the events: the watch owner.
-
-- The dashboard header says **Watched by session 5e55a0b1** while its heartbeat is at most 3 minutes old, else
-  **Nobody is watching (last seen 14:02)**.
-- When nobody watches, the hook tells a new session to arm the monitor `bin/watch-events.sh <session>`. It follows the
-  two logs and sends a heartbeat every minute.
-- When another session watches, the hook says `another session is watching (<session>) - do not arm`, and tells it to
-  run `bin/watch-events.sh --wait <session>` in the background instead: silent, no usage.
-- When the owner closes, its heartbeat stops. A monitor left running by a session that was killed, or whose terminal
-  was closed, stops by itself at its next beat. 3 minutes later the waiting session prints one line and arms the
-  monitor.
-- A monitor that takes the watch first prints the PRs waiting for a pass (the same list as the hook), so an event
-  logged while nobody watched is not lost.
-
 **A pass does its bookkeeping in two calls**, so it spends fewer model turns on it:
 
-- `prw review start-pass <repo> <pr> <session>` claims the PR, posts the reviewing lock, starts its status loop
-  and prints what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
+- `prw review start-pass <repo> <pr>` claims the PR, posts the reviewing lock, starts its status loop
+  and prints the head, base, author and lock, then what the pass needs, its ticket among them: a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
   first status on: grey in the lock's stepper, as a step to come, with why on its line ("· Ticket skipped: no
   ticket"), **no ticket** on the card, and the review reads the PR against its description.
-- `prw review end-pass <repo> <pr> <session> <head> [--verdict approve|request|comment] [--note <file>]`
-  `[--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
-  the claim. A verdict the PR's settings forbid (below) is refused with exit 4, and nothing is done.
+- `prw review end-pass <repo> <pr> --head <sha> --verdict approve|request|comment|none` (or `--no-mark`, with no verdict)
+  `[--note <file>] [--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
+  the claim. A verdict the PR's settings forbid (below) is refused with exit 1, and nothing is done.
 - **No approval on a branch that must be updated first.** While the PR conflicts with main (on GitHub; while GitHub has no answer
   yet, the pass's own trial merge: `--conflicts <file,file>`) or its Stale main check is red, `end-pass` posts no approval and
   no "ready for approval": the push that updates the branch would dismiss it. The review is posted as always; the
@@ -460,15 +401,15 @@ While a session runs, it follows the watcher live with a background monitor on `
   override stops working on deploy"). Your own PRs: their private review still reads it against the code.
 - **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
   the title.") and the review record, never held with a change request: with nothing else open the pass approves
-  (auto approve) or says "ready for approval" (manual approve). `end-pass` refuses `--verdict request` (exit 4,
+  (auto approve) or says "ready for approval" (manual approve). `end-pass` refuses `--verdict request` (exit 1,
   nothing done) when the note's first line says so, no thread of the reviewer's is open and the PR is into the
   repo's default branch (a stacked PR is never approved). Your own PRs: unchanged.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
   could not take off is critical: the next check tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.
-- A second session is refused (exit 3, with the holder) and skips the event.
-- A claim expires after 2 hours. `prw review release <repo> <pr> <session>` drops it on a stop before the lock
-  (only its holder can). `claim`, `mark` and `release` stay as single steps.
+- A second session is refused (exit 2, with the holder) and skips the event.
+- A claim expires after 3 hours. `prw review release <repo> <pr>` drops it on a stop before the lock
+  (only its holder can).
 
 **The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
 and a stepper of the six steps under it: a bar per step and its name, green done, blue now, amber while it waits for

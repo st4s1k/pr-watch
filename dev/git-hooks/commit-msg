@@ -1,6 +1,0 @@
-#!/bin/sh
-# commit-msg: no Claude attribution in a commit here (the maintainer, 2026-10-15: "no co-authored plz"). Drops every
-# Co-Authored-By trailer, Claude Code's "Generated with Claude Code" line and its "Claude-Session:" link, then the
-# blank lines left at the end. Every clone's worktree uses it: dev/setup.sh githooks sets core.hooksPath to dev/git-hooks.
-grep -v -i -e '^co-authored-by:' -e '^claude-session:' -e 'generated with \[\{0,1\}claude code' "$1" |
-  awk 'NF { while (blank > 0) { print ""; blank-- } print; next } { blank++ }' > "$1.strip" && mv "$1.strip" "$1"

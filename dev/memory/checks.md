@@ -27,8 +27,8 @@
 | No ** glob over the whole Workspace | dev-guard wide-glob | a ** glob for the cargo check logs ran past 2 min and was stopped |
 | No edit of a file under dev/queue/ by hand: use run-queue.sh queue-add | dev-guard queue-edit | 2026-11-02 I edited the keychain item while its build ran and restored it from the queue branch |
 | An agent names its model (sonnet, or opus for a hard bug) | dev-guard agent-model | 94 Opus agents, mostly queue edits, took 8.4 % of the week of 2026-10-19 |
-| No Co-Authored-By or "Generated with Claude Code" line in a commit | dev/git-hooks/commit-msg | two spec commits carried the harness's trailer (2026-10-15) |
-| No personal or company string in a commit | dev/git-hooks/pre-commit (tests/strings.sh) | company words sat in old commits the public copy would have had to filter out |
+| No Co-Authored-By or "Generated with Claude Code" line in a commit | dev-git-hook (board-window/src/githooks.rs) | two spec commits carried the harness's trailer (2026-10-15) |
+| No personal or company string in a commit | dev-git-hook (board-window/src/githooks.rs, tests/strings.sh) | company words sat in old commits the public copy would have had to filter out |
 | Suggest /clear when a session grows big, after saving the topic | `dev/run-queue.sh session-size-reminder` (UserPromptSubmit hook) | a session reached 23 MB, rereading its transcript at every reply |
 | A new topic runs /settle first | UserPromptSubmit topic check (.claude/settings.local.json) | 2026-11-02 new topics opened without /settle |
 | A queued item has a Confirmed line with the maintainer's words | `run-queue.sh queue-add` | items were queued on a guess of what the maintainer had said |
@@ -118,7 +118,7 @@
 | A time in a note comes from date, run just before | .claude/settings.local.json | Wrote 19:20 and 19:21 into review-now-empty's notes at 19:05, then 19:18 at 19:17 |
 | The hand-over names the waiting topic whose message it carries | dev/board-window/src/settle.rs | On 2026-11-05 at about 19:20 the hand-over said "The maintainer's message" above sessions-plan-row's picture from 01:36, and I spent about twenty calls in old transcripts to find its source |
 | A time in a note comes from date, run just before | .claude/settings.local.json | Wrote 19:20 and 19:24 for two events in a sessions-plan-row note without reading them; the hook's reminder made me take them out a minute later |
-| Commits here carry no AI attribution lines | dev/git-hooks/commit-msg | ed18977b8 and c3a08803a reached main with a Claude-Session line, which the commit-msg hook did not drop |
+| Commits here carry no AI attribution lines | dev-git-hook (board-window/src/githooks.rs) | ed18977b8 and c3a08803a reached main with a Claude-Session line, which the commit-msg hook did not drop |
 | A build brief that adds a test says it is in Rust | dev/memory/git-and-github.md | 853f02c0f added a Python test of the commit-msg hook, since my brief named no language |
 | Before calling a leftover harmless, list every job that runs in that place. | dev/memory/talking-to-the-maintainer.md | At 23:07 I called orders#180's leftover files a tidy-up. At 23:15 its rebase failed on them until the 25-minute park. |
 | Stop an agent that runs a release only once the release is published. | dev/memory/dev-chat-role.md | I stopped two build agents while their release runs went on, so v1.301.2 and v1.301.3 were never published. |

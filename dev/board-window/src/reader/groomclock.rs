@@ -48,7 +48,11 @@ pub fn words(state: &Value, now: &Zoned) -> (String, String, String) {
         Some(at) if at + HOUR > now.timestamp().as_second() => (seen(at, now), format!("≤{}", ahead(at + HOUR, now))),
         Some(at) => (seen(at, now), "at the next look".to_string()),
     };
-    let mut tip = vec!["Code check: every hour, and at once when the queue changes.".to_string()];
+    let mut tip = vec![];
+    if state["sweep_off"] == true {
+        tip.push("Model sweeps are off until part 2 of the overseer lands (groom-check sweep on turns them on).".to_string());
+    }
+    tip.push("Code check: every hour, and at once when the queue changes.".to_string());
     tip.push(match secs("daily") {
         None => "Last daily sweep: none yet.".into(),
         Some(d) => format!("Last daily sweep: {}.", seen(d, now)),

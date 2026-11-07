@@ -136,3 +136,13 @@
 | This chat is always pr-watch-dev; nothing renames it | dev/memory/session-name.md | A topic hook renamed the chat away after the maintainer typed away mode |
 | Read and open a mockup before relaying its pick or quizzing on it | dev/board-window/src/pngread.rs | Relayed the agent's pick A and quizzed with only a path, unread and unopened |
 | Judge a layout by alignment and boxes before distance | dev/memory/judging-a-layout.md | Rated A on distance; missed its zigzag switches and table lines |
+| One build agent compiles at a time; a new one waits while the load is above twice the cores | dev/board-window/src/guard.rs | On 2026-11-07 four build agents ran beside the runners and the load reached 218 at 02:57 |
+| Quota left comes from the live read, never from a wait file | dev/memory/usage.md | I said Argon was used up until Wednesday from a stale wait file, while the tooltip showed 100 % left |
+| Ask a question again in full, never point back at it | dev/memory/talking-to-the-maintainer.md | I wrote that the dead-path questions still needed a yes, and the maintainer missed the question |
+| When a tool leaves its own job undone, fix the tool first | dev/memory/initiative.md | I offered to clear the groom's dead-path questions by hand |
+| Compare two pictures only in the same theme | dev/memory/judging-a-layout.md | I sent an agent to fix a blue checkbox that was the default theme's blue |
+| Check in code what an option gives before recommending it | dev/memory/talking-to-the-maintainer.md | I said a runner's Start would be the groom's manual run |
+| Restart the dev watch with run_in_background, never with & disown | dev/memory/machine-and-tools.md | I restarted the dev watch with & disown at 03:14 |
+| Before saying a fix ends an alert, list every way into that state | dev/memory/talking-to-the-maintainer.md | I wrote that v1.298.0 ends the In review alert of a waiting review; a push still moved the PR In review at once |
+| Why a review waits is read in actions.log, not in the dev runners' queue.log | dev/memory/talking-to-the-maintainer.md | I named the topic review-mac-wait from a dev runner hold; the review waited for its own fix session |
+| A dig writes local times; pr-watch.db and the logs keep UTC | dev/agents/dig.md | A dig gave #179's UTC times as local, and my next brief copied them |

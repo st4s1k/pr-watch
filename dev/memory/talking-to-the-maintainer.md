@@ -143,6 +143,14 @@ A missing test too. On 2026-11-05 I told the maintainer the Settings grid hover 
 for "hover" and "tip", and the test was named "a cell of the effective settings lights up". Read the whole list of
 test names before saying none covers a thing.
 
+A fix's reach too. On 2026-11-05 at 19:17 I wrote that v1.298.0 ends the In review alert of a waiting review. It
+changed only Review now. A push still moved the PR In review at once, as it had for #179. Before I say a fix ends an
+alert, I list every way into that state.
+
+A wait's cause too. On 2026-11-05 I named a topic review-mac-wait from the line "orders-179 waits for the Mac" in
+dev/state/queue.log. That line was the dev runners' hold. The review waited for #179's own fix session, as
+actions.log said. Why a review waits is read in actions.log.
+
 ## Never assume a balance
 
 Never assume a credit's total or remaining balance (API credit, cloud credit, usage credits). If it was not read from

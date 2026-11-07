@@ -6330,6 +6330,19 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Why: on 2026-11-07 the maintainer asked that each job say when it runs and that it can be set. In their quiz they
   picked a cron line with its words over three fixed choices. They also picked croner over cron and saffron, and the
   three timers in the same item. Tools item job-when.
+  Then (2026-11-07, 15:26). The jobs get a Jobs card of their own under the Runners card, with their table and a
+  Settings part of their own. The runners' Settings card keeps the five runners and By size. Each job's row starts with
+  Pause or Resume, then Session, as a runner's row does. A control that cannot act on a row stays in place, greyed, with
+  its reason in the hover. Run now is a flat icon of its own after Next run. It is not Play, because Play is Resume. No
+  bordered button with words sits inside a table. A job's Pause holds its next start and lets a running session finish.
+  That is the dev chat's pick, and Airflow's pause works the same way. The tests job keeps its one Pause.
+  Was: the Jobs table sat at the foot of the Runners card. The job rows sat in the runners' Settings card under Plan.
+  Run now was a bordered button with words. Only the triage had a Pause.
+  Why: the maintainer, from 14:45 to 15:13, "this button style has no place inside a table", "I want to be able to
+  pause any job I want", "put the pause before the session button", "I think we need a jobs section ... with a
+  separate settings section, not mix em all together in one settings section", "no pause button, no session button".
+  Then "yes" at 15:26 to the redrawn mock. Tools item "the Settings card lines up, and the jobs get a card of their
+  own".
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,
@@ -6616,6 +6629,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   row. Why: the maintainer, "two rows in by size table, one for plan another for build", "a well planned plan on max
   [doesn't need] a sonnet 5.5 on max as well", "also center the SML XL labels", "my yes" (tools item
   by-size-plan-and-build-rows).
+  Then (2026-11-07, 15:26). Every dropdown in a column has one width. Its text is at the left and its chevron at the right
+  edge, so a column's chevrons line up. By size lines up with the runners' table, and its heads S, M, L and XL stand at
+  the left over their text. Was: each face as wide as its text, and the size heads centred.
+  Why: the maintainer, 14:21, "chevrons should be all aligned in settings and I think by aligning the contents fo the
+  columns to the right". The dev chat picked one width for a column over text set to the right, because a label is
+  read from its start. Then "yes" at 15:26 to the mock.
 - **Chats settle by topic, not by size (2026-11-01).** Each topic has its own notes file (dev/topics/), kept in a
   done folder when finished; a new chat in the clone starts with only the open topics, one line each, like the skills
   list, and reads one topic's file when named. /settle checks the decision is recorded and the item queued, saves the

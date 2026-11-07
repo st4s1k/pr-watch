@@ -1,0 +1,106 @@
+// ---------- sessionview: one viewer for every session link, view only (look A of dev/mockups/session-view/) ----------
+// A press on any `[data-session-view=<id>]` (ui/sessionlink/) opens the session's screen card (GET /session/<id>/screen,
+// crates/features/pages) in the side column's place, where the chat opens: `.grid.viewing` hides the side column and the
+// viewer takes its cell, sticky. Under 820 px it is a bottom sheet (`body.viewsheet`). The card refreshes itself every
+// 2 s through htmx, which the page loads at the first open; an ended session's card has no refresh and is greyed. × and
+// Escape close it, the same link again closes it, another session's link switches it. Nothing here sends a key.
+// One pane at a time with the ticket chat (ui/sidechat/): each closes the other. Link in the Sessions sheet: the sheet gives way.
+const sessionView = (() => {
+  const SHEET = "(max-width: 820px)";
+  const WORDS = {                                       // what the card is now: the header's label and the foot line
+    live: ["View only · live", "Keys are not sent. Every 2 s while open."],
+    ended: ["View only · ended", "The session ended. This is its last screen."],
+    none: ["View only", "This session has no screen."],
+  };
+  let shown = "", opener = null, turn = 0, htmxReady = null;
+
+  const pane = () => document.getElementById("sessionView");
+  const sheet = () => window.matchMedia(SHEET).matches;
+  const grid = () => document.querySelector(".grid");
+
+  function loadHtmx() {                                 // vendored, no build step: once, at the first open; null when it did not load
+    if (!htmxReady) htmxReady = new Promise(done => {
+      if (window.htmx) return done(window.htmx);
+      const script = document.createElement("script");
+      script.src = api.url("/vendor/htmx.js");
+      script.onload = () => { window.htmx.config.historyEnabled = false; window.htmx.config.selfRequestsOnly = true; done(window.htmx); };
+      script.onerror = () => done(null);
+      document.head.appendChild(script);
+    });
+    return htmxReady;
+  }
+
+  async function read(id) {                             // the card, also a 404's "No screen for this session."
+    try { return await api.html(`/session/${encodeURIComponent(id)}/screen`); }
+    catch (failure) { return '<div class="screen none">The dashboard did not answer.</div>'; }
+  }
+
+  function made() {                                     // the viewer, made once, the grid's last child
+    let el = pane();
+    if (el) return el;
+    el = document.createElement("aside");
+    el.className = "sview"; el.id = "sessionView"; el.hidden = true;
+    el.innerHTML = `<div class="svhead"><b class="svname"></b><span class="svlab"><i class="svdot"></i><span class="svlabt"></span></span>
+      <span class="svg"></span><button type="button" class="svx" aria-label="Close"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+      <div class="svscreen" aria-live="off"></div><div class="svfoot"></div>`;
+    el.querySelector(".svx").onclick = close;
+    new MutationObserver(() => mark(el)).observe(el.querySelector(".svscreen"), {childList: true});   // htmx swaps the card: its state is read again
+    grid().appendChild(el);
+    return el;
+  }
+
+  function paint(el, state) {                           // the header's label and the foot line for live, ended or none
+    el.dataset.state = state;
+    el.querySelector(".svlabt").textContent = WORDS[state][0];
+    el.querySelector(".svfoot").textContent = WORDS[state][1];
+  }
+  function mark(el) {                                   // what the card now in it says; none in it (loading, closed): as it is
+    const card = el.querySelector(".screen");
+    if (card) paint(el, card.classList.contains("none") ? "none" : card.classList.contains("ended") ? "ended" : "live");
+  }
+
+  async function open(id, name, from) {
+    const el = made(), mine = ++turn;
+    shown = id; opener = from || null;
+    if (typeof sideChat !== "undefined") sideChat.close();
+    el.querySelector(".svname").textContent = name;
+    el.setAttribute("aria-label", `${name}, view only`);
+    el.querySelector(".svscreen").textContent = "";
+    el.hidden = false;
+    grid().classList.add("viewing");
+    document.body.classList.toggle("viewsheet", sheet());
+    el.querySelector(".svx").focus({preventScroll: true});
+    paint(el, "live");
+    const text = await read(id);
+    if (mine !== turn) return;                          // another session, or a close, came meanwhile
+    el.querySelector(".svscreen").innerHTML = text;
+    const htmx = await loadHtmx();
+    if (htmx && mine === turn) htmx.process(el.querySelector(".svscreen"));   // the card's own refresh starts
+  }
+
+  function close() {
+    const el = pane();
+    if (!shown || !el) return;
+    const from = opener && opener.isConnected ? opener : null;
+    shown = ""; opener = null; turn++;
+    el.querySelector(".svscreen").textContent = "";     // unmounted: nothing refreshes while it is closed
+    el.hidden = true;
+    grid().classList.remove("viewing");
+    document.body.classList.remove("viewsheet");
+    if (from) from.focus({preventScroll: true});
+  }
+
+  document.addEventListener("click", e => {
+    const link = e.target.closest("[data-session-view]");
+    if (!link) return;
+    e.preventDefault();
+    const id = link.dataset.sessionView, name = (link.querySelector(".slname") || link).textContent.trim() || id;
+    if (id === shown && !link.closest(".modal")) close(); else void open(id, name, link);   // in a sheet: it only opens
+  });
+  window.addEventListener("keydown", e => {            // on the way up: a sheet or a dialog on top closes first
+    if (e.key === "Escape" && shown && !e.defaultPrevented) { e.preventDefault(); close(); }
+  });
+  window.matchMedia(SHEET).addEventListener("change", e => { if (shown) document.body.classList.toggle("viewsheet", e.matches); });
+
+  return {open, close, shown: () => shown};
+})();

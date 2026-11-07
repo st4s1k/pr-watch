@@ -44,7 +44,7 @@ const sessionSheet = (() => {
     return html`<div class="scount">${plural(live, "live session")}${rogue ? html` · <b class="srogue">${rogue} rogue</b>` : ""}</div>
       ${rows.map(row => html`<div class=${"srow " + tone(row)} key=${(row.tmux || row.pid) + (row.startedAt || "")}>
         <span class="sdot" aria-hidden="true"></span>
-        <div class="smain"><div class="sname">${name(row)}</div>
+        <div class="smain"><div class="sname">${row.own ? name(row) : html`<${sessionLink.link} id=${row.id} name=${name(row)} ended=${row.state === "ended"}/>`}</div>
           <div class="sfacts" title=${row.detail || ""}>${facts(row, when)}</div></div>
         ${actions(row, local, onEndIt)}
       </div>`)}
@@ -122,7 +122,7 @@ const sessionSheet = (() => {
         <button id="sesClose">Close</button></div>
       <div id="sesList" aria-live="polite"></div></div>`;
     document.body.appendChild(frame);
-    frame.addEventListener("click", e => { if (e.target === frame) close(); });
+    frame.addEventListener("click", e => { if (e.target === frame || e.target.closest("[data-session-view]")) close(); });   // a session link: the viewer opens, the sheet gives way
     document.addEventListener("keydown", e => {         // Escape closes it when it is on top; before the page's own keys
       if (e.key === "Escape" && deps.top() === frame && close()) { e.preventDefault(); e.stopImmediatePropagation(); }
     });

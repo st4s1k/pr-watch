@@ -11,9 +11,10 @@ import { groomOn, groomPrompt, startedBy, sweepOn } from '../groom.ts'
 
 // A made-up world: its scope, the wants kept, the lock, the session's result; each step it took, in order. during: a
 // function the session calls (an add made meanwhile)
-function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {}, clean = false, sweep = null } = {}) {
+function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {}, clean = false, sweep = null,
+  summary = '1 dropped: Old (tools: shipped in abc1234) · 0 asked', told = { status: 'sent', why: '' } } = {}) {
   const w = {
-    t: '/t', repo: '/r', scope, steps: [], wants: [], locked, running: 0, tasks: [],
+    t: '/t', repo: '/r', scope, steps: [], wants: [], locked, running: 0, tasks: [], told: [],
     want: (lines) => w.wants.push(...lines),
     wanted: () => [...w.wants],
     take: () => w.wants.splice(0),
@@ -31,7 +32,11 @@ function world({ scope = 'queues', result = 'READY groom', locked = false, durin
     },
     groomed: () => w.steps.push('groomed'),
     begin: () => w.steps.push('begin'),
-    summary: () => '1 dropped: Old (tools: shipped in abc1234) · 0 asked',
+    summary: () => summary,
+    tell: (line) => {
+      w.told.push(line)
+      return told
+    },
     session: async (task, label) => {
       w.running++
       assert.equal(w.running, 1, 'two sessions at once')
@@ -148,10 +153,13 @@ test("the tools' groom: says its own list, and its task names the queue folder a
 test("the queues' task names the lists, the decisions, the new titles and the one last line", () => {
   const task = groomPrompt('/t', '/r', 'queues', ['New bug.'])
   assert.match(task, /New: "New bug\."\./)
-  assert.match(task, /\(\/t\/queue\/app\/\), the Bugs \(\/t\/queue\/bugs\/\), the Rust lane \(\/t\/queue\/rust\/\) and the parked ones .* the inbox's pending items \(\/t\/inbox\/\*\.item, /)
+  assert.match(task, /\(\/t\/queue\/app\/\), the Bugs \(\/t\/queue\/bugs\/\), the Rust lane \(\/t\/queue\/rust\/\), the parked ones .* the inbox's pending items \(\/t\/inbox\/\*\.item, /)
   assert.match(task, /against DECISIONS\.md \(git -C \/r show origin\/main:DECISIONS\.md/)
   assert.match(task, /git -C \/r log -5 -p origin\/main -- DECISIONS\.md/)
-  assert.match(task, /parked\/rust\/; ask about one/)
+  assert.match(task, /later\/rust\//)
+  assert.doesNotMatch(task, /ask about one, never drop it|never reorder/)
+  assert.match(task, /\/t\/run-queue\.sh groom move <queue\|bugs\|rust> "<title start>" queued "<why>"/)
+  assert.match(task, /Order only with a need, a pin or "Placed: last"/)
   assert.match(task, /proven: \/t\/run-queue\.sh groom drop <queue\|bugs\|rust> /)
   assert.ok(!task.includes('Once a day'))
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
@@ -221,4 +229,30 @@ test('a sweep while another groom holds the lock: not asked for, so not marked a
   assert.equal(await sweepOn(w), false)
   assert.deepEqual(w.steps, [])
   assert.equal(w.locked, true)
+})
+
+test('a session that moved something tells pr-watch-dev once, in the same words as queue.log', async () => {
+  const w = world({ summary: '1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted · 0 asked' })
+  await groomOn(w, 'Bugs', ['A bug.'])
+  assert.deepEqual(w.told, ['groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted · 0 asked'])
+  const s = world({ sweep: { kind: 'refill', count: 3, prompt: 'Refill.' }, summary: '0 to later · 0 deleted · 1 asked: C (rust: z)' })
+  await sweepOn(s)
+  assert.equal(s.told.length, 1, 'a sweep that asked did something too')
+})
+
+test('a session that did nothing tells nobody, but queue.log has its line', async () => {
+  const w = world({ summary: '0 to later · 0 deleted · 0 asked' })
+  await groomOn(w, 'Bugs', ['A bug.'])
+  assert.deepEqual(w.told, [])
+  assert.ok(w.steps.includes('say groom: 0 to later · 0 deleted · 0 asked'))
+  const s = world({ sweep: { kind: 'daily', count: 1, prompt: 'x' }, summary: '0 to later · 0 deleted · 0 asked' })
+  await sweepOn(s)
+  assert.deepEqual(s.told, [])
+})
+
+test('a dev chat that is not reached is one queue.log line', async () => {
+  const w = world({ told: { status: 'unreached', why: 'no live session named pr-watch-dev' } })
+  await groomOn(w, 'Bugs', ['A bug.'])
+  assert.equal(w.steps.filter((x) => x.startsWith('say groom: pr-watch-dev not reached')).length, 1)
+  assert.ok(w.steps.includes('say groom: pr-watch-dev not reached (no live session named pr-watch-dev)'))
 })

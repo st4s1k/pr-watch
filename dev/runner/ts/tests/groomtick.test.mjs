@@ -39,6 +39,13 @@ test('a weekly sweep due is started the same way', () => {
   assert.match(w.lines[0], /weekly/)
 })
 
+test('a refill due starts the sweep as a daily one does', () => {
+  const w = world('1 flagged, 0 other notes\nsweep due: refill')
+  groomLook(w)
+  assert.deepEqual(w.started, [[SWEEP, '/t/run-queue.sh groom sweep']])
+  assert.deepEqual(w.lines, ['watchdog: groom: a refill sweep is due, started'])
+})
+
 test('nothing due, or the check silent: nothing started', () => {
   for (const said of ['', '3 flagged, 0 other notes']) {
     const w = world(said)

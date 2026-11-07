@@ -4,7 +4,7 @@
 // in the queue, bugs and tools lanes), asks, begin and summary. The order itself: devboard/tests/order.test.ts. Run:
 //   node --no-warnings --test runner/ts/tests/groomtool.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ymdhm } from '../../../devboard/hooks/reader/clock.ts'
@@ -27,14 +27,37 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0 }) {
   const cuts = []
   const errors = []
   const folder = (lane) => join(d, 'queue', lane)
+  const where = (lane, state) => (state === 'queued' ? folder(lane) : join(d, 'queue', state, lane))
+  const moves = []
+  const removed = []
+  const replaced = []
+  const shift = (lane, name, from, to, how) => {    // a file from one state's folder to another's
+    mkdirSync(where(lane, to), { recursive: true })
+    renameSync(join(where(lane, from), name + '.item'), join(where(lane, to), name + '.item'))
+    moves.push([name, how])
+  }
   const tools = folder('tools')
   Object.assign(G.at, {
     turns: join(d, 'state', 'queue-turns.json'), record: join(d, 'state', 'groom.json'),
     now: () => NOW,
     queue: {                                        // the tools' queue folder, no git: the commit's message is the check
-      find: (lane, start) => readdirSync(folder(lane)).map((n) => n.slice(0, -5))
-        .find((n) => readFileSync(join(folder(lane), n + '.item'), 'utf8').startsWith('**' + start)) ?? null,
-      titleIn: (lane, name) => /^\*\*(.*?)\*\*/.exec(readFileSync(join(folder(lane), name + '.item'), 'utf8'))[1],
+      find: (lane, start, state = 'queued', exactOnly = false) => (existsSync(where(lane, state)) ? readdirSync(where(lane, state)) : []).map((n) => n.slice(0, -5))
+        .find((n) => {
+          const text = readFileSync(join(where(lane, state), n + '.item'), 'utf8')
+          return exactOnly ? text.startsWith(`**${start}`) && /^\*\*[^*]*?\.?\*\*/.exec(text)[0].replace(/\.?\*\*$/, '') === `**${start}` : text.startsWith('**' + start)
+        }) ?? null,
+      titleIn: (lane, name, state = 'queued') => /^\*\*(.*?)\*\*/.exec(readFileSync(join(where(lane, state), name + '.item'), 'utf8'))[1],
+      queueIt: (lane, name) => shift(lane, name, 'later', 'queued', 'queue-it'),
+      unpark: (lane, name, why) => shift(lane, name, 'parked', 'queued', `unpark ${why}`),
+      later: (lane, name, why) => shift(lane, name, 'queued', 'later', `later ${why}`),
+      remove: (lane, name, why) => {                // a later or parked item deleted
+        removed.push([name, why])
+        for (const state of ['later', 'parked']) rmSync(join(where(lane, state), name + '.item'), { force: true })
+      },
+      replace: (lane, name, text, state = 'queued') => {
+        replaced.push([name, state, text])
+        writeFileSync(join(where(lane, state), name + '.item'), text)
+      },
       drop: (lane, name, why) => {                  // to later/ when valuable, else deleted (queuedir.mjs)
         if (why.includes('unsaved')) return { refused: `tools/${name}.json: not in git yet, kept` }
         cuts.push([name, why])
@@ -53,7 +76,7 @@ function home(it, turns = { queue: 0, bugs: 0, testfix: 0, tools: 0 }) {
     return path
   }
   const saved2 = () => JSON.parse(readFileSync(G.at.turns, 'utf8'))
-  return { d, tools, commits, cuts, errors, file, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
+  return { d, tools, commits, cuts, errors, moves, removed, replaced, file, where, turns: saved2, record: () => JSON.parse(readFileSync(G.at.record, 'utf8')) }
 }
 
 // <fn>() with what it prints and warns kept: { value, out, err }
@@ -197,4 +220,79 @@ test("a groom session's begin keeps the asks the Rust code check wrote (by: chec
     { list: 'rust', title: 'From the check', why: 'w', by: 'check' }, { list: 'rust', title: 'From a session', why: 'w' }] }))
   G.begin('queues')
   assert.deepEqual(h.record().asks.map((a) => a.title), ['From the check'])
+})
+
+// The tools' queue with one item in each state, for the overseer's verbs
+function states(h) {
+  h.file('queue/tools/now.item', '**Now one.** *(S · feature)* x\n')
+  h.file('queue/later/tools/lat.item', '**Later one.** *(S · feature)* x\n')
+  h.file('queue/parked/tools/par.item', '**Parked one.** *(S · feature)* x\n')
+}
+
+test('move: a later item and a parked one go to queued, a queued one to later; saved, noted in changed', (it) => {
+  const h = home(it)
+  states(h)
+  G.begin('all')
+  assert.equal(captured(() => G.move('tools', 'Later', 'queued', 'its need is done')).value, true)
+  assert.equal(captured(() => G.move('tools', 'Parked', 'queued', 'the hold ended')).value, true)
+  assert.equal(captured(() => G.move('tools', 'Now', 'later', 'a decision says no')).value, true)
+  assert.deepEqual(h.moves, [['lat', 'queue-it'], ['par', 'unpark the hold ended'], ['now', 'later a decision says no']])
+  assert.deepEqual(h.commits, ['groom: Later one: later → queued', 'groom: Parked one: parked → queued', 'groom: Now one: queued → later'])
+  assert.equal(process.env.QUEUE_BY, 'the groom')
+  assert.deepEqual(h.record().changed.map((c) => [c.title, c.to]), [['Later one', 'queued'], ['Parked one', 'queued'], ['Now one', 'later']])
+  assert.equal(captured(() => G.move('tools', 'Nothing', 'queued', 'x')).value, false)   // no such item: said, nothing noted
+  assert.equal(h.record().changed.length, 3)
+})
+
+test('move to queued from an item that is queued already, or to a word that is no state, says so and moves nothing', (it) => {
+  const h = home(it)
+  states(h)
+  assert.equal(captured(() => G.move('tools', 'Now', 'queued', 'x')).value, false)
+  assert.equal(captured(() => G.move('tools', 'Later', 'parked', 'x')).value, false)
+  assert.deepEqual([h.moves, h.commits], [[], []])
+})
+
+test('drop: a later or a parked item is deleted with the proof, saved and noted', (it) => {
+  const h = home(it)
+  states(h)
+  assert.equal(captured(() => G.drop('tools', 'Later', 'in abc1234')).value, true)
+  assert.equal(captured(() => G.drop('tools', 'Parked', 'folded into Now one')).value, true)
+  assert.deepEqual(h.removed, [['lat', 'in abc1234'], ['par', 'folded into Now one']])
+  assert.deepEqual(h.commits, ['dropped: Later one.', 'dropped: Parked one.'])
+  assert.deepEqual(h.record().dropped.map((d) => [d.title, d.to]), [['Later one', 'deleted'], ['Parked one', 'deleted']])
+})
+
+test("words: a later item's text rewritten from a file, saved, noted as reworded", (it) => {
+  const h = home(it)
+  states(h)
+  const text = h.file('new.txt', '**Later one.** *(S · feature)* y\n')
+  assert.equal(captured(() => G.words('tools', 'Later', text)).value, true)
+  assert.deepEqual(h.replaced, [['lat', 'later', '**Later one.** *(S · feature)* y\n']])
+  assert.deepEqual(h.commits, ['groom: words of Later one'])
+  assert.deepEqual(h.record().changed.map((c) => [c.title, c.to]), [['Later one', 'reworded']])
+  assert.equal(captured(() => G.words('tools', 'Later', join(h.d, 'missing.txt'))).value, false)   // no such file: nothing changed
+  assert.equal(h.replaced.length, 1)
+})
+
+test('the summary counts items moved to queued and later and items reworded; begin all clears changed too', (it) => {
+  const h = home(it)
+  states(h)
+  G.begin('all')
+  captured(() => G.move('tools', 'Later', 'queued', 'x'))
+  captured(() => G.move('tools', 'Now', 'later', 'y'))
+  captured(() => G.words('tools', 'Parked', h.file('w.txt', '**Parked one.** *(S · feature)* z\n')))
+  assert.equal(G.summaryOf('all'), '1 to later: Now one (tools: y) · 1 to queued: Later one (tools: x) · 0 deleted · ' +
+    '1 reworded: Parked one (tools: words rewritten) · 0 asked')
+  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted · 0 asked', 'a scope sees only its lists')
+  G.begin('all')
+  assert.deepEqual([h.record().changed, h.record().dropped], [[], []])
+})
+
+test('a whole title in a later folder beats the start of a title in the queue', (it) => {
+  const h = home(it)
+  h.file('queue/tools/long.item', '**Groom digest line wider.** *(S · feature)* x\n')
+  h.file('queue/later/tools/short.item', '**Groom digest.** *(S · feature)* x\n')
+  assert.equal(captured(() => G.drop('tools', 'Groom digest', 'shipped in abc1234')).value, true)
+  assert.deepEqual(h.removed, [['short', 'shipped in abc1234']])   // the exact one, not the queued start match
+  assert.deepEqual(readdirSync(h.tools), ['long.item'])
 })

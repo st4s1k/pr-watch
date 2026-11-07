@@ -275,13 +275,17 @@ export function done(lane, name, mark) {
 // The item's whole text replaced by <text>: its fields and .md made from the text again; throws the fault's line when the
 // text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first. Words that open
 // without a bold title (a build wrote only the .md's words, 2026-10-30) keep the item's own head: title, tag, Queued ...
-export function replace(lane, name, text) {
-  const pair = pairAt('queued', lane, name)
+// <state>: where the item stands (queued, later or parked); a later or parked one keeps the queued, valuable, parked and cut
+// fields the new text does not give (the groom rewrites a path, not a reason)
+export function replace(lane, name, text, state = 'queued') {
+  const pair = pairAt(state, lane, name)
   const old = isRefused(pair) ? pair : readItem(ROOT, pair)
   const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
   const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
-  const wrote = isRefused(got) ? got : writePair(ROOT, 'queued',
-    { ...got.item, group: old.group, steps: old.steps, content: [...got.item.content, ...old.content.slice(1)] }, got.md)
+  const kept = isRefused(got) || state === 'queued' ? {} : Object.fromEntries(
+    ['queued', 'valuable', 'parked', 'cut'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
+  const wrote = isRefused(got) ? got : writePair(ROOT, state,
+    { ...got.item, ...kept, group: old.group, steps: old.steps, content: [...got.item.content, ...old.content.slice(1)] }, got.md)
   if (isRefused(wrote)) throw new Error(wrote.refused)
 }
 
@@ -609,7 +613,7 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
                                                       was replaced leaves outright
   run-queue.sh queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
                                                       word cuts a queued one as drop does; <word> starts the commit's line
-  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built)
+  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later or parked)
   run-queue.sh queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
   run-queue.sh queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
@@ -619,7 +623,7 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
 <lane>: ${LANES.join(', ')}`
 
 // Where a verb looks for its item, in this order; the others: queued
-const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'] }
+const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'], replace: ['queued', 'later', 'parked'] }
 const SHORT = ['unpark', 'queue-it']                // verbs with no word after the name
 
 // One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
@@ -665,7 +669,7 @@ export function run(args) {
     if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)
     if (how === 'remove') return saved(last === 'parked' || state !== 'queued' ? remove(lane, name) : drop(lane, name, last), `${last}: ${title}`)
     try {
-      replace(lane, name, readFileSync(last, 'utf8'))
+      replace(lane, name, readFileSync(last, 'utf8'), state)
     } catch (e) {
       return e.message                              // the new text makes no item: said, nothing committed
     }

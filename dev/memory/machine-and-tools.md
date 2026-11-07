@@ -148,3 +148,8 @@ build agent type vanished until the file was rebuilt from e16d9213b.
 
 The dev watch restarts with Bash run_in_background, never with `& disown`: a disowned watch exits with no notice. On
 2026-11-07 at 03:14 I restarted it with `& disown` and had to stop it and start it again.
+
+A build agent never waits on the Mac's load. On 2026-11-07 at 03:51 I added a dev guard rule that refused one above
+twice the cores. On 2026-11-08 at 00:44 the maintainer called it unpredictable, and at 00:45 said "let's not keep mac
+coolers rusting useless". The rule is gone (552aec0bc). Heavy jobs still run under `nice -n 10`, so their sessions
+come first.

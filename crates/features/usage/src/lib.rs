@@ -13,6 +13,8 @@ mod store;
 pub mod units;
 pub mod week;
 mod words;
+
+pub use words::TURN_ON;
 mod zigzag;
 
 pub use share::Pass;

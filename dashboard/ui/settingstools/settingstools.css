@@ -33,6 +33,7 @@
   .unums .big { font-size: var(--size-heading); font-weight: 600; color: var(--title); }
   .unums .small { color: var(--muted); font-size: var(--size-small); }
   .unums .small.warn, .unums .big.warn { color: var(--amber); }
+  .cfgsec:has(#f-usage_read:not(:checked)) .unums > :not(.hint) { opacity: .5; pointer-events: none; }   /* the read is off: the figures grey, the line that says how to turn it on stays bright */
   .uchartbox { display: flex; flex-direction: column; gap: var(--space-xs); align-items: flex-start; max-width: 100%; }
   .uchartbox:has(option[value="week"]:checked) .uview[data-view="day"], .uchartbox:has(option[value="day"]:checked) .uview[data-view="week"] { display: none; }
   .uview { display: flex; flex-direction: column; gap: 2px; max-width: 100%; }

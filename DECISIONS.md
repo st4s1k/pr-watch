@@ -191,6 +191,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "there's this dark rounded background on hover ... is that how inputs were decided?"; his quiz pick at 12:31: "Build B
   (Recommended)". Was: a dark rounded box with the accent line on hover and in focus. A dropdown under the pointer had
   an accent line and chevron, and a ring in focus.
+  Then (2026-11-07): a box that turns other content on greys it while the box is off. Everything it controls is at half strength and takes no click, as a disabled box already does. That is the
+  numbers, the words, the pickers and the clock fields. The parts keep `disabled` for the keyboard. The "?" stays live. The line "Turn on the read to see your plan and
+  this in %." stays bright. The boxes: Read my plan's usage (its figures, the four limits), Working hours (From, to),
+  and Resume with its Gap and Outside the hours. Why, the maintainer at 12:49: "if a checkbox and text controls some content
+  underneath, if checkbox is off, content is grayed out, for exaple for read my plan's usage"; his quiz pick at 13:00: "B,
+  hint stays bright (Recommended)". Was: only the controls were dimmed, by the browser. The figures, the names, "From" and
+  "to" stayed bright. Resume's Gap and Outside the hours were never gated.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

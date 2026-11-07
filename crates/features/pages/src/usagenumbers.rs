@@ -29,7 +29,7 @@ async fn numbers(State(pages): State<Pages>) -> Response {
     let data = match found {
         Ok(found) => {
             json!({"loaded": true, "read": found["read"], "lines": found["lines"], "failed": found["failed"],
-                "head": found["head"], "waits": found["waits"], "kinds": found["kinds"], "spend": found["spend"],
+                "head": found["head"], "waits": found["waits"], "kinds": found["kinds"], "spend": found["spend"], "hint": prw_usage::TURN_ON,
                 "chart": if found["chart"].is_null() { Value::Null } else { usagechart::views(&found["chart"]) },
                 "error": ""})
         }

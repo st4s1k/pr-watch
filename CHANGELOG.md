@@ -23,6 +23,13 @@ shows it before an update and in "What's new". The sections from before the firs
   line stays grey. While you type, the line is thicker and in the theme's accent, with no box. Before, a dark rounded
   box with a green line showed on hover.
 
+### A box that is off greys what it controls
+
+- **Changed** With "Read my plan's usage", "Working hours" or "Resume" off, the figures, names, pickers and time fields
+  they control go to half strength and take no click. The "?" still opens its help, and the line that says how to turn
+  the read on stays bright. Before, only the pickers dimmed.
+- **Fixed** Resume's Gap and "Outside the hours" now wait for their box too. They are greyed while it is off.
+
 ### Mark closes a teammate's comment again
 
 - **Fixed** A comment you mark Done or Not relevant in its menu is closed: it leaves the card's open comments and their

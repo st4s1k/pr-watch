@@ -233,7 +233,15 @@ pub static SETTINGS: &[Setting] = &[
             gated(part("to", "working_hours.to", Kind::Clock), "working_hours.on"),
         ],
     },
-    one!("Outside the hours", "checking", true, "after_hours_interval", Kind::Time("after"), "Time between checks outside the hours. No notifications then. Manual: none by itself."),
+    Setting {
+        name: "Outside the hours",
+        section: "checking",
+        advanced: true,
+        group: "",
+        jira: false,
+        help: "Time between checks outside the hours. No notifications then. Manual: none by itself.",
+        parts: &[gated(part("", "after_hours_interval", Kind::Time("after")), "working_hours.on")],
+    },
     counted!("Still failing after", "checking", true, "errors.still_failing_minutes", "(min)", "Minutes. An error that goes on notifies again after this long. 0: only the first time."),
     // Automation
     grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
@@ -319,7 +327,7 @@ pub static SETTINGS: &[Setting] = &[
         help: "Resume what a stop held back by itself, after this gap.",
         parts: &[
             part("Resume", "usage.resume", Kind::Switch),
-            part("Gap", "usage.gap", Kind::Number),
+            gated(part("Gap", "usage.gap", Kind::Number), "usage.resume"),
         ],
     },
     // My PRs

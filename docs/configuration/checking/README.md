@@ -46,6 +46,8 @@ How often it still checks outside the hours, quietly: PRs that came in are queue
 error notifies. **Manual**: no check by itself outside the hours, only Check now. The first check of the working
 hours comes at once.
 
+While Working hours is off, this row and the From and to fields are greyed and take no click.
+
 Key `after_hours_interval`, default `3600` (1 h), in seconds. Rule: at least 1 min, or Manual.
 
 ### Notifications

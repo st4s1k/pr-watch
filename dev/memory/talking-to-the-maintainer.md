@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-07T03:35:36.653Z
+  modified: 2026-11-07T10:44:13.087Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -96,6 +96,9 @@ Again on 2026-11-05 at 17:58, I said a new item would be first in the rust lane 
 `dev/state/vip-rust.json` had "My tickets in Rust: Start" marked first since 14:14. Say a place only once the item is
 queued, from that file or the board. The vip command had said "builds first" for every mark. Since db3636d2a it names
 the item it builds after.
+Counts too. On 2026-11-07 at 12:40 I told the maintainer that 71 texts in dev/queue/items belonged to no queue, and
+that they would be deleted. I had matched file names only. A folded item lists its other parts in `content`, and all
+71 were such parts. Before I state a count of a store, I count it the way its own code links the files.
 
 Reasons too: 2026-10-30 I gave "Tailscale points at that port" as the saved port's reason, but Tailscale had been removed long before (DECISIONS "Phone access is Same Wi-Fi only"). Before giving a reason that names a part of the app, grep DECISIONS for it.
 

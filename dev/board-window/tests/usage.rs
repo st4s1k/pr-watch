@@ -396,3 +396,46 @@ fn three_figures_sit_two_by_two() {
         assert!(runs.y > week.y + 8.0 && (runs.x - week.x).abs() < 4.0, "Runs out under This week at {window}");
     }
 }
+
+/// The week as it is on 2026-11-07: 82.9 % used with 74.7 % of the week gone, used at an even pace
+fn even_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode) {
+    common::usage(r, |u| {
+        u.gate.mode = mode;
+        u.keep = Some(10.0);
+        if let Ok(Some(s)) = &mut u.series {
+            let to = (0..=498).map(|i| i as f64 * 0.15).collect::<Vec<f64>>();
+            s.points = to.iter().map(|x| [*x, x * 82.9 / 74.7]).collect();
+            s.builds = to.iter().map(|x| [*x, 0.0]).collect();
+            s.prwatch = to.iter().map(|x| [*x, 0.0]).collect();
+            s.from = 0.0;
+        }
+    });
+    let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");
+    prw_dev::chart::fill_in(r, &tz);
+}
+
+/// The 2026-11-07 dig: in share mode the card said "Not this week" at 82.9 % used with 74.7 % of the week gone, when the
+/// week runs out on Sunday before the Monday reset; the Day view's path (zigzag) knows it, the card read the plan alone
+#[test]
+fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_reset() {
+    use prw_dev::reader::gaterule::Mode;
+    for mode in [Mode::Share, Mode::Whole, Mode::Workdays] {
+        let mut r = saved();
+        even_week(&mut r, mode);
+        let h = drawn_from(Board::new(r), WIDE);
+        let words = words_in_usage(&h);
+        assert!(!words.iter().any(|x| x.words == "Not this week"), "{mode:?}: the card says Not this week");
+        let time = words.iter().find(|x| x.words.starts_with("Sun 14") || x.words.starts_with("Sun 15")).unwrap_or_else(|| panic!("{mode:?}: no run-out time on Sunday afternoon in {:?}", words.iter().map(|x| &x.words).collect::<Vec<_>>()));
+        assert_eq!(time.colour, prw_dev::theme::RED, "{mode:?}: the run-out time is not red");
+    }
+}
+
+/// A mode with a plan of its own keeps the plan's time (auto (daily) of the saved read runs out Sunday 21:17 in its plan)
+#[test]
+fn runs_out_keeps_the_plan_s_time_in_a_mode_with_a_plan() {
+    let r = saved();
+    let out = r["usage"]["chart"]["plan"]["out"].as_f64().expect("a plan that runs out");
+    assert!((out - 94.218).abs() < 0.01, "the saved plan changed: {out}");
+    let h = drawn_from(Board::new(r), WIDE);
+    assert!(words_in_usage(&h).iter().any(|x| x.words == "Sun 21:17"), "the card does not show the plan's Sun 21:17");
+}

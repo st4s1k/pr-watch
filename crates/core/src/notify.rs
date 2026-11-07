@@ -24,6 +24,7 @@ pub struct Extra<'a> {
 
 impl Extra<'_> {
     /// The app's options for it: `--subtitle`, `--url`, `--group`, each only when it is set.
+    #[cfg(target_os = "macos")]
     fn options(&self) -> Vec<&str> {
         [
             ("--subtitle", self.subtitle),

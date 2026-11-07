@@ -7,20 +7,23 @@ import { short } from './names.ts'
 export const CARGO_MISSING = 'cargo missing'      // the step cargo.cargo names when the program is not there
 export const RUST = /^(rust\/|crates\/|Cargo\.(toml|lock)$)/   // the files that start it: under crates/ (rust/ until the rename), the root Cargo.toml and Cargo.lock
 
-// The Rust runner's note, added to its build prompt (buildloop.ts's LANE_NOTE)
-export const RUST_NOTE = ' You are the RUST runner: your build folder is ../pr-watch-work/rust wherever the steps say ' +
-  'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/rust-fix. Your item moves one piece of PR Watch ' +
-  "into `prw` (crates/) by the rules of dev/specs/rust-migration.md. Use cargo by its path, `$HOME/.cargo/bin/cargo`, never " +
-  'through PATH. Before READY, at the build folder root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo ' +
-  'test <each test you wrote, by name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac); the runner checks the same before it ships. Windows and Linux run ' +
-  "once a day on main's head (runner/ts/systemsday.ts), never before a ship; if you must test on Linux, only through " +
-  "`run-queue.sh linux-test <your build folder>` (one named container, always removed), never your own `docker run`. " +
-  'Build straight from the part of the spec your item names (the maintainer, 2026-10-30: "No plan or review sessions", "One end-to-end test each"): step 4, the review, is ' +
-  'skipped whatever the size. Tests: one end-to-end test that runs `prw` as a program with the fake gh. Also one test of ' +
-  "its own for each irreversible act your item names (a git push with a lease, a rebase's force push, a merge, a GitHub " +
-  "comment or review post, a Jira write), each written first and seen failing, as the item's Act tests list them. Write " +
-  'unit tests only for the state machine and time math. Your push is released at once, like an app push (the maintainer, 2026-11-06): when it changes ' +
+// What a build prompt says about cargo, for every lane that builds Rust (buildloop.ts: the feature, bug and Refactor runners)
+export const CARGO_NOTE = ' Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder ' +
+  'root: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo nextest run <each test you wrote, by ' +
+  'name>` must pass, never the whole suite (the runner\'s check runs it, one at a time on this Mac); the runner checks the ' +
+  "same before it ships. Windows and Linux run once a day on main's head (runner/ts/systemsday.ts), never before a ship; " +
+  'if you must test on Linux, only through `run-queue.sh linux-test <your build folder>` (one named container, always ' +
+  'removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes ' +
   'what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.'
+
+// The Refactor runner's note, added to its build prompt (buildloop.ts): an item that makes the code better and keeps what
+// the app does (DECISIONS "The Refactor lane makes the code better and changes no behaviour", 2026-11-08)
+export const REFACTOR_NOTE = ' You are the REFACTOR runner: your build folder is ../pr-watch-work/refactor wherever the steps say ' +
+  'dev/ or ../pr-watch-work/dev, and your fix folder is ../pr-watch-work/refactor-fix. Your item makes the code faster, ' +
+  'simpler or closer to Rust\'s own idiom and changes no behaviour: its tests pass unchanged, and you change no test to make ' +
+  'it so (add one only where the item asks). It names its gain as a number (ms saved, lines deleted, lints cleared): say ' +
+  'the number in the commit. If the work needs a behaviour change, or the item has no number, end with FAILED and say so.' +
+  CARGO_NOTE
 
 // The tests nextest names as failed, timed out or leaky in its output, each once ("FAIL [ 0.9s] ( 3/9) crate test_name")
 export function failedTests(log: string): string[] {

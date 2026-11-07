@@ -21,7 +21,7 @@
 // items.rs reads an item file, typed and checked as devboard/hooks/reader/item.ts checks it; parked.rs and later.rs make
 // every lane's Parked and Later rows from them; waiting.rs the Waiting card's inbox, groom, docs sweep and "Needs your
 // answer"; when.rs says a time.
-// flight.rs makes the In flight of the Features, Bugs, Tests and Rust lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs
+// flight.rs makes the In flight of the Features, Bugs, Tests and Refactor lanes (hang.rs: when a stage is stuck; stages.rs, buildspan.rs
 // and parts.rs: its words), tools.rs the Tools lane's, queue and flight, from the record whoever builds writes (part 7 and 8).
 // testsjob.rs makes the tests job (jobs.rs: its runs in queue.log) and suitelog.rs a release's suite log (part 9).
 // errors.rs (with landed.rs) makes the Errors card, releases.rs (with boards.rs) the Released card and systems.rs the red
@@ -245,10 +245,10 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     read.insert("unread".into(), json!(unread));
 }
 
-/// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Rust runners'
+/// What each runner's builds usually take, minutes (the middle of its last 10), by lane key: the bug, tests and Refactor runners'
 /// own, else the feature runner's; the tools runner's own alone
 pub fn usual_builds(apart: &[(&'static str, Vec<String>)]) -> Vec<(&'static str, Option<f64>)> {
     let of = |key: &str| apart.iter().find(|(k, _)| *k == key).and_then(|(_, l)| ship::build_minutes(l)).filter(|m| *m != 0.0);
     let own = |key: &'static str| (key, of(key).or_else(|| of("queue")));
-    vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("rust"), own("rust2")]
+    vec![("queue", of("queue")), own("bugs"), own("testfix"), ("tools", of("tools")), own("refactor"), own("refactor2")]
 }

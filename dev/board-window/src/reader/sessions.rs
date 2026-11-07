@@ -96,7 +96,7 @@ pub struct RunnerSession {
     pub label: String,
     pub pid: String,
     pub minutes: u64,
-    /// bugs, testfix, tools or rust by the runner's tmux tree, errors for triage, "" for the feature runner's
+    /// bugs, testfix, tools or refactor by the runner's tmux tree, errors for triage, "" for the feature runner's
     pub lane: String,
     pub cost: Result<Cost, String>,
     pub runs_on: Result<RunsOn, String>,
@@ -191,7 +191,7 @@ fn runner_sessions(kept: &mut Kept, dirs: &Dirs, table: &[Proc], panes: &[(Strin
     if found.is_empty() {
         return vec![];
     }
-    let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("rust", "pr-watch-rust"), ("rust2", "pr-watch-rust-2")];
+    let lanes = [("bugs", "pr-watch-bugs"), ("testfix", "pr-watch-testfix"), ("tools", "pr-watch-tools-runner"), ("refactor", "pr-watch-refactor"), ("refactor2", "pr-watch-refactor-2")];
     let trees = procs::trees_in(table, panes, &lanes.map(|(_, tmux)| tmux));
     let answers = answers(&dirs.tools.join("sessions"));
     found

@@ -46,7 +46,7 @@ pub fn set_stop(r: &mut Value, how: How) {
     hold(r, |h| h.stop = Some(Stop { how, since: "09:00".into(), waits: String::new(), ended: String::new() }));
 }
 
-/// The runner of a lane (queue, bugs, testfix, tools or rust) as the read made it, or why it could not be read
+/// The runner of a lane (queue, bugs, testfix, tools or refactor) as the read made it, or why it could not be read
 pub fn runner_of(r: &Value, lane: &str) -> Result<Runner, String> {
     serde_json::from_value(r["runners"][lane].clone()).unwrap_or_else(|e| Err(e.to_string()))
 }

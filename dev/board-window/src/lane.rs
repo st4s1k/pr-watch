@@ -1,4 +1,4 @@
-// The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Rust: its state as a
+// The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Refactor: its state as a
 // pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
 use crate::cards::{line, part, rule, section, Head};
@@ -14,7 +14,7 @@ use crate::icons::Icon;
 use crate::lanehead::lane_head;
 use crate::parts::{fact, Fact};
 use crate::reader::flight::InFlight;
-use crate::read::{lanes, second_rust, usage, Lane};
+use crate::read::{lanes, second_refactor, usage, Lane};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
 use crate::theme::{Tone, RED};
 use crate::tree::LANE_GAP;
@@ -45,13 +45,13 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
             sessionview::under(ui, b, l.key);
-            if l.key == "rust" {
-                let second = second_rust(&b.read);
+            if l.key == "refactor" {
+                let second = second_refactor(&b.read);
                 // builder 2 shows while it runs or builds; off, nothing is drawn
                 if second.runner.as_ref().is_ok_and(|r| r.running) || matches!(second.flight, Ok(InFlight::Item(_))) {
                     flight(ui, b, &second, unit);
                 }
-                sessionview::under(ui, b, "rust2");
+                sessionview::under(ui, b, "refactor2");
             }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);

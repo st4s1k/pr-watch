@@ -54,5 +54,5 @@ export function facts(f) {
   })()
   return { now: new Date(), watchdogLook: mtime(join(f.s, '.watchdog-up')), up, ...heldNow(f), restarts: new Set(names.filter((n) => n.startsWith('.restart-')).map((n) => n.slice(9))),
     lines: pastLines(f.log), lastLook: iso(readText(join(f.s, '.progress-seen')).trim()), health: readJson(join(f.s, 'health.json')) ?? {}, logsDay: readText(join(f.s, '.logs-day')).trim(),
-    builders: buildersOf(readText(join(f.s, 'sessions.json')), 'rust'), folders, board }
+    builders: buildersOf(readText(join(f.s, 'sessions.json')), 'refactor'), folders, board }
 }

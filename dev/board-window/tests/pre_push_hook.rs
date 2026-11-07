@@ -58,11 +58,11 @@ fn sleeper() -> Child {
 #[test]
 fn a_push_to_main_waits_for_a_live_holder_and_says_what_for_once() {
     let mut other = sleeper();
-    let lock = lock_for(other.id(), "the second Rust runner: release v1.306.0", 1);
+    let lock = lock_for(other.id(), "the second Refactor runner: release v1.306.0", 1);
     let (code, said) = code_within(hook(&lock, "refs/heads/main"), 1.5);
     other.kill().unwrap();
     assert_eq!(code, None, "still waiting when the test stopped it");
-    assert_eq!(said, "Push to main waits for the second Rust runner's release v1.306.0\n");
+    assert_eq!(said, "Push to main waits for the second Refactor runner's release v1.306.0\n");
 }
 
 #[test]

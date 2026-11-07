@@ -8,13 +8,13 @@ use crate::reader::settings::{by_size, job, lane, model_ok, LaneSet, Source, BY_
 use serde_json::{json, Map, Value};
 use std::path::Path;
 
-const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "rust"]; // a runner's name here, its row in LANES by place
+const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"]; // a runner's name here, its row in LANES by place
 const PARTS: [&str; 6] = ["plan.model", "plan.effort", "build.model", "build.effort", "workflows", "source"];
 const SOURCES: [&str; 3] = ["subscription", "api", "antigravity"];
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
-pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|rust> \
+pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
 <plan.model|plan.effort|build.model|build.effort|workflows|source> [value] | \
 <groom|docsweep|doctor|triage> <model|effort|source> <value> | keep-logs-days <7 to 365> | \
 by-size <plan|build> <S|M|L|XL> <effort>";
@@ -123,7 +123,7 @@ fn lane_part(tools: &Path, runner: &str, part: &str, value: Option<&str>) -> Res
     let (key, id) = LANES[at.unwrap_or_default()];
     edit(tools, |all| {
         let got = all.get(id).or_else(|| all.get(key)).and_then(Value::as_object).cloned().unwrap_or_default();
-        let mut now = Value::Object(got.clone()); // every key stays (rust.builders too); the checked parts go over it
+        let mut now = Value::Object(got.clone()); // every key stays (refactor.builders too); the checked parts go over it
         for (part, value) in lane_json(&lane(&got, id)).as_object().into_iter().flatten() {
             now[part] = value.clone();
         }

@@ -107,7 +107,7 @@ fn parked_noun(lane: &str) -> &str {
         "bugs" => "bug",
         "testfix" => "test",
         "tools" => "tools item",
-        _ => "Rust item",
+        _ => "Refactor item",
     }
 }
 

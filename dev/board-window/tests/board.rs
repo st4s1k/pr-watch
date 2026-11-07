@@ -51,12 +51,12 @@ const CARDS: [&str; 35] = [
     "TESTS PARKED",
     "TESTS LATER",
     "TOOLS",
-    "RUST",
-    "RUST IN FLIGHT",
-    "RUST QUEUE",
-    "RUST DONE",
-    "RUST PARKED",
-    "RUST LATER",
+    "REFACTOR",
+    "REFACTOR IN FLIGHT",
+    "REFACTOR QUEUE",
+    "REFACTOR DONE",
+    "REFACTOR PARKED",
+    "REFACTOR LATER",
 ];
 
 /// The sections and the lanes: each a card as wide as the others
@@ -72,7 +72,7 @@ const SECTIONS: [&str; 12] = [
     "BUGS",
     "TESTS",
     "TOOLS",
-    "RUST",
+    "REFACTOR",
 ];
 
 /// Each button's face and how many the board has at least: Pause all and Stop all on Runners, Pause on each runner's row (5), Pause runner on each open
@@ -114,7 +114,7 @@ fn reading(h: &Harness<'static, Board>) -> Vec<Drawn> {
     cards
 }
 
-const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Rust"];
+const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 /// The cards folded at first (lib.rs's FOLDED), by their titles
 const FOLDED: [&str; 5] = ["Settings", "Notifications", "Errors", "Sessions", "Tools"];
@@ -733,18 +733,18 @@ fn every_state_the_read_can_be_in_draws_without_a_panic() {
     };
     states.push(("everything paused by you", with(&|r| {
         common::set_top_pause(r, "09:00");
-        common::set_lane_pauses(r, &[("queue", "09:00"), ("bugs", "09:00"), ("testfix", "09:00"), ("tools", "09:00"), ("rust", "09:00"), ("tests", "09:00")]);
+        common::set_lane_pauses(r, &[("queue", "09:00"), ("bugs", "09:00"), ("testfix", "09:00"), ("tools", "09:00"), ("refactor", "09:00"), ("tests", "09:00")]);
     })));
     states.push(("stopped", with(&|r| common::set_stop(r, prw_dev::reader::holds::How::After))));
     states.push(("no runner runs", with(&|r| {
-        for k in ["queue", "bugs", "testfix", "tools", "rust"] {
+        for k in ["queue", "bugs", "testfix", "tools", "refactor"] {
             common::runner(r, k, |x| x.running = false);
         }
     })));
     states.push(("the tests job off", with(&|r| common::tests_job(r, |j| j.state = JobState::Off))));
     states.push(("later items in every lane", with(&|r| {
         let one = json!({"rows": [{"title": "A later item", "day": "10-22 23:24", "valuable": "kept", "id": "later-item"}]});
-        r["later"] = json!({"queue": one, "bugs": one, "testfix": one, "tools": one, "rust": one});
+        r["later"] = json!({"queue": one, "bugs": one, "testfix": one, "tools": one, "refactor": one});
     })));
     states.push(("no session, no cleanup, no chart", with(&|r| {
         r["sessions"] = json!({});

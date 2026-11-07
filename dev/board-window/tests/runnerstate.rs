@@ -130,31 +130,31 @@ fn the_whole_week_pauses_the_feature_runner_not_at_all() {
 fn an_empty_queue_stops_with_no_fault() {
     let t = Tools::new("empty");
     let case = Case::new(BOTH);
-    let all = case.read(&t, &["2026-10-30 09:00 [rust] start: Rust item", "2026-10-30 09:30 [rust] stopping: the queue is empty"]);
-    let rust = of(&all, "rust");
-    let why = rust.stopped.clone().unwrap();
-    assert_eq!((rust.state, rust.running), (State::Stopped, false));
-    assert_eq!((why.item.as_str(), why.why.as_str(), why.time.as_str()), ("Rust item", "the queue is empty", "09:30"));
+    let all = case.read(&t, &["2026-10-30 09:00 [refactor] start: Refactor item", "2026-10-30 09:30 [refactor] stopping: the queue is empty"]);
+    let refactor = of(&all, "refactor");
+    let why = refactor.stopped.clone().unwrap();
+    assert_eq!((refactor.state, refactor.running), (State::Stopped, false));
+    assert_eq!((why.item.as_str(), why.why.as_str(), why.time.as_str()), ("Refactor item", "the queue is empty", "09:30"));
     assert!(calm(&why), "an empty queue is no fault");
-    let broke = case.read(&t, &["2026-10-30 09:30 [rust] stopping: the build broke"]);
-    assert!(!calm(&of(&broke, "rust").stopped.unwrap()));
-    let mut all = case.read(&t, &["2026-10-30 09:30 [rust] stopping: the build broke"]);
+    let broke = case.read(&t, &["2026-10-30 09:30 [refactor] stopping: the build broke"]);
+    assert!(!calm(&of(&broke, "refactor").stopped.unwrap()));
+    let mut all = case.read(&t, &["2026-10-30 09:30 [refactor] stopping: the build broke"]);
     runner::quiet(&mut all);
-    let rust = of(&all, "rust");
-    assert_eq!((rust.state, rust.stopped), (State::Off, None), "stopped by you: no alarm, and one that ended says off");
+    let refactor = of(&all, "refactor");
+    assert_eq!((refactor.state, refactor.stopped), (State::Off, None), "stopped by you: no alarm, and one that ended says off");
 }
 
 #[test]
 fn a_stop_file_reads_stopping() {
     let t = Tools::new("stopfile");
     t.file("state/holds.json", &json!({"stopped": {"bugs": {"at": "2026-10-30 09:00", "why": ""}}}).to_string());
-    t.file("state/STOP-rust", "");
+    t.file("state/STOP-refactor", "");
     let mut case = Case::new(&format!("{BOTH}  500     1    10:00 /bin/bash /x/run-queue.sh loop\n"));
-    case.panes.push(("pr-watch-rust".into(), "500".into()));
+    case.panes.push(("pr-watch-refactor".into(), "500".into()));
     case.held = holds::read(&mut Kept::default(), &t.path().join("state"));
-    assert_eq!(case.held.stops.keys().collect::<Vec<_>>(), ["bugs", "rust"], "holds.json by id, the old STOP-<state> file too");
+    assert_eq!(case.held.stops.keys().collect::<Vec<_>>(), ["bugs", "refactor"], "holds.json by id, the old STOP-<state> file too");
     let all = case.read(&t, &["2026-10-30 09:00 start: x", "2026-10-30 09:05   build session: READY abc x"]);
-    assert_eq!((of(&all, "bugs").state, of(&all, "rust").state), (State::Stopping, State::Stopping));
+    assert_eq!((of(&all, "bugs").state, of(&all, "refactor").state), (State::Stopping, State::Stopping));
     assert_eq!(of(&all, "queue").state, State::Waiting, "a runner with no stop of its own goes on");
 }
 
@@ -267,15 +267,15 @@ fn the_tools_runner_builds_by_its_record_and_waits_idle() {
 }
 
 #[test]
-fn the_second_rust_builder_builds_on_its_own() {
-    let t = Tools::new("rust2");
+fn the_second_refactor_builder_builds_on_its_own() {
+    let t = Tools::new("refactor2");
     let mut case = Case::new(&format!("{BOTH}  600     1    10:00 /bin/bash /x/run-queue.sh loop\n  601   600     9:00 claude -p go\n"));
-    case.panes.push(("pr-watch-rust-2".into(), "600".into()));
-    case.people.runner = vec![session("rust2", "build", "601", 9)];
-    let all = case.read(&t, &["2026-10-30 10:00 [rust 2] start: Second item"]);
-    let (second, queue) = (of(&all, "rust2"), of(&all, "queue"));
+    case.panes.push(("pr-watch-refactor-2".into(), "600".into()));
+    case.people.runner = vec![session("refactor2", "build", "601", 9)];
+    let all = case.read(&t, &["2026-10-30 10:00 [refactor 2] start: Second item"]);
+    let (second, queue) = (of(&all, "refactor2"), of(&all, "queue"));
     assert_eq!((second.state, second.running), (State::Building, true));
     assert_eq!(second.building.unwrap().item, "Second item");
     assert_eq!((queue.state, queue.running), (State::Waiting, true), "its loop is not the feature runner's");
-    assert_eq!(of(&all, "rust").state, State::Off, "nor the first Rust builder's");
+    assert_eq!(of(&all, "refactor").state, State::Off, "nor the first Refactor builder's");
 }

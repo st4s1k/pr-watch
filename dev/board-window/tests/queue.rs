@@ -330,11 +330,11 @@ fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
 }
 
 #[test]
-fn the_second_builders_item_leaves_the_rust_queue() {
-    let t = Tools::new("rust2-out");
-    t.item("rust", "a", json!({}));
-    t.item("rust", "b", json!({}));
-    let runners = [("rust2", Ok(builds("Title of b", 5, 0.5)))];
-    let rows = lane(&t, "rust", &runners, &no_prices());
+fn the_second_builders_item_leaves_the_refactor_queue() {
+    let t = Tools::new("refactor2-out");
+    t.item("refactor", "a", json!({}));
+    t.item("refactor", "b", json!({}));
+    let runners = [("refactor2", Ok(builds("Title of b", 5, 0.5)))];
+    let rows = lane(&t, "refactor", &runners, &no_prices());
     assert_eq!(ids(&rows), ["a"], "builder 2's item shows in its own part, not here");
 }

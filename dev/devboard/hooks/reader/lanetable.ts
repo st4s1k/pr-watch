@@ -13,7 +13,7 @@ export const LANE_ROWS = [
   { id: 'bugs', kind: 'runner', label: 'the bug runner', board: 'Bugs', folder: 'bugs', tmux: 'pr-watch-bugs', state: 'bugs', session: 'bugs', env: 'bugs', tag: '[bugs] ' },
   { id: 'tests', kind: 'runner', label: 'the tests runner', board: 'Tests', folder: 'tests', tmux: 'pr-watch-testfix', state: 'testfix', session: 'testfix', env: 'testfix', tag: '[testfix] ' },
   { id: 'tools', kind: 'runner', label: 'the tools runner', board: 'Tools', folder: 'tools', tmux: 'pr-watch-tools-runner', state: 'tools', session: 'tools', env: 'tools', tag: '[tools] ' },
-  { id: 'rust', kind: 'runner', label: 'the Rust runner', board: 'Rust', folder: 'rust', tmux: 'pr-watch-rust', state: 'rust', session: 'rust', env: 'rust', tag: '[rust] ' },
+  { id: 'refactor', kind: 'runner', label: 'the Refactor runner', board: 'Refactor', folder: 'refactor', tmux: 'pr-watch-refactor', state: 'refactor', session: 'refactor', env: 'refactor', tag: '[refactor] ' },
   { id: 'suite', kind: 'job', label: 'the tests job', board: null, folder: null, tmux: 'pr-watch-tests', state: 'tests', session: 'tests', env: null, tag: null },
   { id: 'errors', kind: 'loop', label: 'the errors loop', board: null, folder: null, tmux: 'pr-watch-errors', state: 'errors', session: 'errors', env: null, tag: 'errors: ' },
   { id: 'health', kind: 'loop', label: 'the health loop', board: null, folder: null, tmux: 'pr-watch-health', state: 'health', session: 'health', env: null, tag: null },

@@ -285,11 +285,11 @@ fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
 #[test]
 fn set_setting_keeps_the_keys_of_a_lane_it_does_not_know() {
     let t = tools("builders");
-    fs::write(t.join("state/sessions.json"), r#"{"rust":{"builders":1,"plan":{"model":"opus"}}}"#).unwrap();
-    press(&t, &["set-setting", "rust", "plan.model", "haiku"]).unwrap();
+    fs::write(t.join("state/sessions.json"), r#"{"refactor":{"builders":1,"plan":{"model":"opus"}}}"#).unwrap();
+    press(&t, &["set-setting", "refactor", "plan.model", "haiku"]).unwrap();
     let file = json_of(&t.join("state/sessions.json"));
-    assert_eq!(file["rust"]["builders"], 1);
-    assert_eq!(file["rust"]["plan"]["model"], "haiku");
+    assert_eq!(file["refactor"]["builders"], 1);
+    assert_eq!(file["refactor"]["plan"]["model"], "haiku");
 }
 
 #[test]

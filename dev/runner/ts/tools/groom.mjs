@@ -8,7 +8,7 @@
 //                                          list, its name the turn's key
 //   groom begin <queues|tools|all>         a groom session starts (after an item is added, or a sweep): that scope's
 //                                          part of state/groom.json afresh, the other scope's kept. queues: queue,
-//                                          bugs and rust; tools: tools; all: every lane (the model sweep's)
+//                                          bugs and refactor; tools: tools; all: every lane (the model sweep's)
 //   groom drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: its file on
 //                                          `queue`, to later/ when it has a Valuable line, else deleted (git keeps
 //                                          it); shipped, done or replaced leaves outright; a later or parked item

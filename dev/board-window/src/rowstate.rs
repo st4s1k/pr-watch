@@ -8,7 +8,7 @@ use crate::theme::Tone;
 use serde_json::Value;
 
 /// The runners' own pauses, by lane: the main runner's is queue
-pub const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "rust"];
+pub const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 
 /// Whether the top Pause (all runners at once) is on
 pub fn top_paused(r: &Value) -> bool {
@@ -27,7 +27,7 @@ pub fn all_paused(r: &Value) -> bool {
 }
 
 /// A runner's state word, its tone, and whether a session of its own runs. `lane` is the runner's lane key in the read
-/// (queue, bugs, testfix, tools, rust); `runner` is what the reader made of it: one it could not read says why, in red
+/// (queue, bugs, testfix, tools, refactor); `runner` is what the reader made of it: one it could not read says why, in red
 pub fn state(r: &Value, lane: &str, runner: &Result<Runner, String>) -> (String, Tone, bool) {
     let runner = match runner {
         Ok(runner) => runner,

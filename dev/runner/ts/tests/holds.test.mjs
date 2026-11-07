@@ -22,8 +22,8 @@ test('the top Pause holds the runners, the tests job only its own; a runner\'s o
 })
 
 test('Stop after, stop-<lane> and STOPPED now give stopped by you; a restart gives stopped by a rule', () => {
-  const one = of({ stopped: { rust: { at: 't', why: '' } } })
-  assert.deepEqual([held(one, '', 'rust'), held(one, '', 'app').held], [{ held: 'stopped', by: 'you', why: '' }, 'running'])
+  const one = of({ stopped: { refactor: { at: 't', why: '' } } })
+  assert.deepEqual([held(one, '', 'refactor'), held(one, '', 'app').held], [{ held: 'stopped', by: 'you', why: '' }, 'running'])
   assert.deepEqual(held(none, '2026-10-27T10:00:00 now\n', 'errors'), { held: 'stopped', by: 'you', why: '' })
   const restart = of({ stopped: { tools: { at: 't', why: 'a restart on new code' } } })
   assert.deepEqual(held(restart, '', 'tools'), { held: 'stopped', by: 'rule', why: 'a restart on new code' })

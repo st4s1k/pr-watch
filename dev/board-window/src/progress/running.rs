@@ -1,6 +1,6 @@
 // /progress's "Running now" (specs/progress-format.txt): a row for each runner, its label in a fixed column and what it does in one
 // line, a second line only for what more there is. A stop or a pause first, then Build (the feature runner), Tests (the tests
-// job), Tools (the tools runner), Bugs (the bug runner), Fixes (the tests runner), Rust (the Rust runner), and Errors when an
+// job), Tools (the tools runner), Bugs (the bug runner), Fixes (the tests runner), Refactor (the Refactor runner), and Errors when an
 // error came back after its fix shipped. The words of the TypeScript reader's running.ts, stop.ts and testsjob.ts, made from the
 // typed read; a part that could not be read says "unknown <what>: <why>" in its row.
 use super::extra::Extra;
@@ -18,7 +18,7 @@ use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
 use serde_json::Value;
 
-const LABEL: usize = 8; // the label column
+const LABEL: usize = 9; // the label column
 const ROOM: usize = LINE - 2 - LABEL; // what a line has after it
 
 /// One stage after the build, in a few words: "scripts parse", "pushed 00:31", "release: v1.76.3 · being cut, 2 of ~4 min"
@@ -227,7 +227,7 @@ fn tools(r: &Value, ex: &Extra, by_you: bool) -> Vec<String> {
     lane(Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: None, doing: now, count, inbox: 0, idle: None, more }, by_you)
 }
 
-/// Bugs: the bug runner; Fixes: the tests runner; Rust: the Rust runner, the same with their own words (`inbox`: the lane its
+/// Bugs: the bug runner; Fixes: the tests runner; Refactor: the Refactor runner, the same with their own words (`inbox`: the lane its
 /// inbox files name)
 fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<String> {
     let runner: Runner = match read::runner(r, key) {
@@ -236,7 +236,8 @@ fn bugs(r: &Value, ex: &Extra, key: &str, noun: &str, by_you: bool) -> Vec<Strin
     };
     let queue = read::queue(r, key);
     let now = doing(runner.building.as_ref(), expected(&queue.rows), flight_of(r, key).as_ref(), ex.waiting_for(key));
-    let idle = format!("waiting for a {noun} (it looks at main every 5 min)");
+    let article = if noun.starts_with(|c: char| "AEIOUaeiou".contains(c)) { "an" } else { "a" };
+    let idle = format!("waiting for {article} {noun} (it looks at main every 5 min)");
     let lane_key = if key == "queue" { "" } else { key };
     lane(
         Lane { state: state_word(runner.state), stopped: runner.stopped.as_ref(), paused: runner.paused.as_ref(), doing: now, count: queue.rows.len(), inbox: ex.inbox_of(key), idle: Some(idle), more: not_applied(ex, lane_key) },
@@ -285,7 +286,7 @@ pub fn running(r: &Value, ex: &Extra) -> Vec<String> {
         row("Tools", tools(r, ex, by_you)),
         row("Bugs", bugs(r, ex, "bugs", "bug", by_you)),
         row("Fixes", bugs(r, ex, "testfix", "test", by_you)),
-        row("Rust", bugs(r, ex, "rust", "Rust item", by_you)),
+        row("Refactor", bugs(r, ex, "refactor", "Refactor item", by_you)),
         row("Errors", came_back(r)),
     ]
     .concat()

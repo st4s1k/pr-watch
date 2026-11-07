@@ -174,7 +174,7 @@ export function textOf(item: Item, md: string): string {
 
 export type Converted = { item: Item; md: string; later: boolean; notes: string[] }
 
-const KIND_OF: Record<Lane, Item['kind']> = { app: 'behaviour', tools: 'behaviour', rust: 'behaviour', bugs: 'bug', tests: 'bug' }   // an item with no tag
+const KIND_OF: Record<Lane, Item['kind']> = { app: 'behaviour', tools: 'behaviour', refactor: 'behaviour', bugs: 'bug', tests: 'bug' }   // an item with no tag
 const WHEN = '\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}'
 
 // An old .item text as the pair: the item's fields and the .md. <titles>: a title with its full stops off, its item's id

@@ -28,8 +28,8 @@ test('start starts each loop that does not run, in order, the runners with their
     'pr-watch-errors nice -n 10 /t/run-queue.sh errors', `pr-watch-tests ${NICE} /t/run-queue.sh tests`,
     `pr-watch-bugs LANE=bugs FIRST= ${NICE} /t/run-queue.sh loop`,
     `pr-watch-testfix LANE=testfix FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-tools-runner LANE=tools ${NICE} /t/runner/tools-runner.sh loop`,
-    `pr-watch-rust LANE=rust FIRST= ${NICE} /t/run-queue.sh loop`,
-    `pr-watch-rust-2 LANE=rust BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-queue FIRST=abc1234 ${NICE} /t/run-queue.sh loop`])
+    `pr-watch-refactor LANE=refactor FIRST= ${NICE} /t/run-queue.sh loop`,
+    `pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`, `pr-watch-queue FIRST=abc1234 ${NICE} /t/run-queue.sh loop`])
   assert.deepEqual(marks(w), [])                    // no restart waits: its mark goes too
   assert.deepEqual(w.printed, ['started: tmux attach -t pr-watch-queue (log: /t/state/queue.log)'])
 })
@@ -41,16 +41,16 @@ test('start with the feature runner running says so; a restart that waits keeps 
   assert.deepEqual(marks(w), ['.restarting', 'STOP'])
 })
 
-test('stop-bugs, stop-testfix, stop-tools and stop-rust stop their runners in the holds; the loops are turned off by name', () => {
+test('stop-bugs, stop-testfix, stop-tools and stop-refactor stop their runners in the holds; the loops are turned off by name', () => {
   const w = controlWorld({ alive: ['pr-watch-tests'] })
   stopAfter(w, 'stop-tools')
   assert.deepEqual(marks(w), ['STOP-tools'])
   stopAfter(w, 'stop-testfix')
   assert.deepEqual(marks(w), ['STOP-testfix', 'STOP-tools'])
   stopAfter(w, 'stop-bugs')
-  stopAfter(w, 'stop-rust')
-  assert.deepEqual(marks(w), ['STOP-bugs', 'STOP-rust', 'STOP-testfix', 'STOP-tools'])
-  assert.equal(w.said.at(-1), 'stop: the Rust runner stops after the item it runs now, by Claude, from the command line')
+  stopAfter(w, 'stop-refactor')
+  assert.deepEqual(marks(w), ['STOP-bugs', 'STOP-refactor', 'STOP-testfix', 'STOP-tools'])
+  assert.equal(w.said.at(-1), 'stop: the Refactor runner stops after the item it runs now, by Claude, from the command line')
   turnOff(w, 'stop-tests')
   turnOff(w, 'unwatch')
   assert.deepEqual(w.killed, ['pr-watch-tests', 'pr-watch-watchdog'])
@@ -90,7 +90,7 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   assert.deepEqual(marks(w), ['PAUSED-tools'])
   assert.equal(w.said.at(-1), 'resumed every runner, by Claude, from the command line')
   assert.equal(pause(w, 'errors'), 2)               // nothing pauses so: said, nothing paused
-  assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, testfix, tools, rust or tests', ['PAUSED-tools']])
+  assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, testfix, tools, refactor or tests', ['PAUSED-tools']])
 })
 
 test('resume ends a runner\'s old loop when its restart waits; one with no restart, or still paused, stays', () => {
@@ -112,16 +112,16 @@ test('resume ends a runner\'s old loop when its restart waits; one with no resta
 })
 
 test('under the top Pause a runner\'s Resume ends it and pauses the others on their own; the top Pause again keeps them', () => {
-  const w = controlWorld({ files: { PAUSED: '2026-10-07T17:00:00\n', 'PAUSED-rust': '2026-10-07T17:10:00\n' } })
+  const w = controlWorld({ files: { PAUSED: '2026-10-07T17:00:00\n', 'PAUSED-refactor': '2026-10-07T17:10:00\n' } })
   assert.equal(resume(w, 'bugs'), 0)
-  assert.deepEqual(marks(w), ['PAUSED-app', 'PAUSED-rust', 'PAUSED-tests', 'PAUSED-tools'])   // no PAUSED, no PAUSED-bugs
-  assert.equal(holdsOf(w).holds.paused.rust, '2026-10-07T17:10:00')   // paused before: its time kept
+  assert.deepEqual(marks(w), ['PAUSED-app', 'PAUSED-refactor', 'PAUSED-tests', 'PAUSED-tools'])   // no PAUSED, no PAUSED-bugs
+  assert.equal(holdsOf(w).holds.paused.refactor, '2026-10-07T17:10:00')   // paused before: its time kept
   assert.equal(holdsOf(w).holds.paused.app, '2026-10-07T18:02:00')
   assert.equal(w.printed.at(-1), "the bug runner resumed (it goes on once the health check is green; the top line's Pause is over, " +
     'the other runners are paused on their own)')
   const { all, ...before } = (pause(w), holdsOf(w).holds.paused)   // the top Pause again: the others unchanged
   assert.ok(all)
-  assert.deepEqual(before, { app: '2026-10-07T18:02:00', rust: '2026-10-07T17:10:00', tests: '2026-10-07T18:02:00', tools: '2026-10-07T18:02:00' })
+  assert.deepEqual(before, { app: '2026-10-07T18:02:00', refactor: '2026-10-07T17:10:00', tests: '2026-10-07T18:02:00', tools: '2026-10-07T18:02:00' })
 })
 
 test('pause tests: the suite running now ends, the job started again to wait for Resume; resume tests takes it away', () => {
@@ -145,7 +145,7 @@ test('pause tests: the suite running now ends, the job started again to wait for
   pause(off, 'tests')                               // turned off, or killed mid-suite: it stays off
   assert.deepEqual([idle.killed, idle.started, off.killed, off.started], [[], [], [], []])
   assert.equal(pauseAt(off, 'tests', 'An item.'), 2)   // no queue of its own: no pause here
-  assert.equal(off.printed.at(-1), 'no runner tests: queue, bugs, testfix, tools or rust')
+  assert.equal(off.printed.at(-1), 'no runner tests: queue, bugs, testfix, tools or refactor')
 })
 
 test("a runner's own Pause finds its sessions by their .how; each runner's lane names its Pause", (it) => {
@@ -169,7 +169,7 @@ test('status: what runs, the tests job on one line, the lock on origin, the log'
   const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tests'], files: { 'tests-job.json': '{\n "state": "idle"\n}\n' } })
   status(w)
   assert.deepEqual(w.printed, ['the runner: not running', 'the bug runner: running', 'the tests runner: not running',
-    'the tools runner: not running', 'the Rust runner: not running', 'the tests job: {"state":"idle"}', 'the errors loop: not running',
+    'the tools runner: not running', 'the Refactor runner: not running', 'the tests job: {"state":"idle"}', 'the errors loop: not running',
     'lock on origin: none held', 'line one', 'line two'])
 })
 
@@ -181,7 +181,7 @@ test('status says how a runner is held, by whom and why, never "running" while i
   w.printed.length = 0
   status(w)
   assert.deepEqual(w.printed.slice(0, 7), ['the runner: paused by you', 'the bug runner: paused by you', 'the tests runner: paused by you',
-    'the tools runner: stopped by you', 'the Rust runner: not running, paused by you', 'the tests job: paused by you', 'the errors loop: not running'])
+    'the tools runner: stopped by you', 'the Refactor runner: not running, paused by you', 'the tests job: paused by you', 'the errors loop: not running'])
   assert.ok(!w.printed.some((l) => /running$/.test(l) && /paused|stopped|waiting/.test(l)))
   w.files.delete('PAUSED')
   w.printed.length = 0
@@ -363,14 +363,14 @@ test('resume adds the time the tools build was held to its record; none while an
   assert.deepEqual(JSON.parse(other.files.get('tools-flight.json')).held, { build: 60 })
 })
 
-test('six builds at once: the runners are the feature, bug, tests, tools and two Rust runners, start starts those six, no seventh', () => {
-  assert.deepEqual(RUNNERS.map((r) => r.name), ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-rust-2'])
+test('six builds at once: the runners are the feature, bug, tests, tools and two Refactor runners, start starts those six, no seventh', () => {
+  assert.deepEqual(RUNNERS.map((r) => r.name), ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-refactor', 'pr-watch-refactor-2'])
   const w = controlWorld()
   startAll(w, '')
   const runners = w.started.filter((c) => c.includes('run-queue.sh loop') || c.includes('tools-runner.sh loop'))
   assert.equal(runners.length, 6)
   assert.deepEqual(w.started.map((c) => c.split(' ')[0]).filter((n) => RUNNERS.some((r) => r.name === n)),
-    ['pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-rust-2', 'pr-watch-queue'])
+    ['pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-refactor', 'pr-watch-refactor-2', 'pr-watch-queue'])
   const again = w.started.length
   startAll(w, '')                                   // every one runs now: none starts again, no seventh
   assert.equal(w.started.length, again)
@@ -384,31 +384,31 @@ test('start-bugs starts the bug runner alone, its STOP file gone', () => {
   assert.deepEqual(w.printed, ['the bug runner runs: tmux attach -t pr-watch-bugs'])
 })
 
-test('the second Rust builder starts with the runners, unless sessions.json says one builder; its key is the Rust lane', () => {
+test('the second Refactor builder starts with the runners, unless sessions.json says one builder; its key is the Refactor lane', () => {
   const w = controlWorld()
   startAll(w, '')
-  assert.ok(w.started.includes(`pr-watch-rust-2 LANE=rust BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`))
-  const one = controlWorld({ files: { 'sessions.json': '{"rust":{"builders":1}}' } })
+  assert.ok(w.started.includes(`pr-watch-refactor-2 LANE=refactor BUILDER=2 FIRST= ${NICE} /t/run-queue.sh loop`))
+  const one = controlWorld({ files: { 'sessions.json': '{"refactor":{"builders":1}}' } })
   startAll(one, '')
-  assert.ok(!one.tmux.has('pr-watch-rust-2'))
-  assert.equal(keyOf('pr-watch-rust-2'), 'rust')
+  assert.ok(!one.tmux.has('pr-watch-refactor-2'))
+  assert.equal(keyOf('pr-watch-refactor-2'), 'refactor')
   const only = controlWorld()
-  startOne(only, 'start-rust')
-  assert.ok(only.tmux.has('pr-watch-rust') && only.tmux.has('pr-watch-rust-2'))
-  stopAfter(only, 'stop-rust')
-  assert.deepEqual(marks(only), ['STOP-rust'])
+  startOne(only, 'start-refactor')
+  assert.ok(only.tmux.has('pr-watch-refactor') && only.tmux.has('pr-watch-refactor-2'))
+  stopAfter(only, 'stop-refactor')
+  assert.deepEqual(marks(only), ['STOP-refactor'])
 })
 
-test('the restart starts each Rust builder again once its own item ended', () => {
-  const [one, two] = ['pr-watch-rust', 'pr-watch-rust-2']
-  const w = controlWorld({ alive: [one, two], files: { '.restart-pr-watch-rust': '', '.restart-pr-watch-rust-2': '', 'STOP-rust': '' } })
+test('the restart starts each Refactor builder again once its own item ended', () => {
+  const [one, two] = ['pr-watch-refactor', 'pr-watch-refactor-2']
+  const w = controlWorld({ alive: [one, two], files: { '.restart-pr-watch-refactor': '', '.restart-pr-watch-refactor-2': '', 'STOP-refactor': '' } })
   w.sleep = (s) => {
     w.slept.push(s)
     if (w.slept.length === 1) w.tmux.delete(one)          // builder 1 ends first (it started again: the shared stop goes)
     else w.tmux.delete(two)                                 // builder 2 ends at its own item
   }
   restartWait(w)
-  const names = w.started.map((c) => c.split(' ')[0]).filter((n) => n.startsWith('pr-watch-rust'))
+  const names = w.started.map((c) => c.split(' ')[0]).filter((n) => n.startsWith('pr-watch-refactor'))
   assert.deepEqual(names, [one, two], 'each once, builder 1 first')
   assert.equal(w.slept.length, 2, 'builder 2 kept its mark while builder 1 started again')
   assert.deepEqual(marks(w).filter((m) => m.startsWith('.restart-')), [])
@@ -418,7 +418,7 @@ test('a runner started by hand drops its restart mark', () => {
   const w = controlWorld({ files: { '.restart-pr-watch-bugs': '' } })
   assert.equal(startRunner(w, 'pr-watch-bugs'), true)
   assert.equal(w.there('.restart-pr-watch-bugs'), false)
-  const second = controlWorld({ files: { '.restart-pr-watch-rust-2': '' } })
-  startRunner(second, 'pr-watch-rust-2', 'abc1234')
+  const second = controlWorld({ files: { '.restart-pr-watch-refactor-2': '' } })
+  startRunner(second, 'pr-watch-refactor-2', 'abc1234')
   assert.ok(second.started[0].includes('FIRST=abc1234'), second.started[0])
 })

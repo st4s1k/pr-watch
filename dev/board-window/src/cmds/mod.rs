@@ -24,7 +24,7 @@ const HELP: [(&str, &str, &str); 14] = [
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them, e.g. '{\"mode\":\"auto\"}'."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
     ("endsession", "<pid> <session id|runner> [<pid> <session id|runner> ...]", "the devboard's End and Clean up on its Sessions card: each pid ended only while it is still that session."),
-    ("set-setting", "<runner|bugs|testfix|tools|rust> <part> [value] | <groom|docsweep|doctor|triage> <model|effort|source> <value> | keep-logs-days <7 to 365> | by-size <plan|build> <S|M|L|XL> <effort>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false."),
+    ("set-setting", "<runner|bugs|testfix|tools|refactor> <part> [value] | <groom|docsweep|doctor|triage> <model|effort|source> <value> | keep-logs-days <7 to 365> | by-size <plan|build> <S|M|L|XL> <effort>", "one runner or job setting changed in state/sessions.json (the devboard's presses run it); workflows takes true or false."),
     ("api-credit", "on|off", "the API credit switch of the devboard's Settings: on puts state/api-key.on and starts the dollar count; off takes the flag away."),
     ("antigravity", "on|off", "the Antigravity master switch of the devboard's Settings: on puts state/antigravity.on and ends a refusal wait; off takes the flag away."),
     ("prw-dev", "[restart] [place]", "the devboard opens (one at a time); restart [x,y,w,h]: builds, then opens a new one at that place (Restart to update)."),

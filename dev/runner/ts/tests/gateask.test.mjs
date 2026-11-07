@@ -128,7 +128,7 @@ test("the room case: the real program gives each runner the figures node's gate 
   const want = JSON.parse(readFileSync(new URL('../../../board-window/tests/progress/room/room.json', import.meta.url), 'utf8'))
   const w = caseWorld('room')
   try {
-    for (const lane of ['queue', 'bugs', 'testfix', 'tools', 'rust']) {
+    for (const lane of ['queue', 'bugs', 'testfix', 'tools', 'refactor']) {
       let figures = null
       const said = []
       const f = { t: w.t, s: join(w.t, 'state'), pauses: lane }

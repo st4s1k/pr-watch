@@ -94,9 +94,9 @@ pub fn read(kept: &mut Kept, tools: &Path, at: &Moment, log: &[String], look: &L
         })
         .collect();
     let building = |key: &str| read::runner(r, key).ok().is_some_and(|x| x.building.is_some());
-    let waiting = ["queue", "bugs", "testfix", "rust"].into_iter().map(|key| (key, ship::built_waiting(lines(key), building(key), ""))).collect();
+    let waiting = ["queue", "bugs", "testfix", "refactor"].into_iter().map(|key| (key, ship::built_waiting(lines(key), building(key), ""))).collect();
     let folder = |sub: &str| inbox(&tools.join("inbox").join(sub));
-    let inbox_all = vec![("queue", inbox(&tools.join("inbox"))), ("bugs", folder("bugs")), ("testfix", folder("tests")), ("rust", folder("rust"))];
+    let inbox_all = vec![("queue", inbox(&tools.join("inbox"))), ("bugs", folder("bugs")), ("testfix", folder("tests")), ("refactor", folder("refactor"))];
     Extra {
         released,
         settled,

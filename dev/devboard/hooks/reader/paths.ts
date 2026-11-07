@@ -28,7 +28,7 @@ export function filesOf(io: Io, given: { log?: string; testsJob?: string; gate?:
     inbox: io.tools + '/inbox',
     bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/
     testsInbox: io.tools + '/inbox/tests',          // the tests runner's
-    rustInbox: io.tools + '/inbox/rust',            // the Rust runner's
+    refactorInbox: io.tools + '/inbox/refactor',            // the Refactor runner's
     queue: io.tools + '/queue',                     // the queue's item files, one folder per lane: dev/queue/<lane>/
     usage: io.tools + '/usage',                     // usage.ts's own files (usage-*.json); run-queue.sh usage says the numbers
     runQueue: io.tools + '/run-queue.sh',           // the dev side's tools by command: run-queue.sh <tool> <args>

@@ -128,7 +128,7 @@ fn tagged(kept: &mut Kept, tools: &Path, lane: &str, item: &str) -> (String, Str
         "bugs" => "bugs",
         "testfix" => "tests",
         "tools" => "tools",
-        "rust" => "rust",
+        "refactor" => "refactor",
         _ => "app",
     };
     for sub in [folder.to_string(), format!("done/{folder}")] {

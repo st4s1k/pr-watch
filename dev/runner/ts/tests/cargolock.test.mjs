@@ -13,7 +13,7 @@ import { tempDir } from './tempdir.mjs'
 
 function setup(t) {
   const dir = tempDir(t, 'cargolock')
-  const f = folders({ PR_WATCH_TOOLS: dir, LANE: 'rust', HOME: dir })
+  const f = folders({ PR_WATCH_TOOLS: dir, LANE: 'refactor', HOME: dir })
   mkdirSync(f.s, { recursive: true })
   return { f, lock: join(dir, 'prw-test.lock'), log: join(dir, 'check.log') }
 }

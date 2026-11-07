@@ -105,7 +105,7 @@ fn a_runners_row_pauses_resumes_starts_and_opens_its_session() {
     set_lane_pauses(&mut r, &[("bugs", "09:00")]);
     common::runner(&mut r, "bugs", |x| x.running = false);
     let mut h = running(r, &rec, WIDE);
-    // the rows: runner, bugs, tests, tools, rust
+    // the rows: runner, bugs, tests, tools, refactor
     click(&mut h, "Pause", 1); // the tests runner (a row's is called Pause, Resume or Start)
     click(&mut h, "Start", 0); // the bug runner does not run
     click(&mut h, "Session", 3); // the tools runner's: its session runs
@@ -375,7 +375,7 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
         Some(format!("Your pick is Antigravity. It is out of quota, so this runner runs on the subscription until {until}."))
     );
     let y = |name: &str| h.get_by_label(name).rect().min.y;
-    let (before, after) = (y("source tools") - y("source testfix"), y("source rust") - y("source tools"));
+    let (before, after) = (y("source tools") - y("source testfix"), y("source refactor") - y("source tools"));
     assert!((before - after).abs() < 0.5, "the Tools row is {after} high, the one before it {before}");
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);

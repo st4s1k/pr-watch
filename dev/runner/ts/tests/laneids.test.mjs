@@ -33,7 +33,7 @@ test('the move gives every state file its id, the tests job\'s first', (t) => {
   assert.deepEqual([json(join(s, 'vip-app.json')), json(join(s, 'vip-tests.json'))], [['a'], ['b']])
   assert.deepEqual(json(join(s, 'queue-turns.json')), { app: 2, tests: 3, bugs: 1, tools: 4 })
   const sessions = json(join(s, 'sessions.json'))
-  assert.deepEqual(Object.keys(sessions).sort(), ['app', 'bugs', 'keepLogsDays', 'rust', 'tests', 'tools'])   // each lane written whole
+  assert.deepEqual(Object.keys(sessions).sort(), ['app', 'bugs', 'keepLogsDays', 'refactor', 'tests', 'tools'])   // each lane written whole
   assert.equal(sessions.tests.source, 'antigravity')
   assert.equal(sessions.keepLogsDays, 9)
   assert.deepEqual(readdirSync(s).filter((n) => /^(PAUSED|lane|vip)-(queue|testfix)/.test(n)), [])

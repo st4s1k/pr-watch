@@ -5,7 +5,7 @@
 // Pure: the runner's world comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { OFF_WHY, STOPPED, WATCHDOG_KEY } from '../../devboard/hooks/reader/holds.ts'
-import { buildersOf, RUST2 } from './builders.ts'
+import { buildersOf, REFACTOR2 } from './builders.ts'
 import { ERRORS, HEALTH, heldOf, holdsOf, MARK, RESTART, RUNNERS, setHold, startLoop, startRunner, startWatchdog, TESTS, WATCHDOG,
   type ControlWorld } from './control.ts'
 
@@ -94,7 +94,7 @@ export function restartWait(w: ControlWorld) {
         if (waits(w, mark)) left = true
         continue
       }
-      const off = name === RUST2 && buildersOf(w.read('sessions.json'), 'rust') === 1   // one builder: builder 2 stays off
+      const off = name === REFACTOR2 && buildersOf(w.read('sessions.json'), 'refactor') === 1   // one builder: builder 2 stays off
       if (!off && RUNNERS.some((r) => r.name === name)) startRunner(w, name)
       w.remove(mark)
     }

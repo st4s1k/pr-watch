@@ -207,14 +207,14 @@ fn a_waits_tail_is_judged_on_the_start() {
 #[test]
 fn lanes_in_order_newest_first() {
     let t = Tools::new("needs-order");
-    parked_item(&t, "rust", "r", "2026-10-30 10:00", "q");
+    parked_item(&t, "refactor", "r", "2026-10-30 10:00", "q");
     parked_item(&t, "tools", "t1", "2026-10-30 09:00", "q");
     parked_item(&t, "tools", "t2", "2026-10-30 12:00", "q");
     parked_item(&t, "bugs", "b", "2026-10-29 10:00", "q");
     parked_item(&t, "app", "a", "2026-10-28 10:00", "q");
     parked_item(&t, "tests", "x", "2026-10-27 10:00", "q");
     let got: Vec<_> = needs_of(&t).into_iter().map(|n| (n.1, n.2)).collect();
-    let want = [("queue", "a"), ("bugs", "b"), ("testfix", "x"), ("tools", "t2"), ("tools", "t1"), ("rust", "r")];
+    let want = [("queue", "a"), ("bugs", "b"), ("testfix", "x"), ("tools", "t2"), ("tools", "t1"), ("refactor", "r")];
     assert_eq!(got, want.map(|(l, id)| (l.to_string(), format!("Title of {id}"))));
 }
 

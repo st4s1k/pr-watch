@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { ALL, held, holdsRead, oldPauseAt, STOPPED } from '../../devboard/hooks/reader/holds.ts'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { idOf, LANE_IDS } from '../../devboard/hooks/reader/lanetable.ts'
-import { BUGS, QUEUE, RUST, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS, QUEUE, REFACTOR, TESTFIX, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
 import { codeStamp } from './codestamp.mjs'
 import { setHold, setWait } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
@@ -115,7 +115,7 @@ export function loopWorld(f) {
   return { stopped: () => waits.came(STOPPED), paused: waits.paused, nap: (seconds) => nap(waits, seconds, STOPPED) }
 }
 
-const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, rust: RUST }   // by lane (world.mjs)
+const SESSIONS = { '': QUEUE, bugs: BUGS, testfix: TESTFIX, tools: TOOLS, refactor: REFACTOR }   // by lane (world.mjs)
 
 // The PassWorld of runner/ts/pass.ts: the waits, the loop's STOP file (world.mjs's folders), the usage gate (room for
 // the next build: gateask.mjs), the lock on origin (originlockworld.mjs) and the loop's idle mark in state/ (<idle>: .bugs-idle, .tools-idle), its code's stamp and its restart

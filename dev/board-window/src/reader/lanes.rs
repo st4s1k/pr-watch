@@ -14,8 +14,8 @@ use std::sync::LazyLock;
 const BUGS: &str = "[bugs] ";
 const TOOLS: &str = "[tools] ";
 const TESTFIX: &str = "[testfix] ";
-const RUST: &str = "[rust] ";
-const RUST2: &str = "[rust 2] ";
+const REFACTOR: &str = "[refactor] ";
+const REFACTOR2: &str = "[refactor 2] ";
 const ERRORS: &str = "errors: ";
 
 fn re(pattern: &str) -> Regex {
@@ -71,7 +71,7 @@ pub fn start_item(line: &str) -> String {
     item.split(" (while").next().unwrap_or("").to_string()
 }
 
-/// The lines of each runner, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust): the feature runner's
+/// The lines of each runner, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor): the feature runner's
 /// (the tests job's, the errors loop's and the other runners' left out), the bug runner's with its "[bugs] " off, and the
 /// others' with their tag off; each gate note with its runner's lines
 pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
@@ -81,7 +81,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
         let note = note_of(log, i);
         let line = note.unwrap_or(l);
         let words = text(line);
-        if job.contains(&i) || [ERRORS, TOOLS, TESTFIX, RUST, RUST2].iter().any(|tag| words.starts_with(tag)) {
+        if job.contains(&i) || [ERRORS, TOOLS, TESTFIX, REFACTOR, REFACTOR2].iter().any(|tag| words.starts_with(tag)) {
             continue;
         }
         if words.starts_with(BUGS) && stamped(line) {
@@ -90,7 +90,7 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
             items.push(l.clone());
         }
     }
-    vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("rust", tagged(log, RUST)), ("rust2", tagged(log, RUST2))]
+    vec![("queue", items), ("bugs", bugs), ("testfix", tagged(log, TESTFIX)), ("tools", tagged(log, TOOLS)), ("refactor", tagged(log, REFACTOR)), ("refactor2", tagged(log, REFACTOR2))]
 }
 
 /// The lines of the runner whose queue.log lines start `tag`, the tag taken off; its gate notes kept as they are
@@ -182,7 +182,7 @@ pub fn stopped(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 }
 
 /// An inbox file a runner could not put in the queue: the log line's time ("2026-10-31 09:15"), the runner ("" the feature
-/// runner, bugs, testfix or rust) and what it said
+/// runner, bugs, testfix or refactor) and what it said
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct NotApplied {
     pub time: String,
@@ -224,12 +224,12 @@ mod tests {
     use super::split;
 
     #[test]
-    fn split_leaves_the_second_rust_builders_lines_out_of_every_lane() {
-        let log = ["2026-11-04 10:00 [rust 2] start: an item", "2026-11-04 10:01 [rust] start: another"].map(String::from);
+    fn split_leaves_the_second_refactor_builders_lines_out_of_every_lane() {
+        let log = ["2026-11-04 10:00 [refactor 2] start: an item", "2026-11-04 10:01 [refactor] start: another"].map(String::from);
         let lanes = split(&log);
         let of = |key: &str| lanes.iter().find(|(k, _)| *k == key).unwrap().1.clone();
         assert!(of("queue").is_empty(), "not in the feature runner's lines");
-        assert_eq!(of("rust"), ["2026-11-04 10:01 start: another"], "nor in the Rust runner's");
-        assert_eq!(of("rust2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
+        assert_eq!(of("refactor"), ["2026-11-04 10:01 start: another"], "nor in the Refactor runner's");
+        assert_eq!(of("refactor2"), ["2026-11-04 10:00 start: an item"], "its own lines are its lane's");
     }
 }

@@ -4,24 +4,24 @@ Released today: 1 (v1.105.9):
   07:30  v1.105.9  Settings keeps its Uninstall at the foot
 
 Running now
-  Stop    after the current items, pressed at 10:30 · waits for the build of Settings keeps its Uni…
-  Paused  no network since 11:05: it goes on by itself when the health check is green
-          not answering: GitHub, Claude login
-          the bug runner by you since 10:00: it goes on at Resume
-  Build   between items · last: 11:10 watchdog: the bug runner has not moved for 40 min, restarted…
-          1 in its list
-          failed: tests.test_changed.TestA.test_moves: expected 3, got 4
-          failed: tests.test_card.TestB.test_draws: boom
-          flaky: test_card_order passed on the second run
-          inbox at 09:15: inbox not applied: 2026-10-31-bad.item has no bold title
-          watchdog: the bug runner has not moved for 40 min, restarted it (11:10)
-  Tests   not running: new releases go untested (the watchdog starts it again)
-  Tools   stopped by you
-  Bugs    stopped by you
-          inbox at 09:15: not queued: a bug that is already queued
-  Fixes   stopped by you
-  Rust    stopped by you
-  Errors  1 came back this week, after v1.105.9: The empty card list is back after its fix shipped
+  Stop     after the current items, pressed at 10:30 · waits for the build of Settings keeps its Un…
+  Paused   no network since 11:05: it goes on by itself when the health check is green
+           not answering: GitHub, Claude login
+           the bug runner by you since 10:00: it goes on at Resume
+  Build    between items · last: 11:10 watchdog: the bug runner has not moved for 40 min, restarted…
+           1 in its list
+           failed: tests.test_changed.TestA.test_moves: expected 3, got 4
+           failed: tests.test_card.TestB.test_draws: boom
+           flaky: test_card_order passed on the second run
+           inbox at 09:15: inbox not applied: 2026-10-31-bad.item has no bold title
+           watchdog: the bug runner has not moved for 40 min, restarted it (11:10)
+  Tests    not running: new releases go untested (the watchdog starts it again)
+  Tools    stopped by you
+  Bugs     stopped by you
+           inbox at 09:15: not queued: a bug that is already queued
+  Fixes    stopped by you
+  Refactor stopped by you
+  Errors   1 came back this week, after v1.105.9: The empty card list is back after its fix shipped
 
 Needs your answer
   1. Parked item "The Status popup lists what is stuck":

@@ -43,12 +43,12 @@ import { exited, firstLine, git, gitOk, gitOut, isDir, logLines, ownEnv, quietGi
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const AGAIN = 120                                    // seconds before a ship whose node failed is started again
 
-// What the feature runner, the bug, tests and Rust runners each have of their own: the list's name, the queue
+// What the feature runner, the bug, tests and Refactor runners each have of their own: the list's name, the queue
 // folder and the idle mark
 export const laneOf = (f) => ({
   bugs: { list: 'Bugs', idle: '.bugs-idle', folder: 'bugs' },
   testfix: { list: 'Queue', idle: '.testfix-idle', folder: 'tests' },
-  rust: { list: 'Rust', idle: '.rust-idle', folder: 'rust' },
+  refactor: { list: 'Refactor', idle: '.refactor-idle', folder: 'refactor' },
 }[f.lane] ?? { list: 'Queue', idle: '.bugs-idle', folder: 'app' })
 
 // A node's first error line in what it said on stderr
@@ -101,19 +101,19 @@ export function buildWorld(f, shipHow = undefined) {
   const lane = laneOf(f)
   const pass = passWorld(f, lane.idle)               // the bug and tests runners wait for an item; the feature runner ends
   const shipping = shipWorld(f)
-  const testfix = f.lane === 'testfix'               // no groom session: its items are the tests job's (the Rust lane is groomed with the app and bugs)
+  const testfix = f.lane === 'testfix'               // no groom session: its items are the tests job's (the Refactor lane is groomed with the app and bugs)
   const runner = (name) => join(f.t, 'runner', name)
   const fl = lane.folder
   const seenFile = join(f.s, `queue-seen-${fl}.json`)
   let folderAdded = []
   const shipTitles = new Set()                        // the titles the loop gave to ship, till it answers: hidden from the next pick
-  // The Rust lane's two builders (builders.ts): state/builders-rust.json holds each one's titles, its build and its
+  // The Refactor lane's two builders (builders.ts): state/builders-refactor.json holds each one's titles, its build and its
   // ships, written only under records.mjs's lock. Other lanes have one builder: they hold nothing and claim all
-  const claims = join(f.s, 'builders-rust.json')
+  const claims = join(f.s, 'builders-refactor.json')
   let building = ''                                   // the title this builder claimed last
   const mine = () => [...new Set([building, ...shipTitles].filter(Boolean))]
-  const note = () => f.lane === 'rust' && update(claims, {}, (r) => { r[f.builder] = mine() })
-  const theirs = (title) => f.lane === 'rust' && takenBy(load(claims, {}), f.builder, title)   // the other builder has it
+  const note = () => f.lane === 'refactor' && update(claims, {}, (r) => { r[f.builder] = mine() })
+  const theirs = (title) => f.lane === 'refactor' && takenBy(load(claims, {}), f.builder, title)   // the other builder has it
   note()                                              // a start clears the builder's earlier claim
   const turnNow = () => {
     try {
@@ -195,7 +195,7 @@ export function buildWorld(f, shipHow = undefined) {
     session: sessionIn(f, f.repo, f.stop),
     // true when this builder may build <title>: the other one does not hold it (the next workAt leaves a refused one out)
     claim: (title) => {
-      if (f.lane !== 'rust') return true
+      if (f.lane !== 'refactor') return true
       let ok = false
       update(claims, {}, (r) => {
         ok = !takenBy(r, f.builder, title)

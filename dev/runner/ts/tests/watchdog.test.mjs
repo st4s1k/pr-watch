@@ -528,7 +528,7 @@ async function pass(w) {
 test("the three systems' daily run starts in a session of its own once a day: not again that day, not while it runs", async () => {
   const w = watchWorld({ files: { '.watchdog-systems': `${NOW - 25 * 3600}\n` } })
   await pass(w)
-  assert.deepEqual(w.started, ['pr-watch-systems LANE=rust /t/run-queue.sh systems-day'])
+  assert.deepEqual(w.started, ['pr-watch-systems LANE=refactor /t/run-queue.sh systems-day'])
   assert.equal(w.read('.watchdog-systems'), `${NOW}\n`)
   await pass(w)                                     // it runs still: no second
   assert.equal(w.started.length, 1)
@@ -559,12 +559,12 @@ test("a systems look that fails is one line, never the watchdog's end", async ()
   assert.deepEqual(w.said.filter((l) => /systems look/.test(l)), ['watchdog: systems look failed (tmux is gone)'])
 })
 
-test('with one Rust builder the watchdog leaves pr-watch-rust-2 alone', async () => {
-  const files = { '.watchdog-up': 'pr-watch-rust-2\n' }
+test('with one Refactor builder the watchdog leaves pr-watch-refactor-2 alone', async () => {
+  const files = { '.watchdog-up': 'pr-watch-refactor-2\n' }
   const two = watchWorld({ files })
   await lookOnce(two)
-  assert.deepEqual(two.started.map((c) => c.split(' ')[0]), ['pr-watch-rust-2'], 'two builders: a gone one starts again')
-  const one = watchWorld({ files: { ...files, 'sessions.json': '{"rust":{"builders":1}}' } })
+  assert.deepEqual(two.started.map((c) => c.split(' ')[0]), ['pr-watch-refactor-2'], 'two builders: a gone one starts again')
+  const one = watchWorld({ files: { ...files, 'sessions.json': '{"refactor":{"builders":1}}' } })
   await lookOnce(one)
   assert.deepEqual([one.started, one.tasks, one.said], [[], [], []])
 })

@@ -3,5 +3,5 @@ app	settings-uninstall	09:10	Settings keeps its Uninstall at the foot	Settings k
 bugs	test-changed	04:08	test_changed … fails on v1.92.0	The logs are one sheet: Events, Activity and Errors
 tests	test-send	04:45	test_send_to_my_session … fails on v1.97.0	The tests runner fixes a test
 tools	groom-before	15:30	The groom writes its first note	The Log lists every day
-rust	rust-before	12:40	The read of the Rust lane	Settings: Uninstall at the foot, clear Check and Undo
+refactor	rust-before	12:40	The read of the Rust lane	Settings: Uninstall at the foot, clear Check and Undo
 tests	test-before	03:00	test_before fails on v1.80.0	Settings keeps its Uninstall at the foot

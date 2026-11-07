@@ -13,7 +13,7 @@ import { bigger, LANE_KIND, releaseCut, type ReleaseWorld } from './release.ts'
 export const MAIN = 'origin/main'
 // The lanes (LANE=) whose push is released at once: app, bugs (2026-10-23) and Rust (2026-11-06, the maintainer picked it:
 // the Rust app is the one people run)
-const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env, laneBy('id', 'rust')!.env]
+const RELEASING = [laneBy('id', 'app')!.env, laneBy('id', 'bugs')!.env, laneBy('id', 'refactor')!.env]
 
 // Whether a push is released: the app's, bugs' and Rust's; the cut itself skips when no shipped file changed
 export const releases = (lane: string) => RELEASING.includes(lane)

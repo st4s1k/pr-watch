@@ -15,7 +15,7 @@
 // in as a BuildWorld, the real one in buildworld.mjs.
 import { inboxItem, sameTitle } from '../../devboard/hooks/reader/items.ts'
 import { bugsLook, type BugsWorld } from './bugswait.ts'
-import { RUST_NOTE } from './cargo.ts'
+import { CARGO_NOTE, REFACTOR_NOTE } from './cargo.ts'
 import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
@@ -63,7 +63,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   keepWork: KeepWorld['keepWork']                   // keep.ts's: what the build folder has uncommitted, on a branch
   itemSpec?(item: string): string
   parts?(item: string): number                      // the item's part files (a fold: 2 or more; partbuilt.ts)
-  claim?(item: string): boolean                     // the Rust lane's two builders: false when the other builds or ships
+  claim?(item: string): boolean                     // the Refactor lane's two builders: false when the other builds or ships
                                                     // the item; true takes it (the next workAt leaves a refused one out)
   // VIP (vip.ts): the lane's first mark while its item is in the queue and not being shipped; one item's mark gone
   vipItem?(): VipMark | null
@@ -74,17 +74,18 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
   '../pr-watch-work/dev (never touch ../pr-watch-work/dev: the feature runner builds there), and your item is the first of ' +
   'the Bugs queue (dev/queue/bugs/), not the app queue (dev/queue/app/).'
 
-// The lane's note in the build prompt, after the base: what is different for that runner ('' the feature runner)
-const LANE_NOTE: Record<string, string> = { bugs: BUG_NOTE, testfix: TESTS_RUNNER_NOTE }
+// The lane's note in the build prompt, after the base: what is different for that runner (the feature runner's is the cargo words alone;
+// a lane that builds Rust has them: the feature, bug and Refactor runners, 2026-11-08)
+const LANE_NOTE: Record<string, string> = { '': CARGO_NOTE, bugs: BUG_NOTE + CARGO_NOTE, testfix: TESTS_RUNNER_NOTE }
 
-// The Rust note names the folders of the builder that reads it: rust and rust-fix, or rust-2 and rust-2-fix
-const rustNote = (dev: string) => {
+// The Refactor note names the folders of the builder that reads it: refactor and refactor-fix, or refactor-2 and refactor-2-fix
+const refactorNote = (dev: string) => {
   const own = dev.replace(/\/$/, '').split('/').pop()
-  return RUST_NOTE.replace('pr-watch-work/rust-fix', `pr-watch-work/${own}-fix`).replace(/pr-watch-work\/rust(?!-)/, `pr-watch-work/${own}`)
+  return REFACTOR_NOTE.replace('pr-watch-work/refactor-fix', `pr-watch-work/${own}-fix`).replace(/pr-watch-work\/refactor(?!-)/, `pr-watch-work/${own}`)
 }
 
 // What an empty queue says for the runners that wait for items ('' the feature runner)
-const IDLE: Record<string, string> = { '': 'no features queued', bugs: 'no bugs queued', testfix: 'no tests queued', rust: 'no Rust items queued' }
+const IDLE: Record<string, string> = { '': 'no features queued', bugs: 'no bugs queued', testfix: 'no tests queued', refactor: 'no Refactor items queued' }
 
 // The lane's words on tests: the tests runner's own, else WORK.md's Tests section, pasted word for word
 const testNote = (lane: string, tests: string) => {
@@ -107,7 +108,7 @@ export const foldNote = (parts: number) => parts < 2 ? '' :
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note
 export const buildPrompt = (prompt: string, base: string, dev: string, lane: string, tests: string,
   item: string, part = '') => `${prompt.trimEnd()}\n\nRUNNER NOTE, overrides step 1's base: build on commit ${base}, ` +
-  `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${lane === 'rust' ? rustNote(dev) : LANE_NOTE[lane] ?? ''} It holds the ` +
+  `not origin/main: \`git -C ${shown(dev)} checkout -B <branch> ${base}\`.${lane === 'refactor' ? refactorNote(dev) : LANE_NOTE[lane] ?? ''} It holds the ` +
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
   `${testNote(lane, tests)}\n\nYour item: ${item}${part ? PART_NOTE(part) : ''}`
@@ -295,7 +296,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       w.turn(item)
       const spec = w.itemSpec?.(item) ?? item
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
-        slug: slugOf(item), noPlan: w.lane === 'rust', size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',
+        slug: slugOf(item), noPlan: w.lane === 'refactor', size: batch.length > 1 ? 'M' : inboxItem(work.find((q) => sameTitle(q.title, item))?.text ?? '')?.size ?? '',
         planTask: (file, wrong) => planPrompt(w.planPrompt(), from, w.dev, w.lane, file, wrong, spec) + planBatchNote(batch),
         buildTask: (plan) => buildPrompt(w.prompt(), from, w.dev, w.lane, w.testRules(from), spec,
           w.lane === 'testfix' ? '' : w.partPath(item)) +

@@ -28,7 +28,7 @@ pub struct Job {
     pub why: Option<String>,
 }
 
-/// The Doctors row's state ("Rust 1 of 3 in 12 h", "None in 12 h") and its hover listing every lane
+/// The Doctors row's state ("Refactor 1 of 3 in 12 h", "None in 12 h") and its hover listing every lane
 fn doctors_words(each: &[(String, usize)]) -> (String, String) {
     let fallback: Vec<(String, usize)>;
     let list = if each.is_empty() {

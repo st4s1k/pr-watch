@@ -96,7 +96,7 @@ fn pause_resume_and_pause_here_show_at_once() {
     let h = lanes(&b);
     assert!(h.pause.is_none(), "the top Pause ends");
     assert!(!h.lanes.contains_key("tools"), "tools runs again");
-    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "queue", "rust", "testfix"], "the other four keep the top Pause's time");
+    assert_eq!(h.lanes.keys().collect::<Vec<_>>(), ["bugs", "queue", "refactor", "testfix"], "the other four keep the top Pause's time");
     b.press("pause-at", cmd(&["pause-at", "bugs", "A title"]));
     assert_eq!(lanes(&b).here["bugs"], "A title");
     b.press("unpause-at", cmd(&["pause-at", "bugs"]));

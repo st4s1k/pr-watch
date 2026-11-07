@@ -66,7 +66,7 @@ test('a sweep running already, or the runners held: not started again', () => {
 test("the tick's moves and starts are told to pr-watch-dev in one message", () => {
   const w = world([
     'groom moved: Devtools in Rust: later → queued, its needs are all done',
-    'groom started: pr-watch-rust: its lane holds 2 items',
+    'groom started: pr-watch-refactor: its lane holds 2 items',
     'groom could not: start-tools: stopped',
     'rust · Other item: needs x: no such item',
     '1 flagged, 0 other notes',
@@ -74,7 +74,7 @@ test("the tick's moves and starts are told to pr-watch-dev in one message", () =
   groomLook(w)
   assert.deepEqual(w.told, [[DEV, [
     'groom moved: Devtools in Rust: later → queued, its needs are all done',
-    'groom started: pr-watch-rust: its lane holds 2 items',
+    'groom started: pr-watch-refactor: its lane holds 2 items',
     'groom could not: start-tools: stopped',
   ].join('\n')]])
   assert.deepEqual(w.lines, [])

@@ -20,7 +20,7 @@ use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
 /// Each runner's row named by the lane it builds, in RUNNERS' order
-const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Rust"];
+const LANES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 /// The table's inset on each side (tables.rs `inset`), taken off the card's width before the row is measured
 const INSET: f32 = 6.0;

@@ -21,7 +21,7 @@ const put = (root, rel, content) => { mkdirSync(dirname(join(root, rel)), { recu
 
 test('parity is a kind of its own', () => {
   assert.ok(!isRefused(checkItem({ ...simple, kind: 'parity' }, 'tools/a-b.json')))
-  assert.ok(!isRefused(fromText('a', 'rust', '**T** *(S · parity)*\n', TITLES)))
+  assert.ok(!isRefused(fromText('a', 'refactor', '**T** *(S · parity)*\n', TITLES)))
 })
 
 test('any one-word kind is accepted and shown as written; an empty or two-word kind is refused', () => {

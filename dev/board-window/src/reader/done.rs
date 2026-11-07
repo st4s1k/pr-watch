@@ -43,8 +43,8 @@ pub(crate) fn name(key: &str) -> &'static str {
         "bugs" => "Bugs",
         "testfix" => "Tests",
         "tools" => "Tools",
-        "rust2" => "Rust 2",
-        _ => "Rust",
+        "refactor2" => "Refactor 2",
+        _ => "Refactor",
     }
 }
 
@@ -106,7 +106,7 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
     DoneRow { day, title: plain(&c.title), sha, sonar: String::new(), md: String::new() }
 }
 
-/// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, rust
+/// Each lane's Done: the five lanes, keyed queue, bugs, testfix, tools, refactor
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let (state, repo) = (tools.join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();

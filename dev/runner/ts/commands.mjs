@@ -19,6 +19,7 @@ import { errorsWorld } from './errorsworld.mjs'
 import { STOPPED } from '../../devboard/hooks/reader/holds.ts'
 import { moveHolds } from './holdmove.mjs'
 import { moveLaneIds } from './laneids.mjs'
+import { moveToRefactor } from './lanerefactor.mjs'
 import * as queuedir from './queuedir.mjs'
 import { fixByHand } from './fix.ts'
 import { keepLock } from './originlock.ts'
@@ -86,6 +87,10 @@ const by = (help, run) => ({ args: '', help, run })   // a command with no argum
 // nothing runs; with something running they keep their old names (the mark state/.lane-ids decides), and it is said so
 function takeLaneIds() {
   const w = control()
+  if (!w.has('pr-watch-rust') && !w.has('pr-watch-rust-2')) {          // the Rust lane is the Refactor lane (lanerefactor.mjs): once, with its runner down
+    const named = moveToRefactor(f.t)
+    if (named) sayer(f)(`state: the Rust lane's names are the Refactor lane's, ${named} files and keys moved`)
+  }
   if (!w.there(LANE_IDS)) {
     if (LANE_ROWS.some((r) => w.has(r.tmux)) || w.has(WATCHDOG)) {
       console.log('the state files keep their old names until everything has stopped')
@@ -125,8 +130,8 @@ export const COMMANDS = {
     () => startOne(control(), 'start-testfix')),
   'start-tools': by("the tools runner alone runs (the board's Start on its row); the others stay as they are.",
     () => startOne(control(), 'start-tools')),
-  'start-rust': by("the Rust runner alone runs (the board's Start on its row); the others stay as they are.",
-    () => startOne(control(), 'start-rust')),
+  'start-refactor': by("the Refactor runner alone runs (the board's Start on its row); the others stay as they are.",
+    () => startOne(control(), 'start-refactor')),
   'start-tests': by("the tests job runs, whatever turned it off (the board's Start on its card).",
     () => startTests(control())),
   stop: by('Stop after the current items: every loop finishes its item, then everything ends (the board\'s Stop after).',
@@ -137,8 +142,8 @@ export const COMMANDS = {
     () => stopAfter(control(), 'stop-testfix')),
   'stop-tools': by('the tools runner stops after the item it runs now.',
     () => stopAfter(control(), 'stop-tools')),
-  'stop-rust': by('the Rust runner stops after the item it runs now.',
-    () => stopAfter(control(), 'stop-rust')),
+  'stop-refactor': by('the Refactor runner stops after the item it runs now.',
+    () => stopAfter(control(), 'stop-refactor')),
   'stop-all': { args: '<now|after>',
     help: "the board's Stop. now: no session or push starts, a push under way finishes, then every loop and runner session ends.\nafter: each loop ends after its item. start starts them all again.",
     run: ([how]) => stopAll(stopWorld(f), how) },
@@ -148,20 +153,20 @@ export const COMMANDS = {
     () => restart(control())),
   'restart-wait': by('the end of restart, run in tmux pr-watch-restart: waits for each runner to end, then starts it again.',
     () => restartWait(control())),
-  pause: { args: '[queue|bugs|testfix|tools|rust|tests]',
+  pause: { args: '[queue|bugs|testfix|tools|refactor|tests]',
     help: 'the Claude sessions stop now and go on at resume; suites and pushes go on.\nWith a runner: that runner only. tests: the suite running now ends, the newest release is tested at resume.',
     run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
-  resume: { args: '[queue|bugs|testfix|tools|rust|tests]',
+  resume: { args: '[queue|bugs|testfix|tools|refactor|tests]',
     help: 'pause undone: the sessions go on where they were. A runner paused on its own stays so until its own resume.',
     run: ([lane = '']) => resume(control(), lane) },
-  'pause-at': { args: '<queue|bugs|testfix|tools|rust> [<title>]',
+  'pause-at': { args: '<queue|bugs|testfix|tools|refactor> [<title>]',
     help: "that runner pauses before the item <title>; no title takes the mark away (the board's ‖).",
     run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },
-  vip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>',
+  vip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
     help: 'mark an item VIP: it builds first in its lane, in the order marked, past the usage gate and the Bugs wait only.\nPause, Pause here and Stop still hold it (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>
       vip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
-  unvip: { args: '<queue|bugs|testfix|tools|rust> <item name or title start>',
+  unvip: { args: '<queue|bugs|testfix|tools|refactor> <item name or title start>',
     help: 'take the VIP mark off an item (runner/ts/vip.ts).',
     run: ([lane = '', ...start]) =>
       unvip({ ...control(), items: (folder) => queuedir.items(folder) }, lane, start.join(' ')) },
@@ -197,7 +202,7 @@ export const COMMANDS = {
       session: sessionIn(f, f.repo), ship: (s) => ship(shipWorld(f), s), loop, say: sayer(f) }, sha, log) },
   watch: by("the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md). start starts it.",
     () => watch(watchWorld(f))),
-  'systems-day': by("the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Rust lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",
+  'systems-day': by("the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Refactor lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",
     () => systemsDay(systemsDayWorld(f))),
   tests: by('the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it.',
     () => {
@@ -248,6 +253,6 @@ export const COMMANDS = {
         free()
       }
     } },
-  loop: by('the runner loop for LANE (feature, bug, tests, Rust or tools), one queue item at a time; start runs it in tmux.',
+  loop: by('the runner loop for LANE (feature, bug, tests, Refactor or tools), one queue item at a time; start runs it in tmux.',
     loop),
 }

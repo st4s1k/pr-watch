@@ -1,6 +1,6 @@
 // The three systems' daily run (runner/ts/systemsday.ts) on a made-up world: when main's head touched rust/ since the
 // last daily run, a system that fails is one queue.log line (the dev board turns it into a notification: the window's
-// tests/released.rs) and, with the switch on, one fix item in the Rust lane, titled with the system and the sha;
+// tests/released.rs) and, with the switch on, one fix item in the Refactor lane, titled with the system and the sha;
 // one that did not answer is a queue.log line and no item; a second run on the same sha asks and queues nothing; a
 // run that died keeps no head, so the next day's runs again. The runs themselves: systems.test.mjs. The real world:
 // systemsdayworld.test.mjs.
@@ -32,7 +32,7 @@ function world({ head = HEAD, seen = '', files = ['crates/prw/src/main.rs'], ans
     },
     add: (item, lane) => {
       w.added.push([item, lane])
-      return refuse ? { ok: false, said: 'not queued: already queued as x' } : { ok: true, said: 'rust place 1 of 2: after (top), before (end)' }
+      return refuse ? { ok: false, said: 'not queued: already queued as x' } : { ok: true, said: 'bugs place 1 of 2: after (top), before (end)' }
     },
     say: (line) => w.said.push(line),
   }
@@ -52,12 +52,12 @@ test('a system that fails, the switch off (as it is): one line and nothing queue
   assert.equal(w.kept, HEAD)
 })
 
-test('a system that fails, the switch on: one fix item in the Rust lane, titled with the system and the sha', () => {
+test('a system that fails, the switch on: one fix item in the Refactor lane, titled with the system and the sha', () => {
   const w = world({ answer: { ...GREEN, windows: 'failure' } })
   systemsDay(w, true)
   assert.equal(w.added.length, 1)
   const [item, lane] = w.added[0]
-  assert.equal(lane, 'rust')
+  assert.equal(lane, 'bugs')
   assert.equal(item.title, 'windows fails on a1b2c3d.')
   assert.equal(item.name, 'systems-windows-a1b2c3d')
   assert.match(item.text, /^\*\*windows fails on a1b2c3d\.\*\* \*\(S · bug\)\* /)
@@ -65,7 +65,7 @@ test('a system that fails, the switch on: one fix item in the Rust lane, titled 
   assert.ok(item.text.includes('dev/sessions/systems-a1b2c3d.log'))   // the clone's own path, not this Mac's
   assert.deepEqual(w.ran, [[HEAD, LOG]])
   assert.deepEqual(w.said.filter((l) => /fails on/.test(l)), ['systems a1b2c3d: fails on windows'])   // the one line, item or not
-  assert.ok(w.said.includes('  windows: rust place 1 of 2: after (top), before (end)'))
+  assert.ok(w.said.includes('  windows: bugs place 1 of 2: after (top), before (end)'))
   assert.equal(w.kept, HEAD)
 })
 

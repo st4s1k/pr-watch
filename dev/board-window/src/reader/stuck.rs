@@ -1,5 +1,5 @@
 // What is stuck, as rows (the read in Rust, part 13): a runner stopped for a reason, the tests that failed since the last good
-// suite and the item's own failed tests, the bug, tests and Rust runners stopped (red) or off with items waiting (amber), and a
+// suite and the item's own failed tests, the bug, tests and Refactor runners stopped (red) or off with items waiting (amber), and a
 // lane out of the watchdog's doctors (red only while it is down: doctors.rs). Red first, then amber. The watchdog off is no row
 // here: Status's Watchdog row says it, so it is counted once. Twin of stuck() in devboard/hooks/reader/stuck.ts and failing() in
 // lanes.ts, which the runner's error watch still reads until parts 14 and 15 (the rules live twice, and a change goes in both).
@@ -52,7 +52,7 @@ pub struct Seen<'a> {
 
 /// The runners that wait for an item: lane key, name, and what they wait for
 const WAITING: [(&str, &str, &str); 4] =
-    [("bugs", "bug runner", "bug"), ("testfix", "tests runner", "failing test"), ("rust", "Rust runner", "Rust item"), ("rust2", "second Rust runner", "Rust item")];
+    [("bugs", "bug runner", "bug"), ("testfix", "tests runner", "failing test"), ("refactor", "Refactor runner", "Refactor item"), ("refactor2", "second Refactor runner", "Refactor item")];
 
 fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     StuckRow { key, tone, what, since: since.to_string() }

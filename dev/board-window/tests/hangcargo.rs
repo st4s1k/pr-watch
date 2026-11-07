@@ -8,7 +8,7 @@ fn at(t: &str) -> Timestamp {
 }
 
 fn night() -> Vec<String> {
-    ["04:14  216f2fa parses", "04:14  216f2fa runs cargo", "04:17  waits for the Rust runner's cargo tests of 7966db8 (since 04:17), then runs cargo tests of 216f2fa"]
+    ["04:14  216f2fa parses", "04:14  216f2fa runs cargo", "04:17  waits for the Refactor runner's cargo tests of 7966db8 (since 04:17), then runs cargo tests of 216f2fa"]
         .iter()
         .map(|l| format!("2026-11-04 {l}"))
         .collect()
@@ -32,7 +32,7 @@ fn a_lane_with_no_release_takes_the_usual_release_time_of_every_lane() {
     let all: Vec<String> = [
         "2026-11-06 11:34 [bugs]   pushed aaaaaaa to main",
         "2026-11-06 11:47 [bugs]   released v1.0.1",
-        "2026-11-06 12:18 [rust 2]   pushed bbbbbbb to main",
+        "2026-11-06 12:18 [refactor 2]   pushed bbbbbbb to main",
     ]
     .iter()
     .map(|l| l.to_string())

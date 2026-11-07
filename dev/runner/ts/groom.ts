@@ -34,7 +34,7 @@ export type GroomWorld = {
   say(line: string): void                           // a queue.log line
 }
 
-const NAMES: Record<string, string> = { Queue: 'the Queue', Bugs: 'Bugs', Rust: 'the Rust lane', tools: "the tools' queue" }
+const NAMES: Record<string, string> = { Queue: 'the Queue', Bugs: 'Bugs', Refactor: 'the Refactor lane', tools: "the tools' queue" }
 
 // What started the groom, from the "<list>\t<title>" lines: "1 added to the Queue, 2 to Bugs"
 export function startedBy(lines: string[]): string {
@@ -51,13 +51,13 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 // fold is done the same in both scopes: queue-add for the merged item, groom drop for each part (their queues are the
 // folders dev/queue/<lane>/)
 function foldRules(t: string, repo: string, scope: Scope): string {
-  const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item, --lane rust for a Rust item]'
-  const drop = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
+  const lane = scope === 'tools' ? '--lane tools' : '[--lane bugs for a Bugs item, --lane refactor for a Refactor item]'
+  const drop = scope === 'tools' ? 'tools' : '<queue|bugs|refactor>'
   const how = 'To fold: put the merged item in a file and run ' +
     `${t}/run-queue.sh queue-add <name> <file> ${lane} --force, then for each part still queued ${t}/run-queue.sh groom ` +
     `drop ${drop} "<part title start>" "folded into <the merged title>"` +
     (scope === 'tools' ? '.' : ' (a part still pending in the inbox: delete its file instead).')
-  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
+  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|refactor>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
     '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
@@ -78,7 +78,7 @@ function foldRules(t: string, repo: string, scope: Scope): string {
 // The groom session's task: <added> the new titles, read first
 export function groomPrompt(t: string, repo: string, scope: Scope, added: string[]): string {
   const news = `New: ${added.map((a) => `"${a}"`).join('; ')}.`
-  const list = scope === 'tools' ? 'tools' : '<queue|bugs|rust>'
+  const list = scope === 'tools' ? 'tools' : '<queue|bugs|refactor>'
   const moves = `A later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended) goes ` +
     `back: ${t}/run-queue.sh groom move ${list} "<title start>" queued "<why>"; a queued item that disagrees with a decision ` +
     `and is still valuable goes to later: ... later "<why>". Order only with a need, a pin or "Placed: last". `
@@ -101,18 +101,18 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
     `started by the runner; nobody is watching. ${news} The lists: the item files of the app queue (${t}/queue/app/), ` +
-    `the Bugs (${t}/queue/bugs/), the Rust lane (${t}/queue/rust/), the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
-    `${t}/queue/parked/bugs/, ${t}/queue/parked/rust/) and the later ones (${t}/queue/later/app/, ${t}/queue/later/bugs/, ` +
-    `${t}/queue/later/rust/), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
+    `the Bugs (${t}/queue/bugs/), the Refactor lane (${t}/queue/refactor/), the parked ones that wait for the maintainer (${t}/queue/parked/app/, ` +
+    `${t}/queue/parked/bugs/, ${t}/queue/parked/refactor/) and the later ones (${t}/queue/later/app/, ${t}/queue/later/bugs/, ` +
+    `${t}/queue/later/refactor/), one file per item, and the inbox's pending items (${t}/inbox/*.item, ` +
     `${t}/inbox/bugs/*.item). ` +
     'Read the new items first. ' + overlap + 'Check every item against DECISIONS.md (git -C ' + repo + ' show ' +
     'origin/main:DECISIONS.md, its lines starting "- **") and the newest decisions (git -C ' + repo + ' log -5 -p ' +
     'origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main ' +
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
-    `proven: ${t}/run-queue.sh groom drop <queue|bugs|rust> "<title start>" "<the proof in a few words: the commit, ` +
+    `proven: ${t}/run-queue.sh groom drop <queue|bugs|refactor> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
-    `${t}/run-queue.sh groom ask <queue|bugs|rust> "<title start>" "<the decision or the other item, in a few ` +
+    `${t}/run-queue.sh groom ask <queue|bugs|refactor> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
 }
 

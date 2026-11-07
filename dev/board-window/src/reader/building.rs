@@ -45,7 +45,7 @@ pub fn of(lane: &str, sessions: &[RunnerSession], lines: &[String], table: &[Pro
     Some(Building { item: start_item(start), minutes: s.minutes, seconds, ran, stage, label: s.label.clone(), pid: s.pid.clone(), cost: s.cost.clone(), note: String::new() })
 }
 
-/// A build with no session to see (the Rust runner's builds, found in no tmux tree): the item of the runner's last "start:" line
+/// A build with no session to see (the Refactor runner's builds, found in no tmux tree): the item of the runner's last "start:" line
 /// while no line after it ends it (a build session result, a park, a stop, no progress). Only for a runner that is alive
 pub fn started(lines: &[String], now: Timestamp) -> Option<Building> {
     let at = lines.iter().rposition(|l| l.contains(" start: "))?;

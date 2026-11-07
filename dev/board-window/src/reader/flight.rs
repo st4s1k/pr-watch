@@ -1,6 +1,6 @@
 // A runner lane's In flight (the read in Rust, part 7): the item furthest along as four stages, Build, Check, Push and Release,
 // each waiting, running, done, failed or held, with its number, its words and its weight on the journey bar; else the item being
-// built; else the last release, or nothing. For the Features, Bugs, Tests and Rust lanes (the Tools lane's is tools.rs). A stage
+// built; else the last release, or nothing. For the Features, Bugs, Tests and Refactor lanes (the Tools lane's is tools.rs). A stage
 // that is stuck says so (hang.rs). A state the window has no word for, or a git call that fails, is that lane's error, shown red
 // and counted in the header: never a guess. Rust only.
 use super::building::{Building, Session};
@@ -80,8 +80,8 @@ const ROWS: [Row; 5] = [
     Row { key: "queue", folder: "app", how: "runner", dog: "the runner", own: "", tree: 0 },
     Row { key: "bugs", folder: "bugs", how: "bugs", dog: "the bug runner", own: "bugs", tree: 1 },
     Row { key: "testfix", folder: "tests", how: "testfix", dog: "the tests runner", own: "testfix", tree: 2 },
-    Row { key: "rust", folder: "rust", how: "rust", dog: "the Rust runner", own: "rust", tree: 4 },
-    Row { key: "rust2", folder: "rust", how: "rust", dog: "the second Rust runner", own: "rust2", tree: 5 },
+    Row { key: "refactor", folder: "refactor", how: "refactor", dog: "the Refactor runner", own: "refactor", tree: 4 },
+    Row { key: "refactor2", folder: "refactor", how: "refactor", dog: "the second Refactor runner", own: "refactor2", tree: 5 },
 ];
 
 /// What the read of the lanes' In flight is made from: the runners as read, each runner's own lines and the whole log, the
@@ -126,7 +126,7 @@ pub(super) fn hm(at: Timestamp) -> String {
     at.to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
 }
 
-/// The In flight of the Features, Bugs, Tests and Rust lanes, keyed as the read keys its lanes; a lane whose runner could not be
+/// The In flight of the Features, Bugs, Tests and Refactor lanes, keyed as the read keys its lanes; a lane whose runner could not be
 /// read has none (its card says why)
 pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str, Result<InFlight, String>)> {
     let trees = runner::trees(with.table, with.panes);
@@ -139,7 +139,7 @@ pub fn read(kept: &mut Kept, with: &Inputs, now: Timestamp) -> Vec<(&'static str
     for row in &ROWS {
         let Some(runner) = with.runners.iter().find(|(k, _)| *k == row.key).and_then(|(_, r)| r.as_ref().ok()) else { continue };
         let lines = with.apart.iter().find(|(k, _)| *k == row.key).map_or(&[][..], |(_, l)| l.as_slice());
-        let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "rust2" { "rust" } else { row.key });
+        let held = with.held.pause.is_some() || with.held.lanes.contains_key(if row.key == "refactor2" { "refactor" } else { row.key });
         let theirs = !lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&lock));
         let cargo = !cargo_lock.is_empty() && [0, 1, 2, 4, 5].iter().filter(|i| **i != row.tree).any(|i| trees[*i].contains(&cargo_lock));
         let c = Ctx { row, with, runner, lines, now, held, theirs, cargo, asleep: asleep.clone(), vip: &vip };

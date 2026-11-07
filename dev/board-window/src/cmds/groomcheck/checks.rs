@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 /// One thing the check found about an item
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Flag {
-    pub state: String, // the item's lane as the groom names it (queue, bugs, rust ...)
+    pub state: String, // the item's lane as the groom names it (queue, bugs, refactor ...)
     pub title: String,
     pub why: String,
 }

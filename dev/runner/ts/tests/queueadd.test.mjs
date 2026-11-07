@@ -56,7 +56,7 @@ test('a numbered item, one with no tag, and an unconfirmed visible one are refus
   assert.match(unconfirmed.stderr, /^not queued: a visible or behavioural item needs the maintainer's yes first/)
   const lane = k.add('z', TESTS_ITEM, '--lane', 'nonsense')
   assert.equal(lane.status, 2)
-  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tests, tools, rust\n")
+  assert.equal(lane.stderr, "queue-add: --lane 'nonsense' is none of app, bugs, tests, tools, refactor\n")
   assert.deepEqual([k.folder('app'), k.folder('bugs'), k.folder('tests')], [[], [], []])
   assert.ok(!existsSync(join(k.tools, 'inbox')))
 })
@@ -149,23 +149,23 @@ test('queue-add writes and pushes its pair on `queue` for app, bugs and tests', 
   assert.deepEqual([k.onOrigin('app'), k.onOrigin('bugs'), k.onOrigin('tests')], [['feat.json'], ['bug.json'], ['test-fail.json']])
 })
 
-test('--lane rust writes the pair in dev/queue/rust/, said as rust place', (t) => {
+test('--lane refactor writes the pair in dev/queue/refactor/, said as refactor place', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
-  const got = add('piece', item('Move one piece into prw.'), '--lane', 'rust')
+  const got = add('piece', item('Move one piece into prw.'), '--lane', 'refactor')
   assert.equal(got.status, 0, got.stderr)
-  assert.match(got.stdout, /^rust place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/rust\/piece\.json\n$/)
-  assert.equal(JSON.parse(k.read(k.tools, 'queue', 'rust', 'piece.json')).lane, 'rust')
-  assert.deepEqual(k.onOrigin('rust'), ['piece.json'])
+  assert.match(got.stdout, /^refactor place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/refactor\/piece\.json\n$/)
+  assert.equal(JSON.parse(k.read(k.tools, 'queue', 'refactor', 'piece.json')).lane, 'refactor')
+  assert.deepEqual(k.onOrigin('refactor'), ['piece.json'])
   assert.deepEqual(k.onOrigin('app'), [])
 })
 
-test('a tools or app item with no Speeds line is queued while the Rust lane has an item (comfort check ended 2026-11-07)', (t) => {
+test('a tools or app item with no Speeds line is queued while the Refactor lane has an item (comfort check ended 2026-11-07)', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
-  assert.equal(add('piece', item('Move one piece into prw.'), '--lane', 'rust').status, 0)
+  assert.equal(add('piece', item('Move one piece into prw.'), '--lane', 'refactor').status, 0)
   assert.equal(add('c1', item('Comfort one.'), '--lane', 'tools').status, 0)
   assert.equal(add('c2', item('Comfort two.', 'S', 'feature', 'Confirmed: the maintainer, 2026-11-05: "yes".\n')).status, 0)   // an app item too
   assert.equal(add('l1', item('Last.', 'S', 'bug', 'Placed: last\n'), '--lane', 'tools').status, 0)

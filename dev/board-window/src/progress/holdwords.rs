@@ -17,7 +17,7 @@ pub fn pause(p: &Pause) -> Vec<String> {
 
 /// Each runner paused by you on its own: "the bug runner by you since 21:04: it goes on at Resume"
 pub fn own_pauses(h: &Holds) -> Vec<String> {
-    let names = [("queue", "the runner"), ("bugs", "the bug runner"), ("testfix", "the tests runner"), ("tools", "the tools runner"), ("rust", "the Rust runner"), ("tests", "the tests job")];
+    let names = [("queue", "the runner"), ("bugs", "the bug runner"), ("testfix", "the tests runner"), ("tools", "the tools runner"), ("refactor", "the Refactor runner"), ("tests", "the tests job")];
     names
         .iter()
         .filter_map(|(key, name)| {

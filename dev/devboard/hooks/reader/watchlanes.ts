@@ -4,7 +4,7 @@
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
 import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
-import { lanes as split, RUST as RUST_TAG, RUST2 as RUST2_TAG, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
+import { lanes as split, REFACTOR as REFACTOR_TAG, REFACTOR2 as REFACTOR2_TAG, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
 import { idOf, laneBy, LANE_ROWS, RUNNERS, type LaneId, type RunnerState } from './lanetable.ts'
 import { parse } from './testsjob.ts'
 
@@ -13,8 +13,8 @@ export const QUEUE = tmux('app')
 export const BUGS = tmux('bugs')
 export const TESTFIX = tmux('tests')          // the tests runner (the tests job's own: TESTS)
 export const TOOLS = tmux('tools')
-export const RUST = tmux('rust')
-export const RUST2 = 'pr-watch-rust-2'        // the Rust lane's second builder (builders.ts); it shares the lane's Pause
+export const REFACTOR = tmux('refactor')
+export const REFACTOR2 = 'pr-watch-refactor-2'        // the Refactor lane's second builder (builders.ts); it shares the lane's Pause
 export const TESTS = tmux('suite')
 export const ERRORS = tmux('errors')
 export const HEALTH = tmux('health')
@@ -34,7 +34,7 @@ export type Lane = {
 }
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
-// overnight"): the feature runner, the bug runner, the tests runner, the tools runner, the Rust runner; state/PAUSED pauses them all. Each pauses before
+// overnight"): the feature runner, the bug runner, the tests runner, the tools runner, the Refactor runner; state/PAUSED pauses them all. Each pauses before
 // an item too (pause here: pauseat.ts)
 export const RUNNER_PAUSES = RUNNERS.map((r) => r.state)
 // And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
@@ -50,7 +50,7 @@ export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boole
 export const LANES: Lane[] = [...LANE_ROWS.map((r) => ({
   key: r.session!, name: r.label, tmux: r.tmux!, runner: r.kind === 'runner',
   ...(r.kind === 'runner' || r.kind === 'job' ? { pause: r.state as PauseLane } : {}),
-})), { key: 'rust2', name: 'the second Rust runner', tmux: RUST2, runner: true, pause: 'rust' }]
+})), { key: 'refactor2', name: 'the second Refactor runner', tmux: REFACTOR2, runner: true, pause: 'refactor' }]
 
 // Each lane's own lines (its tag taken off), by its key; the health loop writes none
 export function laneLines(log: string[]): Record<string, string[]> {
@@ -61,8 +61,8 @@ export function laneLines(log: string[]): Record<string, string[]> {
     bugs,
     testfix: tagged(log, TESTFIX_TAG),
     tools: tagged(log, '[tools] '),
-    rust: tagged(log, RUST_TAG),
-    rust2: tagged(log, RUST2_TAG),
+    refactor: tagged(log, REFACTOR_TAG),
+    refactor2: tagged(log, REFACTOR2_TAG),
     tests: log.filter((_, i) => job.has(i)),
     errors: tagged(log, 'errors: '),
     health: [],

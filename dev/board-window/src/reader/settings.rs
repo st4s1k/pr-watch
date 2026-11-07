@@ -16,7 +16,7 @@ pub(crate) const LANES: [(&str, &str); 5] = [
     ("bugs", "bugs"),
     ("testfix", "tests"),
     ("tools", "tools"),
-    ("rust", "rust"),
+    ("refactor", "refactor"),
 ];
 /// The background Claude jobs: each key in sessions.json, its name on the board, and the stage it borrowed before
 pub const JOBS: [(&str, &str, &str); 4] = [
@@ -108,7 +108,7 @@ impl Default for BySize {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Settings {
-    /// By the settings key: "" (the features runner), bugs, testfix, tools, rust
+    /// By the settings key: "" (the features runner), bugs, testfix, tools, refactor
     pub lanes: BTreeMap<String, LaneSet>,
     /// By the job key: groom, docsweep, doctor, triage
     #[serde(default)]

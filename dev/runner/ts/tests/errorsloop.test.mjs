@@ -51,9 +51,9 @@ test('a batch is said, triaged by one session with the records under its task, a
 
 test("the triage's task names the runner's folders and asks for one last line", () => {
   const task = triagePrompt('/t', '/r', '[]')
-  assert.match(task, /\/t\/queue\/rust\/\*\.json, \/t\/queue\/parked\/rust\/\*\.json and \/t\/queue\/items\/\*\.md/)
-  assert.match(task, /\/t\/queue\/done\/rust\//)
-  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane rust error-<id> \/t\/sessions\/error-<id>\.item/)
+  assert.match(task, /\/t\/queue\/bugs\/\*\.json, \/t\/queue\/parked\/bugs\/\*\.json and \/t\/queue\/items\/\*\.md/)
+  assert.match(task, /\/t\/queue\/done\/bugs\//)
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane bugs error-<id> \/t\/sessions\/error-<id>\.item/)
   assert.match(task, /Record each with \/t\/run-queue\.sh errorwatch --outcome <id> <kind> "<text>"/)
   assert.match(task, /End with exactly one last line: READY triage, or FAILED triage · <why>\.\n/)
 })
@@ -118,10 +118,10 @@ test('triagePrompt sends a tools-lane record to queue-add --lane tools', () => {
   assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane tools error-<id> \/t\/sessions\/error-<id>\.item/)
 })
 
-test('triagePrompt sends an app defect to the Rust lane and looks in the .json files', () => {
+test('triagePrompt sends an app defect to the Refactor lane and looks in the .json files', () => {
   const task = triagePrompt('/t', '/r', '[]')
-  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane rust error-<id> /)
-  assert.match(task, /\/t\/queue\/rust\/\*\.json, \/t\/queue\/parked\/rust\/\*\.json and \/t\/queue\/items\/\*\.md/)
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force --lane bugs error-<id> /)
+  assert.match(task, /\/t\/queue\/bugs\/\*\.json, \/t\/queue\/parked\/bugs\/\*\.json and \/t\/queue\/items\/\*\.md/)
   assert.doesNotMatch(task, /\*\.item, |pr-watch-ctl/)
 })
 

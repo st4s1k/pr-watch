@@ -17,7 +17,7 @@ fn the_window_reads_the_board_with_no_node() {
     std::env::set_var("PATH", "/usr/bin:/bin"); // git, ps and bash; no node
     assert!(Command::new("node").arg("--version").output().is_err(), "node is on the PATH");
     let read = live::read(case.path(), &mut Kept::default()).expect("a read with no node");
-    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+    for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         assert!(read["runners"][lane]["Ok"].is_object(), "{lane}'s runner: {}", read["runners"][lane]);
         assert!(read["queues"][lane]["rows"].is_array(), "{lane}'s queue");
     }

@@ -1,9 +1,9 @@
-// run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]: puts a new queue item
+// run-queue.sh queue-add <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]: puts a new queue item
 // in its queue folder at the place the queue rule gives it: a pair dev/queue/<lane>/<id>.json + dev/queue/items/<id>.md,
 // written by code (runner/ts/queuedir.mjs: committed and pushed on the `queue` branch, main never moves). It needs the
 // size tag, gets a Queued: line, and an item with its title already there is refused. With no --lane the item's own
 // kind says: a bug goes to bugs, the rest to app. --lane tests: the tests runner's queue, for a failing test.
-// --lane rust: the Rust lane's queue (one piece of PR Watch moving into `prw`). Another lane is refused (exit 2).
+// --lane refactor: the Refactor lane's queue (one piece of PR Watch moving into `prw`). Another lane is refused (exit 2).
 //
 // An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own
 // item (the maintainer, 2026-10-22).
@@ -29,7 +29,7 @@ import { folders } from '../world.mjs'
 import { turns } from './groom.mjs'
 
 export const USAGE = {
-  args: '<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|rust]',
+  args: '<name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]',
   help: 'a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs\n' +
     'the size tag, gets a Queued line; an item with its title already there is refused. No --lane: a bug goes to bugs, the rest to app.',
 }

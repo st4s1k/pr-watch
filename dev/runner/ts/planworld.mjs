@@ -1,5 +1,5 @@
 // The PlanWorld of runner/ts/plan.ts, for real: the plan files in state/plans/ (<id>-<slug>.md, app, bugs,
-// tests, tools or rust), runner/prompt-plan.md, and the file a plan session wrote read back. Its folders: world.mjs's
+// tests, tools or refactor), runner/prompt-plan.md, and the file a plan session wrote read back. Its folders: world.mjs's
 // folders(). A plan file goes when its item ships or is parked (queuedir.mjs).
 import { mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'

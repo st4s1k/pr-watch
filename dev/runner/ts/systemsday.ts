@@ -1,8 +1,8 @@
 // The three systems' daily run (the maintainer, 2026-10-29: "yes to all five and the split"; DECISIONS "PR Watch's
-// backend is rebuilt in Rust beside the old app", (1)): a Rust item ships when cargo passes on this Mac (cargo.ts), and
+// backend is rebuilt in Rust beside the old app", (1)): a Refactor item ships when cargo passes on this Mac (cargo.ts), and
 // Windows and Linux run once a day on main's head. When that head changed a file under crates/ since the last daily run,
 // systemsCheck (systems.ts) runs on it. A system that fails is one queue.log line, which the dev board turns into a
-// notification (board-window/src/reader/systems.rs), and with QUEUE_FIX_ITEMS on also one fix item in the Rust lane,
+// notification (board-window/src/reader/systems.rs), and with QUEUE_FIX_ITEMS on also one fix item in the Bugs lane,
 // titled with the system and the sha. A system that does not answer is a line and nothing more: a machine that is off is
 // no code to mend. The head is kept after the run, so a second run on the same sha asks nothing and queues nothing, and a
 // run that died is run again by the next day's. The watchdog starts it once a day in a session of its own (watchdog.ts):
@@ -20,7 +20,7 @@ export type DayWorld = SystemsWorld & {
   seen(): string                                    // state/.systems-day: the head the last daily run looked at; '' when none
   see(sha: string): void
   now(): Date
-  add(item: Item, lane: 'rust'): { ok: boolean; said: string }   // queue-add --force, in the Rust lane
+  add(item: Item, lane: 'bugs'): { ok: boolean; said: string }   // queue-add --force, in the Bugs lane
 }
 
 // The fix item of <system>, which fails on <sha> (<log>: the failed run's log), found at <at> ("2026-10-30 04:12"):
@@ -42,7 +42,7 @@ export function systemsDay(w: DayWorld, fixItems = QUEUE_FIX_ITEMS): void {
   const found = systemsCheck(w, head)               // says each system in queue.log; nothing under crates/ changed: no run, no word
   if (fixItems) {
     for (const system of found.bad) {
-      const took = w.add(fixItem(system, head, found.log, ymdhm(w.now())), 'rust')
+      const took = w.add(fixItem(system, head, found.log, ymdhm(w.now())), 'bugs')
       w.say(`  ${system}: ${took.said}`)
     }
   }

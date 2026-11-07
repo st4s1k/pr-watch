@@ -2,7 +2,10 @@
 name: dev-chat-role
 description: "What the pr-watch-dev chat does and does not do: agents do the work, sessions keep their own jobs, the chain of who talks to whom, models for helpers"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: c4880c1c-eaa5-44b6-8166-0084bb5b098d
+  modified: 2026-11-07T02:57:51.614Z
 ---
 
 ## One job per session
@@ -294,3 +297,7 @@ written before that clear were listed. The cause is in the docs (sub-agents page
 covers only folders that existed when Claude Code started. This Claude started on 2026-11-04 at 18:14, and
 .claude/agents/ was made on 2026-11-05 at 02:44. So new types seem to load only at a clear, until Claude Code restarts.
 After an hour I started the re-check as plain `dig`, and said so in one line.
+Claude Code restarted on 2026-11-06 at 09:58. Since then a new type loads in minutes, with no clear. On 2026-11-07
+the types written at 04:54 were listed at 04:56. I had started three digs as plain `dig` at once, before I checked.
+So a topic's dig waits the two minutes for its own type. Check the Claude process's start time before you call the
+watcher blind.

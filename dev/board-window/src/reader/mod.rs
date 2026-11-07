@@ -42,6 +42,7 @@ pub mod errors;
 pub mod flight;
 pub mod fold;
 pub mod gaterule;
+pub mod groomclock;
 pub mod hang;
 pub mod holds;
 pub mod items;
@@ -196,7 +197,8 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
-    let waiting = waiting::read_at(kept, tools, &parked, zoned);
+    let mut waiting = waiting::read_at(kept, tools, &parked, zoned);
+    waiting.clock = groomclock::read(kept, tools, zoned, panes);
     let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),
         Err(why) => Err(format!("the sessions that run are not known: {why}")),

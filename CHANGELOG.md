@@ -14,6 +14,11 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Added** The row under the pointer gets a faint wash and a hand. On a checkbox row it covers the box, the label and the
   "?". On a repo in Repos it covers the whole row, which opens the repo.
 
+### Read my plan's usage is a checkbox row like the rest
+
+- **Fixed** In Usage, the box "Read my plan's usage" sits left of its own title, with your plan's numbers under it. It
+  used to stand alone under the "Spend less" line.
+
 ## v1.313.2 · 2026-11-07
 
 ### A stopped ticket's Stages no longer runs blue

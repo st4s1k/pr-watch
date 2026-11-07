@@ -303,6 +303,7 @@ fn item(
             "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
             "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
             "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Lines(Lines::Groups) | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
+            "bare": setting.parts.iter().any(|p| matches!(p.kind, Kind::Tool("usage_numbers"))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
         }),
         changed,

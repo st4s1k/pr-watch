@@ -276,17 +276,15 @@ pub static SETTINGS: &[Setting] = &[
     model_row!("planning", "Planning a ticket"),
     model_row!("building", "Building a ticket"),
     // Usage
+    switch!("Read my plan's usage", "usage", false, "usage.read", "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else."),
     Setting {
-        name: "Read my plan's usage",
+        name: "Your plan's usage",
         section: "usage",
         advanced: false,
         group: "",
         jira: false,
-        help: "With your Claude Code login on this Mac, the numbers /usage shows. Read only; nothing is sent anywhere else.",
-        parts: &[
-            part("", "tools.usage_numbers", Kind::Tool("usage_numbers")),
-            part("", "usage.read", Kind::Switch),
-        ],
+        help: "",
+        parts: &[part("", "tools.usage_numbers", Kind::Tool("usage_numbers"))],
     },
     Setting {
         name: "PR Watch may use",

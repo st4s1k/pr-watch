@@ -137,18 +137,18 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
 
 const ready = (sha, title = 'x') => ({ result: `READY ${sha} ${title}` })
 
-test('an item built on main and shipped beside the next pass; the queue empty: done once the ship ended', async () => {
+test('an item built on main and shipped beside the next pass; the queue empty: it waits for one, then the STOP ends it', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.steps, ['dev tree', 'docs', 'groom Queue', 'base main0', 'session build', 'ship sha1', 'docs',
-    'groom Queue', 'base sha1'])
-  assert.deepEqual(w.said, ['start: First.', 'the queue is empty: done'])
+    'groom Queue', 'base sha1', 'docs', 'groom Queue', 'base main0', 'unstop'])
+  assert.deepEqual(w.said, ['start: First.', 'no features queued: waiting for one', 'STOP file: the wait ends', 'stopped (STOP file)'])
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, '', 'RULES@main0', 'First.'))
 })
 
 test('the next item builds on the one being shipped, said so', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.said.includes('start: Second. (while the item before is tested)'))
   assert.match(w.tasks[1], /build on commit sha1, not origin\/main: `git -C \.\.\/pr-watch-work\/dev checkout -B <branch> sha1`/)
   assert.ok(w.steps.includes('ship sha2'))
@@ -157,7 +157,7 @@ test('the next item builds on the one being shipped, said so', async () => {
 test('a builder skips the item the other one builds: its claim is refused, the next pass leaves it out', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1', 'Second.')] })
   w.claim = (item) => item !== 'First.'
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.tasks.length, 1)
   assert.match(w.tasks[0], /Your item: Second\./)
   assert.ok(w.tasks.every((t) => !t.includes('First.')) && !w.said.includes('start: First.'))
@@ -174,7 +174,7 @@ test('a lane at its pause-here waits any number of looks: no \"no progress\" sto
   const w = world({ items: [...Array(7).fill('First.'), ''], sessions: [ready('sha1')] })   // the item is read at each look
   let looks = 0
   w.pauseHere = (item) => item === 'First.' && ++looks <= 6   // six looks at the line, then the × takes it away
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(looks, 7)
   assert.ok(w.said.includes('start: First.') && !w.said.some((l) => l.startsWith('no progress')))
 })
@@ -193,7 +193,7 @@ test('two items parked in a row by their ships: stopping; one shipped between co
   assert.ok(w.steps.includes(`replay ${DEV} b onto main-after-park from a`))   // the item before parked: moved onto main
   const again = world({ items: ['A.', 'B.', 'C.', ''], sessions: [ready('a'), ready('b'), ready('c')],
     ships: ['parked', 'shipped', 'parked'] })
-  assert.equal(await buildLoop(again, ''), 'done')
+  assert.equal(await buildLoop(again, ''), 'stopped')
 })
 
 test('a ship that failed stops the runner once the next build ended', async () => {
@@ -221,7 +221,7 @@ test('an item built in parts, its title the same: each part writes "Part N built
     ['A.', 'Five parts. Part 1 built. Part 2 built. Part 3 built.'],
     ['A.', 'Five parts. Part 1 built. Part 2 built. Part 3 built. Part 4 built.']]
   const w = world({ items: [...parts, ''], sessions: parts.map((_, n) => ready(`a${n}`)) })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.steps.filter((s) => s === 'session build').length, 5)
   assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })
@@ -242,7 +242,7 @@ test('the item before got a fix: the next one is replayed onto it; one that does
     return Promise.resolve('shipped')
   }
   w.replays = ['', 'c2']
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.steps.includes(`replay ${DEV} b onto a2 from a`))
   assert.ok(w.steps.includes('park b: it does not rebase onto main after the item before it was fixed or parked'))
   assert.ok(w.steps.includes('base main0'))         // after the park: from main again
@@ -253,7 +253,7 @@ test('the ship and the park are handed the title the build started with (a build
   const w = world({ items: ['A.', 'B.', ''], sessions: [ready('a', 'A, renamed.'), ready('b', 'B, renamed.')] })
   w.ship = (sha, title) => (w.titles.push(title), (w.shipped = 'fixed'), Promise.resolve('shipped'))
   w.replays = ['']
-  assert.equal(await buildLoop(w, 'first0'), 'done')
+  assert.equal(await buildLoop(w, 'first0'), 'stopped')
   assert.deepEqual(w.titles, ['', 'A.', 'B.'])      // the commit shipped first has none: its subject names it
 })
 
@@ -269,7 +269,7 @@ test('an item that does not replay and cannot be parked: stopping', async () => 
 test('WAITING: the item parked with its question, not a park toward two, the next item built', async () => {
   const w = world({ items: ['A.', 'B.', 'C.', ''],
     sessions: [{ result: 'WAITING A. · q1' }, { result: 'WAITING B. · q2' }, ready('c')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.steps.includes('park -: waits for the maintainer: q1'))
   assert.ok(w.steps.includes('park -: waits for the maintainer: q2'))
   assert.deepEqual(w.titles.slice(0, 2), ['A.', 'B.'])
@@ -288,23 +288,23 @@ test("the usage limit: the same item once it resets, not a try; the network: in 
   const resets = { result: '', limited: true, limitWait: { seconds: 1500, again: 'again at 20:51 (the limit resets 20:50)' } }
   const w = world({ items: ['A.', 'A.', 'A.', 'A.', 'A.', ''],
     sessions: [resets, cut('limited'), cut('offline'), cut('offline'), ready('a')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), [
     "  the account's usage limit: the same item again at 20:51 (the limit resets 20:50)",
     "  the account's usage limit: the same item again in 30 min",
     '  the network or the API is down: the same item again in 5 min',
     '  the network or the API is down: the same item again in 10 min'])
   assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 4)
-  assert.equal(w.slept, 1500 + NO_RESET.seconds + NET_WAIT + 2 * NET_WAIT + 30)   // and 30 s after the item that shipped
+  assert.equal(w.slept, 1500 + NO_RESET.seconds + NET_WAIT + 2 * NET_WAIT + 30 + IDLE_WAIT)   // and 30 s after the item that shipped
 })
 
 test('cut off by the login: the same item at once, set aside, no wait, no stop, no park', async () => {
   const w = world({ items: ['A.', 'A.', ''], sessions: [{ result: '', login: true }, ready('a')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.said.filter((l) => l.startsWith('  the')), ['  the login failed: the same item again once it works'])
   assert.equal(w.steps.filter((s) => s === 'set aside main0').length, 1)
   assert.ok(!w.said.some((l) => l.startsWith('stopping')))
-  assert.equal(w.slept, 30)                           // only the 30 s after the item that shipped
+  assert.equal(w.slept, 30 + IDLE_WAIT)                           // only the 30 s after the item that shipped
 })
 
 test("the inbox's new items are named to the groom before the build; nothing is pushed to main for them", async () => {
@@ -321,26 +321,26 @@ test("the inbox's new items are named to the groom before the build; nothing is 
 
 test('the usage gate: the item being shipped waited for, then 30 min; asked again after', async () => {
   const w = world({ items: [''], gates: [false] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.said[0], 'paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
-  assert.equal(w.slept, GATE_WAIT)
+  assert.equal(w.slept, GATE_WAIT + IDLE_WAIT)
 })
 
 // The maintainer, 2026-10-20: "room about 11:31" shown at 11:51 while paused: the runner slept 30 min past the room time
 test('the usage gate gave a room time: it looks again a minute after it, not after 30 min', async () => {
   const w = world({ items: [''], gates: [false], rooms: ['11:31'] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.equal(w.said[0], 'paused by the usage gate; looking again about 11:32, or as soon as the gate changes')
-  assert.equal(w.slept, 22 * 60)
+  assert.equal(w.slept, 22 * 60 + IDLE_WAIT)
 })
 
 test('the usage gate: a room time over 30 min away, or none, keeps the 30 min; one already past, a look', async () => {
   for (const [room, seconds, words] of [['13:40', GATE_WAIT, 'in 30 min'], ['', GATE_WAIT, 'in 30 min'], ['Thu 14:20', GATE_WAIT, 'in 30 min'],
     ['11:05', LOOK, 'about 11:10'], ['Tue 11:30', 21 * 60, 'about 11:31']]) {
     const w = world({ items: [''], gates: [false], rooms: [room] })
-    assert.equal(await buildLoop(w, ''), 'done')
+    assert.equal(await buildLoop(w, ''), 'stopped')
     assert.equal(w.said[0], `paused by the usage gate; looking again ${words}, or as soon as the gate changes`, room)
-    assert.equal(w.slept, seconds, room)
+    assert.equal(w.slept, seconds + IDLE_WAIT, room)
   }
 })
 
@@ -355,14 +355,14 @@ test('another Mac holds the lock on origin: no build, said once while it stays, 
 
 test('the usage gate switched off while it waits: the wait ends at the next look, not after 30 min', async () => {
   const w = world({ items: [''], gates: [false], gateFiles: ['{"points":21,"on":true}', '{"points":21,"on":true}', '{"points":21,"on":false}'] })
-  assert.equal(await buildLoop(w, ''), 'done')
-  assert.equal(w.slept, 2 * LOOK)
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.equal(w.slept, 2 * LOOK + IDLE_WAIT)
   assert.ok(w.said.includes('gate changed: going on'))
 })
 
 test('the usage gate opens by itself after its wait: one line says so, for the board to end the pause', async () => {
   const w = world({ items: [''], gates: [false] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.said.includes('gate open: going on'))
 })
 
@@ -377,6 +377,14 @@ test('a STOP while the gate waits ends the wait at the next look and says so', a
   assert.ok(w.said.includes('STOP file: the wait ends'))
 })
 
+test('the feature runner on an empty queue waits (never done); an item that comes later is built', async () => {
+  const w = world({ items: ['', '', 'Late.'], sessions: [{ ...ready('l', 'Late.'), stop: true }] })
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.said.slice(0, 2), ['no features queued: waiting for one', 'start: Late.'])
+  assert.equal(w.slept, 2 * IDLE_WAIT)
+  assert.equal(w.idling, false)
+})
+
 test('the bug runner: an empty Bugs list waits for a bug, said once, then builds it', async () => {
   const w = world({ lane: 'bugs', items: ['', '', 'Bug.'], sessions: [{ ...ready('b'), stop: true }] })
   assert.equal(await buildLoop(w, ''), 'stopped')
@@ -388,7 +396,7 @@ test('the bug runner: an empty Bugs list waits for a bug, said once, then builds
 
 test('a commit to ship first: said, and the first item builds on it', async () => {
   const w = world({ items: ['A.', ''], sessions: [ready('a')] })
-  assert.equal(await buildLoop(w, 'first00aaa'), 'done')
+  assert.equal(await buildLoop(w, 'first00aaa'), 'stopped')
   assert.deepEqual(w.steps.slice(0, 5), ['dev tree', 'ship first00aaa', 'docs', 'groom Queue', 'base first00aaa'])
   assert.equal(w.said[0], 'shipping first00 first (the next item builds on it meanwhile)')
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
@@ -419,14 +427,14 @@ test("the build prompt holds WORK.md's tests section verbatim, for the feature a
 
 test('a loop run pastes the section of the base commit into the build task', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.tasks[0].includes(`${TESTS_HEAD}RULES@main0`))
 })
 
 test('cut off by the usage limit: the next try builds on the same base', async () => {
   const w = world({ items: ['A.', 'A.', ''], sessions: [{ limited: true }, ready('a')], inbox: ['New.'] })
-  assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base main0', 'base a'])
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base main0', 'base a', 'base main0'])
   assert.match(w.tasks[1], /build on commit main0, not origin\/main/)
 })
 
@@ -441,9 +449,9 @@ test('a STOP while paused before the item: stopped, nothing built', async () => 
   assert.deepEqual(w.tasks, [])
 })
 
-test('the queue empty: done, the groom told of no new item', async () => {
+test('the queue empty: it waits, the groom told of no new item', async () => {
   const empty = world({ items: [''] })
-  assert.equal(await buildLoop(empty, ''), 'done')
+  assert.equal(await buildLoop(empty, ''), 'stopped')
   assert.deepEqual(empty.steps.slice(2, 3), ['groom Queue'])   // nothing added to look at
 })
 
@@ -470,12 +478,12 @@ test("before each build, what the build folder has uncommitted goes on a branch,
   const branch = 'stopped/dev-20261009-233000'
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')],
     left: [{ branch, ok: true }] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.kept, [`${DEV} dev · ${LEFT_BEFORE}`, `${DEV} dev · ${LEFT_BEFORE}`])
   assert.deepEqual(w.said.slice(0, 2), [`kept what dev had uncommitted: branch ${branch}`, 'start: First.'])
   assert.equal(w.said[2], 'start: Second. (while the item before is tested)')   // nothing left the second time
   const failed = world({ items: ['First.', ''], sessions: [ready('sha1')], left: [{ branch, ok: false }] })
-  assert.equal(await buildLoop(failed, ''), 'done')                 // said; the build runs and its step 1 says more
+  assert.equal(await buildLoop(failed, ''), 'stopped')                 // said; the build runs and its step 1 says more
   assert.deepEqual(failed.said.slice(0, 2), [`could not keep what dev had uncommitted (git -C ${DEV} status)`,
     'start: First.'])
 })
@@ -484,7 +492,7 @@ test('an M item: a plan session first (the base to read at, the plan file), then
   const file = '/t/state/plans/runner-first.md'
   const w = world({ items: ['First.', ''], sessions: [{ result: `READY ${file}` }, ready('sha1', 'First.')] })
   w.size = 'M'
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.steps.slice(4, 7), ['session plan', 'session build', 'ship sha1'])
   assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', 'main0', DEV, '', file, '', 'First.'))
   assert.match(w.tasks[0], /git -C \.\.\/pr-watch-work\/dev checkout --detach main0.* Write the plan to \/t\/state\/plans\/runner-first\.md\./)
@@ -510,7 +518,7 @@ test('the bug runner plans in its own folder, its plan file named for it; a plan
 test('a build that fails on a cheaper model gets one more on Opus, high; its READY ships; on Opus none', async () => {
   const w = world({ items: ['First.', ''], sessions: [{ result: 'FAILED First. · red', model: 'sonnet' },
     ready('sha1', 'First.')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, true])
   assert.deepEqual(w.steps.slice(4, 7), ['session build', 'session build', 'ship sha1'])
   assert.equal(w.kept.length, 2)                                  // a clean folder for the retry
@@ -525,7 +533,7 @@ test('a base already on main gives way to main\'s head: the pass reads main\'s l
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
   w.onMainShas = ['sha1']                            // sha1 shipped and main moved on
   w.head = 'main3'
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.match(w.tasks[1], /build on commit main3, not origin\/main/)
   assert.ok(w.steps.includes('base main3'))
 })
@@ -533,13 +541,13 @@ test('a base already on main gives way to main\'s head: the pass reads main\'s l
 test('a base not on main yet (its item still shipping) stays the next base', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
   w.head = 'main3'
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.match(w.tasks[1], /build on commit sha1, not origin\/main/)
 })
 
 test('Antigravity on: the gate does not hold it, the item is built here by a build session', async () => {
   const w = Object.assign(world({ items: ['First.', ''], gates: [false], sessions: [ready('sha1')] }), { agy: true })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.ok(w.steps.includes('session build'))
   assert.ok(!w.said.some((l) => l.startsWith('paused by the usage gate')))
 })
@@ -558,11 +566,11 @@ test('the groom after an add: a pass that applies one bug names it; one that add
 test('a ticket session waits for the Mac: no item starts until it ends, said once; none waits: it starts at once', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
   w.macs = [[WAITS], [WAITS], []]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.said.slice(0, 3), ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', 'start: First.'])
   const free = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
-  assert.equal(await buildLoop(free, ''), 'done')
-  assert.deepEqual(free.said, ['start: First.', 'the queue is empty: done'])
+  assert.equal(await buildLoop(free, ''), 'stopped')
+  assert.deepEqual(free.said, ['start: First.', 'no features queued: waiting for one', 'STOP file: the wait ends', 'stopped (STOP file)'])
   assert.equal(w.slept - free.slept, 2 * POLL)       // the two looks of the hold, nothing else
 })
 
@@ -610,7 +618,7 @@ test('the build prompts carry the no-page-test line', async () => {
 test('a build that cannot check here parks the item with its words; no retry, the lane goes on', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [{ result: 'FAILED First. · cannot check here: needs WebKit', model: 'sonnet' },
     ready('sha2', 'Second.')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, false])
   assert.ok(w.steps.includes('park -: needs WebKit'))
   assert.deepEqual(w.titles[0], 'First.')
@@ -620,7 +628,7 @@ test('a build that cannot check here parks the item with its words; no retry, th
 test('a build that finds its item already in the base: no retry, no stop, the lane goes on', async () => {
   const w = world({ items: ['First.', 'Second.', ''], sessions: [{ result: 'FAILED First. · already fixed at base abc1234, nothing left', model: 'sonnet' },
     ready('sha2', 'Second.')] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, false])
   assert.ok(w.steps.includes('ship sha2'))
 })
@@ -675,10 +683,10 @@ test('the tests runner: passes that drop items are no build tries: three in a ro
 test('Bugs queued: no item starts, one line, a look every 5 min; the board is told the count', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1')] })
   w.bugCounts = [3, 3, 0]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.said.filter((l) => /^(waits|goes on): .*bugs queued|^start/.test(l)), ['waits: 3 bugs queued', 'goes on: no bugs queued',
     'start: First.'])
-  assert.deepEqual(w.marks, [3, 3, 0, 0])
+  assert.deepEqual(w.marks, [3, 3, 0, 0, 0])
   assert.ok(w.slept >= 2 * IDLE_WAIT)
 })
 
@@ -708,7 +716,7 @@ test('the bug runner ignores the Bugs queue', async () => {
 test('a ship held for Bugs keeps its item in the queue: built and shipped again once Bugs are gone', async () => {
   const w = world({ items: ['First.', 'First.', ''], sessions: [ready('sha1'), ready('sha1b')], ships: ['held', 'shipped'] })
   w.bugCounts = [0, 2, 0]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1', 'ship sha1b'])
   assert.deepEqual(w.said.filter((l) => /stopping/.test(l)), [])
 })
@@ -722,7 +730,7 @@ test('an item built on a held one is kept too, not shipped over it', async () =>
 
 test('the last item held for Bugs is built again: the runner never says "queue empty: done" over it', async () => {
   const w = world({ items: ['First.', '', 'First.', ''], sessions: [ready('sha1'), ready('sha1b')], ships: ['held', 'shipped'] })
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.steps.filter((s) => s.startsWith('ship')), ['ship sha1', 'ship sha1b'])
 })
 
@@ -760,7 +768,7 @@ test('VIP, usage gate closed: three marks build in mark order, each ship past Bu
   const w = world({ items: ['First.', 'First.', 'First.', ''], gates: [false],
     sessions: [ready('sha1', 'C.'), ready('sha2', 'A.'), ready('sha3', 'B.')] })
   w.vips = [mark('C.'), mark('A.'), mark('B.')]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]), ['C.', 'A.', 'B.'])
   assert.deepEqual(w.pasts, [true, true, true])
   const said = w.said.join('|')
@@ -794,7 +802,7 @@ test('VIP, Bugs queued: the marked item builds; the next pass waits for Bugs as 
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'Second.')] })
   w.vips = [mark('Second.')]
   w.bugCounts = [3, 0]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   const said = w.said.join('|')
   assert.ok(said.indexOf('start: Second.') < said.indexOf('waits: 3 bugs queued'))
   assert.equal(w.said.filter((l) => l.startsWith('start')).length, 1)
@@ -810,7 +818,7 @@ test('VIP marked while the lane builds: it goes right after that build, before t
     }
     return build(...a)
   }
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.said.filter((l) => l.startsWith('start')).map((l) => l.split(' (')[0]), ['start: First.', 'start: Second.'])
   assert.deepEqual(w.pasts, [false, true])
 })
@@ -826,7 +834,7 @@ test('VIP built on an item that is held for Bugs: its commit is kept and its mar
     }
     return build(...a)
   }
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]).slice(1), ['Second.', 'Second.'])
   assert.equal(vipsDone(w), 1)                       // once, when the second build shipped
 })
@@ -834,7 +842,7 @@ test('VIP built on an item that is held for Bugs: its commit is kept and its mar
 test('VIP: a build cut off by the usage limit keeps the mark; the same item builds again, then its mark is gone', async () => {
   const w = world({ items: ['First.', 'First.', ''], sessions: [{ limited: true, limitWait: { seconds: 60, again: 'at 12:00' } }, ready('sha1', 'Second.')] })
   w.vips = [mark('Second.')]
-  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.steps.filter((s) => s === 'vip done' || s.startsWith('session')), ['session build', 'session build', 'vip done'])
 })
 
@@ -870,6 +878,6 @@ test("the Rust note names the folders of the builder that reads it", () => {
 test('a parked item that shipped first leaves no base: the next item builds on main', async () => {
   const w = world({ items: ['B.', ''], sessions: [ready('b')], ships: ['parked'], gates: [false] })
   const end = await buildLoop(w, 'first0')
-  assert.equal(end, 'done', w.said.join('|'))
-  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base b'])   // main's head, not 'base first0'
+  assert.equal(end, 'stopped', w.said.join('|'))
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base b', 'base main0'])   // main's head, not 'base first0'
 })

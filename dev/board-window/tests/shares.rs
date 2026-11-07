@@ -71,10 +71,14 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
     // the bug runner's fix, still running (its pid is alive); Sonnet weighs 0.6 of Opus
     w.session("20261029-060000-fix.txt", "sid-bugs", "bugs", "", &[reply("m2", week, "claude-sonnet-5-5", 1_000_000)]);
     w.tools.file("sessions/20261029-060000-fix.txt.pid", "4242\n");
-    // a doctor of the watchdog is no runner's session, whatever its record says
+    // a doctor of the watchdog is its own job, whatever its record says
     w.session("20261029-070000-doctor.txt", "sid-doctor", "runner", "FAILED x", &[reply("m3", week, opus, 200_000)]);
     let got = w.read(&[running("4242")]).unwrap().expect("every session read once");
-    let want = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, rust: 0.0, others: 1.0 };
+    let jobs = [("groom", 0.0), ("docsweep", 0.0), ("doctor", 1.0), ("triage", 0.0)]
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+    let want = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, rust: 0.0, others: 0.0, jobs };
     assert_eq!(got, want, "M units: 5 for 1 M output, 3 at 0.6, 1 for 0.2 M");
     // the ended sessions keep only their sums, the running one its places; a second read changes nothing
     let store = w.store();
@@ -173,4 +177,18 @@ fn a_running_session_reads_on_only_what_grew_and_one_that_goes_on_is_read_again(
     fs::write(w.claude.join("projects/-work-pr-watch/sid-1.jsonl"), log(4).join("\n") + "\n").unwrap();
     assert_eq!(w.read(&alive).unwrap().unwrap().tools, 20.0, "from its start, each reply once");
     assert_eq!(w.store()["sids"]["sid-1"]["done"], false);
+}
+
+#[test]
+fn each_jobs_share_is_its_own() {
+    let w = World::new("job-shares");
+    let (opus, week) = ("claude-opus-5-5", "2026-10-29T03:00:00.000Z");
+    w.session("20261029-050000-groom.txt", "sid-groom", "runner", "READY\n", &[reply("m1", week, opus, 400_000)]);
+    w.session("20261029-060000-doctor.txt", "sid-doctor", "runner", "READY\n", &[reply("m2", week, opus, 200_000)]);
+    let got = w.read(&[]).unwrap().expect("every session read once");
+    assert_eq!(got.of("groom"), 2.0);
+    assert_eq!(got.of("doctor"), 1.0);
+    assert_eq!(got.of("docsweep"), 0.0);
+    assert_eq!(got.of("triage"), 0.0);
+    assert_eq!(got.others, 0.0);
 }

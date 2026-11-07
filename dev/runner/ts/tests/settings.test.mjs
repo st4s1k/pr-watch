@@ -114,3 +114,26 @@ test('backAt: "at 18:41" today, "Fri 6 Nov 18:41" on another day', () => {
   assert.equal(backAt(new Date(2026, 10, 6, 18, 41), now), 'Fri 6 Nov 18:41')
   assert.equal(backAt(new Date(2026, 10, 1, 0, 10), now), 'Sun 1 Nov 00:10')
 })
+
+test('a job reads its own key by its label', () => {
+  const json = { groom: { model: 'sonnet', effort: 'low', source: 'subscription' },
+    docsweep: { model: 'opus', effort: 'by-size', source: 'antigravity' } }
+  const on = { api: true, agy: true }
+  assert.equal(settingsLine(['--job', 'groom'], json, on), 'sonnet low off')
+  assert.equal(settingsLine(['--job', 'groom', '--source'], json, on), 'subscription')
+  assert.equal(settingsLine(['--job', 'docsweep'], json, on), 'opus medium off') // by-size is not a job effort: M's cell of Build
+  assert.equal(settingsLine(['--job', 'docsweep', '--source'], json, on), 'antigravity')
+  assert.equal(settingsLine(['--job', 'docsweep', '--source'], json, { api: true, agy: false }), 'subscription')
+})
+
+test('a job with no key runs as before', () => {
+  const on = { api: true, agy: true }
+  assert.equal(settingsLine(['--job', 'doctor'], undefined, on), 'opus high off')
+  assert.equal(settingsLine(['--job', 'docsweep'], undefined, on), 'sonnet medium off')
+  assert.equal(settingsLine(['--job', 'doctor', '--source'], undefined, on), 'api')
+  const app = { '': { plan: { model: 'haiku', effort: 'by-size' }, build: { model: 'opus', effort: 'low' }, source: 'antigravity' },
+    bySize: { plan: { M: 'max' } } }
+  assert.equal(settingsLine(['--job', 'doctor'], app, on), 'haiku max off')
+  assert.equal(settingsLine(['--job', 'docsweep'], app, on), 'opus low off')
+  assert.equal(settingsLine(['--job', 'triage', '--source'], app, on), 'antigravity')
+})

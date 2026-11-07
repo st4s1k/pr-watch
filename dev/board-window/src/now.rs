@@ -113,11 +113,15 @@ pub fn apply(read: &mut Value, args: &[String]) -> Option<Value> {
                 }
             });
         }
-        // the Groom row's Run: the sweep session runs from now, so the button greys before the next read says it
-        "groom-check" if word(1) == "start" => {
-            let mut w = crate::read::waiting(read);
-            w.clock.running = true;
-            read["waiting"] = json!(w);
+        // a job row's Run now: the sweep session runs from now, so the button greys before the next read says it
+        "groom-check" | "docsweep" if word(1) == "start" => {
+            let key = if word(0) == "groom-check" { "groom" } else { "docsweep" };
+            let mut jobs = crate::read::jobs(read);
+            if let Some(j) = jobs.iter_mut().find(|j| j.key == key) {
+                j.running = true;
+                j.state = "Running".into();
+            }
+            read["jobs"] = json!(jobs);
         }
         _ => {}
     }

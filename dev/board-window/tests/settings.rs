@@ -91,6 +91,42 @@ fn a_missing_value_is_the_runners_default() {
 }
 
 #[test]
+fn a_job_reads_its_own_key_and_a_missing_one_is_what_it_used_before() {
+    let t = Tools::new("set-jobs");
+    put(&t, json!({"groom": {"model": "sonnet", "effort": "low", "source": "subscription"}}));
+    let s = read_in(&t);
+    assert_eq!(s.jobs.len(), 4);
+    let groom = &s.jobs["groom"];
+    assert_eq!((groom.model.as_deref(), groom.effort.as_deref(), &groom.source), (Ok("sonnet"), Ok("low"), &Ok(Source::Subscription)));
+    let doctor = &s.jobs["doctor"];
+    assert_eq!((doctor.model.as_deref(), doctor.effort.as_deref(), &doctor.source), (Ok("opus"), Ok("high"), &Ok(Source::Api)));
+    let docsweep = &s.jobs["docsweep"];
+    assert_eq!((docsweep.model.as_deref(), docsweep.effort.as_deref(), &docsweep.source), (Ok("sonnet"), Ok("medium"), &Ok(Source::Api)));
+    put(&t, json!({
+        "app": {"plan": {"model": "fable", "effort": "by-size"}, "source": "antigravity"},
+        "bySize": {"plan": {"M": "max"}},
+        "triage": {"effort": "by-size"}
+    }));
+    let s = read_in(&t);
+    let triage = &s.jobs["triage"];
+    assert_eq!((triage.model.as_deref(), &triage.source), (Ok("fable"), &Ok(Source::Antigravity)));
+    assert!(triage.effort.as_ref().unwrap_err().contains("triage effort \"by-size\""));
+    let rec = prw_dev::Recorder::new();
+    let mut h = common::running(saved(), &rec, WIDE);
+    fold(&mut h, "Settings");
+    for job in ["groom", "docsweep", "doctor", "triage"] {
+        h.get_by_label(&format!("{job} model"));
+        h.get_by_label(&format!("{job} effort"));
+        h.get_by_label(&format!("source {job}"));
+    }
+    common::choose(&mut h, "groom model", "Sonnet 5.5");
+    common::choose(&mut h, "groom effort", "low");
+    common::choose(&mut h, "source groom", "Subscription");
+    common::wait_for(&mut h, &rec, 3);
+    assert_eq!(rec.calls(), ["set-setting groom model sonnet", "set-setting groom effort low", "set-setting groom source subscription"]);
+}
+
+#[test]
 fn an_old_flat_by_size_is_the_plan_row() {
     let t = Tools::new("set-flat");
     put(&t, json!({"bySize": {"XL": "low"}}));
@@ -109,6 +145,12 @@ fn a_sessions_json_that_is_no_json_is_red() {
             assert!(bad.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
         }
         assert!(lane.source.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
+    }
+    for job in s.jobs.values() {
+        for bad in [&job.model, &job.effort] {
+            assert!(bad.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
+        }
+        assert!(job.source.as_ref().unwrap_err().starts_with("state/sessions.json does not parse"));
     }
 }
 

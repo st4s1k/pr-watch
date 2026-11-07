@@ -24,6 +24,7 @@ import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
 import { HAND, laneLines, LANES, leftToYou, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
+import { docsLook, type DocsLookWorld } from './docsweep.ts'
 import { groomLook, type GroomLookWorld } from './groomtick.ts'
 import { parkLook, type ParkWorld } from './parkwaits.ts'
 import { waitsIn, type MacRead } from './macwait.ts'
@@ -45,7 +46,7 @@ export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the 
 const SYSTEMS_TRIED = '.watchdog-systems'           // when it last started that run: once a day
 const DAY = 24 * 3600                               // seconds between two starts of it
 
-export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
+export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & ParkWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<DocsLookWorld, 'sweptAgo'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
   tagged(version: string): boolean                 // that release is tagged on origin
   unreleased(): boolean                             // main has app changes and an Unreleased section after the newest tag
   table(): Proc[]                                   // every process (ps)
@@ -338,6 +339,11 @@ export async function watch(w: WatchWorld): Promise<number> {
       groomLook(w)                                  // the queue groom's code check, and its model sweep when due (groomtick.ts)
     } catch (e) {
       w.say(`watchdog: groom look failed (${e instanceof Error ? e.message : e})`)
+    }
+    try {
+      docsLook(w)                                   // the daily docs sweep, in its own tmux session (docsweep.ts)
+    } catch (e) {
+      w.say(`watchdog: docs look failed (${e instanceof Error ? e.message : e})`)
     }
   }
 }

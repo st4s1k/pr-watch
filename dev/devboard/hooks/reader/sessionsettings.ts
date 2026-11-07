@@ -51,6 +51,20 @@ export function bySizeFrom(json: unknown): Record<'plan' | 'build', Record<strin
   return { plan: row(asRecord(flat ? got : got.plan), BY_SIZE.plan), build: row(flat ? {} : asRecord(got.build), BY_SIZE.build) }
 }
 
+// The four background jobs and the stage each borrowed before it had its own settings key
+export const JOBS: Record<string, RunStage> = { groom: 'plan', docsweep: 'build', doctor: 'plan', triage: 'plan' }
+const JOB_EFFORTS = EFFORTS.filter((e) => e !== 'by-size')
+
+// A job's own settings in state/sessions.json (undefined for any missing or bad part: the caller falls back)
+export function jobFrom(json: unknown, key: string): { model?: string; effort?: string; source?: Source } {
+  const got = asRecord(asRecord(json)[key])
+  return {
+    model: typeof got.model === 'string' && MODEL.test(got.model) ? got.model : undefined,
+    effort: typeof got.effort === 'string' && JOB_EFFORTS.includes(got.effort) ? got.effort : undefined,
+    source: SOURCES.includes(got.source as Source) ? (got.source as Source) : undefined,
+  }
+}
+
 // The four lanes of state/sessions.json as read (undefined: none, or no JSON); the runner's settings tool reads the same
 export const settingsFrom = (settings: unknown): Settings =>
   Object.fromEntries(LANES.map((name) => [name, lane(settings, name)])) as Settings

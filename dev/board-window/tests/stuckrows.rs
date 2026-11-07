@@ -20,7 +20,7 @@ use serde_json::json;
 const ONLY_QUEUE: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n";
 
 fn dog(running: bool, full: Vec<Full>) -> Watchdog {
-    Watchdog { running: Ok(running), doctors: 0, full, last: String::new() }
+    Watchdog { running: Ok(running), doctors: 0, full, each: vec![], last: String::new() }
 }
 
 /// The stuck rows of a world after the log `said`, with `queued` items waiting in the lanes
@@ -122,7 +122,7 @@ fn gone(name: &str, stopped: bool) -> (Gone, Vec<&'static str>) {
     let now = w.now.as_second();
     let tries: Vec<String> = TRIES.iter().map(|ago| (now - ago).to_string()).collect();
     w.t.file("state/lane-bugs.json", &json!({"tries": tries.join(" ")}).to_string());
-    let (_, full) = doctors::read(&mut Kept::default(), &w.t.path().join("state"), now);
+    let (_, full, _) = doctors::read(&mut Kept::default(), &w.t.path().join("state"), now);
     assert_eq!(full.len(), 1, "{full:?}");
     let said = if stopped { vec!["10:00 [bugs] start: Bug X", "10:05 [bugs] stopping: boom"] } else { vec!["10:00 start: x"] };
     (Gone { w, full }, said)

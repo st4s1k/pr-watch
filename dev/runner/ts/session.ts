@@ -11,6 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { JOBS } from '../../devboard/hooks/reader/sessionsettings.ts'
 import { AGY_GOES_ON, agyArgs, agyEffort, agyModel, agyName, poolName, poolsOf, refusalLine, refused, refusalUntil, TOO_LOW, tokensLine, type Pool, type Quota } from './agy.ts'
 import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { loginFailed } from './login.ts'
@@ -40,14 +41,14 @@ export type SessionWorld = WaitsWorld & {
   claude(answer: string, label: string, args: string[], bin?: string): Promise<void>   // claude <args> (bin: agy) in its
   // folder, until it ends; its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid, a
   // conversation id for agy), its pid in <answer>.pid
-  source(pool: Pool): string                        // what this lane's sessions run on now (settings --source), read each run
+  source(pool: Pool, stage?: string): string        // what this lane's or job's sessions run on now (settings --source), read each run
   agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
   agyRefused(words: string, until: number, pool: Pool, left?: number): void   // a pool of Antigravity refused (at <left> % when the last read said): it rests until then (seconds since 1970), said once
   agyQuota(pool: Pool): Quota | null                // the pool's last quota read (agy.ts quotaOf)
   agySkipped(pool: Pool, q: Quota): void            // a pool with under TOO_LOW % left: it rests until its refill, said once
   agyMissed(pool: Pool): number                     // a session on it ended with no result and no refusal: how many in a row
   agyOk(pool: Pool): void                           // a session on it answered
-  creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
+  creditUsedUp(label: string): void                         // the API credit ran out: the flag off, said once (sessionworld.mjs)
   commitOf(sha: string): string                     // the full sha of that commit in the session's folder: itself when it
   // is one, the folder's HEAD when only that starts with it, '' when it is no commit
   usage(sids: string[]): string                     // what they cost, these sessions alone: run-queue.sh usage --session
@@ -69,9 +70,9 @@ export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; be
 // The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
 export const RETRY: Settings = { model: 'opus', effort: 'high', flows: '' }
 
-// The stage a session's label is: the plan line's settings for the plan, doctor, triage and groom; the build line's for
-// the build, fix, rebase and docs sweep
-export const stageOf = (label: string) => ['plan', 'doctor', 'triage', 'groom'].includes(label) ? 'plan' : 'build'
+// The stage or job key a session's label takes its settings from: a job's own key for groom, docsweep, doctor and
+// triage; the lane's plan or build line for the rest
+export const stageOf = (label: string) => (label in JOBS ? label : label === 'plan' ? 'plan' : 'build')
 
 // The words a build prompt gets when the dev board turned workflows on for this lane
 export const WORKFLOWS_NOTE = 'WORKFLOWS ON, overrides step 4\'s "No Workflow tool" for the review only (the ' +
@@ -255,7 +256,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
         : `  ${label} session: not started again, the runner's STOP came while it waited`)
       return { result: '', answer, limited: false, offline: false, login: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
-    while (at < pools.length && (w.source(pools[at]!) !== 'antigravity' || lowPool(pools[at]!))) at++   // a pool resting, off or nearly spent is passed over
+    while (at < pools.length && (w.source(pools[at]!, stage) !== 'antigravity' || lowPool(pools[at]!))) at++   // a pool resting, off or nearly spent is passed over
     pool = pools[Math.min(at, pools.length - 1)]!
     onAgy = at < pools.length
     if (sid && sidAgy !== onAgy) {                  // the other source cannot go on in that one: the task again
@@ -279,7 +280,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     }
     if (!onAgy && onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
       onCredit = false                              // session goes on at once (a new one when none started), no cut
-      w.creditUsedUp()
+      w.creditUsedUp(label)
       w.say(`  ${label} session: the API credit ran out: it goes on at once on the subscription`)
       goOnAtOnce(sidText ? cutOffPrompt(false) : prompt, sidText ? own : sid)
       continue
@@ -307,7 +308,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     }
     at++                                            // the next pool, else Claude Code: this pool's rest holds only itself
     let next = at                                   // what runs next, as the top of the loop will pick it
-    while (next < pools.length && w.source(pools[next]!) !== 'antigravity') next++
+    while (next < pools.length && w.source(pools[next]!, stage) !== 'antigravity') next++
     w.say(`  ${label} session: Antigravity stopped partway: it goes on at once ${next < pools.length ? `on ${poolName(pools[next]!)}` : 'as a Claude Code session'}`)
     goOnAtOnce(AGY_GOES_ON + '\n\n' + base, '')
     cuts = 0                                        // Claude's cut-offs are counted from none

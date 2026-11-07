@@ -4,8 +4,6 @@
 import { writeFileSync } from 'node:fs'
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueFlakes } from './bugitems.ts'
-import { docsDay } from './docsweep.ts'
-import { docsWorld } from './docsweepworld.mjs'
 import { hold } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { endLines, session } from './session.ts'
@@ -61,11 +59,6 @@ export const PARTS = {
     help: 'returns once that lock is held for that pid.',
     run: ([lock, pid, what = 'step by hand']) => {
       hold(lockWorld(f), lock, pid, { who: f.who, what, next: `takes its ${what}` })
-    } },
-  'docs-day': { args: '',
-    help: 'the daily docs sweep, when a day went by.',
-    run: async () => {
-      await docsDay(docsWorld(f))
     } },
   replay: { args: '<folder> <sha> <onto> <from>',
     help: '<from>..<sha> replayed onto <onto>, checked out in that folder: prints the new sha, or failed (exit 1).',

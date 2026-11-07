@@ -1,13 +1,15 @@
-// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --source: the session
-// settings the dev board set for a runner's sessions (state/sessions.json, written by the board's runner lines; the
-// maintainer, 2026-10-06: "it's the model and effort for the spawned sessions for build test and so on"): prints
-// "<model> <effort> <workflows>" for the runner's session, which reads it as each session starts (a session already
-// running keeps its own). The lane: "" (the feature runner: its builds, fixes, rebases, the watchdog's doctors and the
-// errors loop's triage), bugs (the bug runner), testfix (the tests runner) or tools (the tools runner, work.md).
+// run-queue.sh settings [lane] [--stage plan|build] [--size S|M|L|XL] | --job <key> | [lane|--job <key>] --source:
+// the session settings the dev board set for a runner's or a job's sessions (state/sessions.json, written by the
+// board's Settings table; the maintainer, 2026-10-06: "it's the model and effort for the spawned sessions for build
+// test and so on"): prints "<model> <effort> <workflows>" for the session, which reads it as each session starts (a
+// session already running keeps its own). The lane: "" (the feature runner: its plans, builds, fixes and rebases),
+// bugs (the bug runner), testfix (the tests runner) or tools (the tools runner, work.md). The job (--job): groom,
+// docsweep, doctor or triage; each has its own model, effort and source, and falls back to the feature runner's line
+// for the stage it borrowed (plan for groom, doctor and triage; build for docsweep).
 //
 // Each lane has two stages (the maintainer, 2026-10-15: "those lower models can be good with a good plan, and faster
-// and cheaper"; specs/plan-build-split.md): "plan" (the plan session, the doctors, the triage, the groom) and "build"
-// (the build, fix, rebase and docs sweep sessions). No --stage: build.
+// and cheaper"; specs/plan-build-split.md): "plan" (the plan session) and "build" (the build, fix and rebase
+// sessions). No --stage: build.
 //
 //   model      Claude Code's own name for it, from its /config list ("default": Claude Code's default, no --model)
 //   effort     default, by-size, low, medium, high, xhigh or max (claude --effort; "default": none, Claude Code's own);
@@ -26,10 +28,11 @@
 // source api. The file read as the board reads it (devboard/hooks/reader/sessionsettings.ts: each part checked, a lane
 // from before the split read in the new shape). Pure: the file's JSON is given (tools/settings.mjs reads it).
 import type { RunnerEnv } from '../../devboard/hooks/reader/lanetable.ts'
-import { BY_SIZE, bySizeFrom, SIZES, settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
+import { BY_SIZE, bySizeFrom, JOBS, jobFrom, SIZES, settingsFrom } from '../../devboard/hooks/reader/sessionsettings.ts'
 import { inEffect, LANES } from '../../devboard/hooks/settings.ts'
 
 const STAGES = ['plan', 'build'] as const
+const JOB_KEYS = Object.keys(JOBS)
 type Lane = RunnerEnv
 
 // by-size as the effort claude takes: the map's for the item's size, M's when no size is said
@@ -45,7 +48,19 @@ function option(args: string[], flag: string, allowed: readonly string[], fallba
 // What the tool prints for <args>, <json> the file's (undefined: none, or no JSON), <masters> which master switches are on
 const NONE = { api: false, agy: false }
 export function settingsLine(args: string[], json: unknown, masters = NONE): string {
-  const s = settingsFrom(json)[(args.find((a) => (LANES as readonly string[]).includes(a)) ?? '') as Lane]
+  const all = settingsFrom(json)
+  const job = option(args, '--job', JOB_KEYS, '')
+  if (job) {
+    const base = all['']
+    const j = jobFrom(json, job)
+    if (args.includes('--source')) return inEffect(j.source ?? base.source, masters.api, masters.agy)
+    const stage = JOBS[job]!
+    const part = base[stage]
+    let effort = j.effort ?? resolved(part.effort, '', bySizeFrom(json)[stage])
+    if (effort === 'default' && !args.includes('--says-default')) effort = 'xhigh'
+    return `${j.model ?? part.model} ${effort} off`
+  }
+  const s = all[(args.find((a) => (LANES as readonly string[]).includes(a)) ?? '') as Lane]
   const src = inEffect(s.source, masters.api, masters.agy)
   if (args.includes('--source')) return src
   const stage = option(args, '--stage', STAGES, 'build') as (typeof STAGES)[number]

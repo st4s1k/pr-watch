@@ -1,24 +1,26 @@
 // The daily docs sweep (the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to
-// date, images docs etc"): once a day the feature runner starts one short session that reads what shipped since the
-// last sweep (CHANGELOG.md, the releases' items) and checks the pages those touch; once a week every page. Each page
-// that no longer matches the app becomes one S · docs item, its pictures listed for re-shooting (run-queue.sh docsweep
-// queue, after the session, through queue-add: runner/ts/tools/docsweep.mjs); only the dev pages of DEV_PAGES are swept (the
-// maintainer, 2026-10-27), their item in the tools lane; the session changes nothing itself. No release since the last sweep: no session. A session that did not end READY: the next
-// sweep starts from the same release again. state/.docswept (when the last one began),
-// state/.docswept-all (the last that read every page), state/docsweep.json (the dev board's Waiting on the side).
-// Pure: the runner's world comes in as a SweepWorld, the real one in docsweepworld.mjs.
+// date, images docs etc"): once a day the watchdog starts one short session in its own tmux session
+// (pr-watch-docs-sweep) that reads what shipped since the last sweep (CHANGELOG.md, the releases' items) and checks the
+// pages those touch; once a week every page. Each page that no longer matches the app becomes one S · docs item, its
+// pictures listed for re-shooting (run-queue.sh docsweep queue, after the session, through queue-add:
+// runner/ts/tools/docsweep.mjs); only the dev pages of DEV_PAGES are swept (the maintainer, 2026-10-27), their item in
+// the tools lane; the session changes nothing itself. No release since the last sweep: no session. A session that did
+// not end READY: the next sweep starts from the same release again. state/.docswept (when the last one began),
+// state/.docswept-all (the last that read every page), state/docsweep.json (the dev board's Jobs table).
+// Pure: the world comes in as a SweepWorld or DocsLookWorld, the real one in docsweepworld.mjs and watchworld.mjs.
+import type { ControlWorld } from './control.ts'
 import { DEV_PAGES } from './docsitem.ts'
 import type { SessionEnd } from './session.ts'
 
 export const DAY = 24 * 3600                        // seconds between two sweeps
 export const WEEK = 7 * DAY                         // seconds between two sweeps of every page
+export const DOCS_SWEEP = 'pr-watch-docs-sweep'     // the tmux session of the docs sweep
 
 export type Releases = { from: string; upto: string }   // the newest release at the last sweep and now ('' none)
 
 export type SweepWorld = {
   t: string                                         // the tools root
   repo: string                                      // the pr-watch clone
-  lane: string                                      // '' the feature runner, bugs or tools
   sweptAgo(): number | null                         // seconds since the last sweep began (state/.docswept); null: never
   allAgo(): number | null                           // since the last one of every page (state/.docswept-all); null: never
   swept(all: boolean): void                         // it began now; of every page: state/.docswept-all too
@@ -26,6 +28,11 @@ export type SweepWorld = {
   queue(finished: boolean): string                  // docsweep queue: one item for the pages that drifted; what it did
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
+}
+
+export type DocsLookWorld = Pick<ControlWorld, 't' | 'has' | 'start' | 'say'> & {
+  sweptAgo(): number | null                         // seconds since the last sweep began (state/.docswept); null: never
+  held(): boolean                                   // no Claude session starts: a Pause, the health check red
 }
 
 // The pages the sweep reads, from the repo root; under dev/ only the named ones (the maintainer, 2026-10-27)
@@ -54,11 +61,10 @@ export const sweepPrompt = (t: string, repo: string, all: boolean, r: Releases) 
   'after you end. Never end your reply while something of yours runs. End with exactly one last line: READY docs, ' +
   'or FAILED docs · <why>.'
 
-// Once a day, the feature runner only: the docs sweep. True when it ran
-export async function docsDay(w: SweepWorld): Promise<boolean> {
-  if (w.lane) return false                          // the bug runner and the tools runner never sweep
+// Once a day (or at once with `now`): the docs sweep. True when it ran
+export async function docsDay(w: SweepWorld, now = false): Promise<boolean> {
   const ago = w.sweptAgo()
-  if (ago !== null && ago < DAY) return false
+  if (!now && ago !== null && ago < DAY) return false
   const allAgo = w.allAgo()
   const weekly = allAgo === null || allAgo >= WEEK
   w.swept(weekly)                                   // first: a session that dies is not run again for a day
@@ -71,5 +77,15 @@ export async function docsDay(w: SweepWorld): Promise<boolean> {
   w.say(all ? 'docs sweep: the weekly read of every page' : `docs sweep: the pages the releases after ${r.from} touched`)
   const end = await w.session(sweepPrompt(w.t, w.repo, all, r), 'docsweep')
   w.say(`docs sweep: ${w.queue(end.result.startsWith('READY'))}`)   // what it found is queued, finished or not
+  return true
+}
+
+// The watchdog's look at the docs sweep (or `docsweep start` with `now = true`): starts it in its own tmux session when
+// a day went by and nothing holds it
+export function docsLook(w: DocsLookWorld, now = false): boolean {
+  if (w.has(DOCS_SWEEP)) return false
+  if (!now && (w.held() || (w.sweptAgo() ?? DAY) < DAY)) return false
+  w.start(DOCS_SWEEP, `${w.t}/run-queue.sh docsweep run${now ? ' --now' : ''}`)
+  w.say(`watchdog: started ${DOCS_SWEEP}`)
   return true
 }

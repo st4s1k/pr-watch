@@ -583,8 +583,8 @@ fn settings_show_the_read_s_source() {
     };
     assert_eq!(
         sources(&h),
-        vec!["API credit"; 5],
-        "API credit is not each runner's source"
+        vec!["API credit"; 9], // five runners and four jobs
+        "API credit is not each runner's or job's source"
     );
     h.get_by_label("source tools").click();
     settle(&mut h);
@@ -676,9 +676,15 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
     // of the row, with some disabled depending on the case"
     let mut h = board(WIDE);
     let name = h.get_by_label("Bug runner").rect();
+    let jobs_top = ["Groom", "Docs sweep", "Doctors", "Errors triage"]
+        .iter()
+        .flat_map(|n| h.query_all(By::new().label(n).role(Role::Label)).map(|x| x.rect().center().y))
+        .fold(f32::MAX, f32::min)
+        - 11.0; // the Jobs table below has its own Session icons
     let in_rows = |h: &Harness<'static, Board>, label: &str| -> Vec<(Rect, bool)> {
         h.query_all(By::new().label(label).role(Role::Button))
             .filter(|n| {
+                n.rect().max.y <= jobs_top &&
                 (n.rect().center().y - name.center().y).abs() < 200.0
                     && n.rect().max.x <= name.min.x
             })

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-07T10:44:13.087Z
+  modified: 2026-11-07T10:54:15.425Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -158,6 +158,10 @@ A wait's cause too. On 2026-11-05 I named a topic review-mac-wait from the line 
 dev/state/queue.log. That line was the dev runners' hold. The review waited for #179's own fix session, as
 actions.log said. Why a review waits is read in actions.log.
 
+A build's wait too. On 2026-11-07 from 05:20 to 12:46 I told the maintainer four times that the usage gate held new
+builds at 8.1 % ahead. The gate was in mode share, which stops builds only at 90 % used, and `prw-dev run usage
+--gate` exited 0. The "points" in gate.json count only in calendar mode. Before I say the gate holds a build, I run
+that check.
 A release's wait too. On 2026-11-06 at 10:02 I told the maintainer the usage gate held a release. The gate holds only
 a new build's start, and the 3 h cut had held it. Why a release waits is read in `release.ts` and the cut lines of
 dev/state/queue.log.

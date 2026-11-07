@@ -64,13 +64,25 @@ fn the_whole_head_row_opens_the_card_and_the_switch_never_does() {
     assert_eq!(got["inputInHead"], 0, "the head holds no control: {got}");
     assert_ne!(got["chevron"], "none", "the shared caret shows: {got}");
     assert_eq!(got["middleIsHead"], true, "{got}");
-    assert_eq!(got["afterOneClick"], true, "a click on the row opens it: {got}");
-    assert_eq!(got["afterTwoClicks"], false, "a second click closes it: {got}");
+    assert_eq!(
+        got["afterOneClick"], true,
+        "a click on the row opens it: {got}"
+    );
+    assert_eq!(
+        got["afterTwoClicks"], false,
+        "a second click closes it: {got}"
+    );
     assert_eq!(got["afterName"], true, "{got}");
     assert_eq!(got["switchHit"], true, "{got}");
     assert_eq!(got["switchFlipped"], true, "{got}");
-    assert_eq!(got["openAfterSwitch"], false, "the switch never opens it: {got}");
-    assert_eq!(got["noOverlap"], true, "the name stays clear of the switch: {got}");
+    assert_eq!(
+        got["openAfterSwitch"], false,
+        "the switch never opens it: {got}"
+    );
+    assert_eq!(
+        got["noOverlap"], true,
+        "the name stays clear of the switch: {got}"
+    );
     server.stop();
 }
 
@@ -110,7 +122,10 @@ fn stop_watching_is_a_red_button_on_one_line_that_waits_for_save() {
     assert_eq!(got["stopped"], true, "{got}");
     assert_eq!(got["closed"], true, "{got}");
     assert_eq!(got["undo"], true, "{got}");
-    assert_eq!(got["headInert"], "none", "a stopped row's head is inert: {got}");
+    assert_eq!(
+        got["headInert"], "none",
+        "a stopped row's head is inert: {got}"
+    );
     server.stop();
 }
 

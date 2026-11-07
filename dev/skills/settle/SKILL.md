@@ -11,14 +11,14 @@ decisions before clear". This saves the topic, then the chat clears by itself an
 
 A new topic while this one is still open: no /settle (the maintainer, 2026-11-03). Write it as `dev/topics/<name>.md` with "State: waiting (after <topic>)", their message word for word, and
 its pictures copied as in step 3. Say so in one line and go on with the open topic.
-Then write the four type files `.claude/agents/<name> (<job>).md` named (dig), (build), (queue) and (mock), each dev/agents/<job>.md with only `name:` changed; a topic name is 18 characters at most and start the dig as that type with the maintainer's next message; at the save, delete the topic's files there. It writes the facts, cause, queued items, options, pick
+Then start its dig at once, as type `dig`, with the topic's name as its description. It writes the facts, cause, queued items, options, pick
 and questions in a "## Dig" section at the end of that file, and nowhere else (2026-11-03). Its questions wait for the
 topic's turn. Before the save in step 4, wait for the digs still running.
 
 Write every text you save (topic files, DECISIONS and memory lines) by the `writing-std` skill, then run `prw writing check` on the new text and fix what it flags.
 
 First, delete every settled or closed topic whose file has not changed for over a day: `dev/topics/<name>.md`, its
-pictures `dev/topics/images/<name>-*` and its types `.claude/agents/<name> (*).md`. Follow-up topics stay. Git ignores
+pictures `dev/topics/images/<name>-*`. Follow-up topics stay. Git ignores
 `dev/topics`, so this cannot be undone. The maintainer, 2026-11-07 23:52, "yes" to "more than a day old topics
 deleted", with "a bit of a buffer".
 

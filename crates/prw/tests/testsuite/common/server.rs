@@ -23,6 +23,11 @@ impl Server {
     pub fn start(s: &Sandbox, env: &[(&str, &str)]) -> Server {
         let mut command = s.command(Path::new(PRW));
         command.arg("serve").envs(env.iter().copied());
+        Server::spawn(command)
+    }
+
+    /// A server started by `command`, which must run `prw serve`.
+    pub fn spawn(mut command: std::process::Command) -> Server {
         let mut child = command
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

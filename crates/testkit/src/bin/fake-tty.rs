@@ -51,7 +51,12 @@ fn main() {
         return plugin(&arguments[1..]);
     }
     if arguments.starts_with(&["auth".to_string(), "status".to_string()]) {
-        // `claude auth status`: logged in unless FAKE_CLAUDE_LOGGED_OUT is set.
+        // `claude auth status`: logged in unless FAKE_CLAUDE_LOGGED_OUT is set. Like the real one, it cannot run in a
+        // folder that no longer exists.
+        if std::env::current_dir().is_err() {
+            eprintln!("The current directory no longer exists");
+            std::process::exit(1);
+        }
         let out = std::env::var_os("FAKE_CLAUDE_LOGGED_OUT").is_some();
         println!("{{\"loggedIn\": {}}}", !out);
         return;

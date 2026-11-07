@@ -22,6 +22,8 @@ pub struct Problem {
     pub text: String,
     pub since: Option<i64>,
     pub detail: String,
+    /// A fix of its own, where the rule's fix does not fit this one.
+    pub fix: Option<&'static str>,
 }
 
 impl Problem {
@@ -31,6 +33,14 @@ impl Problem {
             text,
             since: None,
             detail: String::new(),
+            fix: None,
+        }
+    }
+
+    pub fn with_fix(self, fix: &'static str) -> Problem {
+        Problem {
+            fix: Some(fix),
+            ..self
         }
     }
 
@@ -60,7 +70,7 @@ impl Problem {
     pub fn line(&self) -> String {
         let since = self
             .since
-            .map(|at| format!(" since {} UTC", &clock::stamp(at)[11..16]))
+            .map(|at| format!(" since {}", since_words(at)))
             .unwrap_or_default();
         let detail = if self.detail.is_empty() {
             String::new()
@@ -73,6 +83,17 @@ impl Problem {
             self.owner(),
             self.rule()
         )
+    }
+}
+
+/// `HH:MM UTC` for today, `YYYY-MM-DD HH:MM UTC` for another day.
+fn since_words(at: i64) -> String {
+    let stamp = clock::stamp(at);
+    let time = &stamp[11..16];
+    if clock::day(at) == clock::day(clock::now()) {
+        format!("{time} UTC")
+    } else {
+        format!("{} {time} UTC", &stamp[..10])
     }
 }
 
@@ -134,7 +155,7 @@ const RULES: [(&str, &str, &str); 13] = [
 ];
 
 fn red(problem: &Problem, name: &str, fix: &str) -> Value {
-    json!({"id": problem.id, "level": "red", "name": name, "text": problem.line(), "fix": fix})
+    json!({"id": problem.id, "level": "red", "name": name, "text": problem.line(), "fix": problem.fix.unwrap_or(fix)})
 }
 
 pub struct Health {

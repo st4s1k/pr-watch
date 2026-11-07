@@ -17,6 +17,13 @@ const KEPT_SECONDS: i64 = 600;
 const SERVERS: &str = "https://api.anthropic.com/";
 /// What `ask` says when there is no `claude` at all: no network can fix it.
 const MISSING: &str = "claude is not installed";
+/// What `ask` says when Claude itself answers that it is logged out: the only case a login fixes.
+const LOGGED_OUT: &str = "claude is not logged in";
+
+/// True when a problem line from `login_problem` is Claude saying it is logged out (`"loggedIn": false`).
+pub fn is_logged_out(why: &str) -> bool {
+    why == LOGGED_OUT
+}
 
 /// When the login was asked and what came of it (`None`: logged in).
 static LAST: Mutex<Option<(i64, Option<String>)>> = Mutex::new(None);
@@ -30,15 +37,16 @@ pub fn wanted(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
-fn ask() -> Option<String> {
+/// Asks in the state folder: the process's own folder may be gone (a server started in the bundle an update replaced).
+fn ask(state_dir: &Path) -> Option<String> {
     let Some(claude) = programs::find("claude") else {
         return Some(MISSING.into());
     };
     let mut command = Command::new(claude);
-    command.args(["auth", "status"]);
+    command.args(["auth", "status"]).current_dir(state_dir);
     match process::run(command, "claude", LIMIT) {
         Ok(reply) if reply.out.replace(' ', "").contains("\"loggedIn\":false") => {
-            Some("claude is not logged in".into())
+            Some(LOGGED_OUT.into())
         }
         Ok(_) => None,
         Err(Failed::TimedOut) => Some("claude did not answer in time".into()),
@@ -56,7 +64,7 @@ pub fn login_problem(state_dir: &Path) -> Option<String> {
     match last.as_ref() {
         Some((at, said)) if now - at < KEPT_SECONDS => said.clone(),
         _ => {
-            let said = ask();
+            let said = ask(state_dir);
             *last = Some((now, said.clone()));
             said
         }

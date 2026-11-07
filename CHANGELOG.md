@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Settings checkboxes have a thin grey line and light up under the pointer
+
+- **Changed** Every checkbox in Settings, ticked or empty, has one thin grey line. Only the tick is green.
+- **Added** The row under the pointer gets a faint wash and a hand. On a checkbox row it covers the box, the label and the
+  "?". On a repo in Repos it covers the whole row, which opens the repo.
+
 ## v1.313.2 · 2026-11-07
 
 ### A stopped ticket's Stages no longer runs blue

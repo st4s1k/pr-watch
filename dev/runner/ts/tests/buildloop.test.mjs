@@ -8,7 +8,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { aloneOf } from '../cargo.ts'
+import { aloneOf, CARGO_NOTE } from '../cargo.ts'
 import { buildLoop, buildPrompt, foldNote, NET_WAIT, planPrompt } from '../buildloop.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
@@ -866,12 +866,12 @@ test("a fold's build prompt says to run part-built for each part", () => {
   assert.equal(foldNote(1), '')
 })
 
-test("the Rust note names the folders of the builder that reads it", () => {
-  const first = buildPrompt('P', 'b', '/w/pr-watch-work/rust', 'rust', '', 'X.')
-  assert.ok(first.includes('build folder is ../pr-watch-work/rust wherever') && first.includes('fix folder is ../pr-watch-work/rust-fix.'))
-  const second = buildPrompt('P', 'b', '/w/pr-watch-work/rust-2', 'rust', '', 'X.')
-  assert.ok(second.includes('build folder is ../pr-watch-work/rust-2 wherever') && second.includes('fix folder is ../pr-watch-work/rust-2-fix.'))
-  assert.doesNotMatch(second, /pr-watch-work\/rust(?!-2)/)
+test("the Refactor note names the folders of the builder that reads it", () => {
+  const first = buildPrompt('P', 'b', '/w/pr-watch-work/refactor', 'refactor', '', 'X.')
+  assert.ok(first.includes('build folder is ../pr-watch-work/refactor wherever') && first.includes('fix folder is ../pr-watch-work/refactor-fix.'))
+  const second = buildPrompt('P', 'b', '/w/pr-watch-work/refactor-2', 'refactor', '', 'X.')
+  assert.ok(second.includes('build folder is ../pr-watch-work/refactor-2 wherever') && second.includes('fix folder is ../pr-watch-work/refactor-2-fix.'))
+  assert.doesNotMatch(second, /pr-watch-work\/refactor(?!-2)/)
 })
 
 test('a parked item that shipped first leaves no base: the next item builds on main', async () => {
@@ -879,4 +879,12 @@ test('a parked item that shipped first leaves no base: the next item builds on m
   const end = await buildLoop(w, 'first0')
   assert.equal(end, 'stopped', w.said.join('|'))
   assert.deepEqual(w.steps.filter((s) => s.startsWith('base')), ['base main0', 'base b', 'base main0'])   // main's head, not 'base first0'
+})
+
+test('the feature, bug and Refactor runners build Rust the same way: each prompt has the cargo words', () => {
+  for (const lane of ['', 'bugs', 'refactor']) {
+    const p = buildPrompt('P', 'b', '/w/pr-watch-work/dev', lane, '', 'X.')
+    assert.ok(p.includes(CARGO_NOTE), `lane '${lane}'`)
+  }
+  assert.ok(!buildPrompt('P', 'b', '/w/pr-watch-work/testfix', 'testfix', '', 'X.').includes(CARGO_NOTE))
 })

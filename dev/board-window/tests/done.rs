@@ -239,7 +239,7 @@ fn a_failed_git_read_shows_red_and_counts() {
     r["unread"] = json!(unread);
     let mut h = drawn_from(Board::new(r), WIDE);
     common::fold(&mut h, "Tools"); // folded at first
-    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "RUST"] {
+    for lane in ["FEATURES", "BUGS", "TESTS", "TOOLS", "REFACTOR"] {
         common::card(&h, &format!("{lane} DONE"));
     }
     let n = h.query_all_by_label_contains("git log of the queue branch failed").count();

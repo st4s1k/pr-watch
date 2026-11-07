@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { aloneOf, cargoCheck, CARGO_MISSING, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST, RUST_NOTE }
+import { aloneOf, cargoCheck, CARGO_MISSING, failedTests, namesOf, nextestFailures, nextestFilter, ranOf, RUST, CARGO_NOTE, REFACTOR_NOTE }
   from '../cargo.ts'
 import { cargoFailing } from '../ship.ts'
 import { runCargo, took } from '../cargoworld.mjs'
@@ -130,7 +130,7 @@ test('runCargo: only nextest and the doctests run under the lock', (t) => {
 })
 
 test('the builder and fix notes ask only for tests by name', () => {
-  assert.ok(!RUST_NOTE.includes('`cargo test` must pass') && RUST_NOTE.includes('by name'))
+  assert.ok(!CARGO_NOTE.includes('`cargo test` must pass') && CARGO_NOTE.includes('by name'))
   const todo = cargoFailing('abc', ['test', 'prw t1'], 'l').todo
   assert.ok(!todo.includes('`$HOME/.cargo/bin/cargo nextest run` and') && todo.includes('never the whole suite'))
 })
@@ -174,9 +174,14 @@ test('took: seconds under a minute, minutes and seconds above', () => {
   assert.equal(took(192_000), 'took 3m 12s')
 })
 
-test('the builder note says a Rust push is released at once, with CHANGELOG lines under Unreleased', () => {
-  assert.ok(!RUST_NOTE.includes('not released') && !RUST_NOTE.includes('only the item named'))
-  assert.ok(RUST_NOTE.includes('released at once') && RUST_NOTE.includes('## Unreleased'))
+test('the cargo note says a push is released at once, with CHANGELOG lines under Unreleased, and every Rust lane has it', () => {
+  assert.ok(!CARGO_NOTE.includes('not released') && !CARGO_NOTE.includes('only the item named'))
+  assert.ok(CARGO_NOTE.includes('released at once') && CARGO_NOTE.includes('## Unreleased') && CARGO_NOTE.includes('linux-test'))
+  assert.ok(REFACTOR_NOTE.endsWith(CARGO_NOTE))
+})
+
+test('the Refactor note asks for a number and no change of behaviour', () => {
+  assert.ok(REFACTOR_NOTE.includes('names its gain as a number') && REFACTOR_NOTE.includes('changes no behaviour'))
 })
 
 test('runCargo: cargo runs at the root when its Cargo.toml has [workspace], else in rust/', (t) => {

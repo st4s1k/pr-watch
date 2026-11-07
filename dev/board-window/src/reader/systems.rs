@@ -1,5 +1,5 @@
 // A system the daily run of the three systems found red on main's head, read from queue.log's lines of the last day:
-// "[rust] systems abc1234: fails on windows, linux" (runner/ts/systems.ts, once a sha); the twin of devboard/hooks/reader/
+// "[refactor] systems abc1234: fails on windows, linux" (runner/ts/systems.ts, once a sha); the twin of devboard/hooks/reader/
 // redsystems.ts (the read in Rust, part 11). The maintainer, 2026-10-29: "I wanna see as much progress as possible on mac
 // first": news for the Notifications card, no fix item queued. One row for each system and sha, however many lines say it.
 use super::lanes::{stamp_at, text};

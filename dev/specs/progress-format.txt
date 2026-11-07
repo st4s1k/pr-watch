@@ -6,11 +6,11 @@ Released today: 27 (v1.91.0 to v1.106.2); the last three:
   12:35  v1.106.0  The logs are one sheet: Events, Activity and Errors
 
 Running now
-  Build   Logs: every tab newest on top · 15 min · waiting for its review
-  Tests   v1.106.2, full suite · 3 of ~14 min · ends about 16:20
-  Tools   The groom runs once a day · building
-  Bugs    stopped since 04:05: a rebase failed on "test_changed … fails on v1.92.0"
-          11 in its list, 9 more in the inbox
+  Build    Logs: every tab newest on top · 15 min · waiting for its review
+  Tests    v1.106.2, full suite · 3 of ~14 min · ends about 16:20
+  Tools    The groom runs once a day · building
+  Bugs     stopped since 04:05: a rebase failed on "test_changed … fails on v1.92.0"
+           11 in its list, 9 more in the inbox
 
 Needs your answer
   1. Drop bug "stage line draws its circles over the line"? Fixed in 37281a8.

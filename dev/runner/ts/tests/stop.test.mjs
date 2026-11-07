@@ -13,7 +13,7 @@ import { holdsOf } from '../control.ts'
 import { endAll, startAgain, stopAll, stopWait, underWay } from '../stop.ts'
 import { controlWorld, marks } from './controlkit.mjs'
 
-const LOOPS = ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-rust', 'pr-watch-tests', 'pr-watch-errors',
+const LOOPS = ['pr-watch-queue', 'pr-watch-bugs', 'pr-watch-testfix', 'pr-watch-tools-runner', 'pr-watch-refactor', 'pr-watch-tests', 'pr-watch-errors',
   'pr-watch-watchdog']
 
 // The switches' made-up world with Stop's own: the processes alive, the runners' sessions, the work kept
@@ -48,7 +48,7 @@ test('Stop now writes STOPPED, says so and starts its end in its own tmux sessio
 test('After the current items tells each runner to end after its item; a wrong way says how; ended says so', () => {
   const w = stopWorld()
   stopAll(w, 'after')
-  assert.deepEqual(marks(w), ['STOP', 'STOP-bugs', 'STOP-rust', 'STOP-testfix', 'STOP-tools'])
+  assert.deepEqual(marks(w), ['STOP', 'STOP-bugs', 'STOP-refactor', 'STOP-testfix', 'STOP-tools'])
   assert.equal(stopAll(stopWorld(), 'soon'), 2)
   const ended = stopWorld({ files: { STOPPED: '2026-10-07T18:02:00 now\nending\nended 2026-10-07T18:03:00\n' } })
   assert.equal(stopAll(ended, 'now'), 0)
@@ -107,9 +107,9 @@ test('the end keeps each build folder work and clears the tools In flight', () =
     'tools-flight.json': '{\n "by": "runner",\n "stage": "check"\n}\n' } })
   endAll(w)
   const folders = ['/home/code/pr-watch-work/dev dev', '/home/code/pr-watch-work/bugs bugs',
-    '/home/code/pr-watch-work/testfix testfix', '/home/code/pr-watch-work/rust rust', '/home/code/pr-watch-work/fix fix',
+    '/home/code/pr-watch-work/testfix testfix', '/home/code/pr-watch-work/refactor refactor', '/home/code/pr-watch-work/fix fix',
     '/home/code/pr-watch-work/bugfix bugfix', '/home/code/pr-watch-work/testfix-fix testfix-fix',
-    '/home/code/pr-watch-work/rust-fix rust-fix', '/home/code/pr-watch-work/tools tools']
+    '/home/code/pr-watch-work/refactor-fix refactor-fix', '/home/code/pr-watch-work/tools tools']
   assert.deepEqual(w.kept, folders.map((kept) => `${kept} · Stopped by you`))
   assert.ok(w.said.includes('kept what dev had uncommitted: branch stopped/dev-20261007-180300'))
   assert.equal(w.cleared, 1)
@@ -137,8 +137,8 @@ test('run-queue.sh stop is Stop after: one state, every runner stopped by you in
   const w = stopWorld()
   stopAll(w, 'after')
   const { holds, stopped } = holdsOf(w)
-  assert.deepEqual(Object.keys(holds.stopped).sort(), ['app', 'bugs', 'rust', 'tests', 'tools'])
-  assert.deepEqual(['app', 'bugs', 'tests', 'tools', 'rust'].map((id) => held(holds, '', id)), Array(5).fill({ held: 'stopped', by: 'you', why: '' }))
+  assert.deepEqual(Object.keys(holds.stopped).sort(), ['app', 'bugs', 'refactor', 'tests', 'tools'])
+  assert.deepEqual(['app', 'bugs', 'tests', 'tools', 'refactor'].map((id) => held(holds, '', id)), Array(5).fill({ held: 'stopped', by: 'you', why: '' }))
   assert.deepEqual(held(holds, stopped, 'errors'), { held: 'stopped', by: 'you', why: '' })   // the loops end with it
   w.append('STOPPED', 'ended 2026-10-07T18:03:00')
   startAgain(w)

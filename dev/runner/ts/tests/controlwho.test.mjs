@@ -29,7 +29,7 @@ test('Start and Stop leave a line that says who', () => {
 // The readers (devboard, runner) take any " start: " line for an item's build start, so a Start press, which builds
 // nothing, never says "start:" (2026-11-07: the Features lane showed "the item being built, "the runner runs…", has no item file")
 test('a Start press is no item start in queue.log', () => {
-  for (const command of ['start-queue', 'start-bugs', 'start-testfix', 'start-tools', 'start-rust']) {
+  for (const command of ['start-queue', 'start-bugs', 'start-testfix', 'start-tools', 'start-refactor']) {
     const w = controlWorld({ board: false })
     startOne(w, command)
     assert.doesNotMatch(`2026-11-07 02:09 ${w.said[0]}`, /(^| )start: /, command)

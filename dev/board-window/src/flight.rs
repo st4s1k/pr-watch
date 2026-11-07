@@ -28,8 +28,8 @@ use jiff::{tz::TimeZone, Timestamp};
 pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     let key = format!("{} IN FLIGHT", l.title);
     let owner = l.name.to_lowercase();
-    let second = l.key == "rust2";
-    let lane = if second { "rust" } else { l.key }; // both Rust builders share the lane's Pause
+    let second = l.key == "refactor2";
+    let lane = if second { "refactor" } else { l.key }; // both Refactor builder share the lane's Pause
     part(
         ui,
         b,

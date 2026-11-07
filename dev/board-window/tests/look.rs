@@ -85,7 +85,7 @@ fn pictures() {
             "FEATURES",
             "BUGS",
             "TESTS",
-            "RUST",
+            "REFACTOR",
         ]),
         1100.0,
         1500.0,

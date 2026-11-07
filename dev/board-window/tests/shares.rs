@@ -78,7 +78,7 @@ fn one_runners_answer_files_and_a_claude_log_give_its_share() {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect();
-    let want = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, rust: 0.0, others: 0.0, jobs };
+    let want = ByRunner { runner: 0.0, bugs: 3.0, testfix: 0.0, tools: 5.0, refactor: 0.0, others: 0.0, jobs };
     assert_eq!(got, want, "M units: 5 for 1 M output, 3 at 0.6, 1 for 0.2 M");
     // the ended sessions keep only their sums, the running one its places; a second read changes nothing
     let store = w.store();

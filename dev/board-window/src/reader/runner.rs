@@ -67,8 +67,8 @@ const ROWS: [Row; 6] = [
     Row { key: "bugs", tmux: "pr-watch-bugs", alive: r"run-queue\.sh loop", idle: Some(".bugs-idle"), empty: "no bugs queued" },
     Row { key: "testfix", tmux: "pr-watch-testfix", alive: r"run-queue\.sh loop", idle: Some(".testfix-idle"), empty: "no tests queued" },
     Row { key: "tools", tmux: "pr-watch-tools-runner", alive: r"tools-runner\.sh loop", idle: Some(".tools-idle"), empty: "" },
-    Row { key: "rust", tmux: "pr-watch-rust", alive: r"run-queue\.sh loop", idle: Some(".rust-idle"), empty: "no Rust items queued" },
-    Row { key: "rust2", tmux: "pr-watch-rust-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Rust items queued" },
+    Row { key: "refactor", tmux: "pr-watch-refactor", alive: r"run-queue\.sh loop", idle: Some(".refactor-idle"), empty: "no Refactor items queued" },
+    Row { key: "refactor2", tmux: "pr-watch-refactor-2", alive: r"run-queue\.sh loop", idle: None, empty: "no Refactor items queued" },
 ];
 
 /// A runner's tmux session name from its key in the read
@@ -76,7 +76,7 @@ pub(crate) fn tmux_of(key: &str) -> Option<&'static str> {
     ROWS.iter().find(|r| r.key == key).map(|r| r.tmux)
 }
 
-/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, rust, rust2)
+/// The processes under each runner's tmux session, in the order of ROWS (queue, bugs, testfix, tools, refactor, refactor2)
 pub fn trees(table: &[Proc], panes: &[(String, String)]) -> Vec<HashSet<String>> {
     procs::trees_in(table, panes, &ROWS.map(|r| r.tmux))
 }
@@ -93,7 +93,7 @@ struct World<'a> {
 }
 
 /// Whether the runner's loop runs. A tools runner's loop is anywhere; a lane's runner's under its own tmux tree; the
-/// feature runner's under none of the bug, tests or Rust runners' (a push or ship by hand counts)
+/// feature runner's under none of the bug, tests or Refactor runners' (a push or ship by hand counts)
 fn alive(w: &World, i: usize) -> bool {
     let found = Regex::new(ROWS[i].alive).expect("a fixed pattern");
     let mine = |pid: &str| match i {
@@ -124,7 +124,7 @@ fn tools_stop(kept: &mut Kept, lines: &[String]) -> Option<Stopped> {
 fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> Result<Runner, String> {
     let row = &ROWS[i];
     let (lane, tools) = (if i == 0 { "" } else { row.key }, i == 3);
-    let state_name = if i == 5 { "rust" } else { PAUSE_ROWS[i].1 }; // builder 2 shares the Rust lane's stop
+    let state_name = if i == 5 { "refactor" } else { PAUSE_ROWS[i].1 }; // builder 2 shares the Refactor lane's stop
     let (alive, stop_file) = (alive(w, i), w.held.stops.contains_key(state_name));
     let restarting = planned(w.state, row.tmux, w.now.into()) && (!alive || stop_file || i == 5); // builder 2 keeps its restart though builder 1 cleared the shared stop
     let last = lines.last().map_or("", String::as_str);
@@ -186,7 +186,7 @@ pub struct Inputs<'a> {
     pub now: Timestamp,
 }
 
-/// The six runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust, rust2). `lines`: each runner's own lines
+/// The six runners, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor, refactor2). `lines`: each runner's own lines
 /// (lanes::split). A process table or log that cannot be read is every runner's error
 pub fn read(kept: &mut Kept, tools: &Path, lines: &[(&'static str, Vec<String>)], with: &Inputs) -> Vec<(&'static str, Result<Runner, String>)> {
     read_when(kept, tools, lines, with, tools.join("state/queue.log").is_file())

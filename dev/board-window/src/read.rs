@@ -222,13 +222,13 @@ pub fn lanes(r: &Value) -> Vec<Lane> {
         lane_of(r, "bugs", "BUGS", "Bugs"),
         lane_of(r, "testfix", "TESTS", "Tests"),
         lane_of(r, "tools", "TOOLS", "Tools"),
-        lane_of(r, "rust", "RUST", "Rust"),
+        lane_of(r, "refactor", "REFACTOR", "Refactor"),
     ]
 }
 
-/// The Rust lane's second builder: not a lane of its own, its In flight is a part of the Rust card
-pub fn second_rust(r: &Value) -> Lane {
-    lane_of(r, "rust2", "RUST 2", "Rust 2")
+/// the Refactor lane's second builder: not a lane of its own, its In flight is a part of the Refactor card
+pub fn second_refactor(r: &Value) -> Lane {
+    lane_of(r, "refactor2", "REFACTOR 2", "Refactor 2")
 }
 
 /// What is stuck (reader/stuck.rs): none before it is made, and rows that are odd say so

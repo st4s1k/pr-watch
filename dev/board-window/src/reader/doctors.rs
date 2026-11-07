@@ -36,7 +36,7 @@ pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
     ("bugs", "bugs", "bugs", "the bug runner", "pr-watch-bugs", "Bugs"),
     ("tests", "testfix", "testfix", "the tests runner", "pr-watch-testfix", "Tests"),
     ("tools", "tools", "tools", "the tools runner", "pr-watch-tools-runner", "Tools"),
-    ("rust", "rust", "rust", "the Rust runner", "pr-watch-rust", "Rust"),
+    ("refactor", "refactor", "refactor", "the Refactor runner", "pr-watch-refactor", "Refactor"),
     ("suite", "tests", "tests", "the tests job", "pr-watch-tests", "Tests job"),
     ("errors", "errors", "errors", "the errors loop", "pr-watch-errors", "Errors loop"),
     ("health", "health", "health", "the health loop", "pr-watch-health", "Health loop"),

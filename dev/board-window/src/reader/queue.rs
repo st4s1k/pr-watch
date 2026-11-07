@@ -1,4 +1,4 @@
-// The Queue of the Features, Bugs, Tests and Rust lanes, read from the item files (the read in Rust, part 6): the items of a
+// The Queue of the Features, Bugs, Tests and Refactor lanes, read from the item files (the read in Rust, part 6): the items of a
 // lane's folder in the order its runner picks them (order.rs), the one being built first and marked, the VIP marks right after
 // it, what each waits for, its spec when the file is there, and what each is expected to cost and take (buildcosts.rs). A
 // file that fails its checks is a red line under the rows, counted in the header; an item with no estimate says so, never
@@ -200,7 +200,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
     Listed { rows: with_vips(rows, vip), bad: listed.bad }
 }
 
-/// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, rust). `runners` tell which item each
+/// Every lane's Queue, keyed as the read keys its lanes (queue, bugs, testfix, tools, refactor). `runners` tell which item each
 /// runner builds, and `record` the item the tools runner has in flight (a record that cannot be read leaves the Tools queue as
 /// its folder has it: the lane's In flight says why)
 pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], record: &Result<Option<Record>, String>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
@@ -222,8 +222,8 @@ pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runn
         } else {
             let runner = runners.iter().find(|(key, _)| key == name).and_then(|(_, r)| r.as_ref().ok());
             let building = runner.and_then(|r| r.building.as_ref());
-            // builder 2's item leaves the Rust list: its own part shows it
-            let second = if *name == "rust" { runners.iter().find(|(key, _)| *key == "rust2").and_then(|(_, r)| r.as_ref().ok()).and_then(|r| r.building.as_ref()) } else { None };
+            // builder 2's item leaves the Refactor list: its own part shows it
+            let second = if *name == "refactor" { runners.iter().find(|(key, _)| *key == "refactor2").and_then(|(_, r)| r.as_ref().ok()).and_then(|r| r.building.as_ref()) } else { None };
             let mut listed = lane(kept, tools, &mut known_of, (id, name), (building.map(|b| b.item.as_str()), second.map(|b| b.item.as_str())), &vip, now);
             price(&mut listed.rows, prices.built, usual, prices.unit, building);
             listed

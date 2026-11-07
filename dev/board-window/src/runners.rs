@@ -30,7 +30,7 @@ pub const RUNNERS: [(&str, &str); 5] = [
     ("bugs", "Bug runner"),
     ("testfix", "Tests runner"),
     ("tools", "Tools runner"),
-    ("rust", "Rust runner"),
+    ("refactor", "Refactor runner"),
 ];
 
 pub fn runners(ui: &mut Ui, b: &mut Board) {

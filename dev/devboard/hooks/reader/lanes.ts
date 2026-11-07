@@ -1,5 +1,5 @@
 // The runners' own lines in queue.log: whose each line is (the feature runner's, the bug runner's "[bugs] ", the tests
-// runner's "[testfix] ", the tools runner's "[tools] ", the Rust runner's "[rust] ", the errors loop's "errors: ", the tests job's), why a runner
+// runner's "[testfix] ", the tools runner's "[tools] ", the Refactor runner's "[refactor] ", the errors loop's "errors: ", the tests job's), why a runner
 // stopped, the tests that failed since the last good suite, the inbox files not applied and the usage gate's pause.
 import type { FailedTest, GatePause, NotApplied, Stopped } from '../model.ts'
 import { hm, plusMinutes, stamp } from './clock.ts'
@@ -10,15 +10,15 @@ import { after } from './text.ts'
 export const BUGS = '[bugs] '
 export const TOOLS = '[tools] '
 export const TESTFIX = '[testfix] '
-export const RUST = '[rust] '
-export const RUST2 = '[rust 2] '
+export const REFACTOR = '[refactor] '
+export const REFACTOR2 = '[refactor 2] '
 const ERRORS = 'errors: '
 const STOP = /stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on/
 const SETTLED = /ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked /   // failures before it are past
-const NOT_APPLIED = /^(\[bugs\] |\[testfix\] |\[rust\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
+const NOT_APPLIED = /^(\[bugs\] |\[testfix\] |\[refactor\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
 
 // A line of another lane than the one read: the tools, bug or tests runner's or the errors loop's
-export const otherLane = (line: string) => [TOOLS, BUGS, TESTFIX, RUST, RUST2, ERRORS].some((tag) => line.slice(17).startsWith(tag))
+export const otherLane = (line: string) => [TOOLS, BUGS, TESTFIX, REFACTOR, REFACTOR2, ERRORS].some((tag) => line.slice(17).startsWith(tag))
 
 // What a "start: " line builds
 export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
@@ -38,8 +38,8 @@ export function lanes(log: string[], job: Set<number>) {
     const note = noteOf(log, i)
     const line = note ?? l
     const text = line.slice(17)
-    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS) || text.startsWith(TESTFIX) || text.startsWith(RUST) ||
-      text.startsWith(RUST2)) return
+    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS) || text.startsWith(TESTFIX) || text.startsWith(REFACTOR) ||
+      text.startsWith(REFACTOR2)) return
     if (text.startsWith(BUGS) && stamp(line)) bugs.push(note ? l : l.slice(0, 17) + text.slice(BUGS.length))
     else items.push(l)
   })

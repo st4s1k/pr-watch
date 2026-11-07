@@ -57,7 +57,7 @@ fn worded(t: &Tools, sub: &str, id: &str, extra: Value, text: &str) {
 }
 
 fn done(t: &Tools, id: &str) {
-    t.item("done/rust", id, json!({"done": {"sha": "abc1234"}}));
+    t.item("done/refactor", id, json!({"done": {"sha": "abc1234"}}));
 }
 
 /// The four waits that were already done on 2026-11-06 (dev/topics/queue-groom.md, Dig), with the needs they name
@@ -65,19 +65,19 @@ fn stale_waits(t: &Tools) {
     for id in ["rust-switch", "rust-parity-check-part-2", "port-a", "port-b"] {
         done(t, id);
     }
-    t.item("parked/rust", "rust-session-screen", json!({"title": "Rust session screen.", "needs": ["rust-switch"], "parked": {"at": "2026-10-31 03:26", "why": "unpark it after the parity check ships"}}));
-    t.item("parked/rust", "python-goes", json!({"title": "The old Python app goes.", "needs": ["port-a", "port-b"], "parked": {"at": "2026-11-04 10:00", "why": "the fix session failed"}}));
-    t.item("parked/rust", "rust-parity-run-both", json!({"title": "Run both apps once.", "needs": ["rust-parity-check-part-2"], "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}));
-    t.item("later/rust", "pr-review-two-checks", json!({"title": "PR review has two checks.", "needs": ["port-a", "port-b"], "valuable": "put it back once the port works as before"}));
+    t.item("parked/refactor", "rust-session-screen", json!({"title": "Rust session screen.", "needs": ["rust-switch"], "parked": {"at": "2026-10-31 03:26", "why": "unpark it after the parity check ships"}}));
+    t.item("parked/refactor", "python-goes", json!({"title": "The old Python app goes.", "needs": ["port-a", "port-b"], "parked": {"at": "2026-11-04 10:00", "why": "the fix session failed"}}));
+    t.item("parked/refactor", "rust-parity-run-both", json!({"title": "Run both apps once.", "needs": ["rust-parity-check-part-2"], "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}));
+    t.item("later/refactor", "pr-review-two-checks", json!({"title": "PR review has two checks.", "needs": ["port-a", "port-b"], "valuable": "put it back once the port works as before"}));
 }
 
 #[test]
 fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
     let t = Tools::new("gc-stale");
     stale_waits(&t);
-    t.item("parked/rust", "still-waits", json!({"title": "Still waits.", "needs": ["not-done-yet"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
-    t.item("rust", "not-done-yet", json!({"title": "Not done yet."}));
-    t.item("rust", "queued-met", json!({"title": "Queued with met needs.", "needs": ["port-a"]}));
+    t.item("parked/refactor", "still-waits", json!({"title": "Still waits.", "needs": ["not-done-yet"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    t.item("refactor", "not-done-yet", json!({"title": "Not done yet."}));
+    t.item("refactor", "queued-met", json!({"title": "Queued with met needs.", "needs": ["port-a"]}));
     check(&t, &[], T0);
     for title in ["Rust session screen", "The old Python app goes", "Run both apps once", "PR review has two checks"] {
         let why = why_of(&t, title);
@@ -86,7 +86,7 @@ fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
     }
     assert!(why_of(&t, "Still waits").is_empty() && why_of(&t, "Queued with met needs").is_empty());
     let a = asks(&t).into_iter().find(|a| a["title"] == "Rust session screen").unwrap();
-    assert_eq!((a["list"].as_str(), a["by"].as_str()), (Some("rust"), Some("check")));
+    assert_eq!((a["list"].as_str(), a["by"].as_str()), (Some("refactor"), Some("check")));
     assert_eq!(why_of(&t, "Rust session screen")[0], "parked, and its needs are all done: is it still waiting?");
 }
 
@@ -98,7 +98,7 @@ fn a_flag_on_a_later_item_shows_on_the_board_and_a_resolved_one_goes() {
     let mut kept = Kept::default();
     let shown = waiting::read(&mut kept, t.path(), &parked::read(&mut Kept::default(), t.path())).groom.unwrap();
     assert!(shown.iter().any(|a| a.title == "PR review has two checks"), "{shown:?}");
-    fs::remove_file(t.path().join("queue/later/rust/pr-review-two-checks.json")).unwrap();
+    fs::remove_file(t.path().join("queue/later/refactor/pr-review-two-checks.json")).unwrap();
     check(&t, &[], T0 + 1);
     assert!(why_of(&t, "PR review has two checks").is_empty());
     assert_eq!(asks(&t).len(), 3);
@@ -136,8 +136,8 @@ fn a_need_that_is_missing_or_cut_and_a_file_that_is_gone_are_flagged() {
 fn a_parked_reason_that_names_a_done_item_is_flagged() {
     let t = Tools::new("gc-waits");
     done(&t, "rust-switch");
-    t.item("parked/rust", "p", json!({"title": "Parked on a named item.", "parked": {"at": "2026-11-01 09:00", "why": "waits for rust-switch to land"}}));
-    t.item("parked/rust", "q", json!({"title": "Parked on a word.", "parked": {"at": "2026-11-01 09:00", "why": "waits for the maintainer"}}));
+    t.item("parked/refactor", "p", json!({"title": "Parked on a named item.", "parked": {"at": "2026-11-01 09:00", "why": "waits for rust-switch to land"}}));
+    t.item("parked/refactor", "q", json!({"title": "Parked on a word.", "parked": {"at": "2026-11-01 09:00", "why": "waits for the maintainer"}}));
     check(&t, &[], T0);
     assert_eq!(why_of(&t, "Parked on a named item"), ["its reason names rust-switch, which is done"]);
     assert!(why_of(&t, "Parked on a word").is_empty());
@@ -183,11 +183,11 @@ fn twins_and_a_later_item_with_no_valuable_line_are_flagged() {
     repo_file(&t, "b.rs", "x\n");
     commit_all(&t, "files");
     done(&t, "shipped");
-    t.item("rust", "one", json!({"title": "Same words.", "queued": "2026-11-01 09:00"}));
-    t.item("rust", "two", json!({"title": "Same  words", "queued": "2026-11-02 09:00"}));
+    t.item("refactor", "one", json!({"title": "Same words.", "queued": "2026-11-01 09:00"}));
+    t.item("refactor", "two", json!({"title": "Same  words", "queued": "2026-11-02 09:00"}));
     worded(&t, "app", "f1", json!({"title": "First one on files.", "queued": "2026-11-01 09:00"}), "Touch a.rs and b.rs.");
     worded(&t, "app", "f2", json!({"title": "Second one on files.", "queued": "2026-11-02 09:00"}), "Touch b.rs and a.rs.");
-    t.item("rust", "again", json!({"title": "Title of shipped."}));
+    t.item("refactor", "again", json!({"title": "Title of shipped."}));
     t.item("later/app", "bare", json!({"title": "Later bare."}));
     t.item("later/app", "kept", json!({"title": "Later kept.", "valuable": "a good idea"}));
     check(&t, &[], T0);
@@ -205,7 +205,7 @@ fn the_tick_checks_once_an_hour_and_when_the_queue_changed() {
     stale_waits(&t);
     assert!(check(&t, &["tick"], T0).contains("4 flagged"));
     assert_eq!(check(&t, &["tick"], T0 + 600), "", "a minute-by-minute watchdog asks nothing within the hour");
-    t.item("rust", "new", json!({"title": "A new item."}));
+    t.item("refactor", "new", json!({"title": "A new item."}));
     assert!(check(&t, &["tick"], T0 + 700).contains("4 flagged"), "an add is a change");
     assert_eq!(check(&t, &["tick"], T0 + 800), "");
     assert!(check(&t, &["tick"], T0 + 700 + 3601).contains("flagged"), "an hour later it looks again");
@@ -215,7 +215,7 @@ fn the_tick_checks_once_an_hour_and_when_the_queue_changed() {
 #[test]
 fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_item() {
     let t = Tools::new("gc-weekly");
-    t.item("rust", "r", json!({"title": "A rust one."}));
+    t.item("refactor", "r", json!({"title": "A rust one."}));
     t.item("app", "a", json!({"title": "An app one."}));
     t.item("tests", "t", json!({"title": "A tests one."}));
     t.item("later/tools", "l", json!({"title": "A later tools one.", "valuable": "v"}));
@@ -223,10 +223,10 @@ fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_it
     let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0)).unwrap();
     assert_eq!((out["kind"].as_str(), out["count"].as_u64()), (Some("weekly"), Some(3)));
     let prompt = out["prompt"].as_str().unwrap();
-    assert!(prompt.contains("rust · queued · A rust one."), "{prompt}");
+    assert!(prompt.contains("refactor · queued · A rust one."), "{prompt}");
     assert!(prompt.contains("tools · later · A later tools one."), "{prompt}");
     assert!(!prompt.contains("A tests one."));
-    assert!(prompt.contains("groom drop <queue|bugs|rust|tools>") && prompt.ends_with("FAILED groom · <why>."));
+    assert!(prompt.contains("groom drop <queue|bugs|refactor|tools>") && prompt.ends_with("FAILED groom · <why>."));
     assert_eq!(check(&t, &["sweep"], T0 + 10), "", "marked as begun: not twice");
     assert_eq!(check(&t, &["sweep"], T0 + 3 * DAY), "");
     let again: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 7 * DAY)).unwrap();
@@ -272,21 +272,21 @@ fn an_add_that_the_code_finds_nothing_about_is_clean() {
     repo_file(&t, "a.rs", "x\n");
     repo_file(&t, "b.rs", "x\n");
     commit_all(&t, "files");
-    worded(&t, "rust", "plain", json!({"title": "Plain add.", "kind": "bug"}), "Fix the thing in a.rs.");
+    worded(&t, "refactor", "plain", json!({"title": "Plain add.", "kind": "bug"}), "Fix the thing in a.rs.");
     worded(&t, "app", "other", json!({"title": "Other.", "kind": "bug"}), "Also a.rs.");
-    t.item("rust", "alone", json!({"title": "Alone.", "kind": "bug"}));
+    t.item("refactor", "alone", json!({"title": "Alone.", "kind": "bug"}));
     assert_eq!(check(&t, &["add", "Alone."], T0), "clean");
     assert_eq!(check(&t, &["add", "Plain add."], T0), "not clean: Plain add.: shares a file with Other.");
-    t.item("rust", "docs", json!({"title": "Words.", "kind": "docs"}));
-    t.item("rust", "big", json!({"title": "Big.", "kind": "bug", "size": "XL"}));
-    t.item("rust", "move", json!({"title": "Move-out: x.", "kind": "bug"}));
-    t.item("rust", "pin", json!({"title": "Pinned one.", "kind": "bug", "pinned": true}));
-    t.item("rust", "weird", json!({"title": "Odd kind.", "kind": "wobble"}));
+    t.item("refactor", "docs", json!({"title": "Words.", "kind": "docs"}));
+    t.item("refactor", "big", json!({"title": "Big.", "kind": "bug", "size": "XL"}));
+    t.item("refactor", "move", json!({"title": "Move-out: x.", "kind": "bug"}));
+    t.item("refactor", "pin", json!({"title": "Pinned one.", "kind": "bug", "pinned": true}));
+    t.item("refactor", "weird", json!({"title": "Odd kind.", "kind": "wobble"}));
     for title in ["Words.", "Big.", "Move-out: x.", "Pinned one.", "Odd kind."] {
         assert!(check(&t, &["add", title], T0).starts_with("not clean: "), "{title}");
     }
     assert!(check(&t, &["add", "Alone.", "Not here."], T0).contains("Not here.: not in a queue folder"), "an item not in a folder wants the model");
-    t.item("rust", "needy", json!({"title": "Needy.", "kind": "bug", "needs": ["nobody"]}));
+    t.item("refactor", "needy", json!({"title": "Needy.", "kind": "bug", "needs": ["nobody"]}));
     assert!(check(&t, &["add", "Needy."], T0).contains("the code check flags it"));
 }
 
@@ -347,7 +347,7 @@ fn calls(t: &Tools) -> Vec<String> {
 }
 
 fn all_up() -> HashSet<String> {
-    ["pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-rust"]
+    ["pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-refactor"]
         .into_iter()
         .map(str::to_string)
         .collect()
@@ -358,17 +358,17 @@ fn tend_brings_back_a_later_or_parked_item_whose_needs_are_all_done() {
     let t = Tools::new("gc-tend-back");
     fake_queue(&t);
     done(&t, "python-goes");
-    t.item("rust", "queued-one", json!({"title": "Queued one."}));
+    t.item("refactor", "queued-one", json!({"title": "Queued one."}));
     t.item("later/tools", "devtools-rust", json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}));
-    t.item("parked/rust", "rust-session-screen", json!({"title": "The page watches a session.", "needs": ["python-goes"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
-    t.item("later/rust", "still-waits", json!({"title": "Still waits.", "needs": ["queued-one"], "valuable": "v"}));
-    t.item("later/rust", "no-needs", json!({"title": "No needs.", "valuable": "v"}));
+    t.item("parked/refactor", "rust-session-screen", json!({"title": "The page watches a session.", "needs": ["python-goes"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    t.item("later/refactor", "still-waits", json!({"title": "Still waits.", "needs": ["queued-one"], "valuable": "v"}));
+    t.item("later/refactor", "no-needs", json!({"title": "No needs.", "valuable": "v"}));
     let out = tend_at(t.path(), &all_up(), T0).unwrap();
     assert_eq!(
         calls(&t),
         [
             "the groom|queuedir queue-it tools devtools-rust",
-            "the groom|queuedir unpark rust rust-session-screen",
+            "the groom|queuedir unpark refactor rust-session-screen",
         ]
     );
     assert!(out.contains("groom moved: The dev tools move to Rust: later → queued, its needs are all done"), "{out}");
@@ -393,14 +393,14 @@ fn tend_fills_a_lane_only_up_to_five_and_a_bug_goes_first() {
 fn tend_starts_a_runner_that_is_down_while_its_lane_holds_an_item() {
     let t = Tools::new("gc-tend-start");
     fake_queue(&t);
-    t.item("rust", "r1", json!({"title": "Rust one."}));
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
     let out = tend_at(t.path(), &HashSet::new(), T0).unwrap();
-    assert_eq!(calls(&t), ["the groom|start-rust"]);
-    assert_eq!(out, "groom started: pr-watch-rust: its lane holds 1 items");
-    let up: HashSet<String> = ["pr-watch-rust".to_string()].into_iter().collect();
+    assert_eq!(calls(&t), ["the groom|start-refactor"]);
+    assert_eq!(out, "groom started: pr-watch-refactor: its lane holds 1 items");
+    let up: HashSet<String> = ["pr-watch-refactor".to_string()].into_iter().collect();
     assert_eq!(tend_at(t.path(), &up, T0).unwrap(), "");
     assert!(calls(&t).is_empty());
-    t.file("state/.restart-pr-watch-rust", "");
+    t.file("state/.restart-pr-watch-refactor", "");
     assert_eq!(tend_at(t.path(), &HashSet::new(), T0).unwrap(), "");
     assert!(calls(&t).is_empty());
 }
@@ -410,16 +410,16 @@ fn tend_starts_no_runner_you_stopped_paused_or_turned_off() {
     for (i, (rel, content)) in [
         ("state/STOPPED", "2026-11-06T10:00:00 now\n".to_string()),
         ("state/holds.json", json!({"paused": {"all": "2026-11-06T10:00:00"}}).to_string()),
-        ("state/holds.json", json!({"paused": {"rust": "2026-11-06T10:00:00"}}).to_string()),
-        ("state/holds.json", json!({"stopped": {"rust": {"why": ""}}}).to_string()),
-        ("state/holds.json", json!({"waiting": {"rust": "switched off: start turns it on"}}).to_string()),
+        ("state/holds.json", json!({"paused": {"refactor": "2026-11-06T10:00:00"}}).to_string()),
+        ("state/holds.json", json!({"stopped": {"refactor": {"why": ""}}}).to_string()),
+        ("state/holds.json", json!({"waiting": {"refactor": "switched off: start turns it on"}}).to_string()),
     ]
     .into_iter()
     .enumerate()
     {
         let t = Tools::new(&format!("gc-tend-held-{i}"));
         fake_queue(&t);
-        t.item("rust", "r1", json!({"title": "Rust one."}));
+        t.item("refactor", "r1", json!({"title": "Rust one."}));
         t.file(rel, &content);
         assert_eq!(tend_at(t.path(), &HashSet::new(), T0).unwrap(), "", "case {i}");
         assert!(calls(&t).is_empty(), "case {i}");
@@ -442,20 +442,20 @@ fn a_move_that_fails_is_said_in_queue_log_and_in_the_report() {
 fn the_tick_starts_a_runner_that_went_down_within_the_hour_and_tells_it() {
     let t = Tools::new("gc-tick-start");
     fake_queue(&t);
-    t.item("rust", "r1", json!({"title": "Rust one."}));
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
     assert!(tick_at(t.path(), &all_up(), T0).unwrap().contains("flagged"));
     assert!(calls(&t).is_empty());
     assert_eq!(tick_at(t.path(), &all_up(), T0 + 60).unwrap(), "", "all up and nothing changed: nothing said");
     let out = tick_at(t.path(), &HashSet::new(), T0 + 120).unwrap();
-    assert_eq!(out, "groom started: pr-watch-rust: its lane holds 1 items");
-    assert_eq!(calls(&t), ["the groom|start-rust"]);
+    assert_eq!(out, "groom started: pr-watch-refactor: its lane holds 1 items");
+    assert_eq!(calls(&t), ["the groom|start-refactor"]);
 }
 
 #[test]
 fn the_tick_brings_back_a_freed_item_at_once_and_looks_again_after_it() {
     let t = Tools::new("gc-tick-back");
     fake_queue(&t);
-    t.item("rust", "r1", json!({"title": "Rust one."}));
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
     tick_at(t.path(), &all_up(), T0).unwrap();
     done(&t, "python-goes");
     t.item("later/tools", "devtools-rust", json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}));
@@ -468,11 +468,11 @@ fn the_tick_brings_back_a_freed_item_at_once_and_looks_again_after_it() {
 fn a_tend_that_failed_is_not_tried_again_within_the_hour_unless_the_queue_changed() {
     let t = Tools::new("gc-tick-fail");
     failing_queue(&t, "queue branch locked");
-    t.item("rust", "r1", json!({"title": "Rust one."}));
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
     let first = tick_at(t.path(), &HashSet::new(), T0).unwrap();
-    assert!(first.contains("groom could not: start-rust: queue branch locked"), "{first}");
+    assert!(first.contains("groom could not: start-refactor: queue branch locked"), "{first}");
     assert_eq!(tick_at(t.path(), &HashSet::new(), T0 + 60).unwrap(), "", "not again, not said again");
-    t.item("rust", "r2", json!({"title": "Rust two."}));
+    t.item("refactor", "r2", json!({"title": "Rust two."}));
     assert!(tick_at(t.path(), &HashSet::new(), T0 + 120).unwrap().contains("groom could not"), "a changed queue tries again");
     assert!(tick_at(t.path(), &HashSet::new(), T0 + 120 + 3601).unwrap().contains("groom could not"), "and an hour later");
 }
@@ -480,7 +480,7 @@ fn a_tend_that_failed_is_not_tried_again_within_the_hour_unless_the_queue_change
 #[test]
 fn the_model_sweep_can_be_paused_while_the_code_check_goes_on() {
     let t = Tools::new("gc-sweep-off");
-    t.item("rust", "r", json!({"title": "A rust one."}));
+    t.item("refactor", "r", json!({"title": "A rust one."}));
     assert_eq!(check(&t, &["sweep", "off"], T0), "");
     let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
     assert!(log.contains("groom: model sweeps off"), "{log}");
@@ -501,20 +501,20 @@ fn kind_of(out: &str) -> Option<String> {
 #[test]
 fn a_refill_is_due_when_a_lane_runs_short_at_most_twice_a_day_and_only_after_a_change() {
     let t = Tools::new("gc-refill");
-    t.item("rust", "r1", json!({"title": "Rust one."}));
-    t.item("later/rust", "l1", json!({"title": "Later one.", "valuable": "v"}));
+    t.item("refactor", "r1", json!({"title": "Rust one."}));
+    t.item("later/refactor", "l1", json!({"title": "Later one.", "valuable": "v"}));
     assert_eq!(kind_of(&check(&t, &["sweep"], T0)).as_deref(), Some("weekly"), "the weekly one first");
     assert_eq!(check(&t, &["sweep"], T0 + 100), "", "the weekly sweep saw the short lane: no refill for the same state");
-    t.item("later/rust", "l2", json!({"title": "Later two.", "valuable": "v"}));
+    t.item("later/refactor", "l2", json!({"title": "Later two.", "valuable": "v"}));
     assert!(check(&t, &["tick"], T0 + 200).ends_with("sweep due: refill"), "a change in a short lane");
     let out = check(&t, &["sweep"], T0 + 200);
     assert_eq!(kind_of(&out).as_deref(), Some("refill"));
     let prompt = serde_json::from_str::<Value>(&out).unwrap()["prompt"].as_str().unwrap().to_string();
     assert!(prompt.contains("Later two.") && !prompt.contains("Rust one."), "only later and parked items: {prompt}");
     assert_eq!(check(&t, &["sweep"], T0 + 300), "", "no change since");
-    t.item("later/rust", "l3", json!({"title": "Later three.", "valuable": "v"}));
+    t.item("later/refactor", "l3", json!({"title": "Later three.", "valuable": "v"}));
     assert_eq!(kind_of(&check(&t, &["sweep"], T0 + 400)).as_deref(), Some("refill"), "the second of the day");
-    t.item("later/rust", "l4", json!({"title": "Later four.", "valuable": "v"}));
+    t.item("later/refactor", "l4", json!({"title": "Later four.", "valuable": "v"}));
     assert_eq!(check(&t, &["sweep"], T0 + 500), "", "a third one waits");
     assert_eq!(kind_of(&check(&t, &["sweep"], T0 + DAY + 300)).as_deref(), Some("refill"), "a day after the first");
     let state = fs::read_to_string(t.path().join("state/groom-check.json")).unwrap();
@@ -525,12 +525,12 @@ fn a_refill_is_due_when_a_lane_runs_short_at_most_twice_a_day_and_only_after_a_c
 fn no_refill_when_every_lane_holds_three_items_or_has_nothing_to_give() {
     let t = Tools::new("gc-refill-none");
     for i in 0..3 {
-        t.item("rust", &format!("r{i}"), json!({}));
+        t.item("refactor", &format!("r{i}"), json!({}));
     }
-    t.item("later/rust", "l1", json!({"title": "Later one.", "valuable": "v"}));
+    t.item("later/refactor", "l1", json!({"title": "Later one.", "valuable": "v"}));
     t.item("bugs", "b1", json!({}));
     check(&t, &["sweep"], T0);
-    t.item("later/rust", "l2", json!({"title": "Later two.", "valuable": "v"}));
+    t.item("later/refactor", "l2", json!({"title": "Later two.", "valuable": "v"}));
     t.item("tests", "x", json!({}));
     t.item("later/tests", "y", json!({"valuable": "v"}));
     assert_eq!(check(&t, &["sweep"], T0 + 100), "", "bugs is short but has nothing later; tests is not a lane of the sweep");
@@ -541,9 +541,9 @@ fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts(
     let t = Tools::new("gc-digest");
     let ten_days_ago = jiff::Timestamp::from_second(T0 - 10 * DAY).unwrap().to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d %H:%M").to_string();
     done(&t, "d1");
-    t.item("rust", "q1", json!({"title": "Queued one."}));
-    t.item("rust", "live-need", json!({"title": "A live need."}));
-    t.item("later/rust", "l1", json!({"title": "Later one.", "size": "M", "kind": "bug", "queued": ten_days_ago,
+    t.item("refactor", "q1", json!({"title": "Queued one."}));
+    t.item("refactor", "live-need", json!({"title": "A live need."}));
+    t.item("later/refactor", "l1", json!({"title": "Later one.", "size": "M", "kind": "bug", "queued": ten_days_ago,
         "needs": ["d1", "live-need", "nowhere"], "valuable": "after the port"}));
     t.file("queue/parked/bugs/p1.json", &json!({"id": "p1", "title": "Parked one.", "size": "S", "kind": "feature", "lane": "bugs", "content": ["items/p1.md"],
         "parked": {"at": "2026-11-01 09:00", "why": "a question to the maintainer"}}).to_string()); // no queued time: its age is ?
@@ -552,10 +552,10 @@ fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts(
     let out: Value = serde_json::from_str(&check(&t, &["sweep"], T0)).unwrap();
     let prompt = out["prompt"].as_str().unwrap();
     let line = prompt.lines().find(|l| l.contains("Later one.")).unwrap();
-    assert!(line.starts_with("- rust · later · Later one. · M bug · 10d · needs: d1 (done), live-need (live), nowhere (missing) · valuable: after the port · items/l1.md"), "{line}");
+    assert!(line.starts_with("- refactor · later · Later one. · M bug · 10d · needs: d1 (done), live-need (live), nowhere (missing) · valuable: after the port · items/l1.md"), "{line}");
     let parked = prompt.lines().find(|l| l.contains("Parked one.")).unwrap();
     assert!(parked.starts_with("- bugs · parked · Parked one. · S feature · ") && parked.contains(" · ? · ") && parked.contains(" · needs: none · parked: a question to the maintainer · items/p1.md"), "{parked}");
-    assert!(prompt.contains("Lanes now: queue 0 · bugs 0 · tools 0 · rust 2 queued"), "{prompt}");
+    assert!(prompt.contains("Lanes now: queue 0 · bugs 0 · tools 0 · refactor 2 queued"), "{prompt}");
     assert!(!prompt.contains("Tests later."), "the tests lane is not the sweep's");
     assert!(prompt.contains("groom move") && prompt.contains("groom words") && !prompt.contains("never reorder"), "{prompt}");
 }
@@ -563,7 +563,7 @@ fn every_sweep_carries_the_digest_of_later_and_parked_items_and_the_lane_counts(
 #[test]
 fn the_old_pause_is_not_read_and_sweep_off_still_pauses() {
     let t = Tools::new("gc-pause-key");
-    t.item("rust", "r", json!({"title": "A rust one."}));
+    t.item("refactor", "r", json!({"title": "A rust one."}));
     t.file("state/groom-check.json", &json!({"sweep_off": true}).to_string());
     assert!(check(&t, &["tick"], T0).ends_with("sweep due: weekly"), "the pause of 2026-11-07 is over: the old key is not read");
     check(&t, &["sweep", "off"], T0);

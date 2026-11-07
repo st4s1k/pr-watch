@@ -28,14 +28,14 @@ fn rust_session(minutes: u64) -> RunnerSession {
         label: "build".into(),
         pid: "91422".into(),
         minutes,
-        lane: "rust".into(),
+        lane: "refactor".into(),
         cost: Ok(Cost::Units(0.4)),
         runs_on: Ok(RunsOn { on: On::Claude, model: "Opus 5.5".into(), effort: "high".into(), out_till: None }),
         step: String::new(),
     }
 }
 
-/// The Rust lane's item in its Check: cargo runs, 46 minutes, no Claude session
+/// The Refactor lane's item in its Check: cargo runs, 46 minutes, no Claude session
 fn rust_in_check() -> Flight {
     Flight {
         item: RUST_ITEM.into(),
@@ -98,25 +98,25 @@ fn rust_ship() -> Ship {
     }
 }
 
-/// The saved read with the Rust runner in its Check: shipping, no session
+/// The saved read with the Refactor runner in its Check: shipping, no session
 fn read_rust_in_check() -> Value {
     let mut r = saved();
-    common::runner(&mut r, "rust", |x| {
+    common::runner(&mut r, "refactor", |x| {
         x.running = true;
         x.state = State::Shipping;
         x.paused = None;
         x.building = None;
         x.ship = Some(rust_ship());
     });
-    common::flight(&mut r, "rust", |f| *f = InFlight::Item(rust_in_check()));
+    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(rust_in_check()));
     r["sessions"]["runner"] = json!([]);
     r
 }
 
-/// The saved read with the Rust runner in its Build: its session runs
+/// The saved read with the Refactor runner in its Build: its session runs
 fn read_rust_in_build() -> Value {
     let mut r = saved();
-    common::runner(&mut r, "rust", |x| {
+    common::runner(&mut r, "refactor", |x| {
         x.running = true;
         x.state = State::Building;
         x.paused = None;
@@ -133,7 +133,7 @@ fn read_rust_in_build() -> Value {
             note: String::new(),
         });
     });
-    common::flight(&mut r, "rust", |f| *f = InFlight::Item(rust_in_build()));
+    common::flight(&mut r, "refactor", |f| *f = InFlight::Item(rust_in_build()));
     r["sessions"]["runner"] = json!([rust_session(12)]);
     r
 }
@@ -168,12 +168,12 @@ fn says(h: &Harness<'static, Board>, words: &str) -> bool {
 fn in_check_session_is_greyed_with_its_step() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_check(), &rec, WIDE);
-    let frame = card(&h, "RUST IN FLIGHT").frame;
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
     assert!(greyed_in(&h, frame, "Session"));
     let at = button_in(&h, frame, "Session");
     point_at(&mut h, at.center());
     assert!(says(&h, "No session runs in Check."));
-    click_in(&mut h, "RUST IN FLIGHT", "Session");
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Session");
     assert!(rec.calls().is_empty());
     assert!(h.state().failed.is_empty());
 }
@@ -182,15 +182,15 @@ fn in_check_session_is_greyed_with_its_step() {
 fn in_build_session_opens_its_steps() {
     let rec = Recorder::new();
     let mut h = running(read_rust_in_build(), &rec, WIDE);
-    let frame = card(&h, "RUST IN FLIGHT").frame;
+    let frame = card(&h, "REFACTOR IN FLIGHT").frame;
     assert!(!greyed_in(&h, frame, "Session"));
     let (s, p) = (button_in(&h, frame, "Session"), button_in(&h, frame, "Pause runner"));
-    click_in(&mut h, "RUST IN FLIGHT", "Session");
+    click_in(&mut h, "REFACTOR IN FLIGHT", "Session");
     assert!(rec.calls().is_empty(), "Session runs no command");
     let session = h.state().session.as_ref().map(|s| (s.at.clone(), s.label.clone()));
-    assert_eq!(session, Some(("rust".to_string(), "build".to_string())));
+    assert_eq!(session, Some(("refactor".to_string(), "build".to_string())));
     let h2 = running(read_rust_in_check(), &Recorder::new(), WIDE);
-    let frame2 = card(&h2, "RUST IN FLIGHT").frame;
+    let frame2 = card(&h2, "REFACTOR IN FLIGHT").frame;
     assert_eq!((s, p), (button_in(&h2, frame2, "Session"), button_in(&h2, frame2, "Pause runner")));
 }
 
@@ -254,7 +254,7 @@ fn clean_up_is_greyed_while_nothing_is_idle() {
 fn a_failed_ps_says_its_error() {
     let mut r = saved();
     r["sessions"] = json!(Sessions { ps: Some("ps: exit 1".into()), bad: vec!["Sessions: ps: exit 1".into()], ..Sessions::default() });
-    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+    for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         r["runners"][lane] = json!(Err::<prw_dev::reader::runner::Runner, String>("ps: exit 1".into()));
     }
     let mut h = running(r, &Recorder::new(), WIDE);

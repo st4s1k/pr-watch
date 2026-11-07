@@ -86,7 +86,7 @@ fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
     // and nothing runs for it to watch: the same
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Ok(false));
-    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+    for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(&mut r, lane, |x| x.running = false);
     }
     assert_eq!(summary(&Board::new(r)), (0, Tone::Good));

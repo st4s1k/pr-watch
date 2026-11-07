@@ -118,16 +118,16 @@ q.add('app', 'first-one', ${JSON.stringify(item('First one.', 'M', 'bug'))}); q.
   assert.deepEqual(titles().sort(), ['Later one.', 'Plain one.'])
 })
 
-test('an item added to the Rust lane is wanted by the groom like an app item (the groom looks at the Rust lane too)', (it) => {
+test('an item added to the Refactor lane is wanted by the groom like an app item (the groom looks at the Refactor lane too)', (it) => {
   const k = appClone(it)
-  mkdirSync(join(k.tools, 'inbox', 'rust'), { recursive: true })
+  mkdirSync(join(k.tools, 'inbox', 'refactor'), { recursive: true })
   mkdirSync(join(k.tools, 'state'), { recursive: true })
   writeFileSync(join(k.tools, 'state', '.groom.lock'), String(process.pid))   // a live holder: the groom wants it, runs no session
   const out = inWorld(k, `
 w.applyInbox()                                      // the first pass only sees what is there
-writeFileSync('${join(k.tools, 'inbox', 'rust', '01-new.item')}', ${JSON.stringify(item('A rust one.'))})
+writeFileSync('${join(k.tools, 'inbox', 'refactor', '01-new.item')}', ${JSON.stringify(item('A rust one.'))})
 w.applyInbox()
-await w.groom('Rust', [])
-console.log(JSON.stringify(f.s))`, { LANE: 'rust' })
-  assert.match(k.read(JSON.parse(out), '.groom-wanted'), /^Rust\tA rust one\.$/m)
+await w.groom('Refactor', [])
+console.log(JSON.stringify(f.s))`, { LANE: 'refactor' })
+  assert.match(k.read(JSON.parse(out), '.groom-wanted'), /^Refactor\tA rust one\.$/m)
 })

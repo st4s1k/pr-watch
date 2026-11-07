@@ -19,4 +19,4 @@
 Build waits for room: the week is 12 points ahead. Room about 18:40
 2026-10-31 14:00 paused by the usage gate; looking again about 14:30
 2026-10-31 14:11 [bugs] start: Fix the stage line's circles
-2026-10-31 12:50 [rust] start: Parity check, part 2: settle the unsure lines
+2026-10-31 12:50 [refactor] start: Parity check, part 2: settle the unsure lines

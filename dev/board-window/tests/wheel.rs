@@ -13,14 +13,14 @@ use eframe::egui::{self, vec2};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
 
-const KEY: &str = "RUST QUEUE";
+const KEY: &str = "REFACTOR QUEUE";
 
 fn board(high: f32) -> H {
     let mut r = saved();
     let rows = (1..=19)
         .map(|n| QueueRow { id: format!("r{n}"), title: format!("Row {n:02}"), n, ..QueueRow::default() })
         .collect();
-    common::queue(&mut r, "rust", |q| q.rows = rows);
+    common::queue(&mut r, "refactor", |q| q.rows = rows);
     let mut b = Board::new(r);
     for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
         b.folded.insert(k.to_string());
@@ -192,28 +192,28 @@ fn a_table_stays_inside_its_card() {
             ..QueueRow::default()
         })
         .collect();
-    common::queue(&mut r, "rust", |q| {
+    common::queue(&mut r, "refactor", |q| {
         q.rows = rows;
         q.rows[0].building = true; // its "Building" line is under In flight, with how long it has built
         q.rows[0].ran = Some(16);
     });
-    common::flight(&mut r, "rust", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
-    r["later"]["rust"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
+    common::flight(&mut r, "refactor", |f| *f = prw_dev::reader::flight::InFlight::Nothing);
+    r["later"]["refactor"] = serde_json::json!({"rows": (1..=6).map(|n| serde_json::json!({"id": format!("l{n}"), "day": "11-04 01:22", "title": format!("A later item number {n} with a long title to cut"), "valuable": long.replace("\\n", "\n")})).collect::<Vec<_>>()});
     let mut b = Board::new(r);
     for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS", "TOOLS"] {
         b.folded.insert(k.to_string());
     }
-    b.later_seen.insert("RUST LATER".into());
-    b.rows.insert("RUST QUEUE".into(), usize::MAX);
-    b.rows.insert("RUST LATER".into(), usize::MAX);
+    b.later_seen.insert("REFACTOR LATER".into());
+    b.rows.insert("REFACTOR QUEUE".into(), usize::MAX);
+    b.rows.insert("REFACTOR LATER".into(), usize::MAX);
     let mut h = Harness::builder().with_size(vec2(700.0, 1800.0)).with_pixels_per_point(2.0).with_render_cursor(false).build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
     settle(&mut h);
     within(&h, KEY);
-    within(&h, "RUST LATER");
-    let flight = card(&h, "RUST IN FLIGHT").frame;
+    within(&h, "REFACTOR LATER");
+    let flight = card(&h, "REFACTOR IN FLIGHT").frame;
     assert!(texts_and_dots(&h).0.iter().any(|t| t.words == "for 16\u{a0}min" && flight.contains_rect(t.rect)), "the Building line says how long, inside its card");
-    within(&h, "RUST IN FLIGHT");
-    let later = card(&h, "RUST LATER").frame;
+    within(&h, "REFACTOR IN FLIGHT");
+    let later = card(&h, "REFACTOR LATER").frame;
     let reasons: Vec<_> = texts_and_dots(&h).0.into_iter().filter(|t| t.words.starts_with("new work") && later.contains_rect(t.rect)).collect();
     assert_eq!(reasons.len(), 6);
     assert!(reasons.iter().all(|t| t.rect.height() < 22.0), "a reason is one line");
@@ -234,7 +234,7 @@ fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
     let rows = (1..=count)
         .map(|n| QueueRow { id: format!("r{n}"), title: format!("Row {n:02}"), n, ..QueueRow::default() })
         .collect();
-    common::queue(&mut r, "rust", |q| q.rows = rows);
+    common::queue(&mut r, "refactor", |q| q.rows = rows);
     let mut b = Board::new(r);
     for k in ["RUNNERS", "USAGE", "WAITING", "RELEASED", "FEATURES", "BUGS", "TESTS"] {
         b.folded.insert(k.to_string());

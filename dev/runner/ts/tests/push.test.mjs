@@ -154,12 +154,12 @@ test('main moves while the rebase session runs: its result is replayed over the 
 
 test('a Rust push releases at once like an app or bugs push; a tools push does not', async () => {
   const piece = shipKit()
-  piece.lane = 'rust'
+  piece.lane = 'refactor'
   assert.equal(await pushAndRelease(piece, 'item'), true)
   assert.ok(piece.steps.some((s) => s.startsWith('cut ')))   // any title: no rust-switch word needed
   assert.equal(piece.said.at(-1), '  released v1.3.0')
   const nothing = shipKit()                         // the shipped-files check still holds: no app file changed
-  nothing.lane = 'rust'
+  nothing.lane = 'refactor'
   nothing.shippedFiles = []
   await pushAndRelease(nothing, 'item')
   assert.ok(!nothing.steps.some((s) => s.startsWith('cut ')))

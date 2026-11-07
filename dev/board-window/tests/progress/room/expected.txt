@@ -6,13 +6,13 @@ Released today: 3 (v1.105.9 to v1.106.1):
   07:30  v1.105.9  Settings keeps its Uninstall at the foot
 
 Running now
-  Build   waits for room · about 18:40
-          2 in its list, 1 more in the inbox
-  Tests   v1.106.1 passed (changed: 40 tests, 4 min, 13:44)
-  Tools   not running (start it with run-queue.sh start)
-  Bugs    Fix the stage line's circles · 9 of ~12 min · The circles are drawn before the line; movi…
-  Fixes   waiting for a test (it looks at main every 5 min)
-  Rust    waiting for a Rust item (it looks at main every 5 min)
+  Build    waits for room · about 18:40
+           2 in its list, 1 more in the inbox
+  Tests    v1.106.1 passed (changed: 40 tests, 4 min, 13:44)
+  Tools    not running (start it with run-queue.sh start)
+  Bugs     Fix the stage line's circles · 9 of ~12 min · The circles are drawn before the line; mov…
+  Fixes    waiting for a test (it looks at main every 5 min)
+  Refactor waiting for a Refactor item (it looks at main every 5 min)
 
 Usage
   52.0 % of the week · calendar 40.1 % · 11.9 points ahead

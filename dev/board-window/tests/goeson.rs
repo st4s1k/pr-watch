@@ -51,7 +51,7 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
     assert!(shows(&h, "Next build about 17:"), "no next build line");
     assert!(!shows(&h, "their share reaches"));
     let mut r = read();
-    for lane in ["queue", "bugs", "testfix", "tools", "rust"] {
+    for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(&mut r, lane, |x| x.paused = None);
     }
     let h = drawn(r);

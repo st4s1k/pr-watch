@@ -217,7 +217,7 @@ test('the turn is written under the lane id once state/.lane-ids is there, the o
 test("a groom session's begin keeps the asks the Rust code check wrote (by: check) and clears its own", (it) => {
   const h = home(it)
   writeFileSync(G.at.record, JSON.stringify({ at: 'x', dropped: [], asks: [
-    { list: 'rust', title: 'From the check', why: 'w', by: 'check' }, { list: 'rust', title: 'From a session', why: 'w' }] }))
+    { list: 'refactor', title: 'From the check', why: 'w', by: 'check' }, { list: 'refactor', title: 'From a session', why: 'w' }] }))
   G.begin('queues')
   assert.deepEqual(h.record().asks.map((a) => a.title), ['From the check'])
 })

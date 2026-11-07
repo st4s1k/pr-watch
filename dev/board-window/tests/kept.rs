@@ -69,3 +69,16 @@ fn bad_kept_data_leaves_the_board_as_at_first() {
     b.restore(&s);
     assert!(b.folded.contains("SETTINGS") && b.rows.is_empty() && b.picks.get("chart").is_none());
 }
+
+#[test]
+fn the_session_view_s_height_is_kept_when_dragged_and_not_otherwise() {
+    let mut b = Board::new(saved());
+    let mut s = Kept::default();
+    eframe::App::save(&mut b, &mut s);
+    assert!(s.get_string("session high").is_none(), "an untouched height is written");
+    b.session_high = Some(300.0);
+    eframe::App::save(&mut b, &mut s);
+    let mut next = Board::new(saved());
+    next.restore(&s);
+    assert_eq!(next.session_high, Some(300.0));
+}

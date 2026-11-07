@@ -2,10 +2,11 @@
 // error is red, an ended session opens by its session id, a session with no transcript says so, a line cut mid-write is
 // read once. The view is shown under the Sessions card, which is drawn open or folded alike.
 mod common;
-use common::{drawn_from, saved, settle, texts_and_dots, H, WIDE};
+use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
 use prw_dev::sessionview::{follow, Target, View};
 use prw_dev::theme::RED;
 use prw_dev::Board;
+use eframe::egui::{self, vec2};
 use egui_kittest::kittest::Queryable;
 use serde_json::{json, Value};
 use std::fs;
@@ -139,4 +140,90 @@ fn a_stop_from_the_card_ends_the_follow() {
     assert!(!follow(&path, || true, &mut once, &mut || true, 3.0));
     assert_eq!(seen, 1, "it stops at the first entry");
     assert!(!follow(&path, || true, &mut |_| true, &mut || false, 3.0), "a wait that fails ends it too");
+}
+
+/// 40 steps in a window 700 tall: the view's steps area is as high as the window lets it be, its grip is at its foot
+fn long_session() -> H {
+    let steps: Vec<Value> = (1..=40).map(|i| call(&format!("t{i}"), "Bash", json!({"command": format!("echo {i}")}))).collect();
+    let mut h = showing(View::from_entries("SESSIONS", "build", &steps));
+    h.set_size(vec2(WIDE, 700.0));
+    settle(&mut h);
+    settle(&mut h);
+    h
+}
+
+/// How high the steps area is: from its title row's foot to the grip under it
+fn steps_high(h: &H) -> f32 {
+    let title = h.get_by_value("Session · build · running").rect();
+    h.get_by_label("Session height").rect().min.y - title.max.y
+}
+
+/// The grip dragged by `by` points
+fn drag_grip(h: &mut H, by: f32) {
+    let from = h.get_by_label("Session height").rect().center();
+    h.hover_at(from);
+    settle(h);
+    h.drag_at(from);
+    settle(h);
+    h.hover_at(from + vec2(0.0, by));
+    settle(h);
+    h.drop_at(from + vec2(0.0, by));
+    settle(h);
+}
+
+#[test]
+fn the_steps_area_is_55_percent_of_the_window_high_at_first() {
+    // the maintainer, 2026-11-07, "why is it so narrow": egui's 64 pt floor decided, not the 480 cap
+    let mut h = long_session();
+    h.get_by_value("Session · build · running").scroll_to_me(); // the view's title row at the top, as a press leaves it
+    settle(&mut h);
+    picture(&mut h, "session-view-open", None); // the whole window, as its height is the view's share
+    let high = steps_high(&h);
+    assert!(high >= 0.55 * 700.0 && high <= 0.55 * 700.0 + 40.0, "the steps area is {high} high, not 385");
+    assert_eq!(h.state().session_high, None, "an untouched height is not kept");
+}
+
+#[test]
+fn a_short_session_stays_short() {
+    let h = showing(View::from_entries("SESSIONS", "build", &[words("only this")]));
+    let title = h.get_by_value("Session · build · running").rect();
+    let grip = h.get_by_label("Session height").rect();
+    assert!(grip.min.y - title.max.y < 100.0, "one step makes an area {} high", grip.min.y - title.max.y);
+}
+
+#[test]
+fn dragging_the_grip_changes_the_height_and_stops_at_both_ends() {
+    let mut h = long_session();
+    let before = steps_high(&h);
+    drag_grip(&mut h, 100.0);
+    assert!((steps_high(&h) - before - 100.0).abs() <= 1.0, "{} after a drag of 100, was {before}", steps_high(&h));
+    assert_eq!(h.state().session_high.map(f32::round), Some(485.0), "385 and the drag");
+    drag_grip(&mut h, 600.0);
+    assert_eq!(h.state().session_high, Some(580.0), "the window high less 120 is the most");
+    drag_grip(&mut h, -900.0);
+    assert_eq!(h.state().session_high, Some(96.0), "96 is the least");
+}
+
+#[test]
+fn the_grip_has_the_resize_cursor_while_the_pointer_is_on_it() {
+    let mut h = long_session();
+    h.hover_at(h.get_by_label("Session height").rect().center());
+    settle(&mut h);
+    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::ResizeRow);
+}
+
+#[test]
+fn both_close_buttons_are_bare_22_squares() {
+    let mut board = Board::new(saved());
+    board.session = Some(View::from_entries("SESSIONS", "build", &[words("hello")]));
+    board.suite = Some(Err("gone".into()));
+    let mut h = drawn_from(board, WIDE);
+    for name in ["Close", "Close log"] {
+        let r = h.get_by_label(name).rect();
+        assert!((r.width() - 22.0).abs() <= 0.5 && (r.height() - 22.0).abs() <= 0.5, "{name} is {:?}", r.size());
+    }
+    h.get_by_label("Close").click_accesskit(); // the board scrolls the view under its sticky header, which takes a click there
+    settle(&mut h);
+    assert!(h.state().session.is_none() && h.state().presses.iter().any(|p| p == "Close session"), "{:?}", h.state().presses);
+    assert!(h.query_by_label("Session height").is_none());
 }

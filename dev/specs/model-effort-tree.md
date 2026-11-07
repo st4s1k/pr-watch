@@ -104,11 +104,11 @@ The maintainer's own settings, not defaults for every install: a new install run
 
 | Session | The tree says | Today |
 | --- | --- | --- |
-| Dev runners: plan | Opus, high (small items medium); searches with Haiku | queued: the plan/build split; Haiku search since 2026-10-24 |
-| Dev runners: build | Sonnet, high (small items medium); searches with Haiku | Sonnet, high since 2026-10-15; Haiku search since 2026-10-24 |
-| Dev runners: review of medium and larger items | Opus, high | follows the build's model |
-| Dev runners: a failed build's one retry | Opus, high | queued: the plan/build split |
-| Dev runners: doctor for a stuck runner | Opus, high | the runner's model |
+| Dev runners: plan | Opus, high (small items medium); searches with Haiku | Opus by size (S medium, M high, L xhigh, XL max) since v1.276.0; Haiku search since 2026-10-24 |
+| Dev runners: build | Sonnet, high (small items medium); searches with Haiku | Sonnet by size (S medium, M medium, L high, XL xhigh) since v1.276.0; Haiku search since 2026-10-24 |
+| Dev runners: review of medium and larger items | Opus, high | the review subagent is called with model opus, effort high |
+| Dev runners: a failed build's one retry | Opus, high | Opus, high: one retry for a failed build, since v1.276.0 |
+| Dev runners: doctor for a stuck runner | Opus, high | its own Jobs row (model, effort, source) since v1.313.2 |
 | Full review of others' PRs | Opus, high | as the tree, since 2026-10-15 (Opus, xhigh before) |
 | Recheck of others' PRs | Opus, medium | as the tree, since 2026-10-15 |
 | Your first private review | Opus, high | as the tree, since 2026-10-15 |
@@ -117,9 +117,8 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Conflict pass | Sonnet, high | as the tree, since 2026-10-15 |
 | Failing-check pass | Sonnet, high | as the tree, since 2026-10-15 |
 | Answering your session | Sonnet, medium | as the tree, since 2026-10-15 |
-| Implementing a ticket (one row today) | Opus, high | as the tree, since 2026-10-15 |
-| Planning a ticket | Opus, high | queued: the two ticket rows (no Haiku search: dropped 2026-10-24, too small a saving) |
-| Building a ticket | Sonnet, high | queued: the two ticket rows |
+| Planning a ticket | Opus, high | Settings Model per kind, since v1.174.0 (no Haiku search: dropped 2026-10-24, too small a saving) |
+| Building a ticket | Sonnet, high | Settings Model per kind, since v1.174.0 |
 | Dev chat's agents: queue edits, items, checks, mockups | Sonnet, high (small edits medium) | as the tree, since 2026-10-24 |
 | Dev chat's agents: design debates, hard bugs | Opus, high | as the tree, since 2026-10-24 |
 

@@ -19,7 +19,7 @@ const mapTicket = (() => {
   const Ticket = ({map, view, onOpen}) => {
     const {shown, toggle, reveal} = mapList.useShown();
     const list = withPrs(mapRows.rows(map, null, view), map, onOpen), {line, now} = list;
-    const ended = map.now.state === "done", tone = ended ? "merged" : mineStrip.tone(now.running);
+    const ended = map.now.state === "Done", tone = ended ? "merged" : mineStrip.tone(now.running);
     return html`
       <p class="sm-line">${ended ? html`<b>${line.done}</b> done · Done`
         : html`<b>${line.done}</b> done · now <b class=${"sm-nowname " + tone}>${line.now}</b>${line.words && `: ${line.words}`} · <b>${line.toGo}</b> to go`}</p>
@@ -27,7 +27,7 @@ const mapTicket = (() => {
       <${mapDiagram.Diagram} map=${map} part="step" tone=${tone} view=${view} onBox=${name => reveal(list, name)}/></div>`;
   };
 
-  const subMark = one => one.state === "done" ? html`<span class="sm-mark" aria-hidden="true">✓</span>`   // the legend's: done, now, to go
+  const subMark = one => one.state === "Done" ? html`<span class="sm-mark" aria-hidden="true">✓</span>`   // the legend's: done, now, to go
     : html`<span class=${one.state ? "sm-dot waits" : "sm-ring"} aria-hidden="true"></span>`;
 
   const Subtask = ({one, view, onOpen}) => html`<button type="button" class="sm-row" onClick=${() => onOpen(stateMap.ticketKey(one.key))}>${
@@ -67,9 +67,15 @@ const mapTicket = (() => {
   const draw = (target, props) => render(html`<${Panel} ...${props}/>`, target);
   return Object.assign(part("mapticket", {draw, frame: "panel statemap-frame", states: {
     "a ticket at Building": {map: ticket(), view: {when: () => "08:00"}},
+    "a ticket at Done": {map: ticket({done: ["Reading", "Planning", "Plan ready", "Building", "Testing"].map((word, i) => row(word, word, 4, i)), taken: [],
+      now: {part: "step", state: "Done", label: "Done", since: at(4, 5), words: "", running: false}, toGo: [], prs: []}), view: {when: () => "04:05"}},
     "a story with three subtasks": {map: {ok: true, story: "API-212", title: "Payouts for voided bets", subtasks: [
       sub("API-213", "Find the voided bets", "plan", "Planning", 7), sub("API-214", "Send the money back", "build", "Building", 8),
       sub("API-215", "Tell the customer", "pr", "PR open", 9), sub("API-216", "Answer the bank", null, "not started", 0),
-      sub("API-217", "Log the refund", "done", "Done", 6)]}, view: {when: () => "09:12"}},
+      sub("API-217", "Log the refund", "Done", "Done", 6)]}, view: {when: () => "09:12"}},
+    "a story with four delivered subtasks": {map: {ok: true, story: "API-312", title: "Retention: prune orphaned results", subtasks: [
+      sub("API-313", "Find the orphans", "Done", "Done", 4), sub("API-314", "Prune them in the job", "Done", "Done", 4),
+      sub("API-315", "Log what was pruned", "Done", "Done", 4), sub("API-316", "Tell the owner", "Done", "Done", 4),
+      sub("API-317", "Check the next run", "Building", "Building", 8)]}, view: {when: () => "04:05"}},
   }}), {Panel});
 })();

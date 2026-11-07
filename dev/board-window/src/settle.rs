@@ -3,12 +3,15 @@
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
 //     settle save <tools>   the topic as JSON on stdin: refused (exit 1, nothing written) when a lesson seen twice has
-//                           no check a point is no path, or a carried "[Image #N]" has no saved copy (named for `from`, the waiting topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
+//                           no check, another topic still says "State: open" (one is open at a time), a point
+//                           is no path, or a carried "[Image #N]" has no saved copy (named for `from`, the waiting
+//                           topic it came from, when set); else the hand-over, the lessons' table, the done topic, the flag
 //     settle stop <tools>   run at each reply's end by the settle mod (dev/settle-mod): only when the flag is there, it
 //                           drops it and prints clear; the mod then runs /clear (no key is typed)
 //     settle resume <tools> <session id>
 //                           run at each start after a clear: prints resume once per session id, however many
 //                           handlers ask at once (create-new is atomic); the mod then sends "resume"
+use crate::topics;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Read;
@@ -78,6 +81,9 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
                 l.rule, l.mistake
             ));
         }
+    }
+    for other in topics::open(&repo.join("dev")).iter().filter(|t| t.name != s.topic && t.state.starts_with("open")) {
+        said.push(format!("{}: still \"State: open\"; set it settled, follow-up or waiting (after {})", other.name, s.topic));
     }
     for p in s.points.iter().filter(|p| !is_path(p, repo)) {
         said.push(format!("{p}: not a path; point at the file, never copy it"));

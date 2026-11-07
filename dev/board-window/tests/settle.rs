@@ -317,3 +317,41 @@ fn an_old_start_is_forgotten() {
     assert_eq!(resume(&repo.tools(), "s2"), "resume\n");
     assert!(!repo.tools().join("state/.settle-resumed/s1").exists());
 }
+
+/// dev/topics/<name>.md as /settle writes it
+fn topic_file(repo: &Repo, name: &str, state: &str) {
+    fs::create_dir_all(repo.tools().join("topics")).unwrap();
+    fs::write(repo.tools().join(format!("topics/{name}.md")), format!("# {name}\n\nA topic.\nState: {state}\n")).unwrap();
+}
+
+fn saving(topic: &str) -> Settle {
+    Settle { topic: topic.into(), ..settle(&["DECISIONS.md:1"], "", vec![]) }
+}
+
+#[test]
+fn save_refused_while_another_topic_still_says_open() {
+    let repo = Repo::new("openother");
+    topic_file(&repo, "a", "open. Opened: 2026-11-06 10:14.");
+    topic_file(&repo, "b", "open. Opened: 2026-11-06 10:14.");
+    let s = saving("a");
+    assert_eq!(
+        refusals(&s, &repo.0),
+        vec![r#"b: still "State: open"; set it settled, follow-up or waiting (after a)"#.to_string()]
+    );
+    let out = repo.run("save", &serde_json::to_string(&s).unwrap());
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("b: still \"State: open\""));
+    assert!(!repo.flag().exists());
+}
+
+#[test]
+fn save_passes_when_the_other_topic_waits_and_mode_notes_are_no_topics() {
+    let repo = Repo::new("waitother");
+    topic_file(&repo, "a", "open. Opened: 2026-11-06 10:14.");
+    topic_file(&repo, "b", "waiting (after a). Opened: 2026-11-06 10:14.");
+    topic_file(&repo, "overnight", "open. Opened: 2026-11-05 03:45.");
+    topic_file(&repo, "away", "open. Opened: 2026-11-05 03:45.");
+    let s = saving("a");
+    assert!(refusals(&s, &repo.0).is_empty(), "{:?}", refusals(&s, &repo.0));
+    assert_eq!(repo.run("save", &serde_json::to_string(&s).unwrap()).status.code(), Some(0));
+}

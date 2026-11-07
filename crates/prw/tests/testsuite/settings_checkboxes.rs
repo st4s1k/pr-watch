@@ -2,7 +2,9 @@
 //! "what if we replace toggles with checkboxes and make vertical spacing between labels smaller, tighter, like in
 //! intellij"; quiz pick "1: checkboxes, one column"). The group's title has a 1 px line running right from it; under
 //! it the rows stand 29 px apart, inset 20 px: a checkbox, the label, the "?". A click on the label flips the
-//! checkbox, a click on the "?" does not. Each runs in headless Chrome against the real server (`common/browser.rs`).
+//! checkbox, a click on the "?" does not. Its border is one thin neutral line, ticked or empty (the maintainer,
+//! 2026-11-07: "can checkbox border not be colored and thinner?"), the row under the pointer has a faint wash that covers
+//! only what clicks, and "Read my plan's usage" is a box row like the rest, its numbers under it. Each runs in headless Chrome against the real server (`common/browser.rs`).
 use crate::common;
 
 use common::browser;
@@ -41,12 +43,14 @@ const SCRIPT: &str = r#"
   const line = getComputedStyle(head, '::after'), title = head.getBoundingClientRect();
   out.line = [line.height, line.backgroundColor !== 'rgba(0, 0, 0, 0)', Math.round(parseFloat(line.width)) > 100,
     Math.abs(title.right - document.querySelector('.cfgsec').getBoundingClientRect().right) < 1];
-  const probe = document.createElement('i'); probe.style.color = 'var(--primary-ink)'; document.body.append(probe);
+  const flat = list => list.flatMap(r => r.cssRules ? [r, ...flat([...r.cssRules])] : [r]);
+  const colour = name => { const probe = document.createElement('i'); probe.style.color = `var(${name})`; document.body.append(probe); return getComputedStyle(probe).color; };
   const on = input(cells[0]), off = input(cells[1]); on.checked = true; off.checked = false;
-  const green = getComputedStyle(probe).color, onStyle = getComputedStyle(on), offStyle = getComputedStyle(off);
+  const green = colour('--primary-ink'), neutral = colour('--field-line'), onStyle = getComputedStyle(on), offStyle = getComputedStyle(off);
   out.box = {
     tick: getComputedStyle(on, '::after').borderRightColor === green,
-    border: onStyle.borderTopColor === green,
+    line: onStyle.borderTopColor === neutral && offStyle.borderTopColor === neutral,
+    thin: flat([...document.styleSheets].flatMap(s => [...s.cssRules])).filter(r => ['.cb', '.cb:checked'].includes(r.selectorText)).every(r => /border[^;]*1px/.test(r.cssText) && !r.cssText.includes('1.5px')),
     darkFill: onStyle.backgroundColor === offStyle.backgroundColor && onStyle.backgroundColor !== green,
     emptyHasNoTick: getComputedStyle(off, '::after').content === 'none',
   };
@@ -96,8 +100,8 @@ fn check(width: u32) {
     );
     assert_eq!(
         got["box"],
-        json!({"tick": true, "border": true, "darkFill": true, "emptyHasNoTick": true}),
-        "a checked box keeps the dark fill of an empty one, with a green tick and border: {got}"
+        json!({"tick": true, "line": true, "thin": true, "darkFill": true, "emptyHasNoTick": true}),
+        "a box, ticked or empty, has one thin neutral line (--field-line); the tick stays green: {got}"
     );
     assert_ne!(
         got["ring"][0], "none",
@@ -173,4 +177,57 @@ fn no_settings_section_keeps_a_switch() {
             "{section}: {got}"
         );
     }
+}
+
+/// The rules a stylesheet has for `selector` that are :hover rules, as `[selectorText, cssText]`.
+const HOVER_RULES: &str = r#"
+  const flat = list => list.flatMap(r => r.cssRules ? [r, ...flat([...r.cssRules])] : [r]);
+  const rules = flat([...document.styleSheets].flatMap(s => [...s.cssRules])).filter(r => r.selectorText);
+  const hover = word => rules.filter(r => r.selectorText.includes(':hover') && r.selectorText.includes(word));
+  const wash = r => /color-mix\(in srgb, var\(--text\) 5%, transparent\)/.test(r.style.backgroundColor + r.style.background);
+"#;
+
+/// The row under the pointer has a faint wash (the text colour at 5 %, as My PRs' rows) and the hand. On a checkbox row
+/// the wash covers only the box, the label and the "?", not the empty width; on a repo row the whole row.
+#[test]
+fn the_row_under_the_pointer_gets_a_faint_wash_and_the_hand() {
+    let (_s, server) = started();
+    let script = format!(
+        r#"{HOVER_RULES}
+  const head = [...document.querySelectorAll('.agroup')].find(h => h.textContent === 'Your PRs');
+  const row = head.nextElementSibling, r = row.getBoundingClientRect(), box = row.querySelector('input.cb').getBoundingClientRect(), help = row.querySelector('.swhelp').getBoundingClientRect();
+  const group = document.querySelector('.cfgsec').getBoundingClientRect();
+  const hand = el => getComputedStyle(el).cursor;
+  return {{rowWash: hover('.swf').some(wash), fits: r.width < group.width / 2 && r.left <= box.left && help.right <= r.right,
+    hand: [hand(row.querySelector('.name')), hand(row.querySelector('input.cb'))]}};"#
+    );
+    let Some(got) = browser::run_at(&server, "/settings/automation", 1240, &script) else {
+        return;
+    };
+    assert_eq!(
+        got["rowWash"], true,
+        "a checkbox row has a faint wash on hover: {got}"
+    );
+    assert_eq!(
+        got["fits"], true,
+        "the wash covers the box, label and ? only: {got}"
+    );
+    assert_eq!(
+        got["hand"],
+        json!(["pointer", "pointer"]),
+        "the pointer hand: {got}"
+    );
+
+    let script = format!(
+        r#"{HOVER_RULES}
+  const row = document.querySelector('.repo-row'), r = row.getBoundingClientRect(), list = document.getElementById('repo-list').getBoundingClientRect();
+  return {{rowWash: hover('.repo-row').some(wash), whole: Math.abs(r.width - list.width) < 3, hand: getComputedStyle(row.querySelector('summary.rhead')).cursor}};"#
+    );
+    let got = browser::run_at(&server, "/settings/repos", 1240, &script).expect("a browser");
+    assert_eq!(
+        got["rowWash"], true,
+        "a repo row has the same wash on hover: {got}"
+    );
+    assert_eq!(got["whole"], true, "the whole row: {got}");
+    assert_eq!(got["hand"], "pointer", "the row opens the repo: {got}");
 }

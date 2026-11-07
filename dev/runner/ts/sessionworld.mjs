@@ -94,7 +94,7 @@ export function sessionWorld(given, dir, got) {
     claude: (answer, label, args, bin) => runClaude(f, dir, answer, label, args, bin),
     source: (pool, stage = '') => settingsAt(f.t, [...(stage in JOBS ? ['--job', stage] : [f.lane]), '--source'], pool),
     agyNote: readText(join(f.t, 'runner', 'prompt-agy.md')),
-    agyQuota: (pool) => quotaOf(readText(join(f.s, '.progress-quota.json')), pool, new Date()),
+    agyQuota: (pool, model) => quotaOf(readText(join(f.s, '.progress-quota.json')), pool, new Date(), model),
     agySkipped: (pool, q) => {                      // rests until the limit's refill, like a refusal; the line says the percent
       const first = rest(f.s, q.until, new Date(), pool)
       const line = `${poolName(pool)} skipped: ${q.percent} % of ${q.of} left \u00b7 back ${backAt(new Date(q.until * 1000))}`

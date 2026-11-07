@@ -187,7 +187,11 @@ fn checks(node: &Value) -> Checks {
         &["commit", "statusCheckRollup", "contexts", "nodes"],
     ) {
         let name = check_name(context);
-        if !name.is_empty() && !name.eq_ignore_ascii_case("stale main") {
+        // the repo's Stale main check is a pill of its own (`stale_main`), never a check, red or not
+        if name.eq_ignore_ascii_case("stale main") {
+            continue;
+        }
+        if !name.is_empty() {
             checks.total += 1;
         }
         if !context["isRequired"].as_bool().unwrap_or(false) {

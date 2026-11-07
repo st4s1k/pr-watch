@@ -1021,6 +1021,7 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 ### Repos column and cards of others' PRs (index.html, ui/repos, ui/cidot, ui/stalemain)
 - in Rust: repos[].mainCi: the CI dot before each repo name (ui/cidot, redSince, readAt), test parity_mainred.rs.
 - in Rust: pr.staleMain (the "Base moved / update the branch" pill) and pr.changesUrl (the link on the "Changes requested" pill), test cards_pills.rs.
+- in Rust: a red Stale main (required or not, any case) is its pill only: not in ci.failing, not a check row, not CI red, no Re-run or failing-check pass (2026-11-07, the dev chat added it), tests cards_ci_dot.rs, pr_merge.rs, short_passes.rs.
 - in Rust: pr.liveLock and pr.readyAt (the lock a pass has up; when its approval was offered), tests status_reviews.rs.
 - missing: state.configProblem: the "typo in config.json, showing the last good settings" bar.
 - in Rust: pr.level and pr.levelWhy (the rule, the repo or "global" that gave it), test parity_reviews_d.rs.

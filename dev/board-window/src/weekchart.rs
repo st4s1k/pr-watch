@@ -64,16 +64,10 @@ fn chart(u: &Usage) -> &Value {
     &u.chart
 }
 
-/// Where the week runs out: at this week's pace, the builds along their line (the terminal board's model); before
-/// the chart's numbers, at this week's pace so far; none before the reset
+/// Where the week runs out at this week's pace, the same path the Day view draws (the terminal board's model); none
+/// before the chart's numbers, and when it lasts to the reset
 pub fn runs_out(u: &Usage) -> Option<f64> {
-    let plan = &chart(u)["plan"];
-    if plan.is_object() {
-        return plan["out"].as_f64();
-    }
-    let now = *series(u, "points").last()?;
-    let x = now[0] * 100.0 / now[1].max(1e-6);
-    (x < 100.0).then_some(x)
+    chart(u)["out"].as_f64()
 }
 
 /// Where builds stop for the share you keep, as one path: across each step, up to the next at its end

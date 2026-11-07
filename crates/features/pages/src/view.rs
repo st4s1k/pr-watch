@@ -300,8 +300,7 @@ fn item(
         .any(|(view, _)| view["error"] != json!("") || view["repos"]["failed"] == json!(true));
     (
         json!({
-            "line": false, "grid": false, "switches": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
-            "swf": parts.len() == 1 && matches!(parts[0].0["kind"].as_str(), Some("switch" | "motion")),
+            "line": false, "grid": false, "id": table::slug(setting.name), "name": setting.name, "help": setting.help, "head": head,
             "models": parts.len() == 2 && parts[0].0["label"] == json!("Model") && parts[1].0["label"] == json!("Effort"),
             "wide": setting.parts.iter().any(|p| matches!(p.kind, Kind::Rules | Kind::Repos | Kind::Lines(Lines::Groups) | Kind::Tool("presets" | "effective" | "instructions" | "permission_rules" | "usage_numbers" | "statuses"))),
             "parts": parts.into_iter().map(|(view, _)| view).collect::<Vec<_>>(), "failed": failed,
@@ -309,38 +308,6 @@ fn item(
         changed,
         failed,
     )
-}
-
-/// A lone switch among other fields is a row like them, not a box: only a run of two or more is a grid.
-fn unwrap_lone(list: &mut [Value]) {
-    for item in list {
-        let lone = item["switches"] == json!(true)
-            && item["rows"].as_array().is_some_and(|r| r.len() == 1);
-        if lone {
-            let head = item["head"].take();
-            let mut row = item["rows"][0].take();
-            row["head"] = head;
-            *item = row;
-        }
-    }
-}
-
-/// A switch row joins the box grid before it when it has no heading of its own, else it starts one: a group's
-/// switches are one grid, so a wide page can lay them two to a row.
-fn fold_switch(list: &mut Vec<Value>, mut view: Value) {
-    let joins = view["head"] == json!("");
-    if let Some(rows) = list
-        .last_mut()
-        .filter(|last| joins && last["switches"] == json!(true))
-        .and_then(|grid| grid["rows"].as_array_mut())
-    {
-        rows.push(view);
-        return;
-    }
-    let head = view["head"].take();
-    list.push(
-        json!({"line": false, "grid": false, "switches": true, "head": head, "rows": [view]}),
-    );
 }
 
 pub fn build(section: &str, ask: &Ask) -> View {
@@ -399,14 +366,8 @@ pub fn build(section: &str, ask: &Ask) -> View {
             view = json!({"line": false, "grid": true, "id": view["id"], "name": view["name"], "head": view["head"],
                 "first_model": false, "failed": view["failed"], "rows": [view]});
         }
-        if view["swf"] == json!(true) {
-            fold_switch(list, view);
-            continue;
-        }
         list.push(view);
     }
-    unwrap_lone(&mut first);
-    unwrap_lone(&mut advanced);
     forced_open |= !ask.find.trim().is_empty() && !advanced.is_empty();
     View {
         first,

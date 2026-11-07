@@ -4,7 +4,7 @@
   .presets { display: flex; flex-direction: column; gap: var(--space-xs); }
   .preset { display: flex; gap: var(--space-s); align-items: center; }
   .preset .meta { flex: 1; color: var(--muted); }
-  .extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+  .extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); min-height: 30px; }   /* a checkbox level with its row's name */
   .extra .meta, .jira-login .result { color: var(--muted); }
   .jira-login { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
   .jira-login input[type=password] { min-width: 200px; }

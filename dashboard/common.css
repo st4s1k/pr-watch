@@ -73,10 +73,10 @@
 /* Steampunk has no white (its text is the lightest colour): the switch knob is that text colour (tokens.css), and the
    native checkboxes (Chrome's blue on dark) are drawn in the theme's colours. Their color is never seen, but Chrome's
    default for it is white, and the no-white test reads it */
-:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input) {
+:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input, .cb) {
   appearance: none; width: 15px; height: 15px; border: 1.5px solid var(--muted); border-radius: var(--radius-s);
   background: var(--bg); color: var(--text); flex: none; }
-:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input):checked { border-color: var(--primary-ink);
+:root[data-theme="steampunk"] input[type=checkbox]:not(.switch input, .cb):checked { border-color: var(--primary-ink);
   background: var(--primary-ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2315191b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9'/%3E%3C/svg%3E") center / 11px no-repeat; }
 /* Spring's page: a cool grey-green, a faint spring-green glow low on the right (CSS only, fixed) */
 :root[data-theme="spring"] body {

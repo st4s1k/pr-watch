@@ -163,13 +163,18 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   left edge. The bar with Undo last save is at the bottom of the sheet, whatever the content, and "Config file" names
   the path above it. General's fold is called "More options"; the sidebar's page keeps "Advanced". The dev chat added
   this, from the Settings › General look findings.
-  Then (2026-11-07): a group's switches are boxes, two to a row. Each label and its "?" sit at the box's left, the
-  switch at its right edge; a box tints and a click anywhere in it but the "?" flips the switch. The order reads row by
-  row, left then right. Two to a row when the content column is 520 px or more (a container query on `.cfgmain`); less,
-  one full-width box per row. A switch alone among other fields stays a plain row. The maintainer wanted "switches
-  with labels ... in two columns, in each group" that are "adaptive, go to single column when doesn't fit". He first
-  picked A (a divider line between the columns, 02:11), then, shown B (each pair in its own box): "I actually like this"
-  (02:15). B is built; A is dropped.
+  Then (2026-11-07): every toggle in Settings is an IntelliJ-style checkbox, one column at every width. The box is dark
+  like an empty one, with a green tick (`--primary-ink`) and a green border when checked, never a solid green fill. A
+  toggle's row is the box, then the label (regular weight), then the "?"; rows stand 29 px apart, flush left, inset 20 px
+  under a group title. The title has a 1 px line running right from it to the content edge. A click on the label flips
+  the box (a real label), a click on the "?" does not; the keyboard focuses the box with a ring. A switch alone among
+  other fields is a checkbox row too, and so are the Repos' Auto review, Phone, the Claude Code tools and a part like
+  Resume or Working hours. Keys, defaults and saving are as before. The maintainer, quiz 02:40: "1: checkboxes, one
+  column", from his words "what if we replace toggles with checkboxes and make vertical spacing between labels smaller,
+  thighter, like in intellij"; then 02:41: "I expected a dark bg and green checkmark for checkbox, also let's see all
+  toggles in settings replaced with intellij style checkboxes". Was: a group's switches were boxes, two to a row on a
+  wide page (a container query on `.cfgmain` at 520 px), a lone switch a plain row with its switch; the maintainer had
+  picked A (a line between the columns, 02:11), then B: "I actually like this" (02:15). B is replaced; A stays dropped.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

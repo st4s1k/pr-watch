@@ -145,3 +145,6 @@ A shell loop that writes `sed … src > "$f"` over .claude/agents/ must skip lin
 to dev/agents/build.md, so the redirect empties the source before sed reads it. Write to `"$f.tmp"` and move it, and
 skip `[ -L "$f" ]`. **Why:** on 2026-11-05 that loop emptied dev/agents/build.md, I committed it (b99b2472d), and the
 build agent type vanished until the file was rebuilt from e16d9213b.
+
+The dev watch restarts with Bash run_in_background, never with `& disown`: a disowned watch exits with no notice. On
+2026-11-07 at 03:14 I restarted it with `& disown` and had to stop it and start it again.

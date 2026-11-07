@@ -146,3 +146,5 @@
 | Before saying a fix ends an alert, list every way into that state | dev/memory/talking-to-the-maintainer.md | I wrote that v1.298.0 ends the In review alert of a waiting review; a push still moved the PR In review at once |
 | Why a review waits is read in actions.log, not in the dev runners' queue.log | dev/memory/talking-to-the-maintainer.md | I named the topic review-mac-wait from a dev runner hold; the review waited for its own fix session |
 | A dig writes local times; pr-watch.db and the logs keep UTC | dev/agents/dig.md | A dig gave #179's UTC times as local, and my next brief copied them |
+| An item for a bug in stored rows gives their exact key shape, with made-up names, and its test uses that shape. | dev/memory/queuing.md | The old long-name rows item wrote them as <long name>#171. The build folded only owner/name#N, its test passed, and the real rows without the owner stayed open. |
+| Why a release waits is read in release.ts and the cut lines of queue.log, never guessed from the usage gate | dev/memory/talking-to-the-maintainer.md | 2026-11-06 10:02: I told the maintainer the usage gate held a release; the 3 h cut held it |

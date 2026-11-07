@@ -177,3 +177,11 @@ agent and pushed. The queue is for work that needs a build session, an order or 
 I offered to queue the removal of one stale test and two spec lines. The maintainer asked whether it was big or had
 needs. It had neither. **How to apply:** before an offer to queue, ask whether it is small and free. If so, start the
 agent and say so in one line.
+
+## A bug in stored rows names their exact shape
+
+An item for a bug in rows already stored gives their exact key shape, with made-up names. It asks its test to use that shape.
+
+**Why:** on 2026-11-02 the item for the old long-name rows wrote them as `<long name>#171`. The real rows had no owner part. The build folded only the owner/name form, its test passed, and the real rows stayed open. On 2026-11-05 v1.300.0 queued passes for them, and their sessions' `checks-start` was refused. The fix shipped in v1.301.1.
+
+**How to apply:** before writing such an item, read one real key from `~/.pr-watch/pr-watch.db`. Put its shape in the item with made-up names, such as `acme-orders#171` for the repo `acme/acme-orders`.

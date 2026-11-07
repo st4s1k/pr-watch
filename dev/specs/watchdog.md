@@ -12,7 +12,7 @@ tools runner, the tests job, the errors loop and the health loop (`devboard/hook
 tmux session and its own lines in queue.log, split as the dev board splits them). Trouble (`trouble.ts`; a stage or
 session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
 
-- **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`) nor the end (`the queue is empty`): one
+- **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
 - **A release that failed** (`  release vX failed`): one doctor session fixes its cause, then the watchdog cuts it again
   (`run-queue.sh release` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits

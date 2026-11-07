@@ -213,11 +213,11 @@ reads every lane, parked and later, with no model, and writes what it finds as a
 devboard's "Waiting on the side"): a missing file, a need that is missing, cut or all done on a parked or later item, a
 parked reason that names a done item, a named file git shows deleted, a `DECISIONS "..."` quote that is no title, a
 twin by title or files, a later item with no Valuable line. It drops nothing. The watchdog runs `groom-check tick` at
-each look (at most hourly and when the queue changed, `runner/ts/groomtick.ts`). `groom-check tend` runs first and brings
-back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
+each look (the checks at most hourly and when the queue changed, `runner/ts/groomtick.ts`). `groom-check tend` runs first
+at every look, and a failed one waits an hour unless the queue changed. It brings back `later` or `parked` items with met needs by the groom while a lane holds under 5 items, bugs first. It also starts a
 down runner whose lane holds an item unless you stopped, paused or switched it off, and tells `queue.log` and
 `pr-watch-dev` in one message. When the tick says a sweep is due, `run-queue.sh
-groom sweep` starts in a tmux session of its own: one Opus session reads the list the Rust command built, a short one once
+groom sweep` starts in a tmux session of its own (`prw-dev run groom-check sweep off` pauses the model sweeps, `sweep on` turns them back on; the Run now press still runs one): one Opus session reads the list the Rust command built, a short one once
 a day (DECISIONS gained a title or a flag is new) and every live item once a week.
 The Jobs table under Runners has one row each for Groom, Docs sweep, Doctors and Errors triage. Each row shows Session,
 State, Last run, Next run ("on trouble" for the doctors and the triage) and Share of the week. Groom and Docs sweep also

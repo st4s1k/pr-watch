@@ -301,3 +301,8 @@ Claude Code restarted on 2026-11-06 at 09:58. Since then a new type loads in min
 the types written at 04:54 were listed at 04:56. I had started three digs as plain `dig` at once, before I checked.
 So a topic's dig waits the two minutes for its own type. Check the Claude process's start time before you call the
 watcher blind.
+
+Then on 2026-11-08 at 00:50 the per-topic types ended. The maintainer saw them fail again, since I started agents as
+plain types under pressure, and said "remove it if it is not working". The 49 files are deleted, and /settle no longer
+writes them. An agent runs as its job type (dig, build, queue-edit, mockup), with the topic's name as its
+description. The agents panel is Claude Code's own, so a mod check comes next.

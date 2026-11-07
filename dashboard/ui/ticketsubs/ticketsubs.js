@@ -3,7 +3,7 @@
 // (specs/ticket-redesign.md): a story's row opens its one card, and its subtasks are this part of it, never rows under
 // the story. A one-line head, "Subtasks · 7 · 6 closed, 1 not yours · 5 PRs merged", then a box per subtask, in two lines: key ↗ (the
 // box's one link, to Jira), short title (the whole one on hover) and its status (a dot and the kind's colour); then where
-// it is (its session's sentence, else its owner line's words; "Nothing left" once it is closed; "· 2 comments" after).
+// it is ("Nothing left" once it is closed, else its session's sentence, else its owner line's words; "· 2 comments" after).
 // A subtask never opens (the maintainer, 2026-10-25: "do we need expandable subtasks? what could be their content?"): a
 // click on its box but its key picks it for the side column (ui/ticketside/), where its comments, "My PRs" (ui/tabjump/)
 // and "Stages" are; the picked box has a blue tint. A subtask with a Jira move asked of you has Move and Not now, and a
@@ -36,10 +36,12 @@ const ticketSubs = (() => {
     onClick=${() => onMove(s, true)}>Move</button><button class="small" disabled=${busy} onClick=${() => onMove(s, false)}>Not now</button></span>`;
   const comments = (got, key) => { const n = jiraComments.count(got, key); return n > 0 && html`<span class="s2cm"> · ${n} ${n === 1 ? "comment" : "comments"}</span>`; };
   // where a subtask is: the move asked of you, a failed one, its session's owner line, else the words of its row
+  // a closed one always says "Nothing left", whatever its card says; the dot of "· 2 comments" follows no full stop
   const words = s => asked(s) || stuck(s) ? `You: ${s.jira.text}` : s.jira && s.jira.failed ? s.jira.text
-    : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : closed(s) ? "Nothing left" : "No session on it.";
+    : closed(s) ? "Nothing left" : s.card ? `${s.card.owner} ${s.card.say}` : s.now ? owner(s.now) : "No session on it";
   const line = (s, busy, onMove, onSub, got) => {
-    const chosen = ticketSide.chosenKey() === s.key, pick = () => ticketSide.choose(s.key), said = words(s);
+    const chosen = ticketSide.chosenKey() === s.key, pick = () => ticketSide.choose(s.key);
+    const said = jiraComments.count(got, s.key) > 0 ? words(s).replace(/\.$/, "") : words(s);
     return html`<div key=${s.key} data-key=${s.key} role="button" tabIndex="0" aria-current=${chosen ? "true" : undefined}
       class=${"s2" + (s.theirs ? " theirs" : "") + (chosen ? " chosen" : "")}
       onClick=${event => { if (!foldPiece.inside(event)) pick(); }} onKeyDown=${foldPiece.keyed(pick)}>
@@ -58,7 +60,7 @@ const ticketSubs = (() => {
     </div>`;
   }
 
-  const draw = (el, {r}) => render(html`<${Part} r=${r}/>`, el);
+  const draw = (el, {r, comments}) => render(html`<${Part} r=${r} comments=${comments}/>`, el);
 
   // the samples, for the gallery: closed, not yours, building, asking you, with a PR
   const sub = (key, title, status, tone, more = {}) => Object.assign({key, title, url: "#", status, tone, now: null}, more);
@@ -78,5 +80,12 @@ const ticketSubs = (() => {
   return Object.assign(part("ticketsubs", {draw, frame: "ticketsubs-frame", states: {
     "a story's subtasks": {r: story()},
     "no session of PR Watch's": {r: story({onPrs: undefined, card: undefined})},
+    "closed ones, a comment and no session": {r: {key: "API-212", subtasks: [   // a closed one says "Nothing left", card or not
+      sub("API-213", "Payouts: find the voided bets", "Closed", "done", {card: {owner: "Nothing for you now:", say: "the delivery is done."}}),
+      sub("API-214", "Payouts: close the batch", "Closed", "done"),
+      sub("API-215", "Payouts: tell the customer", "In Progress", "prog"),
+      sub("API-216", "Payouts: answer the bank", "In Progress", "prog",
+        {card: {owner: "You:", say: "its session ended. Resume goes on from its plan."}})]},
+      comments: {ok: true, rows: [{key: "API-213"}, {key: "API-216"}, {key: "API-216"}]}},
   }}), {Part});
 })();

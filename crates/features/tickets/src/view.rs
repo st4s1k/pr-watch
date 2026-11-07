@@ -383,24 +383,45 @@ fn groups(units: &[Unit], lines: &HashMap<String, Value>, read: &Value) -> Vec<V
     out
 }
 
-/// A story's one button is on the story's row, as the old app had it: Resume when one of its subtasks would resume,
-/// else Start when one would start. Its subtasks have none.
-fn lift_buttons(units: &[Unit], lines: &mut HashMap<String, Value>) {
+/// A story's header shows the owner line of its subtask in work, with the key (the one that waits for you first), and
+/// nothing when none is open: a story has no session of its own (dev/specs/ticket-states.md, "A story's row shows the
+/// state of the subtask in work"). A story with an owner line of its own keeps it.
+fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
     for unit in units.iter().filter(|unit| !unit.subtasks.is_empty()) {
-        let mut found = Value::Null;
-        for sub in &unit.subtasks {
-            let Some(line) = lines.get_mut(sub["key"].as_str().unwrap_or("")) else {
-                continue;
-            };
-            let button = line["button"].take();
-            if !button.is_null() && found["label"] != "Resume" {
-                found = button;
+        let said: Vec<Value> = unit
+            .subtasks
+            .iter()
+            .filter(|sub| sub["mine"] == true && !read::done(sub))
+            .filter_map(|sub| lines.get(sub["key"].as_str()?).and_then(owner_line))
+            .collect();
+        let found = said
+            .iter()
+            .find(|one| one["tone"] == "you")
+            .or(said.first())
+            .cloned();
+        if let Some(head) = lines.get_mut(unit.head["key"].as_str().unwrap_or("")) {
+            if head["now"].is_null() {
+                head["now"] = found.unwrap_or(Value::Null);
             }
         }
-        if let Some(head) = lines.get_mut(unit.head["key"].as_str().unwrap_or("")) {
-            head["button"] = found;
-        }
     }
+}
+
+/// The owner line of a subtask's row as the story's header says it: its card's words, else its row's, with its key.
+fn owner_line(line: &Value) -> Option<Value> {
+    let key = line["key"].as_str()?;
+    if let Some(say) = line["card"]["say"].as_str() {
+        return Some(
+            json!({"kind": "sub", "tone": line["card"]["tone"], "label": line["card"]["owner"],
+            "text": format!("{key}: {say}")}),
+        );
+    }
+    let now = line["now"].as_object().filter(|now| !now.is_empty())?;
+    let text = now.get("text")?.as_str()?;
+    Some(
+        json!({"kind": "sub", "tone": now.get("tone"), "label": now.get("label"),
+        "text": format!("{key}: {text}"), "href": now.get("href"), "title": now.get("title")}),
+    )
 }
 
 /// A rank for the lines of a group: a move asked of you or one Jira has no path for first, then a PR, then the rest.
@@ -525,7 +546,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
                 .collect(),
         })
         .collect();
-    lift_buttons(&units, &mut lines);
+    lift_owner(&units, &mut lines);
     let mut shown = groups(&units, &lines, &data);
     let versions: serde_json::Map<String, Value> = steps
         .iter()

@@ -43,9 +43,9 @@ fn review(id: &str, by: &str, state: &str) -> Value {
 #[test]
 fn a_card_has_the_stale_main_pill_the_changes_link_and_the_commit_count() {
     let red = json!({"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE",
-        "description": "Base moved: update the branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": false});
+        "description": "Base moved: update the branch", "createdAt": "2026-11-02T08:00:00Z", "isRequired": true});
     let green = json!({"__typename": "CheckRun", "name": "stale main", "status": "COMPLETED", "conclusion": "SUCCESS",
-        "startedAt": "2026-11-02T08:30:00Z", "isRequired": false});
+        "startedAt": "2026-11-02T08:30:00Z", "isRequired": true});
     let reviews = json!({"nodes": [review("1", "lena", "CHANGES_REQUESTED"), review("2", "omar", "COMMENTED")]});
     let status = cards(&[
         (

@@ -157,9 +157,15 @@ fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
 
 /// GitHub's world for the red check: PR 167 at the remote's head with one required check failing.
 pub(crate) fn red(w: &World, remote: &Remote, more: Vec<Value>) {
+    let failed = json!({"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true});
+    red_with(w, remote, failed, more);
+}
+
+/// The same, with `context` as the head's one required check.
+fn red_with(w: &World, remote: &Remote, context: Value, more: Vec<Value>) {
     let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
-    node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-        {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true}]}}}}]});
+    node["commits"] =
+        json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [context]}}}}]});
     node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
     let mut answers = vec![
         answer(&["run", "list"], &[], "555\n".into()),
@@ -223,6 +229,24 @@ fn a_red_check_runs_again_once_and_then_the_check_session_starts() {
         "a word with nothing running is refused: {}",
         late.out
     );
+}
+
+#[test]
+fn a_red_stale_main_alone_is_no_failing_check_no_rerun_and_no_session() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    let stale = json!({"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "isRequired": true,
+        "description": "main moved, update this branch", "createdAt": "2026-11-02T08:00:00Z"});
+    red_with(&w, &remote, stale, vec![main_checks("success")]);
+    check(&w.s);
+    check(&w.s);
+    assert_ne!(state(&w.s, "orders#167"), "check_failing");
+    assert!(calls(&w.s, "run rerun").is_empty(), "{:?}", w.s.gh_calls());
+    assert!(session(&w, "check-ORD-5-orders-167").is_none());
+    let server = Server::start(&w.s, &[]);
+    let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
+    assert_eq!(card["staleMain"]["state"], "red");
+    assert_eq!(card["ci"]["failing"], json!([]));
 }
 
 #[test]

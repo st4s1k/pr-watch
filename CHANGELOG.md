@@ -14,6 +14,11 @@ shows it before an update and in "What's new". The sections from before the firs
   its Done step showed amber, as if it still waited.
 - **Fixed** In a story's Stages, each delivered subtask has a green check, not an amber dot.
 
+### A red Stale main counts once
+
+- **Fixed** A red Stale main on your PR is now one pill. It no longer adds a second pill, a failed mark after the
+  title or a Re-run. A real failing check still shows next to it.
+
 ## v1.313.0 · 2026-11-07
 
 ### The running review card has one look

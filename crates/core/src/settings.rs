@@ -74,13 +74,13 @@ impl Repo {
         self.your_folder().ok_or_else(|| {
             if self.folder.is_empty() {
                 format!(
-                    "no folder of yours for {}: none at ~/Workspace/{}, and none set with the repo's ⋯ in Settings › Repos & rules",
+                    "no folder of yours for {}: none at ~/Workspace/{}, and none set in the repo's card in Settings › Repos & rules",
                     self.name,
                     self.repo.rsplit('/').next().unwrap_or(&self.name)
                 )
             } else {
                 format!(
-                    "your folder of {}, {}, is gone: set another with the repo's ⋯ in Settings › Repos & rules",
+                    "your folder of {}, {}, is gone: set another in the repo's card in Settings › Repos & rules",
                     self.name, self.folder
                 )
             }

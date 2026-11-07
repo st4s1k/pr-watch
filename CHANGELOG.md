@@ -10,6 +10,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ### Settings: every toggle is a checkbox, in one column
 - **Changed** In every Settings section, the toggles are checkboxes like IntelliJ's: a dark box with a green tick, then the label, then the "?". Rows stand closer together, 29 px apart, in one column at any width. This replaces the two-column boxes of the last release. A group title has a thin line running right from it. A click on the label flips the box; the "?" does not. Keys, defaults and saving are as before.
+### Settings: a repo opens from its whole row
+- **Changed** In Settings › Repos & rules, a click anywhere on a repo's row opens its details, and a chevron at the left shows it. The "..." button is gone. The Auto review switch is still its own control and never opens the card.
+- **Fixed** "Stop watching <name>" is a red button on one line under the fields, as it was before the move to Rust. It still waits for Save and asks nothing.
+- **Fixed** An error on the Auto-rebase check opens the repo's details, as one on the short name, host or folder does.
 
 ## v1.312.1 · 2026-11-07
 

@@ -15,7 +15,7 @@ it. Each row has:
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
   but for the authors a more specific rule gives a review level (see [Rules](#rules): the switch is a built-in rule).
   Switching it off takes the PRs it decides out of the queue at once; a running pass finishes.
-- **⋯** opens its details:
+- **Click the row** (anywhere but the switch) to open its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name shows in its rules as you
     type, and Save writes it there too.
   - **Host**: only for a repo on another host than the one in GitHub.
@@ -23,7 +23,8 @@ it. Each row has:
     Empty: a copy pr-watch keeps in its state folder.
   - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it
     fails, nothing is pushed. Empty: none. Set only on the Mac, never from the phone.
-  - **Stop watching**: takes it off the list at the next Save; **Undo** brings it back.
+  - **Stop watching <name>**: the red button under the fields. It asks nothing and takes the repo off the list at the next
+    Save; **Undo** brings it back.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?}`; `"auto_review": false` keeps
 it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in

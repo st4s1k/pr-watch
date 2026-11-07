@@ -158,3 +158,8 @@
 | A mock draws every row the ask covers, even rows a queued item adds later. | dev/memory/queuing.md | The Jobs card mock left the three timers out of the jobs' table, so they had no Pause and no Session. |
 | Before showing a mock, read the agent's ux-check verdict on its final picture; the brief asks for that table. | dev/memory/queuing.md | The first Jobs card mock put Run now's Play 8 pt from the share bar and two Play icons on a paused row, and it was shown with no verdict. |
 | The "Live after dev/setup.sh" parts of pulled commits run by themselves, from a post-merge hook | dev/board-window/src/githooks.rs | da902b426 asked for board and githooks at 14:02, and they ran only at 14:26; on 2026-11-02 /settle went live 54 minutes late |
+| Settle after every settled topic, at once | dev/memory/settle-reminder.md | About fifteen topics settled in one chat with no /settle; the dev chat's replies cost 22.6 % of the week |
+| A quiz needs a real doubt; with a strong argument, act and say the cons | dev/memory/initiative.md | Asked which folds to make after arguing for all of them |
+| Fold when an item is discussed, with every queued item it fits, no cap | dev/memory/queuing.md | Queued about twenty items tonight without a fold check |
+| A fix with no choice in it goes in with queue-add --force | dev/memory/queuing.md | Brief forbade --force; three fixes came back refused |
+| A build agent never waits on the Mac's load | dev/memory/machine-and-tools.md | My build-load guard rule blocked builds unpredictably |

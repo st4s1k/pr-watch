@@ -134,3 +134,8 @@ correction, ask which note it belongs to, write the rule with its why, run the w
 When a tool leaves its own job undone (the groom only asking about dead paths), the first fix goes into the tool, and a
 hand fix is at most a one-time workaround beside it. On 2026-11-07 at 02:52 I offered to clear the groom's asks by
 hand. The maintainer: "shouldn't groom do that?", "cause otherwise you're grooming the groom".
+
+A quiz needs a real doubt. On 2026-11-08 at 01:09 I asked which folds to make, with picks I had argued for. The
+maintainer picked them all and wrote: "you should have a strong argument, and if you do, why ask me, give me the cons as
+well, otherwise those quizzes get tiresome". So when my argument is strong, I act and say the cons in one line. A quiz
+is for taste, scope, or a real trade-off that is theirs.

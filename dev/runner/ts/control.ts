@@ -173,18 +173,19 @@ export const STARTS: Record<string, { name: string; said: string }> = {
   'start-tools': { name: TOOLS, said: 'the tools runner runs' },
   'start-rust': { name: RUST, said: 'the Rust runner runs' },
 }
+// A Start press says "started:", never "start:": the readers take every " start: " line for an item's build start
 export function startOne(w: ControlWorld, command: string) {
   const how = STARTS[command]!
   startRunner(w, how.name)
   if (how.name === RUST) startSecondRust(w)
-  w.say(`${laneBy('tmux', how.name)?.tag ?? ''}start: ${how.said}, ${whoIs(w)}`)
+  w.say(`${laneBy('tmux', how.name)?.tag ?? ''}started: ${how.said}, ${whoIs(w)}`)
   w.print(`${how.said}: tmux attach -t ${how.name}`)
 }
 
 // run-queue.sh start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off
 export function startTests(w: ControlWorld) {
   startLoop(w, TESTS)
-  w.say(`tests: start: the tests job runs, ${whoIs(w)}`)
+  w.say(`tests: started: the tests job runs, ${whoIs(w)}`)
   w.print(`the tests job runs: tmux attach -t ${TESTS}`)
 }
 

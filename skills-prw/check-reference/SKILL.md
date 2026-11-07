@@ -15,6 +15,7 @@ Answers from the reference repos come from their latest `main` on the server, ne
 holds. Why: a local checkout was once found 3 days behind GitHub, and whatever was read from it was out of date.
 The folders may also hold the person's own work, so nothing here pulls, checks out, resets, stashes or edits
 there: `prw read refs` fetches only `origin/<default branch>` and reads it at the commit that fetch recorded.
+Write what you report by the `writing-std` skill.
 
 ```bash
 prw read refs sync                                   # 1. first: git fetch each repo, one line each

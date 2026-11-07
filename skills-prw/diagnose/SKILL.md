@@ -9,7 +9,7 @@ metadata:
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
-How to find why something is wrong before you fix it. A test is written by the `tests` skill (`../tests/SKILL.md`).
+How to find why something is wrong before you fix it. A test is written by the `tests` skill (`../tests/SKILL.md`). Write what you report by the `writing-std` skill.
 
 1. **A command that fails on the bug, first.** A test or a replay that runs in seconds. Until it exists, no theory:
    making it is the first job. No command can be made: say so, and what you used instead.

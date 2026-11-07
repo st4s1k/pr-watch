@@ -27,7 +27,8 @@ pub fn refusal(hook: &Value, mode_file: &Path) -> Option<String> {
     ))
 }
 
-fn away_mode(file: &Path) -> Option<String> {
+/// The mode in the file when it is night, remote or backpack; None for off, no file or a file that is not JSON
+pub fn away_mode(file: &Path) -> Option<String> {
     let v: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
     let mode = v.get("mode")?.as_str()?;
     ["night", "remote", "backpack"].contains(&mode).then(|| mode.to_string())

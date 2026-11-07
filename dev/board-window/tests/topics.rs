@@ -18,6 +18,11 @@ impl World {
         fs::write(dir.join("dev/topics/done/c.md"), "# c\n\nDone.\n\nState: done.\n").unwrap();
         World(dir)
     }
+    /// ~/.pr-watch/dev-mode.json of this world's HOME, as mode.sh writes it
+    fn set_mode(&self, mode: &str) {
+        fs::create_dir_all(self.0.join(".pr-watch")).unwrap();
+        fs::write(self.0.join(".pr-watch/dev-mode.json"), format!("{{\"mode\": \"{mode}\"}}")).unwrap();
+    }
     fn tools(&self) -> PathBuf {
         self.0.join("dev")
     }
@@ -26,6 +31,7 @@ impl World {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["topics", "start"])
             .arg(self.tools())
+            .env("HOME", &self.0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -70,6 +76,35 @@ fn startup_has_no_resume_words() {
     let w = World::new("startup");
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
     assert!(text.contains("- a: First thing. (open)") && !text.contains("resume"), "{text}");
+}
+
+#[test]
+fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
+    for (mode, notes) in [("night", "dev/topics/overnight.md"), ("remote", "dev/topics/away.md"), ("backpack", "dev/topics/away.md")] {
+        let w = World::new(&format!("mode-{mode}"));
+        w.set_mode(mode);
+        let text = w.start(r#"{"source":"clear","session_id":"s1"}"#);
+        let line = text.lines().find(|l| l.contains("Dev mode")).unwrap_or_else(|| panic!("{mode}: {text}"));
+        assert!(line.contains(&format!("Dev mode is {mode}")) && line.contains(notes) && line.contains("No quiz"), "{line}");
+        assert!(text.find("sends \"resume\"").unwrap() < text.find("Dev mode").unwrap(), "{text}");
+    }
+}
+
+#[test]
+fn clear_with_the_mode_off_or_unreadable_says_nothing_of_a_mode() {
+    let w = World::new("mode-off");
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "no file");
+    w.set_mode("off");
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "off");
+    fs::write(w.0.join(".pr-watch/dev-mode.json"), "not json").unwrap();
+    assert!(!w.start(r#"{"source":"clear","session_id":"s1"}"#).contains("Dev mode"), "not json");
+}
+
+#[test]
+fn startup_in_an_away_mode_adds_no_mode_line() {
+    let w = World::new("mode-startup");
+    w.set_mode("night");
+    assert!(!w.start(r#"{"source":"startup","session_id":"s1"}"#).contains("Dev mode"));
 }
 
 /// The UserPromptSubmit hook run on `prompt` (it is gone, 2026-11-06): what it printed

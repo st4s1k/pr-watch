@@ -90,6 +90,9 @@ test('the last quota read: the pool\'s limit with least left; disabled, old or n
   assert.equal(quotaOf(read('2026-11-04T03:25:00Z'), 'gemini', now), null)                        // 20 minutes old
   assert.equal(quotaOf(read('2026-11-04T03:43:00Z', 'Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n'), 'gemini', now), null)
   assert.equal(quotaOf('', 'gemini', now), null)
+  const flash = out + 'Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-11T00:00:00Z\nGemini Models\tFive Hour Limit Remaining\t99%\t2026-11-04T08:00:00Z\n'
+  assert.equal(quotaOf(read('2026-11-04T03:43:00Z', flash), 'gemini', now, 'gemini-3.8-flash')?.percent, 98)   // Flash has its own family; Argon at 5 % does not hold it (2026-11-08)
+  assert.equal(quotaOf(read('2026-11-04T03:43:00Z', flash), 'gemini', now)?.percent, 5)
 })
 
 test('a wait until Wed 11 Nov 02:17 ends at Sat 7 Nov 02:49 when the quota read shows Argon at 100 % left; a spent pool keeps its wait', async (it) => {

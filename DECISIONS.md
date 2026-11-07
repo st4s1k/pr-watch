@@ -5027,6 +5027,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-10-30): the templates are minijinja's, read from files while developing, not askama's, which compiles them
   into prw ("The pages' templates are minijinja's, read from files while developing and packed into the binary in a
   release"). Was: templates checked when the code compiles (askama).
+  Then (2026-11-07): the card moves start after the session screen, the My PRs card first, since five waiting look
+  items belong to it. The fifteen later items marked for their card's htmx move come back with their card. Why: quiz
+  pick, 2026-11-07 02:11, "Yes, My PRs first (Recommended)".
 
 - **Sessions run in `prw host` and open in your own terminal with `prw attach`; tmux goes; the page only watches
   (2026-10-29).** Each Claude session PR Watch starts runs in a small `prw host <id>` process that holds its hidden
@@ -6205,6 +6208,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and tell me in one line what moved", "I want a smooth automated pipeline, with robust rules and transparent handling
   of edge-cases and errors".
   "Later", not "archive": the maintainer, "archive ... presumes something saved to history", then "later, with Queue it as the button".
+  Then (2026-11-07): later has a "Valuable:" line that names what it waits for. That is an item done, an empty lane, a
+  decision or the maintainer's word. The groom reads later and brings an item back when its reason is gone (see "Groom the queue
+  means checking..."). Why: the maintainer, 2026-11-07 01:45, "not only when dry, the groom is an overseer of the whole
+  devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator".
+  Was: "no timer, no question", and later was never looked at again.
   Then (2026-10-27): an item that depends on other items is not parked. It stays in the queue with the items it needs
   listed (`Needs:`); the runner skips it, in any lane, until each needed item is done, and picks the next one. The board
   shows it in the queue list as "waits for <item title>", never under Parked; a needed item that was cut or does not
@@ -6235,6 +6243,17 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   gained a title or the check flagged something new. Once a week it reads every live item. The weekly read costs about
   0.2 % of a week. (2) An add starts no model session when the code check finds nothing about it. That saves about
   1.5 % of a week. Was: the groom ran after every add, for the app and bugs lanes together.
+  Then (2026-11-07): the groom is the overseer of all the queues, like an orchestrator, and keeps them in sense and in
+  order. It reads every lane, parked and later. It runs on an add and when a lane is empty or under 3 items. It also
+  runs when DECISIONS gains a title and when an item is parked, unparked or shipped. Once a week it reads everything.
+  Alone it moves a later item to queued and unparks an item whose reason is gone. It also merges items that share
+  files, adds a need or a pin, and moves a queued item to later. It asks when the reason is the maintainer's word or two decisions disagree. A
+  lane under 3 items takes the next ones from later, up to 5, bugs first. It starts a lane's runner that is down while
+  the lane holds an item, unless the maintainer stopped or paused it. Every move is one line in the log and one to
+  the dev chat, and `queue-it` or `later` undoes it. It is built in Rust in the devboard, in parts (queue-groom).
+  Why: the maintainer, 2026-11-07 01:45, "not only when dry, the groom is an overseer of the whole devboard and it
+  grooms the queues, making sure they make sense and are correctly organized, like an orchestrator"; quiz 02:11, "Build
+  it (Recommended)". Was: the groom looked at queued items, asked about parked ones and never opened later.
 - **A queue item is a JSON file in its state's folder that points to its markdown content (2026-10-27).** Content:
   `dev/queue/items/<id>.md`, prose, never moves, never parsed. State: `dev/queue/<lane>|parked|later|done/.../<id>.json`
   with fixed, checked keys (title, size, kind, lane, content, queued, pinned, confirmed, waits, valuable, parked, cut,
@@ -6840,6 +6859,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-07, 01:47). The port works as before. The parity run (4a5cf70, 2026-11-06) found eight differences. Seven
   are built. The eighth is settled as the Rust way, above under "Behind main is the app's rebase". So the 2026-11-03 hold
   on comfort work ends by its own words. Later items may come back, and the groom decides the order (queue-groom).
+  Then (2026-11-07): the hold has ended, so queue-add asks for no "Speeds:" line and comfort no longer goes to
+  `later/` by default. Was: the 2026-11-04 21:09 rule, a refusal of a tools or app item with neither "Speeds:" nor
+  "Placed: last" while the Rust lane has items.
 - **The devboard's usage figures and its own commands move to Rust now (2026-11-04).** The devboard runs `usage` and
   its eight own commands in Rust, as `devboard run <command>` inside its own program. The eight are gate-set,
   session-window, lane-mark, endsession, set-setting, api-credit, antigravity and the restart. `run-queue.sh` forwards them, so hooks and

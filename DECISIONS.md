@@ -4738,6 +4738,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   state files and 29 lock files in ~/.pr-watch, 170 code files that read log text, no use of Python's logging, 69 code
   files that write actions.log from many processes; API-4664 stayed a week in PR open over one lost "done".
 
+- **The state machines get typed edges first, then a PR type and a ticket type (2026-11-07).** First the edges. Each
+  machine's messages become enums, its door is the only way to write a state, and a test ties every row to a sender.
+  Then a `Pr` and a `Ticket` type hold their data and state, with their actions as methods. Two traits are shared,
+  the machine and the job. There is no trait per action, since a trait with one user is extra code. A rule such as "no
+  plan session while someone is on the ticket" sits on the state it guards. The door checks it on every move in and
+  parks a move that fails it. Typestate and state machine crates are out. The state lives in SQLite and comes back as
+  text, and the table plus the door is the tested pattern here. Why: the misses came from the edges. A row had no
+  sender, and Fixing sat over an hour. A sender had no guard, twice, on 11-03 and 11-05. The maintainer, 2026-11-07
+  23:35, "B then C, A" (topic structs-and-traits).
+
 - **PR Watch's backend is rebuilt in Rust beside the old app and switched in one go; every part becomes a `prw`
   subcommand (2026-10-29; one piece at a time until that evening).** The maintainer's word reopens "PR Watch stays Python" (2026-10-13) and ends the `prw` trial
   (2026-10-19): the backend moves to Rust. A lane of its own (`rust`: its queue folder, runner and dev board card, a

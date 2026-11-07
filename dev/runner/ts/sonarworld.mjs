@@ -1,5 +1,5 @@
 // The SonarWorld of runner/ts/sonar.ts, read and written for real: origin/main's commit, state/sonar-seen.json, the scan
-// (sonar-rescan.sh --quiet) and the issues, asked of the server through the sonar CLI (~/.local/share/sonarqube-cli/bin/
+// (run-queue.sh sonar-rescan --quiet) and the issues, asked of the server through the sonar CLI (~/.local/share/sonarqube-cli/bin/
 // sonar, logged in), the commit messages since the last scan, an issue marked false positive on the server, the Tests
 // heading's line in tests-job.json. A server that cannot be asked
 // throws: the look says so in queue.log and queues nothing.
@@ -13,7 +13,7 @@ import { firstLine, git, gitOut, readJson, sonarState } from './world.mjs'
 export const SONAR = join(homedir(), '.local/share/sonarqube-cli/bin/sonar')
 export const PAGE = 500                              // the issues API's largest page
 export const MOST_PAGES = 20                         // 10 000 issues: the API's limit
-const STARTED = 'sonar: started its stopped container'   // what sonar-up.sh says on stderr
+const STARTED = 'sonar: started its stopped container'   // what run-queue.sh sonar-up says on stderr
 const SCAN_MINUTES = 30                              // a scan that takes longer is stuck (Docker hung): scan failed
 
 export const totalOf = (text) => {                   // the "total" of a page of the API
@@ -53,9 +53,9 @@ export function sonarWorld(f) {
       renameSync(seenFile + '.tmp', seenFile)
     },
     scan: () => {
-      const ran = spawnSync(join(f.t, 'sonar-rescan.sh'), ['--quiet'], { encoding: 'utf8', timeout: SCAN_MINUTES * 60000 })
+      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['sonar-rescan', '--quiet'], { encoding: 'utf8', timeout: SCAN_MINUTES * 60000 })
       const said = scanError(ran.stdout ?? '') || scanError(ran.stderr ?? '') || String(ran.error ?? '') || 'no word'
-      const note = (ran.stderr ?? '').includes(STARTED) ? { note: STARTED } : {}   // sonar-up.sh started the stopped container
+      const note = (ran.stderr ?? '').includes(STARTED) ? { note: STARTED } : {}   // sonar-up started the stopped container
       if (ran.status === 0) return note
       return ran.status === 3 ? { ...note, skipped: said } : { ...note, failed: said }
     },

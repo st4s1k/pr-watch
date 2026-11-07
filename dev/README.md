@@ -36,8 +36,8 @@ login):
 - Its login is under http://host.docker.internal:9000, never localhost: the MCP server runs in Docker, where localhost
   is its own container. That name needs `127.0.0.1 host.docker.internal` in /etc/hosts (a sudo step you run), then
   `sonar auth login --server http://host.docker.internal:9000` and `sonar integrate claude --non-interactive`.
-- `sonar-up.sh` runs first in every scan and starts a stopped container; `sonar-rescan.sh` scans origin/main with the
-  scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
+- `run-queue.sh sonar-up` runs first in every scan and starts a stopped container; `run-queue.sh sonar-rescan` scans
+  origin/main (both are `board-window/src/cmds/sonar.rs` and `sonarscan.rs`) with the scanner on the Mac (`@sonar/scan` through npx): the Docker image is amd64 only and its emulated Node died in the
   JavaScript/TypeScript part. Exit 3 means Docker or the server is down.
 - The maintainer, 2026-10-24: "would be nice to ship releases without sonar issues", picked "Clean as you code": a
   build runs `run-queue.sh sonar-check` before its commit; the tests job scans origin/main after each run, and the
@@ -79,6 +79,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
 - `board-window/`: the dev board's window, a Rust crate (egui), never shipped; it reads the board itself (`src/reader/`) and is
   also `/progress`, `run-queue.sh progress` (`prw-dev progress <tools>`, `src/progress/`); `mockups/board-window/` has its pictures. Its window icon (the PR mark with an amber "</>" badge) is `board-window/assets/devboard-icon.png`, set in `src/icon.rs`, and its app icon is `board-window/assets/devboard-app-icon.png`.
 - `usage/`: all of `run-queue.sh usage` (the plain run, `--series`, `--figures`, `--gate`, `--session`, `--since`, `--calibrate`) is Rust's (`board-window/src/cmds/usage/`); `usage/` keeps `buildcost.mjs` and `limit-alert.mjs`.
+- `state/git-hooks/`: the three git hooks, links to `board-window/target/release/dev-git-hook` (`src/githooks.rs`: commit-msg, pre-commit, pre-push), made by `dev/setup.sh githooks` (`prw-dev run git-hooks`), which sets core.hooksPath there for every worktree.
 - `hooks/`: the dev session's guard, `board-window/target/release/dev-guard` (`src/guard.rs`; list its rules with
   `dev-guard --list`; `src/held.rs` holds a quiz or a message to a session once, with the DECISIONS lines, the pictures a quiz names that the session never read (`src/pngread.rs`) and the session guard's refusals); its hooks (`session-size-reminder` on each prompt, `prw-dev topics start` at a new chat and after /clear: the open topics); the settle
   mod (`settle-mod/`) runs `prw-dev settle stop` (`board-window/src/settle.rs`) at each reply's end and /clears when it prints clear; at each start after a clear it sends "resume" when `settle resume` prints it, once per start (`skills/settle/`).

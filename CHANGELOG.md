@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Mark closes a teammate's comment again
+
+- **Fixed** A comment you mark Done or Not relevant in its menu is closed: it leaves the card's open comments and their
+  count, and the PR no longer goes back to Fixing for it. Before, the mark was kept and nothing read it.
+- **Fixed** A review's own text that only comments (GitHub cannot resolve it) is settled once your session said "not
+  changed" and its reply went up. Before, only an approving review's note could be settled so.
+
 ## v1.314.0 · 2026-11-07
 
 ### Settings checkboxes have a thin grey line and light up under the pointer

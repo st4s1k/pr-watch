@@ -134,6 +134,12 @@ pub struct Thread {
     pub kind: String,
     /// A review's own text that approves the PR.
     pub approved: bool,
+    /// You closed it here and it is no longer counted: marked Done or Not relevant, or your "not changed" reply went up
+    /// (`closed::settle`).
+    pub closed: bool,
+    /// Your mark on the card (a note read when the card is built, never kept in the picture).
+    #[serde(skip)]
+    pub marked: String,
     /// The last three comments of the thread, oldest first; none in a picture kept before they were read.
     pub comments: Vec<Say>,
 }

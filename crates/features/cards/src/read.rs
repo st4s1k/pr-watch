@@ -175,6 +175,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
         let mut pic: Picture = keep::picture(conn, PR, &kept.key)?
             .and_then(|facts| serde_json::from_str(&facts).ok())
             .unwrap_or_default();
+        prw_pr::closed::settle(conn, &mut pic);
         pic.private_head = keep::note_get(conn, PRIVATE, &kept.key)?.unwrap_or_default();
         pic.marked = keep::note_get(conn, PASS_MARK, &kept.key)?
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())

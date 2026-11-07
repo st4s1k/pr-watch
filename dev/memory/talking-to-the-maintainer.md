@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-06T07:25:38.466Z
+  modified: 2026-11-07T03:35:36.653Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -119,6 +119,10 @@ flight file as idle and cut the progress output short. Before saying what builds
 
 Pictures too. Name the screen by its top bar before an agent's brief describes it. On 2026-11-03 I told the Errors
 dig that both pictures showed the devboard. One showed the Errors link of PR Watch's own app.
+A screen's parts too. On 2026-11-07 I briefed the fix-beside-ticket picture with the card's Session part and its
+"on it 2 min" line, words from a build note of 2026-11-06. The Session part had been gone since 2026-10-13, and the
+line read "with <session>". The agent found it, at ten minutes. Before a brief names a screen's parts, I grep the code
+that draws them.
 
 Versions too. Read the app's version at brief time, from its Info.plist and `ps`, never from an older dig. On
 2026-11-03 at 16:18 I briefed the review-queue dig with v1.286.0, a fact from a dig at 15:40. The app had updated itself

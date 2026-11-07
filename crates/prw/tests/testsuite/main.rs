@@ -151,6 +151,7 @@ mod sessions;
 mod sessions_end_and_flow;
 mod settings;
 mod settings_claude;
+mod settings_columns;
 mod settings_controls;
 mod settings_fields;
 mod settings_general_look;

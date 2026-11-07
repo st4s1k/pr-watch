@@ -8,6 +8,8 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.312.1 · 2026-11-07
 
+### Settings: a group's switches are boxes, two to a row on a wide page
+- **Changed** In Settings, each group of switches (Automation, Updates) shows every switch as a box. The name and its "?" sit at the left, the switch at the right. On a wide page two boxes sit in a row, left then right; on a narrow one each box takes the whole row. A click anywhere in a box, except the "?", flips its switch.
 ### Automation: the switches under the fold sit under the same three headings
 - **Changed** Under More options, Settings › Automation now has the same three headings as above it. Your tickets: Finish in Jira, Ask for reviewers. Your PRs: Post every reply, Ask again after fixes, Solve conflicts by itself. Teammates' PRs: Suggest conflict fixes, Look into failing checks. No switch, default or word changes.
 

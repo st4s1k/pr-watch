@@ -24,6 +24,11 @@ fn chrome() -> Option<PathBuf> {
 /// is this call's answer, and a thrown error comes back as `{"error": ...}`. In it: `sleep(ms)`, and `press(el, key)`
 /// which sends a key to the element the way a person's keyboard does.
 pub fn run(server: &Server, path: &str, script: &str) -> Option<Value> {
+    run_at(server, path, 1240, script)
+}
+
+/// `run` in a window `width` px wide, for a layout that changes with the room it has.
+pub fn run_at(server: &Server, path: &str, width: u32, script: &str) -> Option<Value> {
     let Some(chrome) = chrome() else {
         eprintln!("no Google Chrome: this page test is skipped");
         return None;
@@ -69,13 +74,13 @@ pub fn run(server: &Server, path: &str, script: &str) -> Option<Value> {
         let _ = std::fs::copy(&file, keep);
     }
     let out = Command::new(chrome)
+        .arg(format!("--window-size={width},1800"))
         .args([
             "--headless=new",
             "--disable-gpu",
             "--use-mock-keychain",
             "--password-store=basic",
             "--no-first-run",
-            "--window-size=1240,1800",
             "--virtual-time-budget=4000",
             "--dump-dom",
         ])

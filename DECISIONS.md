@@ -163,6 +163,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   left edge. The bar with Undo last save is at the bottom of the sheet, whatever the content, and "Config file" names
   the path above it. General's fold is called "More options"; the sidebar's page keeps "Advanced". The dev chat added
   this, from the Settings › General look findings.
+  Then (2026-11-07): a group's switches are boxes, two to a row. Each label and its "?" sit at the box's left, the
+  switch at its right edge; a box tints and a click anywhere in it but the "?" flips the switch. The order reads row by
+  row, left then right. Two to a row when the content column is 520 px or more (a container query on `.cfgmain`); less,
+  one full-width box per row. A switch alone among other fields stays a plain row. The maintainer wanted "switches
+  with labels ... in two columns, in each group" that are "adaptive, go to single column when doesn't fit". He first
+  picked A (a divider line between the columns, 02:11), then, shown B (each pair in its own box): "I actually like this"
+  (02:15). B is built; A is dropped.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

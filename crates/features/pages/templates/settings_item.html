@@ -5,24 +5,11 @@
 <div class="ugrid" id="{{ item.id }}" role="group" aria-label="PR Watch's usage limits"><span></span><span class="uhead">5-hour window</span><span class="uhead">Week</span>
 {% for row in item.rows %}{% set iname = row.name %}<div class="field urow{% if row.failed %} bad{% endif %}" id="{{ row.id }}" data-name="{{ row.name }}"><span class="uname">{{ row.name }}{{ tip(row.help, docs, section.doc) }}</span>{% for p in row.parts %}<div class="ucell">{% include "settings_part.html" %}</div>{% endfor %}</div>
 {% endfor %}</div>
+{% elif item.switches %}
+{% if item.head %}<div class="agroup">{{ item.head }}</div>{% endif %}
+<div class="agrid">{% for item in item.rows %}{% include "settings_field.html" %}{% endfor %}</div>
 {% else %}
-{% set iname = item.name %}
 {% if item.head %}<div class="agroup">{{ item.head }}</div>{% endif %}
 {% if item.first_model %}<div class="mhead" aria-hidden="true"><span>Model</span><span>Effort</span></div>{% endif %}
-{% set only = item.parts | length == 1 %}
-<div class="field{% if item.failed %} bad{% endif %}{% if item.wide %} wide{% endif %}{% if item.models %} mrow{% endif %}{% if only and item.parts[0].kind in ["switch", "motion"] %} swf{% endif %}" id="{{ item.id }}" data-name="{{ item.name }}">
-  <div class="top">
-    {% if item.wide %}<span class="name">{{ item.name }}</span>{% else %}<label class="name" for="f-{{ item.parts[0].fid }}">{{ item.name }}</label>{% endif %}
-    {% if item.help %}{{ tip(item.help, docs, section.doc) }}{% endif %}
-    {% if item.parts[0].kind == "repos" %}<span class="meta rcount">{{ item.parts[0].repos.rows | length }} watched</span>{% endif %}
-  </div>
-  <div class="controls">
-    {% for p in item.parts %}
-    <div class="control">
-      {% if p.label and p.kind != "action" and not p.unit %}<label class="plabel" for="f-{{ p.fid }}">{{ p.label }}</label>{% endif %}
-      {% include "settings_part.html" %}
-    </div>
-    {% endfor %}
-  </div>
-</div>
+{% include "settings_field.html" %}
 {% endif %}

@@ -15,3 +15,7 @@ Judge a layout by how it looks before how it measures. Check two things first:
 **Why:** 2026-11-07, Settings two columns. I relayed the agent's pick A (divider line, label then switch, row lines across) on distance alone. The maintainer liked B (each pair in a box, switches at the box's right edge) and said "A looks ugly can't you see why?", then "and also connected lines as if it's a basic table".
 
 **How to apply:** in every ux-check of a mockup, add a line on alignment and on lines and boxes next to the distance rows. Related: [[talking-to-the-maintainer]] (open and read the picture first).
+
+Before calling two controls different, check that both pictures use the same theme. On 2026-11-07 at 03:30 I sent a
+build agent to "fix" a blue checkbox in the repo card. It was the default theme's blue; the green one came from a
+picture in the green theme.

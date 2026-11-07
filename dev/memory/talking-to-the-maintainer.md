@@ -224,3 +224,7 @@ its own final picture, and I look at that picture before showing it.
 Never point back at a question ("needs your yes", "the question above"). Ask it again in full, every time. On
 2026-11-07 at 02:51 the maintainer missed one: "please never mention a question without repeating it, cause there's
 a lot of text in the session".
+
+Before I recommend a shape, I check in the code what each option really gives. On 2026-11-07 at 03:07 I said a
+runner's Start would be the groom's manual run. It only starts the loop, which then waits for work. The maintainer
+asked me to think at max effort, and that check reversed my pick.

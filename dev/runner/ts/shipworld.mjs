@@ -8,7 +8,6 @@ import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { laneBy } from '../../devboard/hooks/reader/lanetable.ts'
 import { flakyTests, runCargo, takeCargoLock } from './cargoworld.mjs'
-import { untestedLines } from './coverworld.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import { hold, noteOf } from './hold.ts'
 import { setLaneMark } from './lanestate.mjs'
@@ -156,9 +155,6 @@ export function shipWorld(f, end = '', queueLane = '') {
       return ran.status === 0 ? splitLines(ran.stdout ?? '') : []
     },
     testsLog: (sha) => join(f.t, 'sessions', `tests-${sha.slice(0, 7)}.log`),
-    // the coverage check (covered.ts): the fix folder is at the commit already
-    untested: (files, tests, log) => untestedLines(f, files, tests, log),
-    coverLog: (sha) => join(f.t, 'sessions', `cover-${sha.slice(0, 7)}.log`),
     docsLog: (sha) => join(f.t, 'sessions', `docs-${sha.slice(0, 7)}.log`),
     // the push and the release
     shipTree: () => {

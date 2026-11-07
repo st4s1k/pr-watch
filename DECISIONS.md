@@ -3694,7 +3694,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   feature ship, dropped): "I meant fully covered with tests the feature". The build writes a test for every behaviour
   and every visible part its item names (each "What you'll see" and "Expected" line has a test that fails without the
   change), runs them, and ships only when they pass; the ship check refuses a feature commit whose changed Python
-  lines in bin/ and dashboard/ no test runs. No full-suite gate. Bug and tools builds stay as they are. Why: a
+  lines in bin/ and dashboard/ no test runs (2026-11-07, dev chat: with the Python app gone, a test file is a Rust test
+  under crates/*/tests/ or dev/board-window/tests/, and the Python line measurement is dropped; a changed
+  dashboard/ui/ component must still be named by a changed test). No full-suite gate. Bug and tools builds stay as they are. Why: a
   feature without tests breaks later and costs a separate fix session; slower builds are accepted.
   Then (2026-10-13): the tests job on GitHub was dropped ("forget then"). Actions is off on the company host (0 runs;
   release-dmg.yml never ran, releases are built and uploaded from this Mac), that host has no GitHub-run machines, a

@@ -69,15 +69,14 @@ export const testsFailing = (sha: string, bad: string[], log: string): Wrong => 
   still: `its changed files' tests still fail after a fix session (${bad.slice(0, NAMED).join(' ')}; log ${log})`, log })
 
 // The coverage check's: a feature commit whose own tests leave code untested
-export const uncovered = (sha: string, missing: string[], log: string): Wrong => ({ check: 'covered',
+export const uncovered = (sha: string, missing: string[]): Wrong => ({ check: 'covered',
   said: `Commit ${sha} is not fully covered by its own tests (${missing.slice(0, NAMED).join(' ')}${missing.length > NAMED ?
-    ' ...' : ''}; log: ${log}).`,
-  todo: `a feature ships fully covered by its own tests: add tests that fail without the change and run these: ` +
-    `${missing.join(' ')} (a Python line is covered when a test you changed or added runs it; a dashboard/ui component ` +
-    'when a changed test names it by its file name; code run only in a process a test starts in its sandbox is not seen: ' +
-    'test its functions directly); amend the commit there; run only the tests you added or changed ' +
-    '(`TEST_JOBS=4 tests/run.sh <module>`) there (the tests job tests each release)',
-  still: `its tests still leave code untested after a fix session (${missing.slice(0, NAMED).join(' ')}; log ${log})`, log })
+    ' ...' : ''}).`,
+  todo: `a feature ships fully covered by its own tests: add Rust tests (crates/*/tests/ or dev/board-window/tests/) that ` +
+    `fail without the change, for these: ${missing.join(' ')} (a dashboard/ui component is covered when a changed test ` +
+    'names it by its file name); amend the commit there; run only the tests you added or changed there (the tests job ' +
+    'tests each release)',
+  still: `its tests still leave code untested after a fix session (${missing.slice(0, NAMED).join(' ')})`, log: '' })
 
 // The fix session's task; <fix> and <dev>: the folders as the session names them (names.ts's shown)
 export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.said} You are a fresh pr-watch session ` +
@@ -132,13 +131,12 @@ async function shipChecked(w: ShipWorld, sha: string, title: string, seen: strin
     if (tested === null) return 'stopping'
     clean = clean && !tested.bad.length
     const cover = clean ? coveredCheck(w, sha) : { missing: [], log: '' }
-    if (cover === null) return 'stopping'
     clean = clean && !cover.missing.length
     const wrong = check.bad.length ? notParsing(sha, check.bad, check.log)
       : cargo.bad.length ? cargoFailing(sha, cargo.bad, cargo.log)
       : docs ? docsFailing(sha, docs)
       : tested.bad.length ? testsFailing(sha, tested.bad, tested.log)
-      : cover.missing.length ? uncovered(sha, cover.missing, cover.log) : null
+      : cover.missing.length ? uncovered(sha, cover.missing) : null
     if (!wrong) break
     const tried = fixed.get(wrong.check)
     if (tried) {

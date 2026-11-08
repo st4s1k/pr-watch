@@ -4,6 +4,7 @@ use prw_core::keep;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, mark_of, ItemRow, DETAIL};
+use prw_pr::request::PullRequest;
 use serde::{Deserialize, Serialize};
 
 /// One finding as the session writes it in its findings file.
@@ -138,7 +139,7 @@ pub fn keep_all(
         crate::textpass::check(found)?;
     }
     let by = format!("session:{job}");
-    let owner = ctx.row(key)?.0.job;
+    let owner = PullRequest::load(ctx, key)?.into_kept().job;
     let rows: Vec<ItemRow> = items::list(ctx, key)?
         .into_iter()
         .filter(|row| row.kind == "finding")

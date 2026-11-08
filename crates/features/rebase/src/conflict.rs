@@ -8,6 +8,7 @@ use prw_core::{checkouts, keep, log};
 use prw_guard::Kind;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 
@@ -18,7 +19,7 @@ use crate::unsaved;
 
 /// The job the conflict session runs on `key` (its id), or why none runs.
 fn job_of(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    let (kept, _) = ctx.row(key)?;
+    let kept = PullRequest::load(ctx, key)?.into_kept();
     if kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-") {
         Ok(kept.job)
     } else {

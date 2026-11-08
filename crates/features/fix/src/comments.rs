@@ -5,6 +5,7 @@ use prw_core::settings;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
+use prw_pr::request::PullRequest;
 use prw_pr::seen;
 use prw_push::key_of;
 
@@ -16,7 +17,7 @@ const WORDS: [&str; 3] = ["fixed", "your call", "not changed"];
 const MARK: usize = 40;
 
 fn open_thread(ctx: &Ctx, key: &str, thread: &str) -> Result<Thread, Failure> {
-    ctx.row(key)?;
+    PullRequest::load(ctx, key)?;
     ctx.picture(key)?
         .threads
         .into_iter()
@@ -93,7 +94,7 @@ pub fn post(
     thread: &str,
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?

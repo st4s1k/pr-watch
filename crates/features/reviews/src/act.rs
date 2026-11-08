@@ -6,7 +6,7 @@ use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_sessions::{end, record};
 
 use crate::queue::{self, Entry};
@@ -93,9 +93,7 @@ fn settle(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
 
 /// Whether the PR is still one to review: open and not a draft (yours too: its review is private).
 pub fn reviewable(ctx: &Ctx, key: &str) -> bool {
-    ctx.row(key)
-        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
-        && ctx.picture(key).is_ok_and(|p| !p.draft || p.mine)
+    PullRequest::is_open_at(ctx, key) && ctx.picture(key).is_ok_and(|p| !p.draft || p.mine)
 }
 
 /// Whether Automatic review takes the PR by itself: your own PR follows Private review; another person's, the level
@@ -148,8 +146,8 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if !reviewable(ctx, &key) {
             continue;
         }
-        let (kept, state) = ctx.row(&key)?;
-        let in_review = state == Pr::InReview && kept.job.starts_with("review-");
+        let pr = PullRequest::load(ctx, &key)?;
+        let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
         let picture = ctx.picture(&key)?;
         // another's PR waits on GitHub; yours, whatever it does now (while no session works on it), has a private
         // review of each head it never met
@@ -157,7 +155,7 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             && if picture.mine {
                 start::holder(ctx, &key)?.is_none()
             } else {
-                state == Pr::WaitsForGitHub
+                pr.waits_for_github()
             };
         // yours, in any state, also has one for a change of its ticket, its references or its title or description
         let marked = picture.mine

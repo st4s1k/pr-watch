@@ -1,18 +1,14 @@
 //! What every word of the PR's flow shares: the call's context, the answer, a move through the door that names the
 //! owner to start, and the picture as it is now.
-use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::door;
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::table::{Registry, TableDef, Who};
-use prw_core::wire::{refused, usage, Failure};
+use prw_core::table::{Registry, TableDef};
+use prw_core::wire::{usage, Failure};
 use serde_json::{json, Value};
 
 use crate::autofix;
-use crate::event::PrEvent;
-use crate::flow;
-use crate::jobs::Job;
 use crate::picture::{Mark, Picture};
-use crate::pr::{self, Pr};
 use crate::waits;
 
 pub const PR: &str = "pr";
@@ -139,19 +135,6 @@ impl Ctx<'_> {
             .map_or(id.to_string(), |state| state.word.to_string())
     }
 
-    /// The key's row, or a refusal when prw keeps nothing for it.
-    pub fn row(&self, key: &str) -> Result<(Kept, Pr), Failure> {
-        let kept = door::read(self.conn, PR, key)?
-            .ok_or_else(|| refused(format!("{key} has no state kept: send its picture first")))?;
-        let state = pr::parse(&kept.state).ok_or_else(|| {
-            refused(format!(
-                "{key} is in {}, no state of the PR table",
-                kept.state
-            ))
-        })?;
-        Ok((kept, state))
-    }
-
     /// The latest picture of the key with the facts prw keeps: a change asked, fixes staged.
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
         let mut picture = match keep::picture(self.conn, PR, key)? {
@@ -224,58 +207,6 @@ impl Ctx<'_> {
             }
         }
         Ok(false)
-    }
-
-    /// Move the key from `from` to `to` as `who`, through the door, at the version just read. The state that runs a
-    /// job gets its id on the row; the answer names the owner to start.
-    pub fn advance(
-        &mut self,
-        key: &str,
-        from: &Kept,
-        to: Pr,
-        who: Who,
-        why: &str,
-    ) -> Result<Answer, Failure> {
-        let event = flow::event(self.table()?, &from.state, pr::id(to), who)
-            .unwrap_or_else(|| PrEvent::entering(to));
-        let call = Call {
-            tbl: PR,
-            key,
-            event: event.as_str(),
-            by: who.word(),
-            version: Some(from.version),
-            why: Some(why),
-            job_kind: Job::kind_in(to),
-        };
-        let moved = door::move_key(self.conn, self.reg, &call, self.now)?;
-        let mut answer = Answer::new(key, pr::id(to));
-        if let Moved::Moved { job, .. } = moved {
-            answer.moved = true;
-            answer.start = Job::kind_in(to).map(|kind| Start { kind, job });
-            self.after(key, to)?;
-        }
-        Ok(answer)
-    }
-
-    /// What follows from a key entering `to`: a change asked is taken by Reworking; a PR that ended closes its items.
-    fn after(&mut self, key: &str, to: Pr) -> Result<(), Failure> {
-        match to {
-            Pr::Reworking => keep::clear_change(self.conn, key),
-            Pr::Merged | Pr::Closed => crate::items::close(self, key),
-            Pr::Draft
-            | Pr::InReview
-            | Pr::Fixing
-            | Pr::WaitsForGitHub
-            | Pr::Pushing
-            | Pr::Staged
-            | Pr::YourCall
-            | Pr::Held
-            | Pr::BehindMain
-            | Pr::ConflictsWithMain
-            | Pr::CheckFailing
-            | Pr::Merging
-            | Pr::MergeRefused => Ok(()),
-        }
     }
 
     /// A key past its state's time limit parks with one line. Ok(true): it parked now.

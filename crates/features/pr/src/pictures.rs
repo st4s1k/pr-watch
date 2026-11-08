@@ -7,10 +7,10 @@ use prw_core::{door, keep};
 
 use crate::engine::{Answer, Ctx, PR};
 use crate::event::PrEvent;
-use crate::flow::takes;
 use crate::jobs::Job;
 use crate::picture::Picture;
-use crate::pr::{self, Pr};
+use crate::pr::Pr;
+use crate::request::PullRequest;
 
 /// A move a check may send.
 enum CheckMove {
@@ -83,24 +83,30 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
             None => return Ok(Answer::new(key, "none")),
         }
     };
-    let (kept, state) = ctx.row(key)?;
-    answer.state = pr::id(state).into();
+    let pr = PullRequest::load(ctx, key)?;
+    let state = pr.state();
+    answer.state = pr.id().into();
     crate::moves::settle_by_head(ctx, key, &picture.head)?;
     let mut derived = ctx.picture(key)?;
     if !seen_before && state == Pr::WaitsForGitHub {
         derived.reviewed_now = Some(true);
     }
     let step = match CheckMove::of(&derived) {
-        Some(end) if !ctx.table()?.state(&kept.state).is_some_and(|def| def.end) => {
+        Some(end)
+            if !ctx
+                .table()?
+                .state(&pr.kept().state)
+                .is_some_and(|def| def.end) =>
+        {
             Some((end.to(), Who::Check))
         }
         Some(_) => None,
         None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
-        None => takes(state, &derived).map(|to| (to, Who::App)),
+        None => pr.takes(&derived).map(|to| (to, Who::App)),
     };
     if let Some((to, who)) = step {
         let why = format!("{} read in the picture", PrEvent::entering(to).as_str());
-        let moved = ctx.advance(key, &kept, to, who, &why)?;
+        let moved = pr.advance(ctx, to, who, &why)?;
         answer.state = moved.state;
         answer.moved = answer.moved || moved.moved;
         answer.start = moved.start;
@@ -144,7 +150,7 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
         job_kind: Job::kind_in(to),
     };
     let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
-    let mut answer = Answer::new(&picture.key, pr::id(to));
+    let mut answer = Answer::new(&picture.key, to.id());
     if let door::Moved::Moved { job, .. } = moved {
         answer.moved = true;
         answer.start = Job::kind_in(to).map(|kind| crate::engine::Start { kind, job });

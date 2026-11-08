@@ -1,0 +1,161 @@
+//! A PR as prw holds it: its key, the row the door kept for it and the state that row names. Its actions are methods:
+//! callers ask the PR, they do not read the row and name states.
+use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::keep;
+use prw_core::table::Who;
+use prw_core::wire::{refused, Failure};
+
+use crate::engine::{Answer, Ctx, Start, PR};
+use crate::event::PrEvent;
+use crate::flow;
+use crate::jobs::Job;
+use crate::picture::Picture;
+use crate::pr::{self, Pr};
+
+pub struct PullRequest {
+    key: String,
+    kept: Kept,
+    state: Pr,
+}
+
+impl PullRequest {
+    /// The key's row, or a refusal when prw keeps nothing for it.
+    pub fn load(ctx: &Ctx, key: &str) -> Result<PullRequest, Failure> {
+        PullRequest::read(ctx, key)?
+            .ok_or_else(|| refused(format!("{key} has no state kept: send its picture first")))
+    }
+
+    /// The key's row, if it has one.
+    pub fn read(ctx: &Ctx, key: &str) -> Result<Option<PullRequest>, Failure> {
+        door::read(ctx.conn, PR, key)?
+            .map(|kept| PullRequest::of(key, kept))
+            .transpose()
+    }
+
+    /// The PR a row read from the table is of.
+    fn of(key: &str, kept: Kept) -> Result<PullRequest, Failure> {
+        let state = pr::parse(&kept.state).ok_or_else(|| {
+            refused(format!(
+                "{key} is in {}, no state of the PR table",
+                kept.state
+            ))
+        })?;
+        Ok(PullRequest {
+            key: key.into(),
+            kept,
+            state,
+        })
+    }
+
+    /// Whether the key is a PR that goes on: it has a row and it is not merged or closed.
+    pub fn is_open_at(ctx: &Ctx, key: &str) -> bool {
+        PullRequest::load(ctx, key).is_ok_and(|pr| pr.is_open())
+    }
+
+    pub fn state(&self) -> Pr {
+        self.state
+    }
+
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    pub fn kept(&self) -> &Kept {
+        &self.kept
+    }
+
+    pub fn into_kept(self) -> Kept {
+        self.kept
+    }
+
+    /// The word the db keeps for its state.
+    pub fn id(&self) -> &'static str {
+        self.state.id()
+    }
+
+    pub fn is_open(&self) -> bool {
+        !matches!(self.state, Pr::Merged | Pr::Closed)
+    }
+
+    pub fn is_in_review(&self) -> bool {
+        self.state == Pr::InReview
+    }
+
+    pub fn waits_for_github(&self) -> bool {
+        self.state == Pr::WaitsForGitHub
+    }
+
+    pub fn is_your_call(&self) -> bool {
+        self.state == Pr::YourCall
+    }
+
+    /// The latest picture of the PR with the facts prw keeps.
+    pub fn picture(&self, ctx: &Ctx) -> Result<Picture, Failure> {
+        ctx.picture(&self.key)
+    }
+
+    /// The state its picture moves it to now, if it acts on it.
+    pub fn takes(&self, picture: &Picture) -> Option<Pr> {
+        self.state.takes(picture)
+    }
+
+    /// Move the PR to `to` as `who`, through the door, at the version just read. The state that runs a job gets its id
+    /// on the row; the answer names the owner to start.
+    pub fn advance(&self, ctx: &mut Ctx, to: Pr, who: Who, why: &str) -> Result<Answer, Failure> {
+        let event = flow::event(ctx.table()?, &self.kept.state, to.id(), who)
+            .unwrap_or_else(|| PrEvent::entering(to));
+        let call = Call {
+            tbl: PR,
+            key: &self.key,
+            event: event.as_str(),
+            by: who.word(),
+            version: Some(self.kept.version),
+            why: Some(why),
+            job_kind: Job::kind_in(to),
+        };
+        let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+        let mut answer = Answer::new(&self.key, to.id());
+        if let Moved::Moved { job, .. } = moved {
+            answer.moved = true;
+            answer.start = Job::kind_in(to).map(|kind| Start { kind, job });
+            self.entered(ctx, to)?;
+        }
+        Ok(answer)
+    }
+
+    /// Review now, or a pass queued: the PR goes In review.
+    pub fn start_review(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
+        self.advance(ctx, Pr::InReview, who, why)
+    }
+
+    /// Fixing: its fix session starts again.
+    pub fn fix_again(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
+        self.advance(ctx, Pr::Fixing, who, why)
+    }
+
+    /// Behind main: its next check rebases it.
+    pub fn fall_behind(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
+        self.advance(ctx, Pr::BehindMain, who, why)
+    }
+
+    /// What follows from the PR entering `to`: a change asked is taken by Reworking; a PR that ended closes its items.
+    fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
+        match to {
+            Pr::Reworking => keep::clear_change(ctx.conn, &self.key),
+            Pr::Merged | Pr::Closed => crate::items::close(ctx, &self.key),
+            Pr::Draft
+            | Pr::InReview
+            | Pr::Fixing
+            | Pr::WaitsForGitHub
+            | Pr::Pushing
+            | Pr::Staged
+            | Pr::YourCall
+            | Pr::Held
+            | Pr::BehindMain
+            | Pr::ConflictsWithMain
+            | Pr::CheckFailing
+            | Pr::Merging
+            | Pr::MergeRefused => Ok(()),
+        }
+    }
+}

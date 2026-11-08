@@ -8,6 +8,7 @@ use prw_pr::debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SAID};
 use prw_pr::picture::Thread;
+use prw_pr::request::PullRequest;
 use prw_pr::seen;
 use prw_push::key_of;
 
@@ -44,7 +45,7 @@ fn cut(text: &str) -> String {
 
 /// `prw open`: the open items of the PR and the open comments of teammates, one line each.
 pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    let (kept, _) = ctx.row(key)?;
+    let kept = PullRequest::load(ctx, key)?.into_kept();
     let picture = ctx.picture(key)?;
     let mut lines = String::new();
     for row in items::list(ctx, key)? {
@@ -81,7 +82,7 @@ pub fn open(ctx: &Ctx, key: &str) -> Result<String, Failure> {
 
 /// `prw ack`: the session has read these (all that are open when none is named).
 pub fn ack(ctx: &mut Ctx, key: &str, ids: &[&str]) -> Result<String, Failure> {
-    ctx.row(key)?;
+    PullRequest::load(ctx, key)?;
     let picture = ctx.picture(key)?;
     let rows = items::list(ctx, key)?;
     let asked: Vec<String> = if ids.is_empty() {

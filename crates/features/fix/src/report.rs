@@ -5,6 +5,7 @@ use std::path::Path;
 use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 use prw_push::{key_of, post};
 use prw_sessions::event::one_line;
 use prw_sessions::record::{self, Line};
@@ -45,7 +46,7 @@ pub fn net_failed(
     error: &str,
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     if !STEPS.contains(&step) {
         return Err(refused(format!("{step} is no step: {}", STEPS.join(", "))));
     }
@@ -62,7 +63,7 @@ pub fn post_replies(
     (repo, number): (&str, u64),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     let watched = settings::repo(state_dir, repo)
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let due = keep::due_replies(ctx.conn, &key)?.len();

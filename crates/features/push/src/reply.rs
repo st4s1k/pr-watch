@@ -6,6 +6,7 @@ use prw_core::wire::{refused, Failure};
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
+use prw_pr::request::PullRequest;
 use prw_pr::seen;
 
 pub fn write(
@@ -16,7 +17,7 @@ pub fn write(
     text: &str,
 ) -> Result<String, Failure> {
     let key = crate::key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     let picture = ctx.picture(&key)?;
     let Some(open) = picture.threads.iter().find(|open| open.id == thread) else {
         return Err(refused(format!("{key} has no open comment {thread}")));
@@ -34,7 +35,7 @@ pub fn write(
 /// posted already stays, and a thread with no draft is told so.
 pub fn discard(ctx: &mut Ctx, repo: &str, number: u64, thread: &str) -> Result<String, Failure> {
     let key = crate::key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     if keep::drop_draft(ctx.conn, &key, thread)? {
         return Ok(format!("{key}: the drafted reply to {thread} is dropped\n"));
     }

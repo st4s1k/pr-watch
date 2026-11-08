@@ -18,6 +18,36 @@ macro_rules! states {
     };
 }
 
+/// An enum of a table's events, each with the word the table, the log and the db keep: `ALL`, `as_str`, and `parse` for
+/// a word that arrives as text (a click, the CLI, a stored row). A word that names no variant parses to none.
+#[macro_export]
+macro_rules! events {
+    ($(#[$meta:meta])* $name:ident { $($variant:ident = $word:literal),+ $(,)? }) => {
+        $(#[$meta])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $($variant),+
+        }
+
+        impl $name {
+            pub const ALL: &'static [$name] = &[$($name::$variant),+];
+
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $($name::$variant => $word),+
+                }
+            }
+
+            pub fn parse(word: &str) -> Option<$name> {
+                match word {
+                    $($word => Some($name::$variant),)+
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
 /// Who sends a move. `--by` names one: `you`, `app`, `check`, or `session:<id>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Who {

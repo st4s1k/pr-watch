@@ -4,6 +4,7 @@
 //! frees (Behind main, Conflicts with main) and In review.
 use prw_core::table::{TableDef, Who};
 
+use crate::event::PrEvent;
 use crate::outcome::Outcome;
 use crate::picture::Picture;
 use crate::pr::Pr;
@@ -27,28 +28,6 @@ pub fn job_kind(state: Pr) -> Option<&'static str> {
         | Pr::MergeRefused
         | Pr::Merged
         | Pr::Closed => None,
-    }
-}
-
-/// The event that leads into `to` when the app picks it from the picture.
-pub fn entering(to: Pr) -> &'static str {
-    match to {
-        Pr::ConflictsWithMain => "conflicts",
-        Pr::Pushing => "push",
-        Pr::BehindMain => "main_moved",
-        Pr::Reworking => "change_asked",
-        Pr::CheckFailing => "check_failed",
-        Pr::Fixing => "findings",
-        Pr::InReview => "new_head",
-        Pr::Merging => "approved_and_green",
-        Pr::WaitsForGitHub => "nothing_open",
-        Pr::Draft => "marked_ready",
-        Pr::Staged => "push_held",
-        Pr::YourCall => "your_call",
-        Pr::Held => "hold",
-        Pr::MergeRefused => "refused",
-        Pr::Merged => "merged",
-        Pr::Closed => "closed",
     }
 }
 
@@ -237,12 +216,12 @@ pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
 }
 
 /// The event that moves a key from `from` to `to` for `who`, if the table has such a row.
-pub fn event(table: &TableDef, from: &str, to: &str, who: Who) -> Option<&'static str> {
+pub fn event(table: &TableDef, from: &str, to: &str, who: Who) -> Option<PrEvent> {
     table
         .rows
         .iter()
         .find(|row| row.from == Some(from) && row.to == to && row.by.contains(&who))
-        .map(|row| row.event)
+        .and_then(|row| PrEvent::parse(row.event))
 }
 
 #[cfg(test)]

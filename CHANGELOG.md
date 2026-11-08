@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR's and a ticket's messages are typed
+- **Changed** Nothing changes for you. A PR's messages are the enum `PrEvent` and a ticket's are `StepEvent`, so a
+  message word that is not in the enum does not compile. The tables, logs and stored rows keep the same words.
+
 ## v1.326.2 · 2026-11-08
 
 ### A fix session can load its own skill again

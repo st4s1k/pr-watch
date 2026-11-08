@@ -8,7 +8,8 @@ use prw_core::wire::{refused, usage, Failure};
 use serde_json::{json, Value};
 
 use crate::autofix;
-use crate::flow::{self, entering, job_kind};
+use crate::event::PrEvent;
+use crate::flow::{self, job_kind};
 use crate::picture::{Mark, Picture};
 use crate::pr::{self, Pr};
 use crate::waits;
@@ -235,11 +236,11 @@ impl Ctx<'_> {
         why: &str,
     ) -> Result<Answer, Failure> {
         let event = flow::event(self.table()?, &from.state, pr::id(to), who)
-            .unwrap_or_else(|| entering(to));
+            .unwrap_or_else(|| PrEvent::entering(to));
         let call = Call {
             tbl: PR,
             key,
-            event,
+            event: event.as_str(),
             by: who.word(),
             version: Some(from.version),
             why: Some(why),

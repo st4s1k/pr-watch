@@ -15,15 +15,25 @@ use prw_sessions::record;
 use prw_sessions::record::Record;
 use serde_json::Value;
 
+use crate::event::StepEvent;
 use crate::prs::{self, Pr};
+use crate::step::{self, Step};
 use crate::{claims, order, read, work};
 
 pub const TABLE: &str = "step";
 const BY: &str = "check";
 /// The steps a reassignment can interrupt.
-const WORKING: [&str; 7] = ["read", "plan", "waits", "plan_ready", "build", "test", "pr"];
+const WORKING: [Step; 7] = [
+    Step::Read,
+    Step::Plan,
+    Step::Waits,
+    Step::PlanReady,
+    Step::Build,
+    Step::Test,
+    Step::Pr,
+];
 /// The steps after the last PR step, where the PRs decide.
-const AFTER_PR: [&str; 3] = ["pr", "finishing", "over"];
+const AFTER_PR: [Step; 3] = [Step::Pr, Step::Finishing, Step::Over];
 
 /// What a ticket's picture holds for its step.
 pub struct Facts<'a> {
@@ -40,35 +50,35 @@ pub struct Facts<'a> {
 }
 
 /// The move the picture asks of the step table in `step`: (event, why), or none.
-pub fn event<'a>(step: &str, facts: &'a Facts) -> Option<(&'static str, &'a str)> {
+pub fn event<'a>(step: Step, facts: &'a Facts) -> Option<(StepEvent, &'a str)> {
     let ended = !facts.prs.is_empty() && facts.prs.iter().all(|pr| !pr.open());
-    if facts.done && step != "done" && !AFTER_PR.contains(&step) {
-        return Some(("all_merged", "Jira says Done"));
+    if facts.done && step != Step::Done && !AFTER_PR.contains(&step) {
+        return Some((StepEvent::AllMerged, "Jira says Done"));
     }
     if AFTER_PR.contains(&step) && ended {
         if facts.done {
-            return Some(("all_merged", "Jira says Done and no PR is open"));
+            return Some((StepEvent::AllMerged, "Jira says Done and no PR is open"));
         }
         let merged = facts.prs.iter().any(|pr| pr.merged);
         match (step, merged) {
-            ("pr", true) => return Some(("merged", "its last PR merged")),
-            ("pr", false) => return Some(("pr_closed", "its last PR closed")),
+            (Step::Pr, true) => return Some((StepEvent::Merged, "its last PR merged")),
+            (Step::Pr, false) => return Some((StepEvent::PrClosed, "its last PR closed")),
             _ => {}
         }
     }
-    match step {
-        _ if !facts.mine && WORKING.contains(&step) => {
-            Some(("reassigned", "it is not yours in Jira any more"))
-        }
-        "not_yours" if facts.mine && !facts.claimed && facts.on_it.is_none() => {
-            Some(("back_on_it", "it is yours in Jira again"))
-        }
-        "waits" if facts.blocker.is_none() && !facts.claimed => Some(match &facts.on_it {
-            Some(line) => ("on_it", line.as_str()),
-            None => ("sibling_done", "its sibling is done or over"),
-        }),
-        _ => None,
+    if !facts.mine && WORKING.contains(&step) {
+        return Some((StepEvent::Reassigned, "it is not yours in Jira any more"));
     }
+    if step == Step::NotYours && facts.mine && !facts.claimed && facts.on_it.is_none() {
+        return Some((StepEvent::BackOnIt, "it is yours in Jira again"));
+    }
+    if step == Step::Waits && facts.blocker.is_none() && !facts.claimed {
+        return Some(match &facts.on_it {
+            Some(line) => (StepEvent::OnIt, line.as_str()),
+            None => (StepEvent::SiblingDone, "its sibling is done or over"),
+        });
+    }
+    None
 }
 
 /// {ticket: (step, version)} for the rows given.
@@ -109,7 +119,7 @@ pub fn live_keys(conn: &Connection) -> Vec<String> {
 pub fn move_step(
     conn: &mut Connection,
     reg: &Registry,
-    (key, event, why): (&str, &str, &str),
+    (key, event, why): (&str, StepEvent, &str),
     by: &str,
     now: i64,
 ) -> Result<Moved, String> {
@@ -121,7 +131,7 @@ pub fn move_step(
     let job_kind = reg.table(TABLE).and_then(|table| {
         let to = table
             .next_from(from.as_deref()?)
-            .find(|row| row.event == event)?
+            .find(|row| row.event == event.as_str())?
             .to;
         match table.state(to)?.owner {
             Owner::Session(kind) => Some(kind),
@@ -131,14 +141,14 @@ pub fn move_step(
     let call = Call {
         tbl: TABLE,
         key,
-        event,
+        event: event.as_str(),
         by,
         version: None,
         why: Some(why),
         job_kind,
     };
     let moved = door::move_key(conn, reg, &call, now).map_err(|failure| failure.line)?;
-    if event == "build_it" {
+    if event == StepEvent::BuildIt {
         crate::mirror::built(conn, key, by, now);
     }
     Ok(moved)
@@ -171,11 +181,10 @@ fn pass(
             claimed: claims::held(conn, key).is_some(),
             on_it: None,
         };
-        let free = match step.as_str() {
-            "waits" => facts.blocker.is_none(),
-            "not_yours" => true,
-            _ => false,
+        let Some(step) = step::parse(step) else {
+            continue;
         };
+        let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
         if free && facts.mine && !facts.claimed && !facts.done {
             match work::found(state_dir, conn, key) {
                 Ok(found) => facts.on_it = found,
@@ -186,7 +195,7 @@ fn pass(
             }
         }
         let Some((event, why)) =
-            event(step, &facts).filter(|(event, _)| (*event == "sibling_done") == siblings)
+            event(step, &facts).filter(|(event, _)| (*event == StepEvent::SiblingDone) == siblings)
         else {
             continue;
         };
@@ -257,46 +266,52 @@ mod tests {
     fn the_prs_decide_the_step_after_pr() {
         let (open, merged, closed) = (pr(false, false), pr(true, true), pr(false, true));
         assert_eq!(
-            event("pr", &facts(std::slice::from_ref(&merged), false))
+            event(Step::Pr, &facts(std::slice::from_ref(&merged), false))
                 .unwrap()
                 .0,
-            "merged"
+            StepEvent::Merged
         );
         assert_eq!(
-            event("pr", &facts(std::slice::from_ref(&closed), false))
+            event(Step::Pr, &facts(std::slice::from_ref(&closed), false))
                 .unwrap()
                 .0,
-            "pr_closed"
+            StepEvent::PrClosed
         );
         assert_eq!(
-            event("pr", &facts(&[merged.clone(), open.clone()], false)),
+            event(Step::Pr, &facts(&[merged.clone(), open.clone()], false)),
             None
         );
         assert_eq!(
-            event("pr", &facts(&[closed], true)).unwrap().0,
-            "all_merged"
+            event(Step::Pr, &facts(&[closed], true)).unwrap().0,
+            StepEvent::AllMerged
         );
         assert_eq!(
-            event("pr", &facts(&[open], true)),
+            event(Step::Pr, &facts(&[open], true)),
             None,
             "an open PR is not over"
         );
         assert_eq!(
-            event("finishing", &facts(&[merged], false)),
+            event(Step::Finishing, &facts(&[merged], false)),
             None,
             "the session finishes it"
         );
-        assert_eq!(event("pr", &facts(&[], true)), None, "no PR to read");
-        assert_eq!(event("plan", &facts(&[], true)).unwrap().0, "all_merged");
-        assert_eq!(event("done", &facts(&[], true)), None, "done stays");
+        assert_eq!(event(Step::Pr, &facts(&[], true)), None, "no PR to read");
+        assert_eq!(
+            event(Step::Plan, &facts(&[], true)).unwrap().0,
+            StepEvent::AllMerged
+        );
+        assert_eq!(event(Step::Done, &facts(&[], true)), None, "done stays");
     }
 
     #[test]
     fn a_waiting_subtask_goes_on_when_nothing_blocks_it() {
         let mut waiting = facts(&[], false);
-        assert_eq!(event("waits", &waiting).unwrap().0, "sibling_done");
+        assert_eq!(
+            event(Step::Waits, &waiting).unwrap().0,
+            StepEvent::SiblingDone
+        );
         waiting.blocker = Some("ABC-2");
-        assert_eq!(event("waits", &waiting), None);
+        assert_eq!(event(Step::Waits, &waiting), None);
     }
 
     #[test]
@@ -304,29 +319,32 @@ mod tests {
         let mut waiting = facts(&[], false);
         waiting.on_it = Some("ABC-1: on it by hand: orders #138".into());
         assert_eq!(
-            event("waits", &waiting),
-            Some(("on_it", "ABC-1: on it by hand: orders #138"))
+            event(Step::Waits, &waiting),
+            Some((StepEvent::OnIt, "ABC-1: on it by hand: orders #138"))
         );
-        assert_eq!(event("not_yours", &waiting), None, "and stays there");
+        assert_eq!(event(Step::NotYours, &waiting), None, "and stays there");
     }
 
     #[test]
     fn a_claim_holds_a_ticket_and_its_waiting_subtasks_where_they_are() {
         let mut claimed = facts(&[], false);
         claimed.claimed = true;
-        assert_eq!(event("not_yours", &claimed), None);
-        assert_eq!(event("waits", &claimed), None);
+        assert_eq!(event(Step::NotYours, &claimed), None);
+        assert_eq!(event(Step::Waits, &claimed), None);
     }
 
     #[test]
     fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
         let mut theirs = facts(&[], false);
         theirs.mine = false;
-        assert_eq!(event("build", &theirs).unwrap().0, "reassigned");
-        assert_eq!(event("done", &theirs), None);
         assert_eq!(
-            event("not_yours", &facts(&[], false)).unwrap().0,
-            "back_on_it"
+            event(Step::Build, &theirs).unwrap().0,
+            StepEvent::Reassigned
+        );
+        assert_eq!(event(Step::Done, &theirs), None);
+        assert_eq!(
+            event(Step::NotYours, &facts(&[], false)).unwrap().0,
+            StepEvent::BackOnIt
         );
     }
 }

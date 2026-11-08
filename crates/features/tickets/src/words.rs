@@ -9,18 +9,19 @@ use prw_pr::engine::QUESTIONS;
 use serde_json::{json, Value};
 use std::path::Path;
 
+use crate::event::StepEvent;
 use crate::flow::{move_step, TABLE};
 use crate::{asks, mirror, prs, unsent, work};
 
 /// A step word: the event it is on the step table, and the state it reaches.
-const STEPS: [(&str, &str, &str); 7] = [
-    ("read", "read", "read"),
-    ("plan", "plan", "plan"),
-    ("planned", "written", "plan_ready"),
-    ("build", "build_it", "build"),
-    ("test", "test", "test"),
-    ("pr", "pr_opened", "pr"),
-    ("done", "delivered", "done"),
+const STEPS: [(&str, StepEvent, &str); 7] = [
+    ("read", StepEvent::Read, "read"),
+    ("plan", StepEvent::Plan, "plan"),
+    ("planned", StepEvent::Written, "plan_ready"),
+    ("build", StepEvent::BuildIt, "build"),
+    ("test", StepEvent::Test, "test"),
+    ("pr", StepEvent::PrOpened, "pr"),
+    ("done", StepEvent::Delivered, "done"),
 ];
 const ASKED: &str = "ticket-ask";
 
@@ -62,7 +63,7 @@ pub fn step(
         return Ok(format!("{key}: step {word}"));
     }
     let why = format!("its session reports {word}");
-    move_step(conn, reg, (key, event, &why), &by(session), now).map_err(|line| {
+    move_step(conn, reg, (key, *event, &why), &by(session), now).map_err(|line| {
         match at.as_deref() {
             Some(from) if !line.contains("is in ") => {
                 format!("{key} is in {from}: {word} is not a step from there ({line})")
@@ -421,7 +422,7 @@ mod tests {
                 table
                     .rows
                     .iter()
-                    .any(|row| row.event == event && row.to == target),
+                    .any(|row| row.event == event.as_str() && row.to == target),
                 "{word}"
             );
         }

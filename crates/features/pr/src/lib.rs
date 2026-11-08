@@ -7,6 +7,7 @@ pub mod conversation;
 pub mod debate;
 pub mod done;
 pub mod engine;
+pub mod event;
 pub mod flow;
 mod item;
 pub mod items;

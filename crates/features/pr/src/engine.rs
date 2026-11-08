@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 
 use crate::autofix;
 use crate::event::PrEvent;
-use crate::flow::{self, job_kind};
+use crate::flow;
+use crate::jobs::Job;
 use crate::picture::{Mark, Picture};
 use crate::pr::{self, Pr};
 use crate::waits;
@@ -244,13 +245,13 @@ impl Ctx<'_> {
             by: who.word(),
             version: Some(from.version),
             why: Some(why),
-            job_kind: job_kind(to),
+            job_kind: Job::kind_in(to),
         };
         let moved = door::move_key(self.conn, self.reg, &call, self.now)?;
         let mut answer = Answer::new(key, pr::id(to));
         if let Moved::Moved { job, .. } = moved {
             answer.moved = true;
-            answer.start = job_kind(to).map(|kind| Start { kind, job });
+            answer.start = Job::kind_in(to).map(|kind| Start { kind, job });
             self.after(key, to)?;
         }
         Ok(answer)

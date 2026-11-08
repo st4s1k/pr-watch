@@ -7,7 +7,7 @@ use prw_core::wire::{refused, usage, Failure};
 
 use crate::engine::{Answer, Ctx};
 use crate::flow::next;
-use crate::outcome::Outcome;
+use crate::jobs::Job;
 use crate::pr::{self, Pr};
 
 /// The job's kind: its id starts with it.
@@ -28,12 +28,14 @@ pub fn apply_because(
     because: Option<&str>,
 ) -> Result<Answer, Failure> {
     let (kept, state) = ctx.row(key)?;
-    let outcome = Outcome::parse(kind_of(job), word).ok_or_else(|| {
-        usage(format!(
-            "{job} is a {} job and has no outcome {word}",
-            kind_of(job)
-        ))
-    })?;
+    let outcome = Job::parse(kind_of(job))
+        .and_then(|job| job.outcome(word))
+        .ok_or_else(|| {
+            usage(format!(
+                "{job} is a {} job and has no outcome {word}",
+                kind_of(job)
+            ))
+        })?;
     let mut answer = Answer::new(key, pr::id(state));
     match keep::done_state(ctx.conn, key, job)? {
         Done::Taken => {

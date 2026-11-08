@@ -7,7 +7,8 @@ use prw_core::{door, keep};
 
 use crate::engine::{Answer, Ctx, PR};
 use crate::event::PrEvent;
-use crate::flow::{job_kind, takes};
+use crate::flow::takes;
+use crate::jobs::Job;
 use crate::picture::Picture;
 use crate::pr::{self, Pr};
 
@@ -140,13 +141,13 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
         by: Who::Check.word(),
         version: Some(0),
         why: Some(first.as_str()),
-        job_kind: job_kind(to),
+        job_kind: Job::kind_in(to),
     };
     let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
     let mut answer = Answer::new(&picture.key, pr::id(to));
     if let door::Moved::Moved { job, .. } = moved {
         answer.moved = true;
-        answer.start = job_kind(to).map(|kind| crate::engine::Start { kind, job });
+        answer.start = Job::kind_in(to).map(|kind| crate::engine::Start { kind, job });
     }
     Ok(Some(answer))
 }

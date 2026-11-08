@@ -5,7 +5,8 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 
 use crate::engine::{Answer, Ctx};
-use crate::flow::{job_kind, takes};
+use crate::flow::takes;
+use crate::jobs::Job;
 use crate::pr::{self, Pr};
 
 pub fn ask(ctx: &mut Ctx, key: &str, why: &str) -> Result<Answer, Failure> {
@@ -21,7 +22,7 @@ pub fn ask(ctx: &mut Ctx, key: &str, why: &str) -> Result<Answer, Failure> {
     let mut answer = Answer::new(key, pr::id(state));
     match takes(state, &picture) {
         Some(to) => answer = ctx.advance(key, &kept, to, Who::App, "a change was asked")?,
-        None if job_kind(state).is_some() => answer.why = "waits for the owner's done".into(),
+        None if Job::of(state).is_some() => answer.why = "waits for the owner's done".into(),
         None => {}
     }
     Ok(answer)

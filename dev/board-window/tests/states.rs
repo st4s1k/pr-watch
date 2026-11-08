@@ -263,9 +263,7 @@ fn paused_rows_fit_the_least_width() {
     let mut r = read();
     set_top_pause(&mut r, "23:59");
     for width in [640.0, 1100.0] {
-        let mut board = Board::new(r.clone());
-        board.left = 0.0; // clamps to the least
-        let h = drawn_from(board, width);
+        let h = drawn_from(Board::new(r.clone()), width);
         let frame = card(&h, "RUNNERS").frame;
         let (texts, _) = texts_and_dots(&h);
         for name in NAMES {

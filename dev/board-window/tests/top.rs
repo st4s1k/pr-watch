@@ -1,7 +1,6 @@
-// The board's top and how wide the board gets: two columns from 1,000 pt (Runners and the builds' callout on the
-// left, Usage on the right), Notifications, Errors and every card after them full width under both; one column under
-// 1,000 pt, in the same order; and from 1,400 pt the cards stop growing and stay in the middle of the window, the rest
-// margins on both sides, the header bar full width.
+// The board's top and how wide the board gets: one column at every width (Usage, then Runners and the builds'
+// callout, then Notifications, Errors and the cards after them), and from 1,400 pt the cards stop growing and stay in the
+// middle of the window, the rest margins on both sides, the header bar full width.
 // With BOARD_PICTURES=<folder> each test also saves its picture there, at 144 dpi.
 mod common;
 use common::saved;
@@ -11,7 +10,6 @@ use prw_dev::{drawn, Board};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use std::collections::HashMap;
 
 /// Where the cards stop growing (lib.rs's WIDEST), in points
 const CAP: f32 = 1100.0;
@@ -21,78 +19,26 @@ fn at(h: &Harness<'static, Board>, key: &str) -> Rect {
 }
 
 #[test]
-fn the_top_is_two_columns_on_a_wide_window_and_one_on_a_narrow_one() {
-    // the maintainer, 2026-10-29, on round 3's live window: "we can fit the usage card in the right side", quiz "Two
-    // columns", then "maybe adaptive?": the left column only as wide as Runners needs, Usage takes the rest. Then, on
-    // the built window, quiz "Rest below, width cap": Notifications and Errors leave the left column and run full
-    // width under both columns
-    let mut h = board(WIDE);
-    let (runners, usage) = (at(&h, "RUNNERS"), at(&h, "USAGE"));
-    let (notes, errors) = (at(&h, "NOTIFICATIONS"), at(&h, "ERRORS"));
-    let callout = h.get_by_label("Builds wait for room").rect();
-    assert!(
-        (usage.min.y - runners.min.y).abs() <= 0.5,
-        "Usage does not start beside Runners"
-    );
-    assert!(usage.min.x > runners.max.x, "Usage is not right of Runners");
-    assert!(
-        runners.width() <= 480.0,
-        "the left column is {} wide, more than Runners needs",
-        runners.width()
-    );
-    assert!(
-        callout.max.x <= usage.min.x,
-        "the builds' callout is not in the left column"
-    );
-    assert!(
-        notes.min.y >= callout.max.y.max(usage.max.y),
-        "Notifications starts before both columns end"
-    );
-    assert!(
-        (notes.min.x - runners.min.x).abs() <= 0.5 && (errors.max.x - usage.max.x).abs() <= 0.5,
-        "Notifications and Errors do not run full width under both columns"
-    );
-    assert!(
-        at(&h, "WAITING").min.y > errors.max.y,
-        "the cards under the top start before Errors ends"
-    );
-    picture(
-        &mut h,
-        "two-columns",
-        Some(runners.union(usage).union(errors)),
-    );
-    let wider = board(1300.0);
-    let chart = |h: &Harness<'static, Board>| at(h, "WEEK CHART").width();
-    assert!(
-        (chart(&wider) - chart(&h)).abs() <= 20.0, // the cap leaves the window's own side margins out
-        "a window wider than the cap grows the chart: {} at {WIDE}, {} at 1300",
-        chart(&h),
-        chart(&wider)
-    );
-    assert!(
-        (at(&wider, "RUNNERS").width() - runners.width()).abs() <= 0.5,
-        "the left column grows past the cap"
-    );
-
-    // under 1,000 pt: one column, Runners, the callout, Usage, Notifications, Errors, each as wide as the rest
-    let narrow = board(900.0);
-    let callout = narrow.get_by_label("Builds wait for room").rect();
-    let column = ["RUNNERS", "USAGE", "NOTIFICATIONS", "ERRORS", "WAITING"].map(|k| at(&narrow, k));
-    assert!(
-        column[1].min.y >= callout.max.y && callout.min.y >= column[0].max.y,
-        "under 1,000 pt Usage does not come after Runners and the callout"
-    );
-    for pair in column.windows(2) {
+fn the_top_is_one_column_usage_first() {
+    // the maintainer, 2026-11-08: "I hate the vertical split in two columns, both barely fit, move the usage on top"
+    for window in [1700.0, 800.0] {
+        let h = board(window);
+        let callout = h.get_by_label("Builds wait for room").rect();
+        let column = ["USAGE", "RUNNERS", "NOTIFICATIONS", "ERRORS", "WAITING"].map(|k| at(&h, k));
         assert!(
-            pair[1].min.y >= pair[0].max.y,
-            "under 1,000 pt the top is not one column: Runners, Usage, Notifications, Errors"
+            column[1].min.y >= column[0].max.y && callout.min.y >= column[1].max.y - 0.5 && column[2].min.y >= callout.max.y,
+            "at {window} the order is not Usage, Runners, the callout, Notifications"
         );
-    }
-    for c in column {
-        assert!(
-            (c.width() - column[4].width()).abs() <= 0.5,
-            "under 1,000 pt a card is not as wide as the rest"
-        );
+        for pair in column.windows(2) {
+            assert!(pair[1].min.y >= pair[0].max.y, "at {window} the top is not one column");
+        }
+        for c in column {
+            assert!((c.width() - column[4].width()).abs() <= 0.5, "at {window} a card is not as wide as the rest");
+        }
+        if window > 1000.0 {
+            let mut h = h;
+            picture(&mut h, "one-column", Some(column[0].union(column[2])));
+        }
     }
 }
 
@@ -132,14 +78,10 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
         (left - right).abs() <= 0.5,
         "the cards are not in the middle: {left} left of them, {right} right"
     );
-    // its drawing area: the percent labels at its left make the plot 46 pt more. The margins and the cards' padding got
-    // tighter (the maintainer, 2026-10-29: "padding around and inside cards", 8 pt, 6 between): the plot has the 40 pt
-    // they gave back, about 850 now, and with its labels about 895
-    let chart = at(&h, "WEEK CHART").width();
-    assert!(
-        (520.0..=600.0).contains(&chart),
-        "the week chart is {chart} wide, not near 560"
-    );
+    // the chart is as wide as the Usage card now (no column beside it): wider than 900, inside the card
+    let chart = at(&h, "WEEK CHART");
+    assert!(chart.width() > 900.0, "the week chart is {} wide, not over 900", chart.width());
+    assert!(usage.contains_rect(chart), "the week chart {chart:?} is not inside the Usage card {usage:?}");
     let every = h.get_by_label("follows changes").rect(); // the header bar's last words
     assert!(
         every.max.x > window - 40.0,
@@ -149,82 +91,6 @@ fn a_wide_window_keeps_the_cards_within_1100_and_in_the_middle_with_notification
     settle(&mut h);
     let top = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(window, errors.max.y));
     picture(&mut h, "wide-capped", Some(top));
-}
-
-/// A place for the window's settings, as eframe's file is
-#[derive(Default)]
-struct Mem(HashMap<String, String>);
-
-impl eframe::Storage for Mem {
-    fn get_string(&self, key: &str) -> Option<String> {
-        self.0.get(key).cloned()
-    }
-    fn set_string(&mut self, key: &str, value: String) {
-        self.0.insert(key.into(), value);
-    }
-    fn remove_string(&mut self, key: &str) {
-        self.0.remove(key);
-    }
-    fn flush(&mut self) {}
-}
-
-/// Drags the border between the columns by `by` points, from the middle of the strip between them
-fn drag_border(h: &mut Harness<'static, Board>, by: f32) {
-    let (runners, usage) = (at(h, "RUNNERS"), at(h, "USAGE"));
-    let from = egui::pos2((runners.max.x + usage.min.x) / 2.0, runners.center().y);
-    h.hover_at(from);
-    settle(h);
-    h.drag_at(from);
-    settle(h);
-    h.hover_at(from + egui::vec2(by, 0.0));
-    settle(h);
-    h.drop_at(from + egui::vec2(by, 0.0));
-    settle(h);
-}
-
-#[test]
-fn the_border_between_the_columns_drags_and_its_width_survives_a_restart() {
-    // the maintainer, 2026-10-29, "yes to all five and the split": the panels drag wider or narrower; the width of the
-    // left column is kept when the window closes
-    let mut h = board(WIDE);
-    let (runners, usage) = (at(&h, "RUNNERS").width(), at(&h, "USAGE").min.x);
-    drag_border(&mut h, 60.0);
-    let (wider, moved) = (at(&h, "RUNNERS").width(), at(&h, "USAGE").min.x);
-    assert!(
-        (wider - runners - 60.0).abs() <= 1.0,
-        "Runners is {wider} wide after a drag of 60, was {runners}"
-    );
-    assert!(
-        (moved - usage - 60.0).abs() <= 1.0,
-        "Usage starts at {moved} after a drag of 60, was {usage}"
-    );
-
-    // a drag far to the left stops at the narrowest Runners can be
-    drag_border(&mut h, -300.0);
-    let least = at(&h, "RUNNERS").width();
-    drag_border(&mut h, -300.0);
-    assert!(
-        (at(&h, "RUNNERS").width() - least).abs() <= 1.0 && (least - 410.0).abs() <= 1.0,
-        "Runners is {least} wide at the narrowest, not a stop"
-    );
-
-    // the width is saved and the next board starts with it
-    drag_border(&mut h, 100.0);
-    let kept = at(&h, "RUNNERS").width();
-    let mut mem = Mem::default();
-    eframe::App::save(h.state_mut(), &mut mem);
-    let mut next = Board::new(saved());
-    next.restore(&mem);
-    let again = drawn_from(next, WIDE);
-    assert!(
-        (at(&again, "RUNNERS").width() - kept).abs() <= 1.0,
-        "the next board's Runners is {} wide, was {kept}",
-        at(&again, "RUNNERS").width()
-    );
-    assert!(
-        !eframe::App::persist_egui_memory(h.state()),
-        "eframe keeps more than the width"
-    );
 }
 
 #[test]

@@ -105,7 +105,7 @@ fn week(ui: &mut Ui, b: &Board) {
         .gap(3.0)
         .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
         .show(|ui| {
-            ui.set_max_width(420.0); // under 700: the card's four rows in one column
+            ui.set_max_width(420.0); // under 700: the card's figures in one column
             crate::usage::figures(ui, &u, &crate::read::next_build(&b.read));
         });
 }

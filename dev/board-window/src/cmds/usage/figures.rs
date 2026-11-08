@@ -167,4 +167,9 @@ mod tests {
         assert_eq!(reset("Mon 07:00"), "Mon 07:00");
         assert_eq!(reset(""), "");
     }
+
+    #[test]
+    fn the_plan_shows_with_its_multiplier() {
+        assert_eq!(shown("max 20x"), "Max 20x");
+    }
 }

@@ -1,5 +1,5 @@
-// The Usage card: up to four figures as label and value rows (the 5-hour window, the week, the calendar, when the
-// week runs out), "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
+// The Usage card: up to four figures (the 5-hour window, the week, the calendar, when the week runs out) in a row;
+// under 700 pt a column, "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
 // or one day of it (dayview.rs; the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), then what the
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
@@ -8,7 +8,7 @@ use crate::gate::resume_of;
 use crate::gatewords::{label, note, now_line};
 use crate::run::cmd;
 use crate::cards::split;
-use crate::parts::{figure, grid};
+use crate::parts::grid;
 use crate::read::{next_build, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::usage::Usage;
@@ -131,6 +131,31 @@ mod tests {
             }
         }
     }
+
+    const NAMES: [&str; 4] = ["5-hour window", "This week", "Calendar", "Runs out"];
+
+    #[test]
+    fn four_figures_sit_in_one_row() {
+        use egui_kittest::kittest::Queryable;
+        let h = drawn(1070.0);
+        let at: Vec<_> = NAMES.iter().map(|n| h.get_by_label(n).rect()).collect();
+        for pair in at.windows(2) {
+            assert!((pair[0].min.y - pair[1].min.y).abs() < 1.0, "one y: {pair:?}");
+            assert!(pair[0].min.x < pair[1].min.x, "x rises: {pair:?}");
+        }
+        assert!(at.iter().all(|r| r.max.x <= 1070.0), "inside the box: {at:?}");
+    }
+
+    #[test]
+    fn under_700_the_figures_are_one_column() {
+        use egui_kittest::kittest::Queryable;
+        let h = drawn(420.0);
+        let at: Vec<_> = NAMES.iter().map(|n| h.get_by_label(n).rect()).collect();
+        for pair in at.windows(2) {
+            assert!((pair[0].min.x - pair[1].min.x).abs() < 1.0, "one x: {pair:?}");
+            assert!(pair[0].min.y < pair[1].min.y, "y rises: {pair:?}");
+        }
+    }
 }
 
 /// The pills beside the week: how far ahead or behind, then "builds held" in amber while the gate holds the builds,
@@ -167,9 +192,9 @@ pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
     }
 }
 
-/// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
-/// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one. With no
-/// usage line the reason is said in red and no figure is drawn: a number it cannot read is never 0
+/// The four figures (the 5-hour window, the week, the calendar, when the week runs out), each with its note under its
+/// value: in one row from 700 pt wide, in one column under it. With no usage line the reason is said in red and no
+/// figure is drawn: a number it cannot read is never 0
 pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     let Some(line) = u.line() else {
         if let Err(why) = &u.line {
@@ -204,42 +229,17 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             "at this week's pace".into(),
         ),
     ]).collect();
-    let mut all = all;
-    if all.len() == 3 {
-        all.swap(1, 2); // no 5-hour limit: the week and the calendar side by side, Runs out under the week
-    }
-    let half = all.len().div_ceil(2);
-    let (gap, total) = (ui.spacing().item_spacing.x, ui.available_width());
-    // under 700 pt two columns fit only with each note on its own line under its value (the maintainer, 2026-11-04: "1,
-    // note under the value": the card is about 604 pt at the widest content); too narrow even so, one column
-    let under = total < 700.0;
-    let rows = |ui: &mut Ui, id: &str, rows: &[Figure]| {
-        if under {
-            // a name is never broken: where its column and the value's do not both fit, each name goes above its value
-            let above = ui.available_width() < beside(ui, rows);
-            grid(ui, id, if above { 1 } else { 2 }, |ui| rows.iter().for_each(|f| stacked(ui, f, above)));
-        } else {
-            grid(ui, id, 3, |ui| {
-                for (name, value, tone, beside, note) in rows {
-                    figure(ui, name, value, *tone, beside, note);
-                }
-            });
-        }
-    };
-    let two_fit = !under || need_under(ui, &all[..half]) + gap + need_under(ui, &all[half..]) <= total;
-    if !two_fit {
-        rows(ui, "figures", &all);
+    // under 700 pt (a card, the top bar's popup): one column of rows, each name beside its value where both fit, else
+    // above it; from 700 pt: one row of equal cells, each cell's note and pills under its value
+    if ui.available_width() < 700.0 {
+        let above = ui.available_width() < beside(ui, &all);
+        grid(ui, "figures", if above { 1 } else { 2 }, |ui| all.iter().for_each(|f| stacked(ui, f, above)));
     } else {
-        // the left column is as wide as its rows need when that is over half, so a time in a note is never cut
-        let wanted = if under { 0.0 } else { need(ui, &all[..half]) };
-        let left = wanted.max((total - gap) / 2.0).min(total - gap - 160.0);
-        let side = |ui: &mut Ui, width: f32, id: &str, part: &[Figure]| {
-            let layout = egui::Layout::top_down(egui::Align::Min);
-            ui.allocate_ui_with_layout(vec2(width, 0.0), layout, |ui| rows(ui, id, part));
-        };
-        ui.horizontal_top(|ui| {
-            side(ui, left, "figures left", &all[..half]);
-            side(ui, total - gap - left, "figures right", &all[half..]);
+        ui.columns(all.len(), |cols| {
+            for (i, (ui, f)) in cols.iter_mut().zip(&all).enumerate() {
+                let above = ui.available_width() < beside(ui, std::slice::from_ref(f));
+                grid(ui, &format!("figure {i}"), if above { 1 } else { 2 }, |ui| stacked(ui, f, above));
+            }
         });
     }
 }
@@ -277,34 +277,12 @@ fn stacked(ui: &mut Ui, (name, value, tone, beside, note): &Figure, above: bool)
 }
 
 /// How wide a column of stacked figures must be for each name to stand beside its value: the widest name, the widest
-/// value (its pills and note wrap), the gap between and the grid's margin
+/// value or note (its pills wrap), the gap between and the grid's margin
 fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
     let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
-    widest(&|f| width(ctx, f.0, regular(BODY))) + widest(&|f| width(ctx, &f.1, semibold(BODY))) + gap + 4.0
-}
-
-/// How wide a column of stacked figures needs to be: the widest name, then the widest value or note (pills wrap)
-fn need_under(ui: &Ui, rows: &[Figure]) -> f32 {
-    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
-    let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
-    let name = widest(&|f| width(ctx, f.0, regular(BODY)));
     let value = widest(&|f| width(ctx, &f.1, semibold(BODY)).max(width(ctx, &f.4, regular(BODY))));
-    name + value + gap + 4.0
-}
-
-/// How wide a column of figure rows is drawn: the widest name, value with its pills and note, the grid's two gaps
-/// of 12 pt and its 4 pt margin, a pill's 12 pt pad and the gap before it
-fn need(ui: &Ui, rows: &[Figure]) -> f32 {
-    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
-    let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
-    let name = widest(&|f| width(ctx, f.0, regular(BODY)));
-    let value = widest(&|f| {
-        let pills = f.3.iter().map(|p| gap + 12.0 + width(ctx, &p.0, semibold(SMALL)));
-        width(ctx, &f.1, semibold(BODY)) + pills.sum::<f32>()
-    });
-    let note = widest(&|f| width(ctx, &f.4, regular(BODY)));
-    name + value + note + 2.0 * 12.0 + 4.0
+    widest(&|f| width(ctx, f.0, regular(BODY))) + value + gap + 4.0
 }
 
 /// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name

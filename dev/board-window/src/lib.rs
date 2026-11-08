@@ -151,7 +151,6 @@ pub struct Board {
     pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
-    pub left: f32,                   // the top's left column, as wide as dragged and kept
     pub session_high: Option<f32>,   // the session view's steps area as high as dragged and kept; None: its share of the window
     pub marks: egui_commonmark::CommonMarkCache, // what the open row's Markdown keeps between frames
     jobs: Sender<Job>,               // the commands wait here for the one thread that runs them, in order
@@ -223,7 +222,6 @@ impl Board {
             session: None,
             later_seen: HashSet::new(),
             read_failed: false,
-            left: columns::LEFT,
             session_high: None,
             marks: Default::default(),
             jobs,

@@ -32,10 +32,19 @@ fn token() -> Result<Option<String>, String> {
     Ok((!token.is_empty()).then_some(token))
 }
 
-/// The plan's type as the login names it (`claudeAiOauth.subscriptionType`: "max", "ultra", "pro"); none when it does not say
+/// The plan's type as the login names it: its `subscriptionType` ("max", "ultra", "pro") and the multiplier of its
+/// `rateLimitTier`, as "max 20x"; none when it does not say
 pub fn kind() -> Option<String> {
-    let json = oauth(&login().ok()??)?;
-    json["claudeAiOauth"]["subscriptionType"].as_str().filter(|k| !k.is_empty()).map(str::to_string)
+    word(&oauth(&login().ok()??)?["claudeAiOauth"])
+}
+
+/// The subscription type, then the tier's multiplier when it has one: "max" and "default_claude_max_20x" give "max 20x"
+fn word(oauth: &Value) -> Option<String> {
+    let kind = oauth["subscriptionType"].as_str().filter(|kind| !kind.is_empty())?;
+    let times = oauth["rateLimitTier"].as_str().and_then(|tier| tier.rsplit('_').next()).filter(|last| {
+        last.strip_suffix('x').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+    });
+    Some(times.map_or(kind.to_string(), |x| format!("{kind} {x}")))
 }
 
 /// The numbers as Anthropic gives them ({five_hour: {utilization, resets_at}, seven_day: {...}}); null with no login; an
@@ -48,4 +57,20 @@ pub fn fetch() -> Result<Value, String> {
         return Err(format!("HTTP {}", answer.status().as_u16()));
     }
     answer.json().map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_plan_word_takes_the_tiers_multiplier() {
+        let of = |oauth: Value| word(&oauth).unwrap();
+        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max_20x"})), "max 20x");
+        assert_eq!(of(json!({"subscriptionType": "max"})), "max");
+        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": "default_claude_max"})), "max");
+        assert_eq!(of(json!({"subscriptionType": "max", "rateLimitTier": ""})), "max");
+        assert_eq!(word(&json!({"rateLimitTier": "default_claude_max_20x"})), None);
+    }
 }

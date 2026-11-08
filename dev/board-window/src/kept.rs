@@ -1,11 +1,10 @@
-// What the window keeps for the next start (the item, 2026-10-30): the left column's width, the cards you folded or
+// What the window keeps for the next start (the item, 2026-10-30): the cards you folded or
 // opened (a card never touched is as at first), each list's rows pick, and the Week or Day pick with its day. Eframe
 // saves on a normal close, so Restart to update keeps them too.
-use crate::{columns, Board};
+use crate::Board;
 use eframe::Storage;
 use serde_json::{json, Value};
 
-const LEFT: &str = "left column";
 const SESSION: &str = "session high"; // the session view's height, only once dragged
 const FOLDS: &str = "folds"; // {card: folded}, only the cards you touched
 const ROWS: &str = "rows"; // {list: how many rows}, usize::MAX for all
@@ -20,7 +19,6 @@ fn object(s: &dyn Storage, key: &str) -> serde_json::Map<String, Value> {
 }
 
 pub fn restore(b: &mut Board, s: &dyn Storage) {
-    b.left = s.get_string(LEFT).and_then(|w| w.parse().ok()).unwrap_or(columns::LEFT);
     b.session_high = s.get_string(SESSION).and_then(|h| h.parse().ok());
     for (key, folded) in object(s, FOLDS) {
         let Some(folded) = folded.as_bool() else { continue };
@@ -43,7 +41,6 @@ pub fn restore(b: &mut Board, s: &dyn Storage) {
 }
 
 pub fn save(b: &Board, s: &mut dyn Storage) {
-    s.set_string(LEFT, b.left.to_string());
     match b.session_high {
         Some(high) => s.set_string(SESSION, high.to_string()),
         None => s.remove_string(SESSION),

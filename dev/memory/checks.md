@@ -163,3 +163,11 @@
 | Fold when an item is discussed, with every queued item it fits, no cap | dev/memory/queuing.md | Queued about twenty items tonight without a fold check |
 | A fix with no choice in it goes in with queue-add --force | dev/memory/queuing.md | Brief forbade --force; three fixes came back refused |
 | A build agent never waits on the Mac's load | dev/memory/machine-and-tools.md | My build-load guard rule blocked builds unpredictably |
+| A DECISIONS line that changes a setting is checked live the same hour: read the setting or the code that applies it. | dev/memory/initiative.md | DECISIONS said the docs sweep and triage run on Gemini Flash again, but nothing ran them on Flash: the code allowed Gemini only for builds and fixes. |
+| A short question from the maintainer may be a plain question: answer it first, then change the work. | dev/memory/talking-to-the-maintainer.md | Read "how can you TDD without structs and traits?" as a complaint and edited the item before answering. |
+| A path in a reply is absolute, and a picture is opened with open before its quiz | dev/board-window/tests/pngopen.rs | 02:13 the sources-place quiz gave a relative path and did not open the mockup |
+| A tool for ticket sessions is its own skill or mod, sharing no code with the dev chat's | dev/memory/separate-baskets.md | 02:25 the ticket-settle dig was briefed as an extension of the dev settle |
+| Before a mod draws something, look at what Claude Code already shows there | dev/memory/reuse-tested-designs.md | agents-band copied the engine's agent list above the prompt and was removed at 02:39 |
+| A mod probe never runs /model or another command that saves a setting | ~/.claude/skills/create-mod/SKILL.md | the ticket-settle probe ran /model haiku and saved it as the default |
+| Say only what I checked or started: read each topic's open questions before saying nothing needs the maintainer, and name a job as running only after starting it | dev/memory/talking-to-the-maintainer.md | said neither topic needs the maintainer from State lines only, and said a /topics check was running that was never started |
+| No timers or holds for a start date: queue it last and let the usage gate pace it | dev/memory/fast-and-cheap.md | held effort-trial in later with a Monday cron; the maintainer said no need for crons |

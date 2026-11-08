@@ -13,7 +13,7 @@
 - [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; say "Back to /effort medium" once the hard topic is settled
 - [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps; tell them by their PRs per repo
 - [Dev board instrument look](dev-board-instrument-look.md) — the board window is dense like Blender or IntelliJ: 22 px rows, small flat buttons, radius 3, no big numbers
-- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs or side-by-side runs; a one-pass parity run of what people see is fine
+- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, move fast, cheapest path; no trial runs or side-by-side runs; a one-pass parity run of what people see is fine; no timers or holds for a start date, queue it last
 - [Rust for everything but UI](rust-everything-but-ui.md) — no Python, no TS/JS outside UI, no shell; app first, then dev tools; the board reader now
 - [Devboard name](devboard-name.md) — call the egui window "the devboard", never "board window"; the only one
 - [Live after setup](live-after-setup.md) — a tools push saying "Live after dev/setup.sh <part>": the post-merge hook runs it when this checkout pulls, check dev/state/live-after.log; a commit runs here only once this checkout's main has it; a mod runs in a chat only after /reload-plugins
@@ -24,3 +24,4 @@
 - [Job first](job-first.md) — the paid job comes first; job-session asks (ticket board, ticket-workflow, PR notes) jump the line, built right after their dig; no questions mid-workday
 - [Session name](session-name.md) — this chat is always pr-watch-dev; nothing renames it
 - [Judging a layout](judging-a-layout.md) — look before measuring: controls line up on one edge, each in its own box; row lines meeting a divider read as a spreadsheet
+- [Separate baskets](separate-baskets.md) — a tool for ticket sessions is its own skill or mod, never an extension of the dev chat's; patterns may be copied, code not shared

@@ -125,18 +125,21 @@ fn look_at(line: &str) -> String {
     (at + SignedDuration::from_mins(30)).to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
 }
 
-/// The usage gate's pause, from a runner's own lines: its newest line says "paused by the usage gate" and no "started:", resume,
-/// "goes on", "gate open" or Bugs wait came after it (other lines may: a release, a groom). A "start: " does not end it: only
-/// a VIP item builds past the shut gate, so the gate is shut until one of those lines says it is not
+/// The usage gate's pause, from a runner's own lines: its newest gate line says "paused by the usage gate", or that a VIP
+/// builds "past the shut usage gate" (said after the wait ended on "gate changed: going on", which says nothing of the gate),
+/// and no "started:", resume, "goes on", "gate open" or Bugs wait came after it (other lines may: a release, a groom). A
+/// "start: " does not end it: only a VIP item builds past the shut gate, so the gate is shut until one of those lines says
+/// it is not
 pub fn paused(lines: &[String]) -> Option<GatePause> {
-    let paused_line = |l: &String| l.contains("paused by the usage gate");
-    let edge = lines.iter().rposition(|l| paused_line(l) || PAUSE_EDGE.is_match(l))?;
+    let shut_line = |l: &String| l.contains("paused by the usage gate") || l.contains("past the shut usage gate");
+    let edge = lines.iter().rposition(|l| shut_line(l) || PAUSE_EDGE.is_match(l))?;
     let last = &lines[edge];
-    if !paused_line(last) {
+    if !shut_line(last) {
         return None;
     }
     let note = lines[..edge].iter().rev().find(|l| GATE_NOTE.is_match(l));
-    Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(last) })
+    let look = lines[..=edge].iter().rev().find(|l| l.contains("paused by the usage gate")).unwrap_or(last); // its own look time, else a VIP line's stamp
+    Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(look) })
 }
 
 /// Why a runner stopped, the item it was on, what its last session said and when

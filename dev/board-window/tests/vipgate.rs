@@ -38,3 +38,35 @@ fn while_a_vip_builds_past_the_shut_gate_the_next_item_shows_the_pause() {
     assert!(shows("Builds go on about 11:40"), "the first item that is not VIP carries no pause mark while a VIP builds");
     assert!(shows("waits for the usage gate, goes on 11:40"), "and no gate note");
 }
+
+/// The runner's lines for a VIP that goes past the shut gate: the wait ends on a change ("gate changed: going on", which says
+/// nothing of the gate itself), then the runner says the gate is still shut for the VIP, then the rest
+const PAST: [&str; 4] = [
+    "Build paused: 80 % of the window used. Room about 11:40",
+    "09:50 paused by the usage gate; looking again about 10:20",
+    "10:03 gate changed: going on",
+    "10:03 VIP \"Vip item\" builds past the shut usage gate",
+];
+
+/// The feature runner as read from these lines after PAST
+fn after_past(world: &Lanes, more: &[&str]) -> prw_dev::reader::runner::Runner {
+    let said: Vec<&str> = PAST.iter().chain(more).copied().collect();
+    world.runners(&said).into_iter().find(|(k, _)| *k == "queue").unwrap().1.expect("the feature runner is read")
+}
+
+#[test]
+fn a_change_of_the_gate_with_a_vip_past_it_keeps_the_pause_through_the_groom_and_the_build() {
+    let world = Lanes::new("vippast", LOOP);
+    let groom = after_past(&world, &["10:04 groom: 1 added to the Queue"]);
+    assert_eq!(groom.paused.map(|p| p.until), Some("11:40".into()), "the groom runs while the gate is still shut");
+    let build = after_past(&world, &["10:04 groom: 1 added to the Queue", "10:07 start: Vip item"]);
+    assert_eq!(build.paused.map(|p| p.until), Some("11:40".into()), "and so does the VIP build");
+}
+
+#[test]
+fn a_change_of_the_gate_with_no_vip_past_it_ends_the_pause() {
+    let world = Lanes::new("vipnot", LOOP);
+    let said = ["Build paused: 80 % of the window used. Room about 11:40", "09:50 paused by the usage gate; looking again about 10:20", "10:03 gate changed: going on", "10:07 start: Plain item"];
+    let runner = world.runners(&said).into_iter().find(|(k, _)| *k == "queue").unwrap().1.expect("read");
+    assert_eq!(runner.paused, None);
+}

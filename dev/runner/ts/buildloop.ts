@@ -19,7 +19,7 @@ import { CARGO_NOTE, REFACTOR_NOTE } from './cargo.ts'
 import { applyInbox, stateOf, type InboxWorld, type Queued, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
-import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, IDLE_WAIT, idleWait, lockGate, napStop, stopped, tries, vipPastGate, type LoopEnd, type PassWorld } from './pass.ts'
 import { alreadyBuilt, cannotCheck, planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { batchNote, pickBatch, planBatchNote, recheck, retried, TESTS_NOTE, TESTS_PLAN_NOTE, TESTS_RUNNER_NOTE,
   type BatchItem, type RecheckWorld } from './testbatch.ts'
@@ -221,6 +221,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         return stopped(w, 'stopped (STOP file)')
       }
       const vip = w.vipItem?.() ?? null               // a VIP mark: past the usage gate and the Bugs wait (your Pause still holds it)
+      vipPastGate(w, vip, agyPass)
       if (!agyPass && !vip && !w.gate()) {          // an Antigravity build spends none of the week
         if (!(await finish())) return 'stopping'
         gateWait(w)

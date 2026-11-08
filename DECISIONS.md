@@ -6103,6 +6103,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-08, 01:32). The docs sweep and the errors triage run on Gemini 3.8 Flash through Antigravity again,
   reversing "keep all claude" (2026-11-01). Saves up to 3 % of a week. Risk: Flash once called two unshipped items
   shipped. The maintainer picked it (topic week-split).
+  Then (2026-11-08, 02:14). The API credit and Antigravity switches get one place, for runners and jobs alike. It is a
+  Sources card in the left column under Runners and Jobs. It holds both switches with their used-up and quota lines,
+  which leave the Runners card's foot, and the Plan and Build orders. Every runner and job has "Order" in its Source
+  dropdown, and it is the default, stored as no key. A row can still be held to one source. A job follows the order of
+  its stage, Plan for groom, doctor and triage and Build for the docs sweep. A job held to Antigravity on Gemini Flash
+  falls back to its Claude model when Flash is used up. That is Sonnet for the docs sweep and Opus for the triage. It
+  does not wait. Why: the maintainer, "I still don't like that we configure API and antigravity in runners, either
+  duplicate them , or find a common place for them cause it affects jobs as well as runners", then a yes to the mockup,
+  B with B1 (topic sources-place, tools item source-order).
 - **A dev board card's status stays on its title line when it is open (2026-10-25).** "▾ PARKED  2", "▾ QUEUE  62
   waiting", "▾ DONE  3 today": the same line as folded, and the body no longer repeats it; it wraps under the title
   only when it does not fit beside the buttons. Why: the maintainer, "these should always be in the title … they

@@ -34,6 +34,26 @@ test('a PR In review with its pass coming is not late', () => {
   assert.deepEqual(lines([move(17, 'pass', 'shop#120', 'none', 'queued')]), [], 'a queued pass has no limit')
 })
 
+test('while checks are Manual a PR state is never late; other tables still are', () => {
+  const at = (sample, manual) => signalsOf(movesOf(MOVES(sample).json), tablesOf(TABLES.json), new Date(NOW * 1000), [], manual).map((s) => s.line)
+  assert.deepEqual(at(CONFLICT, true), [])
+  assert.deepEqual(at(CONFLICT, false), ['Flow: shop#110 Conflicts with main 5 min (limit 3), owner you'])
+  assert.deepEqual(at(PASS_WAITS, true), ['Flow: shop#262:failing-check Waits 30 min (limit 5), owner app'])
+  assert.deepEqual(at(REFUSED, true), ['Flow: shop#110@abc123 ended → running by watchdog (review)'])
+})
+
+test('Manual raises nothing for a PR state; when it ends the whole time in the state counts', () => {
+  const w = flowWorld({ moves: CONFLICT })
+  w.manual = true
+  flowLook(w)
+  assert.deepEqual(w.told, [])
+  assert.deepEqual(w.saved().signals, [])
+  w.later(10)
+  w.manual = false
+  flowLook(w)
+  assert.deepEqual(w.told, [{ name: DEV, text: 'Flow: shop#110 Conflicts with main 15 min (limit 3), owner you' }])
+})
+
 test('a quiet flow gives none', () => {
   assert.deepEqual(lines(QUIET), [])
 })

@@ -60,6 +60,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     dark: () => dark,
     code: () => w.codeNow,
     again: () => w.restarts++,
+    manualChecks: () => false,
     tables: () => ({ json: { version: 1, tables: [] } }),
     moves: () => ({ json: { version: 1, moves: [] } }),
     groomTick: () => '',

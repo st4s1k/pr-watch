@@ -94,3 +94,17 @@ test('the dev chat is found by the clone folder, whatever its name', (it) => {
   assert.equal(tellSession('pr-watch-dev', 'x', folder, dir).status, 'sent')
   assert.match(readFileSync(join(folder, 'args'), 'utf8'), /uds:\/tmp\/mine\.sock/)
 })
+
+test('manualChecks: the app\'s config.json says check_interval 0; none or other is not Manual', (it) => {
+  const { home } = setup(it, '')
+  const app = join(home, 'Library', 'Application Support', 'PR Watch')
+  mkdirSync(app, { recursive: true })
+  const manual = () => flowWorld({ s: home }, join(home, 'prw'), home).manualChecks()
+  assert.equal(manual(), false)
+  writeFileSync(join(app, 'config.json'), '{"check_interval": 0}')
+  assert.equal(manual(), true)
+  writeFileSync(join(app, 'config.json'), '{"check_interval": 60}')
+  assert.equal(manual(), false)
+  writeFileSync(join(app, 'config.json'), '{}')
+  assert.equal(manual(), false)
+})

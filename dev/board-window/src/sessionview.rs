@@ -44,6 +44,12 @@ pub struct Target {
     pub agy: bool,
 }
 
+/// Why a runner's Session opens nothing: Antigravity keeps no transcript (the maintainer, 2026-11-08: "why enable this
+/// button if it shows nothing"); none for Claude's
+pub fn no_steps(s: &RunnerSession) -> Option<String> {
+    Target::of_runner(s).agy.then(|| "Antigravity keeps no transcript, so there are no steps to show.".into())
+}
+
 impl Target {
     /// A runner's session: its pid and label; Antigravity's when it runs there
     pub fn of_runner(s: &RunnerSession) -> Target {
@@ -368,4 +374,21 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         });
     }
     pressed
+}
+
+#[cfg(test)]
+mod no_steps_tests {
+    use super::*;
+    use crate::reader::sessions::{On, RunsOn};
+
+    fn on(on: On) -> RunnerSession {
+        let runs_on = Ok(RunsOn { on, model: "Sonnet 5.5".into(), effort: String::new(), out_till: None });
+        RunnerSession { label: "triage".into(), pid: "1".into(), minutes: 0, lane: "errors".into(), cost: Err(String::new()), runs_on, step: String::new() }
+    }
+
+    #[test]
+    fn an_antigravity_session_greys_its_session_button_with_why() {
+        assert_eq!(no_steps(&on(On::Antigravity)).as_deref(), Some("Antigravity keeps no transcript, so there are no steps to show."));
+        assert_eq!(no_steps(&on(On::Claude)), None);
+    }
 }

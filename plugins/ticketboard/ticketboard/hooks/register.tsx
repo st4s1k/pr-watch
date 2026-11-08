@@ -10,7 +10,7 @@ import { registerJira } from './jira.ts'
 import { registerNotices } from './notices.ts'
 import { registerPause } from './pause.ts'
 import { registerPlanning } from './planning.ts'
-import { registerRename, sessionName } from './rename.ts'
+import { registerRename, sessionName, wantName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
 import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
@@ -111,7 +111,7 @@ async function spinFrame($: EngineInterface) {
 // The pick: kept in $.store under pick:<session id> ('' follows the branch) for a reload or a resume; names the session
 async function keepPick($: EngineInterface) {
   const name = board.data && board.data.ok ? sessionName(board.data.story.code || board.data.story.key, board.data) : ''
-  if (name && name !== board.named) board.nameDue = board.named = name
+  wantName(name)
   if (sessionOf()) await $.store.set('pick:' + sessionOf(), board.pinned).catch(() => {})   // else kept until the next reload
 }
 
@@ -132,6 +132,15 @@ async function restorePick($: EngineInterface) {
 
 // Show a picked story ('' or the branch's own follows the branch; a pick holds); with no board, keep all and say why
 async function pick($: EngineInterface, key: string) {
+  board.picking += 1                           // nothing is told to the session until the pick has named it (notices.ts)
+  try {
+    await picked($, key)
+  } finally {
+    board.picking -= 1
+  }
+}
+
+async function picked($: EngineInterface, key: string) {
   const stories = (board.data && board.data.stories) || []
   const s = stories.find((x) => (key ? x.key === key : x.this))
   const before = board.pinned
@@ -243,61 +252,71 @@ export const register: Register = (on) => {
   })
 
   on('command.run', { command: 'ticketboard' }, async ($, e) => {
-    if (!board.service) return {}
-    const key = String(e.args || '').trim().toUpperCase()
-    if (key && !KEY.test(key)) {
-      $.ui.toast('Type a ticket key after /ticketboard, such as ABC-123.')
-      return {}
-    }
-    const before = board.pinned
-    if (key) board.pinned = key
-    pressed(await $.clock.now())               // opening is a press: 30 s again. Paused: one fresh read, then paused still
-    await read($, pace.paused)                 // its own read: a timer's, awaited here, would count against the hook's 10 s
-    if (key || pace.paused) wire.refreshJira(pace.paused)
-    const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
-    const asked = Boolean(key) && (none || (!board.away && unstarted(board.data!.stories || [], key)))
-    const said = why()
-    if (asked) {                               // no story folder, or no branch yet: start.ts asks first, as its row does
-      board.offer = board.away ? '' : key      // away: nothing starts there, and the story shown stays
-      board.pinned = before
-      await read($, false)
-    }
-    if (none) {
-      if (board.away || !board.data || !board.data.service) {
-        $.ui.toast(said)
+    board.picking += 1                         // nothing is told to the session until a pick has named it (notices.ts)
+    try {
+      if (!board.service) return {}
+      const key = String(e.args || '').trim().toUpperCase()
+      if (key && !KEY.test(key)) {
+        $.ui.toast('Type a ticket key after /ticketboard, such as ABC-123.')
         return {}
       }
-      board.view = 'stories'                   // no story here: the repo's stories, to pick or start one
-    } else if (key && !asked) await keepPick($)
-    await show($, false)
-    await schedule($)
-    return {}                                  // a { text } would go into the transcript, and Claude reads it
+      const before = board.pinned
+      if (key) board.pinned = key
+      pressed(await $.clock.now())               // opening is a press: 30 s again. Paused: one fresh read, then paused still
+      await read($, pace.paused)                 // its own read: a timer's, awaited here, would count against the hook's 10 s
+      if (key || pace.paused) wire.refreshJira(pace.paused)
+      const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
+      const asked = Boolean(key) && (none || (!board.away && unstarted(board.data!.stories || [], key)))
+      const said = why()
+      if (asked) {                               // no story folder, or no branch yet: start.ts asks first, as its row does
+        board.offer = board.away ? '' : key      // away: nothing starts there, and the story shown stays
+        board.pinned = before
+        await read($, false)
+      }
+      if (none) {
+        if (board.away || !board.data || !board.data.service) {
+          $.ui.toast(said)
+          return {}
+        }
+        board.view = 'stories'                   // no story here: the repo's stories, to pick or start one
+      } else if (key && !asked) await keepPick($)
+      await show($, false)
+      await schedule($)
+      return {}                                  // a { text } would go into the transcript, and Claude reads it
+    } finally {
+      board.picking -= 1
+    }
   })
 
   on('tool.call', { tool: 'mcp__ticketboard__open' }, async ($, e) => {
-    if (!board.service) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
-    const key = String((e as { key?: unknown }).key || '').trim().toUpperCase()
-    if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
-    const before = board.pinned
-    board.pinned = key
-    pressed(await $.clock.now())
-    await read($, pace.paused)                 // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
-    wire.refreshJira(pace.paused)
-    if (!board.data || !board.data.ok) {
-      board.pinned = before
-      return { result: 'No ticket board for ' + key + '. ' + why() + ' It needs the story folder with the Jira export ' +
-        '(ticket-workflow step 1). Call again once it exists.' }
+    board.picking += 1                         // nothing is told to the session until a pick has named it (notices.ts)
+    try {
+      if (!board.service) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
+      const key = String((e as { key?: unknown }).key || '').trim().toUpperCase()
+      if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
+      const before = board.pinned
+      board.pinned = key
+      pressed(await $.clock.now())
+      await read($, pace.paused)                 // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
+      wire.refreshJira(pace.paused)
+      if (!board.data || !board.data.ok) {
+        board.pinned = before
+        return { result: 'No ticket board for ' + key + '. ' + why() + ' It needs the story folder with the Jira export ' +
+          '(ticket-workflow step 1). Call again once it exists.' }
+      }
+      const story = board.data.story.key
+      await keepPick($)
+      const placed = await show($, true)
+      await schedule($)
+      if (placed && placed.isPlaced === false) {
+        $.ui.toast('The ticket board for ' + story + ' is ready. Type /ticketboard to see it.')
+        return { result: 'The ticket board for ' + story + ' is ready but not shown: ' + placed.reason +
+          '. Tell the user to type /ticketboard to see it. Board: ' + board.data.status }
+      }
+      return { result: 'Ticket board open for ' + story + ': ' + board.data.status }
+    } finally {
+      board.picking -= 1
     }
-    const story = board.data.story.key
-    await keepPick($)
-    const placed = await show($, true)
-    await schedule($)
-    if (placed && placed.isPlaced === false) {
-      $.ui.toast('The ticket board for ' + story + ' is ready. Type /ticketboard to see it.')
-      return { result: 'The ticket board for ' + story + ' is ready but not shown: ' + placed.reason +
-        '. Tell the user to type /ticketboard to see it. Board: ' + board.data.status }
-    }
-    return { result: 'Ticket board open for ' + story + ': ' + board.data.status }
   })
 
   on('ui.close', async ($, e, next) => {

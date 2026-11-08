@@ -161,7 +161,7 @@ test('a thread from someone else reaches Claude as the plugin\'s message once, a
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([TOLD_THREAD])
-  expect(store.get('comments:s-own')).toEqual([...SEEN_JIRA, 'C1'])
+  expect(store.get('comments:ABC-100:invoices')).toEqual([...SEEN_JIRA, 'C1'])
   await ui.press({ key: 'refresh' })
   await clock.advance(2000)
   expect(calls.prompts).toEqual([TOLD_THREAD])                                               // once

@@ -10,7 +10,7 @@
 // itself.
 import type { EngineInterface, On } from 'claude-code'
 import type { StoryRow } from './model.ts'
-import { numberOf, sessionName } from './rename.ts'
+import { numberOf, remember, sessionName } from './rename.ts'
 import { board, PANE, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
@@ -35,6 +35,7 @@ async function startWorkflow($: EngineInterface, key: string) {
   const name = sessionName((s && numberOf(s.title)) || key, board.data)
   if (name !== board.named) {
     board.named = name
+    await remember($, name)
     await $.command.run({ command: 'rename', args: name }).catch((err) => $.ui.toast('/rename ' + name + ' did not run (' + message(err) + ').'))
   }
   if (s) await wire.pick(key)

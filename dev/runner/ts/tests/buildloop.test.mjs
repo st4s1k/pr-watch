@@ -763,8 +763,8 @@ test('an idle bug runner that was stopped stays stopped when its code changed', 
 const mark = (title) => ({ item: title, title })
 const vipsDone = (w) => w.steps.filter((s) => s === 'vip done').length
 
-test('VIP, usage gate closed: three marks build in mark order, each ship past Bugs; the gate holds the next pass again', async () => {
-  const w = world({ items: ['First.', 'First.', 'First.', ''], gates: [false],
+test('VIP, usage gate closed: three marks build in mark order, each ship past Bugs; the gate holds the next pass again', async () => {   // one gate look a pass: three VIP passes, then the one that waits
+  const w = world({ items: ['First.', 'First.', 'First.', ''], gates: [false, false, false, false],
     sessions: [ready('sha1', 'C.'), ready('sha2', 'A.'), ready('sha3', 'B.')] })
   w.vips = [mark('C.'), mark('A.'), mark('B.')]
   assert.equal(await buildLoop(w, ''), 'stopped')
@@ -901,6 +901,7 @@ test('VIP, usage gate shut all through: the VIP item builds, then the item befor
   assert.equal(await buildLoop(w, ''), 'stopped')
   assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]), ['B.'], 'only the VIP item builds')
   assert.equal(vipsDone(w), 1)
+  assert.equal(w.said.filter((l) => l === 'VIP "B." builds past the shut usage gate').length, 1, 'it says so once, for the board to keep the pause')
   assert.ok(w.said.some((l) => l.startsWith('paused by the usage gate')), 'then the loop waits at the gate')
   assert.ok(!w.said.includes('start: A.'), 'A. never starts')
 })

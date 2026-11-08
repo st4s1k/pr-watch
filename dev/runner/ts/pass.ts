@@ -75,6 +75,13 @@ export function gateWait(w: PassWorld) {
   else w.say('gate open: going on')                       // the wait ran out: the board ends the pause here
 }
 
+// A VIP item goes past the gate: when the gate is shut it says so, so the board keeps the pause on the first item that is not
+// VIP ("gate open/changed: going on" ended the pause, and no line said the gate was still shut). <agy>: the lane runs on
+// Antigravity, which has no gate
+export function vipPastGate(w: PassWorld, vip: { title: string } | null, agy: boolean) {
+  if (vip && !agy && !w.gate()) w.say(`VIP "${vip.title}" builds past the shut usage gate`)
+}
+
 export const STOP_WAIT = 'STOP file: the wait ends'
 
 // A wait of <seconds> that its STOP file ends within LOOK seconds, saying so (the lock's and the empty list's wait)

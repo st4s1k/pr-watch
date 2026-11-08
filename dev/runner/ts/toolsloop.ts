@@ -10,7 +10,7 @@
 // ToolsWorld, the real one in toolsworld.mjs.
 import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
-import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { BETWEEN, gateWait, idleWait, lockGate, newCode, stopped, tries, vipPastGate, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
 import { land, parkItem, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
@@ -159,6 +159,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
     const vip = w.vipItem()                         // a VIP mark: past the usage gate (your Pause still holds it)
+    vipPastGate(w, vip, w.agyOn())
     if (!w.agyOn() && !vip && !w.gate()) {          // an Antigravity build spends none of the week
       gateWait(w)
       continue

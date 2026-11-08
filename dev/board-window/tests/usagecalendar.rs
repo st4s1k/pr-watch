@@ -49,7 +49,7 @@ fn a_past_day_has_no_piece() {
 }
 
 #[test]
-fn hundred_sits_at_the_top_edge_until_the_day_reaches_it() {
-    assert_eq!(hundred(11.0, 5.0), 5.2);
-    assert_eq!(hundred(95.0, 6.0), 5.0);
+fn hundred_shows_only_once_the_day_reaches_it() {
+    assert_eq!(hundred(11.0, 5.0), None);
+    assert_eq!(hundred(95.0, 6.0), Some(5.0));
 }

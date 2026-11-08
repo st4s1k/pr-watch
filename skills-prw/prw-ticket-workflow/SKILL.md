@@ -44,9 +44,10 @@ board is not installed, a repo with no tickets folder, a `claude -p` run): skip 
 `WORK.md`, so keep the shape step 6 gives: `## In progress` names the active subtasks, one `### <KEY>` block per
 subtask under `## Todo`, an AC item starts with `AC <n>`, a code blocker sits only in the blocker section.
 
-**Hand over to a fresh chat with the `ticket-settle` skill** when a subtask is pushed and recorded, or when a long wait on
-someone other than the user starts; never for a question to the user. A prompt that starts `Resume <KEY>` means that
-skill sent you: load it first. No such skill, or no `mcp__ticket-settle__clear` tool: skip it.
+**Hand this chat over and start fresh (section "Settle", below)** when a subtask is pushed and recorded, or when a long
+wait on someone other than the user starts; never for a question to the user. A prompt that starts with the word Resume
+and a ticket key means a chat was handed over to you: read that section first. The ticket goes on; only the chat is
+cleared.
 
 **A story may be done already, in part or in full.** On every start, before step 1, find what is there: the story
 folder and its `WORK.md`, branches with the key (local and on origin), its PRs (open and merged), and the code (step
@@ -343,7 +344,7 @@ yet", so a saved export is enough for a story to be listed.
 | `## Todo`: `### KEY (…), branch \`feature/KEY\` from \`base\`` with `- [ ]` items; a heading naming one of `Where`'s other repos belongs to that repo's row | steps 7–11 from the items, the base, the next item |
 | in a Todo block: `**Drafted:**` (or `draft-KEY/`), `push only after #N merges` (a PR in another repo: `push only after service-b #N merges`), `X → Y once released` | drafted, and what it waits on |
 | `## Acceptance` table (above) | each AC's state |
-| `## Hand-over <name>` (the ticket-settle skill: a session's note to its next chat) | nothing: the board ignores it; keep it free of the rows above |
+| `## Hand-over <name>` (the Settle section: a session's note to its next chat) | nothing: the board ignores it; keep it free of the rows above |
 | `Check: <AC> waits on <code> from <url>, …` in `WORK.md` (the URLs on that line or on the lines right under it) | the acceptance card: how many URLs answer the code; read every 2 minutes; a URL whose code changes is told to the session (0.37.0, 2 minutes since 0.37.1) |
 | Slack thread links (`https://….slack.com/archives/…`) in `WORK.md`, `SLACK-*.md`, `JIRA-*.md` | the Slack card: each link with its file and the words beside it; keep the words saying what the thread is |
 | the story and subtask keys (H1, subtask table) | the Jira card, read from Jira itself: the tickets as a tree (story, every subtask in order with its status, closed ones too; linked tickets under Jira's own link words, each over its PRs in any repo and their deploy; the closed linked tickets folded into the last line), and what is new (a linked ticket's status, assignee and comments only); a linked ticket's new status, a PR of it that opens, merges or closes, and its deploy ending green or red are told to the session (0.35.0, 0.36.0) |
@@ -994,6 +995,80 @@ same comment comes back on the next PR. `pr-review`, `writing-std`, `jira-ticket
 The team are not native English speakers. Simple short words, short sentences, no jargon.
 Lead with the answer, then the detail, and only detail that changes a decision. Keep chat answers
 short; the depth belongs in `WORK.md`.
+
+## Settle
+
+*Hand this chat over and start fresh. The ticket goes on; only the chat is cleared.*
+
+A long ticket chat gets heavy: every reply rereads all of it. Settle writes a note in the ticket's `WORK.md`, clears the
+chat, and starts a fresh one from that note. The user can also type `/settle` in a ticket session. Your team skill may
+change this section, as it changes any other step.
+
+### Can this session clear?
+
+Clear only when the tool `mcp__ticket-settle__clear` exists. No such tool (the mod is not installed, a `claude -p` run,
+a session PR Watch started): do not hand over. Work as before and say so in one line. The tool refuses by itself in a
+session PR Watch started.
+
+### When
+
+On your own, hand over and clear:
+
+- **After finished work.** A subtask is pushed and recorded in `WORK.md`, or a PR is opened and its notes are posted.
+- **During a long wait on someone other than the user.** A reviewer, CI that takes long, the architect, another session.
+  Long means more than a few minutes of real waiting.
+
+Do not clear on your own:
+
+- On a question to the user. They answer in this chat, so keep it.
+- For a short wait. A fresh chat rereads this skill, TEAM.md and `WORK.md` (about 20k tokens), more than a short wait
+  saves.
+- With edits that are not committed and not recorded, a test or build still running, or a lock held on a folder.
+  Finish or record them first.
+
+When the user types `/settle`, do it now, whatever the moment. Put anything uncommitted in the note instead of
+refusing.
+
+### How
+
+1. Record the work first, as step 6 says: `## Done`, `## In progress`, `## Todo`. The hand-over adds to those; it never
+   replaces them.
+2. Write `## Hand-over <name>` at the end of `WORK.md`. `<name>` is this session's name, `<CODE>-<repo>` (the ticket
+   board gives it; no name yet: the story key and the repo folder). Read `WORK.md` first and check its time: another
+   session may have written, and the folder is not under git. One section per session; replace yours, never another's.
+3. The section holds, as short lines:
+   - **Cut off:** where the work stopped, in one line.
+   - **Next:** the one next step.
+   - **Branch:** its name, and its state (clean, or the uncommitted files and why).
+   - **Waiting on:** who, for what, since when. The open question word for word, if there is one. The chat is wiped,
+     so a question only on the screen is lost.
+   - **Do not redo:** what is done and checked, so the fresh chat trusts it.
+4. Read the section back. Is `Next` enough for a reader who saw nothing of this chat? If not, fix it.
+5. Call `mcp__ticket-settle__clear` with the story or subtask `key` and the hand-over `name`.
+6. End the turn with exactly this line and nothing after it: `Handed over: <KEY>. Clearing.`
+
+The chat clears at the end of that turn and a fresh chat starts with a prompt that begins `Resume` and the key.
+
+### Resume
+
+A prompt that begins with the word Resume and a ticket key means you are the fresh chat. In order:
+
+1. Load `ticket-workflow` (the team skill) as for any ticket, then read `WORK.md` top to bottom.
+2. Find the `## Hand-over <name>` the prompt names. Not there: list the hand-over sections, take the one for this repo,
+   and say which. None: say so and go on from `## In progress`.
+3. Call `mcp__ticketboard__open` with the key.
+4. Check what moved while the chat was gone: `git status`, the branch, the PR and its CI, new review comments, the
+   `WORK.md` time.
+5. Do `Next`. Do not redo what `Do not redo` lists.
+6. If it waits on someone, see whether the answer came. Came: act on it. Not yet: say in one line who it waits on and
+   stop. Do not poll in a loop. A question to the user is asked again in full.
+7. Delete your hand-over section from `WORK.md` once the work is picked up. Read the file again right before you
+   write; another session may have changed it.
+
+### The board
+
+It ignores the section. Put nothing in it that the board should read: the subtask table, `Check:` lines and Acceptance
+rows stay in their own places. A Slack link in it would show in the board's Slack card, so write links where they live.
 
 ## This skill is unfinished on purpose
 

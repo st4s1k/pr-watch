@@ -30,5 +30,10 @@ export function parse(input: { key?: unknown; name?: unknown }): Handover | stri
 
 // The first prompt of the cleared chat. It cannot start with "/" (the engine refuses that). The skill holds the steps.
 export const resumeText = (h: Handover) =>
-  `Resume ${h.key}. Load the ticket-settle skill and follow its Resume steps: read the "## Hand-over ${h.name}" ` +
-  `section in the ticket's WORK.md first.`
+  `Resume ${h.key}. Load your ticket-workflow skill (prw-ticket-workflow when you have none) and follow the Resume steps ` +
+  `of its Settle section: read the "## Hand-over ${h.name}" section in the ticket's WORK.md first.`
+
+// What /settle runs: the team's ticket-workflow when there is one (it can change the Settle section), else PR Watch's.
+export const SETTLE_SKILLS = { team: 'ticket-workflow', prw: 'prw-ticket-workflow' }
+export const settleArgs = 'Settle now: the user typed /settle. Follow the Settle section only, then stop.'
+export const settleSkill = (teamHas: boolean) => (teamHas ? SETTLE_SKILLS.team : SETTLE_SKILLS.prw)

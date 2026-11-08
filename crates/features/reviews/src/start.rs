@@ -14,6 +14,7 @@ use crate::closes;
 use crate::holds::{self, Hold};
 use crate::queue::{self, Entry};
 use crate::rules::{self, Rules};
+use crate::startfault;
 use crate::{limit, pass, plan, time};
 
 /// The queue the passes of other people's PRs are in.
@@ -163,7 +164,7 @@ pub fn free(ctx: &Ctx, state_dir: &Path, queue: &str) -> Result<usize, Failure> 
 }
 
 /// Start the session of the queued pass `key`. If a newer review replaces its PR's older review session, that one is
-/// closed first. `None`: the pass was dropped, nothing started.
+/// closed first. `None`: dropped, or a session holds the PR; its line is logged. `Err`: a real fault.
 pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String>, String> {
     let (repo, number) = prw_push::split(key).map_err(|why| why.line)?;
     let picture = ctx.picture(key).map_err(|why| why.line)?;
@@ -180,9 +181,10 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
             .and_then(|_| queue::del(ctx.conn, key))
             .and_then(|()| holds::clear(ctx.conn, key));
         dropped.map_err(|why| why.line)?;
-        return Err(format!(
+        prw_core::log::action(&format!(
             "{key} is not reviewed by itself: its pass is dropped"
         ));
+        return Ok(None);
     }
     let words = if let Some((kind, _)) = short {
         (kind.words)(repo, &number)
@@ -233,7 +235,12 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
             kept.map_err(|why| why.line)?;
             Ok(Some(id))
         }
-        Started::Has(id) => Err(format!("{id} holds {key}")),
+        Started::Has(id) => {
+            prw_core::log::action(&format!(
+                "{key}: the review did not start: {id} holds {key}"
+            ));
+            Ok(None)
+        }
     }
 }
 
@@ -302,7 +309,10 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
                 }
                 prw_core::log::action(&format!("{key}: the review session {id} started"));
             }
-            Err(why) => prw_core::log::action(&format!("{key}: the review did not start: {why}")),
+            Err(why) => {
+                prw_core::log::action(&format!("{key}: the review did not start: {why}"));
+                startfault::note(ctx, state_dir, &key, &why);
+            }
         }
     }
     Ok(())

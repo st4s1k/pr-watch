@@ -44,6 +44,7 @@ mod short;
 mod shortlook;
 mod shortpost;
 mod start;
+mod startfault;
 mod textpass;
 mod ticketprint;
 mod time;
@@ -68,7 +69,7 @@ fn def(state: Pass) -> StateDef {
         end: false,
     };
     match state {
-        Pass::Queued => waits("queued", "Queued", Owner::App, Some(10)),
+        Pass::Queued => waits("queued", "Queued", Owner::App, None),
         Pass::Running => waits("running", "Running", Owner::Session("review"), Some(10)),
         Pass::Paused => waits("paused", "Paused", Owner::App, Some(15)),
         Pass::Ended => StateDef {
@@ -127,5 +128,17 @@ mod tests {
     #[test]
     fn the_table_is_whole() {
         table().check().unwrap();
+    }
+
+    #[test]
+    fn the_pass_limits() {
+        let limit = |state| def(state).limit;
+        assert_eq!(
+            limit(Pass::Queued),
+            None,
+            "a queued pass may wait for a hold"
+        );
+        assert_eq!(limit(Pass::Running), Some(10));
+        assert_eq!(limit(Pass::Paused), Some(15));
     }
 }

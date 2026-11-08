@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review that waits for its PR's session no longer parks the PR
+
+- **Fixed** A PR In review is no longer parked at 10 minutes while its review pass is queued, running or paused.
+  Health shows no Late row for it either. A queued pass has no time limit. Running (10 min) and Paused (15 min) keep theirs.
+- **Added** A queued pass that nothing holds and whose session fails to start makes one record in Errors after
+  10 minutes queued, once per pass.
+
 ## v1.322.0 · 2026-11-08
 
 ### A subtask's dot in the Stages popup is blue while its session runs

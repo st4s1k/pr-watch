@@ -134,7 +134,7 @@ fn every_state_with_a_limit_has_a_line_of_its_own() {
             rows.push(format!("{}:{key}", table.name));
         }
     }
-    assert!(rows.len() >= 20, "{rows:?}");
+    assert!(rows.len() >= 19, "{rows:?}");
     db.execute(
         "INSERT INTO switches (key, name, value) VALUES ('pr-fixing', 'auto_fix', 1)",
         [],

@@ -86,8 +86,8 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                             body.row(CONTROL_HIGH, |mut row| {
                                 row.col(|ui| {
                                     let session = job_session(&b.read, &j.key);
-                                    let why = if session.is_some() {
-                                        None
+                                    let why = if let Some(s) = &session {
+                                        crate::sessionview::no_steps(s)
                                     } else {
                                         sessions_of(&b.read).ps.or_else(|| Some("No session runs now.".into()))
                                     };

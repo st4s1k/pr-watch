@@ -1,4 +1,4 @@
-// `prw-dev settle save|stop <tools>`: /settle's own part (skills/settle/SKILL.md). The maintainer
+// `prw-dev settle save|stop <tools>`: the save of /handover (skills/handover/SKILL.md), which /settle ends with. The maintainer
 // (2026-11-01): "a single command that does handover+clear+resume", "we don't need to clear based on chat size, but
 // based on topic lifecycle, then persist the decisions before clear"; "Lessons become checks".
 //
@@ -127,9 +127,17 @@ fn image_numbers(text: &str) -> Vec<u32> {
     found
 }
 
-/// The hand-over the fresh chat reads after /clear: the points, then the carried message
+/// The hand-over the fresh chat reads after /clear: settled, or handed over with its topic still open; the points,
+/// then the carried message
 pub fn handover(s: &Settle) -> String {
-    let mut text = format!("# Settled: {}\n\nRead when needed:\n", s.topic);
+    let mut text = if s.done {
+        format!("# Settled: {}\n\nRead when needed:\n", s.topic)
+    } else {
+        format!(
+            "# Handed over: {0} (still open)\n\nGo on with dev/topics/{0}.md first. Read when needed:\n",
+            s.topic
+        )
+    };
     for p in &s.points {
         text += &format!("- {p}\n");
     }

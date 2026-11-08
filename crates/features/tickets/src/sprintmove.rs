@@ -10,6 +10,7 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::read;
+use crate::ticket::Ticket;
 
 const AGILE: &str = "/rest/agile/1.0";
 const SOURCE: &str = "tickets";
@@ -72,7 +73,7 @@ pub fn attempt(state_dir: &Path, jira: &Jira, row: &Value, rows: &[&Value]) -> b
 /// After each read: a started ticket still in a future sprint (its Start's move failed) is moved again.
 pub fn follow(state_dir: &Path, conn: &Connection, jira: &Jira, data: &Value) -> Vec<String> {
     let rows = read::all(data);
-    let steps = crate::flow::steps_of(conn, &rows);
+    let steps = Ticket::with_steps(conn, &rows);
     let mut lines = Vec::new();
     for row in &rows {
         let key = row["key"].as_str().unwrap_or("");

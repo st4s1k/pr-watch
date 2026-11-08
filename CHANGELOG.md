@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket is a type, part 2: Ticket holds a ticket's step and its moves as methods
+
+- **Changed** Nothing changes for you. A ticket's step row and its moves now live in one `Ticket` type, not in free functions across eleven files.
+- **Changed** The four door calls that write a ticket's step (`advance`, `press`, `move_as`, `wait`) share one `send`, and the Build it mirror is written once.
+- **Added** A test builds a `Ticket` from a stored row and checks its key, step and version. It also checks that a click with another version is refused as stale.
+- **Added** A test checks that no file outside the tickets crate names a `Step` or reads the step table by a free function.
+
 ## v1.326.4 · 2026-11-08
 
 ### A pull request is a type in the code

@@ -9,19 +9,19 @@ use prw_core::{checkouts, log};
 use prw_sessions::record;
 use serde_json::Value;
 
-use crate::flow::steps_of;
 use crate::prs;
+use crate::ticket::Ticket;
 use crate::work::{keep_work, work_of, Work};
 
 const OVER: [&str; 3] = ["finishing", "over", "done"];
 
 /// Removes the checkouts that are due: one line each.
 pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value]) -> Vec<String> {
-    let steps = steps_of(conn, rows);
+    let steps = Ticket::with_steps(conn, rows);
     let prs = prs::by_ticket(conn);
     let live = record::live(conn).unwrap_or_default();
     let mut lines = Vec::new();
-    for (key, (step, _)) in &steps {
+    for (key, ticket) in &steps {
         let Some(work) = work_of(conn, key).filter(|work| !work.folder.is_empty()) else {
             continue;
         };
@@ -29,7 +29,7 @@ pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value]) -> Vec<Stri
             .get(key)
             .is_some_and(|prs| !prs.is_empty() && prs.iter().all(|pr| !pr.open()));
         let busy = live.iter().any(|one| one.folder == work.folder);
-        if !OVER.contains(&step.as_str()) || !ended || busy {
+        if !OVER.contains(&ticket.id()) || !ended || busy {
             continue;
         }
         match remove(state_dir, key, &work) {

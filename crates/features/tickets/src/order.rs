@@ -6,10 +6,11 @@ use std::collections::HashMap;
 use prw_core::store::Connection;
 use serde_json::Value;
 
+use crate::ticket::Ticket;
 use crate::{read, triage};
 
-/// {ticket: its step and the version}, as flow.rs keeps them.
-type Steps = HashMap<String, (String, i64)>;
+/// {ticket: the ticket}, for the ones that have a step.
+type Steps = HashMap<String, Ticket>;
 /// {ticket: the tickets it needs done first}.
 pub type Needs = HashMap<String, Vec<String>>;
 
@@ -69,8 +70,7 @@ pub fn blocker<'a>(
         .filter(|row| {
             let kept = steps.get(row["key"].as_str().unwrap_or(""));
             row["key"] == key
-                || (!read::done(row)
-                    && !kept.is_some_and(|(step, _)| ENDED.contains(&step.as_str())))
+                || (!read::done(row) && !kept.is_some_and(|ticket| ENDED.contains(&ticket.id())))
         })
         .filter_map(|row| row["key"].as_str())
         .collect();

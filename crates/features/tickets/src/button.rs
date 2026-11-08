@@ -8,7 +8,8 @@ use prw_core::store::Connection;
 use prw_sessions::record;
 use serde_json::{json, Value};
 
-use crate::{ended, read, who, work};
+use crate::ticket::Ticket;
+use crate::{ended, read, who};
 
 fn button(label: &str) -> Value {
     json!({"label": label, "act": "start", "primary": false})
@@ -32,7 +33,9 @@ pub fn nobody(conn: &Connection, key: &str, has_pr: bool) -> bool {
 /// True when the app treats `key` as stopped: you stopped it, or its session ended with no Stop of yours. The row draws
 /// Resume for it, and its map does not run.
 pub fn stopped(state_dir: &Path, conn: &Connection, key: &str) -> bool {
-    work::step_of(conn, key).is_some_and(|step| step == "stopped")
+    Ticket::of(conn, key)
+        .step_word()
+        .is_some_and(|step| step == "stopped")
         || ended::of(state_dir, conn, key).is_some()
 }
 

@@ -8,6 +8,7 @@ use prw_core::store::Connection;
 use serde_json::Value;
 use std::path::Path;
 
+use crate::ticket::Ticket;
 use crate::{read, work};
 
 const NOTE: &str = "ticket-comment-seen";
@@ -44,8 +45,8 @@ fn told(key: &str, comments: &[&Value]) -> String {
 pub fn follow(state_dir: &Path, conn: &mut Connection, jira: &Jira, data: &Value) -> Vec<String> {
     let me = data["me"].as_str().unwrap_or("");
     let mut lines = Vec::new();
-    for (key, (step, _)) in crate::flow::steps_of(conn, &read::all(data)) {
-        if !STEPS.contains(&step.as_str()) || work::last_session(conn, &key).is_none() {
+    for (key, ticket) in Ticket::with_steps(conn, &read::all(data)) {
+        if !STEPS.contains(&ticket.id()) || work::last_session(conn, &key).is_none() {
             continue;
         }
         let Ok(mut found) = prw_jira::comments(jira, &key) else {

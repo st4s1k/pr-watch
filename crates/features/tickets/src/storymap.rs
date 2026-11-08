@@ -1,11 +1,10 @@
 //! The map of a story, GET /api/map?ticket=<story>: a row per subtask (yours then the others'), each with the step kept
 //! for it, "not started" when it has none, and "Done" when Jira closed it though PR Watch never started it. The page draws each subtask's key under its step in the diagram.
 use prw_core::clock;
-use prw_core::door;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::flow::{live_sessions_of, TABLE};
+use crate::ticket::Ticket;
 use crate::{read, step, storywork};
 
 const NOT_STARTED: &str = "not started";
@@ -23,13 +22,11 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
         .remove(key)?
         .iter()
         .map(|sub| {
-            let kept = door::read(conn, TABLE, sub)
-                .ok()
+            let ticket = Ticket::of(conn, sub);
+            let word = ticket
+                .has_step()
+                .then(|| table.state(ticket.id()))
                 .flatten()
-                .filter(|kept| !kept.state.is_empty());
-            let word = kept
-                .as_ref()
-                .and_then(|kept| table.state(&kept.state))
                 .map(|state| state.word);
             let row = rows.iter().find(|row| row["key"] == sub.as_str());
             let title = row.map_or("", |row| row["title"].as_str().unwrap_or(""));
@@ -40,8 +37,8 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
                 started,
                 json!({"key": sub, "title": title, "state": shown,
                     "label": shown.unwrap_or(NOT_STARTED),
-                    "running": !live_sessions_of(conn, sub).is_empty(),
-                    "since": kept.as_ref().map(|kept| clock::stamp(kept.since))}),
+                    "running": !ticket.sessions(conn).is_empty(),
+                    "since": ticket.since().map(clock::stamp)}),
             )
         })
         .collect();

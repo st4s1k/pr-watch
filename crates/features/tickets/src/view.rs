@@ -10,9 +10,10 @@ use prw_core::{clock, jira, settings};
 use serde_json::{json, Value};
 
 use crate::prs::{self, Pr};
+use crate::ticket::Ticket;
 use crate::{
-    auto, button, card, ended, flow, moves, mysession, order, others, prstand, read, stage,
-    storywork, triage, waiting, who,
+    auto, button, card, ended, moves, mysession, order, others, prstand, read, stage, storywork,
+    triage, waiting, who,
 };
 
 const NOBODY: &str = "Nobody";
@@ -492,7 +493,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let rows = data["rows"].as_array().cloned().unwrap_or_default();
     let said = moves::said(conn, clock::now());
     let prs = prs::by_ticket(conn);
-    let steps = flow::steps_of(conn, &all);
+    let steps = Ticket::with_steps(conn, &all);
     let needs = order::needs(conn, &all);
     let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
     let heads: HashSet<&str> = all
@@ -550,7 +551,7 @@ pub fn answer(state_dir: &std::path::Path, conn: &Connection) -> Value {
     let mut shown = groups(&units, &lines, &data);
     let versions: serde_json::Map<String, Value> = steps
         .iter()
-        .map(|(key, (_, version))| (key.clone(), json!(version.to_string())))
+        .map(|(key, ticket)| (key.clone(), json!(ticket.version().to_string())))
         .collect();
     for group in &mut shown {
         let mut rows: Vec<Value> = group["rows"].as_array().cloned().unwrap_or_default();
@@ -596,7 +597,7 @@ pub fn groups_of(state_dir: &std::path::Path, conn: &Connection, asked: &[&str])
         }
     }
     // the stories whose plan or build session lives, on the story or on one of its subtasks
-    let started: Vec<String> = flow::live_keys(conn)
+    let started: Vec<String> = Ticket::working_keys(conn)
         .iter()
         .map(|key| {
             rows.get(key)

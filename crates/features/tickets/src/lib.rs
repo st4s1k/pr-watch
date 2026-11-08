@@ -12,7 +12,6 @@ mod card;
 mod changes;
 mod claims;
 mod cleanup;
-mod click;
 mod comments;
 mod decisions;
 mod dialog;
@@ -62,6 +61,7 @@ mod storymap;
 mod storywork;
 mod strays;
 mod testing;
+pub mod ticket;
 mod triage;
 mod unsent;
 mod view;
@@ -85,7 +85,6 @@ pub use autofix::{flip as fully_automatic, start_choice};
 pub use button::stopped;
 pub use changes::{add as add_instruction, edit as edit_instruction, remove as remove_instruction};
 pub use claims::{claim, held, unclaim};
-pub use click::{press, STALE};
 pub use comments::listed as comments;
 pub use decisions::{ask_architect, standing as standing_decisions};
 pub use dialog::choose as choose_in_window;
@@ -103,6 +102,8 @@ pub use repomove::{move_repo, Restart};
 pub use round::{lines as round_lines, press as press_round, One as Asked};
 pub use statuses::shown as jira_moves;
 pub use storymap::of as story_map;
+use ticket::Ticket;
+pub use ticket::STALE;
 pub use view::{answer, groups_of};
 pub use words::{
     ask, asked as open_question, decided, question, step as say_step, ticket_needed,
@@ -119,7 +120,8 @@ pub fn build_it(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    let (ok, line) = press(reg, conn, (key, event::StepEvent::BuildIt), version, now);
+    let (ok, line) =
+        Ticket::of(conn, key).press((conn, reg), event::StepEvent::BuildIt, version, now);
     if !ok {
         return Err(line);
     }

@@ -12,8 +12,8 @@ use prw_sessions::end;
 use serde_json::Value;
 
 use crate::finish::finishes;
-use crate::flow::{live_sessions_of, steps_of};
 use crate::prs::{self, Pr};
+use crate::ticket::Ticket;
 
 /// The steps whose session has nothing left to do once its stay-open time passed: finishing with nobody owed (Finish
 /// in Jira off) and done.
@@ -47,15 +47,15 @@ pub fn run(conn: &mut Connection, state_dir: &Path, rows: &[&Value], now: i64) -
     let (finish_on, stay) = (finishes(state_dir), settings::stay_open_minutes(state_dir));
     let all = prs::by_ticket(conn);
     let mut lines = Vec::new();
-    for (key, (step, _)) in steps_of(conn, rows) {
+    for (key, ticket) in Ticket::with_steps(conn, rows) {
         let ended = all
             .get(&key)
             .and_then(|found| merged_at(conn, found))
             .is_some_and(|merged| stayed(merged, stay, now));
-        if !settled(&step, finish_on) || !ended {
+        if !settled(ticket.id(), finish_on) || !ended {
             continue;
         }
-        for session in live_sessions_of(conn, &key) {
+        for session in Ticket::of(conn, &key).sessions(conn) {
             let line = match end::close(conn, state_dir, &session) {
                 Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),
                 Err(why) => format!("{key}: session {} did not end: {why}", session.id),

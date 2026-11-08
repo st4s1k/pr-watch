@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::moves::lowered;
 use crate::prs::Pr;
+use crate::ticket::Ticket;
 use crate::{claims, ended, remind, step, waiting, words, work};
 
 /// Whose move it is, as the row says it.
@@ -34,29 +35,27 @@ pub fn of(
     blocker: Option<&str>,
     by_itself: bool,
 ) -> Option<Value> {
-    let kept = door::read(conn, "step", key)
-        .ok()
-        .flatten()
-        .filter(|kept| !kept.state.is_empty())?;
+    let ticket = Ticket::of(conn, key);
+    let (state, since) = (ticket.step_word()?, ticket.since()?);
     let table = step::table();
-    let known = table.state(&kept.state)?;
-    let claimed = kept.state == "not_yours" && claims::held(conn, key).is_some();
-    let whose = match (kept.state.as_str(), blocker) {
+    let known = table.state(&state)?;
+    let claimed = state == "not_yours" && claims::held(conn, key).is_some();
+    let whose = match (state.as_str(), blocker) {
         ("waits", Some(sibling)) => format!("waits for {sibling}"),
         _ if claimed => "you claimed it".to_string(),
         _ if ended::of(state_dir, conn, key).is_some() => "yours".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
-    let text = if kept.state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
-        waiting::builds_by_itself(kept.since)
+    let text = if state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
+        waiting::builds_by_itself(since)
     } else if whose.is_empty() {
         known.word.to_string()
     } else {
         format!("{} · {whose}", known.word)
     };
     Some(
-        json!({"state": kept.state, "word": known.word, "version": kept.version.to_string(), "text": text,
-        "reminded": remind::said(conn, "step", key, kept.since), "asks": words::asked(conn, key),
+        json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
+        "reminded": remind::said(conn, "step", key, since), "asks": words::asked(conn, key),
         "needed": words::needed(conn, key), "repo": work::work_of(conn, key).map(|work| work.repo)}),
     )
 }

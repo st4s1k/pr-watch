@@ -7,14 +7,13 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use prw_core::door;
 use prw_core::gh::{Failed, Gh};
 use prw_core::git::{said, Git};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, paths, settings};
 
-use crate::flow::TABLE;
+use crate::ticket::Ticket;
 use crate::{prs, words, work};
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -182,10 +181,7 @@ pub fn open(
 ) -> Result<String, String> {
     let ticket = paths::ticket_of(key);
     let part = ticket != key;
-    let step = door::read(conn, TABLE, ticket)
-        .ok()
-        .flatten()
-        .map(|kept| kept.state);
+    let step = Ticket::of(conn, ticket).kept_state().map(String::from);
     let Some(here) = work::work_of(conn, key).filter(|here| !here.repo.is_empty()) else {
         return Err(format!(
             "{key} has no repo and no folder yet: nothing to open a PR from"

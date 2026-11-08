@@ -13,7 +13,7 @@ use prw_core::store::Connection;
 use prw_core::{keep, log};
 use serde_json::{json, Value};
 
-use crate::flow::live_sessions_of;
+use crate::ticket::Ticket;
 use crate::work::last_session;
 
 const TOOL: &str = "AskUserQuestion";
@@ -88,7 +88,8 @@ fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
 /// "text", "header", "choices", "multi"}; none once each question was clicked.
 pub fn of(conn: &Connection, key: &str) -> Option<Value> {
     let session = last_session(conn, key)?;
-    live_sessions_of(conn, key)
+    Ticket::of(conn, key)
+        .sessions(conn)
         .iter()
         .any(|one| one.id == session.id)
         .then_some(())?;

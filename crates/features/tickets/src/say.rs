@@ -8,7 +8,8 @@ use serde_json::{json, Value};
 
 use crate::plan::Plan;
 use crate::prs::Pr;
-use crate::{dialog, ended, flow, words, work};
+use crate::ticket::Ticket;
+use crate::{dialog, ended, words};
 
 const YOU: &str = "You:";
 const NOT_YOU: &str = "Nothing for you now:";
@@ -55,7 +56,8 @@ fn opened(prs: &[Pr]) -> String {
 }
 
 fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
-    let session = flow::live_sessions_of(conn, key)
+    let session = Ticket::of(conn, key)
+        .sessions(conn)
         .into_iter()
         .next()
         .map_or("no session".to_string(), |one| one.job);
@@ -68,7 +70,7 @@ fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
 /// The card's {"say", "owner", "tone"} for `key`: the delivery's end first, then what waits for you (Claude Code's
 /// dialog, a question), then the step it is on.
 pub fn of(state_dir: &Path, conn: &Connection, key: &str, plan: &Plan, prs: &[Pr]) -> Value {
-    let step = work::step_of(conn, key);
+    let step = Ticket::of(conn, key).step_word();
     let step = step.as_deref();
     let (say, yours) = if step == Some("done") {
         return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});

@@ -5,14 +5,14 @@
 //!
 //! How a sender is found (a future sender is found by the same rule):
 //! - A sender file is a source file under `crates/` outside its tests that calls the door: `move_key(`,
-//!   `move_step(`, `move_as(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
+//!   `move_as(`, `.press(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
 //!   not one. A `PrEvent::Word` or `StepEvent::Word` stands in its text for the quoted word it keeps.
 //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
 //!   word, a move by name), or, for the `pr` table, when the lookup of `Ctx::advance` picks it: for each `who` of
 //!   the row that some `.advance(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session` in a file
 //!   that calls `.advance(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
 //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
-//!   of a `move_step(`, `move_by_you(` or `question_move(` tuple, or the fourth argument of `mov(`; the table is the `tbl` of the Call
+//!   of a ticket's `.advance((conn, reg), (`, `.move_as((conn, reg), (`, `.press((conn, reg), ` or `self.call(` (spaces ignored), or a `question_move(` tuple, or the fourth argument of `mov(`; the table is the `tbl` of the Call
 //!   or the table of the function.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -132,16 +132,10 @@ fn senders() -> Vec<(String, String)> {
         .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
         .filter(|(_, code)| {
             !code.contains("pub fn table() -> TableDef")
-                && [
-                    "move_key(",
-                    "move_step(",
-                    "move_as(",
-                    "question_move(",
-                    "mov(",
-                ]
-                .iter()
-                .chain(ADVANCES.iter())
-                .any(|call| code.contains(call))
+                && ["move_key(", ".press(", "move_as(", "question_move(", "mov("]
+                    .iter()
+                    .chain(ADVANCES.iter())
+                    .any(|call| code.contains(call))
         })
         .map(|(path, code)| (path.display().to_string(), code))
         .collect()
@@ -155,8 +149,10 @@ fn quoted(text: &str) -> Vec<&str> {
 /// The sender sites that name an event: (table, word, file).
 fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
     let by_function = [
-        ("move_step(", "step"),
-        ("move_by_you(", "step"),
+        (".advance((conn, reg), (", "step"),
+        (".move_as((conn, reg), (", "step"),
+        (".press((conn, reg), ", "step"),
+        ("self.call(", "step"),
         ("question_move(", "question"),
     ];
     let by_tbl = [
@@ -168,8 +164,10 @@ fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
     ];
     let mut sites = Vec::new();
     for (file, code) in files {
+        let flat: String = code.chars().filter(|c| !c.is_whitespace()).collect();
         for (call, table) in by_function {
-            for part in code.split(call).skip(1) {
+            let call: String = call.chars().filter(|c| !c.is_whitespace()).collect();
+            for part in flat.split(call.as_str()).skip(1) {
                 let tuple = part.split(')').next().unwrap_or_default();
                 if let Some(word) = quoted(tuple).first() {
                     sites.push((table, word.to_string(), file.clone()));

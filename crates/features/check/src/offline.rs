@@ -13,6 +13,7 @@ pub fn pause_cut_passes(state_dir: &Path, registry: &Registry, conn: &mut Connec
         reg: registry,
         now,
         auto_push: settings::auto_push(state_dir),
+        auto_fix: settings::auto_fix(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
     prw_reviews::act::offline(&mut ctx, state_dir);

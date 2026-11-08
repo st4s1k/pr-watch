@@ -37,6 +37,7 @@ pub async fn run(app: &App, press: Press, request: &Value) -> Response {
             reg: &shared.registry,
             now: clock::now(),
             auto_push: settings::auto_push(&shared.state_dir),
+            auto_fix: settings::auto_fix(&shared.state_dir),
             auto_merge: settings::auto_merge(&shared.state_dir),
         };
         press(&mut ctx, &shared.state_dir, request)

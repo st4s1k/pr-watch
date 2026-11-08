@@ -76,7 +76,14 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
     let mut found: Vec<Problem> = last
         .values()
         .filter_map(|one| {
-            let state = registry.table(&one.tbl)?.state(&one.to)?;
+            let state = *registry.table(&one.tbl)?.state(&one.to)?;
+            let state = prw_pr::autofix::lived(
+                &conn,
+                settings::auto_fix(state_dir),
+                &one.tbl,
+                &one.key,
+                state,
+            );
             let (limit, at) = (state.limit?, clock::parse(&one.at)?);
             let minutes = (now - at) / 60;
             (minutes > i64::from(limit)).then(|| {

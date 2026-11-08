@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR of yours in Fixing with Auto-fix off waits on you
+
+- **Fixed** With Auto-fix off, a PR of yours in Fixing says "Fixing · you". It is no longer parked at 70 minutes and raises
+  no flow alarm. It reminds you after 4 hours, like every wait on you.
+- **Fixed** Where Auto-fix off leaves open work to you, `actions.log` gets one line for the stay: "Auto-fix is off for
+  this PR". It is not repeated at each check.
+
 ## v1.320.2 · 2026-11-08
 
 ### A PR of yours in Fixing with Auto-fix off leaves Fixing when nothing is open

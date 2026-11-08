@@ -129,11 +129,11 @@ pub fn switch(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         Ok(found) => found,
         Err(why) => return (false, why),
     };
-    if !autofix::global(state_dir) {
+    if !settings::auto_fix(state_dir) {
         return (false, format!("{toast}: Auto-fix is off in Settings"));
     }
     let on = request["on"].as_bool() == Some(true);
-    if let Err(why) = keep::put_switch(ctx.conn, &key, autofix::SWITCH, on) {
+    if let Err(why) = keep::put_switch(ctx.conn, &key, prw_pr::autofix::SWITCH, on) {
         return (false, format!("{toast}: not kept: {}", why.line));
     }
     if on {

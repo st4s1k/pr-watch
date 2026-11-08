@@ -60,6 +60,7 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             continue;
         }
         if !autofix::on(ctx.conn, state_dir, &key)? {
+            off_once(ctx, &key, &kept.job)?;
             continue;
         }
         let place = (
@@ -114,6 +115,20 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             }
             start_or_ask(ctx, state_dir, (&key, &kept), (&picture, &open))?;
         }
+    }
+    Ok(())
+}
+
+/// The note that the skip was logged (key: the fix job); a new stay in Fixing is a new job.
+const SKIPPED: &str = "fixoff";
+
+/// One line in actions.log for a Fixing stay that Auto-fix off leaves to you, not one at each check.
+fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
+    if keep::note_get(ctx.conn, SKIPPED, job)?.is_none() {
+        keep::note_put(ctx.conn, SKIPPED, job, "1")?;
+        log::action(&format!(
+            "{key}: Auto-fix is off for this PR: the open work waits for you"
+        ));
     }
     Ok(())
 }

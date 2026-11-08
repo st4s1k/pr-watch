@@ -53,6 +53,7 @@ mod first_run;
 mod fix_beside_ticket;
 mod fix_start_fails;
 mod fix_threads;
+mod fixing_yours;
 mod ground_and_door;
 mod guard;
 mod guard_gh_api;

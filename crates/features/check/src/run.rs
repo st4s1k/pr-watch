@@ -113,6 +113,7 @@ pub fn once(
         reg: registry,
         now,
         auto_push: settings::auto_push(state_dir),
+        auto_fix: settings::auto_fix(state_dir),
         auto_merge: settings::auto_merge(state_dir),
     };
     oldrows::fold_all(&mut ctx, &repos)?;

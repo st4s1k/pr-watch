@@ -65,11 +65,19 @@ pub fn sub(key: &str, status: (&str, &str), parent: &str) -> Value {
 
 /// GitHub's world: these PRs of yours are open or merged, each named for its ticket.
 pub fn github(w: &World, prs: &[(u32, &str, &str)]) {
+    github_with(w, prs, &json!({}));
+}
+
+/// `github`, with these fields added to each PR.
+pub fn github_with(w: &World, prs: &[(u32, &str, &str)], more: &Value) {
     let nodes: Vec<(u32, Value)> = prs
         .iter()
         .map(|(number, ticket, state)| {
             let ended = *state != "open";
-            let extra = json!({"merged": *state == "merged", "closed": ended});
+            let mut extra = json!({"merged": *state == "merged", "closed": ended});
+            for (name, value) in more.as_object().expect("more") {
+                extra[name] = value.clone();
+            }
             (
                 *number,
                 node(*number, "me", &format!("{ticket} Do the thing"), extra),

@@ -106,6 +106,13 @@ impl Repo {
     }
 }
 
+/// The global Auto-fix switch (`auto_fix.on`): on unless the config says off.
+pub fn auto_fix(state_dir: &Path) -> bool {
+    config(state_dir)["auto_fix"]["on"]
+        .as_bool()
+        .unwrap_or(true)
+}
+
 /// The global Auto-push switch (`auto_push.on`): on unless the config says off.
 pub fn auto_push(state_dir: &Path) -> bool {
     config(state_dir)["auto_push"]["on"]

@@ -338,6 +338,22 @@ fn card<'a>(status: &'a Value, key: &str) -> &'a Value {
 }
 
 #[test]
+fn a_fixing_card_names_the_fix_session_while_auto_fix_is_on() {
+    let s = Sandbox::new(PRW);
+    world(&s);
+    let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    let on = s.prw(&["switch", "orders#167", "auto_fix", "on"]);
+    assert_eq!(on.code, 0, "{}", on.err);
+    let server = Server::start(&s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    assert_eq!(
+        card(&status, "orders#167")["stateName"],
+        "Fixing · fix session"
+    );
+}
+
+#[test]
 fn prw_serve_gives_the_cards() {
     let s = Sandbox::new(PRW);
     world(&s);
@@ -354,7 +370,7 @@ fn prw_serve_gives_the_cards() {
     let status = get("/api/status").json();
     reads(&status, "status");
     let fixing = card(&status, "orders#167");
-    assert_eq!(fixing["stateName"], "Fixing · fix session");
+    assert_eq!(fixing["stateName"], "Fixing · you");
     assert_eq!(
         card(&status, "orders#170")["stateName"],
         "Behind main · PR Watch"
@@ -364,7 +380,7 @@ fn prw_serve_gives_the_cards() {
     assert!(
         missing
             .iter()
-            .any(|m| m["kind"] == "findings" && m["say"] == "2 findings · fix session"),
+            .any(|m| m["kind"] == "findings" && m["say"] == "2 findings · you"),
         "{missing:?}"
     );
     assert_eq!(fixing["ready"]["ready"], false);

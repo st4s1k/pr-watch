@@ -52,6 +52,11 @@ fn late(s: &Sandbox, now: &str, key: &str) -> Value {
         .unwrap_or_else(|| panic!("no Late row {id} in {found}"))
 }
 
+fn auto_fix_on(s: &Sandbox, key: &str) {
+    let on = s.prw(&["switch", key, "auto_fix", "on"]);
+    assert_eq!(on.code, 0, "{}", on.err);
+}
+
 fn fixing_pr(s: &Sandbox, at: &str) {
     let picture = json!({
         "key": "orders#182", "mine": true, "head": "h1", "base": "main", "main": "main", "findings": 1,
@@ -84,8 +89,25 @@ fn with_checks_on_a_late_row_names_its_states_own_action() {
 fn a_fixing_pr_gets_the_fixing_line_not_the_debating_one() {
     let s = sandbox(120);
     fixing_pr(&s, "2026-11-08T09:00:00Z");
+    auto_fix_on(&s, "orders#182");
     let row = late(&s, "2026-11-08T10:11:00Z", "pr:orders#182");
     assert_eq!(row["fix"], FIXING);
+}
+
+#[test]
+fn with_auto_fix_off_a_fixing_pr_raises_no_late_row() {
+    let s = sandbox(120);
+    fixing_pr(&s, "2026-11-08T09:00:00Z");
+    let found = s
+        .prw_at("2026-11-08T10:11:00Z", &["health", "--json"])
+        .json();
+    let ids: Vec<_> = found["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap_or_default().to_string())
+        .collect();
+    assert!(!ids.iter().any(|id| id == "late:pr:orders#182"), "{ids:?}");
 }
 
 #[test]
@@ -113,6 +135,11 @@ fn every_state_with_a_limit_has_a_line_of_its_own() {
         }
     }
     assert!(rows.len() >= 20, "{rows:?}");
+    db.execute(
+        "INSERT INTO switches (key, name, value) VALUES ('pr-fixing', 'auto_fix', 1)",
+        [],
+    )
+    .unwrap();
     let mut seen = HashSet::new();
     for id in rows {
         let fix = late(&s, "2026-11-08T08:00:00Z", &id)["fix"]
@@ -131,6 +158,7 @@ fn every_state_with_a_limit_has_a_line_of_its_own() {
 fn a_parked_pr_says_parked_and_when() {
     let s = sandbox(120);
     fixing_pr(&s, "2026-11-08T09:00:00Z");
+    auto_fix_on(&s, "orders#182");
     // 75 minutes in Fixing: the picture parks it at 10:15.
     fixing_pr(&s, "2026-11-08T10:15:00Z");
     let row = late(&s, "2026-11-08T10:30:00Z", "pr:orders#182");
@@ -142,6 +170,7 @@ fn a_parked_pr_says_parked_and_when() {
     // An unparked key says nothing of it.
     let other = sandbox(120);
     fixing_pr(&other, "2026-11-08T09:00:00Z");
+    auto_fix_on(&other, "orders#182");
     let row = late(&other, "2026-11-08T10:30:00Z", "pr:orders#182");
     assert!(!row["text"].as_str().unwrap().contains("parked"), "{row}");
 }
@@ -150,6 +179,7 @@ fn a_parked_pr_says_parked_and_when() {
 fn a_move_out_of_the_state_clears_the_park_time_with_the_flag() {
     let s = sandbox(120);
     fixing_pr(&s, "2026-11-08T09:00:00Z");
+    auto_fix_on(&s, "orders#182");
     fixing_pr(&s, "2026-11-08T10:15:00Z");
     let read = || {
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();

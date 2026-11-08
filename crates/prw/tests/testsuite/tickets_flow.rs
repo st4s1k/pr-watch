@@ -7,7 +7,7 @@ use crate::common;
 
 use common::jiraworld::issue;
 use common::server::Server;
-use common::ticketworld::{check, github, jira_of, kept, row, sub, world};
+use common::ticketworld::{check, github, github_with, jira_of, kept, row, sub, world};
 use common::World;
 use serde_json::{json, Value};
 
@@ -256,6 +256,42 @@ fn a_state_that_waits_for_you_reminds_once_after_its_hours() {
     assert!(row(&w, "API-2")["stage"]["reminded"]
         .as_str()
         .is_some_and(|at| !at.is_empty()));
+}
+
+/// A PR of yours in Fixing with Auto-fix off and a finding open waits on you: it reminds after 4 hours, once.
+#[test]
+fn fixing_with_auto_fix_off_reminds_after_four_hours() {
+    let jira = jira_of(&one_task(("In Progress", "indeterminate")));
+    let w = world(&jira);
+    let finding = json!({"id": "t1", "isResolved": false, "isOutdated": false, "path": "a.rs", "line": 1,
+        "comments": {"nodes": [{"author": {"login": "me"}, "body": "rename it", "url": "https://x/t1",
+            "createdAt": "2026-11-02T08:00:00Z"}]}});
+    let more = json!({"reviewThreads": {"nodes": [finding]}});
+    github_with(&w, &[(167, "API-2", "open")], &more);
+    let notes = w.s.home().join("notices.log");
+    let notes = notes.to_str().unwrap().to_string();
+    let run = |now: &str| {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[("PRW_NOTIFY_LOG", &notes)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    let told = || {
+        std::fs::read_to_string(&notes)
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    run("2026-11-02T09:00:00Z");
+    let fixing = w.run(&[], "", &["state", "list", "pr", "--json"]).json();
+    assert!(fixing.to_string().contains("\"fixing\""), "{fixing}");
+    run("2026-11-02T12:59:00Z");
+    assert!(told().is_empty(), "{:?}", told());
+    run("2026-11-02T13:01:00Z");
+    assert_eq!(told().len(), 1, "{:?}", told());
+    assert!(told()[0].contains("orders#167"), "{:?}", told());
+    run("2026-11-02T14:00:00Z");
+    assert_eq!(told().len(), 1, "once");
 }
 
 #[test]

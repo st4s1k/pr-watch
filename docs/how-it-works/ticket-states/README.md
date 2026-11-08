@@ -38,7 +38,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Not yours | you | none |
 | Ticket's step | Over | app · next subtask | none |
 | PR | In review | review session · reads it | 10 min |
-| PR | Fixing | your session first | 70 min |
+| PR | Fixing | your session first, else fix session | 70 min |
 | PR | Waits for GitHub | CI, teammates · approve | 12 h |
 | PR | Pushing | app · one commit | 55 min |
 | PR | Staged | app · waits | 12 h |
@@ -54,6 +54,8 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Merge refused | you | 12 h |
 | PR | Merging | app · Auto-merge | 10 min |
 | PR | Merged | ticket goes to Finishing | none |
+
+With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you.
 
 ## Sessions
 

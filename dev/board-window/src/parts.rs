@@ -51,6 +51,8 @@ pub struct Fact {
     pub value: String,
     pub what: String,
     pub tone: Tone,
+    /// The words after the number take the tone too (a new Done), else they stay dim
+    pub lit: bool,
 }
 
 pub fn fact(value: impl ToString, what: impl Into<String>, tone: Tone) -> Fact {
@@ -58,6 +60,7 @@ pub fn fact(value: impl ToString, what: impl Into<String>, tone: Tone) -> Fact {
         value: value.to_string(),
         what: what.into(),
         tone,
+        lit: false,
     }
 }
 
@@ -74,7 +77,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         };
         ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
         if !f.what.is_empty() {
-            cut(ui, &f.what, regular(BODY), TEXT3);
+            cut(ui, &f.what, regular(BODY), if f.lit { colour } else { TEXT3 });
         }
     }
 }

@@ -151,6 +151,14 @@ fn week_pills(u: &Usage, goes_on: &str) -> Vec<(String, Tone, String)> {
 /// One figure: its name, value, tone, pills beside the value, and its note
 type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 
+/// When the week runs out, red; or "Not before <reset>" in green when it lasts to the reset
+pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
+    match runs_out(u) {
+        Some(x) => (when(x), Tone::Bad),
+        None => (format!("Not before {reset}"), Tone::Good),
+    }
+}
+
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out) as label and value rows, as in
 /// a properties panel: a window of 700 pt or more has two rows in each of two columns, a narrower one four in one. With no
 /// usage line the reason is said in red and no figure is drawn: a number it cannot read is never 0
@@ -162,10 +170,7 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
         return;
     };
     let reset = line.reset();
-    let (runs, tone) = match runs_out(u) {
-        Some(x) => (when(x), Tone::Bad),
-        None => ("Not this week".to_string(), Tone::Good),
-    };
+    let (runs, tone) = runs_words(u, &reset);
     // a plan with no 5-hour limit has no such figure
     let window = line.window.map(|w| ("5-hour window", format!("{w:.0} %"), Tone::Plain, vec![], format!("Resets {}", line.window_resets)));
     let all: Vec<Figure> = window.into_iter().chain([
@@ -305,6 +310,7 @@ pub struct Swatch {
 pub enum Mark {
     Line,
     Dashed,
+    Dotted,
     Band,
 }
 
@@ -322,6 +328,14 @@ impl Swatch {
             name: name.into(),
             colour,
             kind: Mark::Dashed,
+        }
+    }
+
+    pub fn dotted(name: impl Into<String>, colour: Color32) -> Self {
+        Swatch {
+            name: name.into(),
+            colour,
+            kind: Mark::Dotted,
         }
     }
 
@@ -355,6 +369,11 @@ fn paint(ui: &Ui, s: &Swatch, r: egui::Rect) {
             for i in 0..3 {
                 let x = r.left() + i as f32 * 5.0;
                 p.line_segment([egui::pos2(x, y), egui::pos2(x + 3.0, y)], (2.0, s.colour));
+            }
+        }
+        Mark::Dotted => {
+            for i in 0..5 {
+                p.circle_filled(egui::pos2(r.left() + 1.0 + i as f32 * 3.0, y), 0.5, s.colour);
             }
         }
         Mark::Band => {

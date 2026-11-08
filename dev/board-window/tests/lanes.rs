@@ -486,3 +486,12 @@ fn the_tests_lane_has_a_runner_and_a_test_runs_part() {
     }
 }
 
+
+#[test]
+fn runner_rows_read_the_lane_header_words() {
+    for (key, name) in prw_dev::runners::RUNNERS {
+        let lane = if key.is_empty() { "queue" } else { key };
+        let head = prw_dev::read::lanes(&saved()).into_iter().find(|l| l.key == lane).unwrap();
+        assert_eq!(name, head.name, "the Runners row of {lane}");
+    }
+}

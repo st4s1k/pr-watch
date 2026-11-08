@@ -21,6 +21,7 @@ pub mod outcome;
 pub mod picture;
 pub mod pictures;
 pub mod pr;
+pub mod request;
 pub mod seen;
 pub mod waits;
 

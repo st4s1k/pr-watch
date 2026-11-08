@@ -6,9 +6,9 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, usage, Failure};
 
 use crate::engine::{Answer, Ctx};
-use crate::flow::next;
 use crate::jobs::Job;
-use crate::pr::{self, Pr};
+use crate::pr::Pr;
+use crate::request::PullRequest;
 
 /// The job's kind: its id starts with it.
 fn kind_of(job: &str) -> &str {
@@ -27,7 +27,8 @@ pub fn apply_because(
     job: &str,
     because: Option<&str>,
 ) -> Result<Answer, Failure> {
-    let (kept, state) = ctx.row(key)?;
+    let pr = PullRequest::load(ctx, key)?;
+    let (kept, state) = (pr.kept(), pr.state());
     let outcome = Job::parse(kind_of(job))
         .and_then(|job| job.outcome(word))
         .ok_or_else(|| {
@@ -36,7 +37,7 @@ pub fn apply_because(
                 kind_of(job)
             ))
         })?;
-    let mut answer = Answer::new(key, pr::id(state));
+    let mut answer = Answer::new(key, pr.id());
     match keep::done_state(ctx.conn, key, job)? {
         Done::Taken => {
             answer.why = format!("{job} was done already");
@@ -59,7 +60,7 @@ pub fn apply_because(
         return Ok(answer);
     }
     let picture = ctx.picture(key)?;
-    let to = next(state, outcome, &picture).ok_or_else(|| {
+    let to = state.next(outcome, &picture).ok_or_else(|| {
         refused(format!(
             "{word} does not end what {} runs",
             ctx.word(&kept.state)
@@ -71,7 +72,7 @@ pub fn apply_because(
         Who::App
     };
     let why = because.map_or_else(|| format!("{job} done: {word}"), str::to_string);
-    answer = ctx.advance(key, &kept, to, who, &why)?;
+    answer = pr.advance(ctx, to, who, &why)?;
     keep::put_done(ctx.conn, key, job, word, true, ctx.now)?;
     take_waiting(ctx, key, &mut answer)?;
     Ok(answer)

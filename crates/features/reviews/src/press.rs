@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_core::{clock, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_push::key_of;
 use prw_sessions::{end, record};
 use serde_json::{json, Value};
@@ -53,9 +53,7 @@ fn named(state_dir: &Path, request: &Value) -> Result<(String, String), Said> {
 
 fn target(ctx: &Ctx, state_dir: &Path, request: &Value) -> Result<Target, Said> {
     let (key, toast) = named(state_dir, request)?;
-    let open = ctx
-        .row(&key)
-        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed));
+    let open = PullRequest::is_open_at(ctx, &key);
     let Some(picture) = ctx.picture(&key).ok().filter(|_| open) else {
         return Err(no(format!("{toast} is not an open PR")));
     };

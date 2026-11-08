@@ -7,9 +7,9 @@ use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{checkouts, clock, keep, lent};
 use prw_pr::engine::Ctx;
-use prw_pr::flow::takes;
 use prw_pr::items::{self, DETAIL, ITEM, OPEN_FINDING};
 use prw_pr::moves::{self, WHAT};
+use prw_pr::request::PullRequest;
 use prw_push::key_of;
 use serde_json::json;
 
@@ -27,11 +27,11 @@ pub fn change(
     (what, why, finding): (&str, Option<&str>, Option<&str>),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    let (kept, state) = ctx.row(&key)?;
-    if matches!(state, prw_pr::pr::Pr::Merged | prw_pr::pr::Pr::Closed) {
+    let pr = PullRequest::load(ctx, &key)?;
+    if !pr.is_open() {
         return Err(refused(format!(
             "{key} is {}: nothing to change",
-            ctx.word(&kept.state)
+            ctx.word(&pr.kept().state)
         )));
     }
     if let Some(finding) = finding {
@@ -86,8 +86,8 @@ pub fn change(
     moves::replace_older(ctx, &key, &id)?;
     lend(ctx, state_dir, (repo, number))?;
     let picture = ctx.picture(&key)?;
-    if let Some(to) = takes(state, &picture) {
-        ctx.advance(&key, &kept, to, Who::App, "a change was handed")?;
+    if let Some(to) = pr.takes(&picture) {
+        pr.advance(ctx, to, Who::App, "a change was handed")?;
     }
     if let Some(session) = tell::holder(ctx.conn, &key) {
         let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));

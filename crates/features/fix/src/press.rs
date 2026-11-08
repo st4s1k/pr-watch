@@ -8,7 +8,7 @@ use prw_core::table::Who;
 use prw_core::{keep, settings};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_push::checkout::{self, Press};
 use prw_push::key_of;
 use prw_sessions::{owner, record};
@@ -35,10 +35,8 @@ fn pr_of(
     }
     let key = key_of(name, number);
     let toast = format!("{name} #{number}");
-    let open = ctx
-        .row(&key)
-        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
-        && ctx.picture(&key).is_ok_and(|picture| picture.mine);
+    let open =
+        PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if open {
         Ok((key, name.into(), number, toast))
     } else {
@@ -226,19 +224,28 @@ fn moved_on(
         Some(line) => format!("{done}; {line}"),
         None => done,
     };
-    let Ok((kept, Pr::YourCall)) = ctx.row(key) else {
+    let Some(pr) = PullRequest::load(ctx, key)
+        .ok()
+        .filter(PullRequest::is_your_call)
+    else {
         return (true, clean);
     };
-    let to = match kept.why.as_str() {
+    let rebase = match pr.kept().why.as_str() {
         why if !why.contains(UNSAVED) => return (true, clean),
-        why if why.starts_with(FIX_STOPPED) => Pr::Fixing,
-        why if why.starts_with(REBASE_STOPPED) => Pr::BehindMain,
+        why if why.starts_with(FIX_STOPPED) => false,
+        why if why.starts_with(REBASE_STOPPED) => true,
         _ => return (true, clean),
     };
-    if let Err(why) = ctx.advance(key, &kept, to, Who::You, "Unsaved changes thrown away") {
+    let why = "Unsaved changes thrown away";
+    let sent = if rebase {
+        pr.fall_behind(ctx, Who::You, why)
+    } else {
+        pr.fix_again(ctx, Who::You, why)
+    };
+    if let Err(why) = sent {
         return (false, format!("{clean}, but not sent on: {}", why.line));
     }
-    if to == Pr::BehindMain {
+    if rebase {
         return (
             true,
             format!("{clean}; back in Behind main: the next check rebases it"),

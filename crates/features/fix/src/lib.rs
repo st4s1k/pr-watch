@@ -21,10 +21,11 @@ use std::path::Path;
 use prw_core::git::Git;
 use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 
 /// The job the fix session runs on `key` (its id), or why none runs.
 pub fn fix_job(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-    let (kept, _) = ctx.row(key)?;
+    let kept = PullRequest::load(ctx, key)?.into_kept();
     if kept.job.starts_with("fix-") {
         Ok(kept.job)
     } else {

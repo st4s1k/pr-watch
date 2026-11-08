@@ -2,13 +2,12 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
-use prw_core::door::Kept;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
-use prw_core::{checkouts, door, keep, log, settings};
-use prw_pr::engine::{Ctx, PR};
+use prw_core::{checkouts, keep, log, settings};
+use prw_pr::engine::Ctx;
 use prw_pr::pictures::open_keys;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_sessions::owner;
 
 use crate::rebase::By;
@@ -31,8 +30,9 @@ fn on(ctx: &Ctx, global: bool, key: &str, name: &str) -> Result<bool, Failure> {
 
 /// A PR in Fixing whose fix session has ended and that is behind main: it goes to Behind main, to be rebased. A fix
 /// session that still holds the PR, or fixes staged, keep it where it is.
-fn free_from_fixing(ctx: &mut Ctx, kept: &Kept, key: &str) -> Result<Option<Kept>, Failure> {
-    if kept.state != "fixing" {
+fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
+    let key = pr.key();
+    if pr.kept().state != "fixing" {
         return Ok(None);
     }
     let picture = ctx.picture(key)?;
@@ -45,25 +45,15 @@ fn free_from_fixing(ctx: &mut Ctx, kept: &Kept, key: &str) -> Result<Option<Kept
     {
         return Ok(None);
     }
-    ctx.advance(
-        key,
-        kept,
-        Pr::BehindMain,
-        Who::App,
-        "behind main, no fix session",
-    )?;
-    door::read(ctx.conn, PR, key)
+    pr.fall_behind(ctx, Who::App, "behind main, no fix session")?;
+    PullRequest::read(ctx, key)
 }
 
 /// A PR in Conflicts with main whose base is the branch of a merged PR of yours (GitHub says DIRTY once that branch is
 /// gone, and no trial merge or conflict session can fetch it): its base is set to main, it moves to Behind main and
 /// the rebase takes only its own commits. True when it did.
-fn move_off_merged(
-    ctx: &mut Ctx,
-    state_dir: &Path,
-    kept: &Kept,
-    key: &str,
-) -> Result<bool, Failure> {
+fn move_off_merged(ctx: &mut Ctx, state_dir: &Path, pr: &PullRequest) -> Result<bool, Failure> {
+    let key = pr.key();
     let picture = ctx.picture(key)?;
     let held = prw_sessions::record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
     let (repo, git, number) = rebase::tools(state_dir, key)?;
@@ -83,7 +73,7 @@ fn move_off_merged(
         "base set to {} after #{} merged",
         under.default, under.number
     );
-    ctx.advance(key, kept, Pr::BehindMain, Who::App, &why)?;
+    pr.fall_behind(ctx, Who::App, &why)?;
     rebase::run_under(ctx, state_dir, key, (Some(under), By::Check))?;
     Ok(true)
 }
@@ -94,12 +84,13 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     // Auto-rebase runs only inside the working hours; Rebase now and the conflict session do not wait for them.
     let working = settings::working_at(state_dir, ctx.now);
     for key in keys {
-        let Some(mut kept) = door::read(ctx.conn, PR, &key)? else {
+        let Some(mut pr) = PullRequest::read(ctx, &key)? else {
             continue;
         };
-        if let Some(moved) = free_from_fixing(ctx, &kept, &key)? {
-            kept = moved;
+        if let Some(moved) = free_from_fixing(ctx, &pr)? {
+            pr = moved;
         }
+        let kept = pr.kept();
         let behind = kept.state == "behind_main" && kept.job.starts_with("rebase-");
         let conflict = kept.state == "conflicts_with_main" && kept.job.starts_with("conflict-");
         if behind || conflict {
@@ -116,7 +107,7 @@ fn each(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         if conflict
             && working
             && on(ctx, settings::auto_rebase(state_dir), &key, REBASE_SWITCH)?
-            && move_off_merged(ctx, state_dir, &kept, &key).unwrap_or_else(|why| {
+            && move_off_merged(ctx, state_dir, &pr).unwrap_or_else(|why| {
                 log::action(&why.line);
                 false
             })

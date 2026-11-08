@@ -8,6 +8,7 @@ use prw_core::settings::Repo;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 
 /// `prw_push::checkout::ensure`; a refusal for unsaved changes also moves the PR to Your call, and the refusal is
 /// still returned for the caller's one line in the actions log.
@@ -22,7 +23,7 @@ pub fn ensure(
         found => return found,
     };
     let key = picture.key.as_str();
-    if let Ok((kept, _)) = ctx.row(key) {
+    if let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) {
         let because = format!("{REBASE_STOPPED}: {refusal}. Keep or Throw away");
         let _ = done::apply_because(ctx, key, "your_call", &kept.job, Some(&because));
     }

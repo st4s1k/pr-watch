@@ -17,6 +17,7 @@ use prw_core::{keep, log};
 use prw_pr::debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, ItemRow, SAID};
+use prw_pr::request::PullRequest;
 
 /// A position or a why, in characters.
 const LIMIT: usize = 300;
@@ -120,7 +121,10 @@ pub fn verdict(
         return Err(usage(format!("{word} takes {}", wants.join(" and "))));
     }
     let row = waiting(ctx, key, id)?;
-    let (by, job) = (format!("session:{session}"), ctx.row(key)?.0.job);
+    let (by, job) = (
+        format!("session:{session}"),
+        PullRequest::load(ctx, key)?.into_kept().job,
+    );
     let at = format!("{key}/{id}");
     debate::read(ctx.conn, (key, id))?;
     let ends = |ctx: &mut Ctx, event: &str| {

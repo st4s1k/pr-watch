@@ -4,6 +4,7 @@ use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_pr::request::PullRequest;
 use prw_push::key_of;
 
 const KIND: &str = "claim";
@@ -16,7 +17,7 @@ pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
 /// `prw claim`: this session (the one that runs the word, else a terminal) takes the PR.
 pub fn take(ctx: &mut Ctx, (repo, number): (&str, u64)) -> Result<String, Failure> {
     let key = key_of(repo, number);
-    ctx.row(&key)?;
+    PullRequest::load(ctx, &key)?;
     let who = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     if let Some(other) = held(ctx.conn, &key)?.filter(|other| *other != who) {
         return Err(refused(format!("{key} is claimed by {other}")));

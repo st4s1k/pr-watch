@@ -25,6 +25,14 @@ use prw_tickets::event::StepEvent;
 
 const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
 
+/// The calls that move a PR through `PullRequest::advance`: it, and the methods that name where it goes.
+const ADVANCES: [&str; 4] = [
+    ".advance(",
+    ".fall_behind(",
+    ".fix_again(",
+    ".start_review(",
+];
+
 /// Rows kept with no sender, and senders kept with no row. Each is (table, word, reason). The build of 2026-11-08
 /// put here what the test found and did not fix (the maintainer: report them, one topic or item each). A word that
 /// gets a sender, or a sender that gets its row, fails the test until its line is taken off.
@@ -130,9 +138,9 @@ fn senders() -> Vec<(String, String)> {
                     "move_as(",
                     "question_move(",
                     "mov(",
-                    ".advance(",
                 ]
                 .iter()
+                .chain(ADVANCES.iter())
                 .any(|call| code.contains(call))
         })
         .map(|(path, code)| (path.display().to_string(), code))
@@ -206,9 +214,9 @@ fn advanced_as(files: &[(String, String)]) -> Vec<Who> {
         .into_iter()
         .filter(|who| {
             let name = format!("Who::{who:?}");
-            files
-                .iter()
-                .any(|(_, code)| code.contains(".advance(") && code.contains(&name))
+            files.iter().any(|(_, code)| {
+                ADVANCES.iter().any(|call| code.contains(call)) && code.contains(&name)
+            })
         })
         .collect()
 }

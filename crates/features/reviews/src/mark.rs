@@ -7,7 +7,7 @@ use prw_core::keep;
 use prw_core::settings;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, DETAIL};
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_push::key_of;
 use serde_json::Value;
 
@@ -35,10 +35,8 @@ pub fn finding(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
         return no("which PR?");
     }
     let (key, toast) = (key_of(name, number), format!("{name} #{number}"));
-    let yours = ctx
-        .row(&key)
-        .is_ok_and(|(_, state)| !matches!(state, Pr::Merged | Pr::Closed))
-        && ctx.picture(&key).is_ok_and(|picture| picture.mine);
+    let yours =
+        PullRequest::is_open_at(ctx, &key) && ctx.picture(&key).is_ok_and(|picture| picture.mine);
     if !yours {
         return no(format!("{toast} is not one of your open PRs"));
     }

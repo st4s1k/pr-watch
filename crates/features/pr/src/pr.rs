@@ -248,9 +248,11 @@ fn worded(rows: &[Row]) -> Vec<Move<Pr>> {
         .collect()
 }
 
-/// The word the db keeps for a state.
-pub fn id(state: Pr) -> &'static str {
-    def(state).id
+impl Pr {
+    /// The word the db keeps for a state.
+    pub fn id(self) -> &'static str {
+        def(self).id
+    }
 }
 
 /// The state a db word names, if it names one.
@@ -274,13 +276,13 @@ pub fn table() -> TableDef {
     let table = build("pr", Pr::ALL, def, &first, &worded(&told))
         .quiet(def, &worded(&quiet))
         .undraw(|row| row.from.is_none())
-        .expecting(id(Pr::Merged), THEN_FINISHING)
-        .true_while(&[id(Pr::Merging)], &["open", "merged", "gone"])
-        .true_while(&[id(Pr::Merged)], &["merged", "gone"])
-        .true_while(&[id(Pr::Closed)], &["gone"]);
+        .expecting(Pr::Merged.id(), THEN_FINISHING)
+        .true_while(&[Pr::Merging.id()], &["open", "merged", "gone"])
+        .true_while(&[Pr::Merged.id()], &["merged", "gone"])
+        .true_while(&[Pr::Closed.id()], &["gone"]);
     let rest: Vec<&str> = Pr::ALL
         .iter()
-        .map(|state| id(*state))
+        .map(|state| state.id())
         .filter(|state| table.truth_of(state).is_none())
         .collect();
     table.true_while(&rest, OPEN_FACTS)

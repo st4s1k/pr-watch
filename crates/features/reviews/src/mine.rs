@@ -12,7 +12,7 @@ use prw_pr::done;
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::flow;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_sessions::record;
 use serde::Deserialize;
 
@@ -36,11 +36,11 @@ pub fn first_words(repo: &str, number: &str) -> String {
 /// Review now on your own PR: the PR can be In review, or why it cannot be (another owner holds it). Moves nothing:
 /// the move waits for the review's start (`take_for_review`).
 pub fn can_review(ctx: &Ctx, key: &str) -> Result<(), Failure> {
-    let (kept, state) = ctx.row(key)?;
-    if state == Pr::InReview {
+    let pr = PullRequest::load(ctx, key)?;
+    if pr.is_in_review() {
         return Ok(());
     }
-    review_mover(ctx, &kept.state).map(|_| ())
+    review_mover(ctx, &pr.kept().state).map(|_| ())
 }
 
 /// Who moves the PR In review from `state`, or why nobody may.
@@ -59,18 +59,18 @@ fn review_mover(ctx: &Ctx, state: &str) -> Result<Who, Failure> {
 
 /// The private review of your own PR starts: the PR is In review.
 pub fn take_for_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-    let (kept, state) = ctx.row(key)?;
-    if state == Pr::InReview {
+    let pr = PullRequest::load(ctx, key)?;
+    if pr.is_in_review() {
         return Ok(());
     }
-    let who = review_mover(ctx, &kept.state)?;
-    ctx.advance(key, &kept, Pr::InReview, who, "Review now")?;
+    let who = review_mover(ctx, &pr.kept().state)?;
+    pr.start_review(ctx, who, "Review now")?;
     Ok(())
 }
 
 /// The job of the review you run: the PR's own while In review, else the session's (a check moved the PR on while it ran).
 fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
-    let (kept, _) = ctx.row(key)?;
+    let kept = PullRequest::load(ctx, key)?.into_kept();
     if !ctx.picture(key)?.mine {
         return Err(refused(format!(
             "{key} is not your PR: its review is not private"

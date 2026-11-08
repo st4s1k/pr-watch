@@ -11,6 +11,7 @@ use prw_core::{checkouts, door, keep, log};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, PR};
 use prw_pr::picture::Picture;
+use prw_pr::request::PullRequest;
 use prw_push::lease::{self, Leased};
 
 use crate::attempt::{self, Attempt};
@@ -64,7 +65,7 @@ pub fn run_under(
     key: &str,
     (under, by): (Option<Under>, By),
 ) -> Result<Ran, Failure> {
-    let (kept, _) = ctx.row(key)?;
+    let kept = PullRequest::load(ctx, key)?.into_kept();
     if kept.state != "behind_main" || !kept.job.starts_with("rebase-") {
         return Err(refused(format!(
             "no rebase runs on {key}: it is {}",

@@ -6,6 +6,7 @@ use prw_core::wire::{usage, Failure};
 
 use crate::engine::{Ctx, PR};
 use crate::pr::Pr;
+use crate::request::PullRequest;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Reply {
@@ -32,7 +33,8 @@ impl Reply {
 }
 
 pub fn ask(ctx: &mut Ctx, key: &str, job: &str, verb: &str, by: &str) -> Result<Reply, Failure> {
-    let (kept, state) = ctx.row(key)?;
+    let pr = PullRequest::load(ctx, key)?;
+    let (kept, state) = (pr.kept(), pr.state());
     let owns = kept.job == job;
     match verb {
         "give" if owns => return Ok(Reply::Go),
@@ -60,7 +62,7 @@ pub fn ask(ctx: &mut Ctx, key: &str, job: &str, verb: &str, by: &str) -> Result<
     let owner = if kept.job.is_empty() {
         "nobody".to_string()
     } else {
-        kept.job
+        kept.job.clone()
     };
     Ok(Reply::Wait(format!(
         "{} is run by {owner}",

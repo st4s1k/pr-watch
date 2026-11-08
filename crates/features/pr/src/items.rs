@@ -6,6 +6,7 @@ use prw_core::wire::{refused, usage, Failure};
 use serde::Serialize;
 
 use crate::engine::{Ctx, PR};
+use crate::request::PullRequest;
 
 pub const ITEM: &str = "item";
 /// The note of where an item's fix was made: a worktree or a diff file (key: `<pr>/<item>`).
@@ -44,7 +45,7 @@ pub fn mov(
     job: &str,
     kind: Option<&str>,
 ) -> Result<Moved, Failure> {
-    let (kept, _) = ctx.row(pr)?;
+    let kept = PullRequest::load(ctx, pr)?.into_kept();
     if by != "you" && (job.is_empty() || kept.job != job) {
         return Err(refused(format!(
             "{} does not own {pr}: {} is run by {}",

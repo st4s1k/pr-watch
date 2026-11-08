@@ -44,6 +44,10 @@ board is not installed, a repo with no tickets folder, a `claude -p` run): skip 
 `WORK.md`, so keep the shape step 6 gives: `## In progress` names the active subtasks, one `### <KEY>` block per
 subtask under `## Todo`, an AC item starts with `AC <n>`, a code blocker sits only in the blocker section.
 
+**Hand over to a fresh chat with the `ticket-settle` skill** when a subtask is pushed and recorded, or when a long wait on
+someone other than the user starts; never for a question to the user. A prompt that starts `Resume <KEY>` means that
+skill sent you: load it first. No such skill, or no `mcp__ticket-settle__clear` tool: skip it.
+
 **A story may be done already, in part or in full.** On every start, before step 1, find what is there: the story
 folder and its `WORK.md`, branches with the key (local and on origin), its PRs (open and merged), and the code (step
 4's survey). Start at the first step that is not done. If everything is done, say so and stop.
@@ -339,6 +343,7 @@ yet", so a saved export is enough for a story to be listed.
 | `## Todo`: `### KEY (…), branch \`feature/KEY\` from \`base\`` with `- [ ]` items; a heading naming one of `Where`'s other repos belongs to that repo's row | steps 7–11 from the items, the base, the next item |
 | in a Todo block: `**Drafted:**` (or `draft-KEY/`), `push only after #N merges` (a PR in another repo: `push only after service-b #N merges`), `X → Y once released` | drafted, and what it waits on |
 | `## Acceptance` table (above) | each AC's state |
+| `## Hand-over <name>` (the ticket-settle skill: a session's note to its next chat) | nothing: the board ignores it; keep it free of the rows above |
 | `Check: <AC> waits on <code> from <url>, …` in `WORK.md` (the URLs on that line or on the lines right under it) | the acceptance card: how many URLs answer the code; read every 2 minutes; a URL whose code changes is told to the session (0.37.0, 2 minutes since 0.37.1) |
 | Slack thread links (`https://….slack.com/archives/…`) in `WORK.md`, `SLACK-*.md`, `JIRA-*.md` | the Slack card: each link with its file and the words beside it; keep the words saying what the thread is |
 | the story and subtask keys (H1, subtask table) | the Jira card, read from Jira itself: the tickets as a tree (story, every subtask in order with its status, closed ones too; linked tickets under Jira's own link words, each over its PRs in any repo and their deploy; the closed linked tickets folded into the last line), and what is new (a linked ticket's status, assignee and comments only); a linked ticket's new status, a PR of it that opens, merges or closes, and its deploy ending green or red are told to the session (0.35.0, 0.36.0) |

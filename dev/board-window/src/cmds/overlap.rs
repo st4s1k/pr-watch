@@ -1,4 +1,4 @@
-// `run-queue.sh overlap <item id | title start>`: each other queued item, in any lane, that names a file the item names,
+// `run-queue.sh overlap <item id | title start>`: each other queued or later item, in any lane, that names a file the item names,
 // with the shared files. A name is a word of the item's json or its content files that is a file git tracks in the repo
 // (the dev chat folds the overlapping items by hand at queue time; the runner builds each as it is).
 use crate::reader::donegit::git;
@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: run-queue.sh overlap <item id | title start>";
 
-/// One queued item: its lane, id, title and the text that names its files
+/// One queued or later item: its lane, id, title and the text that names its files
 struct Queued {
     lane: &'static str,
+    later: bool,
     id: String,
     title: String,
     text: String,
@@ -36,12 +37,14 @@ pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeS
     out
 }
 
-/// Every queued item of every lane (never parked, later or done), and the lines of the files that could not be read
+/// Every queued item of every lane, then every later one (never parked or done), and the lines of the files that could not be read
 fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
     let (queue, mut kept) = (tools.join("queue"), Kept::default());
     let (mut out, mut bad) = (vec![], vec![]);
-    for (lane, _) in items::lanes() {
-        let listed = items::fields_in(&mut kept, &queue, lane);
+    let queued_first = [false, true].into_iter().flat_map(|later| items::lanes().into_iter().map(move |(lane, _)| (lane, later)));
+    for (lane, later) in queued_first {
+        let sub = if later { format!("later/{lane}") } else { lane.to_string() };
+        let listed = items::fields_in(&mut kept, &queue, &sub);
         bad.extend(listed.bad);
         for (item, _, path) in listed.rows {
             let mut text = fs::read_to_string(&path).unwrap_or_default();
@@ -50,7 +53,7 @@ fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
                 text.push('\n');
                 text.push_str(&fs::read_to_string(queue.join(c)).unwrap_or_default());
             }
-            out.push(Queued { lane, id: item.id, title: item.title, text });
+            out.push(Queued { lane, later, id: item.id, title: item.title, text });
         }
     }
     (out, bad)
@@ -64,9 +67,9 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
     let tracked: HashSet<String> = listed.split('\0').filter(|f| !f.is_empty()).map(str::to_string).collect();
     let (all, bad) = queued(tools);
     let notread = |lines: &[String]| lines.iter().map(|b| format!("\nnot read: {b}")).collect::<String>();
-    let named: Vec<&Queued> = match all.iter().find(|q| q.id == *arg || q.title == *arg) {
+    let named: Vec<&Queued> = match all.iter().filter(|q| !q.later).find(|q| q.id == *arg || q.title == *arg) {
         Some(q) => vec![q], // an id or a whole title is exact
-        None => all.iter().filter(|q| q.title.starts_with(arg.as_str())).collect(),
+        None => all.iter().filter(|q| !q.later && q.title.starts_with(arg.as_str())).collect(),
     };
     let me = match named.as_slice() {
         [] => return Err(format!("overlap: no queued item {arg}{}", notread(&bad))),
@@ -78,10 +81,11 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, String> {
     if mine.is_empty() {
         lines.push(format!("{} names no file in the repo", me.id));
     } else {
-        for q in all.iter().filter(|q| !(q.lane == me.lane && q.id == me.id)) {
+        for q in all.iter().filter(|q| !(q.lane == me.lane && q.id == me.id && !q.later)) {
             let shared: Vec<String> = files(&q.text, q.lane, &tracked).intersection(&mine).cloned().collect();
             if !shared.is_empty() {
-                lines.push(format!("{}/{} ({}): {}", q.lane, q.id, q.title, shared.join(", ")));
+                let mark = if q.later { " later" } else { "" };
+                lines.push(format!("{}/{}{mark} ({}): {}", q.lane, q.id, q.title, shared.join(", ")));
             }
         }
         if lines.is_empty() {

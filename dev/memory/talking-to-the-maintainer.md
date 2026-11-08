@@ -262,3 +262,13 @@ A question about what a screen does gets an answer from that screen's code (2026
 why a VIP makes a lane paused for usage "unpause". I answered with the runner's VIP rule twice. The real problem was
 the devboard: its queue lost the pause line.
 **How to apply:** for "why does X make Y", first find where Y is drawn and what makes it go. Then answer.
+
+## A tag on every open question
+
+Every question I ask in text gets a short tag of its topic and number, such as [chart-1] or [guard-2]. Questions from
+two topics stay apart, and a reply such as "chart-1 yes" points at one. On 2026-11-08 at 11:22 the maintainer
+answered "(1) yes, (2) ..." to the Errors record and guard questions. Two chart questions had come in between, so I
+took the answer for the chart. They asked for "a pointer somehow, a tag or something".
+
+**How to apply:** tag each question in text, in a quiz header too. When a reply lacks a tag, and two sets of questions
+are open, I ask which set before acting.

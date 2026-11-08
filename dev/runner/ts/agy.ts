@@ -14,19 +14,19 @@ export const AGY_GOES_ON = 'A first session stopped partway: look at the folder\
 // Antigravity's two quota pools, each with its own refusal wait. A build or fix session tries Antigravity's Claude first,
 // then Gemini 4 Argon, then the Claude Code subscription (the maintainer, 2026-11-04: "agy claude -> agy argon -> claude
 // code subscription"); the docs sweep and the errors triage go to the Gemini pool alone, then the subscription, when the
-// model in their settings is a Gemini one (2026-11-08: Gemini 3.8 Flash again, chosen by the settings, not the label; they
-// share Argon's refusal wait: one Google AI Pro Gemini quota); every other session only the Claude pool, then the subscription
-export type Pool = 'claude' | 'gemini'
+// model in their settings is a Gemini one (2026-11-08: Gemini 3.8 Flash again, chosen by the settings, not the label; its
+// own pool, refusal wait and quota line, so Argon's refusal does not rest it); every other session only the Claude pool, then the subscription
+export type Pool = 'claude' | 'gemini' | 'flash'   // flash: Gemini 3.8 Flash, its own wait and quota line
 export const isGemini = (model: string) => model.startsWith('gemini-')
 export const poolsOf = (label: string, s?: Settings): Pool[] => label === 'build' || label === 'fix' ? ['claude', 'gemini']
-  : (label === 'docsweep' || label === 'triage') && s && isGemini(s.model) ? ['gemini'] : ['claude']
+  : (label === 'docsweep' || label === 'triage') && s && isGemini(s.model) ? ['flash'] : ['claude']
 export const ARGON = 'gemini-4-argon'
 // What a pool is called in the log and in the message (2026-11-04: "Antigravity refused" did not say which pool)
-export const poolName = (pool: Pool) => pool === 'gemini' ? "Antigravity's Argon" : "Antigravity's Claude models"
+export const poolName = (pool: Pool) => pool === 'gemini' ? "Antigravity's Argon" : pool === 'flash' ? "Antigravity's Flash" : "Antigravity's Claude models"
 
-// agy's model: the settings' Gemini model (Flash) or else Argon for the Gemini pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
+// agy's model: Argon for the Gemini pool, the settings' Gemini model for the Flash pool; else "opus" in the lane's model is Opus 5.5, any other (sonnet, haiku,
 // default) Sonnet 5.5; its effort low, medium or high (agy has no id above high); its id is the two with a hyphen
-export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? (isGemini(s.model) ? s.model : ARGON) : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
+export const agyName = (s: Settings, pool: Pool = 'claude') => pool === 'gemini' ? ARGON : pool === 'flash' ? s.model : `claude-${s.model.includes('opus') ? 'opus' : 'sonnet'}-5-5`
 export const agyEffort = (s: Settings) => ['low', 'medium', 'high'].includes(s.effort) ? s.effort : 'high'
 export const agyModel = (s: Settings, pool: Pool = 'claude') => `${agyName(s, pool)}-${agyEffort(s)}`
 
@@ -61,7 +61,7 @@ export function refusalUntil(line: string, now: Date) {
 // 2026-11-04: "ok" to skipping Argon under 10 % left and showing the percent)
 export const TOO_LOW = 10
 export type Quota = { percent: number; of: string; until: number }   // of: "the week" or "the five hours"; until: its refill, seconds since 1970
-export function quotaOf(json: string, pool: Pool, now: Date, model = ''): Quota | null {   // model: a Gemini setting reads Flash's family
+export function quotaOf(json: string, pool: Pool, now: Date): Quota | null {
   let read: { at?: number; out?: string }
   try {
     read = JSON.parse(json)
@@ -69,7 +69,7 @@ export function quotaOf(json: string, pool: Pool, now: Date, model = ''): Quota 
     return null
   }
   if (typeof read.at !== 'number' || now.getTime() / 1000 - read.at > 15 * 60) return null
-  const family = pool === 'gemini' ? (isGemini(model) ? 'Gemini Models' : 'Gemini 4 Argon') : 'Claude and GPT models'
+  const family = { claude: 'Claude and GPT models', gemini: 'Gemini 4 Argon', flash: 'Gemini Models' }[pool]
   let low: Quota | null = null
   for (const line of (read.out ?? '').split('\n')) {
     const [fam, limit, left, refill] = line.split('\t')

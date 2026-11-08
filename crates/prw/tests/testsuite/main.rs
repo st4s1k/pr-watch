@@ -66,6 +66,7 @@ mod install;
 mod jira_time;
 mod jira_words;
 mod jobs;
+mod late_fix_lines;
 mod leftovers_goon;
 mod leftovers_guard;
 mod leftovers_locks;

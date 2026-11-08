@@ -4,12 +4,53 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::table::Registry;
-use prw_core::{clock, door, paths, store};
+use prw_core::{clock, door, paths, settings, store};
 
-use crate::Problem;
+use crate::{since_words, Problem};
 
 /// Moves are looked at for a day.
 pub(crate) const DAY: i64 = 24 * 3600;
+
+/// While checks are Manual, only Check now moves a key on, whatever its state.
+const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
+
+/// What moves a key on from a state that has a limit: one line for each, read from the rows that leave it.
+fn state_fix(table: &str, state: &str) -> Option<&'static str> {
+    Some(match (table, state) {
+        ("pr", "in_review") => "Press Check now. The check reads the review's answer and moves the PR on.",
+        ("pr", "fixing") => "Press Check now. If your own session holds the ticket, answer on the card, or wait for that session.",
+        ("pr", "pushing") => "Press Check now. The push ends, and the PR is back In review or in Your call.",
+        ("pr", "behind_main") => "Press Check now. The app rebases the PR onto main, or finds a conflict.",
+        ("pr", "conflicts_with_main") => "Press Check now. The PR is back In review once the conflict session has solved it.",
+        ("pr", "check_failing") => "Press Check now. The PR is back In review once its check passes or the fix is read.",
+        ("pr", "reworking") => "Press Check now. The rework session stages its fixes and the push follows.",
+        ("pr", "merging") => "Press Check now. The merge ends: squashed, or refused and waiting in Merge refused.",
+        ("item", "asked") => "Press Check now. The review gives its verdict on the finding at the next check.",
+        ("item", "debating") => "Press Check now. The review reads your session's answer at the next check.",
+        ("pass", "queued") => "Press Check now. The app starts the queued review, or drops it.",
+        ("pass", "running") => "Press Check now. The review ends when it is done, or the app ends it as hung.",
+        ("pass", "paused") => "Press Check now. The app resumes the paused review, or drops it.",
+        ("session", "starting") => "Press Check now. The session starts working, or the app ends it as stalled.",
+        ("session", "idle") => "Press Check now. A prompt wakes the idle session, or the app ends it.",
+        ("step", "read") => "Press Check now. The plan session reads the ticket and begins its plan.",
+        ("step", "plan") => "Press Check now. The plan session writes the plan, and it waits in Plan ready for you.",
+        ("step", "build") => "Press Check now. The build session moves the ticket to Testing when the work is built.",
+        ("step", "test") => "Press Check now. The build session fixes what fails, or opens the PR.",
+        ("step", "finishing") => "Press Check now. The build session delivers the ticket, or the check ends it as Over.",
+        _ => return None,
+    })
+}
+
+/// `, parked 15:00 UTC` for a key whose park flag is set; the time is left out for a park that did not keep it.
+fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
+    match door::read(conn, table, key) {
+        Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
+            format!(", parked {}", since_words(kept.parked_at))
+        }
+        Ok(Some(kept)) if kept.parked => ", parked".into(),
+        _ => String::new(),
+    }
+}
 
 /// `45 min`, `2 h`, `2 h 5 min`.
 fn spent(minutes: i64) -> String {
@@ -31,6 +72,7 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
         .filter(|one| !one.refused)
         .map(|one| ((one.tbl.as_str(), one.key.as_str()), one))
         .collect();
+    let manual = settings::setting(state_dir, "check_interval").as_u64() == Some(0);
     let mut found: Vec<Problem> = last
         .values()
         .filter_map(|one| {
@@ -38,18 +80,26 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
             let (limit, at) = (state.limit?, clock::parse(&one.at)?);
             let minutes = (now - at) / 60;
             (minutes > i64::from(limit)).then(|| {
-                Problem::new(
+                let problem = Problem::new(
                     &format!("late:{}:{}", one.tbl, one.key),
                     format!("{} {} in {}", one.tbl, one.key, state.word),
                 )
                 .since(
                     at,
                     &format!(
-                        "{}, limit {limit} min, owner {}",
+                        "{}, limit {limit} min, owner {}{}",
                         spent(minutes),
-                        state.owner.word()
+                        state.owner.word(),
+                        parked_words(&conn, &one.tbl, &one.key)
                     ),
-                )
+                );
+                match manual
+                    .then_some(MANUAL_FIX)
+                    .or_else(|| state_fix(&one.tbl, &one.to))
+                {
+                    Some(fix) => problem.with_fix(fix),
+                    None => problem,
+                }
             })
         })
         .collect();

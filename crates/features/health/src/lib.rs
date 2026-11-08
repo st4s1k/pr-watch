@@ -87,7 +87,7 @@ impl Problem {
 }
 
 /// `HH:MM UTC` for today, `YYYY-MM-DD HH:MM UTC` for another day.
-fn since_words(at: i64) -> String {
+pub(crate) fn since_words(at: i64) -> String {
     let stamp = clock::stamp(at);
     let time = &stamp[11..16];
     if clock::day(at) == clock::day(clock::now()) {

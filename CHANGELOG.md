@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Late moves rows name the real fix, and say when checks are Manual or the PR is parked
+
+- **Changed** A Late moves row in Health now has a fix line of its own. While checks are Manual it says
+  "Checks are Manual: press Check now in the header." Otherwise it names what moves that state on, for example
+  Debating: "Press Check now. The review reads your session's answer at the next check."
+- **Added** The row of a parked PR ends with ", parked HH:MM UTC". The park time is kept in a new column,
+  `states.parked_at` (schema 12); a move out of the state clears it with the park flag.
+- **Fixed** The old line, "Open the card that stays in this state.", named no action. It is gone for these rows.
+
 ## v1.320.0 · 2026-11-08
 
 ### A test ties the PR and ticket tables to their senders

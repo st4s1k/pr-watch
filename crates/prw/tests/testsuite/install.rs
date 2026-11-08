@@ -50,6 +50,7 @@ impl World {
             ("prw-verify-changes", None),
             ("write-ticket", None),
             ("prw-ticket-workflow", Some("TEAM.example.md")),
+            ("ticket-settle", None),
         ] {
             let folder = release.join("skills").join(name);
             fs::create_dir_all(&folder).unwrap();
@@ -244,6 +245,10 @@ fn install_writes_the_config_and_the_skills_once() {
         "an extra only on its flag"
     );
     assert!(
+        !skill_link(&w, "ticket-settle").exists(),
+        "ticket-settle comes with the ticket-workflow extra only"
+    );
+    assert!(
         !w.s.home().join(".claude").join("settings.json").exists(),
         "no hook while session_list is off"
     );
@@ -265,6 +270,10 @@ fn install_writes_the_config_and_the_skills_once() {
         .join("TEAM.example.md")
         .is_file());
     assert!(skill_link(&w, "prw-ticket-workflow").exists());
+    assert!(
+        skill_link(&w, "ticket-settle").exists(),
+        "ticket-settle ships next to prw-ticket-workflow"
+    );
 
     // not signed in: no config, one line why
     let out = World::new(&signed_out());

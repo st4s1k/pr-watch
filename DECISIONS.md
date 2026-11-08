@@ -7225,3 +7225,23 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   that drove the old dashboard in Chrome (render budgets, the gallery in every theme, the guard ratchets for raw spacing
   and big files), and the README pictures. Why: since the switch builds kept changing Python the app no longer ships,
   and every skill change was written twice. The maintainer, 2026-11-02: "yes to all three" (queue "The Python goes").
+
+- **A ticket session clears itself with `ticket-settle`, a separate thing from the dev chat's /settle (2026-11-08).**
+  A ticket session writes a `## Hand-over <session name>` section in the ticket's `WORK.md`. It calls the tool
+  `mcp__ticket-settle__clear`. At the turn's end the chat clears, and a prompt resumes the ticket from that section.
+  The mod is `plugins/ticket-settle/`. It has one tool and keeps its flag in its own memory. It is linked into
+  `~/.claude/skills/` like ticketboard. The skill is `skills-prw/ticket-settle`, installed with the ticket-workflow
+  extra. `prw-ticket-workflow` and the team's `ticket-workflow` get one pointer line each. A session PR Watch started
+  gets no tool, because `PR_WATCH_BACKGROUND` is set. The mod reads it with `$.env.get`. A clear there
+  would read as the session's end.
+  The maintainer's three answers, carried by the dev chat on 2026-11-08 at 02:31. One, clear after finished work.
+  Clear during a long wait on someone other than the maintainer (a reviewer, CI, an architect). Never clear on a
+  question to the maintainer. Two, the skill ships with PR Watch, next to `prw-ticket-workflow`. Three, one allow line for the tool in
+  `~/.claude/settings.json` and nothing else in settings.
+  The rule, the maintainer, 2026-11-08 02:27: "settle for ticket-workflow is a separate thing, don't keep all eggs in
+  one basket". It shares no code, file or flag with `dev/skills/settle`, `dev/settle-mod` or `prw-dev settle`. Patterns
+  may be copied, files may not.
+  A tmux run with two sessions showed that the session name, the message socket and the ticketboard pick all hold
+  after a clear. A message sent to the old address still arrives.
+  Why: ticket sessions run long, and every reply rereads the whole chat. The dev chat's clear lives in `dev/` and does
+  not load where ticket sessions run (`dev/topics/ticket-settle.md`).

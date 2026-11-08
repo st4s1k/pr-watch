@@ -14,8 +14,8 @@ use crate::release;
 
 /// A folder of your own of one of these names stays yours and is used, even with `--force`.
 const KEPT: [&str; 1] = ["write-ticket"];
-/// Installed only when asked for: asking is the consent.
-pub const OPTIONAL: [&str; 1] = ["prw-ticket-workflow"];
+/// Installed only when asked for: asking is the consent. `ticket-settle` goes with `prw-ticket-workflow`.
+pub const OPTIONAL: [&str; 2] = ["prw-ticket-workflow", "ticket-settle"];
 
 /// What an install is asked to do.
 pub struct Ask<'a> {

@@ -1,0 +1,8 @@
+{
+  "name": "ticket-settle",
+  "version": "0.1.0",
+  "description": "A tool the ticket-settle skill calls: at the end of the turn the chat clears, then a prompt resumes the ticket from its hand-over in WORK.md. Stays off sessions PR Watch starts.",
+  "author": {
+    "name": "pr-watch maintainer"
+  }
+}

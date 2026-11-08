@@ -96,7 +96,8 @@ fn week(ui: &mut Ui, b: &Board) {
         Some(used) => (format!("{used:.1} %"), crate::usage::tone(&u).colour()),
         None => ("-".into(), TEXT3),
     };
-    let mut atoms = egui::Atoms::new(RichText::new("Week").font(regular(BODY)).color(TEXT2));
+    let name = u.line().filter(|l| !l.plan.is_empty()).map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
+    let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
     atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
     let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));
     egui::Popup::from_toggle_button_response(&r)

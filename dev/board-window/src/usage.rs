@@ -25,7 +25,7 @@ pub fn usage(ui: &mut Ui, b: &mut Board) {
         ui,
         b,
         true,
-        crate::cards::Head::new("USAGE", "Usage"),
+        crate::cards::Head::new("USAGE", "Usage").facts(plan_fact(&usage_of(&b.read))),
         |_, _| {},
         |ui, b| {
             let u = usage_of(&b.read);
@@ -148,11 +148,19 @@ fn week_pills(u: &Usage, goes_on: &str) -> Vec<(String, Tone, String)> {
     all
 }
 
+/// The plan's name beside the card's title, when the login said it
+fn plan_fact(u: &Usage) -> Vec<crate::parts::Fact> {
+    u.line().filter(|l| !l.plan.is_empty()).map(|l| vec![crate::parts::fact(&l.plan, "plan", Tone::Plain)]).unwrap_or_default()
+}
+
 /// One figure: its name, value, tone, pills beside the value, and its note
 type Figure = (&'static str, String, Tone, Vec<(String, Tone, String)>, String);
 
-/// When the week runs out, red; or "Not before <reset>" in green when it lasts to the reset
+/// "Out" in red at 100 %; else when the week runs out, red; or "Not before <reset>" in green when it lasts to the reset
 pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
+    if u.used().is_some_and(|used| used >= 100.0) {
+        return ("Out".into(), Tone::Bad);
+    }
     match runs_out(u) {
         Some(x) => (when(x), Tone::Bad),
         None => (format!("Not before {reset}"), Tone::Good),

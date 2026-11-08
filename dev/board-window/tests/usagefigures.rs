@@ -236,3 +236,33 @@ fn a_live_reading_calibrates_and_no_calibration_is_an_err() {
     let later = ok(&c, now() + 10 * 60_000); // the live reading has gone stale and the fetch has no login: the last reading
     assert_eq!((later["estimated"].clone(), later["week"].as_f64()), (json!(true), Some(40.0)));
 }
+
+#[test]
+fn the_plan_s_name_and_its_limits_come_from_the_login_and_the_answer() {
+    let reset = now() + 7 * DAY / 2;
+    let week = json!({"utilization": 40.0, "resets_at": iso(reset)});
+    let ultra = json!({"seven_day": week});
+    let max = json!({"five_hour": {"utilization": 10.0, "resets_at": iso(now() + 2 * HOUR)}, "seven_day": week});
+    let c = Case::new("figures-plan-ultra");
+    c.log("x", "s", &[(now() - DAY, 100000.0)]);
+    let got = c.figures_as(now(), Some("ultra"), move || Ok(ultra.clone()))["Ok"].clone();
+    assert_eq!((got["plan"].clone(), got["no_window"].clone(), got["window"].clone()), (json!("Ultra"), json!(true), Value::Null));
+    let later = c.figures_as(now() + 10 * 60_000, Some("ultra"), || Ok(Value::Null))["Ok"].clone(); // an estimate from the anchor
+    assert_eq!((later["plan"].clone(), later["no_window"].clone(), later["estimated"].clone()), (json!("Ultra"), json!(true), json!(true)));
+    let c = Case::new("figures-plan-max");
+    c.log("x", "s", &[(now() - DAY, 100000.0), (now() - HOUR, 50000.0)]);
+    let got = c.figures_as(now(), Some("max"), move || Ok(max.clone()))["Ok"].clone();
+    assert_eq!((got["plan"].clone(), got["no_window"].clone()), (json!("Max"), json!(false)));
+}
+
+#[test]
+fn a_live_reading_with_no_5_hour_window_still_calibrates_the_week() {
+    let c = Case::new("figures-calibrate-ultra");
+    c.log("x", "s", &[(now() - DAY, 100000.0), (now() - HOUR, 50000.0)]);
+    c.write("usage", "usage-calibration.json", json!({"at": iso(now() - DAY), "week_reset": iso(now() + DAY), "window_reset": iso(now() - HOUR), "week_per_pct": 1.0, "window_per_pct": 1.0}));
+    let answer = json!({"seven_day": {"utilization": 40.0, "resets_at": iso(now() + 7 * DAY / 2)}});
+    c.figures_as(now(), Some("ultra"), move || Ok(answer.clone()));
+    let cal = c.read("usage", "usage-calibration.json");
+    near(&cal["week_per_pct"], 3750.0);
+    assert!(cal.get("window_per_pct").is_none() && cal.get("window_reset").is_none(), "{cal}");
+}

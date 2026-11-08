@@ -52,13 +52,14 @@ fn fixing(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     let keys: Vec<String> = fixing.iter().map(|(key, _)| key.clone()).collect();
     claim::clear_left(ctx, &keys)?;
     for (key, kept) in fixing {
-        if !autofix::on(ctx.conn, state_dir, &key)? {
-            continue;
-        }
         let picture = ctx.picture(&key)?;
         let open = Open::read(ctx, &key, &picture)?;
+        // nothing open ends Fixing whatever the switch says: Auto-fix only decides who works on what is open
         if open.is_empty() {
             nothing_to_fix(ctx, &key, &kept, &picture)?;
+            continue;
+        }
+        if !autofix::on(ctx.conn, state_dir, &key)? {
             continue;
         }
         let place = (

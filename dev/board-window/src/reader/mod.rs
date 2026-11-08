@@ -199,7 +199,7 @@ pub fn overlay_at(kept: &mut Kept, tools: &Path, at: &Moment, read: &mut Value) 
     let lanes = made.lanes.iter().map(|(key, d)| ((*key).to_string(), json!(d))).collect();
     read.insert("done".into(), Value::Object(lanes));
     let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
-    let waiting = waiting::read(kept, tools, &parked);
+    let waiting = waiting::read(tools, &parked);
     let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner);
     let shares = match table {
         Ok(alive) => shares::read(kept, tools, claude, alive, used.week_from(), zoned.time_zone()),

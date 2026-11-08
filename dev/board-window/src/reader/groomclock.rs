@@ -80,25 +80,17 @@ fn count(parts: &[&str], word: &str) -> u32 {
         .unwrap_or(0)
 }
 
-/// The last sweep as words: "12:32 sweep · moved 0 · asked 2 new · 2.42 M units". It reads the newest queue.log line
-/// "groom: <n> to later · …", the "groom session: READY" line before it (its units) and `asks` of groom.json that
-/// `check`'s flagged list does not hold. None when the log has no such line.
-pub fn sweep(log: &str, asks: &Value, check: &Value, now: &Zoned) -> Option<String> {
+/// The last sweep as words: "12:32 sweep · moved 0 · folded 1 · 2.42 M units". It reads the newest queue.log line
+/// "groom: <n> to later · …" and the "groom session: READY" line before it (its units). None when the log has no such line.
+pub fn sweep(log: &str, now: &Zoned) -> Option<String> {
     let lines: Vec<&str> = log.lines().collect();
     let at = lines.iter().rposition(|l| l.contains("groom: ") && l.contains(" to later"))?;
     let line = lines[at];
     let parts: Vec<&str> = line.split(" · ").collect();
     let first = parts[0].split("groom: ").nth(1).unwrap_or_default();
     let parts: Vec<&str> = std::iter::once(first).chain(parts[1..].iter().copied()).collect();
-    let upto = parts.iter().position(|p| p.split_once(' ').is_some_and(|(n, r)| n.parse::<u32>().is_ok() && r.starts_with("asked"))).unwrap_or(parts.len());
-    let parts = &parts[..upto]; // a title may hold " · 3 deleted": the real counts come last, before "asked"
-    let moved: u32 = ["to later", "to queued", "deleted", "cut"].iter().map(|w| count(parts, w)).sum();
-    let flagged: Vec<&str> = check["flagged"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    let text = |a: &Value, k: &str| a[k].as_str().unwrap_or_default().to_string();
-    let new = asks
-        .get("asks")
-        .and_then(Value::as_array)
-        .map_or(0, |a| a.iter().filter(|a| !flagged.contains(&format!("{}|{}|{}", text(a, "list"), text(a, "title"), text(a, "why")).as_str())).count());
+    let moved: u32 = ["to later", "to queued", "deleted", "cut"].iter().map(|w| count(&parts, w)).sum();
+    let folded = count(&parts, "folded");
     let units = lines[..at]
         .iter()
         .rev()
@@ -107,7 +99,7 @@ pub fn sweep(log: &str, asks: &Value, check: &Value, now: &Zoned) -> Option<Stri
         .map(|u| format!(" · {u} M units"))
         .unwrap_or_default();
     let when = line.get(..16).and_then(local).map_or(String::new(), |t| seen(t.timestamp().as_second(), now));
-    Some(format!("{when} sweep · moved {moved} · asked {new} new{units}"))
+    Some(format!("{when} sweep · moved {moved} · folded {folded}{units}"))
 }
 
 /// The clock from state/groom-check.json; `panes` are tmux's (session, pid) pairs
@@ -128,8 +120,7 @@ pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned, panes: &[(String, String
         }
     };
     let (mut last, next, tip) = words(&state, now);
-    let json = |kept: &mut Kept, f: &str| kept.read(&tools.join(f)).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-    let (asks, log) = (json(kept, "state/groom.json"), kept.read(&tools.join("state/queue.log")).unwrap_or_default());
-    last = sweep(&log, &asks, &state, now).unwrap_or(last);
+    let log = kept.read(&tools.join("state/queue.log")).unwrap_or_default();
+    last = sweep(&log, now).unwrap_or(last);
     JobClock { last, next, tip, running, why: None }
 }

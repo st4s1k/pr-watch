@@ -100,7 +100,7 @@ pub fn released(all: &[Release], from: &str) -> Vec<String> {
     out
 }
 
-/// A parked item's noun by its lane, and a groom ask's by its list
+/// A parked item's noun by its lane
 fn parked_noun(lane: &str) -> &str {
     match lane {
         "queue" => "item",
@@ -111,29 +111,14 @@ fn parked_noun(lane: &str) -> &str {
     }
 }
 
-fn ask_noun(list: &str) -> &str {
-    match list {
-        "queue" => "item",
-        "bugs" => "bug",
-        "waiting" => "parked item",
-        "tools" => "tools item",
-        other => other,
-    }
-}
-
 /// Needs your answer, numbered: each its question and its proof, the proof on a line of its own when both do not fit. The
-/// groom's questions first, then what is parked and waits on you (a cut item, and one that waits for the switch or for another
-/// item, are left out: waiting.rs); a parked item with no why points to its folder
+/// parked items that wait on you (a cut item, and one that waits for the switch or for another item, are left out: waiting.rs); a parked item with no why points to its folder
 pub fn asked(needs: &[Need]) -> Vec<String> {
     let mut out = vec![];
     for (i, n) in needs.iter().enumerate() {
-        let (ask, proof) = if n.ask {
-            (format!("Drop {} \"{}\"?", ask_noun(&n.lane), short(&n.title)), sentence(&n.why))
-        } else {
-            let why = sentence(&n.why);
-            let proof = if why.is_empty() { format!("See dev/queue/parked/{}/.", crate::read::folder(&n.lane)) } else { why };
-            (format!("Parked {} \"{}\":", parked_noun(&n.lane), short(&n.title)), proof)
-        };
+        let why = sentence(&n.why);
+        let proof = if why.is_empty() { format!("See dev/queue/parked/{}/.", crate::read::folder(&n.lane)) } else { why };
+        let ask = format!("Parked {} \"{}\":", parked_noun(&n.lane), short(&n.title));
         let lead = format!("  {}. ", i + 1);
         let one = format!("{lead}{ask} {proof}");
         if width(&one) <= LINE {

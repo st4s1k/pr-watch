@@ -12,7 +12,4 @@ export type QueueItem = {
   ran?: number                                        // the item being built: how long its build ran so far, minutes
 }
 
-// The groom (run-queue.sh groom): when it looked, how many items it dropped, what it asks you about
-export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
-
-export type Queue = { next: QueueItem[]; count: number; groom?: Groom | null }
+export type Queue = { next: QueueItem[]; count: number }

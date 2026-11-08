@@ -2,7 +2,7 @@
 // add (two adds in one call, one session), none when nothing is wanted or the lock is held (the wants kept), one more
 // for an add made during the session, never two at once; its record afresh and its two queue.log lines even when the
 // session did not finish; the task of each scope names its own lists. The tool groom itself (its sort, turns, drops,
-// asks and record): groomtool.test.mjs.
+// and record): groomtool.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { groomOn, groomPrompt, startedBy, sweepOn } from '../groom.ts'
 // A made-up world: its scope, the wants kept, the lock, the session's result; each step it took, in order. during: a
 // function the session calls (an add made meanwhile)
 function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {}, clean = false, sweep = null,
-  summary = '1 dropped: Old (tools: shipped in abc1234) · 0 asked', told = { status: 'sent', why: '' } } = {}) {
+  summary = '1 dropped: Old (tools: shipped in abc1234)', told = { status: 'sent', why: '' } } = {}) {
   const w = {
     t: '/t', repo: '/r', scope, steps: [], wants: [], locked, running: 0, tasks: [], told: [],
     want: (lines) => w.wants.push(...lines),
@@ -56,7 +56,7 @@ test('one add to Bugs: one session, its record afresh, what started it and what 
   const w = world()
   assert.equal(await groomOn(w, 'Bugs', ['A bug.']), 1)
   assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: 1 added to Bugs', 'session groom',
-    'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+    'say groom: 1 dropped: Old (tools: shipped in abc1234)'])
   assert.equal(w.tasks[0], groomPrompt('/t', '/r', 'queues', ['A bug.']))
   assert.deepEqual(w.wants, [])
   assert.equal(w.locked, false)
@@ -107,7 +107,7 @@ test('an add made during the session: one more session after it, never two at on
 test('a groom session that did not finish: what it did is still said, the lock let go', async () => {
   const w = world({ result: 'FAILED groom · no network' })
   await groomOn(w, 'Bugs', ['A bug.'])
-  assert.deepEqual(w.steps.slice(-1), ['say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+  assert.deepEqual(w.steps.slice(-1), ['say groom: 1 dropped: Old (tools: shipped in abc1234)'])
   assert.equal(w.locked, false)
 })
 
@@ -165,21 +165,23 @@ test("the queues' task names the lists, the decisions, the new titles and the on
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })
 
-test('both scopes carry the fold rules, the pin rule and the ask for an item a spec rewrites', () => {
+test('both scopes carry the fold rules, the pin rule and decide a spec-rewritten item themselves', () => {
   for (const scope of ['queues', 'tools']) {
     const task = groomPrompt('/t', '/r', scope, ['New.'])
     assert.match(task, /\(a\) two or more S · docs items fold into one docs item/)
     assert.match(task, /\(b\) two or more small refactor items \(title starting "Move-out:", S or M\) fold into an open wave of at most 6 parts, or a new wave; L and XL stay alone/)
     assert.match(task, /\(c\) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved/)
     assert.match(task, /pin the chain's head right after the last such item \(Pinned: right after "<title>"\)\. /)
-    assert.match(task, /code a queued spec's later step rewrites anyway is asked about/)
-    assert.match(task, /never dropped/)
+    assert.match(task, /code a queued spec's later step rewrites anyway is left as it is/)
+    assert.match(task, /linked by Needs stay apart/)
+    assert.match(task, /the newer decision wins/)
+    assert.match(task, /a Needs loop is broken by the DECISIONS order/)
     assert.match(task, /To fold: /)
     assert.match(task, /every part's facts and every maintainer line/)
     assert.match(task, /never change an item's words, except inside these folds/)
     assert.match(task, /Leave everything else as it is/)
     assert.match(task, /\/t\/run-queue\.sh overlap "<title start>"/)
-    assert.match(task, /could fold with/)
+    assert.match(task, /fold it, unless one is a Needs step of the other/)
   }
   const q = groomPrompt('/t', '/r', 'queues', ['N.'])
   assert.match(q, /\/t\/queue\/app\//)
@@ -188,7 +190,6 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
   assert.ok(!q.includes('remove-<name>'))
   assert.doesNotMatch(q, NO_LIST)
   assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> \[--lane bugs for a Bugs item, --lane refactor for a Refactor item\] --force/)
-  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs\|refactor> /)
   const tools = groomPrompt('/t', '/r', 'tools', ['N.'])
   assert.match(tools, /\/t\/run-queue\.sh queue-add <name> <file> --lane tools --force, then for each part still queued \/t\/run-queue\.sh groom drop tools /)
   assert.ok(!tools.includes('remove-<name>'))
@@ -212,7 +213,7 @@ test('an add the code check does not clear still gets its session', async () => 
 test('a sweep: the lock, the task from the Rust command, one session with that task, its record afresh, its summary said', async () => {
   const w = world({ sweep: { kind: 'weekly', count: 54, prompt: 'Sweep these.' } })
   assert.equal(await sweepOn(w), true)
-  assert.deepEqual(w.steps, ['sweepTask', 'groomed', 'begin', 'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+  assert.deepEqual(w.steps, ['sweepTask', 'groomed', 'begin', 'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234)'])
   assert.deepEqual(w.tasks, ['Sweep these.'])
   assert.equal(w.locked, false)
 })
@@ -232,20 +233,20 @@ test('a sweep while another groom holds the lock: not asked for, so not marked a
 })
 
 test('a session that moved something tells pr-watch-dev once, in the same words as queue.log', async () => {
-  const w = world({ summary: '1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted · 0 asked' })
+  const w = world({ summary: '1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted' })
   await groomOn(w, 'Bugs', ['A bug.'])
-  assert.deepEqual(w.told, ['groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted · 0 asked'])
-  const s = world({ sweep: { kind: 'refill', count: 3, prompt: 'Refill.' }, summary: '0 to later · 0 deleted · 1 asked: C (refactor: z)' })
+  assert.deepEqual(w.told, ['groom: 1 to later: A (tools: x) · 1 to queued: B (tools: y) · 0 deleted'])
+  const s = world({ sweep: { kind: 'refill', count: 3, prompt: 'Refill.' }, summary: '0 to later · 0 deleted · 1 folded: C (refactor: z)' })
   await sweepOn(s)
-  assert.equal(s.told.length, 1, 'a sweep that asked did something too')
+  assert.equal(s.told.length, 1, 'a sweep that folded did something too')
 })
 
 test('a session that did nothing tells nobody, but queue.log has its line', async () => {
-  const w = world({ summary: '0 to later · 0 deleted · 0 asked' })
+  const w = world({ summary: '0 to later · 0 deleted' })
   await groomOn(w, 'Bugs', ['A bug.'])
   assert.deepEqual(w.told, [])
-  assert.ok(w.steps.includes('say groom: 0 to later · 0 deleted · 0 asked'))
-  const s = world({ sweep: { kind: 'daily', count: 1, prompt: 'x' }, summary: '0 to later · 0 deleted · 0 asked' })
+  assert.ok(w.steps.includes('say groom: 0 to later · 0 deleted'))
+  const s = world({ sweep: { kind: 'daily', count: 1, prompt: 'x' }, summary: '0 to later · 0 deleted' })
   await sweepOn(s)
   assert.deepEqual(s.told, [])
 })
@@ -255,4 +256,8 @@ test('a dev chat that is not reached is one queue.log line', async () => {
   await groomOn(w, 'Bugs', ['A bug.'])
   assert.equal(w.steps.filter((x) => x.startsWith('say groom: pr-watch-dev not reached')).length, 1)
   assert.ok(w.steps.includes('say groom: pr-watch-dev not reached (no live session named pr-watch-dev)'))
+})
+
+test('no groom prompt asks: the maintainer decided the groom never asks (2026-11-08)', () => {
+  for (const scope of ['queues', 'tools']) assert.doesNotMatch(groomPrompt('/t', '/r', scope, ['New.']), /groom ask|asks? about|ask the maintainer/i)
 })

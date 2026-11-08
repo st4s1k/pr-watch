@@ -7,7 +7,7 @@ use prw_core::{clock, keep};
 use prw_pr::engine::{Ctx, PASS_MARK};
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 
 pub use prw_pr::engine::PASS;
 const SESSION: &str = "pass-session";
@@ -58,9 +58,9 @@ fn queue_pass(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
 
 /// A teammate's PR that waits is In review once a pass of it is queued (your own PR is moved by Review now).
 fn enter_review(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-    let (kept, state) = ctx.row(key)?;
-    if state == Pr::WaitsForGitHub && !ctx.picture(key)?.mine {
-        ctx.advance(key, &kept, Pr::InReview, Who::App, "a pass is queued")?;
+    let pr = PullRequest::load(ctx, key)?;
+    if pr.waits_for_github() && !ctx.picture(key)?.mine {
+        pr.start_review(ctx, Who::App, "a pass is queued")?;
     }
     Ok(())
 }

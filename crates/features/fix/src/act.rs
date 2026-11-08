@@ -9,10 +9,8 @@ use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_guard::Kind;
 use prw_pr::engine::{Ctx, PR};
-use prw_pr::flow::pick;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
-use prw_pr::pr::Pr;
 use prw_sessions::end;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
@@ -199,7 +197,7 @@ fn nothing_to_fix(ctx: &mut Ctx, key: &str, kept: &Kept, picture: &Picture) -> R
         .is_some_and(|session| session.state != "idle");
     if working
         || picture.staged_fixes
-        || pick(picture) == Pr::Fixing
+        || picture.needs_fix()
         || claim::held(ctx.conn, key)?.is_some()
     {
         return Ok(());

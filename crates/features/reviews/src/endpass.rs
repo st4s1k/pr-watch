@@ -11,7 +11,7 @@ use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::done;
 use prw_pr::engine::Ctx;
-use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_push::key_of;
 use serde::{Deserialize, Serialize};
 
@@ -311,10 +311,11 @@ pub(crate) fn settle(ctx: &mut Ctx, key: &str, session: &str, head: &str) -> Res
 /// The PR's In review job ends with the pass: the PR goes where its picture says. A private review of yours ends its
 /// job with `self-end`.
 fn review_over(ctx: &mut Ctx, key: &str, word: &str) -> Result<(), Failure> {
-    let Ok((kept, state)) = ctx.row(key) else {
+    let Ok(pr) = PullRequest::load(ctx, key) else {
         return Ok(());
     };
-    if state == Pr::InReview && kept.job.starts_with("review-") && !ctx.picture(key)?.mine {
+    let kept = pr.kept();
+    if pr.is_in_review() && kept.job.starts_with("review-") && !ctx.picture(key)?.mine {
         done::apply(ctx, key, word, &kept.job)?;
     }
     Ok(())

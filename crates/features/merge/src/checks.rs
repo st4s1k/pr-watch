@@ -11,6 +11,7 @@ use prw_pr::done;
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, PR, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
+use prw_pr::request::PullRequest;
 use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::owner;
@@ -240,7 +241,7 @@ fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, picture: &Picture) -> Resul
 /// `prw check-call <repo> <pr> <why>`: not the session's to settle. The PR is your call.
 pub fn call(ctx: &mut Ctx, (repo, number): (&str, u64), why: &str) -> Result<String, Failure> {
     let key = prw_push::key_of(repo, number);
-    let (kept, _) = ctx.row(&key)?;
+    let kept = PullRequest::load(ctx, &key)?.into_kept();
     if kept.state != "check_failing" || !kept.job.starts_with("check-") {
         return Err(refused(format!(
             "no check job runs on {key}: it is {}",

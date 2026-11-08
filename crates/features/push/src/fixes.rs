@@ -10,6 +10,7 @@ use prw_core::{checkouts, keep};
 use prw_pr::done;
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::items;
+use prw_pr::request::PullRequest;
 
 use crate::{nopush, note, push};
 
@@ -49,7 +50,7 @@ pub fn run(
     review: bool,
 ) -> Result<Staged, Failure> {
     let key = crate::key_of(repo, number);
-    let (kept, _) = ctx.row(&key)?;
+    let kept = PullRequest::load(ctx, &key)?.into_kept();
     let job = kept.job.clone();
     let Some((_, word)) = STAGERS
         .iter()

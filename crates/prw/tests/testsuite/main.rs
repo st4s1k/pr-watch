@@ -109,6 +109,7 @@ mod pr_merge;
 mod pr_push;
 mod pr_rebase;
 mod pr_state;
+mod pr_type;
 mod push_local;
 mod push_refused;
 mod python_gone;

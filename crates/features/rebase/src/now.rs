@@ -7,6 +7,7 @@ use prw_core::checkouts;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
+use prw_pr::request::PullRequest;
 use serde_json::{json, Value};
 
 use crate::rebase::{self, tools, By, Ran};
@@ -73,7 +74,7 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
 
 /// Why Rebase now leaves this PR alone, or None.
 fn refusal(ctx: &Ctx, key: &str) -> Option<String> {
-    let Ok((kept, _)) = ctx.row(key) else {
+    let Ok(kept) = PullRequest::load(ctx, key).map(PullRequest::into_kept) else {
         return Some("not one of your open PRs".into());
     };
     let picture = ctx.picture(key).ok()?;

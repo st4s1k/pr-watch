@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A pull request is a type in the code
+
+- **Changed** Nothing changes for you, only the code. A new `PullRequest` type holds a PR's key, stored row and
+  state, and the actions on a PR are its methods.
+- **Changed** `Ctx::row` and `Ctx::advance` are gone, and `flow::pick`, `takes` and `next` and `pr::id` became methods
+  of the picture and the state. Six functions are now methods, and `Pr` states are named in no crate outside the
+  pr and tickets crates.
+
 ## v1.326.3 · 2026-11-08
 
 ### A PR's and a ticket's messages are typed

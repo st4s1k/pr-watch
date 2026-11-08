@@ -174,14 +174,14 @@ test('a session started with the thread already open and the store kept is told 
   expect(calls.prompts).toEqual([])
 })
 
-test('with no store the first reads tell every open comment once: the thread, then the Jira one', async ($, on) => {
+test('with no store the first reads tell every open comment once: the thread and the Jira one, which opening reads at once', async ($, on) => {
   const { calls, clock } = stubs(on, { fake: FIXTURE.with({ pulls: { '152': PULL } }), store: new Map() })
   await opened($)
-  await settle(clock, () => calls.prompts.length > 1, 20000)           // the board's read, then the Jira card's, a moment later
+  await settle(clock, () => calls.prompts.join('\n').includes('Jira comment by qa.one'), 20000)   // one message, or two if the reads end apart
   await clock.advance(5000)
-  expect(calls.prompts).toHaveLength(2)
-  expect(calls.prompts[0]).toContain('thread T1')
-  expect(calls.prompts[1]).toContain('Jira comment by qa.one: "QA passed on dev" (comment 0,')
+  const all = calls.prompts.join('\n')
+  expect(all.match(/thread T1/g)).toHaveLength(1)
+  expect(all.match(/Jira comment by qa.one: "QA passed on dev" \(comment 0,/g)).toHaveLength(1)
 })
 
 test('a session named plan- or build- is told nothing', async ($, on) => {

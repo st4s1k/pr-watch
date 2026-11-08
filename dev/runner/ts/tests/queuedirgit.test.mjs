@@ -3,7 +3,7 @@
 // done/<lane>/ with its line. Made-up clones with a bare origin (queuekit.mjs). Run:
 //   node --test runner/ts/tests/queuedirgit.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -726,4 +726,23 @@ test('replace on a later or parked item keeps its head: Valuable, Queued, Parked
   ok(k.run('queuedir', ['park', 'tools', 'Held thing.', 'waits for the mockup']))
   ok(k.run('queuedir', ['replace', 'tools', 'Held thing.', titled.replace('Good idea', 'Held thing')]))
   assert.equal(json(k, 'parked', 'tools', 'held.json').parked.why, 'waits for the mockup')
+})
+
+test('sync removes nothing while a queue folder is no lane, or when many files would go', (t) => {
+  const k = pairClone(t)
+  pair(k, 'one', 'One thing.')
+  const q = join(k.tools, 'queue')
+  writeFileSync(join(q, 'items', 'stray.md'), 'No item names me.\n')
+  mkdirSync(join(q, 'rust'))                          // a lane renamed in the code but not yet in the folders
+  writeFileSync(join(q, 'rust', 'x.json'), '{}')
+  git(q, 'add', '-A')
+  git(q, 'commit', '-q', '-m', 'by hand')
+  k.run('queuedir', ['sync'])
+  assert.ok(existsSync(join(q, 'items', 'stray.md')))
+  rmSync(join(q, 'rust'), { recursive: true })
+  for (let i = 0; i < 6; i++) writeFileSync(join(q, 'items', `many-${i}.md`), 'No item names me.\n')
+  git(q, 'add', '-A')
+  git(q, 'commit', '-q', '-m', 'by hand')
+  k.run('queuedir', ['sync'])
+  assert.ok(existsSync(join(q, 'items', 'many-0.md')))
 })

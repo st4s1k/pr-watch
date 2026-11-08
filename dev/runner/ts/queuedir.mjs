@@ -459,14 +459,24 @@ function laneFromFolder() {
   }
 }
 
+// A folder under the queue that is no lane (a rename half done): the sweep below removes nothing then
+const MAX_STRAYS = 5                                // more files than this at once is a fault, not a stray (2026-11-08: 174 lost)
+const dirsIn = (dir) => existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : []
+const hasUnknownFolder = () => {
+  const top = dirsIn(ROOT).filter((n) => !n.startsWith('.') && n !== 'items' && !FOLDERS.includes(n + '/'))
+  const states = FOLDERS.filter(Boolean).flatMap((f) => dirsIn(join(ROOT, f)))   // parked/, later/, done/ hold lanes only
+  return [...top, ...states].some((n) => !LANES.includes(n))
+}
+
 // A committed items/ file no item names (left by a hand edit that dropped its item) git removes; one not yet committed stays
 const dropStrays = () => {
+  if (hasUnknownFolder()) return 0
   const found = readAll(ROOT)
   const owned = found.refused.flatMap((l) => namedBy(/^(\S+?): /.exec(l)?.[1] ?? ''))   // a refused JSON still owns its .md
   const strays = found.orphans.map((l) => /^(items\/.*\.md): no item names it$/.exec(l)?.[1]).filter(Boolean)
     .filter((md) => !owned.includes(md))
     .filter((md) => git(['ls-files', '--error-unmatch', md]).status === 0)
-  if (!strays.length) return 0
+  if (!strays.length || strays.length > MAX_STRAYS) return 0
   strays.forEach((md) => git(['rm', '-q', '-f', md]))
   return strays.length
 }

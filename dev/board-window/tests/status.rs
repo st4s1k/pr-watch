@@ -39,7 +39,7 @@ fn drawn(r: Value, width: f32) -> H {
 
 /// The texts above the Runners card: the header bar's
 fn header(h: &H) -> Vec<Text> {
-    let top = card(h, "RUNNERS").frame.min.y;
+    let top = card(h, "USAGE").frame.min.y;
     texts_and_dots(h).0.into_iter().filter(|t| t.rect.max.y <= top).collect()
 }
 

@@ -27,14 +27,15 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
         "Notifications is drawn with nothing new"
     );
     assert!(h.query_by_label("fold Notifications").is_none());
-    let (usage, errors) = (card(&h, "USAGE").frame, card(&h, "ERRORS").frame);
-    // the air over and under the line between them, 13 pt: less than a card in between would take
+    let (runners, errors) = (card(&h, "RUNNERS").frame, card(&h, "ERRORS").frame);
+    let callout = h.query_by_label("Builds wait for room").map_or(0.0, |c| c.rect().max.y);
+    // the air over and under the line between them, 13 pt and a spacing: less than a card in between would take
     assert!(
-        errors.min.y - usage.max.y < 16.0,
-        "Errors is not right under the top: {} under Usage",
-        errors.min.y - usage.max.y
+        errors.min.y - runners.max.y.max(callout) < 20.0,
+        "Errors is not right under the top: {} under Runners",
+        errors.min.y - runners.max.y.max(callout)
     );
-    // with something new it is there, as wide as the cards under both columns
+    // with something new it is there, as wide as the cards under it
     let h = board(1400.0);
     let notes = card(&h, "NOTIFICATIONS").frame;
     assert!(
@@ -203,7 +204,7 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
 }
 
 #[test]
-fn a_line_separates_the_sections_and_the_two_columns_are_split_by_one() {
+fn a_line_separates_the_sections() {
     let h = board(1400.0);
     let (_, lines) = painted(&h);
     for key in ["NOTIFICATIONS", "ERRORS", "WAITING", "SESSIONS", "RELEASED", "BUGS", "TESTS"] {
@@ -218,17 +219,6 @@ fn a_line_separates_the_sections_and_the_two_columns_are_split_by_one() {
         });
         assert!(over, "no line over {key}");
     }
-    // Runners and Usage sit side by side: the gap between them has one line down it, as high as both
-    let (runners, usage) = (card(&h, "RUNNERS").frame, card(&h, "USAGE").frame);
-    let between = lines.iter().any(|(ends, width)| {
-        let (a, b) = (ends[0], ends[1]);
-        *width > 0.0
-            && (a.x - b.x).abs() < 0.1
-            && a.x > runners.max.x
-            && a.x < usage.min.x
-            && (a.y - b.y).abs() >= runners.height().max(usage.height())
-    });
-    assert!(between, "no line between the two columns");
 }
 
 #[test]

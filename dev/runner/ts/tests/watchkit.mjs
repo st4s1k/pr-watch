@@ -22,11 +22,11 @@ export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes
 // Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
 // file; <tests>: false: the tests job is gone; <asleep>: the seconds the Mac's clocks slept since it started;
 // <claude>: the newest Claude transcript write, seconds (null: not read); <dark>: the Mac is in dark wake; <macs>: the
-// ticket sessions that wait for the Mac at each look (mackit.mjs). The three systems' daily run was started just now
-// (state/.watchdog-systems), so only a test of it sees it due
+// ticket sessions that wait for the Mac at each look (mackit.mjs). The three systems' daily run and the finder pass were started just now
+// (state/.watchdog-systems, .watchdog-finder), so only a test of them sees them due
 export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, mtimes = {}, asleep = 0,
   claude = null, dark = false, tests = true, alive = [], macs = [], ...opts } = {}) {
-  const w = controlWorld({ ...opts, files: { '.watchdog-systems': `${NOW}\n`, ...opts.files },
+  const w = controlWorld({ ...opts, files: { '.watchdog-systems': `${NOW}\n`, '.watchdog-finder': `${NOW}\n`, ...opts.files },
     alive: tests ? [...new Set([...alive, 'pr-watch-tests'])] : alive })   // tests: false: the tests job is gone
   return Object.assign(w, {
     logLines: lines, tagTime: 0, unreleasedNow: false, taggedNow: [], procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,

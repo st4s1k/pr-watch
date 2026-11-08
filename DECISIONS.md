@@ -7230,7 +7230,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   A ticket session writes a `## Hand-over <session name>` section in the ticket's `WORK.md`. It calls the tool
   `mcp__ticket-settle__clear`. At the turn's end the chat clears, and a prompt resumes the ticket from that section.
   The mod is `plugins/ticket-settle/`. It has one tool and keeps its flag in its own memory. It is linked into
-  `~/.claude/skills/` like ticketboard. The skill is `skills-prw/ticket-settle`, installed with the ticket-workflow
+  `~/.claude/skills/ticket-settle-mod` like ticketboard (the skill holds the plain name). The skill is `skills-prw/ticket-settle`, installed with the ticket-workflow
   extra. `prw-ticket-workflow` and the team's `ticket-workflow` get one pointer line each. A session PR Watch started
   gets no tool, because `PR_WATCH_BACKGROUND` is set. The mod reads it with `$.env.get`. A clear there
   would read as the session's end.

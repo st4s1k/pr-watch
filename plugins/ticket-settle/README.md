@@ -7,7 +7,7 @@ at the start after the clear one prompt resumes the ticket. The flag lives in th
 It is separate from the dev chat's /settle on purpose (DECISIONS.md, 2026-11-08): no shared code, file or flag.
 It adds no tool in a session PR Watch started (`PR_WATCH_BACKGROUND` set) nor in `claude -p`.
 
-- Install: `ln -s <this folder> ~/.claude/skills/ticket-settle`, then `/reload-plugins` in open sessions.
+- Install: `ln -s <this folder> ~/.claude/skills/ticket-settle-mod` (not `ticket-settle`: the skill of that name is linked there), then `/reload-plugins` in open sessions.
 - Allow the tool without a prompt: `"mcp__ticket-settle__clear"` in `permissions.allow` of `~/.claude/settings.json`.
 - Check: `./check.sh` must end with ALL CHECKS PASSED. `.claude-plugin/types/` is written by the engine when the mod
   loads; a fresh worktree has none (see the create-mod skill).

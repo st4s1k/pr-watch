@@ -573,6 +573,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   after the argument (rows and screen side by side), "Yes, view-only on the phone".
   Then (2026-10-29): typing moves to your own terminal (`prw attach`), and the viewer shows the screen as HTML
   ("Sessions run in `prw host` and open in your own terminal").
+  Then (2026-11-08): the viewer opens in a big dialog, not the side column (the maintainer, 2026-11-08 13:12: "a pop-up
+  window for readonly session view would be better than showing it in the sidebar, kinda crammed in there"). About 80% of
+  the window's width and height, the page dimmed behind it; ×, Esc and a press on the dim area close it, focus goes back
+  to the link. Under 820 px it stays the bottom sheet. The side column and the ticket chat stay; they no longer close
+  each other. Was: the viewer took the side column's place, look A.
 - **A done review's open session is ended by "End session", never "Close".** Hover: "The review is done; this ends
   its session early. Nothing changes on GitHub." On its card, its panel row and in its terminal (whose Close only
   closes the terminal); a recheck running there gets Stop, which asks first.

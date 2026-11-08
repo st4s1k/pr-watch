@@ -1,10 +1,11 @@
 // ---------- sessionview: one viewer for every session link, view only (look A of dev/mockups/session-view/) ----------
 // A press on any `[data-session-view=<id>]` (ui/sessionlink/) opens the session's screen card (GET /session/<id>/screen,
-// crates/features/pages) in the side column's place, where the chat opens: `.grid.viewing` hides the side column and the
-// viewer takes its cell, sticky. Under 820 px it is a bottom sheet (`body.viewsheet`). The card refreshes itself every
-// 2 s through htmx, which the page loads at the first open; an ended session's card has no refresh and is greyed. × and
-// Escape close it, the same link again closes it, another session's link switches it. Nothing here sends a key.
-// One pane at a time with the ticket chat (ui/sidechat/): each closes the other. Link in the Sessions sheet: the sheet gives way.
+// crates/features/pages) in a big dialog: the page's `.dialog` scrim dims the page, the card about 80% of the window wide and
+// high. The side column and the ticket chat stay. Under 820 px it is a bottom sheet over the lower half (`body.viewsheet`), no
+// dimming. The card refreshes itself every 2 s through htmx, which the page loads at the first open; an ended session's card has
+// no refresh and is greyed. ×, Escape and a press on the dim area close it, and focus goes back to the link that opened it;
+// the same link again closes it, another session's link switches it. Nothing here sends a key.
+// Link in the Sessions sheet: the sheet gives way.
 const sessionView = (() => {
   const SHEET = "(max-width: 820px)";
   const WORDS = {                                       // what the card is now: the header's label and the foot line
@@ -16,7 +17,6 @@ const sessionView = (() => {
 
   const pane = () => document.getElementById("sessionView");
   const sheet = () => window.matchMedia(SHEET).matches;
-  const grid = () => document.querySelector(".grid");
 
   function loadHtmx() {                                 // vendored, no build step: once, at the first open; null when it did not load
     if (!htmxReady) htmxReady = new Promise(done => {
@@ -45,13 +45,17 @@ const sessionView = (() => {
     new MutationObserver(() => mark(el)).observe(el.querySelector(".svscreen"), {childList: true});   // htmx swaps the card: its state is read again
     return el;
   }
-  function made() {                                     // the viewer, made once, the grid's last child
-    let el = pane();
-    if (el) return el;
-    el = shell();
-    el.id = "sessionView"; el.hidden = true;
-    grid().appendChild(el);
-    return el;
+  function made() {                                     // the dialog, made once: the scrim (#sessionView) and the viewer in it
+    let veil = pane();
+    if (veil) return veil;
+    veil = document.createElement("div");
+    veil.id = "sessionView"; veil.className = "dialog svveil";
+    const el = shell();
+    el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+    veil.append(el);
+    veil.addEventListener("click", e => { if (e.target === veil) close(); });   // the dim area, not the dialog
+    document.body.appendChild(veil);
+    return veil;
   }
 
   function paint(el, state) {                           // the header's label and the foot line for live, ended or none
@@ -65,14 +69,12 @@ const sessionView = (() => {
   }
 
   async function open(id, name, from) {
-    const el = made(), mine = ++turn;
+    const veil = made(), el = veil.firstChild, mine = ++turn;
     shown = id; opener = from || null;
-    if (typeof sideChat !== "undefined") sideChat.close();
     el.querySelector(".svname").textContent = name;
     el.setAttribute("aria-label", `${name}, view only`);
     el.querySelector(".svscreen").textContent = "";
-    el.hidden = false;
-    grid().classList.add("viewing");
+    veil.classList.add("open");
     document.body.classList.toggle("viewsheet", sheet());
     el.querySelector(".svx").focus({preventScroll: true});
     paint(el, "live");
@@ -84,13 +86,12 @@ const sessionView = (() => {
   }
 
   function close() {
-    const el = pane();
-    if (!shown || !el) return;
+    const veil = pane();
+    if (!shown || !veil) return;
     const from = opener && opener.isConnected ? opener : null;
     shown = ""; opener = null; turn++;
-    el.querySelector(".svscreen").textContent = "";     // unmounted: nothing refreshes while it is closed
-    el.hidden = true;
-    grid().classList.remove("viewing");
+    veil.querySelector(".svscreen").textContent = "";   // unmounted: nothing refreshes while it is closed
+    veil.classList.remove("open");
     document.body.classList.remove("viewsheet");
     if (from) from.focus({preventScroll: true});
   }

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session's screen opens in a big dialog
+
+- **Changed** A session's screen opens in a dialog over the dimmed page, about 80% of the window, not in the side column. **×**,
+  **Esc** or a press on the dimmed page closes it, and focus goes back to the link. The phone keeps the bottom sheet.
+- **Changed** The side column and the ticket chat stay while a screen is open.
+
 ## v1.325.0 · 2026-11-08
 
 ### A session's name on My PRs opens its screen

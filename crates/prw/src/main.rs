@@ -35,7 +35,7 @@ fn main() -> ExitCode {
         .collect();
     match raw.split_first() {
         Some((word, rest)) if word == "libfile" => prw_libfile::run(rest),
-        // the hook answers at once: no state folder, no log, no db
+        // the hook answers at once; a refusal keeps one error record
         Some((word, rest))
             if word == "guard" && rest.first().is_some_and(|arg| arg.starts_with('{')) =>
         {

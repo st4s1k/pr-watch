@@ -161,25 +161,23 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     assert!(refused(&jira));
 }
 
-/// The fastest of seven runs of `act`: the best run is the one the load disturbed least.
-fn best_of(mut act: impl FnMut()) -> Duration {
-    (0..7)
-        .map(|_| {
-            let start = Instant::now();
-            act();
-            start.elapsed()
-        })
-        .min()
-        .unwrap()
-}
-
 /// What a refusal may cost beyond starting `prw` at all; the same load slows both the same way.
 const REFUSAL_EXTRA: Duration = Duration::from_millis(8);
 
 /// A refusal is quick when it costs at most `REFUSAL_EXTRA` more than `prw version`, which does nothing.
-fn refusal_is_quick(refuse: impl FnMut(), start_only: impl FnMut()) -> bool {
-    let start = best_of(start_only);
-    best_of(refuse) <= start + REFUSAL_EXTRA
+/// Seven rounds, a start and then a refusal in each, so a rise in load hits both; the fastest of each is kept.
+fn refusal_is_quick(mut refuse: impl FnMut(), mut start_only: impl FnMut()) -> bool {
+    let mut timed = |act: &mut dyn FnMut()| {
+        let begin = Instant::now();
+        act();
+        begin.elapsed()
+    };
+    let (mut start, mut refusal) = (Duration::MAX, Duration::MAX);
+    for _ in 0..7 {
+        start = start.min(timed(&mut start_only));
+        refusal = refusal.min(timed(&mut refuse));
+    }
+    refusal <= start + REFUSAL_EXTRA
 }
 
 #[test]

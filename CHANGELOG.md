@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Docs sweep: the pr-review skill's claim time
+
+- **Fixed** The `pr-review` skill said a claim lasts 2 hours. It now says 3 hours, as it has since v1.319.0.
+
 ## v1.325.1 · 2026-11-08
 
 ### A private review's end closes an agreed finding the pass no longer finds

@@ -241,7 +241,7 @@ and check `reviewDecision` is unchanged.
 
 **Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
 `prw review start-pass` (or `claim`) said yes, end the pass before you stop: `prw review end-pass <repo> <pr> --head <head>
---no-mark` (the lock off, the claim released), or `prw review release <repo> <pr>` when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 2
+--no-mark` (the lock off, the claim released), or `prw review release <repo> <pr>` when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 3
 hours.
 
 ## 2. Pick one PR — the smallest, unless a stack says otherwise
@@ -284,7 +284,7 @@ its time limit is stopped, its claim freed and its lock taken off.
 claim before it posts the lock and refuses (exit 1, one line naming the holder) when another session holds the PR or a
 live lock of yours is on this head: skip it and post nothing; a pass the person asked for: tell them who holds it and
 stop. Any other non-zero exit (a wrong call, something broken): stop and say why, never read it as "skip". A claim
-lasts 2 hours and is then taken over. Release it at the end of the pass, after `mark` (`end-pass` does both), **and on
+lasts 3 hours and is then taken over. Release it at the end of the pass, after `mark` (`end-pass` does both), **and on
 every stop after the claim** (the second guard, MERGED / CLOSED, an error): `prw review release <repo> <pr>`, or
 `end-pass` with `--no-mark` when the lock is up. Only the holder can.
 

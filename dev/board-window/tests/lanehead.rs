@@ -1,5 +1,6 @@
 // The lane pill names the step the lane is on (the maintainer, 2026-10-31): "Building · since 05:51", "Checking · cargo",
 // "Pushing", "Releasing v1.270.0", and on the Tools lane "Merging" and "Going live", both held. Typed flights; no window opens.
+mod common;
 use prw_dev::lanehead::step;
 use prw_dev::reader::flight::Flight;
 use prw_dev::reader::shipping::StageState::{self, Done, Held, Running, Waits};
@@ -64,4 +65,101 @@ fn the_tools_lane_names_its_held_stages() {
 #[test]
 fn nothing_running_names_no_step() {
     assert_eq!(step(&runner([Done, Done, Done, Waits], "")), None);
+}
+
+mod saved_lanes {
+    use super::*;
+    use prw_dev::lanehead::{idle_words, lane_head};
+    use prw_dev::reader::building::Building;
+    use prw_dev::reader::lanes::GatePause;
+    use prw_dev::reader::later::LaterRow;
+    use prw_dev::reader::queue::QueueRow;
+    use prw_dev::reader::runner::State;
+    use prw_dev::read::Lane;
+    use serde_json::json;
+
+    /// The saved read's Tools lane with nothing in flight, no rows and a runner in this state
+    fn lane(state: State) -> Lane {
+        let mut l = prw_dev::read::lanes(&common::saved()).into_iter().find(|l| l.key == "tools").unwrap();
+        l.flight = Ok(prw_dev::reader::flight::InFlight::Nothing);
+        l.queue.rows.clear();
+        l.later.rows.clear();
+        let r = l.runner.as_mut().unwrap();
+        (r.running, r.state, r.building, r.paused, r.bugs_wait) = (true, state, None, None, 0);
+        l
+    }
+
+    fn later(title: &str) -> LaterRow {
+        serde_json::from_value(json!({"title": title, "day": "", "valuable": "", "id": title})).unwrap()
+    }
+
+    fn building() -> Building {
+        serde_json::from_value(json!({"item": "x", "minutes": 1, "seconds": 5, "ran": 1, "stage": "Build", "label": "build", "pid": "1", "cost": {"Err": "n"}}))
+            .unwrap()
+    }
+
+    fn words(l: &Lane) -> String {
+        lane_head(l, &json!({})).pill.unwrap().0
+    }
+
+    #[test]
+    fn a_pending_restart_with_nothing_building_shows_restarting() {
+        assert_eq!(words(&lane(State::Restarting)), "Restarting");
+    }
+
+    #[test]
+    fn a_restart_during_the_item_shows_restarts_after_this_item() {
+        let mut l = lane(State::Restarting);
+        l.runner.as_mut().unwrap().building = Some(building());
+        assert_eq!(words(&l), "Restarts after this item");
+    }
+
+    #[test]
+    fn no_restart_keeps_the_step_or_idle() {
+        assert_eq!(words(&lane(State::Waiting)), "Idle");
+    }
+
+    #[test]
+    fn an_empty_lane_with_13_in_later_says_so() {
+        let mut l = lane(State::Waiting);
+        l.later.rows = (0..13).map(|n| later(&format!("t{n}"))).collect();
+        assert_eq!(words(&l), "Idle · 13 in Later");
+        assert_eq!(idle_words(&l).as_deref(), Some("Idle · 13 in Later"));
+    }
+
+    #[test]
+    fn a_lane_whose_one_item_waits_names_the_need() {
+        let mut l = lane(State::Waiting);
+        l.queue.rows = vec![QueueRow { id: "a".into(), title: "A".into(), waits: "waits for B".into(), ..QueueRow::default() }];
+        assert_eq!(words(&l), "Idle · waits for B");
+    }
+
+    #[test]
+    fn a_held_lane_keeps_paused_for_usage() {
+        let mut l = lane(State::Waiting);
+        l.later.rows = vec![later("t")];
+        l.runner.as_mut().unwrap().paused = Some(GatePause { until: "07:26".into(), next_look: String::new() });
+        assert_eq!(words(&l), "Paused for usage · goes on 07:26");
+    }
+
+    #[test]
+    fn the_row_and_the_header_read_one_restart() {
+        for with in [None, Some(building())] {
+            let mut l = lane(State::Restarting);
+            l.runner.as_mut().unwrap().building = with;
+            let row = prw_dev::rowstate::state(&json!({}), "tools", &l.runner).0;
+            assert_eq!(row, words(&l));
+        }
+    }
+
+    #[test]
+    fn two_done_light_the_word() {
+        let mut l = lane(State::Waiting);
+        let row = || serde_json::from_value(json!({"day": "2026-11-08", "title": "t", "sha": "abc"})).unwrap();
+        l.done = Ok(vec![row(), row()]);
+        let head = lane_head(&l, &json!({}));
+        assert!(head.facts[1].lit);
+        l.done = Ok(vec![]);
+        assert!(!lane_head(&l, &json!({})).facts[1].lit);
+    }
 }

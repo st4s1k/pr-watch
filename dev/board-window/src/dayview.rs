@@ -51,6 +51,9 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
             Swatch::line("Calendar", TEXT3),
             Swatch::dashed("The week allows", TEXT2),
         ]);
+        if has_week_from_now(d) {
+            marks.push(Swatch::dotted("Week from now", crate::usage::tone(u).colour().gamma_multiply(0.8)));
+        }
         // only the lines the day's height holds
         let high = num(d, "high");
         if list(&d["builds"]["line"])
@@ -65,6 +68,9 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
         legend(ui, &marks);
     });
     crate::daychart::chart(ui, u, d);
+    if let Some(words) = calendar_under(d) {
+        ui.label(RichText::new(words).color(TEXT3));
+    }
     if d["today"].as_bool() == Some(true) {
         ui.add_space(4.0);
         pace(ui, d);
@@ -72,6 +78,21 @@ pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
     }
     ui.add_space(6.0);
     table(ui, d);
+}
+
+/// Whether the day draws the week from now (dotted): today's, when its path is in the day's height
+pub fn has_week_from_now(d: &Value) -> bool {
+    d["today"].as_bool() == Some(true) && !crate::dayscale::runs(&points(&d["zig"]), num(d, "high")).is_empty()
+}
+
+/// Why the calendar line starts late: it begins under the day's start, until the hour it reaches it (or all day)
+pub fn calendar_under(d: &Value) -> Option<String> {
+    let until = match &d["calendar_up"] {
+        Value::Null => return None,
+        Value::String(_) => "all day".to_string(),
+        x => format!("until {}", when(x.as_f64()?).split_once(' ')?.1),
+    };
+    Some(format!("The calendar is under this day's start {until}."))
 }
 
 /// "Day", the day before, "Wed 28 Oct, 07:00 to 07:00", the day after, and back to the week at the right

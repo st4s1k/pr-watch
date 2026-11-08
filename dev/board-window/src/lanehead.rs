@@ -26,7 +26,7 @@ pub fn icon(lane: &str) -> Icon {
 fn done_fact(l: &Lane) -> Fact {
     match &l.done {
         Ok(rows) if rows.is_empty() => fact(0, "done", Tone::Plain),
-        Ok(rows) => fact(rows.len(), "done", Tone::Good),
+        Ok(rows) => Fact { lit: true, ..fact(rows.len(), "done", Tone::Good) }, // new Done: the word is green too (the maintainer, 2026-11-08)
         Err(_) => fact("?", "done", Tone::Bad),
     }
 }
@@ -36,7 +36,10 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
     let (words, tone, busy) = match crate::rowstate::paused_by_you(r, l.key) {
         Some(Ok(since)) if since.is_empty() => ("Paused by you".into(), Tone::Warn, false),
         Some(Ok(since)) => (format!("Paused by you · {since}"), Tone::Warn, false),
-        _ => state(l),
+        _ => match l.runner.as_ref().ok().and_then(crate::rowstate::restart) {
+            Some(words) => (words.into(), Tone::Warn, false), // before any step: the step shown would be stale
+            None => state(l),
+        },
     };
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
@@ -82,6 +85,16 @@ fn item(l: &Lane) -> Option<&Flight> {
     }
 }
 
+/// Why a lane that builds nothing is idle: its next item waits for a need, or only Later holds items; none when nothing says
+pub fn idle_words(l: &Lane) -> Option<String> {
+    match l.queue.rows.iter().find(|x| !x.building) {
+        Some(x) if !x.waits.is_empty() => Some(format!("Idle · {}", x.waits)),
+        Some(_) => None,
+        None if l.later.rows.is_empty() => None,
+        None => Some(format!("Idle · {} in Later", l.later.rows.len())),
+    }
+}
+
 /// The header's state: the step it is on, what it waits for, or idle; and whether it builds
 fn state(l: &Lane) -> (String, Tone, bool) {
     if let Some(words) = item(l).and_then(step) {
@@ -96,7 +109,7 @@ fn state(l: &Lane) -> (String, Tone, bool) {
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
     match runner.bugs_wait {
         0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
-        0 => ("Idle".into(), Tone::Plain, false),
+        0 => (idle_words(l).unwrap_or_else(|| "Idle".into()), Tone::Plain, false),
         _ => ("Waits for Bugs".into(), Tone::Plain, false),
     }
 }

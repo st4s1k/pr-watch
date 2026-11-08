@@ -41,6 +41,12 @@ pub fn runs(path: &[[f64; 2]], high: f64) -> Vec<Vec<[f64; 2]>> {
     all
 }
 
+/// Where the 100 % line sits in the day: at its real height (100 less the week used at the day's start) once the day's top
+/// reaches it, else at the chart's top edge, so the day's curve keeps the whole height
+pub fn hundred(base: f64, high: f64) -> f64 {
+    if high >= 100.0 - base { 100.0 - base } else { high * 1.04 }
+}
+
 /// The y axis's step: a few round numbers up the day's height
 pub fn step(high: f64) -> f64 {
     match high {

@@ -7,11 +7,15 @@ use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
 use crate::controls::{action, dot, pick_way, quiet, quiet_why, Kind};
 use crate::icons::Icon;
+use crate::gatewords;
 use crate::nosession;
 use crate::rowstate;
 use crate::parts::callout;
 use crate::read::{holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of};
 use crate::reader::lanes::GatePause;
+use crate::reader::runner::State;
+use jiff::tz::TimeZone;
+use serde_json::Value;
 use crate::reader::shares::Shares;
 use crate::run::{cmd, Cmd};
 use crate::sessionview::Target;
@@ -116,7 +120,15 @@ pub(crate) fn most_share(shares: &Shares, unit: Option<f64>) -> f32 {
 }
 
 /// A runner's row: its key, its name, its state, its share of the week, and whether it runs
-type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool);
+type NowRow<'a> = (&'a str, &'a str, (String, Tone, Option<String>), Share, bool, Option<String>);
+
+/// Why a runner that waits has nothing to build (its lane's words), then the usage gate's line
+fn idle_hover(r: &Value, lane: &str) -> String {
+    let u = usage_of(r);
+    let gate = gatewords::now_line(u.gate.mode, &u, &TimeZone::system()).into_iter().map(|(w, _)| w).collect::<Vec<_>>().join(" ");
+    let why = crate::read::lanes(r).iter().find(|l| l.key == lane).and_then(crate::lanehead::idle_words);
+    why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
+}
 
 fn now(ui: &mut Ui, b: &mut Board) {
     let (shares, unit) = (shares_of(&b.read), usage_of(&b.read).week_unit);
@@ -128,9 +140,11 @@ fn now(ui: &mut Ui, b: &mut Board) {
             let share = share(&shares, unit, id);
             let runner = runner_of(&b.read, lane);
             let (words, tone, building) = rowstate::state(&b.read, lane, &runner);
+            let waits = runner.as_ref().is_ok_and(|r| r.state == State::Waiting) && words.starts_with("Waiting"); // not while paused
+            let idle = waits.then(|| idle_hover(&b.read, lane));
             let state = (words, tone, nosession::row_why(&b.read, lane, &runner, building));
             let running = runner.as_ref().is_ok_and(|r| r.running);
-            (*key, *name, state, share, running)
+            (*key, *name, state, share, running, idle)
         })
         .collect();
     let others = share(&shares, unit, "others");
@@ -171,7 +185,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                     }
                 })
                 .body(|mut body| {
-                    for (key, name, (words, tone, why), share, running) in rows {
+                    for (key, name, (words, tone, why), share, running, idle) in rows {
                         body.row(CONTROL_HIGH, |mut row| {
                             row.col(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -184,7 +198,10 @@ fn now(ui: &mut Ui, b: &mut Board) {
                                 ui.label(RichText::new(name).color(TEXT));
                             });
                             row.col(|ui| {
-                                ui.label(RichText::new(&words).color(tone.colour()));
+                                let label = ui.label(RichText::new(&words).color(tone.colour()));
+                                if let Some(tip) = idle {
+                                    label.on_hover_text(tip);
+                                }
                             });
                             row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
                         });

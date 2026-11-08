@@ -15,13 +15,13 @@ leak-timeout = "200ms"
 filter = 'test(=guard::a_refusal_answers_in_under_twenty_milliseconds)'
 threads-required = "num-cpus"
 
-# A page test runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
+# Every page test (each module that starts headless Chrome; session_view timed out at 60 s under load on 2026-11-08) runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,
 # because a cold Chrome under the full suite's load took 80 s to start (2026-11-05).
 [test-groups]
 browser = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^(settings_(controls|pieces)|session_row)::/)'
+filter = 'test(/^(confirm_dangerous|maps_done|review_card_look|session_places|session_row|session_screen|session_view|settings_checkboxes|settings_controls|settings_fields|settings_gated|settings_general_look|settings_pieces|settings_repo_card|tickets_story_card|title_rename)::/)'
 test-group = 'browser'
 slow-timeout = { period = "120s", terminate-after = 3 }
 

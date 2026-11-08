@@ -43,7 +43,10 @@ fn a_wide_glob_over_the_workspace_is_refused() {
 #[test]
 fn an_edit_of_a_queue_file_is_refused() {
     let edit = |p: &str| json!({"tool_name": "Edit", "tool_input": {"file_path": p}});
-    assert!(refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).is_some());
+    let said = refusal(&edit("/x/pr-watch/dev/queue/tools/a.json")).unwrap();
+    for verb in ["queuedir replace ", "replace-part", "drop-part", "queue-add"] {
+        assert!(said.contains(verb), "{verb} missing in {said}");
+    }
     assert!(refusal(&edit("/x/pr-watch/dev/README.md")).is_none());
 }
 

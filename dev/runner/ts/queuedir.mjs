@@ -20,7 +20,11 @@
 //                                   any other word cuts it as drop does
 //   later <lane> <name> <why>       the item (queued or parked) to later/<lane>/ with "Valuable: <why>"
 //   queue-it <lane> <name>          a later item back in <lane>/, its queued time new
-//   replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; with its commit)
+//   replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; with its commit); queued, later,
+//                                   parked or done; a fold's first part goes to its own file
+//   replace-part <lane> <name> <part> <file>  one listed part's text replaced by <file>'s
+//   drop-part <lane> <name> <part> <why>      one part out of the fold's content and its file removed; not the last part
+//                                   (all three are refused on an item its lane builds now, unless the runner or groom calls)
 //   park <lane> <name> <why>        the item to parked/<lane>/ with its time and why (the board lists it)
 //   retry <lane> <name> <why>       the item stays queued, pinned first and marked "Retry alone" (the tests runner builds it alone)
 //   unpark <lane> <name>            a parked item back into <lane>/ without them, its queued time new
@@ -38,9 +42,10 @@ import { laneOf } from './queuefile.ts'
 import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
+import { startItem } from '../../devboard/hooks/reader/lanes.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { convertAll, deletePair, FOLDERS, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
-  writePair } from './item.mjs'
+  writeAtomic, writeItem, writePair } from './item.mjs'
 import { PLAN_PREFIX, planOf } from './planworld.mjs'
 import { folders } from './world.mjs'
 
@@ -272,17 +277,64 @@ export function done(lane, name, mark) {
 // text makes no item. What a text cannot hold stays: the group, the steps and the .md after the first. Words that open
 // without a bold title (a build wrote only the .md's words, 2026-10-30) keep the item's own head: title, tag, Queued ...
 // <state>: where the item stands (queued, later or parked); a later or parked one keeps the queued, valuable, parked and cut
-// fields the new text does not give (the groom rewrites a path, not a reason)
+// fields the new text does not give (the groom rewrites a path, not a reason); a done one keeps its done mark. The first text
+// goes to the item's own first file, whatever its name (a fold's parts after it stay as they are)
 export function replace(lane, name, text, state = 'queued') {
   const pair = pairAt(state, lane, name)
   const old = isRefused(pair) ? pair : readItem(ROOT, pair)
   const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
   const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
   const kept = isRefused(got) || state === 'queued' ? {} : Object.fromEntries(
-    ['queued', 'valuable', 'parked', 'cut'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
+    ['queued', 'valuable', 'parked', 'cut', 'done'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
   const wrote = isRefused(got) ? got : writePair(ROOT, state,
-    { ...got.item, ...kept, group: old.group, steps: old.steps, content: [...got.item.content, ...old.content.slice(1)] }, got.md)
+    { ...got.item, ...kept, group: old.group, steps: old.steps, content: old.content }, got.md)
   if (isRefused(wrote)) throw new Error(wrote.refused)
+}
+
+// The item's part file named <part> (its path under items/, or that file's name), else throws
+function partOf(old, part) {
+  const hit = old.content.find((p) => p === part || basename(p) === part)
+  if (!hit) throw new Error(`${old.id}: no part '${part}' (its parts: ${old.content.map((p) => basename(p)).join(', ')})`)
+  return hit
+}
+
+// The text of the part <part> of the item (queued, later, parked or done) replaced by <text>, the others untouched; throws
+// when the item has no such part
+export function replacePart(lane, name, part, text, state = 'queued') {
+  const pair = pairAt(state, lane, name)
+  if (isRefused(pair)) throw new Error(pair.refused)
+  const old = readItem(ROOT, pair)
+  if (isRefused(old)) throw new Error(old.refused)
+  writeAtomic(join(ROOT, partOf(old, part)), text)
+}
+
+// The part <part> taken out of the item's content and its file removed; throws when it is no part or the item's last
+export function dropPart(lane, name, part, state = 'queued') {
+  const pair = pairAt(state, lane, name)
+  if (isRefused(pair)) throw new Error(pair.refused)
+  const old = readItem(ROOT, pair)
+  if (isRefused(old)) throw new Error(old.refused)
+  const gone = partOf(old, part)
+  if (old.content.length < 2) throw new Error(`${old.id}: '${part}' is its last part; remove the item instead`)
+  const wrote = writeItem(ROOT, state, { ...old, content: old.content.filter((p) => p !== gone) })
+  if (isRefused(wrote)) throw new Error(wrote.refused)
+  rmSync(join(ROOT, gone), { force: true })         // after the JSON: a crash between leaves a stray file, which sync removes
+}
+
+// True when the lane's last "start: " line names the item titled <title> (its builder is on it now, or was when it ended with
+// the item still queued); a lane has one builder, the Refactor lane two
+export function isBuilding(lane, title) {
+  let lines
+  try {
+    lines = readFileSync(f.log, 'utf8').split('\n')
+  } catch {
+    return false
+  }
+  const tags = RUNNERS.filter((r) => r.folder === lane).flatMap((r) => (r.id === 'refactor' ? [r.tag, '[refactor 2] '] : [r.tag]))
+  return tags.some((tag) => {
+    const start = lines.findLast((l) => l.slice(17).startsWith(`${tag}start: `))
+    return start !== undefined && noDots(startItem(start)) === noDots(title)
+  })
 }
 
 // <text> written as a parked pair of the lane with <why> (a cut when it starts "cut: ") at <at>; its id (<name>, or <name>-2,
@@ -543,7 +595,10 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
                                                       was replaced leaves outright
   run-queue.sh queuedir remove <lane> <name> <word>   parked: the item deleted (queued, later or parked); another
                                                       word cuts a queued one as drop does; <word> starts the commit's line
-  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later or parked)
+  run-queue.sh queuedir replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; queued, later, parked or done)
+  run-queue.sh queuedir replace-part <lane> <name> <part> <file>  one part's text replaced by <file>'s (queued, later, parked or done)
+  run-queue.sh queuedir drop-part <lane> <name> <part> <why>  one part out of a fold, its file removed; the last part is refused
+                                                      (replace, replace-part and drop-part are refused on an item being built)
   run-queue.sh queuedir park <lane> <name> <why>      the item to parked/<lane>/ with its time and why
   run-queue.sh queuedir parkinbox <title> <why>       an inbox file (dev/inbox/, bugs/, tests/) to a parked item with its time and why
   run-queue.sh queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
@@ -553,8 +608,10 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
 <lane>: ${LANES.join(', ')}`
 
 // Where a verb looks for its item, in this order; the others: queued
-const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'], replace: ['queued', 'later', 'parked'] }
+const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'],
+  replace: ['queued', 'later', 'parked', 'done'], 'replace-part': ['queued', 'later', 'parked', 'done'], 'drop-part': ['queued', 'later', 'parked'] }
 const SHORT = ['unpark', 'queue-it']                // verbs with no word after the name
+const TEXT = ['replace', 'replace-part', 'drop-part']   // the verbs that rewrite an item's text: refused on one that is building
 
 // One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
 // the lock is let go: a mkdir lock left behind would hold the next change 2 min)
@@ -574,10 +631,10 @@ export function run(args) {
     })
     return typeof went === 'string' ? wrong(went) : went
   }
-  const wanted = SHORT.includes(args[0]) ? 3 : args[0] === 'replace' && args.length === 5 ? 5 : 4   // replace may name its commit
+  const wanted = SHORT.includes(args[0]) ? 3 : ['replace-part', 'drop-part'].includes(args[0]) || (args[0] === 'replace' && args.length === 5) ? 5 : 4   // replace may name its commit
   if (args.length !== wanted || !LANES.includes(args[1]) ||
-    !['done', 'drop', 'remove', 'replace', 'park', 'retry', 'later', ...SHORT].includes(args[0])) wrong(USAGE)
-  const [how, lane, start, last, sha] = args
+    !['done', 'drop', 'remove', 'park', 'retry', 'later', ...TEXT, ...SHORT].includes(args[0])) wrong(USAGE)
+  const [how, lane, start, last, sha] = args       // replace-part: last is the part, sha its text file; drop-part: sha is why
   const went = locked(() => {
     const states = WHERE[how] ?? ['queued']
     const seek = (exactOnly) => states.map((s) => [s, find(lane, start, s, exactOnly)]).find(([, n]) => n)
@@ -598,10 +655,20 @@ export function run(args) {
     if (how === 'queue-it') return saved(queueIt(lane, name), `queued again: ${title}`)
     if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)
     if (how === 'remove') return saved(last === 'parked' || state !== 'queued' ? remove(lane, name) : drop(lane, name, last), `${last}: ${title}`)
+    if (state === 'queued' && !process.env.QUEUE_BY && isBuilding(lane, title)) {   // the runner's own replace (it marks a part built) goes
+      return `queuedir ${how}: '${title}' is building now (the last start: line of the ${lane} lane names it); change it after the build ends`
+    }
     try {
-      replace(lane, name, readFileSync(last, 'utf8'), state)
+      if (how === 'replace-part') replacePart(lane, name, last, readFileSync(sha, 'utf8'), state)
+      else if (how === 'drop-part') dropPart(lane, name, last, state)
+      else replace(lane, name, readFileSync(last, 'utf8'), state)
     } catch (e) {
-      return e.message                              // the new text makes no item: said, nothing committed
+      return e.message                              // the new text makes no item, or no such part: said, nothing committed
+    }
+    if (how === 'replace-part') return save(`words: ${title} (${basename(last)})`)
+    if (how === 'drop-part') {
+      say(`${lane}: ${title}: part ${basename(last)} dropped (${sha}) by ${process.env.QUEUE_BY || 'hand'}`)
+      return save(`part dropped: ${title} (${basename(last)}: ${sha})`)
     }
     return save(`part: ${title}${sha ? ` (${sha})` : ''}`)   // the commit lists it in Tools Done (board-window/src/reader/done.rs)
   })

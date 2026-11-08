@@ -21,9 +21,16 @@ pub const PRIVATE: &str = "privreviewed";
 pub const STAGED_UNREAD: &str = "staged-unread";
 /// The note (key: `<pr>/<head>`) that a head is the earlier head `value` with its patches unchanged, after a rebase.
 pub const REBASED_SAME: &str = "rebased-same";
-/// The head each review pass ended on (kept by the reviews).
 /// The table of the review passes (the reviews crate owns it).
 pub const PASS: &str = "pass";
+
+/// Whether the key's review pass is coming: queued, running or paused.
+pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
+    Ok(door::read(conn, PASS, key)?
+        .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused")))
+}
+
+/// The head each review pass ended on (kept by the reviews).
 pub const PASS_ENDED: &str = "pass-ended";
 /// When it ended (the stamp), for the card's "reviewed at".
 pub const PASS_ENDED_AT: &str = "pass-ended-at";
@@ -170,8 +177,7 @@ impl Ctx<'_> {
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.debate_unread = debating.iter().any(|(_, unread)| *unread);
         picture.private_head = keep::note_get(self.conn, PRIVATE, key)?.unwrap_or_default();
-        picture.pass_active = door::read(self.conn, PASS, key)?
-            .is_some_and(|kept| matches!(kept.state.as_str(), "queued" | "running" | "paused"));
+        picture.pass_active = pass_active(self.conn, key)?;
         picture.ended_head = keep::note_get(self.conn, PASS_ENDED, key)?.unwrap_or_default();
         picture.marked = keep::note_get(self.conn, PASS_MARK, key)?
             .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())
@@ -275,6 +281,10 @@ impl Ctx<'_> {
         let Some(kept) = door::read(self.conn, PR, key)? else {
             return Ok(false);
         };
+        // a review coming is the wait of the pass, which has its own limits
+        if kept.state == "in_review" && pass_active(self.conn, key)? {
+            return Ok(false);
+        }
         let state = self.table()?.state(&kept.state).copied();
         let state = state.map(|def| autofix::lived(self.conn, self.auto_fix, PR, key, def));
         match state {

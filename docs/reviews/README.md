@@ -262,7 +262,7 @@ When a pass cannot start:
   good answer is kept 10 min, so the starts after it do not wait for the check again.
 - A repo whose folder, clone or fetch fails holds back only its own PRs.
 - A PR whose own start fails holds back only itself: the next PR starts in the same
-  check, and it is tried again at each check. It shows in Errors and Health. When a second PR fails the same way in
+  check, and it is tried again at each check. After 10 minutes queued it is one record in Errors. When a second PR fails the same way in
   that check, the cause is not the PR: no pass starts until the next check, as when Claude Code is logged out.
 - The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
   says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `prw attach <id>`) and answer, or **Stop** it.

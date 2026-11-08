@@ -27,7 +27,6 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
         ("pr", "merging") => "Press Check now. The merge ends: squashed, or refused and waiting in Merge refused.",
         ("item", "asked") => "Press Check now. The review gives its verdict on the finding at the next check.",
         ("item", "debating") => "Press Check now. The review reads your session's answer at the next check.",
-        ("pass", "queued") => "Press Check now. The app starts the queued review, or drops it.",
         ("pass", "running") => "Press Check now. The review ends when it is done, or the app ends it as hung.",
         ("pass", "paused") => "Press Check now. The app resumes the paused review, or drops it.",
         ("session", "starting") => "Press Check now. The session starts working, or the app ends it as stalled.",
@@ -77,6 +76,13 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
         .values()
         .filter_map(|one| {
             let state = *registry.table(&one.tbl)?.state(&one.to)?;
+            // a PR In review whose pass is coming waits on the pass, which has its own limits
+            if one.tbl == "pr"
+                && one.to == "in_review"
+                && prw_pr::engine::pass_active(&conn, &one.key).unwrap_or(false)
+            {
+                return None;
+            }
             let state = prw_pr::autofix::lived(
                 &conn,
                 settings::auto_fix(state_dir),

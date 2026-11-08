@@ -10,6 +10,7 @@ use common::server::Server;
 use common::{tag_env, World};
 use serde_json::{json, Value};
 
+const T1_17: &str = "2026-11-02T10:17:00Z";
 const FIX: &str = "fix-orders-201";
 
 fn config() -> String {
@@ -114,10 +115,15 @@ fn a_working_fix_session_holds_the_review_and_the_card_names_it() {
     assert_eq!(held["state"], "working");
     assert_eq!(held["at"], T1, "when it was last heard");
 
+    // a hold is no fault: queued past 10 minutes, the pass makes no record in Errors
+    check(&w, "2026-11-02T10:16:00Z");
+    let errors = w.s.prw(&["errors", "--json"]).json()["errors"].to_string();
+    assert!(!errors.contains("review-start:"), "{errors}");
+
     // it stops: the next check closes it and starts the review, and the card's line is gone
-    *w.now.borrow_mut() = T1_10.into();
+    *w.now.borrow_mut() = T1_17.into();
     assert_eq!(w.event("idle", &fix, "stop", "{}").code, 0);
-    check(&w, T1_10);
+    check(&w, T1_17);
     assert!(review_live(&w), "{}", log(&w));
 }
 

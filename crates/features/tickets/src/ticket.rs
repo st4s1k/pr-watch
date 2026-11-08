@@ -2,7 +2,7 @@
 //! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
 use std::collections::HashMap;
 
-use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::door::{self, Call, Kept, Machine, Moved};
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
 use prw_sessions::record::{self, Record};
@@ -27,6 +27,18 @@ fn is_work(one: &Record) -> bool {
 pub struct Ticket {
     key: String,
     kept: Option<Kept>,
+}
+
+impl Machine for Ticket {
+    const TABLE: &'static str = TABLE;
+
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn row(&self) -> Option<&Kept> {
+        self.kept.as_ref()
+    }
 }
 
 impl Ticket {
@@ -55,10 +67,6 @@ impl Ticket {
             .filter(is_work)
             .map(|one| one.key)
             .collect()
-    }
-
-    pub fn key(&self) -> &str {
-        &self.key
     }
 
     pub fn has_step(&self) -> bool {
@@ -95,11 +103,6 @@ impl Ticket {
             .map(|kept| kept.since)
     }
 
-    /// The row's version; 0 with none.
-    pub fn version(&self) -> i64 {
-        self.kept.as_ref().map_or(0, |kept| kept.version)
-    }
-
     /// Takes the ticket out of the step table: it has no step and starts over.
     pub fn forget(&self, conn: &mut Connection) -> Result<bool, String> {
         door::forget(conn, TABLE, &self.key).map_err(|failure| failure.line)
@@ -125,19 +128,6 @@ impl Ticket {
             Ok(Some(read))
         } else {
             Err(STALE.into())
-        }
-    }
-
-    /// The door's call for `event` on this ticket's step by `by`, with the optional parts left out.
-    fn call<'a>(&'a self, event: StepEvent, by: &'a str) -> Call<'a> {
-        Call {
-            tbl: TABLE,
-            key: &self.key,
-            event: event.as_str(),
-            by,
-            version: None,
-            why: None,
-            job_kind: None,
         }
     }
 
@@ -177,7 +167,7 @@ impl Ticket {
         let call = Call {
             why: Some(why),
             job_kind,
-            ..self.call(event, by)
+            ..self.call(event.as_str(), by)
         };
         self.send((conn, reg), &call, now)
     }
@@ -215,7 +205,7 @@ impl Ticket {
             } else {
                 "Plan by itself"
             }),
-            ..self.call(event, by)
+            ..self.call(event.as_str(), by)
         };
         self.send(at, &call, now).map(|_| ())
     }
@@ -224,7 +214,7 @@ impl Ticket {
     pub fn wait(&self, at: (&mut Connection, &Registry), now: i64) -> Option<String> {
         let call = Call {
             why: Some("its sibling is not done"),
-            ..self.call(StepEvent::Wait, "app")
+            ..self.call(StepEvent::Wait.as_str(), "app")
         };
         self.send(at, &call, now)
             .ok()

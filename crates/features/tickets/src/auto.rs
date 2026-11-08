@@ -7,6 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use prw_core::door::Machine;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log, settings};

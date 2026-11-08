@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_core::door::Machine;
 use prw_core::store;
 use prw_core::table::Registry;
 use prw_tickets::event::StepEvent;

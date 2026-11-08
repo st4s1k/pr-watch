@@ -127,7 +127,7 @@ pub fn move_key(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT (tbl, key) DO UPDATE SET state = excluded.state, version = excluded.version,
              since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, owner_job = excluded.owner_job,
-             parked = 0",
+             parked = 0, parked_at = 0",
             params![call.tbl, call.key, row.to, next, now, call.by, why, job],
         )
         .map_err(broken)?;
@@ -177,8 +177,8 @@ fn refuse(
 ) -> rusqlite::Result<()> {
     if park {
         tx.execute(
-            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked) VALUES (?1, ?2, '', 0, ?3, ?4, ?5, 1)
-             ON CONFLICT (tbl, key) DO UPDATE SET parked = 1, why = excluded.why",
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked, parked_at) VALUES (?1, ?2, '', 0, ?3, ?4, ?5, 1, ?3)
+             ON CONFLICT (tbl, key) DO UPDATE SET parked = 1, parked_at = ?3, why = excluded.why",
             params![call.tbl, call.key, now, call.by, line],
         )?;
     }
@@ -269,13 +269,15 @@ pub struct Kept {
     pub since: i64,
     pub job: String,
     pub parked: bool,
+    /// When it was parked (seconds); 0: not parked, or parked before the time was kept.
+    pub parked_at: i64,
     pub why: String,
 }
 
 /// The key's row, if it has one.
 pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
     conn.query_row(
-        "SELECT state, version, since, owner_job, parked, why FROM states WHERE tbl = ?1 AND key = ?2",
+        "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
         params![tbl, key],
         |row| {
             Ok(Kept {
@@ -285,6 +287,7 @@ pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Fai
                 job: row.get(3)?,
                 parked: row.get::<_, i64>(4)? != 0,
                 why: row.get(5)?,
+                parked_at: row.get(6)?,
             })
         },
     )
@@ -298,8 +301,8 @@ pub fn park(conn: &mut Connection, tbl: &str, key: &str, line: &str) -> Result<b
     let tx = store::write(conn).map_err(broken)?;
     let changed = tx
         .execute(
-            "UPDATE states SET parked = 1, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
-            params![tbl, key, line],
+            "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
+            params![tbl, key, line, clock::now()],
         )
         .map_err(broken)?;
     tx.commit().map_err(broken)?;

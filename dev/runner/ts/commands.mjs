@@ -37,6 +37,8 @@ import { containerName, linuxTest } from './linuxtest.ts'
 import { linuxWorld } from './linuxtestworld.mjs'
 import { startAgain, stopAll, stopWait } from './stop.ts'
 import { stopWorld } from './stopworld.mjs'
+import { finderPass } from './finder.ts'
+import { finderWorld } from './finderworld.mjs'
 import { systemsDay } from './systemsday.ts'
 import { systemsDayWorld } from './systemsdayworld.mjs'
 import { testsJob } from './testsloop.ts'
@@ -204,6 +206,8 @@ export const COMMANDS = {
     () => watch(watchWorld(f))),
   'systems-day': by("the three systems' daily run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a dev board notification (and a fix item in the Refactor lane when QUEUE_FIX_ITEMS in systemsday.ts is on),\none that is silent a line in the log. The watchdog starts it once a day, in tmux pr-watch-systems.",
     () => systemsDay(systemsDayWorld(f))),
+  'refactor-find': by('the Refactor lane\'s finder pass: with no Refactor item queued, the worst measures (clippy pedantic lints, biggest files) become up to 3 items, each with its gain as a number.\nThe watchdog starts it once a day, in tmux pr-watch-finder.',
+    () => finderPass(finderWorld(f))),
   tests: by('the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it.',
     () => {
       const w = testsWorld(f)

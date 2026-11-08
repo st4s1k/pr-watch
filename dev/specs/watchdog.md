@@ -149,3 +149,11 @@ lanes (one may be stuck), unless its doctor works or `unwatch` turned it off.
   pane; the card's edge amber. Red stays for a runner that stopped; amber is the watchdog's, never a request to the
   maintainer. A push or release that waits for the other runner's turn, or a session while paused, is not stuck.
 - For an hour after the watchdog's "unstuck" line: "✓ Unstuck at 02:31 (Check ran 4 h)" on that runner's card.
+
+## The Refactor lane's finder pass
+
+The watchdog starts `run-queue.sh refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
+(the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `runner/ts/finder.ts` does nothing while the
+Refactor queue has an item. With none, it reads the measures (`runner/ts/finderworld.mjs`: clippy pedantic lints counted by
+name, the biggest `.rs` files under `crates/`) and queues up to three S items, worst first, each naming its gain as a number
+(lints cleared, lines cut). A measure with no number queues no item. An item changes no behaviour: the tests pass unchanged.

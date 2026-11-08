@@ -42,6 +42,8 @@ export const CUT = 'pr-watch-release-again'          // the tmux session that cu
 // waits for the ship lock
 export const SYSTEMS = 'pr-watch-systems'            // the tmux session of the three systems' daily run (systemsday.ts)
 const SYSTEMS_TRIED = '.watchdog-systems'           // when it last started that run: once a day
+export const FINDER = 'pr-watch-finder'            // the tmux session of the Refactor lane's finder pass (finder.ts)
+const FINDER_TRIED = '.watchdog-finder'            // when it last started that pass: once a day
 const DAY = 24 * 3600                               // seconds between two starts of it
 
 export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<GroomLookWorld, 'groomTick'> & Pick<DocsLookWorld, 'sweptAgo'> & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
@@ -130,6 +132,15 @@ function systemsDue(w: WatchWorld) {
   if (w.has(SYSTEMS) || now - (Number(w.read(SYSTEMS_TRIED)) || 0) < DAY) return
   w.write(SYSTEMS_TRIED, `${now}\n`)
   w.start(SYSTEMS, `LANE=refactor ${w.t}/run-queue.sh systems-day`)
+}
+
+// The Refactor lane's finder pass (finder.ts), once a day: run-queue.sh refactor-find in a session of its own; it does nothing
+// while the Refactor queue has an item
+function finderDue(w: WatchWorld) {
+  const now = w.seconds()
+  if (w.has(FINDER) || now - (Number(w.read(FINDER_TRIED)) || 0) < DAY) return
+  w.write(FINDER_TRIED, `${now}\n`)
+  w.start(FINDER, `LANE=refactor ${w.t}/run-queue.sh refactor-find`)
 }
 
 // A runner that stopped with a word of its own: one doctor, then it starts again (not while the login fails: no doctor,
@@ -325,6 +336,7 @@ export async function watch(w: WatchWorld): Promise<number> {
     }
     try {
       systemsDue(w)                                 // the three systems' daily run, in a session of its own (systemsday.ts)
+      finderDue(w)                                  // the Refactor lane's finder pass, once a day (finder.ts)
     } catch (e) {
       w.say(`watchdog: systems look failed (${e instanceof Error ? e.message : e})`)
     }

@@ -49,6 +49,10 @@ login):
   runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
   signal too. The screen guard refuses a session's own `docker run`.
 
+The Refactor lane's finder pass: once a day the watchdog starts `run-queue.sh refactor-find` (tmux `pr-watch-finder`, `runner/ts/finder.ts`). With
+no Refactor item queued, it queues up to 3 items from the worst measures (clippy pedantic lints, biggest files), each with its gain
+as a number; no number, no item (specs/watchdog.md).
+
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. Once a day the watchdog starts
 `run-queue.sh systems-day` (tmux `pr-watch-systems`, `runner/ts/systemsday.ts`): when main's head changed `crates/` since the

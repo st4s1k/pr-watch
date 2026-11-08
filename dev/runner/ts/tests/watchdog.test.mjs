@@ -537,7 +537,7 @@ test("the three systems' daily run starts in a session of its own once a day: no
   assert.equal(w.started.length, 1)
   w.seconds = () => NOW + 24 * 3600
   await pass(w)                                     // a day later
-  assert.equal(w.started.length, 2)
+  assert.equal(w.started.filter((s) => s.startsWith('pr-watch-systems')).length, 2)   // the finder starts too
 })
 
 test("the three systems' daily run: with no file yet the first look starts it; after Stop none starts", async () => {
@@ -567,4 +567,13 @@ test('with one Refactor builder the watchdog leaves pr-watch-refactor-2 alone', 
   const one = watchWorld({ files: { ...files, 'sessions.json': '{"refactor":{"builders":1}}' } })
   await lookOnce(one)
   assert.deepEqual([one.started, one.tasks, one.said], [[], [], []])
+})
+
+test("the Refactor finder pass starts in a session of its own once a day: not again that day, not while it runs", async () => {
+  const w = watchWorld({ files: { '.watchdog-finder': `${NOW - 25 * 3600}\n` } })
+  await pass(w)
+  assert.deepEqual(w.started, ['pr-watch-finder LANE=refactor /t/run-queue.sh refactor-find'])
+  assert.equal(w.read('.watchdog-finder'), `${NOW}\n`)
+  await pass(w)                                     // it runs still: no second
+  assert.equal(w.started.length, 1)
 })

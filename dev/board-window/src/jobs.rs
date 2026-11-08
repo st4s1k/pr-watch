@@ -109,11 +109,11 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                                 });
                                 row.col(|ui| match &j.why {
                                     Some(why) => {
-                                        ui.add(egui::Label::new(RichText::new(why).color(Tone::Bad.colour())).truncate())
+                                        ui.add(egui::Label::new(RichText::new(why).color(Tone::Bad.colour())).truncate().show_tooltip_when_elided(false))
                                             .on_hover_text(why);
                                     }
                                     None => {
-                                        let res = ui.add(egui::Label::new(RichText::new(&j.last).color(TEXT2)).truncate());
+                                        let res = ui.add(egui::Label::new(RichText::new(&j.last).color(TEXT2)).truncate().show_tooltip_when_elided(false));
                                         if j.tip.is_empty() {
                                             res.on_hover_text(&j.last);
                                         } else {

@@ -7265,3 +7265,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   after a clear. A message sent to the old address still arrives.
   Why: ticket sessions run long, and every reply rereads the whole chat. The dev chat's clear lives in `dev/` and does
   not load where ticket sessions run (`dev/topics/ticket-settle.md`).
+- **The Day view's Y axis shows the week's real % (2026-11-08).** The lines, bars and shapes stay as they are. Each label
+  is the week % at its height, on round steps. The day's bottom edge is labelled too, and it wins over a round mark next
+  to it. The red line marks the week's real 100 % and shows only when the day reaches it. The maintainer, 11:16: "chart
+  day view should display real week percentages instead of it's own budget". Topic: `dev/topics/day-view-week-pct.md`.
+- **A queue item changes only through queue commands, its fold parts too (2026-11-08).** The dev guard keeps refusing a
+  hand edit under `dev/queue/`. `queuedir replace-part` and `drop-part` change or remove one part of a fold. Each
+  refuses an item its lane builds now. The maintainer, 11:22: "instead of making exceptions let's review the rule and
+  it's edge cases"; picked "Build now" and "Hold it" at 11:32. Topic: `dev/topics/queue-edit-fold-parts.md`.

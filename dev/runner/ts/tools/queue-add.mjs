@@ -3,7 +3,8 @@
 // written by code (runner/ts/queuedir.mjs: committed and pushed on the `queue` branch, main never moves). It needs the
 // size tag, gets a Queued: line, and an item with its title already there is refused. With no --lane the item's own
 // kind says: a bug goes to bugs, the rest to app. --lane tests: the tests runner's queue, for a failing test.
-// --lane refactor: the Refactor lane's queue (one piece of PR Watch moving into `prw`). Another lane is refused (exit 2).
+// --lane refactor: the Refactor lane's queue (one piece of PR Watch moving into `prw`); the item needs a Gain: line with a
+// number (--force passes it). Another lane is refused (exit 2).
 //
 // An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own
 // item (the maintainer, 2026-10-22).
@@ -123,6 +124,9 @@ export function queueAdd(argv) {
       'for a fix with no choice in it)')
   }
   const to = lane || (laneOf(text) === 'bugs' ? 'bugs' : 'app')
+  if (to === 'refactor' && !/^\s*Gain:[^\n]*\d/m.test(text) && !argv.includes('--force')) {      // DECISIONS: The Refactor lane, 2026-11-08
+    return fail('not queued: a refactor item names its gain as a number (lines deleted, ms saved, lints cleared)')
+  }
   if (name.startsWith('flaky-') && flakesParked()) {
     console.log('parked: named in flaky.log, not queued, until the in-place writes item and the suite\'s set-up item are on main')
     return 0

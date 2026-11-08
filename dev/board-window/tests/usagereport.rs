@@ -96,3 +96,14 @@ fn auto_says_how_far_under_the_calendar() {
     assert!(line.contains(", builds 20.0 % of their 4") && line.contains(" % (5.0 % under the calendar)"), "{line}");
     assert!(!line.contains("no pause") && !line.contains("no limit"), "{line}");
 }
+
+#[test]
+fn an_estimate_on_a_plan_with_no_5_hour_window_says_the_week_only() {
+    let c = Case::new("report-estimate-ultra");
+    c.calibrate(1000.0);
+    let anchor = json!({"at": iso(now() - 10 * 60_000), "window": null, "window_reset": null, "week": 37.0, "week_reset": iso(now() + 3 * DAY), "plan": "ultra", "five_hour": false});
+    c.write("usage", "usage-anchor.json", anchor);
+    let line = c.report_as(None, none)[1].clone();
+    assert!(line.starts_with("  Ultra · ≈ 37 % of the week"), "{line}");
+    assert!(!line.contains("5 h"), "{line}");
+}

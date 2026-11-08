@@ -449,3 +449,54 @@ fn a_week_that_lasts_says_not_before_the_reset() {
     let (words, tone) = prw_dev::usage::runs_words(&prw_dev::read::usage(&saved()), "Mon 09:00");
     assert_eq!((words.as_str(), tone), ("Sun 21:17", prw_dev::theme::Tone::Bad));
 }
+
+/// The week's path up to `used` % at `gone` % of the week, the builds' use flat from 40 % of the week on
+fn paused_week(r: &mut serde_json::Value, mode: prw_dev::reader::gaterule::Mode, used: f64, gone: f64) {
+    common::usage(r, |u| {
+        u.gate.mode = mode;
+        u.keep = Some(10.0);
+        if let Ok(l) = &mut u.line {
+            l.week = used;
+            l.week_used = None;
+        }
+        if let Ok(Some(s)) = &mut u.series {
+            let to = (0..=(gone / 0.15) as i64).map(|i| i as f64 * 0.15).collect::<Vec<f64>>();
+            s.points = to.iter().map(|x| [*x, x * used / gone]).collect();
+            s.builds = to.iter().map(|x| [*x, x.min(40.0) * 0.1]).collect();
+            s.prwatch = to.iter().map(|x| [*x, 0.0]).collect();
+            s.from = 0.0;
+        }
+    });
+    let tz = jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone");
+    prw_dev::chart::fill_in(r, &tz);
+}
+
+#[test]
+fn runs_out_says_out_at_100() {
+    use prw_dev::reader::gaterule::Mode;
+    for mode in [Mode::Share, Mode::Budget] {
+        let mut r = saved();
+        paused_week(&mut r, mode, 100.0, 74.7);
+        let u = prw_dev::read::usage(&r);
+        assert_eq!(prw_dev::usage::runs_words(&u, "Mon 09:00"), ("Out".to_string(), prw_dev::theme::Tone::Bad), "{mode:?}");
+        let h = drawn_from(Board::new(r), WIDE);
+        let out = words_in_usage(&h).into_iter().find(|x| x.words == "Out").unwrap_or_else(|| panic!("{mode:?}: no Out on the card"));
+        assert_eq!(out.colour, prw_dev::theme::RED, "{mode:?}");
+    }
+}
+
+/// Guards the item's case: 98.9 % used at 81.2 % of the week, the builds paused. It passed before the item's change (3b606989b
+/// had fixed the cause); the card must keep finding the hour
+#[test]
+fn runs_out_finds_an_hour_with_the_builds_paused() {
+    use prw_dev::reader::gaterule::Mode;
+    for mode in [Mode::Share, Mode::Budget, Mode::Rate, Mode::Auto] {
+        let mut r = saved();
+        paused_week(&mut r, mode, 98.9, 81.2);
+        let out = r["usage"]["chart"]["out"].as_f64().unwrap_or_else(|| panic!("{mode:?}: no run-out found"));
+        assert!((81.8..=82.6).contains(&out), "{mode:?}: out at {out}");
+        let (words, tone) = prw_dev::usage::runs_words(&prw_dev::read::usage(&r), "Mon 09:00");
+        assert_eq!(tone, prw_dev::theme::Tone::Bad, "{mode:?}: {words}");
+        assert!(words != "Out" && !words.starts_with("Not"), "{mode:?}: {words}");
+    }
+}

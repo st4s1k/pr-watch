@@ -241,11 +241,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         }
         _ => None,
     };
+    let no_window = line.as_ref().is_ok_and(|l| l.no_window); // a plan with no 5 h window: no price in its minutes
     Usage {
         line,
         held,
         week_unit: unit(&cal, "week_per_pct"),
-        window_unit: unit(&cal, "window_per_pct"),
+        window_unit: unit(&cal, "window_per_pct").filter(|_| !no_window),
         pace_line: pace.map(|(from, to)| PaceLine { from: written(from, tz), to: written(to, tz), now: written(now.timestamp().as_second(), tz) }),
         day_end,
         auto_day,

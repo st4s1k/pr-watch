@@ -1,5 +1,5 @@
 // The plain `usage` run (part 5 of the item "The devboard's usage figures and its own eight
-// commands run in Rust"): the units used, the week from the figures (figures.rs) in one line of words, per day, the biggest
+// commands run in Rust"): the units used, the week (and the 5 h window when the plan has one) from the figures (figures.rs) in one line of words, per day, the biggest
 // sessions (sessions.rs) and the builds' own share. The second line is what the get-usage skill reads: keep its words.
 use super::figures::{figures_of, Figures};
 use super::logs::{load_all, sum, Row};
@@ -15,6 +15,9 @@ const M: f64 = 1e6; // units are said in millions
 
 /// The 5 h window's part of the second line, with its " · " after it; nothing on a plan with no 5 h window
 fn window_part(f: &Figures) -> String {
+    if f.no_window {
+        return String::new();
+    }
     let resets = &f.window_resets;
     match (f.window, f.estimated) {
         (Some(_), false) if resets == "none open" => "0 % of this 5 h window (none open) · ".into(),
@@ -47,7 +50,8 @@ fn builds_part(f: &Figures, g: &Gate) -> String {
 /// The second line when the week is known: the 5 h window, the week and its pace, the builds, the gate's times, the tenths
 /// and where the numbers come from. Pure
 pub fn second(f: &Figures, g: &Gate) -> String {
-    let mut s = format!("  {}{}{:.0} % of the week (resets {}), ", window_part(f), if f.estimated { "≈ " } else { "" }, f.week, f.week_resets);
+    let plan = if f.plan.is_empty() { String::new() } else { format!("{} · ", f.plan) };
+    let mut s = format!("  {plan}{}{}{:.0} % of the week (resets {}), ", window_part(f), if f.estimated { "≈ " } else { "" }, f.week, f.week_resets);
     s += &format!("{:.0} % a day left to spend; calendar {:.1} %, {}", f.left_a_day.unwrap_or_default(), f.calendar.unwrap_or_default(), f.pace);
     if !f.refill.is_empty() {
         s += &format!(" since the refill of {}", f.refill);

@@ -62,16 +62,29 @@ fn the_doctors_and_the_triage_run_next_on_trouble() {
     let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
     let doc = rows.iter().find(|j| j.key == "doctor").unwrap();
     let tri = rows.iter().find(|j| j.key == "triage").unwrap();
-    assert_eq!(doc.state, "Refactor 1 of 3 in 12 h");
+    assert_eq!(doc.state, "Idle", "the doctors' State reads Idle or Running, as every other job's");
     assert_eq!(doc.last, "13:05");
     assert_eq!(doc.next, "on trouble");
+    assert!(doc.tip.starts_with("Refactor 1 of 3 in 12 h\n"), "the count line is not first: {}", doc.tip);
     assert!(doc.tip.contains("Features: 0 of 3 in 12 h") && doc.tip.contains("Refactor: 1 of 3 in 12 h"), "{}", doc.tip);
     assert_eq!(tri.last, "12:15");
     assert_eq!(tri.next, "on trouble");
     let mut h = drawn_from(Board::new(board_with_jobs(rows)), WIDE);
     assert_eq!(h.query_all_by_label("on trouble").count(), 2);
-    hover(&mut h, "Refactor 1 of 3 in 12 h");
+    let next = h.query_all_by_label("on trouble").next().unwrap().rect(); // the Doctors row's, above the triage's
+    h.hover_at(next.center());
+    common::settle(&mut h);
+    common::settle(&mut h);
     h.get_by_label_contains("Features: 0 of 3 in 12 h");
+}
+
+#[test]
+fn the_doctors_tip_says_none_in_12_h_when_no_lane_used_one() {
+    let t = Tools::new("jobs-none");
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let doc = rows.iter().find(|j| j.key == "doctor").unwrap();
+    assert_eq!(doc.state, "Idle");
+    assert!(doc.tip.starts_with("None in 12 h\n"), "{}", doc.tip);
 }
 
 #[test]

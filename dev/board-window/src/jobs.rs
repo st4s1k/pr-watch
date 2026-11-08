@@ -18,6 +18,9 @@ use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
+/// The Share column's bar is fixed, so Run now and the share always show
+const SHARE_BAR: f32 = 80.0;
+
 fn col_width(ctx: &egui::Context, head: &str, cells: impl Iterator<Item = String>, extra: f32) -> f32 {
     let h = width(ctx, head, regular(BODY));
     cells.map(|c| width(ctx, &c, regular(BODY)) + extra).fold(h, f32::max) + 2.0
@@ -41,12 +44,7 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
         .fold(0.0, f32::max);
     let job_w = col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
     let state_w = col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
-    let last_w = col_width(
-        ctx,
-        "Last run",
-        rows.iter().map(|(j, _)| if j.why.is_some() { "unreadable".into() } else { j.last.clone() }),
-        0.0,
-    );
+    let last_min = width(ctx, "Last run", regular(BODY)) + 2.0;
     let next_w = col_width(
         ctx,
         "Next run",
@@ -54,6 +52,7 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
         0.0,
     );
     let run_w = width(ctx, "Run now", regular(BODY)) + 26.0;
+    let share_w = label_w + 4.0 + SHARE_BAR + 2.0 * 3.0; // the words' slot, the bar and the gaps around them
     let room = ui.available_width();
     egui::ScrollArea::horizontal()
         .id_salt("jobs scroll")
@@ -69,10 +68,10 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                     .column(Column::exact(CONTROL_HIGH))
                     .column(Column::exact(job_w))
                     .column(Column::exact(state_w))
-                    .column(Column::exact(last_w).clip(true))
+                    .column(Column::remainder().at_least(last_min).clip(true)) // takes the leftover room, its words cut
                     .column(Column::exact(next_w))
                     .column(Column::exact(run_w))
-                    .column(Column::remainder().clip(true))
+                    .column(Column::exact(share_w))
                     .header(HEAD_HIGH, |mut h| {
                         for name in ["", "Job", "State", "Last run", "Next run", "", "Share of the week"] {
                             h.col(|ui| {
@@ -114,9 +113,11 @@ pub fn jobs(ui: &mut Ui, b: &mut Board) {
                                             .on_hover_text(why);
                                     }
                                     None => {
-                                        let res = ui.label(RichText::new(&j.last).color(TEXT2));
-                                        if !j.tip.is_empty() {
-                                            res.on_hover_text(&j.tip);
+                                        let res = ui.add(egui::Label::new(RichText::new(&j.last).color(TEXT2)).truncate());
+                                        if j.tip.is_empty() {
+                                            res.on_hover_text(&j.last);
+                                        } else {
+                                            res.on_hover_text(format!("{}\n{}", j.last, j.tip));
                                         }
                                     }
                                 });

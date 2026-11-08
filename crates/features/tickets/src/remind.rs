@@ -1,5 +1,5 @@
 //! A state that waits for you reminds you once: a ticket's Plan ready, Stopped, Not yours and Asks you, a PR's Waits for
-//! GitHub, Your call, Held and Merge refused. At each check the state's stamp decides: it waited the setting's hours
+//! GitHub, Your call, Held and Merge refused, and its Fixing while its Auto-fix is off. At each check the state's stamp decides: it waited the setting's hours
 //! (Settings › Tickets › Remind after, `tickets.remind_hours`, 4 by default, 1 to 168), this stay was not reminded
 //! yet, and the notice is allowed now (the Notifications switch, the working hours); the stay is then kept as reminded.
 //! A state left before the hours never reminds, a later stay is a new one, and a notice held back is tried at the next
@@ -86,7 +86,14 @@ pub fn run(
     for one in kept {
         let waits = WAITS
             .iter()
-            .any(|(tbl, states)| *tbl == one.tbl && states.contains(&one.state.as_str()));
+            .any(|(tbl, states)| *tbl == one.tbl && states.contains(&one.state.as_str()))
+            || (one.tbl == "pr"
+                && prw_pr::autofix::yours(
+                    conn,
+                    settings::auto_fix(state_dir),
+                    &one.key,
+                    &one.state,
+                ));
         let Some(since) = clock::parse(&one.since).filter(|_| waits && !one.parked) else {
             continue;
         };

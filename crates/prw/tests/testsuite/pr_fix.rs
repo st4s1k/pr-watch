@@ -685,6 +685,26 @@ fn a_pr_of_yours_in_fixing_with_auto_fix_off_leaves_fixing_once_nothing_is_open(
     assert!(log.contains("nothing to fix"), "{log}");
 }
 
+/// A skip because Auto-fix is off leaves one line in actions.log, not one at each check.
+#[test]
+fn fixing_with_auto_fix_off_logs_its_skip_once() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    for now in [T0, T20, "2026-11-02T10:30:00Z"] {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+    assert!(w.session(FIX).is_none(), "Auto-fix is off: no fix session");
+    let log =
+        std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default();
+    assert_eq!(
+        log.matches("Auto-fix is off for this PR").count(),
+        1,
+        "{log}"
+    );
+}
+
 /// A PR of yours met for the first time has Auto-fix and Auto-push off: no fix session starts, however long it waits,
 /// and its card shows both off. Turned on by hand, the fix session starts.
 #[test]

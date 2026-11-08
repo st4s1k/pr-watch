@@ -324,6 +324,9 @@ fn env_at<'a>(old: &'a Old, version: &'a str, now: &'a str) -> Vec<(&'a str, &'a
 /// Start `prw serve` and wait for it to listen and for the clean-up behind it, if one is to run.
 fn serve(old: &Old, version: &str, now: &str, until_done: bool) {
     let env = env_at(old, version, now);
+    // An earlier day's log moves to the archive before the server starts, so the daily step moves nothing and the
+    // clean-up's lines stay in actions.log.
+    assert_eq!(old.s.prw_with(&env, "", &["logs", "rotate"]).code, 0);
     let server = Server::start(&old.s, &env);
     let by = Instant::now();
     while until_done && old.memory("old-files-deleted").is_none() {

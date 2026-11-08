@@ -167,7 +167,7 @@ const REFUSAL_EXTRA: Duration = Duration::from_millis(8);
 /// A refusal is quick when it costs at most `REFUSAL_EXTRA` more than `prw version`, which does nothing.
 /// Seven rounds, a start and then a refusal in each, so a rise in load hits both; the fastest of each is kept.
 fn refusal_is_quick(mut refuse: impl FnMut(), mut start_only: impl FnMut()) -> bool {
-    let mut timed = |act: &mut dyn FnMut()| {
+    let timed = |act: &mut dyn FnMut()| {
         let begin = Instant::now();
         act();
         begin.elapsed()

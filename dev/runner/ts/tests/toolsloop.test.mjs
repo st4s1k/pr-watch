@@ -132,6 +132,16 @@ test('VIP: its item built first under a closed gate, no gate pause said, then it
   const at = (s) => w.steps.findIndex((x) => x.startsWith(s))
   assert.ok(at('session build') >= 0 && at('session build') < at('vip done b.item'))
   assert.equal(w.req, null)
+  assert.equal(w.said.filter((l) => l === 'VIP "Asked." builds past the shut usage gate').length, 1, 'said once, for the board to keep the pause')
+  assert.ok(w.said.indexOf('VIP "Asked." builds past the shut usage gate') < asked)
+})
+
+test('an open gate says nothing of a VIP past it', async () => {
+  const w = toolsKit()
+  w.req = ASKED
+  w.sessions = [{ result: 'READY abc Asked.' }]
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.ok(!w.said.some((l) => l.includes('past the shut usage gate')))
 })
 
 test('VIP: a build cut off by the usage limit keeps its mark', async () => {

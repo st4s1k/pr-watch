@@ -5294,6 +5294,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   gets the amber mark and "goes on HH:MM". The VIP rows above it stay unfaded. Why: the maintainer saw no pause line at all while a
   VIP built, and said "first in line non VIP should be paused if runners are paused by usage". Built in 754accd6d and
   5891c020a. Was: the VIP start ended the pause on the devboard, and the mark went on row 0 only.
+  Then (2026-11-08, the dev chat added it): the pause also stays when the runner's wait ended on a gate change. The runner
+  now says `VIP "<title>" builds past the shut usage gate` (pass.ts vipPastGate), and the devboard keeps the mark from
+  that line until a line that ends the pause. Was: "gate changed: going on" ended the pause, so the mark went away at the
+  groom and the VIP build while the gate was still shut. A lane's pill says "Grooming" (green, busy) while its runner
+  runs a groom session. Why: the 12:03 screen, Tools lane "Idle" during the groom and no pause mark.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

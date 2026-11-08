@@ -181,7 +181,9 @@ test('both scopes carry the fold rules, the pin rule and decide a spec-rewritten
     assert.match(task, /never change an item's words, except inside these folds/)
     assert.match(task, /Leave everything else as it is/)
     assert.match(task, /\/t\/run-queue\.sh overlap "<title start>"/)
-    assert.match(task, /fold it, unless one is a Needs step of the other/)
+    assert.match(task, /fold two items only when both change the same code \(the same function, command or screen part\) for the same goal, or ask the same thing/)
+    assert.match(task, /A file both only name is no reason to fold: run-queue\.sh, README, DECISIONS, CHANGELOG, or a mod\.rs, lib\.rs or main\.rs list/)
+    assert.match(task, /Items linked by Needs stay apart/)
   }
   const q = groomPrompt('/t', '/r', 'queues', ['N.'])
   assert.match(q, /\/t\/queue\/app\//)

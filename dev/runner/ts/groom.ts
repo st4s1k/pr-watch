@@ -90,8 +90,10 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   const keep = moves + DECIDE + 'Leave everything else as it is: never change an item\'s words, except inside these folds ' +
     'and for a kind or a rule above, never touch code, commit or push.'
   const folds = foldRules(t, repo, scope)
-  const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". It names the items that share files: ` +
-    'fold it, unless one is a Needs step of the other; items linked by Needs stay apart. '
+  const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". It names the items that mention the same files: ` +
+    'fold two items only when both change the same code (the same function, command or screen part) for the same goal, or ask the same thing. ' +
+    'A file both only name is no reason to fold: run-queue.sh, README, DECISIONS, CHANGELOG, or a mod.rs, lib.rs or main.rs list. ' +
+    'Items linked by Needs stay apart. '
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
       `session, started by the runner; nobody is watching. ${news} The list: the item files in ${t}/queue/tools/ ` +

@@ -162,3 +162,5 @@
 | No timers or holds for a start date: queue it last and let the usage gate pace it | dev/memory/fast-and-cheap.md | held effort-trial in later with a Monday cron; the maintainer said no need for crons |
 | A skill that runs cargo calls ~/.cargo/bin/cargo, since cargo is not on the shell's PATH | dev/memory/machine-and-tools.md | /devboard failed with cargo: command not found on 2026-11-08 03:50 |
 | A question about what a screen does gets an answer from that screen's code | dev/memory/talking-to-the-maintainer.md | answered why a VIP unpauses a lane with the runner's VIP rule twice, while the devboard had lost the pause line |
+| tag every open question [topic-N]; ask which set when a reply has no tag | dev/memory/talking-to-the-maintainer.md | read the maintainer's untagged (1)/(2) answer as the newer chart questions |
+| An open choice goes in a quiz, never in prose. | dev/board-window/src/openquestion.rs | Two replies ended with an open question in prose. |

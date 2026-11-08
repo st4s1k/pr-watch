@@ -7,7 +7,7 @@ import type { On } from 'claude-code'
 import type { UrlCheck } from './model.ts'
 import { makeFacts } from './reader/real.ts'
 import { pool } from './reader/words.ts'
-import { board, checks, sessionOf, wire } from './state.ts'
+import { board, checks, pace, sessionOf, wire } from './state.ts'
 import { TICK_MS, URLS_EVERY_MS } from './timing.ts'
 
 // A notice for each check with a URL whose code changed from one read before. Pure.
@@ -33,7 +33,7 @@ export function registerChecks(on: On) {
     $.clock.every(TICK_MS, async () => {
       const data = board.data
       const id = sessionOf()
-      if (checks.running || board.away || !data || !data.ok || !id) return   // away: a session that only looks
+      if (checks.running || pace.paused || board.away || !data || !data.ok || !id) return   // away: a session that only looks
       const list = data.checks || []
       const urls = [...new Set(list.flatMap((c) => c.urls))].sort((a, b) => Number(a > b) - Number(a < b))
       const now = await $.clock.now()

@@ -2,6 +2,9 @@
 // 15 s; and its "mark read" button, whose record is kept in $.store for every session. register.tsx asks for a read
 // through wire.refreshJira after a pick, and a fresh one on Refresh.
 //
+// The pace (backoff.ts): the probe comes 30 s after a change or a press, then after twice as long for each probe that finds
+// nothing new, up to 15 min; two quiet hours, or the Pause button, stop it (pause.ts). The counts below are for the 30 s pace.
+//
 // The timer is a probe, not a read (the maintainer, 2026-11-05: "I don't want that 2 min sync is not fast enough, if you
 // can optimize, please do"). Every 30 s one search asks Jira the `updated` of the card's tickets and of the story's
 // subtasks, never from the cache. The same keys and times as at the last read: nothing more. Else one full read, past the
@@ -15,18 +18,18 @@
 // apply to API-token traffic, only its burst limits (0.7 calls a second at most), so the maintainer accepted it
 // (2026-11-05). A card that failed asks again every 2 minutes, as its words say.
 import type { EngineInterface, On } from 'claude-code'
-import { statusLine } from './lines.ts'
 import type { Jira } from './model.ts'
 import { jiraOnly } from './reader/build.ts'
 import { ownStamps, syncDue } from './jirasync.ts'
 import { stampsDiffer, stampsOf } from './reader/jira.ts'
 import { makeFacts } from './reader/real.ts'
-import { board, jira, PANE, wire } from './state.ts'
+import { BASE_MS } from './backoff.ts'
+import { board, jira, observe, PANE, pace, shown, wire } from './state.ts'
 import { message } from './text.ts'
+import { PACE_EVERY_MS } from './timing.ts'
 
-const PROBE_EVERY_MS = 30 * 1000
-const BACKSTOP_TICKS = 8                      // 4 minutes
-const RETRY_TICKS = 4                         // a card that failed asks again every 4th tick: 2 minutes, as its words say
+const BACKSTOP_MS = 4 * 60 * 1000             // a full read at least this often, for what the probe cannot see
+const RETRY_MS = 2 * 60 * 1000                // a card that failed asks again after 2 minutes, as its words say
 const SEEN_KEY = 'jiraSeen'
 const SYNCED_KEY = 'jiraSynced:'              // + the story's key: the times last synced, for every session
 
@@ -41,6 +44,7 @@ let syncing = false
 
 async function readJira($: EngineInterface) {
   const asked = board.pinned
+  jira.fullAt = await $.clock.now()
   if (asked !== triedFor) { triedFor = asked; tried = null }
   const skip = fresh
   fresh = false
@@ -53,18 +57,24 @@ async function readJira($: EngineInterface) {
   } catch (err) {
     jira.last = failed(message(err))
   }
-  $.ui.status(board.problem || statusLine(board.data, jira.last))
+  $.ui.status(shown())
   $.ui.invalidate('ui.render')
 }
 
-// One probe tick. A card that failed has nothing to compare with: it reads again on every 4th tick, as its words say.
-async function probe($: EngineInterface) {
-  ticks += 1
+// One probe. True: it found a change (the card was read again for it); false: nothing new; null: it did not ask (a read
+// runs, no story yet, or the card's retry is not due), so the wait stays. A card that failed has nothing to compare with:
+// it reads again every 2 minutes, as its words say.
+async function probe($: EngineInterface, now: number): Promise<boolean | null> {
   const card = jira.last
   const story = card?.tickets.find((t) => t.rel === 'story')
-  if (!board.known || jira.inflight) return
-  if (ticks % BACKSTOP_TICKS === 0) return void refreshJira($, true)
-  const retry = () => { if (ticks % RETRY_TICKS === 0) void refreshJira($) }
+  if (!board.known || jira.inflight) return null
+  const full = async () => {
+    const before = JSON.stringify(jira.last)
+    await refreshJira($, true)
+    return JSON.stringify(jira.last) !== before
+  }
+  if (now - jira.fullAt >= BACKSTOP_MS) return full()
+  const retry = () => (now - jira.fullAt >= RETRY_MS ? full() : null)
   if (!card?.ok || !story) return retry()
   let seen: Record<string, string>
   try {
@@ -83,13 +93,29 @@ async function probe($: EngineInterface) {
       syncing = false
     }
     probed = seen
-    return void refreshJira($, true)           // the full read sees the new exports
+    await refreshJira($, true)                 // the full read sees the new exports
+    return true
   }
-  if (jira.inflight || card !== jira.last || !stampsDiffer(jira.stamps ?? stampsOf(card), seen)) return
+  if (jira.inflight || card !== jira.last || !stampsDiffer(jira.stamps ?? stampsOf(card), seen)) return false
   // The card's subtasks come from the story's saved export, so a subtask new in Jira is not on the card after the read:
   // the next probe compares with this answer, not with the card, or it would read at every tick
   probed = seen
   void refreshJira($, true)
+  return true
+}
+
+// Every 5 seconds: the probe when its time has come, then the next one a wait after this one (30 s, or longer while nothing
+// changes). Paused: nothing
+async function probeWhenDue($: EngineInterface) {
+  if (pace.paused || pace.busy) return
+  const now = await $.clock.now()
+  if (now < pace.jiraDue) return
+  pace.jiraDue = now + pace.jira
+  const changed = await probe($, now)
+  if (changed === null) return
+  const end = await $.clock.now()
+  observe('jira', changed, end)
+  if (!pace.paused) pace.jiraDue = end + pace.jira
 }
 
 function refreshJira($: EngineInterface, now = false) {
@@ -111,7 +137,8 @@ export function registerJira(on: On) {
       // none kept yet
     }
     wire.refreshJira = (now = false) => { void refreshJira($, now) }
-    $.clock.every(PROBE_EVERY_MS, () => { void probe($) })
+    pace.jiraDue = (await $.clock.now()) + BASE_MS
+    $.clock.every(PACE_EVERY_MS, () => { void probeWhenDue($).catch(() => {}) })
     if (board.known) $.clock.after(3000, () => refreshJira($))
     return result
   })

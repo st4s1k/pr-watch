@@ -18,7 +18,8 @@ import type { EngineInterface, On } from 'claude-code'
 import { checkNews } from './checknews.ts'
 import { commentNews } from './comments.ts'
 import type { Data, Jira, LinkedPr } from './model.ts'
-import { board, jira, sessionOf, wire } from './state.ts'
+import { renameFirst } from './rename.ts'
+import { board, jira, wire } from './state.ts'
 import { message } from './text.ts'
 import { TICK_MS } from './timing.ts'
 
@@ -87,13 +88,31 @@ export function moves(known: Known, card: Jira | null): { known: Known; said: st
   return { known: { story: card.story, status, prs }, said }
 }
 
+// The keys a story's news was told under: the story and the repo, so a /clear or a resume (a new session id) tells nothing
+// again (2026-11-08). A list $.store kept under the session id before this moves over once.
+export const storeKey = (data: Data | null) => (data && data.ok && data.repo ? data.story.key + ':' + data.repo : '')
+
 async function tell($: EngineInterface, text: string) {
   try {
+    await renameFirst($)                               // the name goes first (the maintainer, 2026-11-08: "the rename should always be the utmost first operation executed")
     const r = await $.prompt.submit({ text })
     if (r && r.drop) $.ui.toast('Claude did not get the notice "' + text + '" (' + r.drop + ').')
   } catch (err) {
     $.ui.toast('Claude did not get the notice "' + text + '" (' + message(err) + ').')
   }
+}
+
+// The list kept under `what + story key`; else the one the session id had (moved over, so nothing is told twice); else none
+async function kept($: EngineInterface, what: string, id: string): Promise<string[] | null> {
+  const list = async (key: string) => {
+    const saved = await $.store.get(key).catch(() => null)
+    return Array.isArray(saved) ? saved.map(String) : null
+  }
+  const own = await list(what + id)
+  const session = board.data && board.data.me ? board.data.me.sessionId : ''
+  const old = own || !session ? null : await list(what + session)
+  if (old) await $.store.set(what + id, old).catch(() => {})
+  return own || old
 }
 
 export function registerNotices(on: On) {
@@ -102,14 +121,15 @@ export function registerNotices(on: On) {
     let open = new Set<string>()
     let card: Jira | null = null
     let known: Known = { story: '', status: new Map(), prs: new Map() }
-    let told: string[] | null = null                   // the comments told to this session, from $.store comments:<session id>
-    let seenCi: string[] | null = null                 // the CI news told to this session, from $.store ci:<session id>
-    let loaded = ''                                    // the session whose lists those are
+    let told: string[] | null = null                   // the comments told about this story, from $.store comments:<story>:<repo>
+    let seenCi: string[] | null = null                 // the CI news told about it, from $.store ci:<story>:<repo>
+    let loaded = ''                                    // the story whose lists those are
     let heard: [Data | null, Jira | null] = [null, null]
     let hearing = false
     wire.tell = (text) => tell($, text)                // checks.ts tells through it
     $.clock.every(TICK_MS, async () => {
       if (board.away) return                           // a session that only looks at the story is not told
+      if (board.picking) return                        // a pick under way names the session first
       const said: string[] = []
       if (board.data !== seen) {
         seen = board.data
@@ -123,15 +143,13 @@ export function registerNotices(on: On) {
         known = found.known
         said.push(...found.said)
       }
-      const id = sessionOf()
+      const id = storeKey(board.data)
       if (id && !hearing && (loaded !== id || board.data !== heard[0] || jira.last !== heard[1])) {
         hearing = true                                 // a tick comes every second; the store is read once, then this runs alone
         try {
           if (loaded !== id) {
-            const saved = await $.store.get('comments:' + id).catch(() => null)
-            told = Array.isArray(saved) ? saved.map(String) : null
-            const savedCi = await $.store.get('ci:' + id).catch(() => null)
-            seenCi = Array.isArray(savedCi) ? savedCi.map(String) : null
+            told = await kept($, 'comments:', id)
+            seenCi = await kept($, 'ci:', id)
             loaded = id
           }
           heard = [board.data, jira.last]

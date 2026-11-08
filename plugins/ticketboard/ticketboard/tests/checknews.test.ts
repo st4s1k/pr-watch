@@ -177,7 +177,7 @@ test('a required check that turns red reaches Claude as the plugin\'s message on
   await ui.press({ key: 'refresh' })
   await settle(clock, () => calls.prompts.length > 0)
   expect(calls.prompts).toEqual([TOLD])
-  expect(store.get('ci:s-own')).toEqual([GREEN, `${PAGE} 1edced6 test red`])
+  expect(store.get('ci:ABC-100:invoices')).toEqual([GREEN, `${PAGE} 1edced6 test red`])
   await ui.press({ key: 'refresh' })
   await clock.advance(2000)
   expect(calls.prompts).toEqual([TOLD])                                                          // once
@@ -197,5 +197,5 @@ test('with no store the first read tells the red check and learns the green ones
   await settle(clock, () => calls.prompts.length > 0, 20000)
   await clock.advance(5000)
   expect(calls.prompts).toEqual([TOLD])
-  expect(store.get('ci:s-own')).toEqual([GREEN, `${PAGE} 1edced6 test red`])
+  expect(store.get('ci:ABC-100:invoices')).toEqual([GREEN, `${PAGE} 1edced6 test red`])
 })

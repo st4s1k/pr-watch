@@ -15,6 +15,7 @@ export const board = {
   cwd: '',
   pinned: '',                          // a key given to /ticketboard, the tool or a pick; '' follows the checked-out branch
   named: '',                           // the name this module last gave the session (/rename)
+  picking: 0,                          // picks under way (a pick, /ticketboard KEY, the open tool): the name is not due yet, so nothing is told
   nameDue: '',                         // a name for the session, given on rename.ts's next tick
   restored: false,                     // the pick this session kept ($.store pick:<session id>) was looked for
   known: false,                        // a story was found: only then do the timers read

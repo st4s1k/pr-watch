@@ -5217,6 +5217,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   02:11, in full screen: "can the content be less wide in full screen?", then "ok" to 1,100 pt.
   Usage keeps its four figures two by two at that width (the maintainer, 02:32: "2 two by two").
   To fit in its 604 pt card, each figure's note goes under its value (the maintainer, 02:53: "1, note under the value").
+  Then (2026-11-08). The top is one column, Usage first, then Runners and the builds' callout; no drag. It was two columns
+  from 1,000 pt. Why: the maintainer, 11:39, "I hate the vertical split in two columns, both barely fit, move the usage on
+  top".
+  Then (2026-11-08). The figures sit in one row of equal cells (5-hour window if any, This week, Calendar, Runs out). A card
+  under 700 pt and the top bar's popup put them in one column. Each note stays under its value. Why: the maintainer, 11:41,
+  "these could be stacked vertically, instead of a L shape This week > Calendar > Runs out" and "after we get rid of the
+  split, tese could be horizontal, no Runs out on a second row".
+  Then (2026-11-08). The plan name is the login's `subscriptionType` plus the multiplier of its `rateLimitTier`
+  ("Max 20x"). Why: the maintainer, 11:57, "Max 20x, from tier".
 
   A runner's state word on the Runners card puts a pause by you first: "Paused by you · 17:48", amber, even when the
   runner is also set to stop after its item (the Pause stops its session now). One colour per meaning: green is

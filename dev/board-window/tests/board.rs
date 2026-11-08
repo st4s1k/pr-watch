@@ -19,13 +19,13 @@ use prw_dev::Recorder;
 use std::time::Duration;
 
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
-/// header, the Tools lane too): Usage before Notifications and Errors, which run full width under the top; a lane's
+/// header, the Tools lane too): Usage first, then Runners, Notifications and Errors; a lane's
 /// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
 const CARDS: [&str; 36] = [
-    "RUNNERS",
-    "SETTINGS",
     "USAGE",
     "WEEK CHART",
+    "RUNNERS",
+    "SETTINGS",
     "NOTIFICATIONS",
     "ERRORS",
     "WAITING",

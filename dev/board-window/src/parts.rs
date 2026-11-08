@@ -117,39 +117,6 @@ pub fn callout(ui: &mut Ui, tone: Tone, icon: Icon, title: &str, detail: &str) {
     });
 }
 
-/// One row of the Usage card's figures, as a row of a properties panel: its name in the dim colour, its value in
-/// semibold at the body's size (in its tone), pills after the value (each with a hover text), and a note in the dimmest colour.
-/// Cells of an `egui::Grid`: the caller's grid lines the names, the values and the notes up
-pub fn figure(
-    ui: &mut Ui,
-    name: &str,
-    value: &str,
-    tone: Tone,
-    beside: &[(String, Tone, String)], // pills after the value: words, tone, hover text (none when empty)
-    note: &str,
-) {
-    ui.add(Label::new(RichText::new(name).color(TEXT2)).extend()); // never broken inside a word
-    let colour = if tone == Tone::Plain {
-        TEXT
-    } else {
-        tone.colour()
-    };
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(value).font(semibold(BODY)).color(colour));
-        for (words, tone, hover) in beside {
-            let res = pill(ui, words, *tone, false);
-            if !hover.is_empty() {
-                res.on_hover_text(hover);
-            }
-        }
-    });
-    ui.horizontal(|ui| {
-        fill(ui);
-        quiet(ui, note, TEXT3); // cut with … where it does not fit (not its time), so a second pill never widens the card
-    });
-    ui.end_row();
-}
-
 /// A line in the second or third text colour, cut with … where it does not fit (whole on hover), its time never
 pub fn quiet(ui: &mut Ui, words: impl Into<String>, colour: Color32) {
     cut(ui, &words.into(), regular(BODY), colour);

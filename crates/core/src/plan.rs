@@ -183,12 +183,25 @@ fn token_in(raw: &str) -> Option<String> {
     found.filter(|token| !token.is_empty())
 }
 
-/// The plan type in the login's JSON text ("max"), None for a bare token or a login that names none.
+/// The plan type in the login's JSON text ("max 20x": its `subscriptionType` and the multiplier of its
+/// `rateLimitTier`), None for a bare token or a login that names none.
 fn kind_in(raw: &str) -> Option<String> {
-    serde_json::from_str::<Value>(raw.trim()).ok()?["claudeAiOauth"]["subscriptionType"]
+    word(&serde_json::from_str::<Value>(raw.trim()).ok()?["claudeAiOauth"])
+}
+
+/// The subscription type, then the tier's multiplier when it has one: "max" and "default_claude_max_20x" give "max 20x"
+fn word(oauth: &Value) -> Option<String> {
+    let kind = oauth["subscriptionType"]
         .as_str()
-        .filter(|kind| !kind.is_empty())
-        .map(String::from)
+        .filter(|kind| !kind.is_empty())?;
+    let times = oauth["rateLimitTier"]
+        .as_str()
+        .and_then(|tier| tier.rsplit('_').next())
+        .filter(|last| {
+            last.strip_suffix('x')
+                .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+        });
+    Some(times.map_or(kind.to_string(), |x| format!("{kind} {x}")))
 }
 
 #[cfg(test)]
@@ -255,5 +268,13 @@ mod tests {
         assert_eq!(kind_in(login).as_deref(), Some("max"));
         assert_eq!(kind_in("a-bare-token"), None);
         assert_eq!(kind_in(r#"{"claudeAiOauth": {"accessToken": "t"}}"#), None);
+        let tiered = |tier: &str| {
+            kind_in(&format!(
+                r#"{{"claudeAiOauth": {{"subscriptionType": "max", "rateLimitTier": "{tier}"}}}}"#
+            ))
+        };
+        assert_eq!(tiered("default_claude_max_20x").as_deref(), Some("max 20x"));
+        assert_eq!(tiered("default_claude_max").as_deref(), Some("max"));
+        assert_eq!(tiered("").as_deref(), Some("max"));
     }
 }

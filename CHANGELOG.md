@@ -35,6 +35,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.324.0 · 2026-11-08
 
+### The plan reads Max 20x
+
+- **Changed** The usage line names the plan with its multiplier from the login, such as "Max 20x", not just "Max".
+
 ### Session names start with the ticket
 
 - **Changed** A new session is named from the widest scope to the narrowest, `<ticket>-<repo>-<PR>-<stage>`, such as

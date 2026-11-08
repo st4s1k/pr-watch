@@ -130,7 +130,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   tests pass, and names its step in the reader (`reader/shipping.rs`, `reader/flight.rs`).
 - **The lanes' look (2026-10-30, "Queue C2"):** a lane's parts sit one step (20 pt) in under its header, a 1 pt guide line
   down from the header's fold arrow (`tree.rs`), 10 pt more between lanes. A 16 pt icon before each lane's name: Features
-  a window, Bugs a bug, Tests a flask, Tools a wrench, Rust a cog; no colour per lane (`lanehead.rs`). While you scroll in
+  a window, Bugs a bug, Tests a flask, Tools a wrench, Refactor a cog; no colour per lane (`lanehead.rs`). While you scroll in
   a lane its header stays at the top, then the part you are in, then the table's column names over their columns; each
   is pushed up by its own end, and the header still folds its lane; a pinned row has no buttons and its column names do
   not sort (`pin.rs`). A column name sorts up, down, then off (queue order); the "#" head takes the sort off too. A queue row shows its place, 1 to N in
@@ -176,7 +176,7 @@ The maintainer, 2026-10-21: "group sections in cards by build, bug, test", yes t
 (`dev/mockups/tests-lane/tests-lane.png`, middle and right panels). The board is one column. The top group comes
 first with no heading (the maintainer, 2026-10-21: "sessions and released go into shared, but there will be no shared
 heading and no log heading, cause it's on top, the first one"): Runners, Usage, Sessions, Released; Waiting on the side. Stuck is a Status popup row; Notifications and Errors are cards.
-Then five lanes under Queues, **Features**, **Bugs**, **Tests**, **Tools**, **Rust** (`board-window/src/lane.rs`), each over its In flight card, its Queue, its Done and its Parked (the cards are
+Then five lanes under Queues, **Features**, **Bugs**, **Tests**, **Tools**, **Refactor** (`board-window/src/lane.rs`), each over its In flight card, its Queue, its Done and its Parked (the cards are
 titled In flight, Queue, Done and Parked). A heading is an icon, the name, a pill (Building since 04:04, Idle, Waits for Bugs, Paused by you, Paused for usage, Not read)
 and "N waiting, done, parked" (0 too; done green, parked amber, else grey), and a dim rule under it. A click on the heading's words folds the lane to that line,
 as a card's title line does; a folded lane draws none of its cards. The Tools lane is folded at first.
@@ -242,7 +242,7 @@ card over its queue (since 2026-10-24 titled In flight and Queue, under the Test
 [ Session ], a row in the Runners table ("Tests") and a line of its own under Running now in /progress ("Fixes"). It has no Watch card. The Mac's load never
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/runner.rs`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
-Tools) are another item. SETTINGS is one table: a row per runner named by lane (Features, Bugs, Tests, Tools, Rust), then Groom, Docs sweep, Doctors and Errors triage, with model, effort and source (`set-setting <job> <model|effort|source>
+Tools) are another item. SETTINGS is one table: a row per runner named by lane (Features, Bugs, Tests, Tools, Refactor), then Groom, Docs sweep, Doctors and Errors triage, with model, effort and source (`set-setting <job> <model|effort|source>
 <value>`).
 SETTINGS' foot has an Antigravity switch and, while its refusal wait runs, "Out of quota, back at 18:41" ("back Fri 6 Nov
 18:41" on another date), then a Quota link (`quota.rs`): amber when the Claude models have under 25 % left of the 5 hours

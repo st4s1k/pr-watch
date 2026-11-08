@@ -7098,6 +7098,9 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-08, the dev chat added it). settings-pages-ux-check went to the app lane by that rule: it is polish and
   changes what people see. Its 2026-11-06 12:59 yes asked for the Improve (now Refactor) lane, so the maintainer may send
   it back.
+  Then (2026-11-08 03:54). The Refactor lane has one builder. The maintainer said "don't need this anymore" about the empty
+  "In flight, builder 2" card. The switch is `"refactor": {"builders": 1}` in `dev/state/sessions.json`, and
+  `pr-watch-refactor-2` is stopped. Set it to 2 to bring builder 2 back.
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

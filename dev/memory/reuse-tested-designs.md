@@ -32,3 +32,5 @@ Libraries count when I price an option. On 2026-11-07 the job-schedule quiz call
 said cron needs a parser, a check of each line, UTC rules and error states. The maintainer picked it and asked whether
 a cron-to-text library exists. The croner crate does all of that, so cron cost about the same as my pick. Before an
 option's cost goes into a quiz, I search crates.io for a crate that does its hard part.
+
+Claude Code's own drawing counts as a tested design. On 2026-11-08 at 02:39 the agents-band mod was removed. It drew a copy of the engine's agent list above the prompt, in worse words. The maintainer said, "I wanted an improved version of claude code's own list, not a copy of it above the input". Before a mod draws something, look at what the engine already shows in that place. Change the engine's row, or add only what it lacks.

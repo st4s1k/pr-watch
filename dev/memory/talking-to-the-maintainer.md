@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: e7ff8c95-60d8-48a0-a58d-ee8d61cf7425
-  modified: 2026-11-07T11:53:49.702Z
+  modified: 2026-11-08T00:12:54.395Z
 ---
 
 ## Dialogue, not yes; a quiz to settle
@@ -82,6 +82,9 @@ SendUserFile it (display render) BEFORE the quiz that asks about it, every time.
 Again 2026-11-07 02:16 (settings-two-columns): I relayed the agent's pick A and quizzed with only a path, without
 opening or reading the picture; the maintainer opened it, liked B, and asked "have you compared a and b?" then "or
 without opening the image for me". Order: Read the PNG, `open` it, compare, then pick and quiz.
+Again 2026-11-08 02:13 (sources-place): I gave a relative path (`dev/topics/...`, not clickable) and did not `open` it
+before the quiz: "you didn't open the pic again, I can't click on that path even". A path in a reply is always
+absolute, starting with /Users/.
 
 ## Check an agent's claim before relaying it
 
@@ -253,3 +256,8 @@ a lot of text in the session".
 Before I recommend a shape, I check in the code what each option really gives. On 2026-11-07 at 03:07 I said a
 runner's Start would be the groom's manual run. It only starts the loop, which then waits for work. The maintainer
 asked me to think at max effort, and that check reversed my pick.
+
+Say only what I checked or started (2026-11-08 03:37 and 03:39). I said "neither needs you before Monday" from two State
+lines, and an unanswered question was in one of the topics. I said a check was running that I had never started.
+**How to apply:** before "nothing needs you", read each topic's open questions. Name a job as running only after I
+started it.

@@ -23,3 +23,7 @@ Since 2026-11-03 a parity check that runs the app is fine. The days-long run bes
 live bugs that day sat on lines a code-only check had marked done. So the maintainer said yes to running every line
 people see once in Rust, against the old app (parity check part 2). **How to apply:** a check that runs what people
 see, in one pass, is cheap enough to offer. A trial period of days is not.
+
+No timers or holds for a "not before" date (2026-11-08 03:43). I held the effort trial in later and set a timer to put
+it back on Monday. The maintainer said "we'll soon go out of usage, so don't worry, you can put it at the end of the
+queue", then "no need for crons and stuff". **How to apply:** queue it last and let the usage gate set the pace.

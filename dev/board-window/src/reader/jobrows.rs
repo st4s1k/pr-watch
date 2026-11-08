@@ -28,8 +28,9 @@ pub struct Job {
     pub why: Option<String>,
 }
 
-/// The Doctors row's state ("Refactor 1 of 3 in 12 h", "None in 12 h") and its hover listing every lane
-fn doctors_words(each: &[(String, usize)]) -> (String, String) {
+/// The Doctors row's hover: the count line ("Refactor 1 of 3 in 12 h", "None in 12 h") over a line for every lane. The
+/// row's State reads Idle or Running, as the other jobs' do.
+fn doctors_tip(each: &[(String, usize)]) -> String {
     let fallback: Vec<(String, usize)>;
     let list = if each.is_empty() {
         fallback = LANES.iter().map(|l| (l.5.to_string(), 0)).collect();
@@ -41,16 +42,12 @@ fn doctors_words(each: &[(String, usize)]) -> (String, String) {
         Some(b) if b.1 >= cur.1 => Some(b),
         _ => Some(cur),
     });
-    let state = match best {
+    let count = match best {
         Some((lane, n)) => format!("{lane} {n} of {MOST} in 12 h"),
         None => "None in 12 h".into(),
     };
-    let tip = list
-        .iter()
-        .map(|(lane, n)| format!("{lane}: {n} of {MOST} in 12 h"))
-        .collect::<Vec<_>>()
-        .join("\n");
-    (state, tip)
+    let lanes = list.iter().map(|(lane, n)| format!("{lane}: {n} of {MOST} in 12 h"));
+    std::iter::once(count).chain(lanes).collect::<Vec<_>>().join("\n")
 }
 
 /// Parses the YYYYMMDD-HHMMSS stamp at the start of an answer filename in local time
@@ -88,13 +85,13 @@ fn from_clock(key: &str, name: &str, c: JobClock, session_runs: bool) -> Job {
 
 /// The four jobs before a read has run
 pub fn defaults() -> Vec<Job> {
-    let (doc_state, doc_tip) = doctors_words(&[]);
+    let doc_tip = doctors_tip(&[]);
     JOBS.iter()
         .map(|&(key, name, _)| match key {
             "doctor" => Job {
                 key: key.into(),
                 name: name.into(),
-                state: doc_state.clone(),
+                state: "Idle".into(),
                 running: false,
                 last: "not yet".into(),
                 next: "on trouble".into(),
@@ -141,15 +138,14 @@ pub fn read(
                 "groom" => from_clock(key, name, groomclock::read(kept, tools, now, panes), session_runs),
                 "docsweep" => from_clock(key, name, docsclock::read(kept, tools, now, panes), session_runs),
                 "doctor" => {
-                    let (state, tip) = doctors_words(&dog.each);
                     Job {
                         key: key.into(),
                         name: name.into(),
-                        state,
+                        state: if session_runs { "Running".into() } else { "Idle".into() },
                         running: session_runs,
                         last: last_session(tools, key, now),
                         next: "on trouble".into(),
-                        tip,
+                        tip: doctors_tip(&dog.each),
                         why: None,
                     }
                 }

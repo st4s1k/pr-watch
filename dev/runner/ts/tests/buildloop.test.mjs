@@ -888,3 +888,19 @@ test('the feature, bug and Refactor runners build Rust the same way: each prompt
   }
   assert.ok(!buildPrompt('P', 'b', '/w/pr-watch-work/testfix', 'testfix', '', 'X.').includes(CARGO_NOTE))
 })
+
+// VIP past a shut usage gate (the maintainer, 2026-11-08): the VIP item builds; the first item that is not VIP stays
+// held. After the VIP ships and its mark drops, the loop waits at the gate and starts nothing.
+test('VIP, usage gate shut all through: the VIP item builds, then the item before it in line stays held at the gate', async () => {
+  const w = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('sha1', 'B.'), ready('shaA', 'A.')] })
+  w.vips = [mark('B.')]
+  w.gate = () => false                               // shut for the whole run
+  w.sleep = () => {                                  // the pause between items is a sleep too; the gate wait's ends with Stop
+    if (w.said.some((l) => l.startsWith('paused by the usage gate'))) w.stopping = true
+  }
+  assert.equal(await buildLoop(w, ''), 'stopped')
+  assert.deepEqual(w.tasks.map((t) => t.match(/Your item: (.*)$/)[1]), ['B.'], 'only the VIP item builds')
+  assert.equal(vipsDone(w), 1)
+  assert.ok(w.said.some((l) => l.startsWith('paused by the usage gate')), 'then the loop waits at the gate')
+  assert.ok(!w.said.includes('start: A.'), 'A. never starts')
+})

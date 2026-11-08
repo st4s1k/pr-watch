@@ -218,6 +218,37 @@ fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed() {
     }
 }
 
+
+/// A ticket session hands its chat over from a section of `prw-ticket-workflow`, so a team's own `ticket-workflow` can
+/// change it like any step. No skill of its own ships for it (the maintainer's choice, carried by the dev chat,
+/// 2026-11-08 03:08), and the section never calls the ticket finished.
+#[test]
+fn the_settle_section_lives_in_the_ticket_workflow_and_ships_no_skill_of_its_own() {
+    assert!(
+        !skills().join("ticket-settle").exists(),
+        "ticket-settle is a section of prw-ticket-workflow"
+    );
+    let text = fs::read_to_string(skills().join("prw-ticket-workflow/SKILL.md")).unwrap();
+    let section = text
+        .split("\n## Settle\n")
+        .nth(1)
+        .expect("a Settle section")
+        .split("\n## ")
+        .next()
+        .unwrap();
+    for needed in [
+        "mcp__ticket-settle__clear",
+        "## Hand-over <name>",
+        "The ticket goes on",
+        "`/settle`",
+    ] {
+        assert!(section.contains(needed), "the Settle section lacks {needed}");
+    }
+    assert!(
+        !section.contains("settled ticket") && !section.contains("Resume <"),
+        "the section must not call the ticket finished, nor show angle brackets after Resume"
+    );
+}
 #[test]
 fn only_the_tests_skill_says_red_first() {
     let phrases = [

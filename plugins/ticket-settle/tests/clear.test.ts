@@ -10,19 +10,23 @@ const started = (source: string) => ({ session_id: 's', source }) as never
 const call = (input: object) => ({ tool: TOOL, ...input }) as never
 
 function world(on: On, env?: string) {
-  const seen = { clears: [] as string[], submits: [] as string[], tools: [] as string[], logs: [] as string[], failClear: false, refuseTool: false }
+  const seen = { runs: [] as { command: string; args?: string }[], registered: [] as string[], files: new Set<string>(), clears: [] as string[], submits: [] as string[], tools: [] as string[], logs: [] as string[], failClear: false, refuseTool: false }
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
   on('classic.SessionStart', () => ({}))
-  on('env.get', () => ({ value: env }) as never)
   on('tool.register', (_$, e) => {
     if (seen.refuseTool) throw new Error('taken')
     seen.tools.push(e.name)
     return { value: undefined } as never
   })
+  on('env.get', (_$, e) => ({ value: e.name === 'HOME' ? '/home' : env }) as never)
+  on('session.root', () => ({ value: '/svc' }) as never)
+  on('fs.exists', (_$, e) => ({ value: seen.files.has(e.path) }) as never)
+  on('command.register', (_$, e) => (seen.registered.push(e.name), { value: { command: e.name } }) as never)
   on('command.run', (_$, e) => {
+    seen.runs.push({ command: e.command, args: e.args })
     if (seen.failClear) throw new Error('refused')
-    seen.clears.push(e.command)
+    if (e.command === 'clear') seen.clears.push(e.command)
     return {}
   })
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))
@@ -43,6 +47,8 @@ test('parse takes a key and a name, and says what is missing', () => {
 test('the resume prompt names the ticket and the section, and never starts with a slash', () => {
   const text = resumeText({ key: 'ABC-123', name: 'ABC-7-acme-invoices' })
   expect(text).toContain('Resume ABC-123.')
+  expect(text).toContain('Settle section')
+  expect(text).not.toMatch(/Resume </)
   expect(text).toContain('"## Hand-over ABC-7-acme-invoices"')
   expect(text.startsWith('/')).toBe(false)
 })
@@ -150,4 +156,50 @@ test('a tool the engine refuses to add is logged and the call is refused', async
   await start($)
   expect(seen.logs[0]).toContain('the clear tool was not added')
   expect(JSON.stringify(await $.tool.call(call({ key: 'ABC-1', name: 'ABC-1-svc' })))).toContain('not available')
+})
+
+test('an interactive session with no project settle skill gets /settle once', async ($, on) => {
+  const { seen } = world(on)
+  await start($)
+  expect(seen.registered).toEqual(['settle'])
+})
+
+test('a folder with a project skill named settle gets no /settle, the root too', async ($, on) => {
+  const { seen } = world(on)
+  seen.files.add('/svc/.claude/skills/settle')
+  await start($)
+  expect(seen.registered).toEqual([])
+  expect(seen.tools).toEqual(['clear'])
+})
+
+test('a project settle skill at the repo root keeps the name for a subfolder', async ($, on) => {
+  const { seen } = world(on)
+  seen.files.add('/svc/.claude/skills/settle')
+  await $.session.start({ cwd: '/svc/sub', surface: null, isInteractive: true })
+  expect(seen.registered).toEqual([])
+})
+
+test('a session PR Watch started, or not interactive, gets no /settle', async ($, on) => {
+  const a = world(on, 'build-ZZZ-1')
+  await start($)
+  expect(a.seen.registered).toEqual([])
+})
+
+test('/settle runs the team ticket-workflow when there is one, from a timer, and answers with nothing', async ($, on) => {
+  const { seen, clock } = world(on)
+  seen.files.add('/home/.claude/skills/ticket-workflow/SKILL.md')
+  await start($)
+  expect(await $.command.run({ command: 'settle', args: '' } as never)).toEqual({})
+  expect(seen.runs).toEqual([])
+  await clock.advance(5)
+  expect(seen.runs.map((r) => r.command)).toEqual(['ticket-workflow'])
+  expect(seen.runs[0]?.args).toContain('Settle')
+})
+
+test('/settle runs prw-ticket-workflow when the team skill is not there', async ($, on) => {
+  const { seen, clock } = world(on)
+  await start($)
+  await $.command.run({ command: 'settle', args: '' } as never)
+  await clock.advance(5)
+  expect(seen.runs.map((r) => r.command)).toEqual(['prw-ticket-workflow'])
 })

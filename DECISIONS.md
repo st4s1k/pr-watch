@@ -6380,14 +6380,16 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   it (Recommended)". Was: the groom looked at queued items, asked about parked ones and never opened later.
   Then (2026-11-07, 03:09). The groom has its own model, effort and source in the devboard's Settings. Its state is a
   row of the Jobs table ("Background Claude jobs are jobs, not runners").
-  Then (2026-11-08, 19:00). The groom never asks. Each case has an action it takes alone. It folds items that share
-  files, unless one is a Needs step of the other. It fixes a wrong kind. The newer of two decisions wins. The DECISIONS
+  Then (2026-11-08, 19:00). The groom never asks. Each case has an action it takes alone. It folds two items only
+  when both change the same code for the same goal, or ask the same thing. Items linked by Needs stay apart. It fixes a wrong kind. The newer of two decisions wins. The DECISIONS
   order breaks a Needs loop. What no decision settles stays as it is. It reports what it did, never a question. The
   `groom ask` command, the asks in `state/groom.json`, the devboard's Groom row and the "asked" count are gone. The code
   check's flags are the sweep's short list. This replaces the asks in the 2026-11-06 and 2026-11-07 lines above.
   Why: the maintainer, 2026-11-08 19:00, "groom should not ask questions, ever, it shoudl be an independent operator, it
   grooms, it's responsibility is grooming, not doubting itself". Was: it asked about folds, wrong kinds, specs, loose
   files and decisions that disagree.
+  Then (2026-11-08, 19:30, the dev chat). A shared file alone is no reason to fold. On 2026-11-08 at 19:21 the overlap
+  listed four unrelated items that only name dev/run-queue.sh. It folds only when both items change the same code for the same goal, or ask the same thing.
 - **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
   model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
   and no items. The

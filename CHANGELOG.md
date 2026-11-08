@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR of yours in Fixing held by your own session is no longer parked
+
+- **Fixed** While your own session holds a PR's ticket, the PR's Fixing says "Fixing · <your session>". It is no longer parked at
+  70 minutes and raises no flow alarm. It reminds you after 4 hours, as other waits on you do.
+- **Fixed** When your session stays silent for 10 minutes and the fix session takes the PR, the fix session owns Fixing again. Its
+  70 minutes count from the take.
+
+### A PR of yours in Fixing held by your own session is no longer parked
+
+- **Fixed** While your own session holds a PR's ticket, the PR's Fixing says "Fixing · <your session>". It is no longer parked at
+  70 minutes and raises no flow alarm. It reminds you after 4 hours, as other waits on you do.
+- **Fixed** When your session stays silent for 10 minutes and the fix session takes the PR, the fix session owns Fixing again. Its
+  70 minutes count from the take.
+
 ## v1.326.0 · 2026-11-08
 
 ### Docs sweep: the pr-review skill's claim time

@@ -164,3 +164,77 @@ fn the_card_says_who_holds_the_pr_since_when_and_when_it_was_told() {
         );
     }
 }
+
+const T80: &str = "2026-11-02T11:20:00Z";
+const T79: &str = "2026-11-02T11:19:00Z";
+const T81: &str = "2026-11-02T11:21:00Z";
+
+fn card(w: &World, now: &str) -> Value {
+    let server = Server::start(&w.s, &[("PRW_NOW", now)]);
+    let said = server.api("GET", "/api/status", &json!({}));
+    server.stop();
+    said.json()["myPrs"]
+        .as_array()
+        .and_then(|cards| cards.iter().find(|one| one["number"] == 167).cloned())
+        .unwrap()
+}
+
+fn parked(w: &World) -> bool {
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    db.query_row(
+        "SELECT parked FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+        [],
+        |row| row.get::<_, i64>(0),
+    )
+    .unwrap()
+        == 1
+}
+
+fn late(w: &World, now: &str) -> bool {
+    let found = at(w, now, &["health", "--json"]).json();
+    found["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|one| one["id"] == "late:pr:orders#167")
+}
+
+fn name_of(card: &Value) -> String {
+    card["stateName"].as_str().unwrap_or_default().to_string()
+}
+
+#[test]
+fn a_pr_in_fixing_held_by_your_session_is_its_session_s_not_parked_and_raises_no_alarm() {
+    let (w, _, _) = held("waiting");
+    check(&w, T0);
+    check(&w, T80);
+    check(&w, T80);
+    assert!(!parked(&w), "no park at 80 minutes");
+    assert!(!late(&w, T80), "no flow alarm at 80 minutes");
+    assert_eq!(name_of(&card(&w, T80)), format!("Fixing · {HELD}"));
+}
+
+#[test]
+fn without_the_holder_the_card_says_the_fix_session_and_the_park_comes() {
+    let (w, _, file) = held("waiting");
+    check(&w, T0);
+    std::fs::remove_file(file).unwrap();
+    check(&w, T80);
+    check(&w, T80);
+    assert!(parked(&w), "parked at 80 minutes");
+    assert!(late(&w, T80), "the flow alarm");
+    assert_eq!(name_of(&card(&w, T80)), "Fixing · fix session");
+}
+
+#[test]
+fn after_the_take_the_fix_session_owns_it_and_the_70_minutes_count_from_the_take() {
+    let (w, _, _) = held("idle");
+    check(&w, T0);
+    check(&w, T10);
+    assert!(w.session(FIX).is_some(), "{:?}", w.sessions());
+    assert_eq!(name_of(&card(&w, T10)), "Fixing · fix session");
+    check(&w, T79);
+    assert!(!parked(&w), "70 minutes from the take at 10:10 is 11:20");
+    check(&w, T81);
+    assert!(parked(&w));
+}

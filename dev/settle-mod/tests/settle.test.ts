@@ -121,7 +121,7 @@ test('an interactive start registers /topics, immediate, after the rest', async 
   const { seen } = world(on, [])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
   expect(seen.registered).toEqual([
-    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics', immediate: true }),
+    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the settled ones', immediate: true }),
   ])
 })
 
@@ -156,4 +156,11 @@ test('/topics with no built program says so in its text', async ($, on) => {
   expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({
     text: 'topics: prw-dev is not built (run dev/setup.sh board)',
   })
+})
+
+test('/topics open asks prw-dev for the unsettled topics only', async ($, on) => {
+  const { seen } = world(on, ['Open (1)\n\nb · waiting\nSecond.\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.command.run({ command: 'topics', args: ' open ' } as never)
+  expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'topics', 'list', '/clone/dev', 'open']])
 })

@@ -57,7 +57,7 @@ fn an_agent_without_a_model_is_refused() {
 }
 
 #[test]
-fn the_binary_exits_2_with_the_reason_and_lists_eleven_rules() {
+fn the_binary_exits_2_with_the_reason_and_lists_twelve_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe).stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(bash("git stash pop").to_string().as_bytes()).unwrap();
@@ -65,6 +65,6 @@ fn the_binary_exits_2_with_the_reason_and_lists_eleven_rules() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("stash"));
     let list = Command::new(exe).arg("--list").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 11);
+    assert_eq!(String::from_utf8_lossy(&list.stdout).lines().count(), 12);
     assert!(!String::from_utf8_lossy(&list.stdout).contains("build-load"));
 }

@@ -83,14 +83,14 @@ pub fn late(state_dir: &Path, registry: &Registry) -> Vec<Problem> {
             {
                 return None;
             }
+            let at = clock::parse(&one.at)?;
             let state = prw_pr::autofix::lived(
                 &conn,
                 settings::auto_fix(state_dir),
-                &one.tbl,
-                &one.key,
+                (&one.tbl, &one.key, at),
                 state,
             );
-            let (limit, at) = (state.limit?, clock::parse(&one.at)?);
+            let limit = state.limit?;
             let minutes = (now - at) / 60;
             (minutes > i64::from(limit)).then(|| {
                 let problem = Problem::new(

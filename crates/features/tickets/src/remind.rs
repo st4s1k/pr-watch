@@ -88,12 +88,12 @@ pub fn run(
             .iter()
             .any(|(tbl, states)| *tbl == one.tbl && states.contains(&one.state.as_str()))
             || (one.tbl == "pr"
-                && prw_pr::autofix::yours(
+                && prw_pr::autofix::waits_on(
                     conn,
                     settings::auto_fix(state_dir),
-                    &one.key,
-                    &one.state,
-                ));
+                    (&one.key, &one.state, clock::parse(&one.since).unwrap_or(0)),
+                )
+                .is_some());
         let Some(since) = clock::parse(&one.since).filter(|_| waits && !one.parked) else {
             continue;
         };

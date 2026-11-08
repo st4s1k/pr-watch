@@ -6,6 +6,7 @@ use std::path::Path;
 use prw_core::store::Connection;
 use prw_core::wire::Failure;
 use prw_core::{keep, log};
+use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
@@ -18,7 +19,7 @@ const WAIT: i64 = 10 * 60;
 /// When an item was told to the holder (key: `<pr>/<id>`).
 pub const TOLD: &str = "holdtold";
 /// When the PR was first seen held by a session of yours (key: the PR).
-pub const SINCE: &str = "holdsince";
+pub const SINCE: &str = autofix::HELD_SINCE;
 const ANSWER: &str = " Answer within 10 minutes, one command each: `prw ack`, `prw not-mine \"<why>\"` or `prw reply`. \
 No answer, and PR Watch's own session takes the PR.";
 
@@ -59,10 +60,30 @@ pub fn silent(conn: &Connection, key: &str, open: &[String], now: i64) -> bool {
 /// The PR is held by `one` (none: no longer): the time it was first seen is kept for the card.
 pub fn hold(ctx: &mut Ctx, key: &str, one: Option<&Listed>) -> Result<(), Failure> {
     match (one, since(ctx.conn, key)) {
-        (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string()),
-        (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key),
-        _ => Ok(()),
+        (Some(_), None) => keep::note_put(ctx.conn, SINCE, key, &ctx.now.to_string())?,
+        (None, Some(_)) => keep::note_del(ctx.conn, SINCE, key)?,
+        _ => {}
     }
+    match one {
+        Some(one) => {
+            let name = if one.name.is_empty() {
+                "an unnamed session"
+            } else {
+                &one.name
+            };
+            keep::note_put(ctx.conn, autofix::HELD_BY, key, name)
+        }
+        None => keep::note_del(ctx.conn, autofix::HELD_BY, key),
+    }
+}
+
+/// The fix session takes the PR from its holder at `ctx.now`: the hold ends for the clock (once per stay).
+pub fn take(ctx: &mut Ctx, key: &str, stay: i64) -> Result<(), Failure> {
+    let kept = keep::note_get(ctx.conn, autofix::TAKEN, key)?.and_then(|at| at.parse::<i64>().ok());
+    if kept.is_some_and(|at| at >= stay) {
+        return Ok(());
+    }
+    keep::note_put(ctx.conn, autofix::TAKEN, key, &ctx.now.to_string())
 }
 
 /// Tell `one` the open items it was not told yet, once each.

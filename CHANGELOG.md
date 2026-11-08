@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A subtask's dot in the Stages popup is blue while its session runs
+
+- **Changed** In a story's Stages popup, a started subtask's dot is blue while a plan or build session runs on it.
+  A started subtask with no live session stays amber.
+- **Added** `/api/map` sends `running` for each subtask.
+
 ## v1.321.0 · 2026-11-08
 
 ### Backups are kept 7 days

@@ -100,8 +100,9 @@ fn the_page_ends_a_ticket_at_done_green_with_no_now_and_no_to_go() {
     assert_eq!(got["goRows"], 0);
 }
 
+/// mapticket.js: a done subtask is a check, one whose session runs a blue dot, a started one with none an amber dot.
 #[test]
-fn the_page_marks_a_done_subtask_with_a_check_and_a_started_one_with_a_dot() {
+fn mapticket_js_marks_a_done_subtask_with_a_check_and_a_started_one_with_a_dot() {
     let Some(got) = gallery(
         r#"const rows = [...fig('a story with three subtasks').querySelectorAll('.sm-go .sm-row')];
         return Object.fromEntries(rows.map(r => [r.querySelector('.sm-name').textContent.split(' · ')[0],
@@ -110,6 +111,7 @@ fn the_page_marks_a_done_subtask_with_a_check_and_a_started_one_with_a_dot() {
         return;
     };
     assert_eq!(got["API-217"], "sm-mark", "{got}");
+    assert_eq!(got["API-213"], "sm-dot run", "{got}");
     assert_eq!(got["API-214"], "sm-dot waits", "{got}");
     assert_eq!(got["API-216"], "sm-ring", "{got}");
 }
@@ -148,6 +150,43 @@ fn a_subtask_jira_closed_that_never_had_a_step_reads_done_but_an_open_one_reads_
     let server = serve_at(&w, "t", T0);
     let story = get(&server, "/api/map?ticket=API-1");
     server.stop();
+    w.start(
+        "plan",
+        "plan",
+        &[
+            "--repo",
+            "orders",
+            "--ticket",
+            "API-2",
+            "--folder",
+            w.folder("job").to_str().unwrap(),
+        ],
+    );
+    let server = serve_at(&w, "t", T0);
+    let alive = get(&server, "/api/map?ticket=API-1");
+    server.stop();
+    let running = |story: &serde_json::Value| {
+        story["subtasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| {
+                (
+                    one["key"].as_str().unwrap().to_string(),
+                    one["running"].clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(running(&story).iter().all(|(_, on)| on == false), "{story}");
+    assert!(
+        running(&alive).contains(&("API-2".to_string(), true.into())),
+        "a live plan session on API-2 runs it: {alive}"
+    );
+    assert!(
+        running(&alive).contains(&("API-3".to_string(), false.into())),
+        "{alive}"
+    );
     let one = |key: &str| {
         story["subtasks"]
             .as_array()

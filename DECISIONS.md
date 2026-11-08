@@ -5290,6 +5290,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-05): In flight finds a VIP item by its id, so a part title and builder 2's item show the pill too
   (04904ef42). Was: found by title, and no item being built ever matched. Why: the maintainer saw no pill on part 7
   of 8 of a VIP item.
+  Then (2026-11-08 04:04). A VIP builds past a shut usage gate, and the first item that is not VIP shows the pause. It
+  gets the amber mark and "goes on HH:MM". The VIP rows above it stay unfaded. Why: the maintainer saw no pause line at all while a
+  VIP built, and said "first in line non VIP should be paused if runners are paused by usage". Built in 754accd6d and
+  5891c020a. Was: the VIP start ended the pause on the devboard, and the mark went on row 0 only.
 
 - **The board window's long text stays inside its card (2026-10-30).** (1) A session row on the Sessions card reads
   `>_` first, then the dot, the name, the state, the path (only the other Claude sessions have one), and End last, at

@@ -159,7 +159,11 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
             } else {
                 state == Pr::WaitsForGitHub
             };
-        if !in_review && !waiting {
+        // yours, in any state, also has one for a change of its ticket, its references or its title or description
+        let marked = picture.mine
+            && start::holder(ctx, &key)?.is_none()
+            && text_or_sources_changed(ctx, &key);
+        if !in_review && !waiting && !marked {
             continue;
         }
         queue_if_needed(ctx, state_dir, &rules, &key)?;
@@ -167,9 +171,16 @@ fn discover(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// A mark is set: the ticket, a reference file or the title or description changed since the last pass.
+fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
+    ticketprint::marked(ctx.conn, key).is_some()
+        || refschange::marked(ctx.conn, key).is_some()
+        || textpass::marked(ctx.conn, key).is_some()
+}
+
 /// A PR with a head not reviewed gets a pass by itself, if Auto review is on for its repo and it is not over the size
-/// limit; one that was stopped or ended on this head waits for a new head or for news (a reply, a review or a resolved
-/// thread after the last pass began: one pass, then the next news).
+/// limit; one that was stopped or ended on this head waits for a new head, for news (a reply, a review or a resolved
+/// thread after the last pass began: one pass, then the next news) or for a change of its ticket, references or text.
 fn queue_if_needed(
     ctx: &mut Ctx,
     state_dir: &Path,
@@ -186,11 +197,8 @@ fn queue_if_needed(
         return Ok(());
     }
     let picture = ctx.picture(key)?;
-    let out_of_date = ticketprint::marked(ctx.conn, key).is_some()
-        || refschange::marked(ctx.conn, key).is_some()
-        || textpass::marked(ctx.conn, key).is_some()
-        || picture.staged_unread
-        || picture.debate_unread;
+    let out_of_date =
+        text_or_sources_changed(ctx, key) || picture.staged_unread || picture.debate_unread;
     let news = picture.news();
     if !out_of_date
         && news.is_empty()

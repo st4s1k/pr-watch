@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { merges, moves, prNews, type Known } from '../hooks/notices.ts'
 import type { BoardData, Jira, LinkedPr } from '../hooks/model.ts'
-import { BOARD, FIXTURE, opened, settle, start, stubs } from './kit.ts'
+import { BOARD, FIXTURE, opened, picked, settle, start, stubs } from './kit.ts'
 
 const NOTICE = 'PR #353 in acme-platform (ABC-101: Add optional revision to InvoiceIssued) is merged into main. ABC-103 waited for it.'
 const merged = (data: BoardData, n: number): BoardData =>
@@ -53,8 +53,8 @@ test('a linked ticket\'s new status is told; the story, its subtasks and the fir
   expect(moves(seen, { ok: false, why: 'no', tickets: [], events: [], new: 0 }).known).toBe(seen)  // a failed read forgets nothing
 })
 
-test('a linked ticket moved between two Jira reads goes to Claude as the plugin\'s message, once', async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+test('a linked ticket moved between two Jira reads goes to Claude as the plugin\'s message, once', { timeoutMs: 30000 }, async ($, on) => {
+  const { calls, clock, world } = stubs(on, { store: picked() })
   await start($)
   await clock.advance(3000)                                                       // the first Jira read
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))
@@ -107,7 +107,7 @@ test('a linked ticket\'s PRs: a change is told; its first PRs, and a read GitHub
 })
 
 test('a linked ticket\'s PR merged and deployed between two Jira reads goes to Claude, once', { timeoutMs: 30000 }, async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+  const { calls, clock, world } = stubs(on, { store: picked() })
   await start($)
   await clock.advance(3000)                                                       // the first Jira read
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))

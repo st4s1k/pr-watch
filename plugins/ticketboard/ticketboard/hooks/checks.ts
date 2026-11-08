@@ -33,7 +33,7 @@ export function registerChecks(on: On) {
     $.clock.every(TICK_MS, async () => {
       const data = board.data
       const id = sessionOf()
-      if (checks.running || pace.paused || board.away || !data || !data.ok || !id) return   // away: a session that only looks
+      if (checks.running || !board.active || pace.paused || board.away || !data || !data.ok || !id) return   // away: a session that only looks
       const list = data.checks || []
       const urls = [...new Set(list.flatMap((c) => c.urls))].sort((a, b) => Number(a > b) - Number(a < b))
       const now = await $.clock.now()

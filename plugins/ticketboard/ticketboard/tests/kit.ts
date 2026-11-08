@@ -26,6 +26,9 @@ export const pane = (columns: number, offset = 0) => ({
 // read of every test would tell it (comments.ts); a test of comments.test.ts that wants it new gives an empty store
 export const told = () => new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']]])
 
+// The same, with the story kept as this session's pick: its board counts as opened (state.ts activate) without a pane
+export const picked = () => new Map<string, unknown>([...told(), ['pick:s-own', 'ABC-100']])
+
 type Options = {
   fake?: FakeFacts; state?: string; messages?: object[]
   placed?: boolean; store?: Map<string, unknown>; sendFails?: string

@@ -44,5 +44,8 @@ other in a loop.
 Jira and GitHub are asked every 30 s. Each read that finds nothing new doubles the wait, up to 15 minutes; a change, or
 any press on the pane, brings it back to 30 s. After two hours with no change the reads stop and the pane head and the
 status line say "Paused: nothing changed since HH:MM". The Pause button in the story card's head (or `p`) stops them by
-hand, and Resume (or `p`) reads once at once and starts again at 30 s. The pause is kept for every session. Opening the
+hand, and Resume (or `p`) reads once at once and starts again at 30 s. The pause belongs to the session's own board. Opening the
 pane while paused reads once to show fresh data, then stays paused.
+
+A session where the board was never opened shows no status line and makes no timed reads. The board counts as opened
+once the pane is shown (`/ticketboard`, the open tool) or a story is kept as the session's pick.

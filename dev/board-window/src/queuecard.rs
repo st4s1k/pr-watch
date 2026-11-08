@@ -9,7 +9,7 @@ use crate::icons::Icon;
 use crate::lane::{text_line, unread_lines};
 use crate::lanecmd::{pause_at, queue_command};
 use crate::links::{file, named};
-use crate::parts::fact;
+use crate::parts::{fact, Fact};
 use crate::read::{gate_wait, goes_on, Lane};
 use crate::reader::items::{Kind, Size};
 use crate::reader::queue::QueueRow;
@@ -51,7 +51,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     let mut facts = vec![fact(next.len(), "waiting", Tone::Plain)];
     let vips = next.iter().filter(|x| x.vip).count();
     if vips > 0 {
-        facts.push(fact(vips, "VIP", Tone::Vip));
+        facts.push(Fact { lit: true, ..fact(vips, "VIP", Tone::Vip) }); // the word in violet too, like done and parked (the maintainer, 2026-11-08)
     }
     if !l.queue.bad.is_empty() {
         facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));

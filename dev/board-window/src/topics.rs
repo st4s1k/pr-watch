@@ -94,8 +94,9 @@ fn cut(line: &str) -> String {
 }
 
 /// `prw-dev topics list`, the text /topics shows as one chat message: "Open (N)", then each unsettled topic as
-/// "name \u{b7} state word" over its line cut to 90 characters, a blank line between topics, then "Settled (N): names"
-pub fn overview(topics: Vec<Topic>) -> String {
+/// "name \u{b7} state word" over its line cut to 90 characters, a blank line between topics, then "Settled (N): names".
+/// `only_open`: no Settled line, for `/topics open` (the maintainer, 2026-11-08: "/topics open to filter out settled topics").
+pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
     if topics.is_empty() {
         return "No open topics.".to_string();
     }
@@ -105,7 +106,7 @@ pub fn overview(topics: Vec<Topic>) -> String {
         blocks.push(format!("Open ({})", live.len()));
         blocks.extend(live.iter().map(|t| format!("{} \u{b7} {}\n{}", t.name, state_word(&t.state), cut(&t.line))));
     }
-    if !settled.is_empty() {
+    if !settled.is_empty() && !only_open {
         let names: Vec<&str> = settled.iter().map(|t| t.name.as_str()).collect();
         blocks.push(format!("Settled ({}): {}", settled.len(), names.join(", ")));
     }
@@ -156,9 +157,9 @@ pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
     } else if let (Some("list"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
-        println!("{}", overview(open(Path::new(tools))));
+        println!("{}", overview(open(Path::new(tools)), args.get(2).is_some_and(|a| a == "open")));
     } else {
-        eprintln!("usage: prw-dev topics start|list <tools>");
+        eprintln!("usage: prw-dev topics start <tools> | list <tools> [open]|list <tools>");
         return 2;
     }
     0

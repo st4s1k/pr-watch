@@ -16,7 +16,7 @@ export function register(on: On) {
     if (e.isInteractive) {
       try {
         // Last: register throws on a taken name, and a throw would skip the rest of the start
-        await $.command.register({ name: 'topics', description: 'List the topics in dev/topics', immediate: true })
+        await $.command.register({ name: 'topics', description: 'List the topics in dev/topics; /topics open leaves out the settled ones', immediate: true })
       } catch {
         // the name is taken: no /topics, the mod still works
       }
@@ -29,7 +29,7 @@ export function register(on: On) {
   on('command.run', { command: 'topics' }, async ($, e, next) => {
     if (!tools) return next(e)
     try {
-      const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'topics', 'list', tools])
+      const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'topics', 'list', tools, ...(String(e.args ?? '').trim() === 'open' ? ['open'] : [])])
       return { text: out.stdout.trim() }
     } catch {
       return { text: 'topics: prw-dev is not built (run dev/setup.sh board)' }

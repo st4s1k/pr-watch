@@ -208,3 +208,11 @@ fn a_waiting_topic_with_a_reason_still_comes_first() {
     let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("no {s} in {text}"));
     assert!(at("z \u{b7} waiting") < at("a \u{b7} open"), "{text}");
 }
+
+#[test]
+fn the_list_command_with_open_leaves_out_the_settled_line() {
+    let w = World::new("listopen");
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled 2026-11-04. Opened: 2026-11-01\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).arg("open").output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
+}

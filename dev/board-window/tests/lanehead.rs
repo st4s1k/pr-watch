@@ -76,6 +76,8 @@ mod saved_lanes {
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::runner::State;
     use prw_dev::read::Lane;
+    use prw_dev::reader::sessions::{RunnerSession, Sessions};
+    use prw_dev::theme::Tone;
     use serde_json::json;
 
     /// The saved read's Tools lane with nothing in flight, no rows and a runner in this state
@@ -161,5 +163,24 @@ mod saved_lanes {
         assert!(head.facts[1].lit);
         l.done = Ok(vec![]);
         assert!(!lane_head(&l, &json!({})).facts[1].lit);
+    }
+
+    /// The read with these runner sessions running
+    fn read_with(sessions: Vec<RunnerSession>) -> serde_json::Value {
+        json!({ "sessions": Sessions { runner: sessions, ..Sessions::default() } })
+    }
+
+    #[test]
+    fn a_lane_whose_runner_runs_a_groom_session_says_grooming() {
+        let l = lane(State::Waiting);
+        let head = lane_head(&l, &read_with(vec![common::session("tools", "groom", "7", 2, "")]));
+        assert_eq!(head.pill.unwrap(), ("Grooming".to_string(), Tone::Good, true));
+    }
+
+    #[test]
+    fn a_groom_session_of_another_lane_leaves_this_lane_idle() {
+        let l = lane(State::Waiting);
+        let r = read_with(vec![common::session("bugs", "groom", "7", 2, ""), common::session("tools", "build", "8", 2, "")]);
+        assert_eq!(lane_head(&l, &r).pill.unwrap().0, "Idle");
     }
 }

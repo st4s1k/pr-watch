@@ -41,10 +41,10 @@ Each row says its PR and its job, then what it is now: **running**,
 answer), or **ended**, which shows the time only. Head, model, actions and units are empty. The buttons that
 apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
 
-A session's name is a link: it opens its screen as it is now, in Claude's colors, in the side column where the ticket chat opens (a
+A session's name is a link: it opens its screen as it is now, in Claude's colors, in a big dialog over the dimmed page (a
 sheet over the lower half on a phone). It is for watching only: no key is sent, so type in **Open terminal**. The screen
-reads again every 2 s while it shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc** or the same
-name closes it; another session's name switches it.
+reads again every 2 s while it shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc**, a press on the dimmed page or the same
+name closes it; another session's name switches it. The side column and the ticket chat stay where they are.
 
 **End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 

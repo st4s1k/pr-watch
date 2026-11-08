@@ -39,14 +39,14 @@ fn the_hover_says_the_ticket_session_rule_not_a_hold() {
 fn top_now_shows_only_above_the_cores() {
     let ps = "100.0 /bin/rustc\n68.4 /usr/bin/idle\n18 idea";
     let line = top(ps);
-    assert!(on_ten(12.0).tip(Some(&line)).starts_with("Top now: rustc 100 %, idle 68 %, idea 18 %\n"));
+    assert!(on_ten(12.0).tip(Some(&line)).starts_with("Top now:\nrustc 100 %\nidle 68 %\nidea 18 %\n"));
     assert!(!on_ten(8.0).tip(Some(&line)).contains("Top now"));
 }
 
 #[test]
 fn top_takes_three_by_basename() {
     let ps = "  99.6 /Applications/Foo.app/Contents/foo\n 50.0 /usr/sbin/bar\n 2.0 /x/baz\n 1.0 /x/four\n";
-    assert_eq!(top(ps), "foo 100 %, bar 50 %, baz 2 %");
+    assert_eq!(top(ps), "foo 100 %\nbar 50 %\nbaz 2 %");
 }
 
 #[test]

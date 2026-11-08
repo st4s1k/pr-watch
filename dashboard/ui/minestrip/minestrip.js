@@ -29,7 +29,9 @@ const mineStrip = (() => {
   ];
 
   const kind = (o, k) => o.find(one => one.kind === k);  // o: the owners of the open items, the checks left out
-  const named = pr => (t => t.name ? `with ${mineSay.short(t.name, pr.repo)}` : "Auto-fix")((pr.thread || {}).tell || {});
+  const tellOf = pr => (pr.thread || {}).tell || {};
+  const named = pr => (t => t.name ? `with ${mineSay.short(t.name, pr.repo)}` : "Auto-fix")(tellOf(pr));
+  const session = pr => (t => t.name ? {link: {id: t.session, name: mineSay.short(t.name, pr.repo)}} : {})(tellOf(pr));   // its fact's name is drawn as the session's link
   function waiting(pr) {                               // what waits for a session, as the fact says it
     const left = findingsUi.left(pr), team = teamUi.open(pr).length, n = left + team;
     if ((pr.review.findings || []).some(f => f.mark === "fixed locally")) return "staged fix waits";
@@ -40,7 +42,7 @@ const mineStrip = (() => {
     [pr => needsYouUi.count(pr), "you", () => "your call"],
     [(pr, o) => kind(o, "on it"), "run", (pr, o, v) => `on it ${v.span(v.seconds(kind(o, "on it").since))}`],
     [(pr, o) => kind(o, "sent"), "run", (pr, o, v) => `told ${v.when(kind(o, "sent").at)}`],
-    [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named],
+    [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named, session],
     [pr => ownerUi.noSession(pr), "waits", pr => `${waiting(pr)} · no session`],   // the maintainer, 2026-10-27, #121: "so I have to hope and pray"
     [() => true, "you", () => "yours"],
   ];
@@ -48,8 +50,8 @@ const mineStrip = (() => {
     const all = pr.review.findings || [], left = findingsUi.left(pr), team = teamUi.open(pr).length, settled = all.length - left;
     if (!left && !team) return ["done", all.length ? `${settled} settled` : "nothing to fix"];
     const owners = Object.entries((pr.thread || {}).owners || {}).filter(([id]) => !ownerUi.isCheck(id)).map(([, o]) => o);
-    const [state, fact] = first(FIX, pr, owners, v);
-    return [state, `${settled} of ${all.length + team} · ${fact}`, {since: (kind(owners, "on it") || {}).since}];   // its clock ticks (ui/owner/)
+    const [state, fact, more] = first(FIX, pr, owners, v);
+    return [state, `${settled} of ${all.length + team} · ${fact}`, Object.assign({since: (kind(owners, "on it") || {}).since}, more)];   // its clock ticks (ui/owner/)
   }
 
   function pushed(pr) {                                 // {push: how many} when PR Watch's push of this head fixed something: the step lists it (ui/itemwords/)
@@ -104,11 +106,13 @@ const mineStrip = (() => {
       .map(([name, [state, fact, more]]) => Object.assign({name, state, fact}, more)).map(st => Object.assign(st, {life: life(pr, st)}));
   }
   const slot = (kind, key, tag = "span") => `<${tag} data-push${kind}="${key}"></${tag}>`;   // ui/autofix/ drawPush() fills it: the fixed button, the phone's word, the panel
+  const factHtml = st => st.link ? esc(st.fact.slice(0, st.fact.lastIndexOf(st.link.name))) + sessionLink.text(st.link)   // "… · with " and the session's link
+    : ownerUi.ticking(esc(st.fact), st.since);
   function stage(pr, st, view) {
     const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "", key = esc(`${pr.repo}#${pr.number}`);
     const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${st.push ? ` · fixed ${st.push}` : ""}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
     return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
-      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing" title="${esc(now)}">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
+      st.name}</b><span class="mfact">${factHtml(st)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing" title="${esc(now)}">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
       st.push ? `>${slot("word", key)}` : ` aria-hidden="true">${SAID[st.state]}`}</span></div>`;   // a push's word is its button: it stays out of aria-hidden
   }
   const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open
@@ -132,6 +136,8 @@ const mineStrip = (() => {
     "a fix session at work": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
       live: [{fix: true, busy: true, now: "running tests", nowSince: ago(2)}]}),
     "waits for an approval": pr({review: found(0), head: "4a1b2c3d9e"}),
+    "told a session": pr({thread: {owners: {}, tell: {state: "telling", name: "ABC-123-api-195-fix", session: "ABC-123-api-195-fix",
+      told: {at: ago(3), status: "delivered"}, also: [], menu: []}}}),
     "a fix session idle": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
       live: [{fix: true, busy: false, now: "", nowSince: ""}]}),
     "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),

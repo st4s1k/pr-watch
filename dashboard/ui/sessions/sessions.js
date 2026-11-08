@@ -135,7 +135,7 @@ const sessionSheet = (() => {
 
   const row = (more) => Object.assign({repo: "api", pr: 212, job: "review", model: "Opus", head: "1a2b3c4d", startedAt: "2026-10-06T14:41:00Z",
     endedAt: null, why: "", state: "running", until: null, rogue: "", own: "", actions: 23, units: 1240000,
-    tmux: "review-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
+    id: "api-212-review", tmux: "review-api-212", session: "s-1", can: {term: true, end: "review-stop", export: true, endIt: false}}, more);
   const list = (rows, more) => Object.assign({rows, page: 1, pages: 1, when: iso => iso.slice(11, 16),
     live: rows.filter(r => r.state !== "ended" && !r.own).length, rogue: rows.filter(r => r.rogue).length}, more);
   return Object.assign(part("sessions", {draw, frame: "panel sessions-frame", states: {

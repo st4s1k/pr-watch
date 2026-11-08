@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session's name on My PRs opens its screen
+
+- **Changed** A session's name on an opened My PRs card is now a link to its screen, view only. The card's sentence, the Not
+  ready fold, the owner lines, the strip and a finding's call line all use it. The phone gets the link too.
+- **Changed** The name's menu (`Switch to:`, `Stop telling`, `Tell again`) is a small `⌄` beside the name. With no other
+  session to switch to, or on the phone, there is no `⌄`.
+
 ## v1.324.0 · 2026-11-08
 
 ### Session names start with the ticket

@@ -31,6 +31,13 @@ fn done_fact(l: &Lane) -> Fact {
     }
 }
 
+/// Whether the lane's runner runs a groom session now: the Sessions card's groom session whose tmux tree is the runner's (the
+/// feature runner's and a sweep's have no tree: lane "")
+fn grooming(r: &serde_json::Value, lane: &str) -> bool {
+    let own = if lane == "queue" { "" } else { lane };
+    crate::read::sessions(r).runner.iter().any(|s| s.label == "groom" && s.lane == own)
+}
+
 /// `r`: the read, for a pause of yours, which goes before any step (the maintainer, 2026-10-31: "paused shows building")
 pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
     let (words, tone, busy) = match crate::rowstate::paused_by_you(r, l.key) {
@@ -38,6 +45,7 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
         Some(Ok(since)) => (format!("Paused by you · {since}"), Tone::Warn, false),
         _ => match l.runner.as_ref().ok().and_then(crate::rowstate::restart) {
             Some(words) => (words.into(), Tone::Warn, false), // before any step: the step shown would be stale
+            None if grooming(r, l.key) => ("Grooming".into(), Tone::Good, true), // the runner's own groom session, past the gate and before the item
             None => state(l),
         },
     };

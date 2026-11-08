@@ -118,3 +118,21 @@ fn an_unreadable_clock_is_a_reason_in_red_never_a_time() {
     }
     assert!(h.query_by_label("at the next look").is_none(), "no Next run time shown for an unreadable clock");
 }
+
+#[test]
+fn on_a_narrow_window_run_now_and_the_share_stay_inside_the_table_and_a_long_last_run_is_cut() {
+    let t = Tools::new("jobs-narrow");
+    let mut rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let long = "10:05 sweep · moved 0 · asked 10 new · 0.35 M units";
+    rows.iter_mut().find(|j| j.key == "groom").unwrap().last = long.into();
+    let rec = Recorder::new();
+    let h = running(board_with_jobs(rows), &rec, 700.0);
+    let runners = card(&h, "RUNNERS").frame;
+    let run = h.query_all(By::new().label("Run now").role(Role::Button)).next().unwrap().rect();
+    assert!(runners.contains(run.max), "Run now runs past the Runners card: {run:?} vs {runners:?}");
+    let heads: Vec<_> = h.query_all_by_label("Share of the week").map(|n| n.rect()).collect();
+    let head = *heads.last().expect("no Share of the week head"); // the Jobs table's, below the Runners table's
+    assert!(runners.contains(head.max), "Share of the week starts past the card: {head:?} vs {runners:?}");
+    let last = h.query_all_by_label_contains("10:05 sweep").next().expect("no Last run text");
+    assert!(runners.contains(last.rect().max), "the Last run text runs past the card: {:?}", last.rect());
+}

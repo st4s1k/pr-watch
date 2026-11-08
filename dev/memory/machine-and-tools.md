@@ -128,6 +128,10 @@ but tools, `run-queue.sh unpark <lane> <title>` refuses to run without the item'
 with "no item file to read", and the overnight topic's own note had given that form.
 **How to apply:** take a queue command's form from the devboard's code (dev/board-window/src/lane.rs), not from a note.
 
+A tools item parked as "it clashes with main: rebase it by hand" is landed by hand, never unparked: unpark builds it again from nothing on a new branch. Rebase its branch in a worktree, run its tests, push it to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (`done` refuses a parked item). **Why:** on 2026-11-08 at 13:44 I unparked usage-stack after rebasing it; it would have cost a second 0.39 M build.
+
+A tools item parked as "it clashes with main: rebase it by hand" is landed by hand, never unparked: unpark builds it again from nothing on a new branch. Rebase its branch in a worktree, run its tests, push it to main, then `queuedir remove tools <id> "Shipped by hand as <sha>"` (`done` refuses a parked item). **Why:** on 2026-11-08 at 13:44 I unparked usage-stack after rebasing it; it would have cost a second 0.39 M build.
+
 ## A glob that matches nothing stops a zsh command
 
 In zsh a glob that matches nothing stops the whole command with "no matches found", before any part of it runs.

@@ -286,7 +286,8 @@ impl Ctx<'_> {
             return Ok(false);
         }
         let state = self.table()?.state(&kept.state).copied();
-        let state = state.map(|def| autofix::lived(self.conn, self.auto_fix, PR, key, def));
+        let state =
+            state.map(|def| autofix::lived(self.conn, self.auto_fix, (PR, key, kept.since), def));
         match state {
             Some(def) if !kept.parked && def.overdue(kept.since, self.now) => {
                 let minutes = def.limit.unwrap_or(0);

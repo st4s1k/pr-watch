@@ -294,6 +294,55 @@ fn fixing_with_auto_fix_off_reminds_after_four_hours() {
     assert_eq!(told().len(), 1, "once");
 }
 
+/// A PR of yours in Fixing with Auto-fix on, held by your own session of its ticket, reminds after 4 hours; without the
+/// session it does not (the fix session owns the wait).
+#[test]
+fn fixing_held_by_your_session_reminds_after_four_hours_and_without_it_does_not() {
+    let reminds = |holder: bool| {
+        let jira = jira_of(&one_task(("In Progress", "indeterminate")));
+        let w = world(&jira);
+        let finding = json!({"id": "t1", "isResolved": false, "isOutdated": false, "path": "a.rs", "line": 1,
+            "comments": {"nodes": [{"author": {"login": "me"}, "body": "rename it",
+                "url": "https://x/t1", "createdAt": "2026-11-02T08:00:00Z"}]}});
+        let more = json!({"reviewThreads": {"nodes": [finding]}});
+        github_with(&w, &[(167, "API-2", "open")], &more);
+        let notes = w.s.home().join("notices.log");
+        let notes = notes.to_str().unwrap().to_string();
+        let run = |now: &str| {
+            *w.now.borrow_mut() = now.into();
+            let run = w.run(&[("PRW_NOTIFY_LOG", &notes)], "", &["check", "--once"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        };
+        run("2026-11-02T09:00:00Z");
+        let on = w.s.prw(&["switch", "orders#167", "auto_fix", "on"]);
+        assert_eq!(on.code, 0, "{}", on.err);
+        run("2026-11-02T09:01:00Z");
+        if holder {
+            // what the fix tick keeps while your session holds the ticket (held_session_told.rs drives that tick)
+            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+            let at = prw_core::clock::parse("2026-11-02T09:01:00Z").unwrap();
+            for (kind, value) in [
+                ("holdsince", at.to_string()),
+                ("holdname", "API-2 void flag".into()),
+            ] {
+                db.execute(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    rusqlite::params![format!("note:{kind}:orders#167"), value],
+                )
+                .unwrap();
+            }
+        }
+        run("2026-11-02T12:59:00Z");
+        let early = std::fs::read_to_string(&notes).unwrap_or_default();
+        assert!(early.is_empty(), "not at 3 hours: {early}");
+        run("2026-11-02T13:01:00Z");
+        let told = std::fs::read_to_string(&notes).unwrap_or_default();
+        told.contains("orders#167")
+    };
+    assert!(reminds(true), "the hold reminds");
+    assert!(!reminds(false), "the fix session alone does not");
+}
+
 #[test]
 fn nothing_is_written_to_jira_by_the_flow() {
     let jira = jira_of(&one_task(("In Progress", "indeterminate")));

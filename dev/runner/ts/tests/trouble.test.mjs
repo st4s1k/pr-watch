@@ -9,7 +9,11 @@
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { mtime } from '../codestamp.mjs'
 import { ended, lifeFiles, lookOf, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
 import { LANES, laneLines } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { releaseIn } from '../trouble.ts'
@@ -118,6 +122,17 @@ test('the tests job, the errors triage and the health check stuck', () => {
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11).slice(0, 1) })), null)   // between two checks
 })
 
+test("a suite past its usual time whose suite log grew a minute ago is not stuck; one whose log stopped is", () => {
+  const suite = [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(355, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+    ago(354, 'tests v1.79.0: passed'), ago(60, 'tests v1.80.0: the full suite, beside the builds')]
+  const dir = '/t/dev'
+  const procs = [proc('101', '100', 3600, `node --no-warnings ${dir}/runner/ts/cli.mjs tests`)]
+  const at = (minutes) => ({ ...look('tests', suite, { procs }), report: new Date((NOW - minutes * 60) * 1000) })
+  assert.deepEqual(lifeFiles(procs, new Set(['101'])), [`${dir}/sessions/suite-*.log`])
+  assert.equal(stuckIn(lane('tests'), at(1)), null)
+  assert.equal(stuckIn(lane('tests'), at(50))?.stage, 'suite')
+})
+
 test('a suite 52 min old (usually 15) with 48 min of sleep is not stuck; the same suite with no sleep is', () => {
   const suite = [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(385, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
     ago(384, 'tests v1.79.0: passed'), ago(52, 'tests v1.80.0: the full suite, beside the builds')]
@@ -198,4 +213,12 @@ test('a triage that sat held (a network pause) is stuck only when quiet past its
   assert.equal(stuckIn(lane('errors'), look('errors', log, { heldAt: 0 })), null)   // the hold ended just now, no "resumed" yet
   assert.equal(stuckIn(lane('errors'), look('errors', log, { heldAt: 38 }))?.stage, 'triage')   // quiet 38 min after it
   assert.equal(stuckIn(lane('errors'), look('errors', log))?.stage, 'triage')   // never held: as before
+})
+
+test('mtime of a path with a star is the newest file that fits', () => {
+  const d = mkdtempSync(join(tmpdir(), 'mt-'))
+  writeFileSync(join(d, 'suite-a.log'), 'x'); writeFileSync(join(d, 'other.log'), 'x')
+  assert.equal(mtime(join(d, 'suite-*.log')), statSync(join(d, 'suite-a.log')).mtimeMs)
+  assert.equal(mtime(join(d, 'none-*.log')), null)
+  rmSync(d, { recursive: true })
 })

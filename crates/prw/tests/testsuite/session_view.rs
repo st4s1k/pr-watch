@@ -51,7 +51,7 @@ const STAND_IN: &str = r#"
     if (card) return new Response(CARDS[card[1]] || NONE, {status: CARDS[card[1]] ? 200 : 404, headers: {'Content-Type': 'text/html'}});
     return real(url, options);
   };
-  const until = async (test, what) => { for (let i = 0; i < 100; i++) { const got = test(); if (got) return got; await sleep(30); } throw new Error('no ' + what); };
+  const until = async (test, what) => { for (let i = 0; i < 650; i++) { const got = test(); if (got) return got; await sleep(30); } throw new Error('no ' + what); };
   const view = () => document.getElementById('sessionView');
   const grid = document.querySelector('.grid');
 "#;

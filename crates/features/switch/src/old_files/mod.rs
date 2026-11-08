@@ -2,7 +2,8 @@
 //! where they are, so going back to the old release works; the first start of a newer prw deletes them. The `memory`
 //! rows decide: `switch-version` says the switch was made (and so that what you set per PR was copied), the running
 //! version must be newer than it, and `old-files-deleted` says the clean-up is done. `prw install --old-files` is the
-//! same step by hand.
+//! same step by hand. The old Claude-settings copies in `backups/` are a separate rule: one goes once it is 7 days old,
+//! checked at every start.
 mod names;
 mod remove;
 mod worktrees;
@@ -15,7 +16,7 @@ use prw_core::{clock, home, log, memory, paths};
 
 use self::names::{KINDS, SKILLS_PATH};
 use self::remove::Tally;
-use super::{agent, carry, claude, tmux, TIME, TMUX, VERSION};
+use super::{agent, carry, claude, tmux, TMUX, VERSION};
 
 /// Kept with the version that deleted the files and the time.
 const DONE: &str = "old-files-deleted";
@@ -33,16 +34,15 @@ fn due(conn: &Connection) -> bool {
         && done.is_none()
 }
 
-/// What `prw serve` does once it listens: the clean-up, when this start is the first after the switch. Never stops
+/// What `prw serve` does once it listens: the backups a week old go at every start; the rest of the clean-up, when
+/// this start is the first after the switch. Never stops
 /// the server: what it could not do is in the actions log.
 pub fn on_listen(state_dir: &Path) {
-    let Ok(conn) = carry::open(state_dir) else {
-        return;
-    };
-    if !due(&conn) {
+    let due_now = carry::open(state_dir).is_ok_and(|conn| due(&conn));
+    if !due_now {
+        clear_backups(state_dir, false);
         return;
     }
-    drop(conn);
     match run(state_dir, false) {
         Ok(_) => {}
         Err(why) => log::action(&format!("old files: not deleted: {why}")),
@@ -64,8 +64,11 @@ fn refuse_wide(state_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The old Claude-settings copies in `backups/` made before the switch.
-fn old_backups(state_dir: &Path, switched: i64) -> Vec<std::path::PathBuf> {
+/// A Claude-settings copy in `backups/` is kept this long, then deleted.
+const KEPT_SECS: i64 = 7 * 24 * 3600;
+
+/// The Claude-settings copies in `backups/` that are a week old or older at `now`.
+fn old_backups(state_dir: &Path, now: i64) -> Vec<std::path::PathBuf> {
     let mut found: Vec<_> = fs::read_dir(state_dir.join("backups"))
         .into_iter()
         .flatten()
@@ -77,12 +80,31 @@ fn old_backups(state_dir: &Path, switched: i64) -> Vec<std::path::PathBuf> {
                 .filter(|meta| meta.is_file())
                 .and_then(|meta| meta.modified().ok())
                 .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .is_some_and(|age| (age.as_secs() as i64) < switched)
+                .is_some_and(|age| now - age.as_secs() as i64 >= KEPT_SECS)
         })
         .map(|entry| entry.path())
         .collect();
     found.sort();
     found
+}
+
+/// Delete the backups a week old, naming each in the log. `dry` deletes nothing and lists them. One line each.
+fn clear_backups(state_dir: &Path, dry: bool) -> Vec<String> {
+    let mut tally = Tally::default();
+    let mut lines = Vec::new();
+    for path in old_backups(state_dir, clock::now()) {
+        if dry {
+            lines.push(format!("old backup: {}", path.display()));
+        } else if remove::file(&path, &mut tally) {
+            tally.deleted += 1;
+            log::action(&format!("old files: old backup {} deleted", path.display()));
+        }
+    }
+    if !dry {
+        said("old backups", &tally);
+        lines.push(format!("old backups: {}", tally.words()));
+    }
+    lines
 }
 
 /// One line of the log per kind that had something to delete.
@@ -112,7 +134,6 @@ pub fn run(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
             "no switch was made here, so there are no old app's files".into(),
         ]);
     }
-    let switched = read(&conn, TIME)?.and_then(|stamp| clock::parse(&stamp));
     let mut lines = Vec::new();
 
     for kind in &KINDS {
@@ -133,21 +154,7 @@ pub fn run(state_dir: &Path, dry: bool) -> Result<Vec<String>, String> {
         lines.push(format!("skills path: {}", tally.words()));
     }
 
-    let mut tally = Tally::default();
-    let backups = switched
-        .map(|at| old_backups(state_dir, at))
-        .unwrap_or_default();
-    for path in &backups {
-        if dry {
-            lines.push(format!("old backup: {}", path.display()));
-        } else if remove::file(path, &mut tally) {
-            tally.deleted += 1;
-        }
-    }
-    if !dry {
-        said("old backups", &tally);
-        lines.push(format!("old backups: {}", tally.words()));
-    }
+    lines.extend(clear_backups(state_dir, dry));
 
     let (tally, kept) = worktrees::remove(state_dir, dry);
     if !dry {

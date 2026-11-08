@@ -210,13 +210,13 @@ fn set_time(path: &Path, secs: u64) {
         .unwrap();
 }
 
-/// One old and one new Claude-settings backup, by the day they were made against the switch.
+/// One old and one new Claude-settings backup, by the day they were made against the switch: 3 days old at the switch, 8 at the update.
 fn backups(old: &Old) {
     write(&old.state("backups/claude-settings-old.json"), "{}\n");
     write(&old.state("backups/claude-settings-new.json"), "{}\n");
     set_time(
         &old.state("backups/claude-settings-old.json"),
-        SWITCHED_SECS - 19 * DAY,
+        SWITCHED_SECS - 3 * DAY,
     );
     set_time(
         &old.state("backups/claude-settings-new.json"),
@@ -547,4 +547,52 @@ fn a_state_folder_that_is_the_home_folder_is_refused() {
     );
     assert_ne!(run.code, 0, "{}", run.out);
     assert!(run.err.contains("home folder"), "{}{}", run.out, run.err);
+}
+
+/// Two Claude-settings backups, 6 and 8 days before `UPDATED`.
+fn week_backups(old: &Old) {
+    let now = SWITCHED_SECS + 5 * DAY;
+    write(&old.state("backups/claude-settings-6d.json"), "{}\n");
+    write(&old.state("backups/claude-settings-8d.json"), "{}\n");
+    set_time(&old.state("backups/claude-settings-6d.json"), now - 6 * DAY);
+    set_time(&old.state("backups/claude-settings-8d.json"), now - 8 * DAY);
+}
+
+#[test]
+fn a_backup_goes_once_it_is_a_week_old_at_any_start_and_a_dry_run_deletes_nothing() {
+    let old = Old::new(CONFIG);
+    let run = old.s.prw_with(
+        &env_at(&old, "v1.9.0", SWITCHED),
+        "",
+        &["install", "--switch"],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    week_backups(&old);
+
+    // a dry run names the 8 days old backup and deletes nothing
+    let run = old.s.prw_with(
+        &env_at(&old, "v1.10.0", UPDATED),
+        "",
+        &["install", "--old-files", "--dry-run"],
+    );
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(run.out.contains("claude-settings-8d.json"), "{}", run.out);
+    assert!(!run.out.contains("claude-settings-6d.json"), "{}", run.out);
+    assert!(exists(&old.state("backups/claude-settings-8d.json")));
+
+    // the first start after the switch: the 6 days old stays, the 8 days old goes
+    serve(&old, "v1.10.0", UPDATED, true);
+    assert!(exists(&old.state("backups/claude-settings-6d.json")));
+    assert!(!exists(&old.state("backups/claude-settings-8d.json")));
+    let lines = old_files_lines(&old);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("claude-settings-8d.json")),
+        "the log names each backup it deletes: {lines:?}"
+    );
+
+    // a later start, the clean-up long done: the 6 days old is 8 days old now, and goes on that day
+    serve(&old, "v1.10.0", "2026-10-27T10:00:00Z", false);
+    assert!(!exists(&old.state("backups/claude-settings-6d.json")));
 }

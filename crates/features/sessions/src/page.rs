@@ -55,17 +55,11 @@ fn stamp(at: i64) -> Value {
     }
 }
 
-/// The repo of a job with no PR yet (a plan or build session): a part's key names it (`<KEY>@<repo>`), else the
-/// ticket's folder does (`.../tickets/<repo>-<KEY>`); a build's id can lack it. Null when neither does.
+/// The repo of a job with no PR yet (a plan or build session), from the record. Null when it has none.
 fn repo_of_ticket(record: &Record) -> Value {
-    let repo = record.key.split_once('@').map_or_else(
-        || crate::launch::repo_of_ticket_folder(&record.folder, &record.key),
-        |(_, repo)| repo,
-    );
-    if repo.is_empty() {
-        Value::Null
-    } else {
-        json!(repo)
+    match record.repo() {
+        "" => Value::Null,
+        repo => json!(repo),
     }
 }
 

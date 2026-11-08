@@ -12,7 +12,7 @@ use common::{gitworld, wait, World};
 use serde_json::{json, Value};
 use testkit::FakeJira;
 
-const SESSION: &str = "plan-API-5121-orders";
+const SESSION: &str = "API-5121-orders-plan";
 
 fn screen(w: &World, id: &str) -> String {
     w.s.prw(&["screen", id]).out

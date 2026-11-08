@@ -9,8 +9,8 @@ use common::{wait, World};
 use serde_json::{json, Value};
 
 const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me", "session_list": true}"#;
-const FIX: &str = "fix-API-1-orders-121";
-const REVIEW: &str = "review-orders-122";
+const FIX: &str = "API-1-orders-121-fix";
+const REVIEW: &str = "orders-122-review";
 
 fn picture(w: &World, number: u32, mine: bool) {
     let one = json!({"key": format!("orders#{number}"), "mine": mine, "head": "h1", "base": "main",
@@ -277,7 +277,7 @@ fn a_conflict_row_names_its_live_session_and_the_base_it_conflicts_with() {
     let w = World::new(CONFIG);
     conflicting(&w, 172, "feature/API-4791", "main", true);
     let id = session(&w, "conflict", "172");
-    assert_eq!(id, "conflict-API-4791-orders-172");
+    assert_eq!(id, "API-4791-orders-172-conflict");
     let tool =
         json!({"tool_name": "Bash", "tool_input": {"description": "running tests"}}).to_string();
     assert_eq!(w.event("conflict", &id, "tool", &tool).code, 0);

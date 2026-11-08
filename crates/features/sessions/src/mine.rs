@@ -20,7 +20,7 @@ pub fn open(
     prompt: &str,
 ) -> Result<String, String> {
     let wanted = Record {
-        id: format!("{KIND}-{}-{number}", repo.to_lowercase()),
+        id: format!("{}-{number}-{KIND}", repo.to_lowercase()),
         pr: format!("{repo}#{number}"),
         ..Record::default()
     };
@@ -36,7 +36,7 @@ pub fn open_ticket(
     prompt: &str,
 ) -> Result<String, String> {
     let wanted = Record {
-        id: format!("{KIND}-{}", key.to_lowercase()),
+        id: format!("{}-{KIND}", key.to_lowercase()),
         key: key.into(),
         ..Record::default()
     };

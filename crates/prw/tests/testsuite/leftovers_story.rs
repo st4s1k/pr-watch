@@ -10,7 +10,7 @@ use crate::common::{wait, World};
 use serde_json::{json, Value};
 
 const KEY: &str = "API-6004";
-const ID: (&str, &str) = ("plan-API-6004", "story");
+const ID: (&str, &str) = ("API-6004-plan", "story");
 const HEAD: &str = "Your story's PRs now:";
 
 fn at(minute: u32) -> String {

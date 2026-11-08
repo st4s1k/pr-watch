@@ -11,7 +11,7 @@ use serde_json::json;
 const T0: &str = "2026-11-02T10:00:00Z";
 const T1: &str = "2026-11-02T10:05:00Z";
 const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me"}"#;
-const ID: &str = "fix-API-1-orders-121";
+const ID: &str = "API-1-orders-121-fix";
 
 /// A session of `kind` on orders #121 (ticket API-1), in its folder; its id.
 fn start(w: &World, kind: &str) -> String {

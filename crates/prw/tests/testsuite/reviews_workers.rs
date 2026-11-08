@@ -117,7 +117,7 @@ fn idle_sessions_and_a_ticket_session_hold_no_worker_and_nothing_closes() {
     // the review of 201 starts at once; none of the four sessions closes
     let live = ids(&w);
     assert_eq!(live.len(), 4, "{live:?}");
-    assert!(live.contains(&"review-orders-201".to_string()), "{live:?}");
+    assert!(live.contains(&"orders-201-review".to_string()), "{live:?}");
     for id in &idle {
         assert!(live.contains(id), "{id} stays: {live:?}");
     }
@@ -147,13 +147,13 @@ fn a_working_fix_session_holds_the_worker_and_the_queued_review_says_it_waits() 
     assert_eq!(reason(&state, 201), "New PR by Name of ann");
     // 202 holds the worker already: it needs no other, so its card does not say it waits
     assert_eq!(reason(&state, 202), "New PR by Name of bob");
-    assert!(!ids(&w).contains(&"review-orders-201".to_string()));
+    assert!(!ids(&w).contains(&"orders-201-review".to_string()));
 
     // the fix session ends: the worker is free and the review starts at the next check
     w.s.prw(&["send", &fix, "quit"]);
     assert!(wait(|| w.session(&fix).is_none()));
     check(&w, T1_5);
-    assert!(ids(&w).contains(&"review-orders-201".to_string()));
+    assert!(ids(&w).contains(&"orders-201-review".to_string()));
     server.stop();
 }
 
@@ -166,7 +166,7 @@ fn a_new_push_closes_the_older_review_session_unless_a_message_reached_it() {
         *w.now.borrow_mut() = now.into();
         let run = w.run(
             &[
-                ("PR_WATCH_BACKGROUND", "review-orders-201"),
+                ("PR_WATCH_BACKGROUND", "orders-201-review"),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -188,36 +188,36 @@ fn a_new_push_closes_the_older_review_session_unless_a_message_reached_it() {
             "comment",
         ],
     );
-    assert_eq!(w.event("idle", "review-orders-201", "stop", "{}").code, 0);
+    assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
 
     // a new push; a message reached the session since its pass ended: it stays and the review waits
     github(&w, "h201b", false);
     let tool = r#"{"tool_name": "Read", "tool_input": {}}"#;
     *w.now.borrow_mut() = T1_5.into();
-    assert_eq!(w.event("idle", "review-orders-201", "tool", tool).code, 0);
+    assert_eq!(w.event("idle", "orders-201-review", "tool", tool).code, 0);
     check(&w, T1_10);
     assert!(
         log(&w)
-            .contains("orders#201: the review did not start: review-orders-201 holds orders#201"),
+            .contains("orders#201: the review did not start: orders-201-review holds orders#201"),
         "{}",
         log(&w)
     );
-    assert_eq!(w.state_of("review-orders-201"), "working");
+    assert_eq!(w.state_of("orders-201-review"), "working");
 
     // idle again: the next check closes it and starts the new review
     *w.now.borrow_mut() = T1_10.into();
-    assert_eq!(w.event("idle", "review-orders-201", "stop", "{}").code, 0);
+    assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
     check(&w, T1_10);
     assert!(
-        log(&w).contains("orders#201: review-orders-201 closed: replaced by a newer review"),
+        log(&w).contains("orders#201: orders-201-review closed: replaced by a newer review"),
         "{}",
         log(&w)
     );
-    assert_eq!(w.state_of("review-orders-201"), "ended");
+    assert_eq!(w.state_of("orders-201-review"), "ended");
     let live = ids(&w);
     assert_eq!(live.len(), 2, "{live:?}");
-    assert!(live[0].starts_with("review-orders-201-"), "{live:?}");
-    assert_eq!(live[1], "review-orders-202");
+    assert!(live[0].starts_with("orders-201-review-"), "{live:?}");
+    assert_eq!(live[1], "orders-202-review");
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn a_review_session_just_started_for_the_pass_is_not_closed_as_replaced_by_it() 
     let w = World::new(&config(2));
     github(&w, "h201", false);
     let first = start(&w, "first", "review", &["--pr", "201"]);
-    assert_eq!(first, "review-orders-201");
+    assert_eq!(first, "orders-201-review");
     check(&w, T1);
     assert_eq!(w.state_of(&first), "working");
     assert!(
@@ -250,7 +250,7 @@ fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session
         *w.now.borrow_mut() = T1.into();
         let run = w.run(
             &[
-                ("PR_WATCH_BACKGROUND", "review-orders-201"),
+                ("PR_WATCH_BACKGROUND", "orders-201-review"),
                 ("PRW_ZONE_OFFSET_MINUTES", "0"),
             ],
             "",
@@ -269,7 +269,7 @@ fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session
         "--verdict",
         "comment",
     ]);
-    assert_eq!(w.event("idle", "review-orders-201", "stop", "{}").code, 0);
+    assert_eq!(w.event("idle", "orders-201-review", "stop", "{}").code, 0);
     // the PR merged: it is not open any more
     github(&w, "h201", true);
     let _ = prw(&w, T1_5, &["check", "--once"]);
@@ -279,7 +279,7 @@ fn the_presses_answer_with_the_state_and_end_session_closes_a_merged_prs_session
     let closed = press(json!({"action": "review-close", "repo": "orders", "pr": 201}));
     assert_eq!(closed["ok"], true, "{closed}");
     assert_eq!(closed["message"], "orders #201: its session is closed");
-    assert_eq!(w.state_of("review-orders-201"), "ended");
+    assert_eq!(w.state_of("orders-201-review"), "ended");
     let stop = press(json!({"action": "review-stop", "repo": "orders", "pr": 201}));
     assert_eq!(stop["ok"], false);
     assert_eq!(stop["message"], "orders #201: no review to stop");

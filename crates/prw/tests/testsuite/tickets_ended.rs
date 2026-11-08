@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use testkit::FakeJira;
 
 const KEY: &str = "API-4849";
-const ID: (&str, &str) = ("plan-API-4849-orders", "ended");
+const ID: (&str, &str) = ("API-4849-orders-plan", "ended");
 const AT: &str = "2026-11-02T09:01:00Z";
 const LATER: &str = "2026-11-02T09:06:00Z";
 
@@ -147,7 +147,7 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
     }
     w.launches(ID.1, 2);
     for key in keys {
-        let id = format!("plan-{key}-orders");
+        let id = format!("{key}-orders-plan");
         assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
         w.s.prw(&["send", &id, "quit"]);
     }
@@ -158,7 +158,7 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
     std::thread::sleep(std::time::Duration::from_millis(300));
 
     for key in keys {
-        assert_eq!(w.state_of(&format!("plan-{key}-orders")), "ended", "{key}");
+        assert_eq!(w.state_of(&format!("{key}-orders-plan")), "ended", "{key}");
         let drawn = row(&w, key);
         assert_ne!(drawn["now"]["text"], "Its session ended", "{key}: {drawn}");
         assert_eq!(drawn["button"], Value::Null, "{key}");
@@ -207,7 +207,7 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
     }
     w.launches(ID.1, 2);
     for key in keys {
-        let id = format!("plan-{key}-orders");
+        let id = format!("{key}-orders-plan");
         assert_eq!(say(&w, (&id, ID.1), &["step", key, "plan"]).code, 0);
         w.s.prw(&["send", &id, "quit"]);
     }

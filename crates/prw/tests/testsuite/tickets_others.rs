@@ -15,7 +15,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     let server = serve(&w, "others");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-5121-orders", "others");
+    let id = ("API-5121-orders-plan", "others");
     let parts = w.s.home().join("q.json");
     std::fs::write(
         &parts,

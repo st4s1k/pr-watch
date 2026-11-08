@@ -16,8 +16,8 @@ const T11: &str = "2026-11-02T10:11:00Z";
 const T12: &str = "2026-11-02T10:12:00Z";
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-const REVIEW: &str = "review-ORD-5-orders-167";
-const FIX: &str = "fix-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
+const FIX: &str = "ORD-5-orders-167-fix";
 const F1: &str = "orders-167-f1";
 const F2: &str = "orders-167-f2";
 

@@ -11,7 +11,7 @@ use common::{tag_env, World};
 use serde_json::{json, Value};
 
 const T1_17: &str = "2026-11-02T10:17:00Z";
-const FIX: &str = "fix-orders-201";
+const FIX: &str = "orders-201-fix";
 
 fn config() -> String {
     CONFIG
@@ -73,7 +73,7 @@ fn queued(w: &World, now: &str) -> Value {
 fn review_live(w: &World) -> bool {
     w.sessions()
         .iter()
-        .any(|one| one["id"].as_str().unwrap().starts_with("review-orders-201"))
+        .any(|one| one["id"].as_str().unwrap().starts_with("orders-201-review"))
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn an_idle_fix_session_whose_job_ended_does_not_hold_the_review() {
     assert!(review_live(&w), "the review started: {}", log(&w));
     assert_eq!(w.state_of(&fix), "ended", "the fix session closed for it");
     assert!(
-        log(&w).contains("orders#201: fix-orders-201 closed: its job ended, the review starts"),
+        log(&w).contains("orders#201: orders-201-fix closed: its job ended, the review starts"),
         "{}",
         log(&w)
     );
@@ -106,7 +106,7 @@ fn a_working_fix_session_holds_the_review_and_the_card_names_it() {
     assert!(!review_live(&w));
     assert_eq!(w.state_of(&fix), "working");
     assert!(
-        log(&w).contains("orders#201: the review did not start: fix-orders-201 holds orders#201"),
+        log(&w).contains("orders#201: the review did not start: orders-201-fix holds orders#201"),
         "{}",
         log(&w)
     );

@@ -7,7 +7,7 @@ use common::reviewsworld::{check, github, T1};
 use common::World;
 use serde_json::{json, Value};
 
-const SESSION: &str = "review-orders-201";
+const SESSION: &str = "orders-201-review";
 
 fn pr_row(w: &World) -> Value {
     let list = w.s.prw(&["state", "list", "pr", "--json"]).json();

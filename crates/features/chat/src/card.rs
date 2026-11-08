@@ -31,20 +31,20 @@ fn on_card(record: &Record, card: &Card) -> bool {
         || (!record.pr.is_empty() && card.prs.contains(&record.pr))
 }
 
-/// The repo of a story session, from its id: `<kind>-<KEY>-<repo>`.
-fn repo_of(record: &Record) -> String {
-    let rest = record
-        .id
-        .strip_prefix("plan-")
-        .or_else(|| record.id.strip_prefix("build-"))
-        .unwrap_or(&record.id);
-    rest.strip_prefix(&format!("{}-", record.key))
-        .unwrap_or("")
-        .to_string()
-}
-
 fn number_of(record: &Record) -> &str {
     record.pr.rsplit('#').next().unwrap_or("")
+}
+
+/// A member's role: `fix#<n>`, `review#<n>`, `story`, or `story@<repo>` for a story session after the first.
+fn role(record: &Record, stories: usize) -> String {
+    match record.kind.as_str() {
+        "fix" => format!("fix#{}", number_of(record)),
+        "review" => format!("review#{}", number_of(record)),
+        _ => match record.repo() {
+            repo if stories > 1 && !repo.is_empty() => format!("story@{repo}"),
+            _ => "story".to_string(),
+        },
+    }
 }
 
 /// The card's sessions, newest story session first among the story's.
@@ -58,23 +58,24 @@ pub fn members(conn: &Connection, chat: &Chat, card: &Card) -> Vec<Member> {
                 && on_card(record, card)
         })
         .collect();
+    // a plan that went on as a build shares its conversation: the build stands for both
+    let goes_on: Vec<String> = found
+        .iter()
+        .filter(|one| one.kind == "build")
+        .map(|one| one.claude.clone())
+        .collect();
+    found.retain(|one| {
+        one.kind == "build" || one.claude.is_empty() || !goes_on.contains(&one.claude)
+    });
     found.sort_by_key(|record| std::cmp::Reverse(record.began));
     let mut stories = 0;
     found
         .into_iter()
         .map(|record| {
-            let role = match record.kind.as_str() {
-                "fix" => format!("fix#{}", number_of(&record)),
-                "review" => format!("review#{}", number_of(&record)),
-                _ => {
-                    stories += 1;
-                    match (stories, repo_of(&record)) {
-                        (1, _) => "story".to_string(),
-                        (_, repo) if repo.is_empty() => "story".to_string(),
-                        (_, repo) => format!("story@{repo}"),
-                    }
-                }
-            };
+            if !matches!(record.kind.as_str(), "fix" | "review") {
+                stories += 1;
+            }
+            let role = role(&record, stories);
             Member { role, record }
         })
         .collect()
@@ -89,7 +90,7 @@ pub fn find<'a>(members: &'a [Member], who: &str) -> Option<&'a Member> {
             let repo = who.strip_prefix("story@")?;
             members
                 .iter()
-                .find(|one| one.role.starts_with("story") && repo_of(&one.record) == repo)
+                .find(|one| one.role.starts_with("story") && one.record.repo() == repo)
         })
 }
 
@@ -170,4 +171,30 @@ pub fn read(member: &Member, last: Option<usize>) -> String {
         .iter()
         .map(|(who, text)| format!("{who}: {text}\n"))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn story(id: &str) -> Record {
+        Record {
+            id: id.into(),
+            kind: "build".into(),
+            key: "API-5121".into(),
+            folder: "/s/checkouts/tickets/trading-API-5121".into(),
+            ..Record::default()
+        }
+    }
+
+    #[test]
+    fn a_second_story_session_is_named_by_its_repo_from_its_record() {
+        assert_eq!(role(&story("API-5121-trading-build"), 2), "story@trading");
+        assert_eq!(role(&story("plan-API-5121-trading"), 2), "story@trading");
+    }
+
+    #[test]
+    fn the_first_story_session_is_the_story() {
+        assert_eq!(role(&story("API-5121-trading-build"), 1), "story");
+    }
 }

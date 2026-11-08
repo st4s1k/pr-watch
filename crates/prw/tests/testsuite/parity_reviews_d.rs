@@ -168,10 +168,10 @@ fn a_pass_cut_off_by_the_network_drop_is_paused() {
     let w = World::new(REVIEWS);
     github(&w);
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
     w.s.prw(&[
         "send",
-        "review-orders-201",
+        "orders-201-review",
         "API Error: Unable to connect to API (ConnectionRefused)",
     ]);
     std::thread::sleep(std::time::Duration::from_millis(500));
@@ -194,7 +194,7 @@ fn a_pass_cut_off_by_the_network_drop_is_paused() {
     let goes_on = card(&status(&server), 201)["background"].clone();
     server.stop();
     assert!(goes_on["paused"].is_null(), "it goes on: {goes_on}");
-    assert_eq!(running(&w), ["review-orders-201"], "in its own session");
+    assert_eq!(running(&w), ["orders-201-review"], "in its own session");
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn a_queued_pass_starts_from_the_serving_program_alone() {
     github(&w);
     let server = serve(&w, T1);
     assert!(
-        wait(|| running(&w) == ["review-orders-201"]),
+        wait(|| running(&w) == ["orders-201-review"]),
         "serve ticks the passes: {:?}",
         running(&w)
     );

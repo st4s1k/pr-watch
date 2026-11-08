@@ -27,7 +27,7 @@ fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_threa
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let server = serve_at(&w, "chat", T0);
     let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     assert!(wait(|| w.session(&session).is_some()), "its own session");
 
     // its first message names what it is about and the chat's words
@@ -57,7 +57,7 @@ fn a_chat_has_a_session_of_its_own_that_ends_after_30_idle_minutes_and_its_threa
     // a kind that is not one of its words is refused, and another session's use of this chat
     let odd = say(&w, (&session, "chat"), &["chat", &id, "ponder", "x"]);
     assert_eq!(odd.code, 2, "{}", odd.out);
-    let other = say(&w, ("chat-ffffffff", "chat"), &["chat", &id, "say", "x"]);
+    let other = say(&w, ("ffffffff-chat", "chat"), &["chat", &id, "say", "x"]);
     assert_eq!(other.code, 2, "{}", other.out);
     assert_eq!(of_kind(&server, &id, "say").len(), 1);
 
@@ -237,10 +237,10 @@ fn tell_reaches_the_story_session_once_waits_for_a_working_one_and_sends_nothing
     let server = serve_at(&w, "tell", T0);
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let story_id = "plan-API-5121-orders";
+    let story_id = "API-5121-orders-plan";
     let plan_name = story_id;
     let id = open(&server, "Ticket", json!({"key": "API-5121"}));
-    let mine = format!("chat-{id}");
+    let mine = format!("{id}-chat");
     assert!(
         wait(|| w.session(&mine).is_some()),
         "the Ticket chat's own session"
@@ -421,7 +421,7 @@ fn the_plan_card_loses_build_it_when_the_build_starts_by_itself() {
     let server = serve_at(&w, "build", T0);
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-10-orders", "build");
+    let id = ("API-10-orders-plan", "build");
     assert_eq!(say(&w, id, &["step", "API-10", "plan"]).code, 0);
     assert_eq!(say(&w, id, &["ask", "API-10", "Which", "flag?"]).code, 0);
     assert_eq!(say(&w, id, &["unask", "API-10", "answered"]).code, 0);

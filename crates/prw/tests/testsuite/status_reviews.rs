@@ -168,7 +168,7 @@ fn a_review_that_found_nothing_outstanding_offers_its_approval_as_turn_ready() {
     let note = w.s.home().join("note.md");
     std::fs::write(&note, "Nothing outstanding.").unwrap();
     *w.now.borrow_mut() = T1.into();
-    let session = [("PR_WATCH_BACKGROUND", "review-orders-201")];
+    let session = [("PR_WATCH_BACKGROUND", "orders-201-review")];
     let claimed = w.run(&session, "", &["review", "start-pass", "orders", "201"]);
     assert_eq!(claimed.code, 0, "{}", claimed.err);
     let mid = serve(&w, T1);

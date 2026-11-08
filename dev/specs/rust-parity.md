@@ -96,7 +96,7 @@ Screens, in every scenario (the same eight times):
 | Health | the old app's checks are `watcher`, `repo:<name>`, `login:<host>`, `background`, `state`, … with a red Watcher "not installed" in a sandbox; `prw`'s are `gh`, `config`, `login`, `repo`, `claude`, `folder`, `check`, `session`, … all "ok"; `ok` and `problems` (with a line and a detail each) exist only on the old app | rust-parity-health-ids |
 | Settings (`/api/config`) | the old app sends `rules` and `defaults` for the Model and Effort of each of 10 kinds of session and the permission rules of its watcher; `prw` sends neither (its page draws its own rows). The config, the state folder and the other rules are the same | none: no reader after `python-goes`; the page's rows are for `settings-vs-docs` |
 | Usage, What's new | the same | same |
-| Session names | `review-api-302` on the old app, `review-BRANCH-302-api-302` on `prw`. DECISIONS (2026-11-03/04) records names that go scope first (`<ticket>-<pr>-<state>`), so the order stays; the word `BRANCH` where a PR names no ticket is asked in rust-parity-second-check-words | rust-parity-second-check-words |
+| Session names | `review-api-302` on the old app, `review-BRANCH-302-api-302` on `prw`. Built later: names go scope first (`<ticket>-<repo>-<pr>-<state>`, `API-4790-accounts-171-fix`); the word `BRANCH` where a PR names no ticket is asked in rust-parity-second-check-words | rust-parity-second-check-words |
 
 Queued Rust items that leave the queue: none was waiting. The eleven items the part 2 table named (`rust-parity-first-look`,
 `-background-off`, `-ci-no-checks`, `-turn-words`, `-card-switches-off`, `-mine-card-words`, `-guard-hold-released`,
@@ -214,7 +214,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 353 | selfcheck | in Rust | same test: an error first seen 30 min ago is green, one first seen over an hour ago and seen again 5 min ago is a problem | - |
 | 356 | selfcheck | missing | `no_health_problem_while_paused_for_the_network`: during the pause /api/health is red with "gh cannot sign in on github.com: error connecting" | rust-parity-pause-rules |
 | 357 | selfcheck | in Rust | existing `errors_health_activity_and_logs_report_what_prw_did` (green exit 0, red exit 1) and exit 1 in `a_health_line_has_its_owner_and_rule_and_an_old_error_its_time` | - |
-| 362 | sessions | different | `a_session_name_has_no_character_tmux_refuses`: repo name "api.v2" gives "fix-API-1-api.v2-121", the old name was "fix-API-1-api-v2-121" | rust-parity-small-state |
+| 362 | sessions | different | `a_session_name_has_no_character_tmux_refuses`: repo name "api.v2" gives "API-1-api-v2-121-fix", the old name was "fix-API-1-api-v2-121" | rust-parity-small-state |
 | 372 | settings | missing | `a_config_that_does_not_parse_leaves_the_running_app_on_the_last_good_one`: after a broken config.json the running prw lists 0 repos instead of the last good one | rust-parity-small-state |
 | 406 | statefolder | missing | `every_path_prw_leaves_in_the_state_folder_is_in_the_table`: a ticket start leaves checkouts/tickets/..., pr-watch.db-wal and pr-watch.db-shm that `prw paths` does not list. The test is the guard the old sandbox close was | rust-parity-small-state |
 | 412 | stuckwatch | different | `a_stuck_check_ends_the_commands_it_started`: at the limit Rust says "stopped after 1 s" and goes on, but the check keeps running: its next gh calls (graphql) still come | rust-parity-stuck-check-ends |

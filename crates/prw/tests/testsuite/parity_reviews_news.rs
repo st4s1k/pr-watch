@@ -8,7 +8,7 @@ use common::ticketworld::prompt;
 use common::World;
 use serde_json::{json, Value};
 
-const SESSION: &str = "review-orders-201";
+const SESSION: &str = "orders-201-review";
 
 /// GitHub's world: PR 201 of ann, as `extra` changes it, and what a pass on it reads and posts.
 fn world(w: &World, extra: Value) {

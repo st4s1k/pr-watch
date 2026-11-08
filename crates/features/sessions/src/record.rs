@@ -35,6 +35,29 @@ pub struct Record {
     pub line: Line,
 }
 
+impl Record {
+    /// The session's repo: its PR's, else the one a part's key names (`<KEY>@<repo>`), else the one its ticket folder
+    /// is made for (`.../tickets/<repo>-<KEY>`). Empty when none says.
+    pub fn repo(&self) -> &str {
+        if let Some((repo, _)) = self.pr.split_once('#') {
+            return repo;
+        }
+        match self.key.split_once('@') {
+            Some((_, repo)) => repo,
+            None => repo_of_ticket_folder(&self.folder, &self.key),
+        }
+    }
+}
+
+/// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.
+fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
+    std::path::Path::new(folder)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(key)?.strip_suffix('-'))
+        .unwrap_or("")
+}
+
 /// What a session says about itself: `waits` and `on` come together or not at all.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
@@ -301,7 +324,7 @@ pub fn done_since(conn: &Connection, record: &Record) -> Result<bool, String> {
 }
 
 /// The record's kind (and job) and folder changed, for a session that goes on as another kind or in another folder:
-/// plan to build in one conversation, or the ticket's repo moved. `restarted` is cleared so its end starts it again.
+/// the ticket's repo moved. `restarted` is cleared so its end starts it again.
 pub fn retarget(conn: &mut Connection, id: &str, kind: &str, folder: &str) -> Result<(), String> {
     let tx = store::write(conn).map_err(broken)?;
     tx.execute(
@@ -357,4 +380,36 @@ pub fn set_line(conn: &mut Connection, id: &str, line: &Line) -> Result<(), Stri
     )
     .map_err(broken)?;
     tx.commit().map_err(broken)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(pr: &str, key: &str, folder: &str) -> Record {
+        Record {
+            pr: pr.into(),
+            key: key.into(),
+            folder: folder.into(),
+            ..Record::default()
+        }
+    }
+
+    #[test]
+    fn a_session_knows_its_repo_from_its_pr() {
+        assert_eq!(record("orders#5", "", "").repo(), "orders");
+    }
+
+    #[test]
+    fn a_session_knows_its_repo_from_its_part_key() {
+        assert_eq!(record("", "ABC-7@orders", "").repo(), "orders");
+    }
+
+    #[test]
+    fn a_session_knows_its_repo_from_its_ticket_folder() {
+        let folder = "/s/checkouts/tickets/orders-ABC-7";
+        assert_eq!(record("", "ABC-7", folder).repo(), "orders");
+        assert_eq!(record("", "ABC-7", "/s/other").repo(), "");
+        assert_eq!(record("", "ABC-7", "").repo(), "");
+    }
 }

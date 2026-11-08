@@ -14,7 +14,7 @@ pub const A: &str = "2026-11-02T10:00:00Z";
 pub const B: &str = "2026-11-02T10:01:00Z";
 const LATE: &str = "2026-11-02T10:13:00Z";
 const STUCK: &str = "2026-11-02T10:30:00Z";
-const FIX: &str = "fix-ORD-5-orders-167";
+const FIX: &str = "ORD-5-orders-167-fix";
 
 pub fn thread(id: &str, by: &str, body: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
@@ -232,7 +232,7 @@ fn the_review_gives_its_verdict_on_your_sessions_answer() {
         "rename it",
     ];
     let run = w.run(
-        &[("PR_WATCH_BACKGROUND", "review-ORD-5-orders-167")],
+        &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-review")],
         "",
         &words,
     );

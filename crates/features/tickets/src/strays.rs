@@ -15,11 +15,12 @@ const IDLE: i64 = 3600;
 /// The job of the sessions this ends.
 const FIX: &str = "fix";
 
-/// The key of the PR a fix session `id` works on: `fix-<ticket>-<repo>-<number>` gives `<repo>#<number>`.
+/// The key of the PR a fix session `id` works on: `<ticket>-<repo>-<number>-fix` gives `<repo>#<number>`. A session no
+/// record knows has nothing but its name to say it.
 fn pr_of(id: &str, ticket: &str, number: &str) -> Option<String> {
     let repo = id
-        .strip_prefix(&format!("{FIX}-{ticket}-"))?
-        .strip_suffix(&format!("-{number}"))?;
+        .strip_prefix(&format!("{ticket}-"))?
+        .strip_suffix(&format!("-{number}-{FIX}"))?;
     Some(format!("{repo}#{number}"))
 }
 

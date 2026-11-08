@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 const CONFIG: &str =
     r#"{"repos": [{"repo": "acme/orders", "name": "orders", "auto_review": false}], "me": "me"}"#;
-const ID: &str = "fix-API-1-orders-121";
+const ID: &str = "API-1-orders-121-fix";
 const JAVA: &str = "/Users/me/.pr-watch/checkouts/accounts-171/src/OutboxPurgeJob.java";
 
 fn fix(w: &World) {

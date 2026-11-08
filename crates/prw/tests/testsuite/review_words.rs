@@ -6,7 +6,7 @@ use crate::parity_reviews_c::{at, item_state, told, B};
 
 use serde_json::json;
 
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 
 #[test]
 fn a_position_said_again_goes_to_you_and_your_session_answers_it_no_more() {

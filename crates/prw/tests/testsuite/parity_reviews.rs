@@ -57,7 +57,7 @@ fn a_pr_held_by_the_switch_is_taken_again_when_the_switch_goes_on() {
     // the switch goes on: the same PR, with no new event, is taken at the next check
     w.s.config(CONFIG);
     check(&w, T1_5);
-    assert_eq!(running(&w), ["review-orders-201"], "taken again");
+    assert_eq!(running(&w), ["orders-201-review"], "taken again");
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_pr_held_by_the_size_limit_is_taken_again_when_the_limit_is_raised() {
     assert!(running(&w).is_empty(), "12 lines are over the limit of 10");
     w.s.config(CONFIG);
     check(&w, T1_5);
-    assert_eq!(running(&w), ["review-orders-201"], "taken again");
+    assert_eq!(running(&w), ["orders-201-review"], "taken again");
 }
 
 /// GitHub's world: PR 205 of eve, reviewed by you at its head at 09:00, as `extra` changes it.
@@ -157,7 +157,7 @@ fn guard(s: &Sandbox, kind: &str, call: Value) -> testkit::Run {
     let mut call = call;
     call["cwd"] = json!(folder.to_str().unwrap());
     s.prw_with(
-        &[("PR_WATCH_BACKGROUND", "review-orders-201")],
+        &[("PR_WATCH_BACKGROUND", "orders-201-review")],
         &call.to_string(),
         &["guard", &limits],
     )
@@ -253,19 +253,19 @@ fn a_pass_that_meets_the_plan_limit_stops_and_waits_for_the_reset() {
     let w = World::new(CONFIG);
     github(&w);
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
     // the session's screen shows Claude Code's own answer
     w.s.prw(&[
         "send",
-        "review-orders-201",
+        "orders-201-review",
         "You've hit your session limit · resets 9pm (Europe/Chisinau)",
     ]);
     std::thread::sleep(std::time::Duration::from_millis(500));
     check(&w, T1_5);
     assert!(
-        wait(|| w.state_of("review-orders-201") == "ended"),
+        wait(|| w.state_of("orders-201-review") == "ended"),
         "the pass stops, goes back in its queue and waits for the reset; it is {}",
-        w.state_of("review-orders-201")
+        w.state_of("orders-201-review")
     );
     let server = serve(&w, T1_5);
     let queued = card(&status(&server), 201)["queued"].clone();

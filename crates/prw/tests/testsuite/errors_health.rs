@@ -132,7 +132,7 @@ fn errors_are_kept_announced_once_and_come_back() {
     let first = prw(
         &s,
         T1,
-        "fix-orders-167",
+        "orders-167-fix",
         &[
             "report", said, "--pr", "orders", "167", "--detail", &detail, "--json",
         ],
@@ -147,7 +147,7 @@ fn errors_are_kept_announced_once_and_come_back() {
     assert_eq!(errors.len(), 1, "{listed}");
     let record = &errors[0];
     assert_eq!(record["message"], said);
-    assert_eq!(record["reporter"], "session fix-orders-167");
+    assert_eq!(record["reporter"], "session orders-167-fix");
     assert_eq!(
         (record["repo"].as_str(), record["pr"].as_u64()),
         (Some("orders"), Some(167))
@@ -162,7 +162,7 @@ fn errors_are_kept_announced_once_and_come_back() {
     let again = prw(
         &s,
         T1_LATER,
-        "fix-orders-167",
+        "orders-167-fix",
         &[
             "report",
             "The push of orders #168 failed: no write access (HTTP 403)",
@@ -201,7 +201,7 @@ fn errors_are_kept_announced_once_and_come_back() {
     let back = prw(
         &s,
         T2,
-        "fix-orders-167",
+        "orders-167-fix",
         &[
             "report",
             "The push of orders #169 failed: no write access (HTTP 403)",

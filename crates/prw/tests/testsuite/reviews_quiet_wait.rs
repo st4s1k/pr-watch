@@ -59,7 +59,7 @@ fn a_pass_waits_while_the_author_works_through_your_open_threads_and_then_starts
     assert_eq!(note["pushes"], false, "{note}");
     // quiet for the 5 minutes: it starts
     check(&w, T1_5);
-    assert_eq!(running(&w), ["review-orders-206"]);
+    assert_eq!(running(&w), ["orders-206-review"]);
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_pass_with_every_thread_answered_or_zero_minutes_or_asked_for_waits_for_noth
     check(&w, T1);
     assert_eq!(
         running(&w),
-        ["review-orders-206"],
+        ["orders-206-review"],
         "eve answered every thread"
     );
 
@@ -79,7 +79,7 @@ fn a_pass_with_every_thread_answered_or_zero_minutes_or_asked_for_waits_for_noth
     ));
     world(&w, "me");
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-206"], "0 minutes: no wait");
+    assert_eq!(running(&w), ["orders-206-review"], "0 minutes: no wait");
 
     let w = World::new(CONFIG);
     world(&w, "me");
@@ -89,7 +89,7 @@ fn a_pass_with_every_thread_answered_or_zero_minutes_or_asked_for_waits_for_noth
     assert_eq!(asked.code, 0, "{}", asked.err);
     assert_eq!(
         running(&w),
-        ["review-orders-206"],
+        ["orders-206-review"],
         "Review now does not wait"
     );
 }

@@ -11,7 +11,7 @@ use common::{wait, World};
 use serde_json::{json, Value};
 
 pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
-const ID: &str = "fix-API-1-orders-121";
+const ID: &str = "API-1-orders-121-fix";
 pub(crate) const CONFIG: &str =
     r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
@@ -219,7 +219,7 @@ fn the_hook_of_a_session_you_open_tells_what_waits_and_the_findings_once_per_hea
     );
     // A session PR Watch started needs none of it.
     let run = w.run(
-        &[("PR_WATCH_BACKGROUND", "fix-orders-1")],
+        &[("PR_WATCH_BACKGROUND", "orders-1-fix")],
         &json!({"hook_event_name": "SessionStart", "cwd": mine}).to_string(),
         &["session-start"],
     );

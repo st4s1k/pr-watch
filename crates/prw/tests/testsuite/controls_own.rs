@@ -103,7 +103,7 @@ fn stop_ends_a_chats_session_and_end_chat_session_ends_the_chat_with_its_thread_
     let (w, _jira) = setup(&[ticket("API-5121", "Add the void flag to orders")]);
     let server = serve_at(&w, "chat", T0);
     let id = open(&server, "New ticket", json!({"about": "a retry flag"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     assert!(wait(|| w.session(&session).is_some()), "its own session");
 
     let stopped = post(&server, "/api/chat/stop", &json!({"id": id}));
@@ -146,7 +146,7 @@ fn a_link_on_the_new_ticket_can_be_taken_off() {
     check(&w, T0);
     let server = serve_at(&w, "nt", T0);
     let id = open(&server, "New ticket", json!({"about": "retry"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let linked = say(
         &w,
         (&session, "nt"),

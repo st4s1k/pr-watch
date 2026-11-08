@@ -11,7 +11,7 @@ const T0: &str = "2026-11-02T10:00:00Z";
 const T1: &str = "2026-11-02T10:00:20Z";
 const T2: &str = "2026-11-02T10:00:40Z";
 const LATE: &str = "2026-11-02T10:31:00Z";
-const ID: &str = "fix-API-1-orders-121";
+const ID: &str = "API-1-orders-121-fix";
 
 fn fix(w: &World, tag: &str, input: &str) -> Value {
     let folder = w.folder("orders-121");
@@ -158,7 +158,7 @@ fn an_idle_session_ends_after_its_time_and_gives_its_place_back() {
 
     // Past its time the idle one ends; the working one stays.
     *w.now.borrow_mut() = LATE.into();
-    assert_eq!(w.event("b", "fix-orders-9", "tool", "").code, 0);
+    assert_eq!(w.event("b", "orders-9-fix", "tool", "").code, 0);
     let flags = [
         "--repo",
         "orders",

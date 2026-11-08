@@ -158,7 +158,7 @@ the parent's and linked tickets are merged, then the one whose code holds the mo
 and the session asks. Your answer steers it. A PR comment your answer asks for, it posts. A Jira comment, it writes to
 the ticket's folder for you to post: PR Watch writes nothing to Jira but its moves. Name another repo PR
 Watch watches in your answer, and the session moves there. When the plan needs a change in a second repo PR Watch
-watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"plan-ABC-12-web"*; Build it, Stop and Resume act on both. PR Watch ends
+watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"ABC-12-web-plan"* (its build, *"ABC-12-web-build"*); Build it, Stop and Resume act on both. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Nothing for you now: it writes the plan."*, *"You: answer its question before it plans the build."* in amber, then *"You: its plan is ready, 4 criteria. Build it starts the build."* with
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
 opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked is the row's owner line, *"You: its last subtask

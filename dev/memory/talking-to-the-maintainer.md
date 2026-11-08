@@ -257,3 +257,8 @@ Say only what I checked or started (2026-11-08 03:37 and 03:39). I said "neither
 lines, and an unanswered question was in one of the topics. I said a check was running that I had never started.
 **How to apply:** before "nothing needs you", read each topic's open questions. Name a job as running only after I
 started it.
+
+A question about what a screen does gets an answer from that screen's code (2026-11-08 04:01). The maintainer asked
+why a VIP makes a lane paused for usage "unpause". I answered with the runner's VIP rule twice. The real problem was
+the devboard: its queue lost the pause line.
+**How to apply:** for "why does X make Y", first find where Y is drawn and what makes it go. Then answer.

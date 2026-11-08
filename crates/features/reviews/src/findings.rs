@@ -166,6 +166,10 @@ pub fn keep_all(
     if read == Read::References {
         return Ok(());
     }
+    // What was agreed before this pass began and is not found now is fixed; one agreed during the pass waits for its fix.
+    let began = crate::runs::moves(ctx.conn, key)?
+        .first()
+        .map_or(i64::MAX, |(_, at)| *at);
     for row in rows.iter().filter(|row| !named.contains(&row.item)) {
         if read == Read::Text && detail(ctx, key, &row.item)?.area.is_empty() {
             continue;
@@ -173,6 +177,7 @@ pub fn keep_all(
         let event = match row.state.as_str() {
             "open" | "asked" | "debating" => "not_found",
             "pushed" => "read",
+            "agreed" if row.since < began => "not_found",
             _ => continue,
         };
         items::mov(ctx, key, &row.item, event, &by, &owner, None)?;

@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A private review's end closes an agreed finding the pass no longer finds
+- **Fixed** A private review's `self-end` no longer counts an open finding that was agreed before the pass and is not
+  found by it. The finding is now done, so a fixed description finding stops holding the card.
+
 ### A session's screen opens in a big dialog
 
 - **Changed** A session's screen opens in a dialog over the dimmed page, about 80% of the window, not in the side column. **×**,

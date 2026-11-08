@@ -9,8 +9,7 @@ metadata:
 ---
 
 Before proposing or queuing a design (storage, state machine, logs, health, queues, supervision), first name the
-standard, time-tested answer and check whether it fits the app (Python standard library only, a shipped macOS app,
-many processes writing the same files). Propose our own only where none fits, and say why.
+standard, time-tested answer and check whether it fits the app (a shipped macOS app, many processes writing the same files). Propose our own only where none fits, and say why.
 
 **Why:** the maintainer, 2026-10-29: "seems like I'm reinventing the bycicle architecture/design-wise cause I didn't
 pull it out of my ass, I've seen these kinds of approaches ... is there something we can reuse, that is tested with

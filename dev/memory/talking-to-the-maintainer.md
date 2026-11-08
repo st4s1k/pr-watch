@@ -79,12 +79,8 @@ me links always".
 And open each new mockup on screen yourself (`open <png>`) when you present it: 2026-10-27, "you didn't open the
 mockup". Again 2026-10-31, after a quiz that gave only a path: "you didn't show me what's drawn". So: `open` it and
 SendUserFile it (display render) BEFORE the quiz that asks about it, every time.
-Again 2026-11-07 02:16 (settings-two-columns): I relayed the agent's pick A and quizzed with only a path, without
-opening or reading the picture; the maintainer opened it, liked B, and asked "have you compared a and b?" then "or
-without opening the image for me". Order: Read the PNG, `open` it, compare, then pick and quiz.
-Again 2026-11-08 02:13 (sources-place): I gave a relative path (`dev/topics/...`, not clickable) and did not `open` it
-before the quiz: "you didn't open the pic again, I can't click on that path even". A path in a reply is always
-absolute, starting with /Users/.
+Again 2026-11-07 02:16 (settings-two-columns): I quizzed on the agent's pick A with only a path, the picture unread and unopened; the maintainer opened it, liked B, and asked "have you compared a and b?" then "or without opening the image for me". Order: Read the PNG, `open` it, compare, then pick and quiz.
+Again 2026-11-08 02:13 (sources-place): a relative path (`dev/topics/...`) and no `open` before the quiz: "you didn't open the pic again, I can't click on that path even". A path in a reply is always absolute, starting with /Users/.
 
 ## Check an agent's claim before relaying it
 
@@ -96,7 +92,7 @@ Before relaying what a mockup agent says about its picture ("A sits next to the 
 
 My own claims too: a place in a queue, a state, "it's running". 2026-10-27 I said the JSON queue item was "first in tools" from its `Pinned: first` line; the board showed it 11th ("first in tools huh?"): the pin reader had taken an earlier "Pinned:" mention. Read what the board or the order code says, not the item's text, before stating a place.
 Again on 2026-11-05 at 17:58, I said a new item would be first in the rust lane before it was even queued.
-`dev/state/vip-rust.json` had "My tickets in Rust: Start" marked first since 14:14. Say a place only once the item is
+The lane's `dev/state/vip-<lane>.json` had "My tickets in Rust: Start" marked first since 14:14. Say a place only once the item is
 queued, from that file or the board. The vip command had said "builds first" for every mark. Since db3636d2a it names
 the item it builds after.
 Counts too. On 2026-11-07 at 12:40 I told the maintainer that 71 texts in dev/queue/items belonged to no queue, and
@@ -115,7 +111,7 @@ the design answers it. The specs, ticket-states.md and state-machine.md, are the
 such a quiz. A better idea changes the spec first.
 
 For a Rust bug, a quiz option also says what the old app did. On 2026-11-03 I offered a plain comment for the
-review's end. The old app posted nothing there (bin/watch-prs.py:919), and the maintainer had to ask for the old way.
+review's end. The old app posted nothing there (bin/watch-prs.py, since deleted), and the maintainer had to ask for the old way.
 Read the Python twin before the quiz goes out.
 
 Build states too. On 2026-11-03 I said parity check part 2 had not started, and that the runners were paused since

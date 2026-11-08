@@ -27,10 +27,7 @@ Mockups follow the mockup rules in [[queuing]].
 A question about what this chat's own tools just did is a dig too. On 2026-11-05 the maintainer asked why "resume"
 came twice. I read transcripts in the chat for about ten minutes, and the second resume waited until I stopped. Answer
 in one line with what I know, then send an agent.
-Again on 2026-11-05 at about 19:20. The hand-over said "The maintainer's message" above an old picture from the
-waiting topic sessions-plan-row. I spent about twenty calls in old transcripts and image folders to find its source. Settle step 4
-already said that with no new message, the oldest waiting topic's message is carried. Since c3a08803a the hand-over
-names that topic itself (settle.rs `from`).
+Again on 2026-11-05 at about 19:20 the hand-over said "The maintainer's message" above an old picture of the waiting topic sessions-plan-row, and I spent about twenty calls in old transcripts to find its source. Settle step 4 says that with no new message the oldest waiting topic's message is carried; since c3a08803a the hand-over names that topic (settle.rs `from`).
 
 ## Its agents run Sonnet
 
@@ -90,7 +87,7 @@ a note into web-149 and closed two channels through the dashboard API).
 ## No orders on a session's own work
 
 pr-watch-dev does not decide how a PR Watch session does its work. When a step is stuck, I check who owns it by the
-rule and point there: a PR's rebase, test run and push go to that PR's fix session through `pr-watch-ctl.sh change`;
+rule and point there: a PR's rebase, test run and push go to that PR's fix session through `prw change`;
 the story's implementing session only builds and collects statuses. If the owner can't do the step (a missing
 command), I give the workaround for that owner (e.g. move its clean worktree) and queue the app fix.
 
@@ -141,7 +138,7 @@ know the story's sessions and nothing below them. I don't read, message or answe
 need from me comes as the story's session's problem. When I need something from one of them (a finding, a
 report, its state), I ask the story's session; it asks them and brings me the answer (the maintainer: "impl can ask
 review sessions for stuff that you need and give it to you"). PR Watch's automatic copy of a review's report to me
-(bin/reporttell.py) goes against this: queued for removal in bug 36.
+(reporttell, in the old Python app) went against this; queued for removal in bug 36 and gone with the app.
 
 **Reading counts too (the maintainer, 2026-10-19, "doesn't it violate the rule about the hierarchy scope?"):** on
 #108 I read Fixing #108's tmux window and the review's reply in PR Watch's state (talk.json), then relayed the
@@ -256,53 +253,19 @@ published (`gh release list`) or that it runs no release.
 
 ## Each agent has a short kebab name
 
-An agent's description is its name. It is short and in kebab case, never a sentence. A dig takes its topic's short
-name (rust-item-folds). A second agent on one topic adds its job (rust-item-folds-queue). A dig runs as type `dig`
-(dev/agents/dig.md, linked into .claude/agents/). Queue changes run as `queue-edit`, builds by hand as `build`,
-mockups as `mockup`, each a file in dev/agents/. A type loads when Claude Code starts. Before that, the agent runs as
-general-purpose with the same name and a brief that says to follow its file. A job with no type keeps general-purpose,
-named for its job all the same.
+An agent's description is its name: short, kebab case, never a sentence. A dig takes its topic's short name
+(rust-item-folds); a second agent on the topic adds its job (rust-item-folds-queue). The type is the job: `dig`,
+`queue-edit`, `build`, `mockup`, each a file in dev/agents/ (linked into .claude/agents/). A job with no type keeps
+general-purpose, named for its job all the same.
 
-**Why:** on 2026-11-05 at 02:39 the maintainer asked for names that say what an agent is for. A list of
-general-purpose rows with sentence names such as "Draft folds for Rust lane" told them nothing. At 02:47 they added
-that I know an agent's purpose when I create it, so the name comes from that purpose, dig or not.
+**Why:** 2026-11-05 at 02:39 the maintainer asked for names that say what an agent is for. A list of general-purpose
+rows with sentence names such as "Draft folds for Rust lane" told them nothing. At 02:47 they added that I know an
+agent's purpose when I create it, so the name comes from that purpose, dig or not.
 
-**How to apply:** set `description` to the kebab name on every Agent call. Pass the type that fits (dig,
-queue-edit, build, mockup). Its file holds the rules, so the brief holds only the topic and what to find. The agents panel
-shows an agent's type and what it is doing, never its description, so there the type is its name. A new type file loads
-some minutes later, never in the turn that writes it.
+**How to apply:** set `description` to the kebab name on every Agent call and pass the type that fits. The type's file
+holds the rules, so the brief holds only the topic and what to find. The agents panel shows the type, never the
+description. A job ask's dig and a build start at once as their plain type.
 
-Then on 2026-11-05 at 03:00 the quiz pick "Type per topic". The panel's left column must show the agent's own name. So
-I write a type file once I know an agent is needed. It is `.claude/agents/<name>.md`, a copy of the job's file in
-dev/agents/ with only `name:` changed (rust-item-folds, vip-in-flight-build). It loads some minutes later, not on a set
-message (on 2026-11-05, 8 minutes once and over 10 another time). Until it is listed, an agent starts as its job type. A job that cannot wait starts at once as its job type. /settle
-deletes the topic's files in .claude/agents/ (git ignores that folder).
-
-Then on 2026-11-05 at 03:38 the maintainer: "use topic (job) names from now on". The moment a topic opens I write four
-type files in .claude/agents/, "<topic> (dig)", "<topic> (build)", "<topic> (queue)" and "<topic> (mock)",
-each a copy of dev/agents/<job>.md with only `name:` changed. They load minutes later, before the build or queue
-edit needs them. Until then an agent starts as its plain job type. /settle deletes the four files.
-The agents panel cuts a name at about 28 characters, so a topic's name is 18 characters at most (2026-11-05 03:50,
-quiz pick "Both").
-A new topic's dig waits until "<topic> (dig)" is listed, as the quiz pick said. On 2026-11-05 at 04:00 I started the
-draft-stays-draft dig at once as plain `dig`, and the maintainer asked "just dig?".
-A job ask's dig and a build start at once as their plain type. On 2026-11-05 the types I wrote at 16:57 were still
-missing at 17:08, and the list still showed pause-needs-reason types whose files were gone. At 17:00 the maintainer
-asked how the comment notification was going, and nothing ran yet.
-The list changes all at once, not per file. On 2026-11-05 it changed at about 20:24. Types written at 19:22 had
-waited an hour, and those of 20:15 waited nine minutes. Until then the Agent tool refuses the new name, and its error
-lists the types it knows.
-On 2026-11-06 the four types written at 01:28, two minutes after a clear, were still not listed at 02:30. Types
-written before that clear were listed. The cause is in the docs (sub-agents page, "Live detection"). The file watcher
-covers only folders that existed when Claude Code started. This Claude started on 2026-11-04 at 18:14, and
-.claude/agents/ was made on 2026-11-05 at 02:44. So new types seem to load only at a clear, until Claude Code restarts.
-After an hour I started the re-check as plain `dig`, and said so in one line.
-Claude Code restarted on 2026-11-06 at 09:58. Since then a new type loads in minutes, with no clear. On 2026-11-07
-the types written at 04:54 were listed at 04:56. I had started three digs as plain `dig` at once, before I checked.
-So a topic's dig waits the two minutes for its own type. Check the Claude process's start time before you call the
-watcher blind.
-
-Then on 2026-11-08 at 00:50 the per-topic types ended. The maintainer saw them fail again, since I started agents as
-plain types under pressure, and said "remove it if it is not working". The 49 files are deleted, and /settle no longer
-writes them. An agent runs as its job type (dig, build, queue-edit, mockup), with the topic's name as its
-description. The agents panel is Claude Code's own, so a mod check comes next.
+Per-topic types ("<topic> (dig)" and the like) ended 2026-11-08 at 00:50: they loaded minutes late or not at all, so
+agents kept starting as plain types under pressure. The maintainer: "remove it if it is not working". The 49 files
+are deleted and /settle no longer writes them. The agents panel is Claude Code's own, so a mod check comes next.

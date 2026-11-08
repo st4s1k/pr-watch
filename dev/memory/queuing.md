@@ -37,10 +37,10 @@ two full theme builds (Vintage, bronze) were thrown away because the palette was
 next turn, after the answer. Mockups take ~15 s each and cost far less than a build and its review: offer 2-4 variants
 side by side, name them (A/B/M1...), recommend one.
 - Format the user liked (2026-10-01): one picture with every state side by side, numbered, each with a one-line
-  caption (mockups/panel/panel.png: empty, each tile picked, errors, the question, shut down), rendered at real size
+  caption (dev/mockups/panel/panel.png: empty, each tile picked, errors, the question, shut down), rendered at real size
   (PNG at 144 dpi so Preview shows it 1:1), one file, older variants deleted. They also want that kind of sheet in the
   docs for finished parts.
-- mock.py loads the dashboard's real CSS: prefix a mockup's own classes (sp-, mk-...); a plain `.row` took the
+- dev/pictures/mock.py loads the dashboard's real CSS: prefix a mockup's own classes (sp-, mk-...); a plain `.row` took the
   dashboard's raised-box style and the maintainer asked "did it render correctly?" (2026-10-08). Draw on the real
   card's look (their phone screenshots), not a made-up card; check the PNG's bottom is not cut (--height).
 - A mockup's sample text uses made-up names (dev/pictures/neutral-words.txt), never a company service name or ticket
@@ -121,8 +121,6 @@ surprising without its reason, a real trade-off). Below the bar the Confirmed li
 linux-test-command, while DECISIONS and dev/README.md still said once a day. **How to apply:** after queuing, ask
 "did this yes change a rule, or pass the bar?"; if so, the DECISIONS line goes with the item.
 
-A building item's file is not edited (dev-guard queue-edit, see checks.md); a change waits, or goes in a new item.
-
 ## Every pick on a proposal page reaches the quiz
 
 Each pick a proposal page makes, in its cards or its tables, goes into the quiz, or the DECISIONS entry names it as
@@ -139,7 +137,7 @@ scratchpad path with the username into the queue branch's history.
 
 An item that changes how a flow works (sessions, passes, retries, limits) is checked against DECISIONS.md before it is
 queued, not after. **Why:** 2026-11-03 fix 1 for the hung re-reviews was queued keeping a session resume that
-DECISIONS.md:542 rules out (a new head always gets a new session); the check came back after the build had started
+DECISIONS "A closed review session reopens with its memory; a new head always gets a new session" rules out; the check came back after the build had started
 at 01:38, and a follow-up item was needed. **How to apply:** grep DECISIONS for the flow's words first; the brief to a
 queuing agent names the lines it must follow.
 

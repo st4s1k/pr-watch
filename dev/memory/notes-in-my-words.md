@@ -27,12 +27,7 @@ quiz picked naming it plus the check (DECISIONS "One writing-std skill holds eve
 hand-over alone had five sentences over 25 words. **How to apply:** put the new text in a scratch file and run the
 check. Fix what it flags, then save; older text stays as it is.
 
-A time in a note comes from `date`, run just before. **Why:** 2026-11-03 I wrote 08:15 for a script the maintainer ran
-just before 11:08. Three hours had passed between two of their messages. **How to apply:** run `date '+%H:%M'` before
-a time goes into a note or a summary.
-
-Since 2026-11-03 15:19, the topic-check hook's line says when each message came. A note's time for a message is that
-one. **Why:** the same day I wrote four guessed times into topic files again (14:35, 14:40, 14:42 and 14:55).
+A time in a note comes from `date`, run in a call of its own before the note is written, never in the same command as the note. A message's time is the one in the topic-check hook's line (it starts with the time, from date, since 2026-11-05 19:16; before that it held the message times only, from 2026-11-03 15:19). **Why:** 2026-11-03 I wrote 08:15 for a script the maintainer ran just before 11:08, then four guessed times in topic files (14:35, 14:40, 14:42, 14:55). 2026-11-05 I wrote 19:20 and 19:21 at 19:05, and with date and the note in one command six notes came out one to three minutes late (22:27 for 22:24, 00:18 for 00:16). **How to apply:** run `date '+%H:%M'` first, then write the note with the time it printed.
 
 A message quoted word for word goes in a `>` blockquote. `prw writing check` skips it, while a quote over several lines
 fails on its colons (2026-11-05, twice).
@@ -41,11 +36,3 @@ A committed note never names a job repo, a job session or a person from the job.
 and the note then sits uncommitted. Write "#139", "a job session" or "the stacked PR" instead. **Why:** on 2026-11-05
 a settle's DECISIONS line and two memory lines named the job repo, and they stayed uncommitted until the next commit
 was refused. Topic files are not committed, so they may keep the names.
-
-Since 2026-11-05 19:16 the topic-check hook's line starts with the time, from date, and says a note's time comes from
-date. **Why:** that evening I wrote 19:20 and 19:21 into review-now-empty's notes at 19:05. The hook line then held no
-time, so the 2026-11-03 line above was no longer true.
-
-Run date in a call of its own, then write the note with the time it printed. **Why:** on 2026-11-05 and 6 I put date
-and the note in one command. So I typed a guessed time, and six notes came out one to three minutes late (22:27 for
-22:24, 00:18 for 00:16).

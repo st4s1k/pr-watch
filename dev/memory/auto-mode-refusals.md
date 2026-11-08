@@ -6,8 +6,8 @@ metadata:
 ---
 
 In this repo's auto mode (2026-10-16):
-- Jira writes on a ticket session's behalf (jira-comment.py) are refused, even on the maintainer's yes: give the
-  maintainer the `! python3 ~/.claude/skills/jira-ticket/jira-comment.py ...` line to run.
+- Jira writes on a ticket session's behalf (`prw jira comment ABC-123 <file>`) are refused, even on the maintainer's yes: give the
+  maintainer the `! prw jira comment ...` line to run.
 - Pushing a landed commit to main (`git push origin <branch>:main`) is allowed. An agent's push to main may be refused
   by auto mode (2026-10-23); the dev chat pushes it only on the maintainer's word.
 - `git push personal --delete cloud/...` goes through (refused in the morning of 2026-10-16).

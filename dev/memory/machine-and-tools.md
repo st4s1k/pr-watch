@@ -110,7 +110,8 @@ A `cd` into a subfolder stays for the next Bash call. Start each call with `cd ~
 or put the subfolder's cd in a subshell: `( cd dev/runner/ts && … )`. **Why:** 2026-11-02 `cd dev/runner/ts && sed …`
 stayed, and the next call's `git -C dev/queue …` found no such folder. Same root as "never cd into dev/queue and stay
 there".
-- Gotchas: items by hand in dev/queue/<lane>/<id>.json + items/<id>.md then `./dev/run-queue.sh queuedir sync`; `vip <lane> <id>`; never `pkill -f` a pattern that is also in your own command line; a `tail -F | grep -m1` trigger never ends (tail keeps the pipe).
+Gotchas: `vip <lane> <id>`; a `tail -F | grep -m1` trigger never ends (tail keeps the pipe). Never `pkill -f` a pattern that is also in your own command line (dev-guard pkill-self).
+
 
 ## The path variable in zsh
 

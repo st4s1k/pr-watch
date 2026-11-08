@@ -38,6 +38,14 @@ fn grooming(r: &serde_json::Value, lane: &str) -> bool {
     crate::read::sessions(r).runner.iter().any(|s| s.label == "groom" && s.lane == own)
 }
 
+/// The parked count: amber, the word too, while any is parked (the maintainer, 2026-11-08: like done, but amber)
+fn parked_fact(l: &Lane) -> Fact {
+    match l.parked.rows.len() {
+        0 => fact(0, "parked", Tone::Plain),
+        n => Fact { lit: true, ..fact(n, "parked", Tone::Warn) },
+    }
+}
+
 /// `r`: the read, for a pause of yours, which goes before any step (the maintainer, 2026-10-31: "paused shows building")
 pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
     let (words, tone, busy) = match crate::rowstate::paused_by_you(r, l.key) {
@@ -54,15 +62,7 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
         .facts(vec![
             fact(l.queue.rows.iter().filter(|x| !x.building).count(), "waiting", Tone::Plain),
             done_fact(l),
-            fact(
-                l.parked.rows.len(),
-                "parked",
-                if l.parked.rows.is_empty() {
-                    Tone::Plain
-                } else {
-                    Tone::Warn
-                },
-            ),
+            parked_fact(l),
         ])
         .icon(Some(icon(l.key)))
         .tree(true)

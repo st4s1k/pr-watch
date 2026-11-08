@@ -58,11 +58,12 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
     }
     let (on, yours) = (goes_on(l), pause_at(l, &b.read, &next));
     let wait = gate_wait(l).unwrap_or_default();
+    let first = next.iter().position(|x| !x.vip); // the row that waits at the gate: VIP rows build past it
     let rows = next
         .iter()
         .enumerate()
         .map(|(i, x)| {
-            let builds = i == 0 && yours != Some(0) && !on.is_empty(); // the row that carries the Builds mark
+            let builds = Some(i) == first && yours != Some(i) && !on.is_empty(); // the row that carries the Builds mark
             let gate = if builds { format!("waits for the usage gate, {wait}") } else { String::new() };
             let note = [after_note(x, &next), gate].iter().filter(|n| !n.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
             Row {

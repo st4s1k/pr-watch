@@ -308,7 +308,7 @@ fn overlap_names_the_queued_items_that_share_files() {
         let dir = t.join("queue").join(lane);
         fs::create_dir_all(&dir).unwrap();
         fs::create_dir_all(t.join("queue/items")).unwrap();
-        let json = json!({"id": id, "title": format!("Title {id}"), "size": "S", "kind": "feature", "lane": lane, "content": [format!("items/{id}.md")]});
+        let json = json!({"id": id, "title": format!("Title {id}"), "size": "S", "kind": "feature", "lane": lane.rsplit('/').next().unwrap(), "content": [format!("items/{id}.md")]});
         fs::write(dir.join(format!("{id}.json")), json.to_string()).unwrap();
         fs::write(t.join(format!("queue/items/{id}.md")), names).unwrap();
     };
@@ -316,11 +316,12 @@ fn overlap_names_the_queued_items_that_share_files() {
     item("app", "a1", "Edit bin/a.rs and ./bin/b.rs, not ../bin/c.rs.");
     item("app", "a2", "Edit bin/a.rs and bin/missing.rs.");
     item("bugs", "b1", "Edit README.");
+    item("later/tools", "l1", "Edit bin/a.rs.");
     let run = |w: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).arg("run").args(w).env("PR_WATCH_TOOLS", &t).env("PR_WATCH_REPO", &repo).output().unwrap();
         (out.status.code(), String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
-    assert_eq!(run(&["overlap", "a1"]), (Some(0), "app/a2 (Title a2): bin/a.rs".to_string()));
+    assert_eq!(run(&["overlap", "a1"]), (Some(0), "app/a2 (Title a2): bin/a.rs\ntools/l1 later (Title l1): bin/a.rs".to_string()));
     assert_eq!(run(&["overlap", "t1"]), (Some(0), "no queued item names the same files".to_string()));
     assert_eq!(run(&["overlap", "b1"]), (Some(0), "b1 names no file in the repo".to_string()));
     assert_eq!(run(&["overlap", "Title a2"]).0, Some(0), "a title start names it too");

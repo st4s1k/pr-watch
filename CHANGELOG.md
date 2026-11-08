@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Backups are kept 7 days
+
+- **Changed** A copy of your Claude settings in the `backups` folder is now deleted once it is 7 days old.
+  Before, every copy made before the switch went at the first start after it.
+- **Changed** The clean-up looks again at each start, so a backup goes on its 8th day. The actions log names each
+  backup it deletes. `prw install --old-files --dry-run` lists them and deletes nothing.
+
 ## v1.320.3 · 2026-11-08
 
 ### A PR of yours in Fixing with Auto-fix off waits on you

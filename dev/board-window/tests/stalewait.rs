@@ -66,3 +66,14 @@ fn a_wait_already_over_and_a_pool_not_read_are_left_alone() {
     assert!(has(&t, "antigravity-gemini-until"), "a wait in the past is the runner's to ignore");
     assert!(has(&t, "antigravity-until"), "no Claude line in the read: its wait stays");
 }
+
+#[test]
+fn flash_has_its_own_wait_read_against_the_gemini_models_line() {
+    let t = Tools::new("stale-flash");
+    wait(&t, "antigravity-flash-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
+    wait(&t, "antigravity-gemini-until", "2026-11-11T02:17:00Z", "2026-11-06T13:36:00Z");
+    let out = "Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-14T01:33:11Z\nGemini 4 Argon\tGemini 4 Argon Weekly Limit\t0%\t2026-11-14T00:55:02Z\n";
+    clear(&t.path().join("state"), &read(out, "2026-11-07T02:49:00Z"));
+    assert!(!has(&t, "antigravity-flash-until"), "Flash at 98 % loses its own");
+    assert!(has(&t, "antigravity-gemini-until"), "Argon at 0 % keeps its wait");
+}

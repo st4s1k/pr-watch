@@ -58,7 +58,7 @@ test('the words of a session that stopped partway, the tokens of its line', () =
 })
 
 test('the Gemini pool rests apart from the Claude one', async (it) => {
-  const { writeFileSync } = await import('node:fs')
+  const { existsSync, writeFileSync } = await import('node:fs')
   const { join } = await import('node:path')
   const { agyReady, rest } = await import('../antigravity.mjs')
   const { tempDir } = await import('./tempdir.mjs')
@@ -66,15 +66,18 @@ test('the Gemini pool rests apart from the Claude one', async (it) => {
   writeFileSync(join(dir, 'antigravity.on'), 'x')
   const now = new Date()
   rest(dir, Math.round(now.getTime() / 1000) + 3600, now, 'gemini')
-  assert.deepEqual([agyReady(dir, now, 'gemini'), agyReady(dir, now, 'claude')], [false, true])
+  assert.deepEqual([agyReady(dir, now, 'gemini'), agyReady(dir, now, 'flash'), agyReady(dir, now, 'claude')], [false, true, true])
+  rest(dir, Math.round(now.getTime() / 1000) + 3600, now, 'flash')
+  assert.deepEqual([agyReady(dir, now, 'flash'), existsSync(join(dir, 'antigravity-flash-until'))], [false, true])
 })
 
 test('build and fix try the Claude pool then the Gemini pool on Argon (the lane effort, nothing above high); the rest Claude only', () => {
   for (const l of ['build', 'fix']) assert.deepEqual(poolsOf(l), ['claude', 'gemini'])
   for (const l of ['plan', 'groom', 'doctor', 'triage', 'docs', 'docsweep']) assert.deepEqual(poolsOf(l, { model: 'sonnet', effort: '', flows: '' }), ['claude'])
-  for (const l of ['docsweep', 'triage']) assert.deepEqual(poolsOf(l, { model: 'gemini-3.8-flash', effort: '', flows: '' }), ['gemini'])
+  for (const l of ['docsweep', 'triage']) assert.deepEqual(poolsOf(l, { model: 'gemini-3.8-flash', effort: '', flows: '' }), ['flash'])
   assert.deepEqual(poolsOf('groom', { model: 'gemini-3.8-flash', effort: '', flows: '' }), ['claude'])
-  assert.equal(agyModel({ model: 'gemini-3.8-flash', effort: 'max', flows: '' }, 'gemini'), 'gemini-3.8-flash-high')
+  assert.equal(agyModel({ model: 'gemini-3.8-flash', effort: 'max', flows: '' }, 'flash'), 'gemini-3.8-flash-high')
+  assert.equal(agyModel({ model: 'gemini-3.8-flash', effort: 'max', flows: '' }, 'gemini'), 'gemini-4-argon-high')   // Argon's pool is always Argon
   for (const [effort, id] of [['low', 'low'], ['medium', 'medium'], ['high', 'high'], ['max', 'high'], ['', 'high']]) {
     assert.equal(agyModel({ model: 'opus', effort, flows: '' }, 'gemini'), `gemini-4-argon-${id}`)
   }
@@ -91,7 +94,7 @@ test('the last quota read: the pool\'s limit with least left; disabled, old or n
   assert.equal(quotaOf(read('2026-11-04T03:43:00Z', 'Gemini 4 Argon\tx Weekly Limit\tdisabled\t\n'), 'gemini', now), null)
   assert.equal(quotaOf('', 'gemini', now), null)
   const flash = out + 'Gemini Models\tWeekly Limit Remaining\t98%\t2026-11-11T00:00:00Z\nGemini Models\tFive Hour Limit Remaining\t99%\t2026-11-04T08:00:00Z\n'
-  assert.equal(quotaOf(read('2026-11-04T03:43:00Z', flash), 'gemini', now, 'gemini-3.8-flash')?.percent, 98)   // Flash has its own family; Argon at 5 % does not hold it (2026-11-08)
+  assert.equal(quotaOf(read('2026-11-04T03:43:00Z', flash), 'flash', now)?.percent, 98)   // Flash has its own family; Argon at 5 % does not hold it (2026-11-08)
   assert.equal(quotaOf(read('2026-11-04T03:43:00Z', flash), 'gemini', now)?.percent, 5)
 })
 

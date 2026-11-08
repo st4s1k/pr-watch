@@ -1,12 +1,13 @@
 // The three systems' check's world for real (systems.ts, the daily run's: systemsdayworld.mjs): the commit goes to the
 // branch ci/<sha7> on the private github.com copy (by its URL, not origin: the company server gets no branch), its run
-// of .github/workflows/rust.yml is waited for with gh, each job's conclusion is read, and the branch is deleted at the
+// of .github/workflows/rust.yml is looked at with gh every 30 s, each job's conclusion is read, and the branch is deleted at the
 // end. Everything gh and git print goes into the log. Not tested for real (no test pushes or runs gh); systems.ts and
 // the daily run carry the tests.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { SYSTEMS, WAIT_MINUTES } from './systems.ts'
+import { firstError } from './systemslog.ts'
 import { sleep } from './waitsworld.mjs'
 import { git, ownEnv } from './world.mjs'
 
@@ -54,24 +55,52 @@ function jobsOf(call, id) {
   }
 }
 
-// What to do once the wait for run <id> is over, through <call>(seconds, ...gh args) → each system's conclusion ('' when
-// its job did not finish). The log of a job that failed is read first, by its job id: it stays readable while another
-// system's job still runs, and a cancelled run keeps none (the maintainer, 2026-10-31: the log of a Linux failure was
-// lost when Windows gave no answer). Then a run that is not done is stopped.
-export function afterRun(call, id) {
-  const jobs = jobsOf(call, id)
+// Each system's conclusion ('' when its job did not finish) from the jobs <jobs> lists
+function answerOf(jobs) {
   const answer = Object.fromEntries(SYSTEMS.map((s) => [s, '']))
-  for (const job of jobs) if (job.status === 'completed') answer[job.name] = job.conclusion || ''
-  for (const job of jobs) {
-    if (job.conclusion === 'failure') call(120, 'run', 'view', '--job', String(job.databaseId), '--repo', COPY, '--log-failed')
+  for (const job of jobs) if (job.status === 'completed' && job.name in answer) answer[job.name] = job.conclusion || ''
+  return answer
+}
+
+// The log of the failed job <job> is saved the moment its job ends (gh run view --log-failed refuses while the run is
+// still in progress, so the job's own log by gh api: the maintainer, 2026-11-07), under its system's name; <say>(system,
+// text) puts what went wrong into queue.log
+function saveFailed(call, log, job, say) {
+  appendFileSync(log, `== ${job.name} ==\n`)
+  const ran = call(120, 'api', `repos/${COPY}/actions/jobs/${job.databaseId}/logs`, '--allow-escape-sequences')
+  const text = ran.status === 0 || ran.status === undefined ? ran.stdout ?? '' : ''
+  if (!text) return say(job.name, 'no log for ' + job.name)
+  appendFileSync(log, `${text}\n`)
+  say(job.name, firstError(job.steps ?? [], text) || 'no error line in its log')
+}
+
+// Look at run <id> every <every> seconds until the three jobs are done or <wait> seconds have passed; a job that failed
+// has its log saved at once. → each system's conclusion ('' when its job did not finish)
+export function watchRun(call, log, id, say, wait = WAIT, every = 30, pause = sleep, now = Date.now) {
+  const seen = []
+  const until = now() + wait * 1000
+  for (;;) {
+    const jobs = jobsOf(call, id)
+    for (const job of jobs) {
+      if (job.status !== 'completed' || job.conclusion !== 'failure' || seen.includes(job.name)) continue
+      seen.push(job.name)
+      saveFailed(call, log, job, say)
+    }
+    const answer = answerOf(jobs)
+    if (SYSTEMS.every((s) => answer[s]) || now() + every * 1000 > until) return answer
+    pause(every)
   }
+}
+
+// A run that is not done is stopped (a cancelled run keeps no log, which is why the failed ones were saved first)
+export function afterRun(call, id, answer) {
   if (SYSTEMS.some((s) => !answer[s])) call(60, 'run', 'cancel', id, '--repo', COPY)
   return answer
 }
 
-// Push <sha> to ci/<sha7> from <dir> (a folder of the clone that has the commit), wait for the run, read the three
-// conclusions, delete the branch
-export function runSystems(dir, sha, log) {
+// Push <sha> to ci/<sha7> from <dir> (a folder of the clone that has the commit), watch the run, read the three
+// conclusions, delete the branch; <say>(system, text) is a queue.log word for a system
+export function runSystems(dir, sha, log, say = () => {}) {
   mkdirSync(dirname(log), { recursive: true })
   writeFileSync(log, '')
   const branch = `ci/${sha.slice(0, 7)}`
@@ -84,9 +113,9 @@ export function runSystems(dir, sha, log) {
     const started = Date.now()
     const id = findRun(log, sha, old)
     if (!id) return silent
+    const call = (seconds, ...args) => gh(log, seconds, ...args)
     const left = Math.max(1, WAIT - Math.round((Date.now() - started) / 1000))
-    gh(log, left, 'run', 'watch', id, '--repo', COPY, '--exit-status', '--interval', '30')
-    return afterRun((seconds, ...args) => gh(log, seconds, ...args), id)
+    return afterRun(call, id, watchRun(call, log, id, say, left))
   } finally {
     const gone = git(dir, 'push', URL, '--delete', branch)
     appendFileSync(log, `$ git push ${URL} --delete ${branch}\n${gone.stdout ?? ''}${gone.stderr ?? ''}`)

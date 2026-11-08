@@ -15,7 +15,7 @@ const SILENT = ['cancelled', 'timed_out']          // a job cut off (the machine
 
 export type SystemsWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since the last daily run (all of the Rust files when none)
-  systems(sha: string, log: string): Record<string, string>   // push the branch, wait for the run: each system's conclusion
+  systems(sha: string, log: string, said?: (system: string, text: string) => void): Record<string, string>   // push the branch, watch the run: each system's conclusion
                                                     // ('success', 'failure', 'cancelled'; '' when it did not answer in time)
   systemsLog(sha: string): string                   // sessions/systems-<sha>.log
   say(line: string): void                           // a queue.log line
@@ -27,7 +27,7 @@ export function systemsCheck(w: SystemsWorld, sha: string): { bad: string[]; qui
   const log = w.systemsLog(sha)
   const at = `systems ${short(sha)}:`
   w.say(`${at} runs on ${SYSTEMS.join(', ')}`)
-  const answer = w.systems(sha, log)
+  const answer = w.systems(sha, log, (system, text) => w.say(`${at} ${system}: ${text}`))
   const quiet = SYSTEMS.filter((s) => !answer[s] || SILENT.includes(answer[s]!))
   const bad = SYSTEMS.filter((s) => !quiet.includes(s) && answer[s] !== 'success')
   if (bad.length) w.say(`${at} fails on ${bad.join(', ')}`)

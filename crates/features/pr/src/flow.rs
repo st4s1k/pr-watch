@@ -5,31 +5,10 @@
 use prw_core::table::{TableDef, Who};
 
 use crate::event::PrEvent;
+use crate::jobs::Job;
 use crate::outcome::Outcome;
 use crate::picture::Picture;
 use crate::pr::Pr;
-
-/// The kind of job a state runs (its id starts the job's id); None: the state runs none.
-pub fn job_kind(state: Pr) -> Option<&'static str> {
-    match state {
-        Pr::InReview => Some("review"),
-        Pr::Fixing => Some("fix"),
-        Pr::Pushing => Some("push"),
-        Pr::BehindMain => Some("rebase"),
-        Pr::ConflictsWithMain => Some("conflict"),
-        Pr::CheckFailing => Some("check"),
-        Pr::Reworking => Some("build"),
-        Pr::Merging => Some("merge"),
-        Pr::Draft
-        | Pr::WaitsForGitHub
-        | Pr::Staged
-        | Pr::YourCall
-        | Pr::Held
-        | Pr::MergeRefused
-        | Pr::Merged
-        | Pr::Closed => None,
-    }
-}
 
 /// The states the priority can pick, highest first after merged and closed.
 pub const PICKS: [Pr; 10] = [
@@ -180,7 +159,7 @@ fn after(done: Outcome, picture: &Picture) -> Picture {
 
 /// Where the done of the job that runs in `state` leads; None when the outcome is not one of that job's.
 pub fn next(state: Pr, done: Outcome, picture: &Picture) -> Option<Pr> {
-    if job_kind(state) != Some(done.kind()) {
+    if !Job::of(state).is_some_and(|job| job.outcomes().contains(&done)) {
         return None;
     }
     let p = after(done, picture);
@@ -280,7 +259,7 @@ mod tests {
                     let to = next(*state, *done, &picture);
                     assert_eq!(
                         to.is_some(),
-                        job_kind(*state) == Some(done.kind()),
+                        Job::of(*state).is_some_and(|job| job.outcomes().contains(done)),
                         "{state:?} {done:?}"
                     );
                     let Some(to) = to else { continue };

@@ -5,6 +5,7 @@ use prw_core::table::Who;
 use prw_core::wire::Failure;
 use prw_core::{clock, keep};
 use prw_pr::engine::{Ctx, PASS_MARK};
+use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::pr::Pr;
 
@@ -30,7 +31,7 @@ pub fn go(ctx: &mut Ctx, key: &str, event: &str, by: &str) -> Result<Moved, Fail
         by,
         version: None,
         why: Some(event),
-        job_kind: (event == "start").then_some("review"),
+        job_kind: (event == "start").then_some(Job::Review.kind()),
     };
     door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
 }

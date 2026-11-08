@@ -5,7 +5,7 @@
 // room for the next build as a bar on the dot. Every line is cut to the day's height. Under the bands, in the same plot
 // so the hours line up, each hour by who; the pointer shows its hour's use by who.
 use crate::area;
-use crate::dayscale::{hundred, runs, step, steps};
+use crate::dayscale::{hundred, runs, step, steps, y_marks};
 use crate::dayview::WHO;
 use crate::read::{list, num, point, points};
 use crate::theme::{AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SURFACE, TEXT2, TEXT3};
@@ -26,7 +26,10 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
     let (from, to) = (num(d, "from"), num(d, "to"));
     let high = num(d, "high").max(1.0);
     let hour_x = (to - from) / 24.0;
-    let top = hundred(num(d, "base"), high); // the 100 % line
+    let base = num(d, "base");
+    let top = hundred(base, high); // the 100 % line, once the day reaches it
+    let marks = y_marks(base, high);
+    let labels = marks.clone();
     let strip = high * STRIP;
     let foot = -(strip + high * 0.04);
     let week = tone(u).colour();
@@ -56,12 +59,10 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
         })
         .y_grid_spacer(move |_| {
             let s = step(high);
-            (0..)
-                .map(|n| n as f64 * s)
-                .take_while(|v| *v <= high && top - *v >= s) // a mark too near the 100 % one is left out
-                .chain([top])
-                .map(|value| GridMark {
-                    value,
+            marks
+                .iter()
+                .map(|(value, _)| GridMark {
+                    value: *value,
                     step_size: s,
                 })
                 .collect()
@@ -76,13 +77,11 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
             }
         })
         .y_axis_formatter(move |m, _| {
-            if (m.value - top).abs() < 1e-9 {
-                "100 %".to_string()
-            } else if m.value >= 0.0 {
-                format!("{} %", m.value)
-            } else {
-                String::new()
-            }
+            labels
+                .iter()
+                .find(|(value, _)| (m.value - value).abs() < 1e-9)
+                .map(|(_, label)| label.clone())
+                .unwrap_or_default()
         })
         .show(ui, |p| {
             let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
@@ -147,12 +146,14 @@ pub fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
                         .style(LineStyle::Dotted { spacing: 5.0 }),
                 );
             }
-            p.hline(
-                HLine::new("", top)
-                    .color(RED.gamma_multiply(0.8))
-                    .width(1.0)
-                    .style(LineStyle::Dashed { length: 4.0 }),
-            );
+            if let Some(top) = top {
+                p.hline(
+                    HLine::new("", top)
+                        .color(RED.gamma_multiply(0.8))
+                        .width(1.0)
+                        .style(LineStyle::Dashed { length: 4.0 }),
+                );
+            }
             for (key, colour) in [("cross", week)] {
                 if let Some(at) = point(&d[key]) {
                     p.vline(

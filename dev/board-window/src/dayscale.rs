@@ -41,10 +41,45 @@ pub fn runs(path: &[[f64; 2]], high: f64) -> Vec<Vec<[f64; 2]>> {
     all
 }
 
-/// Where the 100 % line sits in the day: at its real height (100 less the week used at the day's start) once the day's top
-/// reaches it, else at the chart's top edge, so the day's curve keeps the whole height
-pub fn hundred(base: f64, high: f64) -> f64 {
-    if high >= 100.0 - base { 100.0 - base } else { high * 1.04 }
+/// Where the 100 % line sits in the day: at its real height (100 less the week used at the day's start), only once the
+/// day's top reaches it
+pub fn hundred(base: f64, high: f64) -> Option<f64> {
+    (high + EPS >= 100.0 - base).then_some(100.0 - base)
+}
+
+const EPS: f64 = 1e-9;
+
+/// A number with at most `places` decimals, none that are zeros: "99", "97.6"
+fn plain(v: f64, places: usize) -> String {
+    format!("{v:.places$}")
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_string()
+}
+
+/// The y axis's marks with their labels, as (height in the day, label): every label is the real week % at its height.
+/// The bottom edge (0) reads the week used at the day's start; round week-% steps (the step's decimals) sit above it,
+/// one less than a step from the bottom or from the 100 % line left out; the 100 % line's mark only once the day
+/// reaches it
+pub fn y_marks(base: f64, high: f64) -> Vec<(f64, String)> {
+    let s = step(high);
+    let places = (-s.log10()).ceil().max(0.0) as usize;
+    let top = hundred(base, high);
+    // one decimal, but two when that would read as a round mark (97.95 is not 98)
+    let one: f64 = plain(base, 1).parse().unwrap_or(base);
+    let reads_round = (one / s).fract().abs() < EPS && (base - one).abs() > EPS;
+    let own = plain(base, if reads_round { 2 } else { 1 });
+    let round = ((base / s).floor() as i64 + 1..)
+        .map(|k| (k as f64 * s, k as f64 * s - base))
+        .take_while(|(_, v)| *v <= high + EPS)
+        .filter(|(_, v)| *v + EPS >= s && top.is_none_or(|t| t - *v + EPS >= s))
+        .filter(|(_, v)| top.is_none_or(|t| (t - *v).abs() > EPS))
+        .map(|(w, v)| (v, format!("{} %", plain(w, places))));
+    [(0.0, format!("{own} %"))]
+        .into_iter()
+        .chain(round)
+        .chain(top.map(|t| (t, "100 %".to_string())))
+        .collect()
 }
 
 /// The y axis's step: a few round numbers up the day's height
@@ -75,5 +110,43 @@ mod tests {
         assert_eq!(step(13.9), 2.0);
         assert_eq!(step(4.0), 1.0);
         assert_eq!(step(1.0), 0.5);
+    }
+
+    fn marks(base: f64, high: f64) -> Vec<String> {
+        y_marks(base, high).into_iter().map(|(_, l)| l).collect()
+    }
+
+    #[test]
+    fn a_day_ending_at_the_week_s_end_reads_its_real_week_percent() {
+        // the bottom is the week at the day's start, 98 is too near it, 99 stays, the red line is 100
+        assert_eq!(marks(97.58, 2.42), ["97.6 %", "99 %", "100 %"]);
+        assert!(hundred(97.58, 2.42).is_some());
+    }
+
+    #[test]
+    fn a_day_far_from_100_has_no_100_line() {
+        assert_eq!(
+            marks(30.0, 5.0),
+            ["30 %", "31 %", "32 %", "33 %", "34 %", "35 %"]
+        );
+        assert_eq!(hundred(30.0, 5.0), None);
+    }
+
+    #[test]
+    fn a_mark_too_near_the_bottom_is_dropped_and_the_bottom_keeps_its_decimals() {
+        assert_eq!(marks(97.95, 2.05), ["97.95 %", "99 %", "100 %"]);
+    }
+
+    #[test]
+    fn a_day_from_zero_reads_0_1_2() {
+        assert_eq!(marks(0.0, 2.42), ["0 %", "1 %", "2 %"]);
+    }
+
+    #[test]
+    fn the_marks_sit_at_their_heights() {
+        let m = y_marks(97.58, 2.42);
+        assert!(
+            (m[0].0).abs() < 1e-9 && (m[1].0 - 1.42).abs() < 1e-9 && (m[2].0 - 2.42).abs() < 1e-9
+        );
     }
 }

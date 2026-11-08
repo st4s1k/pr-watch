@@ -8,10 +8,6 @@ metadata:
   modified: 2026-10-29T16:14:43.221Z
 ---
 
-## No Co-Authored-By trailer
-
-The commit-msg hook strips it (see checks.md). Unpushed commits that slipped get their message rewritten (commit-tree, same tree).
-
 ## The personal GitHub copy
 
 Since 2026-10-15 github.com/st4s1k/pr-watch is a private copy of pr-watch with its full history (the maintainer: "make
@@ -29,7 +25,7 @@ carry the work address) and a message callback that drops Co-Authored-By lines (
 over every file in every commit, since old commits still hold company words the export would have left out.
 
 The maintainer, 2026-10-15, asked whether to strip them sooner: "with the rewrite". New commits get none since
-d6afe21f (dev/git-hooks/commit-msg, see "No Co-Authored-By trailer"), so the count stops growing.
+d6afe21f (dev/state/git-hooks/commit-msg, see "Commits here carry no AI attribution lines"), so the count stops growing.
 
 **How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude may
 push there itself: since 2026-10-29 `.claude/settings.local.json` allows `git push personal *` and
@@ -64,7 +60,7 @@ The job repos live on the job GitHub host. gh is signed in there and on github.c
 WORK.md "Commit and push" says commit messages are plain, with no Co-Authored-By or other AI lines. That rule wins
 over the session's own reminder to add them. **Why:** on 2026-11-05 between 02:48 and 03:38 I pushed about a dozen
 commits to main with those lines. A build agent's report named the rule. **How to apply:** in this repo, write the
-message only, every commit, mine and my agents'.
+message only, every commit, mine and my agents'. The commit-msg hook strips the trailer too (see checks.md); unpushed commits that slipped get their message rewritten (commit-tree, same tree).
 Again on 2026-11-05. ed18977b8 at 20:08 and c3a08803a at 20:25 reached main with a "Claude-Session:" line, which
 the commit-msg hook did not drop then. Since 853f02c0f the hook drops it too. A brief for a build that writes a test says
 "in Rust", or the agent copies the old Python tests.

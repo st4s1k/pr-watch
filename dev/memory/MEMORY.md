@@ -1,4 +1,4 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; debate then quiz; answer every question; check claims, picture paths, no assumed balances
+- [Talking to the maintainer](talking-to-the-maintainer.md) — short and plain; tag every question [topic-N]; debate then quiz; answer every question; check claims, picture paths, no assumed balances
 - [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names
 - [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
 - [Queuing](queuing.md) — mockup or three lines and a yes before queuing; check overlap; fold when discussed; small jobs now; queue-add forms

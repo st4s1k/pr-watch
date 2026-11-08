@@ -2,6 +2,8 @@
 //! prompt. Both come from the same table, so they say the same.
 use serde_json::{json, Value};
 
+use prw_core::paths;
+
 use crate::kinds::{Kind, Word};
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
@@ -19,6 +21,16 @@ pub fn commands(word: &Word) -> Vec<String> {
             form => format!("prw {} {form}", word.name),
         })
         .collect()
+}
+
+/// The name a session calls a skill by: Claude Code names a session-only skill after its plugin (`prw:pr-fix`), and a
+/// permission rule matches only that name. A skill of the user's own keeps its bare name.
+pub fn skill_name(skill: &str) -> String {
+    if paths::SESSION_ONLY.contains(&skill) {
+        format!("prw:{skill}")
+    } else {
+        skill.to_string()
+    }
 }
 
 /// The permission rules of a kind's launch.
@@ -42,7 +54,11 @@ pub fn permissions(kind: Kind) -> Vec<String> {
             .iter()
             .map(|sub| format!("Bash(git {sub}:*)")),
     );
-    rules.extend(spec.skills.iter().map(|skill| format!("Skill({skill})")));
+    rules.extend(
+        spec.skills
+            .iter()
+            .map(|skill| format!("Skill({})", skill_name(skill))),
+    );
     rules.extend(
         spec.web
             .iter()
@@ -69,7 +85,7 @@ pub fn table(kind: Kind) -> Value {
     json!({
         "kind": spec.name,
         "words": spec.words.iter().map(|w| json!({"name": w.name, "forms": w.forms, "says": w.says})).collect::<Vec<_>>(),
-        "skills": spec.skills,
+        "skills": spec.skills.iter().map(|skill| skill_name(skill)).collect::<Vec<_>>(),
         "permissions": permissions(kind),
         "block": block(kind),
     })

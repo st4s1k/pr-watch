@@ -17,6 +17,7 @@ use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
+use crate::event::StepEvent;
 use crate::flow::{live_sessions_of, TABLE};
 use crate::{
     branches, button, claims, click, ended, left, others, pick, pickcode, prs, read, sprintmove,
@@ -63,7 +64,7 @@ pub(crate) fn step_of(conn: &Connection, key: &str) -> Option<String> {
 fn move_by_you(
     conn: &mut Connection,
     reg: &Registry,
-    (key, event): (&str, &str),
+    (key, event): (&str, StepEvent),
     version: Option<i64>,
     now: i64,
 ) -> Result<(), String> {
@@ -73,14 +74,14 @@ fn move_by_you(
 fn move_as(
     conn: &mut Connection,
     reg: &Registry,
-    (key, event, by): (&str, &str, &str),
+    (key, event, by): (&str, StepEvent, &str),
     version: Option<i64>,
     now: i64,
 ) -> Result<(), String> {
     let call = Call {
         tbl: TABLE,
         key,
-        event,
+        event: event.as_str(),
         by,
         version,
         why: Some(if by == "you" {
@@ -362,7 +363,7 @@ pub fn start_by(
     if let Ok(jira) = Jira::open(state_dir) {
         sprintmove::attempt(state_dir, &jira, row, &rows); // a future sprint's ticket joins the active one
     }
-    move_as(conn, reg, (key, "read", by), pinned, now)?;
+    move_as(conn, reg, (key, StepEvent::Read, by), pinned, now)?;
     keep_work(conn, key, &work)?;
     left::keep_sprint(conn, row);
     match launch_plan(state_dir, row, &work, false) {
@@ -417,7 +418,7 @@ pub fn stop(
     now: i64,
 ) -> Result<String, String> {
     let pinned = click::pinned(conn, key, version)?;
-    move_by_you(conn, reg, (key, "stop"), pinned, now)?;
+    move_by_you(conn, reg, (key, StepEvent::Stop), pinned, now)?;
     let ended: Vec<String> = live_sessions_of(conn, key)
         .iter()
         .filter_map(|session| {
@@ -454,12 +455,12 @@ pub fn resume(
     if let Some(line) = on_it(state_dir, conn, key)? {
         return Err(line);
     }
-    move_by_you(conn, reg, (key, "resume"), pinned, now)?;
+    move_by_you(conn, reg, (key, StepEvent::Resume), pinned, now)?;
     let said = format!("{key}: resumed, session {} goes on", session.id);
     match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {
         Ok(()) => Ok(said),
         Err(why) => {
-            let _ = move_by_you(conn, reg, (key, "stop"), None, now);
+            let _ = move_by_you(conn, reg, (key, StepEvent::Stop), None, now);
             Err(why)
         }
     }

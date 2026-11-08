@@ -28,7 +28,7 @@ const mapTicket = (() => {
   };
 
   const subMark = one => one.state === "Done" ? html`<span class="sm-mark" aria-hidden="true">✓</span>`   // the legend's: done, now, to go
-    : html`<span class=${one.state ? "sm-dot waits" : "sm-ring"} aria-hidden="true"></span>`;
+    : html`<span class=${one.state ? (one.running ? "sm-dot run" : "sm-dot waits") : "sm-ring"} aria-hidden="true"></span>`;
 
   const Subtask = ({one, view, onOpen}) => html`<button type="button" class="sm-row" onClick=${() => onOpen(stateMap.ticketKey(one.key))}>${
     subMark(one)}<span class="sm-name">${one.key} · ${one.title}</span><span class="sm-t" aria-hidden="true">›</span><span
@@ -63,14 +63,14 @@ const mapTicket = (() => {
     toGo: [ahead("test", "Testing", "build session"), ahead("pr", "PR open", "its PR's sessions"), ahead("finishing", "Finishing", "build session · delivery"),
       ahead("done", "Done", "session ends after 30 min")],
     prs: [{pr: "api#120", state: "Waits for GitHub", label: "Waits for GitHub"}]}, more);
-  const sub = (key, title, state, label, h) => ({key, title, state, label, since: state ? at(h, 0) : null});
+  const sub = (key, title, state, label, h, running = false) => ({key, title, state, label, since: state ? at(h, 0) : null, running});
   const draw = (target, props) => render(html`<${Panel} ...${props}/>`, target);
   return Object.assign(part("mapticket", {draw, frame: "panel statemap-frame", states: {
     "a ticket at Building": {map: ticket(), view: {when: () => "08:00"}},
     "a ticket at Done": {map: ticket({done: ["Reading", "Planning", "Plan ready", "Building", "Testing"].map((word, i) => row(word, word, 4, i)), taken: [],
       now: {part: "step", state: "Done", label: "Done", since: at(4, 5), words: "", running: false}, toGo: [], prs: []}), view: {when: () => "04:05"}},
     "a story with three subtasks": {map: {ok: true, story: "API-212", title: "Payouts for voided bets", subtasks: [
-      sub("API-213", "Find the voided bets", "plan", "Planning", 7), sub("API-214", "Send the money back", "build", "Building", 8),
+      sub("API-213", "Find the voided bets", "plan", "Planning", 7, true), sub("API-214", "Send the money back", "build", "Building", 8),
       sub("API-215", "Tell the customer", "pr", "PR open", 9), sub("API-216", "Answer the bank", null, "not started", 0),
       sub("API-217", "Log the refund", "Done", "Done", 6)]}, view: {when: () => "09:12"}},
     "a story with four delivered subtasks": {map: {ok: true, story: "API-312", title: "Retention: prune orphaned results", subtasks: [

@@ -1,7 +1,7 @@
 // The tool groom (runner/ts/tools/groom.mjs, its pure part runner/ts/groomsort.ts) in temp folders: the place a new item
 // gets; the turns, saved and moved on past an item started (not a
 // pinned, placed-last or 3-day one; the tools' and a folder's own); the groom session's drops (an item's file cut
-// in the queue, bugs and tools lanes), asks, begin and summary. The order itself: devboard/tests/order.test.ts. Run:
+// in the queue, bugs and tools lanes), begin and summary. The order itself: devboard/tests/order.test.ts. Run:
 //   node --no-warnings --test runner/ts/tests/groomtool.test.mjs
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -154,7 +154,7 @@ test('the tools\' and the tests\' queue folders have their own turn; a folder\'s
   assert.deepEqual([h.turns().queue, h.turns().testfix], [3, 1])
 })
 
-test("the groom's drops: a tools item's file cut; asks kept; begin keeps the other scope", (it) => {
+test("the groom's drops: a tools item's file cut; begin keeps the other scope", (it) => {
   const h = home(it)
   h.file('queue/tools/shipped-one.item', '**Shipped one.** *(S · polish)* x\n')
   h.file('queue/tools/kept-one.item', '**Kept one.** *(M · feature)* x\n')
@@ -172,17 +172,18 @@ test("the groom's drops: a tools item's file cut; asks kept; begin keeps the oth
   assert.deepEqual([kept.value, kept.err, h.errors], [false, ['groom drop: tools/kept-one.json: not in git yet, kept'],
     ['queue move: tools/kept-one.json: not in git yet, kept']])
   assert.equal(h.record().dropped.length, 1)
-  G.main(['ask', 'tools', 'Kept', 'maybe in abc1234'])
   G.begin('queues')                                 // the tools' entries stay
-  assert.deepEqual(h.record().asks, [{ list: 'tools', title: 'Kept one', why: 'maybe in abc1234' }])
+  assert.equal(h.record().dropped.length, 1)
   captured(() => G.drop('tools', 'Later', 'cut, valuable: a good idea'))   // valuable: to later
   assert.equal(G.summaryOf('tools'), '1 to later: Later one (tools: cut, valuable: a good idea) · 1 deleted: Shipped one ' +
-    '(tools: in abc1234) · 1 asked: Kept one (tools: maybe in abc1234)')
-  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted · 0 asked')
+    '(tools: in abc1234)')
+  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted')
   assert.equal(summary({ dropped: [{ list: 'bugs', title: 'B', why: 'dup' }] }, 'queues'),   // through an inbox: the runner parks it
-    '0 to later · 0 deleted · 1 cut: B (bugs: dup) · 0 asked')
+    '0 to later · 0 deleted · 1 cut: B (bugs: dup)')
+  assert.equal(summary({ dropped: [{ list: 'bugs', title: 'P', why: 'folded into M', to: 'deleted' }, { list: 'bugs', title: 'D', why: 'dup', to: 'deleted' }] }, 'queues'),
+    '0 to later · 1 deleted: D (bugs: dup) · 1 folded: P (bugs: folded into M)')   // a fold is counted as folded, not deleted
   G.begin('tools')
-  assert.deepEqual([h.record().dropped, h.record().asks], [[], []])
+  assert.deepEqual(h.record().dropped, [])
 })
 
 test("the groom's drops in the queue and bugs lanes: the item's file cut, committed and recorded", (it) => {
@@ -212,14 +213,6 @@ test('the turn is written under the lane id once state/.lane-ids is there, the o
   writeFileSync(join(h.d, 'state', '.lane-ids'), 'x\n')
   G.turn(folder, 'queue', 'S one')
   assert.deepEqual([h.turns().app, h.turns().queue], [0, undefined])
-})
-
-test("a groom session's begin keeps the asks the Rust code check wrote (by: check) and clears its own", (it) => {
-  const h = home(it)
-  writeFileSync(G.at.record, JSON.stringify({ at: 'x', dropped: [], asks: [
-    { list: 'refactor', title: 'From the check', why: 'w', by: 'check' }, { list: 'refactor', title: 'From a session', why: 'w' }] }))
-  G.begin('queues')
-  assert.deepEqual(h.record().asks.map((a) => a.title), ['From the check'])
 })
 
 // The tools' queue with one item in each state, for the overseer's verbs
@@ -282,8 +275,8 @@ test('the summary counts items moved to queued and later and items reworded; beg
   captured(() => G.move('tools', 'Now', 'later', 'y'))
   captured(() => G.words('tools', 'Parked', h.file('w.txt', '**Parked one.** *(S · feature)* z\n')))
   assert.equal(G.summaryOf('all'), '1 to later: Now one (tools: y) · 1 to queued: Later one (tools: x) · 0 deleted · ' +
-    '1 reworded: Parked one (tools: words rewritten) · 0 asked')
-  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted · 0 asked', 'a scope sees only its lists')
+    '1 reworded: Parked one (tools: words rewritten)')
+  assert.equal(G.summaryOf('queues'), '0 to later · 0 deleted', 'a scope sees only its lists')
   G.begin('all')
   assert.deepEqual([h.record().changed, h.record().dropped], [[], []])
 })

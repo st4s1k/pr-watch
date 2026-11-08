@@ -1,7 +1,7 @@
 // run-queue.sh groom: the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the
 // queue"), in the one order of every list (devboard/hooks/reader/order.ts; the moves, the place, the turns:
 // runner/ts/groomsort.ts); the runner sorts with it, queue-add places a new item with it, and the groom session drops
-// and asks through it.
+// through it.
 //
 //   groom turn <folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not
 //                                          for a pinned, placed-last or 3-day item); the queue folder's items are the
@@ -13,7 +13,6 @@
 //                                          `queue`, to later/ when it has a Valuable line, else deleted (git keeps
 //                                          it); shipped, done or replaced leaves outright; a later or parked item
 //                                          is deleted
-//   groom ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
 //   groom move <list> <title start> <queued|later> <why>
 //                                          a later or parked item whose reason is gone back to the queue, or a queued
 //                                          one that disagrees with a decision to later (the sweep's own move)
@@ -25,7 +24,7 @@
 //   groom <queues|tools>                   the groom session for what is wanted (runner/ts/groom.ts; nothing wanted:
 //                                          none)
 //
-// state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "asks": [{list, title, why}], "changed": [{list, title,
+// state/groom.json: {"at": ISO, "dropped": [{list, title, why, to}], "changed": [{list, title,
 // why, to}]}; to of a drop: "later", "deleted" or "left"; of a change: "queued", "later" or "reworded".
 // state/queue-turns.json: {"app": 0, "bugs": 0, "tests": 0, "tools": 0}: each list's next slot of the six
 // (S S S M M L).
@@ -42,11 +41,11 @@ import { chop, folders } from '../world.mjs'
 
 export const USAGE = {
   args: `turn <folder> <queue|bugs> <title> | begin <queues|tools|all> | drop <${LISTS.join('|')}> <title start> <why> | ` +
-    `ask <${LISTS.join('|')}> <title start> <why> | move <${LISTS.join('|')}> <title start> <queued|later> <why> | ` +
+    `move <${LISTS.join('|')}> <title start> <queued|later> <why> | ` +
     `words <${LISTS.join('|')}> <title start> <file> | summary <queues|tools|all> | sweep | <queues|tools>`,
   help: 'the queues kept in order by themselves (the maintainer, 2026-10-07: "you can even groom the queue"). turn: a runner started that item, its\n' +
-    "list's turn moves on. begin, <queues|tools>: a groom session starts, or runs. drop: it drops an item it proved shipped or there twice. ask: a question\n" +
-    'for the maintainer on the board. move: a later or parked item back to the queue, or a queued one to later. words: an item\'s text rewritten from\n' +
+    "list's turn moves on. begin, <queues|tools>: a groom session starts, or runs. drop: it drops an item it proved shipped or there twice.\n" +
+    'move: a later or parked item back to the queue, or a queued one to later. words: an item\'s text rewritten from\n' +
     'a file. summary: what the session did, in one line for state/queue.log.',
 }
 
@@ -98,9 +97,6 @@ function seek(lane, start) {
   }
   return null
 }
-
-// The full title of the item of <lane> whose title starts so; null when none does
-export const find = (lane, start) => seek(lane, start)?.title ?? null
 
 const note = (kind, lane, title, why, to) => append(at.record, EMPTY, kind, { list: lane, title: chop(title, '.'), why, ...(to && { to }) })
 
@@ -186,7 +182,8 @@ export function words(lane, start, file) {
 export function begin(scope) {
   update(at.record, EMPTY, (r) => {                 // under the records lock: the other scope's session may write
     r.at = isoSeconds(at.now())
-    for (const kind of ['dropped', 'asks', 'changed']) r[kind] = (r[kind] ?? []).filter((x) => x.by === 'check' || !SCOPES[scope].includes(x.list))   // the code check's asks stay
+    for (const kind of ['dropped', 'changed']) r[kind] = (r[kind] ?? []).filter((x) => !SCOPES[scope].includes(x.list))
+    delete r.asks                                   // a record from before 2026-11-08 held asks; the groom asks nothing now
   })
 }
 
@@ -207,8 +204,6 @@ export async function main(args) {
     return move(...rest) ? 0 : 1
   } else if (how === 'words' && rest.length === 3 && LISTS.includes(rest[0])) {
     return words(...rest) ? 0 : 1
-  } else if (how === 'ask' && rest.length === 3 && LISTS.includes(rest[0])) {
-    note('asks', rest[0], find(rest[0], rest[1]) ?? rest[1], rest[2])
   } else if (how === 'summary' && rest.length === 1 && scope(rest[0])) {
     console.log(summaryOf(rest[0]))
   } else if (how === 'sweep' && !rest.length) {     // the model sweep, when the Rust code check says one is due (the watchdog starts this)

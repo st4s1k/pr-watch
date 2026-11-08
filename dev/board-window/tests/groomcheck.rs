@@ -5,7 +5,6 @@
 mod common;
 use common::Tools;
 use prw_dev::cmds::groomcheck::{run_at, tend_at, tick_at};
-use prw_dev::reader::{parked, waiting, Kept};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::fs;
@@ -24,13 +23,19 @@ fn check(t: &Tools, w: &[&str], now: i64) -> String {
     run_at(t.path(), &args(w), now).unwrap()
 }
 
-fn asks(t: &Tools) -> Vec<Value> {
-    let text = fs::read_to_string(t.path().join("state/groom.json")).unwrap();
-    serde_json::from_str::<Value>(&text).unwrap()["asks"].as_array().unwrap().clone()
+/// The flags the check reports, as (lane, title, why): its lines read "lane · title: why"
+fn flags(t: &Tools) -> Vec<(String, String, String)> {
+    let out = check(t, &[], T0);
+    let line = |l: &str| {
+        let (lane, rest) = l.split_once(" · ")?;
+        let (title, why) = rest.split_once(": ")?;
+        Some((lane.to_string(), title.to_string(), why.to_string()))
+    };
+    out.lines().filter_map(line).collect()
 }
 
 fn why_of(t: &Tools, title: &str) -> Vec<String> {
-    asks(t).iter().filter(|a| a["title"] == title).map(|a| a["why"].as_str().unwrap().to_string()).collect()
+    flags(t).into_iter().filter(|f| f.1 == title).map(|f| f.2).collect()
 }
 
 fn git(t: &Tools, w: &[&str]) {
@@ -72,7 +77,7 @@ fn stale_waits(t: &Tools) {
 }
 
 #[test]
-fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
+fn the_four_waits_that_were_done_are_flagged_in_every_lane_and_place() {
     let t = Tools::new("gc-stale");
     stale_waits(&t);
     t.item("parked/refactor", "still-waits", json!({"title": "Still waits.", "needs": ["not-done-yet"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
@@ -85,35 +90,19 @@ fn the_four_waits_that_were_done_are_asked_about_in_every_lane_and_place() {
         assert!(why[0].contains("its needs are all done"), "{why:?}");
     }
     assert!(why_of(&t, "Still waits").is_empty() && why_of(&t, "Queued with met needs").is_empty());
-    let a = asks(&t).into_iter().find(|a| a["title"] == "Rust session screen").unwrap();
-    assert_eq!((a["list"].as_str(), a["by"].as_str()), (Some("refactor"), Some("check")));
+    assert!(flags(&t).iter().any(|f| (f.0.as_str(), f.1.as_str()) == ("refactor", "Rust session screen")));
     assert_eq!(why_of(&t, "Rust session screen")[0], "parked, and its needs are all done: is it still waiting?");
 }
 
 #[test]
-fn a_flag_on_a_later_item_shows_on_the_board_and_a_resolved_one_goes() {
+fn a_resolved_flag_goes_and_the_check_writes_no_ask() {
     let t = Tools::new("gc-board");
     stale_waits(&t);
-    check(&t, &[], T0);
-    let mut kept = Kept::default();
-    let shown = waiting::read(&mut kept, t.path(), &parked::read(&mut Kept::default(), t.path())).groom.unwrap();
-    assert!(shown.iter().any(|a| a.title == "PR review has two checks"), "{shown:?}");
+    assert!(!why_of(&t, "PR review has two checks").is_empty());
     fs::remove_file(t.path().join("queue/later/refactor/pr-review-two-checks.json")).unwrap();
-    check(&t, &[], T0 + 1);
     assert!(why_of(&t, "PR review has two checks").is_empty());
-    assert_eq!(asks(&t).len(), 3);
-}
-
-#[test]
-fn the_asks_of_a_groom_session_stay_and_a_second_run_adds_nothing() {
-    let t = Tools::new("gc-keep");
-    stale_waits(&t);
-    t.file("state/groom.json", &json!({"at": "2026-11-05T22:41:00", "dropped": [], "asks": [{"list": "queue", "title": "Kept ask", "why": "w"}]}).to_string());
-    check(&t, &[], T0);
-    check(&t, &[], T0 + 5);
-    let all = asks(&t);
-    assert_eq!(all.len(), 5);
-    assert_eq!(all.iter().filter(|a| a["title"] == "Kept ask").count(), 1);
+    assert_eq!(flags(&t).len(), 3);
+    assert!(!t.path().join("state/groom.json").exists(), "the groom asks nothing: the check keeps no asks");
 }
 
 #[test]
@@ -227,6 +216,7 @@ fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_it
     assert!(prompt.contains("tools · later · A later tools one."), "{prompt}");
     assert!(!prompt.contains("A tests one."));
     assert!(prompt.contains("groom drop <queue|bugs|refactor|tools>") && prompt.ends_with("FAILED groom · <why>."));
+    assert!(!prompt.contains("groom ask") && prompt.contains("ask nobody"), "the sweep asks nothing: {prompt}");
     assert_eq!(check(&t, &["sweep"], T0 + 10), "", "marked as begun: not twice");
     assert_eq!(check(&t, &["sweep"], T0 + 3 * DAY), "");
     let again: Value = serde_json::from_str(&check(&t, &["sweep"], T0 + 7 * DAY)).unwrap();

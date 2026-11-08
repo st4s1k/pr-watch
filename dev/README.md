@@ -200,12 +200,13 @@ through and the queue lost an item, so a count that differs removes what was wri
 the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
 
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
-item and asks about each one it names. For a shared file it only asks; it never folds that itself. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
+item and folds it with each one it names, unless one is a Needs step of the other (items linked by Needs stay apart). `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").
 
 Grooming by itself. The groom oversees every queue (the maintainer, 2026-11-07 01:45: "the groom is an overseer of the whole
 devboard and it grooms the queues, making sure they make sense and are correctly organized, like an orchestrator").
-A code step moves what it can prove. A model session decides the rest. It asks the maintainer only about the maintainer's
-word, a look change with no mockup, and two decisions that disagree. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
+A code step moves what it can prove. A model session decides the rest. It asks nobody (the maintainer, 2026-11-08 19:00:
+"groom should not ask questions, ever"): the newer of two decisions wins, a Needs loop is broken by the DECISIONS order, and what no
+decision settles stays as it is. It runs on an add. Tend runs at every watchdog look, and the code check at most once an hour or when the queue changes.
 A model sweep is a refill, a daily or a weekly one. No sweep starts while a Pause or a red health check holds the sessions
 (the devboard's Run now press still starts one). The parts, in the order they came (2026-10-07, the maintainer: "you can even groom the queue"): `devboard/hooks/reader/order.ts` is the
 one order of a list (pinned first, then S docs items, oldest first, then items over 3 days old, then the turns S S S M M L). Each time a pass adds an item (2026-10-19: "groom the queues every time a new item is added, build and bugs go
@@ -218,8 +219,8 @@ finds nothing about (`prw-dev run groom-check add`: no flag, no shared file, no 
 
 The groom's code check (2026-11-06, the maintainer: "I need a scheduled or conditional grooming sweep of all queue items,
 in all quques, for consistency and relevance, it should be in rust in the devboard app"): `prw-dev run groom-check`
-reads every lane, parked and later, with no model, and writes what it finds as asks into `state/groom.json` (the
-devboard's "Waiting on the side"): a missing file, a need that is missing, cut or all done on a parked or later item, a
+reads every lane, parked and later, with no model, and flags what it finds, as the model sweep's short list
+(no ask is written anywhere): a missing file, a need that is missing, cut or all done on a parked or later item, a
 parked reason that names a done item, a named file git shows deleted, a `DECISIONS "..."` quote that is no title, a
 twin by title or files, a later item with no Valuable line. It drops nothing. The watchdog runs `groom-check tick` at
 each look (the checks at most hourly and when the queue changed, `runner/ts/groomtick.ts`). `groom-check tend` runs first
@@ -232,8 +233,7 @@ Every sweep carries one line for each later or parked item and a count of queued
 each need and whether it is done, and why the item waits. The session moves items itself with `run-queue.sh groom`.
 `move <list> "<title start>" queued|later "<why>"` sends a later or parked item back to the queue, or a queued one to later.
 `words <list> "<title start>" <file>` rewrites an item's text, for a deleted path. `drop` now takes later and parked items too.
-It merges items that ask the same. It asks, and never moves, when the reason is the maintainer's word, a look change has
-no mockup, or two decisions disagree. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
+It merges items that ask the same. It asks nothing: a reason in the maintainer's word or a look change with no mockup stays where it is, and the newer of two decisions wins. The refill is the third sweep. A lane holds under 3 queued items while its later or parked
 holds one, and something changed since the last sweep. Then a sweep reads only the later and parked items and fills the lane to 5, bugs first.
 It runs at most 2 a day. A session that moved something tells `pr-watch-dev` once, in the words of its `queue.log` line. One that did nothing tells nobody.
 The Jobs table under Runners has one row each for Groom, Docs sweep, Doctors and Errors triage. Each row shows Session,

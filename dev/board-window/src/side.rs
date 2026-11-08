@@ -7,7 +7,6 @@ use crate::nosession::action_why;
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{self, Target};
-use crate::groomlist::{self, by_item};
 use crate::icons::Icon;
 use crate::parts::{cut, fact, fill, grid};
 use crate::lane::unread_lines;
@@ -30,12 +29,7 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         Ok((n, words)) => (name, n, words, false),
         Err(why) => (name, "?".to_string(), why, true),
     };
-    let items = by_item(mine.groom.as_deref().unwrap_or_default());
-    let groom = Some(items.len()).filter(|n| *n > 0);
-    let rows = [
-        row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string()))),
-        row("Groom", mine.groom.as_ref().map(|a| (a.len().to_string(), if a.is_empty() { "Nothing asked" } else { "" }.to_string())).map_err(Clone::clone)),
-    ];
+    let rows = [row("Inbox", mine.inbox.map(|n| (n.to_string(), (if n == 0 { "Empty" } else { "To apply" }).to_string())))];
     section(
         ui,
         b,
@@ -43,22 +37,15 @@ pub fn waiting(ui: &mut Ui, b: &mut Board) {
         Head::new("WAITING", "Waiting on the side"),
         |_, _| {},
         |ui, _| {
-            let mut open = false;
             grid(ui, "waiting", 3, |ui| {
                 for (name, n, words, red) in rows {
                     ui.label(RichText::new(name).color(TEXT2));
                     ui.label(RichText::new(n).font(semibold(BODY)).color(TEXT));
                     ui.horizontal(|ui| {
                         fill(ui);
-                        match groom.filter(|_| name == "Groom") {
-                            Some(n) => open = groomlist::cell(ui, n),
-                            None => drop(cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 })),
-                        }
+                        drop(cut(ui, &words, regular(BODY), if red { RED } else { TEXT3 }));
                     });
                     ui.end_row();
-                    if open && name == "Groom" {
-                        groomlist::rows(ui, &items);
-                    }
                 }
             });
         },

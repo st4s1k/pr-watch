@@ -5,14 +5,14 @@ use prw_core::door;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::flow::TABLE;
+use crate::flow::{live_sessions_of, TABLE};
 use crate::{read, step, storywork};
 
 const NOT_STARTED: &str = "not started";
 /// The state a subtask Jira closed shows without a step, as a delivered one does (ticket-states.md, row 12).
 const CLOSED: &str = "Done";
 
-/// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since"}]}; none when `key` is no story of
+/// {"ok", "story", "title", "subtasks": [{"key", "title", "state", "label", "since", "running"}]}; none when `key` is no story of
 /// the kept read or no subtask of it has a step kept.
 pub fn of(conn: &Connection, key: &str) -> Option<Value> {
     let data = read::kept(conn);
@@ -40,6 +40,7 @@ pub fn of(conn: &Connection, key: &str) -> Option<Value> {
                 started,
                 json!({"key": sub, "title": title, "state": shown,
                     "label": shown.unwrap_or(NOT_STARTED),
+                    "running": !live_sessions_of(conn, sub).is_empty(),
                     "since": kept.as_ref().map(|kept| clock::stamp(kept.since))}),
             )
         })

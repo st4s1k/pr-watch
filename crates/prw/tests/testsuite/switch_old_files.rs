@@ -338,6 +338,18 @@ fn serve(old: &Old, version: &str, now: &str, until_done: bool) {
     server.stop();
 }
 
+/// Waits up to 30 s for `done`: a loaded machine runs the clean-up late.
+fn wait_for(what: &str, done: impl Fn() -> bool) {
+    let by = Instant::now();
+    while !done() {
+        assert!(
+            by.elapsed() < Duration::from_secs(30),
+            "{what}: never happened"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 fn old_files_lines(old: &Old) -> Vec<String> {
     fs::read_to_string(old.state("logs/actions.log"))
         .unwrap_or_default()
@@ -582,8 +594,15 @@ fn a_backup_goes_once_it_is_a_week_old_at_any_start_and_a_dry_run_deletes_nothin
 
     // the first start after the switch: the 6 days old stays, the 8 days old goes
     serve(&old, "v1.10.0", UPDATED, true);
+    wait_for("the 8 days old backup goes", || {
+        !exists(&old.state("backups/claude-settings-8d.json"))
+    });
     assert!(exists(&old.state("backups/claude-settings-6d.json")));
-    assert!(!exists(&old.state("backups/claude-settings-8d.json")));
+    wait_for("the log names the backup", || {
+        old_files_lines(&old)
+            .iter()
+            .any(|line| line.contains("claude-settings-8d.json"))
+    });
     let lines = old_files_lines(&old);
     assert!(
         lines
@@ -593,6 +612,10 @@ fn a_backup_goes_once_it_is_a_week_old_at_any_start_and_a_dry_run_deletes_nothin
     );
 
     // a later start, the clean-up long done: the 6 days old is 8 days old now, and goes on that day
-    serve(&old, "v1.10.0", "2026-10-27T10:00:00Z", false);
-    assert!(!exists(&old.state("backups/claude-settings-6d.json")));
+    let env = env_at(&old, "v1.10.0", "2026-10-27T10:00:00Z");
+    let server = Server::start(&old.s, &env);
+    wait_for("the 6 days old backup goes", || {
+        !exists(&old.state("backups/claude-settings-6d.json"))
+    });
+    server.stop();
 }

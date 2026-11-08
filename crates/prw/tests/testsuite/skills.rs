@@ -218,7 +218,6 @@ fn the_ticket_workflow_sends_a_no_for_qa_ticket_to_closed() {
     }
 }
 
-
 /// A ticket session hands its chat over from a section of `prw-ticket-workflow`, so a team's own `ticket-workflow` can
 /// change it like any step. No skill of its own ships for it (the maintainer's choice, carried by the dev chat,
 /// 2026-11-08 03:08), and the section never calls the ticket finished.
@@ -242,7 +241,10 @@ fn the_settle_section_lives_in_the_ticket_workflow_and_ships_no_skill_of_its_own
         "The ticket goes on",
         "`/settle`",
     ] {
-        assert!(section.contains(needed), "the Settle section lacks {needed}");
+        assert!(
+            section.contains(needed),
+            "the Settle section lacks {needed}"
+        );
     }
     assert!(
         !section.contains("settled ticket") && !section.contains("Resume <"),

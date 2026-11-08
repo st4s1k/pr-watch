@@ -37,7 +37,10 @@ fn a_session_of_a_kind_that_uses_a_session_only_skill_gets_the_plugin_folder() {
         );
         let args = w.launched(tag)["args"].clone();
         let prompt = args.as_array().unwrap().last().unwrap().to_string();
-        assert!(prompt.contains(&format!("pr-{kind}")), "{prompt}");
+        assert!(
+            prompt.contains(&format!("Use the prw:pr-{kind} skill")),
+            "{prompt}"
+        );
     }
     w.start(
         "review",

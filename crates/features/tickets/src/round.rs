@@ -175,7 +175,7 @@ pub fn press(
         return Ok(String::new());
     }
     let told = format!(
-        "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the pr-implement skill.",
+        "Your user answered your round of questions on My tickets.\n{}\nGo on with {key} by the prw:pr-implement skill.",
         composed(&questions, &marks)
     );
     work::tell(state_dir, conn, key, &told)?;

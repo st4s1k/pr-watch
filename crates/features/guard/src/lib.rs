@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 
 pub use builds::starts_build;
 pub use kinds::{says, Kind};
-pub use words::{block, permissions};
+pub use words::{block, permissions, skill_name};
 
 /// What the hook says on stdout for a lent command: allowed, whatever the launch list holds.
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;

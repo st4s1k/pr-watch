@@ -33,7 +33,7 @@ pub fn merged_number(conn: &Connection, key: &str) -> String {
 /// What the session is told when its last PR merged.
 fn merged_word(key: &str, number: &str) -> String {
     format!(
-        "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the pr-implement skill's \"After the \
+        "PR Watch: {key}'s PR #{number} merged. Finish the delivery now by the prw:pr-implement skill's \"After the \
          merge\"; then `step {key} done`."
     )
 }

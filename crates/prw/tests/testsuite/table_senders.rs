@@ -1,0 +1,315 @@
+//! Every row of the PR and ticket tables (`pr`, `item`, `step`, `question`) has a sender, and every sender names a
+//! row. `TableDef::check` reads a table against itself; this test reads it against the code that sends its moves. It
+//! reports what it finds and fixes nothing: a word with no sender waits for one that never comes (two PRs sat in
+//! Fixing over an hour), and a sender with no row is a parked key at run time.
+//!
+//! How a sender is found (a future sender is found by the same rule):
+//! - A sender file is a source file under `crates/` outside its tests that calls the door: `move_key(`,
+//!   `move_step(`, `move_as(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
+//!   not one. The body of `fn entering` is left out of its text: the lookup below stands for it.
+//! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
+//!   word, a move by name), or, for the `pr` table, when the lookup of `Ctx::advance` picks it: for each `who` of
+//!   the row that some `.advance(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session` in a file
+//!   that calls `.advance(`), `flow::event(from, to, who)` or else `entering(to)` is the row's event.
+//! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
+//!   of a `move_step(`, `move_by_you(` or `question_move(` tuple, or the fourth argument of `mov(`; the table is the `tbl` of the Call
+//!   or the table of the function.
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use prw_core::table::{Registry, TableDef, Who};
+use prw_pr::{flow, pr};
+
+const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
+
+/// Rows kept with no sender, and senders kept with no row. Each is (table, word, reason). The build of 2026-11-08
+/// put here what the test found and did not fix (the maintainer: report them, one topic or item each). A word that
+/// gets a sender, or a sender that gets its row, fails the test until its line is taken off.
+const KEPT: &[(&str, &str, &str)] = &[
+    (
+        "pr",
+        "fixes_staged_push",
+        "Fixing to Pushing is the session's word only; the done of a fix goes by `next()` to Staged, and no advance is sent as a session",
+    ),
+    (
+        "pr",
+        "solved",
+        "Conflicts with main to In review is the session's word only; the done of a conflict session goes by `next()`, sent as the app",
+    ),
+    (
+        "pr",
+        "new_head",
+        "three picks (from Behind main, Check failing, Pushing) lose the lookup to the row before them in the same from and to (`rebased`, `fixed`, `pushed`)",
+    ),
+    (
+        "pr",
+        "push_held",
+        "Pushing to Staged loses the lookup to `newer_fix`, the row before it in the same from and to",
+    ),
+    (
+        "step",
+        "change_asked",
+        "Pr to Build by a session: no step word and no code sends it (a PR change is asked on the PR table)",
+    ),
+    (
+        "step",
+        "late",
+        "Finishing to Over by the check: nothing sends it, so a ticket never goes Over",
+    ),
+    (
+        "step",
+        "finished_late",
+        "Over to Done by a session: needs `late` first, so it has no sender either",
+    ),
+];
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            rust_files(&path, found);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// The text of a source file before its tests, comment lines out, `fn entering` out.
+fn code_of(path: &Path) -> String {
+    let text = fs::read_to_string(path).unwrap();
+    let text = text.split("#[cfg(test)]").next().unwrap_or_default();
+    let mut code = String::new();
+    let mut in_entering = false;
+    for line in text.lines() {
+        if line.starts_with("pub fn entering") {
+            in_entering = true;
+        }
+        if !in_entering && !line.trim_start().starts_with("//") {
+            code.push_str(line);
+            code.push('\n');
+        }
+        if in_entering && line == "}" {
+            in_entering = false;
+        }
+    }
+    code
+}
+
+/// Every source file that sends a move: (its name, its code).
+fn senders() -> Vec<(String, String)> {
+    let mut files = Vec::new();
+    rust_files(&root(), &mut files);
+    files.sort();
+    files
+        .iter()
+        .filter(|path| path.components().any(|part| part.as_os_str() == "src"))
+        .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
+        .filter(|(_, code)| {
+            !code.contains("pub fn table() -> TableDef")
+                && [
+                    "move_key(",
+                    "move_step(",
+                    "move_as(",
+                    "question_move(",
+                    "mov(",
+                    ".advance(",
+                ]
+                .iter()
+                .any(|call| code.contains(call))
+        })
+        .map(|(path, code)| (path.display().to_string(), code))
+        .collect()
+}
+
+/// The quoted words of a text.
+fn quoted(text: &str) -> Vec<&str> {
+    text.split('"').skip(1).step_by(2).collect()
+}
+
+/// The sender sites that name an event: (table, word, file).
+fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
+    let by_function = [
+        ("move_step(", "step"),
+        ("move_by_you(", "step"),
+        ("question_move(", "question"),
+    ];
+    let by_tbl = [
+        ("PR", "pr"),
+        ("ITEM", "item"),
+        ("TABLE", "step"),
+        ("\"step\"", "step"),
+        ("\"question\"", "question"),
+    ];
+    let mut sites = Vec::new();
+    for (file, code) in files {
+        for (call, table) in by_function {
+            for part in code.split(call).skip(1) {
+                let tuple = part.split(')').next().unwrap_or_default();
+                if let Some(word) = quoted(tuple).first() {
+                    sites.push((table, word.to_string(), file.clone()));
+                }
+            }
+        }
+        for part in code.split("mov(").skip(1) {
+            let word = part
+                .split(',')
+                .nth(3)
+                .and_then(|arg| quoted(arg).first().copied());
+            if let Some(word) = word {
+                sites.push(("item", word.to_string(), file.clone()));
+            }
+        }
+        for part in code.split("Call {").skip(1) {
+            let block = part.split('}').next().unwrap_or_default();
+            let field = |name: &str| {
+                block
+                    .split(name)
+                    .nth(1)
+                    .map(|rest| rest.split(',').next().unwrap_or_default().trim())
+            };
+            let table = field("tbl:").and_then(|tbl| {
+                by_tbl
+                    .iter()
+                    .find(|(name, _)| *name == tbl)
+                    .map(|(_, table)| *table)
+            });
+            let word = field("event:").and_then(|event| quoted(event).first().copied());
+            if let (Some(table), Some(word)) = (table, word) {
+                sites.push((table, word.to_string(), file.clone()));
+            }
+        }
+    }
+    sites
+}
+
+/// The `who`s a file that calls `.advance(` names.
+fn advanced_as(files: &[(String, String)]) -> Vec<Who> {
+    [Who::You, Who::App, Who::Check, Who::Session]
+        .into_iter()
+        .filter(|who| {
+            let name = format!("Who::{who:?}");
+            files
+                .iter()
+                .any(|(_, code)| code.contains(".advance(") && code.contains(&name))
+        })
+        .collect()
+}
+
+/// True when `Ctx::advance` picks the row's event for one of its `who`s.
+fn picked_by_lookup(
+    table: &TableDef,
+    (from, event, to): (&str, &str, &str),
+    by: &[Who],
+    sent_as: &[Who],
+) -> bool {
+    let Some(entering) = pr::parse(to).map(flow::entering) else {
+        return false;
+    };
+    by.iter()
+        .filter(|who| sent_as.contains(who))
+        .any(|&who| flow::event(table, from, to, who).unwrap_or(entering) == event)
+}
+
+fn registry() -> Registry {
+    let mut registry = Registry::default();
+    prw_pr::register(&mut registry);
+    prw_tickets::register(&mut registry);
+    registry
+}
+
+/// What the test finds, one line each: `<table> · <word> · no sender` or `<table> · <word> · no row, sent in <file>`.
+fn found() -> BTreeSet<(String, String, String)> {
+    let registry = registry();
+    let files = senders();
+    let sent_as = advanced_as(&files);
+    let mut found = BTreeSet::new();
+    for name in TABLES {
+        let table = registry.table(name).unwrap();
+        for row in &table.rows {
+            let by_lookup = name == "pr"
+                && row.from.is_some_and(|from| {
+                    picked_by_lookup(table, (from, row.event, row.to), row.by, &sent_as)
+                });
+            let word = format!("\"{}\"", row.event);
+            let by_name = files.iter().any(|(_, code)| code.contains(&word));
+            if !by_lookup && !by_name {
+                let from = row
+                    .from
+                    .map_or("first".into(), |from| format!("from {from}"));
+                found.insert((
+                    name.to_string(),
+                    row.event.to_string(),
+                    format!("no sender ({from})"),
+                ));
+            }
+        }
+    }
+    for (name, word, file) in named(&files) {
+        let table = registry.table(name).unwrap();
+        if !table.rows.iter().any(|row| row.event == word) {
+            found.insert((name.to_string(), word, format!("no row, sent in {file}")));
+        }
+    }
+    found
+}
+
+#[test]
+fn every_row_has_a_sender_and_every_sender_has_a_row() {
+    let found = found();
+    let kept: BTreeMap<(String, String), &str> = KEPT
+        .iter()
+        .map(|(table, word, why)| ((table.to_string(), word.to_string()), *why))
+        .collect();
+    let new: Vec<String> = found
+        .iter()
+        .filter(|(table, word, _)| !kept.contains_key(&(table.clone(), word.clone())))
+        .map(|(table, word, what)| format!("{table} · {word} · {what}"))
+        .collect();
+    assert!(
+        new.is_empty(),
+        "rows and senders that do not meet (fix them, or list them in KEPT with a reason):\n{}",
+        new.join("\n")
+    );
+    let stale: Vec<String> = kept
+        .keys()
+        .filter(|(table, word)| !found.iter().any(|(t, w, _)| t == table && w == word))
+        .map(|(table, word)| format!("{table} · {word}"))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "KEPT lists a word that now has a sender or a row (take it off):\n{}",
+        stale.join("\n")
+    );
+}
+
+#[test]
+fn the_rule_finds_the_senders_it_should() {
+    let files = senders();
+    let paths: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
+    assert!(
+        paths.iter().any(|p| p.ends_with("pr/src/pictures.rs")),
+        "{paths:?}"
+    );
+    assert!(
+        paths.iter().any(|p| p.ends_with("tickets/src/words.rs")),
+        "{paths:?}"
+    );
+    assert!(
+        !paths.iter().any(|p| p.ends_with("pr/src/pr.rs")),
+        "a table file is no sender"
+    );
+    let sites = named(&files);
+    assert!(sites.iter().any(|(t, w, _)| *t == "item" && w == "carried"));
+    assert!(sites
+        .iter()
+        .any(|(t, w, _)| *t == "step" && w == "build_it"));
+    assert!(sites.iter().any(|(t, w, _)| *t == "item" && w == "found"));
+}

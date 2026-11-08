@@ -19,8 +19,9 @@ export const TABLES = {
     version: 1, log: '/state/state-machine.log',
     tables: [
       { name: 'step', rows: [], states: [state('finishing', 'Finishing', 'session', 120)] },
-      { name: 'pr', rows: [], states: [state('conflicts', 'Conflicts with main', 'you', 3), state('merged', 'Merged', 'none', null)] },
-      { name: 'pass', rows: [], states: [state('waits', 'Waits', 'app', 5)] },
+      { name: 'pr', rows: [], states: [state('conflicts', 'Conflicts with main', 'you', 3), state('merged', 'Merged', 'none', null),
+        state('in_review', 'In review', 'session', 10)] },
+      { name: 'pass', rows: [], states: [state('waits', 'Waits', 'app', 5), state('queued', 'Queued', 'app', null), state('ended', 'Ended', 'none', null)] },
       { name: 'review', rows: [], states: [] },
     ],
   },

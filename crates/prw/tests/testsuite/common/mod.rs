@@ -16,6 +16,7 @@ pub mod ticketworld;
 pub mod usageworld;
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
@@ -49,7 +50,36 @@ pub fn auto_on(s: &Sandbox, pr: &str) {
 
 impl World {
     pub fn new(config: &str) -> World {
-        let s = Sandbox::new(PRW);
+        World::with(PRW, config)
+    }
+
+    /// A world whose `prw` stands alone in a folder, with no `pr-watch-session` beside it: a session cannot start.
+    pub fn alone(config: &str) -> World {
+        static ALONE: OnceLock<String> = OnceLock::new();
+        let prw = ALONE.get_or_init(|| {
+            let folder = std::env::temp_dir().join(format!("prw-alone-{}", std::process::id()));
+            std::fs::create_dir_all(&folder).unwrap();
+            // the fakes stay beside it, the host does not
+            let built = std::path::Path::new(PRW).parent().unwrap();
+            for one in std::fs::read_dir(built).unwrap().flatten() {
+                let name = one.file_name();
+                let name_text = name.to_string_lossy();
+                if one.path().is_file()
+                    && !name_text.starts_with("pr-watch-session")
+                    && !name_text.contains('.')
+                {
+                    let to = folder.join(&name);
+                    let _ = std::fs::hard_link(one.path(), &to)
+                        .or_else(|_| std::fs::copy(one.path(), &to).map(|_| ()));
+                }
+            }
+            folder.join("prw").to_string_lossy().into_owned()
+        });
+        World::with(prw, config)
+    }
+
+    fn with(prw: &str, config: &str) -> World {
+        let s = Sandbox::new(prw);
         s.install("fake-tty", "claude");
         s.install("fake-docker", "docker");
         s.config(config);

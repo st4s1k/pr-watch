@@ -70,11 +70,15 @@ function refusals(moves: Move[], now: Date) {
 
 const word = (t: Table | undefined, state: string) => t?.labels[state] ?? state
 
-// Signal 2: a key's last state is past its limit (minutes awake)
+// Signal 2: a key's last state is past its limit (minutes awake). A PR In review whose review pass is coming (its last
+// pass move leads to queued, running or paused) is not late: it waits on the pass, which has its own limits.
 function lates(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
   const last = new Map<string, Move>()
   for (const m of moves.filter(kept)) last.set(`${m.table}\n${m.key}`, m)
+  const coming = (m: Move) => m.table === 'pr' && m.to === 'in_review' &&
+    ['queued', 'running', 'paused'].includes(last.get(`pass\n${m.key}`)?.to ?? '')
   return [...last.values()].flatMap((m): Signal[] => {
+    if (coming(m)) return []
     const t = tables.find((x) => x.name === m.table)
     const limit = t?.limits[m.to]
     const minutes = awake(m.at, now, asleep)

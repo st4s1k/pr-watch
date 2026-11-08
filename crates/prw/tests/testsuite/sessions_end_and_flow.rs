@@ -106,6 +106,36 @@ fn a_key_past_its_states_limit_is_a_late_health_problem() {
 }
 
 #[test]
+fn in_review_with_its_pass_coming_is_not_late() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+    let picture = |at: &str, head: &str| {
+        let one =
+            json!({"key": "orders#182", "mine": true, "head": head, "base": "main", "reviews": []});
+        let body = json!({"pictures": [one]}).to_string();
+        let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    let pass = |word: &str| {
+        let args = ["state", "move", "pass", "orders#182", word, "--by", "app"];
+        assert_eq!(s.prw_with(&[("PRW_NOW", T0)], "", &args).code, 0);
+    };
+    let late = |now: &str| {
+        health(&s, now)["problems"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|one| one["rule"] == "late")
+    };
+    picture(T0, "h1");
+    pass("queue");
+    picture("2026-11-02T09:01:00Z", "h2");
+    assert!(!late("2026-11-02T09:30:00Z"), "the pass is queued");
+    pass("drop");
+    assert!(late("2026-11-02T09:30:00Z"), "no pass is coming");
+}
+
+#[test]
 fn an_old_state_folder_is_named_in_errors_until_it_is_gone() {
     let s = Sandbox::new(PRW);
     let old = s.home().join("Library/Application Support/PR Watch/state");

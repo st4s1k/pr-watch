@@ -23,6 +23,17 @@ test('each sample gives its signal', () => {
   assert.deepEqual(lines(REFUSED_2), ['Flow: shop#111/f2 settled → asked by session (finding)'])
 })
 
+test('a PR In review with its pass coming is not late', () => {
+  const review = move(18, 'pr', 'shop#120', 'open', 'in_review')
+  const late = ['Flow: shop#120 In review 18 min (limit 10), owner session']
+  assert.deepEqual(lines([review, move(17, 'pass', 'shop#120', 'none', 'queued')]), [])
+  assert.deepEqual(lines([review, move(15, 'pass', 'shop#120', 'queued', 'running')]), [])
+  assert.deepEqual(lines([review, move(15, 'pass', 'shop#120', 'running', 'paused')]), [])
+  assert.deepEqual(lines([review]), late)
+  assert.deepEqual(lines([review, move(16, 'pass', 'shop#120', 'queued', 'ended')]), late)
+  assert.deepEqual(lines([move(17, 'pass', 'shop#120', 'none', 'queued')]), [], 'a queued pass has no limit')
+})
+
 test('a quiet flow gives none', () => {
   assert.deepEqual(lines(QUIET), [])
 })

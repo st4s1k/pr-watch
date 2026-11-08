@@ -37,7 +37,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's step | Waits for a subtask | the subtask it waits for | 12 h |
 | Ticket's step | Not yours | you | none |
 | Ticket's step | Over | app · next subtask | none |
-| PR | In review | review session · reads it | 10 min |
+| PR | In review | review session · reads it | 10 min; none while its review pass is queued, running or paused |
 | PR | Fixing | your session first, else fix session | 70 min |
 | PR | Waits for GitHub | CI, teammates · approve | 12 h |
 | PR | Pushing | app · one commit | 55 min |

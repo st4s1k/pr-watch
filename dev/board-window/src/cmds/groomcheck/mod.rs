@@ -1,8 +1,8 @@
 // `prw-dev run groom-check`: the queue groom's code, no model and no usage (the maintainer, 2026-11-06 10:27: "I need a
 // scheduled or conditional grooming sweep of all queue items, in all quques, for consistency and relevance, it should be
-// in rust in the devboard app"). It reads every lane, parked and later, and writes what it finds as asks into
-// state/groom.json, the file the devboard shows under "Waiting on the side". It drops nothing.
-//   groom-check                  the checks now; the asks written whole (each ask of this check replaced by today's)
+// in rust in the devboard app"). It reads every lane, parked and later, and flags what it finds. The flags are the model
+// sweep's short list, never questions (the maintainer, 2026-11-08: the groom asks nothing). It drops nothing.
+//   groom-check                  the checks now; the flags printed
 //   groom-check tick             the watchdog's call: tend at every look, then the checks at most once an hour and when
 //                                the queue changed; the line "sweep due: daily|weekly|refill" when the model should sweep
 //   groom-check tend             later or parked items whose needs are all done go back (under 5, bug first); a down
@@ -76,27 +76,11 @@ fn fingerprint(tools: &Path) -> String {
     sweep::hash(&parts.join("\n"))
 }
 
-fn stamp(at: i64) -> String {
-    jiff::Timestamp::from_second(at).map_or_else(|_| String::new(), |t| t.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%dT%H:%M:%S").to_string())
-}
-
-/// The checks run: asks written, the record kept. The flags, and the report's lines
+/// The checks run, the record kept. The flags, and the report's lines
 fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), String> {
     let flags = checks::all(w, tools);
     let before = set_of(&object(&state_file(tools)), "flagged");
     let keys: HashSet<String> = flags.iter().map(key).collect();
-    update_record(&tools.join("state/groom.json"), |r| {
-        if r.get("at").and_then(Value::as_str).is_none() {
-            r.insert("at".into(), json!(stamp(now)));
-        }
-        r.entry("dropped").or_insert_with(|| json!([]));
-        let asks = r.entry("asks").or_insert_with(|| json!([]));
-        let mine = |a: &Value| a["by"] == "check";
-        if let Some(list) = asks.as_array_mut() {
-            list.retain(|a| !mine(a));
-            list.extend(flags.iter().map(|f| json!({"list": f.state, "title": f.title, "why": f.why, "by": "check"})));
-        }
-    })?;
     let fp = fingerprint(tools);
     update_record(&state_file(tools), |s| {
         s.insert("at".into(), json!(now));

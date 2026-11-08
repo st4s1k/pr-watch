@@ -224,12 +224,11 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
   and Next run.
-- Waiting on the side. Inbox and Groom are read by `reader/waiting.rs`. `waiting.needs` is "Needs your answer", the list
-  /progress prints (`progress/lines.rs`) with the groom's asks first, then each lane's parked rows that wait on you. Cut
-  items, parked items the groom asks about and items waiting for a switch or another item are left out.
+- Waiting on the side. Inbox is read by `reader/waiting.rs`; the groom has no row, it asks nothing (2026-11-08, the dev chat added it). `waiting.needs` is "Needs your answer", the list
+  /progress prints (`progress/lines.rs`) with each lane's parked rows that wait on you. Cut
+  items and items waiting for a switch or another item are left out.
   Its why starts "after the switch", or says "waits for" and not "waits for the maintainer" (judged on the words before
-  the " · waits: " tail). Those stay under Parked, with their why. A row that cannot be read (a groom.json that is no
-  JSON) has "?" and its reason in red, counted in the header.
+  the " · waits: " tail). Those stay under Parked, with their why. A row that cannot be read has "?" and its reason in red, counted in the header.
 
 ## The Tests lane (2026-10-22)
 

@@ -10,7 +10,7 @@ import { groomPrompt } from '../groom.ts'
 const read = (name) => readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8')
 const SHORT = /about 10 lines/
 
-test('the groom prompt of both scopes: items are short, an XL is split, a loose file or a raised cap is asked', () => {
+test('the groom prompt of both scopes: items are short, an XL is split, a loose file or a raised cap is decided', () => {
   for (const scope of ['queues', 'tools']) {
     const p = groomPrompt('/t', '/r', scope, ['A'])
     assert.match(p, SHORT)

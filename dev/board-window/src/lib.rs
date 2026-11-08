@@ -80,7 +80,6 @@ mod sources;
 mod sessionrow;
 pub mod sessionview;
 pub mod setup;
-mod groomlist;
 mod side;
 mod spin;
 mod steps;

@@ -20,13 +20,11 @@ Running now
   Errors   1 came back this week, after its fix: test_send_to_my_session … fails on v1.97.0
 
 Needs your answer
-  1. Drop bug "stage line draws its circles over the line"? Fixed in 37281a8.
-  2. Drop bug "test_send_to_my_session … fails on v1.97.0"? It has passed every run since v1.98.0.
-  3. Parked item "A parked app item": Waits for the maintainer to choose the look.
-  4. Parked bug "A parked bugs item": Waits for the maintainer to choose the look.
-  5. Parked test "A parked tests item": Waits for the maintainer to choose the look.
-  6. Parked tools item "A parked tools item": Waits for the maintainer to choose the look.
-  7. Parked Refactor item "A parked rust item": Waits for the maintainer to choose the look.
+  1. Parked item "A parked app item": Waits for the maintainer to choose the look.
+  2. Parked bug "A parked bugs item": Waits for the maintainer to choose the look.
+  3. Parked test "A parked tests item": Waits for the maintainer to choose the look.
+  4. Parked tools item "A parked tools item": Waits for the maintainer to choose the look.
+  5. Parked Refactor item "A parked rust item": Waits for the maintainer to choose the look.
 
 Usage
   80.0 % of the week · calendar 76.9 % · 3.1 points ahead · builds 0 % of their 19 % today

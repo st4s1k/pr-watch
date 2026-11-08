@@ -1,7 +1,7 @@
 // The groom session (the maintainer, 2026-10-07: "you can even groom the queue"; then, 2026-10-19, once a day was
 // too slow: groom each time an item is added). After a pass applies items, one short session looks at the lists:
-// it drops what it proves shipped or duplicated and asks the maintainer about the rest (run-queue.sh groom drop and ask;
-// state/groom.json, the dev board's Waiting on the side). Two scopes: the queues (PR Watch's Queue, Bugs and Waiting;
+// it drops what it proves shipped or duplicated and decides the rest itself (run-queue.sh groom drop, move and words;
+// state/groom.json). Two scopes: the queues (PR Watch's Queue, Bugs and Waiting;
 // the feature and bug runners share one) and the tools' queue (the tools runner's own). A groom's drops start no
 // groom: only an add does. What was added waits in a wants file until a session takes it; a lock keeps one session
 // per scope, and the one that holds it runs what was added meanwhile. Pure: the runner's world comes in as a
@@ -43,11 +43,17 @@ export function startedBy(lines: string[]): string {
   return [...counts].map(([list, n], i) => `${n} ${i ? '' : 'added '}to ${NAMES[list] ?? list}`).join(', ')
 }
 
+// The groom asks nothing (the maintainer, 2026-11-08 19:00: "groom should not ask questions, ever, it shoudl be an independent
+// operator, it grooms, it's responsibility is grooming, not doubting itself"): each case has an action it takes alone
+export const DECIDE = 'You decide every case yourself and ask nobody; report what you did, never a question. ' +
+  'When two decisions disagree, the newer decision wins; a Needs loop is broken by the DECISIONS order, the item the older ' +
+  'decision rules keeps its place. What no decision settles stays as it is. '
+
 const END = 'Never end your reply while something of yours runs. End with exactly one last line: READY groom, or ' +
   'FAILED groom · <why>.'
 
 // The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what
-// we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
+// we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved. How a
 // fold is done the same in both scopes: queue-add for the merged item, groom drop for each part (their queues are the
 // folders dev/queue/<lane>/)
 function foldRules(t: string, repo: string, scope: Scope): string {
@@ -57,21 +63,20 @@ function foldRules(t: string, repo: string, scope: Scope): string {
     `${t}/run-queue.sh queue-add <name> <file> ${lane} --force, then for each part still queued ${t}/run-queue.sh groom ` +
     `drop ${drop} "<part title start>" "folded into <the merged title>"` +
     (scope === 'tools' ? '.' : ' (a part still pending in the inbox: delete its file instead).')
-  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|refactor>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
     '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
     'parts, or a new wave; L and XL stay alone. ' +
     '(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain\'s head ' +
     'right after the last such item (Pinned: right after "<title>"). ' +
-    `(d) an item's kind follows the Kinds line in ${repo}/WORK.md's Rules for building; a wrong kind is asked about. ` +
+    `(d) an item's kind follows the Kinds line in ${repo}/WORK.md's Rules for building; a wrong kind you fix yourself ` +
+    `(${t}/run-queue.sh groom words: the item's text with the right kind). ` +
     `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and ` +
     'the oldest ' +
     "part's Queued: line. " +
-    `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/run-queue.sh groom ask ${ask} ` +
-    '"<title start>" "<the spec and its step>"), never dropped. ' +
+    "An item whose code a queued spec's later step rewrites anyway is left as it is, never dropped. " +
     'A queued app item that names a loose file for new code (new code goes in bin/<feature>/), or asks to raise ' +
-    'tests/architecture.json, is asked about the same way. ' +
+    'tests/architecture.json, is rewritten to follow the rule (groom words). ' +
     'An item is about 10 lines: what you\'ll see first, then the smallest build; an XL is split into parts, each its own item (a fold, an item with several content files, is built whole in one session, XL too).'
 }
 
@@ -82,11 +87,11 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   const moves = `A later or parked item whose reason is gone (an item done, an empty lane, a decision hold that ended) goes ` +
     `back: ${t}/run-queue.sh groom move ${list} "<title start>" queued "<why>"; a queued item that disagrees with a decision ` +
     `and is still valuable goes to later: ... later "<why>". Order only with a need, a pin or "Placed: last". `
-  const keep = moves + 'Leave everything else as it is: never change an item\'s words, except inside these folds, ' +
-    'never touch code, commit or push.'
+  const keep = moves + DECIDE + 'Leave everything else as it is: never change an item\'s words, except inside these folds ' +
+    'and for a kind or a rule above, never touch code, commit or push.'
   const folds = foldRules(t, repo, scope)
-  const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". Ask about each item it names in your lists: ` +
-    `${t}/run-queue.sh groom ask <list> "<new title start>" "could fold with <other title>: <shared files>". Never fold it yourself. `
+  const overlap = `For each new item run ${t}/run-queue.sh overlap "<title start>". It names the items that share files: ` +
+    'fold it, unless one is a Needs step of the other; items linked by Needs stay apart. '
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
       `session, started by the runner; nobody is watching. ${news} The list: the item files in ${t}/queue/tools/ ` +
@@ -96,8 +101,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
       `git -C ${t} log and the files in ${t}) or duplicated (another item asks the same; keep the one with the ` +
       "maintainer's words or the fuller spec), and proven: " +
       `${t}/run-queue.sh groom drop tools "<title start>" "<the proof in a few words: the commit or the other item>". ` +
-      `Against a spec, or two items to merge: ${t}/run-queue.sh groom ask tools "<title start>" "<the spec or the ` +
-      `other item, in a few words>"; the maintainer answers it. ${folds} ${keep} ${END}`
+      `${folds} ${keep} ${END}`
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
     `started by the runner; nobody is watching. ${news} The lists: the item files of the app queue (${t}/queue/app/), ` +
@@ -111,9 +115,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
     `proven: ${t}/run-queue.sh groom drop <queue|bugs|refactor> "<title start>" "<the proof in a few words: the commit, ` +
-    'the release or the other item>". Against a decision, or two items to merge: ' +
-    `${t}/run-queue.sh groom ask <queue|bugs|refactor> "<title start>" "<the decision or the other item, in a few ` +
-    `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
+    'the release or the other item>". ' + `${folds} ${keep} ${END}`
 }
 
 // What a groom session did, said in queue.log as "groom: <summary>" and told to the dev chat once when it did something (a

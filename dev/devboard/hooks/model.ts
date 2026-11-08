@@ -1,10 +1,10 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
 import type { RunnerState } from './reader/lanetable.ts'
-import type { Groom, Queue, QueueItem } from './queuemodel.ts'
+import type { Queue, QueueItem } from './queuemodel.ts'
 import type { GateMode, GatePiece, PaceLine, Usage } from './usagemodel.ts'
 
-export type { Groom, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage }
+export type { Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'

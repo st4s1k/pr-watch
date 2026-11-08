@@ -44,7 +44,7 @@ impl Case {
     }
 
     pub fn world(&self, fetch: impl Fn() -> Result<Value, String> + 'static) -> World {
-        World { tools: self.dir.clone(), claude: self.dir.join("home/.claude"), tz: tz(), fetch: Box::new(fetch) }
+        World { tools: self.dir.clone(), claude: self.dir.join("home/.claude"), tz: tz(), fetch: Box::new(fetch), kind: Box::new(|| None) }
     }
 
     pub fn at(&self, part: &str, name: &str) -> PathBuf {
@@ -76,6 +76,20 @@ impl Case {
     /// The same with Anthropic made up to answer `fetch`
     pub fn figures_with(&self, at: i64, fetch: impl Fn() -> Result<Value, String> + 'static) -> Value {
         serde_json::from_str(&figures_text(&self.world(fetch), at)).unwrap()
+    }
+
+    /// The same, with the login naming the plan `kind`
+    pub fn figures_as(&self, at: i64, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, String> + 'static) -> Value {
+        let mut world = self.world(fetch);
+        world.kind = Box::new(move || kind.map(str::to_string));
+        serde_json::from_str(&figures_text(&world, at)).unwrap()
+    }
+
+    /// The plain run's lines with the login naming the plan `kind`
+    pub fn report_as(&self, kind: Option<&'static str>, fetch: impl Fn() -> Result<Value, String> + 'static) -> Vec<String> {
+        let mut world = self.world(fetch);
+        world.kind = Box::new(move || kind.map(str::to_string));
+        report_text(&world, now()).lines().map(str::to_string).collect()
     }
 
     /// The plain run's lines of a world whose Anthropic answers `fetch`

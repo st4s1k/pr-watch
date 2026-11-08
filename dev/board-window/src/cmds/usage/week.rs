@@ -42,6 +42,8 @@ fn fetched(w: &World) -> Option<Map<String, Value>> {
     reading.insert("window_reset".into(), five.map_or(Value::Null, |f| f["resets_at"].clone()));
     reading.insert("week".into(), json!(num(seven.get("utilization")?)?));
     reading.insert("week_reset".into(), seven.get("resets_at")?.clone());
+    reading.insert("plan".into(), (w.kind)().map_or(Value::Null, |k| json!(k)));
+    reading.insert("five_hour".into(), json!(five.is_some()));
     Some(reading)
 }
 
@@ -224,21 +226,32 @@ pub struct Reading {
     pub window_reset: Option<i64>,
     pub source: Source,
     pub read_at: Option<i64>, // the last reading's moment; only the anchor has one
+    pub plan: Option<String>, // the plan's type as the login named it at the last live read
+    pub no_window: bool,      // the last live answer listed no 5 h window: the plan has none
+}
+
+/// The plan's type and whether it has no 5 h window, from the last live answer (usage-anchor.json, which every live read
+/// writes): an old file without the keys gives none and false (unknown keeps today's look)
+fn plan_of(w: &World) -> (Option<String>, bool) {
+    let a = w.json(&w.usage("usage-anchor.json")).unwrap_or(Value::Null);
+    (a["plan"].as_str().filter(|k| !k.is_empty()).map(str::to_string), a["five_hour"] == json!(false))
 }
 
 /// The week now: live with its tenths, else the last reading plus what was used since, else the calibration's estimate
 /// (after a refill, what was used since it); none with no calibration. `rows`: the last 7 days' replies (enough: the week
 /// and its last reading are within them)
 pub fn reading(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
-    if let Some(real) = live(w, now) {
+    let live = live(w, now);
+    let (plan, no_window) = plan_of(w); // after the live read: it may have just written the anchor
+    if let Some(real) = live {
         let window_reset = real.raw.get("window_reset").and_then(Value::as_str).and_then(|t| w.moment(t));
         let window = real.raw.get("window").and_then(Value::as_f64).map(|v| if window_reset.is_some() { v } else { 0.0 });
-        return Some(Reading { used: live_week(w, &real, now, rows), week: real.week, week_reset: real.week_reset, window, window_reset, source: Source::Live, read_at: None });
+        return Some(Reading { used: live_week(w, &real, now, rows), week: real.week, week_reset: real.week_reset, window, window_reset, source: Source::Live, read_at: None, plan, no_window });
     }
     let cal = w.json(&w.usage("usage-calibration.json"))?;
     if let Some(kept) = from_anchor(w, rows, &cal, now) {
         let (window, window_reset) = kept.window.map_or((None, None), |(p, r)| (Some(p), Some(r)));
-        return Some(Reading { used: kept.week, week: kept.week, week_reset: kept.week_reset, window, window_reset, source: Source::Anchor, read_at: Some(kept.at) });
+        return Some(Reading { used: kept.week, week: kept.week, week_reset: kept.week_reset, window, window_reset, source: Source::Anchor, read_at: Some(kept.at), plan, no_window });
     }
     let week_reset = week_reset_now(w, &cal, now)?;
     let since = line_start(w, week_reset, now);
@@ -248,7 +261,7 @@ pub fn reading(w: &World, now: i64, rows: &[Row]) -> Option<Reading> {
         Some((start, end)) if window_pct(start).is_some() => (window_pct(start), Some(end)),
         _ => (None, None),
     };
-    Some(Reading { used, week: used, week_reset, window, window_reset, source: Source::Estimate, read_at: None })
+    Some(Reading { used, week: used, week_reset, window, window_reset, source: Source::Estimate, read_at: None, plan, no_window })
 }
 
 /// [the week's % used, its reset]; none with no calibration

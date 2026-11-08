@@ -35,6 +35,8 @@ pub struct World {
     pub claude: PathBuf,
     pub tz: TimeZone,
     pub fetch: Box<dyn Fn() -> Result<Value, String>>,
+    /// The plan's type from Claude Code's login ("ultra"); none when it does not say. Asked only on a live fetch
+    pub kind: Box<dyn Fn() -> Option<String>>,
 }
 
 impl World {
@@ -45,7 +47,11 @@ impl World {
             Some(file) => Box::new(move || Ok(std::fs::read_to_string(&file).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null))),
             None => Box::new(plan::fetch),
         };
-        World { tools: tools.to_path_buf(), claude: crate::cmds::files::claude_dir(), tz: TimeZone::system(), fetch }
+        let kind: Box<dyn Fn() -> Option<String>> = match std::env::var_os("PRW_PLAN") {
+            Some(_) => Box::new(|| std::env::var("PRW_PLAN_TYPE").ok().filter(|k| !k.is_empty())),
+            None => Box::new(plan::kind),
+        };
+        World { tools: tools.to_path_buf(), claude: crate::cmds::files::claude_dir(), tz: TimeZone::system(), fetch, kind }
     }
 
     /// A file of usage/

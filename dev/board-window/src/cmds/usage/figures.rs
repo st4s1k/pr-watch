@@ -1,11 +1,11 @@
 // The usage figures for the devboard's Usage card and /progress (the item "The devboard's usage figures and its own eight
-// commands run in Rust", parts 4 and 5): the 5-hour window, the week, the pace, the gate's times and the builds' own use, as numbers.
+// commands run in Rust", parts 4 and 5): the 5-hour window when the plan has one, the week, the pace, the gate's times and the builds' own use, as numbers.
 // They are what the second line of `run-queue.sh usage` said in words; here they are made from the week's reading (week.rs)
 // and the gate's look (look.rs), never read back from words. Printed by `prw-dev run usage --figures` as JSON of a Result,
 // kept whole in state/.progress-usage by slow.rs. A number it cannot make is never 0: no calibration is an Err with its reason.
 use super::look::{looked, r1, said};
 use super::logs::{load_all, sum, Row};
-use super::week::{iso, line_start, reading, Source};
+use super::week::{iso, line_start, reading, Reading, Source};
 use super::{World, DAY, HOUR, WEEK};
 use crate::reader::gaterule::Gate;
 use serde::{Deserialize, Serialize};
@@ -53,6 +53,12 @@ pub struct Figures {
     /// Auto: the builds have no limit now (from the free moment to the reset)
     #[serde(default)]
     pub no_limit: bool,
+    /// The plan's name as shown ("Ultra"); "" when the login did not say
+    #[serde(default)]
+    pub plan: String,
+    /// The plan has no 5 h window: the last live answer listed none
+    #[serde(default)]
+    pub no_window: bool,
 }
 
 impl Figures {
@@ -71,6 +77,31 @@ fn whole(x: f64) -> f64 {
     format!("{x:.0}").parse().unwrap_or(x)
 }
 
+/// A plan's type as it is shown: its first letter upper ("ultra" is "Ultra")
+fn shown(kind: &str) -> String {
+    let mut chars = kind.chars();
+    chars.next().map_or(String::new(), |c| c.to_uppercase().chain(chars).collect())
+}
+
+/// Keep the estimate honest for when the live numbers fail: the week's units per %, and the window's when the plan has a
+/// window of 1 % or more; the old file's window keys stay while the plan may have one, and go when it has none
+fn keep_calibration(w: &World, r: &Reading, rows: &[Row], now: i64) {
+    let file = w.usage("usage-calibration.json");
+    let mut cal = w.json(&file).and_then(|c| c.as_object().cloned()).unwrap_or_default();
+    let week_units = sum(rows, |row| row.at >= line_start(w, r.week_reset, now));
+    cal.insert("at".into(), json!(iso(now)));
+    cal.insert("week_reset".into(), json!(iso(r.week_reset)));
+    cal.insert("week_per_pct".into(), json!(week_units / r.week));
+    if let (Some(window), Some(window_reset)) = (r.window.filter(|v| *v >= 1.0), r.window_reset) {
+        cal.insert("window_reset".into(), json!(iso(window_reset)));
+        cal.insert("window_per_pct".into(), json!(sum(rows, |row| row.at >= window_reset - 5 * HOUR) / window));
+    } else if r.no_window {
+        cal.remove("window_reset");
+        cal.remove("window_per_pct");
+    }
+    w.put(&file, &serde_json::Value::Object(cal));
+}
+
 /// The figures at `now`; why not when there is no live reading and no calibration to estimate from
 pub fn figures(w: &World, now: i64) -> Result<Figures, String> {
     let rows = load_all(w, now - WEEK); // as the plain run each minute, so the cache keeps the same files
@@ -87,16 +118,8 @@ pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, 
         return Err("the calibration has 0 units in 1 % of the week: run-queue.sh usage --calibrate again".into());
     }
     let pace = looked(w, &g, rows, r.used, r.week_reset, now);
-    if let (Source::Live, Some(window), Some(window_reset)) = (r.source, r.window, r.window_reset) {
-        if r.week >= 1.0 && window >= 1.0 {
-            // keep the estimate honest for when the live numbers fail
-            let week_units = sum(rows, |row| row.at >= line_start(w, r.week_reset, now));
-            let window_units = sum(rows, |row| row.at >= window_reset - 5 * HOUR);
-            w.put(
-                &w.usage("usage-calibration.json"),
-                &json!({"at": iso(now), "week_reset": iso(r.week_reset), "window_reset": iso(window_reset), "week_per_pct": week_units / r.week, "window_per_pct": window_units / window}),
-            );
-        }
+    if r.source == Source::Live && r.week >= 1.0 {
+        keep_calibration(w, &r, rows, now);
     }
     let time = |at: Option<i64>| at.map_or(String::new(), |at| said(w, at, "%a %H:%M"));
     let refill = line_start(w, r.week_reset, now);
@@ -124,6 +147,8 @@ pub(super) fn figures_of(w: &World, now: i64, rows: &[Row]) -> Result<(Figures, 
         read_at: r.read_at.map_or(String::new(), |at| said(w, at, "%a %H:%M")),
         refill: if refill > r.week_reset - WEEK { said(w, refill, "%a %H:%M") } else { String::new() },
         no_limit: pace.no_limit,
+        plan: r.plan.as_deref().map_or(String::new(), shown),
+        no_window: r.no_window,
         left_a_day: Some(whole((100.0 - r.week) / ((r.week_reset - now) as f64 / DAY as f64).max(0.01))),
     };
     Ok((figures, r.used, r.week_reset))

@@ -1,12 +1,13 @@
 // The lanes under the Queues title, each a card under its header (Features, Bugs, Tests, Tools, Refactor: its state as a
 // pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
-use crate::cards::{line, part, rule, section, Head};
+use crate::cards::{part, section, Head};
 use crate::controls::{action, Kind};
 use crate::run::Then;
 use crate::sessionview;
 use crate::lanecmd::{mark_seen, suite_log, unpark_command};
 use crate::testruns;
+use crate::topicscard;
 use crate::queuecard;
 use crate::later::later;
 use crate::flight::flight;
@@ -22,16 +23,18 @@ use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 
 pub fn all(ui: &mut Ui, b: &mut Board) {
-    line(ui);
-    rule(ui, "Queues");
     let r = b.read.clone();
     let unit = usage(&r).week_unit; // the week's unit once for the five lanes
-    for (i, l) in lanes(&r).iter().enumerate() {
-        if i > 0 {
-            ui.add_space(LANE_GAP);
+    // one fold for the whole group, open at first and kept like the others; each lane keeps its own inside it
+    section(ui, b, false, Head::new("QUEUES", "Queues"), |_, _| {}, |ui, b| {
+        for (i, l) in lanes(&r).iter().enumerate() {
+            if i > 0 {
+                ui.add_space(LANE_GAP);
+            }
+            lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
         }
-        lane(ui, b, l, i == 0, unit); // the first lane comes right under the title: no line between them
-    }
+    });
+    topicscard::topics(ui, b); // a sibling of Queues, not inside it
 }
 
 fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {

@@ -95,6 +95,7 @@ pub mod theme;
 mod testruns;
 mod tips;
 pub mod topics;
+mod topicscard;
 mod tree;
 mod usage;
 mod week;
@@ -142,6 +143,7 @@ pub struct Board {
     pub failed: Vec<seen::Failed>, // a press that failed, said in Notifications until dismissed
     pub news: Option<whatsnew::News>, // what changed since the last window, told once in Notifications
     pub seen: seen::Seen, // the notifications dismissed or marked seen: kept in state/.board-seen.json once keep_seen ran, else memory only
+    pub topics: Option<Vec<topics::Topic>>, // dev/topics read at each regular read (topicscard.rs); None: read again at the next frame
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
     pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
@@ -213,6 +215,7 @@ impl Board {
             failed: vec![],
             seen: seen::Seen::default(),
             news: None,
+            topics: None,
             tools: None,
             web: String::new(),
             suite: None,
@@ -287,6 +290,7 @@ impl Board {
                 chart::fill(&mut read);
                 self.holds.over(&mut read);
                 self.read = Arc::new(read);
+                self.topics = None;
                 self.undo.clear();
                 self.read_failed = false;
                 // a switch or a pick shows what the files say again (one a command changed, or another way did)

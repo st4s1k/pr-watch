@@ -59,10 +59,9 @@ fn notifications_goes_when_all_are_seen() {
 fn a_table_row_is_one_control_high_and_a_pill_is_smaller_than_its_row() {
     let h = board(WIDE);
     // the runners' rows: the step from one name to the next is a row and the gap
-    let (a, b) = (
-        h.get_by_label("Bug runner").rect(),
-        h.get_by_label("Tests runner").rect(),
-    );
+    let runners = card(&h, "RUNNERS").frame;
+    let named = |n: &str| h.query_all_by_label(n).map(|x| x.rect()).find(|r| runners.contains(r.center())).unwrap(); // the lane titles say them too
+    let (a, b) = (named("Bugs"), named("Tests"));
     assert!(
         (b.center().y - a.center().y - (ROW + GAP)).abs() <= 0.5,
         "a runner's row is not {ROW} high: {}",

@@ -4,15 +4,15 @@
 //! of whose subtasks is done or merged, one at least merged. Nothing under a story that is not yours.
 use std::collections::{HashMap, HashSet};
 
+use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::{door, keep};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use serde_json::Value;
 
-use crate::flow::TABLE;
 use crate::order::ENDED;
 use crate::read;
+use crate::ticket::Ticket;
 
 pub const POINTS: [&str; 4] = ["start", "pr", "merge", "story"];
 pub const WORDS: [(&str, &str); 4] = [
@@ -67,10 +67,9 @@ pub fn foreign(read: &Value) -> HashSet<String> {
 /// The ticket's session reported its PR (`step <KEY> pr`, or a step after it). A PR nobody's session opened is no
 /// point: the old app wrote nothing to Jira for it.
 fn reported(conn: &Connection, key: &str) -> bool {
-    door::read(conn, TABLE, key)
-        .ok()
-        .flatten()
-        .is_some_and(|kept| ENDED.contains(&kept.state.as_str()))
+    Ticket::of(conn, key)
+        .step_word()
+        .is_some_and(|step| ENDED.contains(&step.as_str()))
 }
 
 pub fn found(conn: &Connection, read: &Value) -> Vec<(String, &'static str, String)> {

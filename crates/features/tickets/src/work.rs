@@ -3,7 +3,6 @@
 //! click is one move of the ticket's step by you, with the version the page showed, written before anything starts.
 use std::path::{Path, PathBuf};
 
-use prw_core::door::{self, Call};
 use prw_core::git::Git;
 use prw_core::jira::Jira;
 use prw_core::session::client;
@@ -18,9 +17,9 @@ use prw_sessions::record::{self, Record};
 use serde_json::{json, Value};
 
 use crate::event::StepEvent;
-use crate::flow::{live_sessions_of, TABLE};
+use crate::ticket::Ticket;
 use crate::{
-    branches, button, claims, click, ended, left, others, pick, pickcode, prs, read, sprintmove,
+    branches, button, claims, ended, left, others, pick, pickcode, prs, read, sprintmove,
     startfiles, who,
 };
 
@@ -50,50 +49,6 @@ pub fn keep_work(conn: &mut Connection, key: &str, work: &Work) -> Result<(), St
         &json!({"repo": work.repo, "folder": work.folder}).to_string(),
     )
     .map_err(|failure| failure.line)
-}
-
-/// The kept step of `key`: its state, none before a start.
-pub(crate) fn step_of(conn: &Connection, key: &str) -> Option<String> {
-    door::read(conn, TABLE, key)
-        .ok()
-        .flatten()
-        .map(|kept| kept.state)
-        .filter(|state| !state.is_empty())
-}
-
-fn move_by_you(
-    conn: &mut Connection,
-    reg: &Registry,
-    (key, event): (&str, StepEvent),
-    version: Option<i64>,
-    now: i64,
-) -> Result<(), String> {
-    move_as(conn, reg, (key, event, "you"), version, now)
-}
-
-fn move_as(
-    conn: &mut Connection,
-    reg: &Registry,
-    (key, event, by): (&str, StepEvent, &str),
-    version: Option<i64>,
-    now: i64,
-) -> Result<(), String> {
-    let call = Call {
-        tbl: TABLE,
-        key,
-        event: event.as_str(),
-        by,
-        version,
-        why: Some(if by == "you" {
-            "pressed on My tickets"
-        } else {
-            "Plan by itself"
-        }),
-        job_kind: None,
-    };
-    door::move_key(conn, reg, &call, now)
-        .map(|_| ())
-        .map_err(|failure| failure.line)
 }
 
 /// The repos of the parent's merged PRs that changed code (a docs-only PR says nothing of where the work is).
@@ -327,8 +282,9 @@ pub fn start_by(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    let pinned = click::pinned(conn, key, version)?;
-    match step_of(conn, key).as_deref() {
+    let ticket = Ticket::of(conn, key);
+    let pinned = ticket.pinned(version)?;
+    match ticket.step_word().as_deref() {
         None => {}
         Some("stopped") if by == "you" => return resume(state_dir, reg, conn, key, version, now),
         Some(_) if by == "you" && ended::of(state_dir, conn, key).is_some() => {
@@ -363,7 +319,7 @@ pub fn start_by(
     if let Ok(jira) = Jira::open(state_dir) {
         sprintmove::attempt(state_dir, &jira, row, &rows); // a future sprint's ticket joins the active one
     }
-    move_as(conn, reg, (key, StepEvent::Read, by), pinned, now)?;
+    ticket.move_as((conn, reg), (StepEvent::Read, by), pinned, now)?;
     keep_work(conn, key, &work)?;
     left::keep_sprint(conn, row);
     match launch_plan(state_dir, row, &work, false) {
@@ -372,7 +328,7 @@ pub fn start_by(
             Ok(said)
         }
         Err(why) => {
-            let _ = door::forget(conn, TABLE, key);
+            let _ = ticket.forget(conn);
             Err(why)
         }
     }
@@ -382,7 +338,7 @@ pub fn start_by(
 /// session starts. Done for a subtask whose sibling ended and for a ticket you let go.
 pub fn begin_plan(state_dir: &Path, conn: &mut Connection, row: &Value) -> Result<String, String> {
     let key = row["key"].as_str().unwrap_or("");
-    if !live_sessions_of(conn, key).is_empty() {
+    if !Ticket::of(conn, key).sessions(conn).is_empty() {
         return Ok(format!("{key}: a session works on it"));
     }
     if let Some(line) = on_it(state_dir, conn, key)? {
@@ -417,9 +373,11 @@ pub fn stop(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    let pinned = click::pinned(conn, key, version)?;
-    move_by_you(conn, reg, (key, StepEvent::Stop), pinned, now)?;
-    let ended: Vec<String> = live_sessions_of(conn, key)
+    let ticket = Ticket::of(conn, key);
+    let pinned = ticket.pinned(version)?;
+    ticket.move_as((conn, reg), (StepEvent::Stop, "you"), pinned, now)?;
+    let ended: Vec<String> = Ticket::of(conn, key)
+        .sessions(conn)
         .iter()
         .filter_map(|session| {
             end::close(conn, state_dir, session)
@@ -449,18 +407,19 @@ pub fn resume(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    let pinned = click::pinned(conn, key, version)?;
+    let ticket = Ticket::of(conn, key);
+    let pinned = ticket.pinned(version)?;
     let session =
         last_session(conn, key).ok_or_else(|| format!("{key} has no session to resume"))?;
     if let Some(line) = on_it(state_dir, conn, key)? {
         return Err(line);
     }
-    move_by_you(conn, reg, (key, StepEvent::Resume), pinned, now)?;
+    ticket.move_as((conn, reg), (StepEvent::Resume, "you"), pinned, now)?;
     let said = format!("{key}: resumed, session {} goes on", session.id);
     match launch::resume_with(state_dir, &session.id, "Go on where you stopped.") {
         Ok(()) => Ok(said),
         Err(why) => {
-            let _ = move_by_you(conn, reg, (key, StepEvent::Stop), None, now);
+            let _ = ticket.move_as((conn, reg), (StepEvent::Stop, "you"), None, now);
             Err(why)
         }
     }
@@ -475,7 +434,7 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
             "{key}: building; no session of PR Watch's is on it to go on"
         ));
     };
-    for live in live_sessions_of(conn, key) {
+    for live in Ticket::of(conn, key).sessions(conn) {
         end::close(conn, state_dir, &live)?;
     }
     if session.kind == "build" {
@@ -513,7 +472,8 @@ pub fn tell(
         .or_else(|| last_session(conn, &others::story_of(conn, key)))
         .ok_or_else(|| format!("{key} has no session"))?;
     let text = &prw_sessions::story::added(state_dir, &session, text);
-    if live_sessions_of(conn, &session.key)
+    if Ticket::of(conn, &session.key)
+        .sessions(conn)
         .iter()
         .any(|one| one.id == session.id)
     {

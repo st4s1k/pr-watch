@@ -13,8 +13,7 @@ use prw_sessions::record::Record;
 use prw_sessions::{now as turn, tell};
 
 use crate::dialog;
-use crate::flow::live_sessions_of;
-use crate::work::step_of;
+use crate::ticket::Ticket;
 
 /// Messages to a session a start; after the second it is left as before.
 const LIMIT: u32 = 2;
@@ -87,7 +86,7 @@ fn items(conn: &Connection, key: &str, session: &Record) -> &'static str {
         .ok()
         .flatten()
         .is_some_and(|kept| kept.state == "asked");
-    let Some(items) = step_of(conn, key).as_deref().and_then(open) else {
+    let Some(items) = Ticket::of(conn, key).step_word().as_deref().and_then(open) else {
         return "";
     };
     if asked || session.event == "approval" || dialog::read(&session.claude).is_some() {
@@ -116,7 +115,7 @@ pub fn run(state_dir: &Path, conn: &mut Connection, now: i64) {
     keys.sort();
     keys.dedup();
     for key in keys {
-        let Some(session) = live_sessions_of(conn, &key).pop() else {
+        let Some(session) = Ticket::of(conn, &key).sessions(conn).pop() else {
             continue;
         };
         let (count, last) = sent(conn, &key, session.began);

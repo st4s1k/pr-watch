@@ -1,0 +1,233 @@
+//! A ticket as prw holds it: its key and the row the door kept for its step. Its actions are methods: callers ask the
+//! ticket to move, they do not build the door's call. A ticket with no step yet has no row; its first move makes one.
+use std::collections::HashMap;
+
+use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::store::Connection;
+use prw_core::table::{Owner, Registry};
+use prw_sessions::record::{self, Record};
+use serde_json::Value;
+
+use crate::event::StepEvent;
+use crate::flow::TABLE;
+use crate::step::{self, Step};
+
+pub const STALE: &str = "This ticket changed: reload";
+
+/// The version a click carries: a number, or the text of one. Anything else read nothing the table has.
+fn version_of(sent: &Value) -> Option<i64> {
+    sent.as_i64().or_else(|| sent.as_str()?.trim().parse().ok())
+}
+
+/// Whether a live session works on a ticket: it plans or builds.
+fn is_work(one: &Record) -> bool {
+    one.kind == "build" || one.kind == "plan"
+}
+
+pub struct Ticket {
+    key: String,
+    kept: Option<Kept>,
+}
+
+impl Ticket {
+    /// The ticket `key` with the step row kept for it, if it has one.
+    pub fn of(conn: &Connection, key: &str) -> Ticket {
+        Ticket {
+            key: key.into(),
+            kept: door::read(conn, TABLE, key).ok().flatten(),
+        }
+    }
+
+    /// The tickets of `rows` that have a step, by key.
+    pub fn with_steps(conn: &Connection, rows: &[&Value]) -> HashMap<String, Ticket> {
+        rows.iter()
+            .filter_map(|row| row["key"].as_str())
+            .map(|key| (key.to_string(), Ticket::of(conn, key)))
+            .filter(|(_, ticket)| ticket.has_step())
+            .collect()
+    }
+
+    /// The ticket keys (a subtask's too) a plan or build session is alive on.
+    pub fn working_keys(conn: &Connection) -> Vec<String> {
+        record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(is_work)
+            .map(|one| one.key)
+            .collect()
+    }
+
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    pub fn has_step(&self) -> bool {
+        self.kept
+            .as_ref()
+            .is_some_and(|kept| !kept.state.is_empty())
+    }
+
+    /// The word the db keeps for its step; empty with none.
+    pub fn id(&self) -> &str {
+        self.kept.as_ref().map_or("", |kept| kept.state.as_str())
+    }
+
+    /// The word the row keeps, empty or not; none when the ticket has no row.
+    pub fn kept_state(&self) -> Option<&str> {
+        self.kept.as_ref().map(|kept| kept.state.as_str())
+    }
+
+    /// The word the db keeps for its step, none before a start.
+    pub fn step_word(&self) -> Option<String> {
+        self.has_step().then(|| self.id().to_string())
+    }
+
+    /// The step the db word names, if it names one.
+    pub fn step(&self) -> Option<Step> {
+        step::parse(self.id())
+    }
+
+    /// When the step was entered, if it has one.
+    pub fn since(&self) -> Option<i64> {
+        self.kept
+            .as_ref()
+            .filter(|kept| !kept.state.is_empty())
+            .map(|kept| kept.since)
+    }
+
+    /// The row's version; 0 with none.
+    pub fn version(&self) -> i64 {
+        self.kept.as_ref().map_or(0, |kept| kept.version)
+    }
+
+    /// Takes the ticket out of the step table: it has no step and starts over.
+    pub fn forget(&self, conn: &mut Connection) -> Result<bool, String> {
+        door::forget(conn, TABLE, &self.key).map_err(|failure| failure.line)
+    }
+
+    /// The plan and build sessions of this ticket alive now.
+    pub fn sessions(&self, conn: &Connection) -> Vec<Record> {
+        record::live(conn)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|one| one.key == self.key && is_work(one))
+            .collect()
+    }
+
+    /// The version a click pinned: none when it sent none (a script or a test), the kept one when it matches. A click
+    /// that read another version is refused as stale.
+    pub fn pinned(&self, sent: &Value) -> Result<Option<i64>, String> {
+        if sent.is_null() {
+            return Ok(None);
+        }
+        let read = version_of(sent).ok_or(STALE)?;
+        if read == self.version() {
+            Ok(Some(read))
+        } else {
+            Err(STALE.into())
+        }
+    }
+
+    /// The door's call for `event` on this ticket's step by `by`, with the optional parts left out.
+    fn call<'a>(&'a self, event: StepEvent, by: &'a str) -> Call<'a> {
+        Call {
+            tbl: TABLE,
+            key: &self.key,
+            event: event.as_str(),
+            by,
+            version: None,
+            why: None,
+            job_kind: None,
+        }
+    }
+
+    /// The door's move for `call`; a Build it also shows in the mirror.
+    fn send(
+        &self,
+        (conn, reg): (&mut Connection, &Registry),
+        call: &Call,
+        now: i64,
+    ) -> Result<Moved, String> {
+        let moved = door::move_key(conn, reg, call, now).map_err(|failure| failure.line)?;
+        if call.event == StepEvent::BuildIt.as_str() {
+            crate::mirror::built(conn, &self.key, call.by, now);
+        }
+        Ok(moved)
+    }
+
+    /// `event` on this ticket's step by `by`, the job of the state it leads to named for the door.
+    pub fn advance(
+        &self,
+        (conn, reg): (&mut Connection, &Registry),
+        (event, why): (StepEvent, &str),
+        by: &str,
+        now: i64,
+    ) -> Result<Moved, String> {
+        // the job of the state the event leads to: asked of the table before the move
+        let job_kind = reg.table(TABLE).and_then(|table| {
+            let to = table
+                .next_from(self.kept.as_ref()?.state.as_str())
+                .find(|row| row.event == event.as_str())?
+                .to;
+            match table.state(to)?.owner {
+                Owner::Session(kind) => Some(kind),
+                Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+            }
+        });
+        let call = Call {
+            why: Some(why),
+            job_kind,
+            ..self.call(event, by)
+        };
+        self.send((conn, reg), &call, now)
+    }
+
+    /// A click of My tickets: `event` as you, pinned to the version the page showed. (ok, the line when not): a click
+    /// with no version moves on whatever is kept, one with another version is refused as stale.
+    pub fn press(
+        &self,
+        at: (&mut Connection, &Registry),
+        event: StepEvent,
+        version: &Value,
+        now: i64,
+    ) -> (bool, String) {
+        match self
+            .pinned(version)
+            .and_then(|pinned| self.move_as(at, (event, "you"), pinned, now))
+        {
+            Ok(()) => (true, String::new()),
+            Err(line) => (false, line),
+        }
+    }
+
+    /// `event` as `by`, pinned to `version` when given: you press, or the app's Plan by itself starts it.
+    pub fn move_as(
+        &self,
+        at: (&mut Connection, &Registry),
+        (event, by): (StepEvent, &str),
+        version: Option<i64>,
+        now: i64,
+    ) -> Result<(), String> {
+        let call = Call {
+            version,
+            why: Some(if by == "you" {
+                "pressed on My tickets"
+            } else {
+                "Plan by itself"
+            }),
+            ..self.call(event, by)
+        };
+        self.send(at, &call, now).map(|_| ())
+    }
+
+    /// A subtask whose sibling is not done waits for it: the check starts its plan when the sibling ends.
+    pub fn wait(&self, at: (&mut Connection, &Registry), now: i64) -> Option<String> {
+        let call = Call {
+            why: Some("its sibling is not done"),
+            ..self.call(StepEvent::Wait, "app")
+        };
+        self.send(at, &call, now)
+            .ok()
+            .map(|_| format!("{}: waits for its sibling", self.key))
+    }
+}

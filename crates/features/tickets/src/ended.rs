@@ -15,8 +15,8 @@ use prw_sessions::record::{self, Record};
 use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
-use crate::flow::live_sessions_of;
-use crate::work::{last_session, step_of};
+use crate::ticket::Ticket;
+use crate::work::last_session;
 use crate::{auto, prs, read, testing, work};
 
 /// The steps whose session has work to do: its end leaves the ticket with nobody on it.
@@ -46,8 +46,11 @@ fn over(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 /// The session of `key` that ended and left it with nobody on it, none while one runs, the step moved on, its owner
 /// reported its done or the ticket is over (`over`).
 pub fn of(state_dir: &Path, conn: &Connection, key: &str) -> Option<Record> {
-    step_of(conn, key).filter(|step| WORKING.contains(&step.as_str()))?;
-    if !live_sessions_of(conn, key).is_empty() {
+    let ticket = Ticket::of(conn, key);
+    ticket
+        .step_word()
+        .filter(|step| WORKING.contains(&step.as_str()))?;
+    if !ticket.sessions(conn).is_empty() {
         return None;
     }
     last_session(conn, key)

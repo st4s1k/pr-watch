@@ -92,7 +92,7 @@ fn prompt(launch: &Value) -> String {
 }
 
 fn start_pass(w: &World, number: &str, full: bool) -> testkit::Run {
-    let session = format!("review-orders-{number}");
+    let session = format!("orders-{number}-review");
     let mut words = vec!["review", "start-pass", "orders", number];
     if full {
         words.push("--full");
@@ -115,7 +115,7 @@ fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
 
     // the first pass: a new session, the opening line and the words, without --full
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
     let first = prompt(&w.launches("rev", 1)[0]);
     assert!(first.contains("Use the pr-review skill"), "{first}");
     assert!(first.contains("at head h201"), "{first}");
@@ -141,8 +141,8 @@ fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
         !new_claude.is_empty() && new_claude != first_claude,
         "{args:?}"
     );
-    assert_eq!(common::flag(args, "--name"), "review-orders-201-2");
-    assert_eq!(w.state_of("review-orders-201"), "ended");
+    assert_eq!(common::flag(args, "--name"), "orders-201-review-2");
+    assert_eq!(w.state_of("orders-201-review"), "ended");
     let heard = prompt(&second);
     assert!(heard.contains("Use the pr-review skill"), "{heard}");
     assert!(
@@ -150,7 +150,7 @@ fn review_now_starts_a_new_session_with_the_whole_prompt_and_full() {
         "{heard}"
     );
     let run = w.run(
-        &[("PR_WATCH_BACKGROUND", "review-orders-201-2")],
+        &[("PR_WATCH_BACKGROUND", "orders-201-review-2")],
         "",
         &["review", "start-pass", "orders", "201", "--full"],
     );
@@ -222,7 +222,7 @@ fn automatic_review_queues_only_what_the_winning_level_starts() {
         4,
     );
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
 
     // a rule Full review over the switched-off repo queues its PRs
     let w = world(
@@ -230,7 +230,7 @@ fn automatic_review_queues_only_what_the_winning_level_starts() {
         4,
     );
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-202"]);
+    assert_eq!(running(&w), ["orders-202-review"]);
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn a_not_reviewed_pr_never_starts_without_review_now() {
     // a pass queued before the PR became Not reviewed is dropped when a worker frees up, never started without --full
     let w = world(r#"}]}"#, 1);
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
     assert_eq!(w.launches("rev", 1).len(), 1);
     w.s.config(&config(
         r#", "review_level": "comments", "auto_review": false}], "groups": {"Core": ["bob", "dee"]}, "rules": [{"group": "Core", "review_level": "none"}]}"#,

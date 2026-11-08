@@ -15,8 +15,8 @@ const FIXING: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "ac
 const T0: &str = "2026-11-02T10:00:00Z";
 const T1: &str = "2026-11-02T10:01:00Z";
 const T10: &str = "2026-11-02T10:10:00Z";
-const FIX: &str = "fix-ORD-5-orders-167";
-const REVIEW: &str = "review-ORD-5-orders-167";
+const FIX: &str = "ORD-5-orders-167-fix";
+const REVIEW: &str = "ORD-5-orders-167-review";
 
 fn log_of(w: &World, tag: &str) -> String {
     std::fs::read_to_string(w.log(tag)).unwrap_or_default()

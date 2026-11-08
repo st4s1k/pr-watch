@@ -76,7 +76,7 @@ fn a_claimed_ticket_gets_no_check_session_until_it_is_let_go() {
     assert!(actions(&w.s).contains("left alone: ORD-5 is claimed"));
     ctl(&w.s, "unclaim-ticket");
     check(&w);
-    assert!(w.session("check-ORD-5-orders-167").is_some());
+    assert!(w.session("ORD-5-orders-167-check").is_some());
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn a_session_of_yours_on_the_ticket_holds_the_check_session_until_it_ends() {
     assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
     std::fs::remove_file(session).unwrap();
     check(&w);
-    assert!(w.session("check-ORD-5-orders-167").is_some());
+    assert!(w.session("ORD-5-orders-167-check").is_some());
 }
 
 #[test]

@@ -58,7 +58,7 @@ fn plan_by_itself_starts_to_do_tickets_inside_the_working_hours_up_to_sessions_a
     check_with(&w, IN, "auto");
     assert_eq!(state_of(&w, "API-10"), "read");
     assert!(
-        w.session("plan-API-10-orders").is_some(),
+        w.session("API-10-orders-plan").is_some(),
         "its plan session"
     );
     for key in ["API-11", "API-12", "API-13"] {
@@ -68,7 +68,7 @@ fn plan_by_itself_starts_to_do_tickets_inside_the_working_hours_up_to_sessions_a
     assert_eq!(state_of(&w, "API-11"), "", "no room: Sessions at once is 1");
 
     // its PR is open: the session no longer counts, the next one starts
-    let id = ("plan-API-10-orders", "auto");
+    let id = ("API-10-orders-plan", "auto");
     for word in ["plan", "planned", "build", "test", "pr"] {
         let words = ["step", "API-10", word];
         if word == "build" {
@@ -103,7 +103,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let server = serve(&w, "build");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-10"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-10-orders", "build");
+    let id = ("API-10-orders-plan", "build");
     for word in ["plan", "planned"] {
         assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
     }

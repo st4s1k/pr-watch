@@ -111,7 +111,7 @@ Key `auto_rebase.on`, default `false`.
 
 A PR of yours in conflict with main gets its own conflict session, as **Solve** on its card does, once per main and PR
 head. PR Watch rebases the PR in its own clone first; a conflict it has seen you solve before is replayed and pushed,
-no session. Any other starts a session named `conflict-<ticket>-<repo>-<pr>` with the conflict as its one job: it solves
+no session. Any other starts a session named `<ticket>-<repo>-<pr>-conflict` with the conflict as its one job: it solves
 the files, stages them and says so, and PR Watch pushes with a lease. If it cannot tell which side should win, it gives
 the conflict back as a call. Nothing is sent to a session that is working on something else. Off: a conflict waits for
 your **Solve**.

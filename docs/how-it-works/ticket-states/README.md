@@ -59,18 +59,18 @@ With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · yo
 
 ## Sessions
 
-This is the plan. Today a ticket's session is named `plan-ABC-11-api` (`build-` for a start after Build it) and a PR's fix session `fix-ABC-11-api-201`. The conflict and failing-check passes start their own Claude sessions. Nothing else starts one. The app's own code does the rest.
+This is the plan. Today a ticket's session is named `ABC-11-api-plan`, its build after Build it `ABC-11-api-build`, and a PR's fix session `ABC-11-api-201-fix`. The conflict and failing-check passes start their own Claude sessions. Nothing else starts one. The app's own code does the rest.
 
 | # | Session | Name | Owns | Starts when | Ends when |
 |---|---|---|---|---|---|
-| 1 | plan | `plan-ABC-11-api` | Reading, Planning | Start, or the Plan switch | the plan is written |
-| 2 | build | `build-ABC-11-api` (the plan session's conversation) | Building, Testing, Finishing | Build it, or the Build switch | Done |
-| 3 | review | `review-ABC-11-api-201` | In review | the PR opens, or a push | the findings are written |
-| 4 | fix | `fix-ABC-11-api-201` | Fixing | findings or a comment, with Auto-fix | the fixes are staged |
-| 5 | conflict | `conflict-ABC-11-api-201` | Conflicts with main | a trial merge conflicts and git cannot replay it | solved and staged, or Your call |
-| 6 | check | `check-ABC-11-api-201` | Check failing | a required check stays red after one rerun | the fix is staged, or you are told |
+| 1 | plan | `ABC-11-api-plan` | Reading, Planning | Start, or the Plan switch | the plan is written |
+| 2 | build | `ABC-11-api-build` (goes on in the plan session's conversation) | Building, Testing, Finishing | Build it, or the Build switch | Done |
+| 3 | review | `ABC-11-api-201-review` | In review | the PR opens, or a push | the findings are written |
+| 4 | fix | `ABC-11-api-201-fix` | Fixing | findings or a comment, with Auto-fix | the fixes are staged |
+| 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and git cannot replay it | solved and staged, or Your call |
+| 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after one rerun | the fix is staged, or you are told |
 
-A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers repeat across repos. With no PR yet, there is no PR part; with no ticket, no ticket part (`fix-api-201`). A second session for the same job adds its round (`fix-ABC-11-api-201-2`). Ticket keys keep their case; the rest is lower case.
+A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. The repo is there because PR numbers repeat across repos. With no PR yet, there is no PR part; with no ticket, no ticket part (`api-201-fix`). Old sessions keep their old names. A second session for the same job adds its round (`ABC-11-api-201-fix-2`). Ticket keys keep their case; the rest is lower case.
 
 ## What PR Watch does with it now
 

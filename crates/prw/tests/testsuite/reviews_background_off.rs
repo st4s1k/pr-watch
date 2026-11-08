@@ -34,5 +34,5 @@ fn background_off_queues_the_passes_and_starts_none_but_review_now_still_starts_
         .iter()
         .map(|one| one["id"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(live, ["review-orders-201"], "only the asked pass starts");
+    assert_eq!(live, ["orders-201-review"], "only the asked pass starts");
 }

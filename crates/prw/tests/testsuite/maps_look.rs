@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 
 use crate::parity_reviews::serve;
 
-const ID: &str = "review-orders-201";
+const ID: &str = "orders-201-review";
 
 fn get(server: &common::server::Server, path: &str) -> common::server::Reply {
     server.api("GET", path, &json!({}))

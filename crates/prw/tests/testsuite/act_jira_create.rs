@@ -15,7 +15,7 @@ fn a_ticket_is_created_once_on_your_press_and_a_likely_duplicate_waits_for_your_
     let before = jira.writes().len();
     let server = serve_at(&w, "act", T0);
     let id = open(&server, "New ticket", json!({"about": "retry"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let run = |words: &[&str]| say(&w, (&session, "act"), words);
 
     // the edits, the card and the preview send nothing

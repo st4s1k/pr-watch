@@ -14,7 +14,7 @@ fn a_pr_that_waited_long_says_since_when_and_a_running_pass_says_when_its_limit_
     let w = World::new(CONFIG);
     github(&w);
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"], "one worker: 202 waits");
+    assert_eq!(running(&w), ["orders-201-review"], "one worker: 202 waits");
     check(&w, MIN_16);
     let server = serve(&w, MIN_16);
     let state = status(&server);

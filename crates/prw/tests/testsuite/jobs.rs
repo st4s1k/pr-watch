@@ -24,9 +24,9 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
     );
     assert_eq!(fix["version"], 1);
     assert_eq!(fix["result"], "started");
-    assert_eq!(fix["id"], "fix-API-1-orders-121");
+    assert_eq!(fix["id"], "API-1-orders-121-fix");
     let listed = w
-        .session("fix-API-1-orders-121")
+        .session("API-1-orders-121-fix")
         .expect("it runs in a host");
     assert_eq!(listed["pr"], "orders#121");
     assert_eq!(listed["job"], "fix");
@@ -78,7 +78,7 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
     );
     assert_eq!(
         launched["env"]["PR_WATCH_BACKGROUND"],
-        "fix-API-1-orders-121"
+        "API-1-orders-121-fix"
     );
 
     // The folder is trusted, so no dialog waits.
@@ -93,7 +93,7 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
         &["--repo", "orders", "--pr", "121", "--folder", at],
     );
     assert_eq!(again["result"], "has");
-    assert_eq!(again["id"], "fix-API-1-orders-121");
+    assert_eq!(again["id"], "API-1-orders-121-fix");
     assert_eq!(w.sessions().len(), 1);
 
     // A message for #121 reaches the session whose record holds #121, not the one of #120.
@@ -113,7 +113,7 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
         ],
     );
     assert_eq!(
-        first["id"], "fix-API-1-orders-120",
+        first["id"], "API-1-orders-120-fix",
         "the same ticket, another PR: its own session"
     );
     let told = w.s.prw(&["sessions", "tell", "orders#121", "go on"]);
@@ -137,22 +137,22 @@ fn a_prs_job_starts_one_session_with_its_kinds_setup_and_messages_reach_its_pr()
         &["--repo", "orders", "--ticket", "API-10", "--folder", at],
     );
     assert_eq!(story["result"], "started");
-    let before = w.session("plan-API-10-orders").unwrap();
+    let before = w.session("API-10-orders-plan").unwrap();
     let subtask = w.start(
         "plan11",
         "plan",
         &["--repo", "orders", "--ticket", "API-11", "--folder", at],
     );
     assert_eq!(subtask["result"], "started");
-    assert_eq!(subtask["id"], "plan-API-11-orders");
-    assert_eq!(w.session("plan-API-10-orders").unwrap(), before);
+    assert_eq!(subtask["id"], "API-11-orders-plan");
+    assert_eq!(w.session("API-10-orders-plan").unwrap(), before);
     let twice = w.start(
         "plan10b",
         "plan",
         &["--repo", "orders", "--ticket", "API-10", "--folder", at],
     );
     assert_eq!(twice["result"], "has");
-    assert_eq!(twice["id"], "plan-API-10-orders");
+    assert_eq!(twice["id"], "API-10-orders-plan");
 }
 
 #[test]

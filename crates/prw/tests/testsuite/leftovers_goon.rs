@@ -7,7 +7,7 @@ use crate::common::{wait, World};
 use serde_json::json;
 
 const KEY: &str = "API-8158";
-const ID: (&str, &str) = ("plan-API-8158", "goon");
+const ID: (&str, &str) = ("API-8158-plan", "goon");
 const OPEN: &str = "Your task still has open items: the plan in plan.md, then the step planned.";
 
 fn at(minute: u32) -> String {

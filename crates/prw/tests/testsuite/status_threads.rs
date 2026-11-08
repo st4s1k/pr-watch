@@ -179,7 +179,7 @@ const T1: &str = "2026-11-02T10:01:00Z";
 const T3: &str = "2026-11-02T10:03:00Z";
 const T6: &str = "2026-11-02T10:06:00Z";
 const T30: &str = "2026-11-02T10:30:00Z";
-const FIX: &str = "fix-ORD-5-orders-167";
+const FIX: &str = "ORD-5-orders-167-fix";
 
 /// GitHub's world: PR 167 of yours with a finding of yours and a comment of a teammate.
 fn mine_github(w: &World) {
@@ -364,7 +364,7 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     assert_eq!(send(json!(["c9"]))["ok"], false);
 
     // a session of yours on another ticket is one to give the PR to; giving tells it the work once
-    let other = w.folder("build");
+    let other = w.folder("checkouts/tickets/orders-ORD-9");
     let build = w.start(
         "build",
         "build",

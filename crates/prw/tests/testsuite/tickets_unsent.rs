@@ -5,7 +5,7 @@ use crate::common;
 use common::ticketworld::{post, row, say, serve, setup, stage, ticket};
 use serde_json::{json, Value};
 
-const ID: (&str, &str) = ("plan-API-8157", "unsent");
+const ID: (&str, &str) = ("API-8157-plan", "unsent");
 
 fn question(w: &common::World) -> Value {
     row(w, "API-8157")["card"]["questions"][0].clone()

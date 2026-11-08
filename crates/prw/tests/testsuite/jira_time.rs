@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use testkit::FakeJira;
 
 const WORKLOG: &str = "POST /rest/api/3/issue/API-2/worklog";
-const BUILD: &str = "build-API-2-orders";
+const BUILD: &str = "API-2-orders-build";
 
 fn entry(at: &str) -> Value {
     json!({"type": "assistant", "timestamp": format!("2026-11-04T{at}:00.000Z"), "message": {"content": "x"}})

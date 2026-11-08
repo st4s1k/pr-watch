@@ -15,7 +15,7 @@ use std::path::Path;
 
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 const PRW: &str = env!("CARGO_BIN_EXE_prw");
 
 /// Minute `min` of the test's day as the clock says it (it starts at 10:00).

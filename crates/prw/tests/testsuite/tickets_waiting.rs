@@ -67,7 +67,7 @@ fn a_ready_plan_says_it_builds_by_itself_since_when_and_with_the_switch_off_it_w
         post(&server, "/api/tickets/start", &json!({"key": "API-10"}))["ok"],
         true
     );
-    let id = ("plan-API-10-orders", "waiting");
+    let id = ("API-10-orders-plan", "waiting");
     for word in ["plan", "planned"] {
         assert_eq!(say(&w, id, &["step", "API-10", word]).code, 0);
     }

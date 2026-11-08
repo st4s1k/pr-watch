@@ -329,11 +329,11 @@ fn the_controls_built_for_the_switch_work() {
     assert_eq!(nobody.json()["ok"], false);
 
     // Solve on a conflict's row: the conflict session starts, once, though the global switch is off
-    assert!(w.session("conflict-ORD-5-orders-167").is_none());
+    assert!(w.session("ORD-5-orders-167-conflict").is_none());
     let solve = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));
     assert_eq!(solve.code, 200, "{}", solve.body);
     let session = w
-        .session("conflict-ORD-5-orders-167")
+        .session("ORD-5-orders-167-conflict")
         .expect("the conflict session");
     assert_eq!(session["pr"], "orders#167");
     let again = press(json!({"action": "conflict-solve", "repo": "orders", "pr": 167}));

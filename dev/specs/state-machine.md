@@ -56,15 +56,15 @@ every move with no row is refused".
 
 | # | Session | Name | Owns | Starts when | Ends when | Skill | Model row |
 |---|---|---|---|---|---|---|---|
-| 1 | plan | `plan-ABC-11-api` | Reading, Planning | Start, or the Plan switch | plan written | pr-implement | Planning a ticket |
-| 2 | build | `build-ABC-11-api` (same conversation as 1) | Building, Testing, Finishing | Build it, or the Build switch | Done | pr-implement | Building a ticket |
-| 3 | review | `review-ABC-11-api-201` | In review | PR opened, or a push | findings written | pr-review | Your first private review, Your private recheck |
-| 4 | fix | `fix-ABC-11-api-201` | Fixing (your own session first, this after 10 min) | findings or a comment, Auto-fix | fixes staged | pr-fix | new: Fixing a PR |
-| 5 | conflict | `conflict-ABC-11-api-201` | Conflicts with main | a trial merge conflicts and `git rerere` can't replay it, Solve conflicts | solved and staged, or Your call | new: pr-conflict | Conflict pass |
-| 6 | check | `check-ABC-11-api-201` | Check failing | a required check stays red after the app reruns it once | fix staged, or you are told | new: pr-check (from pr-fix) | Failing-check pass |
+| 1 | plan | `ABC-11-api-plan` | Reading, Planning | Start, or the Plan switch | plan written | pr-implement | Planning a ticket |
+| 2 | build | `ABC-11-api-build` (goes on in the conversation of 1) | Building, Testing, Finishing | Build it, or the Build switch | Done | pr-implement | Building a ticket |
+| 3 | review | `ABC-11-api-201-review` | In review | PR opened, or a push | findings written | pr-review | Your first private review, Your private recheck |
+| 4 | fix | `ABC-11-api-201-fix` | Fixing (your own session first, this after 10 min) | findings or a comment, Auto-fix | fixes staged | pr-fix | new: Fixing a PR |
+| 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and `git rerere` can't replay it, Solve conflicts | solved and staged, or Your call | new: pr-conflict | Conflict pass |
+| 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after the app reruns it once | fix staged, or you are told | new: pr-check (from pr-fix) | Failing-check pass |
 
-Names: `<job>-<ticket>-<repo>-<pr>`; no PR yet: no PR part; no ticket: no ticket part (`fix-api-201`); a second
-session for the same job adds its round (`fix-ABC-11-api-201-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
+Names: `<ticket>-<repo>-<pr>-<job>`; no PR yet: no PR part; no ticket: no ticket part (`api-201-fix`); a second
+session for the same job adds its round (`ABC-11-api-201-fix-2`), a fix session Auto-fix starts again too. Ticket keys keep their case, the rest lower case.
 Sessions running under an old name keep it until they end (the maintainer, 2026-10-27: "Yes to both").
 Each job session starts from a brief the app writes (the ticket in short, `plan.md`, the PR description, its own
 input) and ends by adding 3 to 5 lines to the PR's notes file, read first by the next. Its "Ends when" is its done:

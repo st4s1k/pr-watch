@@ -13,7 +13,7 @@ use common::usageworld::plant_log;
 use common::{tag_env, World};
 use serde_json::{json, Value};
 
-const SESSION: &str = "review-orders-201";
+const SESSION: &str = "orders-201-review";
 
 fn serve(w: &World) -> Server {
     let (args, log) = (w.log("rev-args"), w.log("rev"));

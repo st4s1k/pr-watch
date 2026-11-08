@@ -18,7 +18,7 @@ use testkit::Sandbox;
 const STORY: &str = "API-1";
 const SUB: &str = "API-24";
 const TAG: &str = "storycard";
-const ID: &str = "plan-API-24";
+const ID: &str = "API-24-plan";
 
 /// A story with one subtask whose plan session ended twice with no Stop of yours: the subtask's row says "Its session
 /// ended" and offers Resume (a story's subtask whose session ended twice).

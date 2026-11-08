@@ -33,7 +33,7 @@ fn a_fix_session_lists_the_threads_and_resolves_the_fixed_one() {
     );
 
     let list = s.prw_with(
-        &[("PR_WATCH_BACKGROUND", "fix-ORD-5-orders-167")],
+        &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-fix")],
         "",
         &["threads", "orders", "167"],
     );
@@ -47,7 +47,7 @@ fn a_fix_session_lists_the_threads_and_resolves_the_fixed_one() {
     );
 
     let done = s.prw_with(
-        &[("PR_WATCH_BACKGROUND", "fix-ORD-5-orders-167")],
+        &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-fix")],
         "",
         &["resolve", "orders", "PRRT_1"],
     );

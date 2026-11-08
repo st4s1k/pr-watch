@@ -13,8 +13,8 @@ use common::wait;
 use serde_json::{json, Value};
 
 const KEY: &str = "API-10";
-const STORY: &str = "plan-API-10-orders";
-const PART: &str = "build-API-10-ops";
+const STORY: &str = "API-10-orders-plan";
+const PART: &str = "API-10-ops-build";
 const URL: &str = "https://github.com/acme/ops/pull/168";
 
 fn creates(w: &common::World) -> Vec<Vec<String>> {

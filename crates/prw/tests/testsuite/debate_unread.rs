@@ -17,7 +17,7 @@ const T4: &str = "2026-11-02T10:04:00Z";
 const T5: &str = "2026-11-02T10:05:00Z";
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": true}, "quiet_minutes": 0, "at_once": {"prs": 1, "mine": 1}}}"#;
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 const F1: &str = "orders-167-f1";
 const ANSWER: &str = "No change needed: the head already has this";
 

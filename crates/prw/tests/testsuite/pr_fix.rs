@@ -21,7 +21,7 @@ pub(crate) const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{
 /// Private review is off: the push of this world's fixes does not wait for a review to read them.
 const NO_REVIEW: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"mine": {"on": false}, "models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
-pub(crate) const FIX: &str = "fix-ORD-5-orders-167";
+pub(crate) const FIX: &str = "ORD-5-orders-167-fix";
 
 fn thread(id: &str, by: &str, line: u32, body: &str) -> Value {
     json!({"id": id, "isResolved": false, "isOutdated": false, "path": "b.txt", "line": line,

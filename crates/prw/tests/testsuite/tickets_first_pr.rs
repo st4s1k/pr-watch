@@ -10,7 +10,7 @@ use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, tick
 use serde_json::{json, Value};
 
 const KEY: &str = "API-10";
-const ID: &str = "plan-API-10-orders";
+const ID: &str = "API-10-orders-plan";
 const URL: &str = "https://github.com/acme/orders/pull/167";
 
 fn creates(w: &common::World) -> Vec<Vec<String>> {

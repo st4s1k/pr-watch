@@ -6,7 +6,7 @@
 // egui's own CollapsingState; the board keeps which are open.
 use crate::icons::Icon;
 use crate::parts::{facts, pill, record, Fact};
-use crate::theme::{semibold, Tone, LANE, TEXT, TEXT2, TEXT3, TITLE};
+use crate::theme::{semibold, Tone, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Id, Label, Layout, Rect, RichText,
@@ -258,11 +258,4 @@ pub fn part(
         egui::pos2(top.right(), ui.min_rect().bottom().max(top.bottom())),
     );
     record(ui, head.key, frame, content);
-}
-
-/// A section's title with no fold: the QUEUES title over the lanes
-pub fn rule(ui: &mut Ui, title: &str) {
-    ui.horizontal(|ui| {
-        ui.label(RichText::new(title).font(semibold(LANE)).color(TEXT));
-    });
 }

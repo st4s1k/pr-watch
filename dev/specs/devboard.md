@@ -222,7 +222,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
 - The Jobs table under Runners (`jobs.rs`, `reader/jobrows.rs`) has one row each for Groom, Docs sweep, Doctors and
   Errors triage. Each row has Session, State, Last run, Next run ("on trouble" for the doctors and the triage) and Share
   of the week (`reader/shares.rs`). Groom and Docs sweep also have Run now (`groom-check start` and `docsweep start`).
-  Doctors names the lane and its count ("Rust 1 of 3 in 12 h", or "None in 12 h"), with every lane in its hover.
+  Doctors reads Idle, or Running while a doctor session runs, as the other jobs do; its hover starts with the count ("Refactor 1 of 3 in 12 h", or "None in 12 h") over a line for every lane (2026-11-08, the dev chat added it).
   An unreadable clock (`state/groom-check.json` or `state/docsweep.json`) shows its reason in red in place of Last run
   and Next run.
 - Waiting on the side. Inbox and Groom are read by `reader/waiting.rs`. `waiting.needs` is "Needs your answer", the list
@@ -239,7 +239,7 @@ runner to run in parallel, and not pile up", yes to the mockup. The tests runner
 tests runner") has a lane of its own, under the Bugs lane and above the Tools lane: its In flight
 card over its queue (since 2026-10-24 titled In flight and Queue, under the Tests heading) (`board-window/src/lane.rs`; its stages are the typed `StageName`). It is the bug runner's card in every way but its words: its state in the pill,
 "Nothing builds or ships now." in an empty In flight, "Nothing queued." in an empty Queue, its own [ Pause ] and
-[ Session ], a row in the Runners table ("Tests runner") and a line of its own under Running now in /progress ("Fixes"). It has no Watch card. The Mac's load never
+[ Session ], a row in the Runners table ("Tests") and a line of its own under Running now in /progress ("Fixes"). It has no Watch card. The Mac's load never
 holds it (the maintainer, 2026-10-22). Its queue is read from `dev/queue/tests/`, its runner block as the bug runner's (`reader/runner.rs`, tmux
 `pr-watch-testfix`, its stop in the holds, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
 Tools) are another item. SETTINGS is one table: a row per runner named by lane (Features, Bugs, Tests, Tools, Rust), then Groom, Docs sweep, Doctors and Errors triage, with model, effort and source (`set-setting <job> <model|effort|source>

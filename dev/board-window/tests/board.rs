@@ -21,7 +21,7 @@ use std::time::Duration;
 /// The cards in reading order, with the first folds (Settings, Notifications, Errors and Sessions folded to their
 /// header, the Tools lane too): Usage before Notifications and Errors, which run full width under the top; a lane's
 /// header comes before its parts, and an empty Done, Parked or Later is not drawn (the day case has rows in all of them)
-const CARDS: [&str; 35] = [
+const CARDS: [&str; 36] = [
     "RUNNERS",
     "SETTINGS",
     "USAGE",
@@ -31,6 +31,7 @@ const CARDS: [&str; 35] = [
     "WAITING",
     "SESSIONS",
     "RELEASED",
+    "QUEUES",
     "FEATURES",
     "FEATURES IN FLIGHT",
     "FEATURES QUEUE",
@@ -675,7 +676,8 @@ fn each_runner_s_pause_and_session_are_icons_at_its_row_s_start() {
     // the maintainer, 2026-10-29: "if we remove text from pause/session buttons, and move those buttons to the start
     // of the row, with some disabled depending on the case"
     let mut h = board(WIDE);
-    let name = h.get_by_label("Bug runner").rect();
+    let runners = card(&h, "RUNNERS").frame;
+    let name = h.query_all_by_label("Bugs").map(|n| n.rect()).find(|r| runners.contains(r.center())).unwrap(); // the lane titles say Bugs too
     let jobs_top = ["Groom", "Docs sweep", "Doctors", "Errors triage"]
         .iter()
         .flat_map(|n| h.query_all(By::new().label(n).role(Role::Label)).map(|x| x.rect().center().y))

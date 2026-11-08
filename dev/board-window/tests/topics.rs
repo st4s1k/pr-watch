@@ -146,3 +146,36 @@ fn the_list_does_not_say_the_chat_takes_a_name() {
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);
     assert!(text.contains("Name one: read only dev/topics/<name>.md.") && !text.contains("takes its name"), "{text}");
 }
+
+/// `prw-dev topics list <tools>` on a world: what it printed
+fn listed(w: &World) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_prw-dev")).args(["topics", "list"]).arg(w.tools()).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    String::from_utf8_lossy(&out.stdout).to_string()
+}
+
+#[test]
+fn the_list_command_puts_waiting_first_then_the_rest_then_one_settled_line() {
+    let w = World::new("listcmd");
+    fs::write(w.tools().join("topics/d.md"), "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n").unwrap();
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled 2026-11-04. Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: settled. Opened: 2026-11-01\n").unwrap();
+    assert_eq!(
+        listed(&w),
+        "b: Second thing. (waiting)\nd: Fourth. (waiting)\na: First thing. (open)\nSettled (2): e, f\n"
+    );
+}
+
+#[test]
+fn the_list_command_with_no_settled_topic_prints_no_settled_line() {
+    let w = World::new("listnosettled");
+    assert_eq!(listed(&w), "b: Second thing. (waiting)\na: First thing. (open)\n");
+}
+
+#[test]
+fn the_list_command_with_no_topics_says_so() {
+    let w = World::new("listnone");
+    fs::remove_file(w.tools().join("topics/a.md")).unwrap();
+    fs::remove_file(w.tools().join("topics/b.md")).unwrap();
+    assert_eq!(listed(&w), "No open topics.\n");
+}

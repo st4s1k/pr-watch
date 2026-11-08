@@ -45,7 +45,7 @@ impl Meter {
     pub fn tip(&self, top: Option<&str>) -> String {
         let twice = if self.limit == 2.0 * self.cores as f32 { " (twice the cores)" } else { "" };
         let first = match top {
-            Some(t) if self.load > self.cores as f32 => format!("Top now: {t}\n"),
+            Some(t) if self.load > self.cores as f32 => format!("Top now:\n{t}\n"),
             _ => String::new(),
         };
         format!(
@@ -55,7 +55,7 @@ impl Meter {
     }
 }
 
-/// The top three of `ps -Ao pcpu=,comm= -r` as "name 100 %, name 68 %, name 18 %"; the name is the last part of the path
+/// The top three of `ps -Ao pcpu=,comm= -r` as "name 100 %" lines; the name is the last part of the path
 pub fn top(ps: &str) -> String {
     ps.lines()
         .filter_map(|l| {
@@ -66,7 +66,7 @@ pub fn top(ps: &str) -> String {
         })
         .take(3)
         .collect::<Vec<_>>()
-        .join(", ")
+        .join("\n")
 }
 
 /// The top processes now, kept 5 s; run only when the hover asks

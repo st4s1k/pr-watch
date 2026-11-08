@@ -17,7 +17,7 @@ impl World {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("topics")).unwrap();
         let w = World(dir);
-        w.topic("a", "Follow up on the first thing.", "open");
+        w.topic("a", "Follow up on the first thing.", "follow-up (dug; next a picture, then a yes)");
         w.topic("b", "The second thing waits for the maintainer.", "waiting");
         w.topic("c", "The third thing is done.", "settled 2026-11-04");
         w
@@ -56,6 +56,7 @@ fn a_row_per_topic_waiting_first_and_the_settled_ones_in_a_closed_fold() {
     let (b, a) = (row(&h, "b").expect("no row b"), row(&h, "a").expect("no row a"));
     assert!(b.min.y < a.min.y, "the waiting topic is not first");
     assert_eq!(b.height(), 22.0);
+    assert!(h.query_by_label("follow-up").is_some(), "a row shows the state word, not its reason");
     assert_eq!(a.height(), 22.0);
     assert!(row(&h, "c").is_none(), "a settled topic shows with its fold closed");
     assert!(card(&h, "TOPICS").frame.min.y > card(&h, "QUEUES").frame.max.y - 1.0, "Topics is not under Queues");

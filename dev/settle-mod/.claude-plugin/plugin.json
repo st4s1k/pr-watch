@@ -1,6 +1,6 @@
 {
   "name": "settle-mod",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Clears the chat after /settle and sends resume",
   "author": {
     "name": "pr-watch maintainer"

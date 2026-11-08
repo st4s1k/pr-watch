@@ -139,19 +139,21 @@ test('not interactive registers no /topics', async ($, on) => {
   expect(seen.registered).toEqual([])
 })
 
-test('/topics logs each line of the list, sends nothing to the model and returns {}', async ($, on) => {
-  const { seen } = world(on, ['b: Second. (waiting)\na: First. (open)\nSettled (1): c\n'])
+test('/topics returns the list as one text block, never log lines', async ($, on) => {
+  const list = 'Open (1)\n\nb \u00b7 waiting\nSecond.\n\nSettled (1): c'
+  const { seen } = world(on, [list + '\n'])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
-  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({})
+  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({ text: list })
   expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'topics', 'list', '/clone/dev']])
-  expect(seen.logs).toEqual(['b: Second. (waiting)', 'a: First. (open)', 'Settled (1): c'])
+  expect(seen.logs).toEqual([])
   expect(seen.clears).toEqual([])
 })
 
-test('/topics with no built program logs one line and still returns {}', async ($, on) => {
+test('/topics with no built program says so in its text', async ($, on) => {
   const { seen } = world(on, [])
   seen.noProgram = true
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
-  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({})
-  expect(seen.logs).toEqual(['topics: prw-dev is not built (run dev/setup.sh board)'])
+  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({
+    text: 'topics: prw-dev is not built (run dev/setup.sh board)',
+  })
 })

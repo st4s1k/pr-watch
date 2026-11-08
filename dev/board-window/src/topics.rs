@@ -73,22 +73,43 @@ impl Topic {
 /// (name order kept inside each group), then the settled ones. `open` gives the name order.
 pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
     let (settled, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::settled);
-    live.sort_by_key(|t| t.state != "waiting"); // stable: name order stays inside each group
+    live.sort_by_key(|t| state_word(&t.state) != "waiting"); // stable: name order stays inside each group
     (live, settled)
 }
 
-/// `prw-dev topics list`: one line per unsettled topic, then one line naming the settled ones
+/// The most characters of a topic's line /topics shows
+const CUT: usize = 90;
+
+/// The state's first word ("follow-up" of "follow-up (dug; next a picture)")
+pub fn state_word(state: &str) -> &str {
+    state.split(|c: char| !(c.is_alphanumeric() || c == '-')).next().unwrap_or(state)
+}
+
+fn cut(line: &str) -> String {
+    if line.chars().count() <= CUT {
+        return line.to_string();
+    }
+    let head: String = line.chars().take(CUT).collect();
+    format!("{}\u{2026}", head.trim_end())
+}
+
+/// `prw-dev topics list`, the text /topics shows as one chat message: "Open (N)", then each unsettled topic as
+/// "name \u{b7} state word" over its line cut to 90 characters, a blank line between topics, then "Settled (N): names"
 pub fn overview(topics: Vec<Topic>) -> String {
     if topics.is_empty() {
         return "No open topics.".to_string();
     }
     let (live, settled) = grouped(topics);
-    let mut lines: Vec<String> = live.iter().map(|t| format!("{}: {} ({})", t.name, t.line, t.state)).collect();
+    let mut blocks = Vec::new();
+    if !live.is_empty() {
+        blocks.push(format!("Open ({})", live.len()));
+        blocks.extend(live.iter().map(|t| format!("{} \u{b7} {}\n{}", t.name, state_word(&t.state), cut(&t.line))));
+    }
     if !settled.is_empty() {
         let names: Vec<&str> = settled.iter().map(|t| t.name.as_str()).collect();
-        lines.push(format!("Settled ({}): {}", settled.len(), names.join(", ")));
+        blocks.push(format!("Settled ({}): {}", settled.len(), names.join(", ")));
     }
-    lines.join("\n")
+    blocks.join("\n\n")
 }
 
 const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settle mod sends \"resume\" in a moment. This chat's \

@@ -24,17 +24,16 @@ export function register(on: On) {
     return next(e)
   })
 
-  // /topics costs no model turn: the lines go to the transcript as dim log lines, never as { text } (Claude would read
-  // them and spend tokens; the maintainer, 2026-11-08)
+  // /topics: the list as one chat message, the text prw-dev prints (the maintainer, 2026-11-08: "gotta be a message in
+  // chat, not gray multiple lines"; Claude reading it is accepted)
   on('command.run', { command: 'topics' }, async ($, e, next) => {
     if (!tools) return next(e)
     try {
       const out = await $.process.run([`${tools}/board-window/target/release/prw-dev`, 'topics', 'list', tools])
-      for (const line of out.stdout.split('\n')) if (line.trim()) $.ui.log(line)
+      return { text: out.stdout.trim() }
     } catch {
-      $.ui.log('topics: prw-dev is not built (run dev/setup.sh board)')
+      return { text: 'topics: prw-dev is not built (run dev/setup.sh board)' }
     }
-    return {}
   })
 
   on('turn.complete', async ($, e, next) => {

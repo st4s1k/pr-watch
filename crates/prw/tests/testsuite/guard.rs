@@ -233,6 +233,32 @@ fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {
     }
 }
 
+/// Claude Code names a skill of the session-only plugin `prw:<name>`; a bare `Skill(pr-fix)` rule does not match it,
+/// and a session in don't-ask mode is refused (2026-11-08). A skill of the user's own keeps its name.
+#[test]
+fn a_session_only_skill_is_allowed_by_its_plugin_name() {
+    let (s, _) = world();
+    for (kind, skill) in [
+        ("fix", "pr-fix"),
+        ("conflict", "pr-conflict"),
+        ("check", "pr-check"),
+        ("plan", "pr-implement"),
+        ("build", "pr-implement"),
+    ] {
+        let table = words(&s, kind);
+        let rules = table["permissions"].to_string();
+        assert!(
+            rules.contains(&format!("Skill(prw:{skill})")),
+            "{kind}: {rules}"
+        );
+        assert!(
+            !rules.contains(&format!("Skill({skill})")),
+            "{kind}: {rules}"
+        );
+        assert!(rules.contains("Skill(writing-std)"), "{kind}: {rules}");
+    }
+}
+
 #[test]
 fn the_word_block_lists_exactly_the_kinds_table() {
     let (s, _) = world();

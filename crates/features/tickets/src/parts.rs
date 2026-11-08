@@ -32,7 +32,7 @@ const GO_ON: [&str; 4] = ["plan_ready", "build", "test", "pr"];
 /// The steps after Build it.
 const BUILDING: [&str; 3] = ["build", "test", "pr"];
 const BUILD_IT: &str =
-    "Build it: your user said yes to the plan. Go on with your part's build, as pr-implement says.";
+    "Build it: your user said yes to the plan. Go on with your part's build, as the prw:pr-implement skill says.";
 
 /// `<KEY>@<repo>`, the key of a part's record, notes and session.
 pub fn unit(key: &str, repo: &str) -> String {

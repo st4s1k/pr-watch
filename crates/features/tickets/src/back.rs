@@ -35,7 +35,7 @@ fn line(comment: &Value) -> String {
 fn told(key: &str, comments: &[&Value]) -> String {
     let lines: Vec<String> = comments.iter().map(|one| line(one)).collect();
     format!(
-        "PR Watch: a teammate commented on {key}.\n{}\nAnswer a question in the thread by the pr-implement skill's \
+        "PR Watch: a teammate commented on {key}.\n{}\nAnswer a question in the thread by the prw:pr-implement skill's \
          rule 6; change nothing else unless the comment asks for it.",
         lines.join("\n")
     )

@@ -93,13 +93,14 @@ pub fn of(job: &Job, state_dir: &std::path::Path, id: &str) -> Options {
         .into_iter()
         .find(|subject| !subject.is_empty())
         .unwrap_or_else(|| "the work PR Watch names".into());
-    let skill = job
-        .kind
-        .spec()
-        .skills
-        .first()
-        .copied()
-        .unwrap_or("writing-std");
+    let skill = prw_guard::skill_name(
+        job.kind
+            .spec()
+            .skills
+            .first()
+            .copied()
+            .unwrap_or("writing-std"),
+    );
     let mut prompt =
         format!("PR Watch started this session to {task} {subject}. Use the {skill} skill.\n");
     if !job.input.is_empty() {

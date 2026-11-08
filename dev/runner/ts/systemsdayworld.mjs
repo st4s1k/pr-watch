@@ -27,7 +27,7 @@ export function systemsDayWorld(f) {
       const diff = /^[0-9a-f]{7,64}$/.test(since) ? git(f.repo, 'diff', '--name-only', since, sha) : null
       return splitLines(diff?.status === 0 ? diff.stdout.trim() : gitOut(f.repo, 'ls-tree', '-r', '--name-only', sha, '--', 'crates', 'Cargo.toml', 'Cargo.lock'))
     },
-    systems: (sha, log) => runSystems(f.repo, sha, log),
+    systems: (sha, log, said) => runSystems(f.repo, sha, log, said),
     systemsLog: (sha) => join(f.t, 'sessions', `systems-${sha.slice(0, 7)}.log`),
     add: (item, lane) => bugWorld(f).add(item, lane, QUEUE_LIMIT * 1000, true),
     say: sayer(f),

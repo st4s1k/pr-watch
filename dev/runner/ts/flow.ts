@@ -71,14 +71,16 @@ function refusals(moves: Move[], now: Date) {
 const word = (t: Table | undefined, state: string) => t?.labels[state] ?? state
 
 // Signal 2: a key's last state is past its limit (minutes awake). A PR In review whose review pass is coming (its last
-// pass move leads to queued, running or paused) is not late: it waits on the pass, which has its own limits.
-function lates(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
+// pass move leads to queued, running or paused) is not late: it waits on the pass, which has its own limits. While
+// checks are Manual no PR state is late: nothing moves a PR until Check now is pressed (the maintainer, 2026-11-08), and
+// when Manual ends the whole time in the state counts.
+function lates(moves: Move[], tables: Table[], now: Date, asleep: Note[], manual: boolean) {
   const last = new Map<string, Move>()
   for (const m of moves.filter(kept)) last.set(`${m.table}\n${m.key}`, m)
   const coming = (m: Move) => m.table === 'pr' && m.to === 'in_review' &&
     ['queued', 'running', 'paused'].includes(last.get(`pass\n${m.key}`)?.to ?? '')
   return [...last.values()].flatMap((m): Signal[] => {
-    if (coming(m)) return []
+    if (coming(m) || (manual && m.table === 'pr')) return []
     const t = tables.find((x) => x.name === m.table)
     const limit = t?.limits[m.to]
     const minutes = awake(m.at, now, asleep)
@@ -91,8 +93,8 @@ function lates(moves: Move[], tables: Table[], now: Date, asleep: Note[]) {
 }
 
 // The open signals, the moves oldest first
-export function signalsOf(moves: Move[], tables: Table[], now: Date, asleep: Note[]): Signal[] {
-  return [...refusals(moves, now), ...lates(moves, tables, now, asleep)]
+export function signalsOf(moves: Move[], tables: Table[], now: Date, asleep: Note[], manual = false): Signal[] {
+  return [...refusals(moves, now), ...lates(moves, tables, now, asleep, manual)]
 }
 
 // The saved list with the signals open now: each keeps its first time and whether it was said; a closed one is gone

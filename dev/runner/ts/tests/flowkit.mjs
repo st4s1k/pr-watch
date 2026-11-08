@@ -53,8 +53,9 @@ export const QUIET = [
 export function flowWorld({ moves = [], tables = TABLES, tells = [] } = {}) {
   const w = controlWorld()
   return Object.assign(w, {
-    clock: NOW, movesRead: MOVES(moves), tablesRead: tables, tells, told: [], sinces: [],
+    clock: NOW, manual: false, movesRead: MOVES(moves), tablesRead: tables, tells, told: [], sinces: [],
     seconds: () => w.clock,
+    manualChecks: () => w.manual,
     tables: () => w.tablesRead,
     moves: (since) => {
       w.sinces.push(since)

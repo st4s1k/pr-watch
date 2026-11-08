@@ -10,6 +10,7 @@ import type { PrwRead } from './prw.ts'
 
 export type FlowWorld = Pick<ControlWorld, 'read' | 'write' | 'say'> & {
   seconds(): number                                 // seconds since 1970
+  manualChecks(): boolean                           // PR Watch's checks are Manual (check_interval 0)
   tables(): PrwRead                                 // what `prw tables --json` gave
   moves(since: string): PrwRead                     // what `prw state moves --since <since> --json` gave
   tell(name: string, text: string): { status: 'sent' | 'unreached' | 'failed'; why: string }   // to that session
@@ -46,7 +47,7 @@ export function flowLook(w: FlowWorld) {
     w.write(FILE, JSON.stringify({ ...saved, at: w.seconds(), failed: got.failed }, null, 1) + '\n')
     return
   }
-  const open = signalsOf(got.moves, got.tables, now, notes(w.read(SLEEP_FILE)))
+  const open = signalsOf(got.moves, got.tables, now, notes(w.read(SLEEP_FILE)), w.manualChecks())
   const signals = merged(saved.signals, open, now.toISOString())
   const unsaid = signals.filter((s) => !s.said)
   let file: File = { at: w.seconds(), failed: '', signals }

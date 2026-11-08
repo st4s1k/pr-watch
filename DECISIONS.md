@@ -6444,6 +6444,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `<state folder>/logs/<name>.log`, archived to `logs/archive/`, apart from the old app's files in the same folder.
   `prw libfile --find <name>` with no path exits 2 and names the caches (error d48383cbe6ba): the path goes first.
   Why: the item "The Rust ground and the door" (the maintainer, 2026-10-29, "yes to all five and the split").
+  Then (2026-11-08, topic review-mac-wait, "C2+N" at 02:58): a pass in Queued has no time limit, and a PR's In review
+  limit does not run while its pass is queued, running or paused; the app's park, the flow watch and Health's Late rule
+  all skip it. The Running (10) and Paused (15) limits stay, and so does In review for a PR with no pass. A queued pass
+  with no hold, a free worker and a start that fails for any reason but a hold makes one Errors record after 10
+  minutes. Was: Queued 10, In review 10 beside it; 9 false alarms in 3 days, every one a named session of the same PR
+  holding the review, 0 real stalls.
 - **A session says what it does through its hooks, never by its screen (prw, 2026-10-30).** The launch adds Stop,
   Notification (permission_prompt, idle_prompt), SessionEnd and PostToolUse; each runs `prw event <session>
   stop|approval|idle|end|tool` with the hook's JSON on stdin and keeps the latest event, the state and the live line in

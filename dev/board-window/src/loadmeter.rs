@@ -1,6 +1,7 @@
 // The Mac's load in the header bar, left of Live (the maintainer, 2026-10-30: "I wanna see mac load here", "I want some
-// text + visuals", "B, cells up to 20"): "Load 12.0 · 10 cores" and 10 cells that fill up to the runners' limit. The
-// runners hold new work above that limit: twice the cores, or the setting `testfix.load` in the config when it is set.
+// text + visuals", "B, cells up to 20"): "Load 12.0 · 10 cores" and 10 cells that fill up to the limit: twice the cores,
+// or the setting `testfix.load` in the config when it is set. Above it a ticket session waits and the dev runners yield.
+// Above the cores the hover also names the top three processes (`ps`, run only while the hover is open).
 // The cores go when the header says so (header.rs: it measures its room). It reads the system at most every 5 s while the header is drawn and never asks for a frame of its own.
 use crate::theme::{regular, semibold, AMBER, BODY, RAISED, RED, TEXT2, TEXT3};
 use crate::widths;
@@ -40,13 +41,45 @@ impl Meter {
         }
     }
 
-    pub fn tip(&self) -> String {
+    /// The hover: the top processes first when the load is above the cores and `top` is given
+    pub fn tip(&self, top: Option<&str>) -> String {
         let twice = if self.limit == 2.0 * self.cores as f32 { " (twice the cores)" } else { "" };
+        let first = match top {
+            Some(t) if self.load > self.cores as f32 => format!("Top now: {t}\n"),
+            _ => String::new(),
+        };
         format!(
-            "Mac load: the 1-minute load average, now {:.1}.\nThis Mac has {} cores; one per core is full.\nThe runners hold new work above {}{twice}.",
+            "{first}Mac load: the 1-minute load average, now {:.1}.\nThis Mac has {} cores; one per core is full.\nAbove {}{twice} a ticket session waits and the runners yield.",
             self.load, self.cores, self.limit
         )
     }
+}
+
+/// The top three of `ps -Ao pcpu=,comm= -r` as "name 100 %, name 68 %, name 18 %"; the name is the last part of the path
+pub fn top(ps: &str) -> String {
+    ps.lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let (cpu, comm) = l.split_once(char::is_whitespace)?;
+            let name = comm.trim().rsplit('/').next()?;
+            Some(format!("{name} {:.0} %", cpu.parse::<f32>().ok()?))
+        })
+        .take(3)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The top processes now, kept 5 s; run only when the hover asks
+fn top_now(ui: &Ui) -> String {
+    let id = Id::unique("load-top");
+    let kept: Option<(Instant, String)> = ui.data(|d| d.get_temp(id));
+    if let Some((_, t)) = kept.filter(|(at, _)| at.elapsed() < EVERY) {
+        return t;
+    }
+    let out = std::process::Command::new("ps").args(["-Ao", "pcpu=,comm=", "-r"]).env("LC_ALL", "C").output();
+    let t = out.map(|o| top(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default();
+    ui.data_mut(|d| d.insert_temp(id, (Instant::now(), t.clone())));
+    t
 }
 
 /// The limit the runners use: `testfix.load` of the config, else twice the cores
@@ -112,7 +145,6 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) {
             ui.label(RichText::new("Load -").font(regular(BODY)).color(TEXT3));
             return;
         };
-        let tip = m.tip();
         let text = |s: String, f, c| RichText::new(s).font(f).color(c);
         let number = if m.load > m.cores as f32 { m.colour() } else { TEXT2 };
         // the header lays its right side out from the right, and a row inside it follows: the parts come last to first
@@ -126,7 +158,10 @@ pub fn draw(ui: &mut Ui, meter: Option<Meter>, cores: bool) {
                 3 => cells(ui, &m),
                 _ => continue,
             };
-            res.on_hover_text(&tip);
+            res.on_hover_ui(|ui| {
+                let top = (m.load > m.cores as f32).then(|| top_now(ui)).filter(|t| !t.is_empty());
+                ui.label(m.tip(top.as_deref()));
+            });
         }
     });
 }

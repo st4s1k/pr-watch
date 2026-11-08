@@ -439,3 +439,13 @@ fn runs_out_keeps_the_plan_s_time_in_a_mode_with_a_plan() {
     let h = drawn_from(Board::new(r), WIDE);
     assert!(words_in_usage(&h).iter().any(|x| x.words == "Sun 21:17"), "the card does not show the plan's Sun 21:17");
 }
+
+#[test]
+fn a_week_that_lasts_says_not_before_the_reset() {
+    let mut r = saved();
+    r["usage"]["chart"]["out"] = serde_json::Value::Null;
+    let u = prw_dev::read::usage(&r);
+    assert_eq!(prw_dev::usage::runs_words(&u, "Mon 09:00"), ("Not before Mon 09:00".to_string(), prw_dev::theme::Tone::Good));
+    let (words, tone) = prw_dev::usage::runs_words(&prw_dev::read::usage(&saved()), "Mon 09:00");
+    assert_eq!((words.as_str(), tone), ("Sun 21:17", prw_dev::theme::Tone::Bad));
+}

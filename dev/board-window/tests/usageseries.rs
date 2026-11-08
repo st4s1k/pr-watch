@@ -134,3 +134,17 @@ fn a_stale_reading_is_fetched_kept_and_a_refill_noted() {
     assert_eq!((&refill["at"], &refill["week_reset"]), (&json!(iso(now())), &json!(iso(reset))));
     assert_eq!(c.read("usage", "usage-anchor.json")["week"], json!(30.0));
 }
+
+#[test]
+fn the_reviews_count_to_pr_watch() {
+    let c = Case::new("reviews");
+    let reset = now() + 7 * DAY / 2;
+    c.runner("b1", now() - 2 * DAY, "build");
+    c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
+    c.log("-Users-x--pr-watch-jobs-review-repo-1", "r1", &[(now() - DAY, 10000.0)]); // a review job
+    c.log("-Users-x-other", "o1", &[(now() - DAY, 10000.0)]); // none of PR Watch's
+    c.reading(40.0, reset, Value::Null);
+    let got = c.series();
+    let (builds, prwatch) = (last(&got["builds"]), last(&got["prwatch"]));
+    assert_eq!((builds.1, prwatch.1), (20.0, 10.0), "the review is PR Watch's, the other folder nobody's");
+}

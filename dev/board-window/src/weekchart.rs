@@ -17,7 +17,7 @@ use crate::area;
 use crate::parts::record;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
-use crate::theme::{semibold, BUILDS, CONTROL_CORNER, LINE, PRWATCH, RAISED, RED, SMALL, TEXT3};
+use crate::theme::{semibold, BUILDS, CONTROL_CORNER, LINE, PRWATCH, RAISED, RED, SMALL, TEXT2, TEXT3};
 use crate::usage::{tone, Swatch};
 use crate::week::{date, days, when};
 use crate::Board;
@@ -26,7 +26,7 @@ use eframe::egui::{
 };
 use egui_plot::{
     GridMark, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span, Text,
-    VLine,
+    HLine, VLine,
 };
 use serde_json::Value;
 use std::cell::Cell;
@@ -47,6 +47,7 @@ pub fn legend(u: &Usage) -> Vec<Swatch> {
         Swatch::line("Calendar", TEXT3),
         Swatch::dashed("Builds' line", BUILDS),
         Swatch::dashed("Builds stop", RED),
+        Swatch::dashed("The week allows", TEXT2),
     ]
 }
 
@@ -76,6 +77,15 @@ fn staircase(u: &Usage) -> Vec<[f64; 2]> {
         .iter()
         .flat_map(|s| [[num(s, "from"), num(s, "y")], [num(s, "to"), num(s, "y")]])
         .collect()
+}
+
+/// Today's share of the week: a piece from today's first hour at what was used by then to the next day's first hour, that
+/// plus today's share (the Day view's grey dashed "The week allows"); none when no day is today's
+pub fn allowed_piece(u: &Usage) -> Option<[[f64; 2]; 2]> {
+    let day = list(&chart(u)["days"]).iter().find(|d| d["today"].as_bool() == Some(true))?;
+    let (start, end) = (point(&day["allowed"][0])?, point(&day["allowed"][1])?);
+    let base = num(day, "base");
+    Some([[start[0], base], [end[0], base + end[1]]])
 }
 
 /// The day the chart offers at `x`: the week's first to the one that holds now
@@ -188,6 +198,15 @@ pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
                         .width(1.5)
                         .style(LineStyle::Dashed { length: 6.0 }),
                 );
+            }
+            p.hline(
+                HLine::new("", 100.0)
+                    .color(RED.gamma_multiply(0.8))
+                    .width(1.0)
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+            if let Some(piece) = allowed_piece(u) {
+                p.line(line(piece.to_vec()).color(TEXT2).width(1.5).style(LineStyle::Dashed { length: 6.0 }));
             }
             p.line(line(series(u, "prwatch")).color(PRWATCH).width(1.5));
             p.line(line(series(u, "builds")).color(BUILDS).width(1.5));

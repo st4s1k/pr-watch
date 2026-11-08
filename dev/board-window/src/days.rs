@@ -116,6 +116,15 @@ fn builds_in(w: &Week, from: f64, to: f64, today: bool) -> Value {
     json!({ "line": line, "used": used.iter().map(&down).collect::<Vec<_>>(), "dot": down(&dot) })
 }
 
+/// Where the calendar climbs to the day's base: null when it starts at or above it, "never" when that is past the day's end
+pub fn calendar_up(s_from: f64, a: f64, to: f64, base: f64) -> Value {
+    if cal_at(s_from, a) >= base {
+        return Value::Null;
+    }
+    let x = s_from + base * (100.0 - s_from) / 100.0;
+    if x >= to { json!("never") } else { json!(x) }
+}
+
 /// A day as the chart draws it, with the gate's room at now when there is one. `pick`: a day's first hour in ms; a day of
 /// this week before today's gives that day (its use cut at its end; no zig-zag or room), anything else gives today
 fn day_of(w: &Week, pick: i64) -> Option<Value> {
@@ -181,6 +190,7 @@ fn day_of(w: &Week, pick: i64) -> Option<Value> {
     Some(json!({
         "today": today, "from": from, "to": to, "start": first, "high": high, "base": base, "used": used_down,
         "calendar": [down(&[a, cal_at(s_from, a)]), down(&[to, cal_at(s_from, to)])],
+        "calendar_up": calendar_up(s_from, a, to, base),
         "cross": cross, "zig": zig, "room": here.cloned().unwrap_or(Value::Null), "ring": ring, "keep": keep,
         "builds": builds_in(w, from, to, today), "who": day_who(w.s, from, to),
         "allowed": [[from, 0.0], [to, allowed_day(base, from, to)]],

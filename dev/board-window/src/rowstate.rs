@@ -26,6 +26,11 @@ pub fn all_paused(r: &Value) -> bool {
     LANES.iter().all(|lane| paused_by_you(r, lane).is_some())
 }
 
+/// The words for a planned restart: the stop file is put while the item still builds, and the runner restarts after it
+pub fn restart(runner: &Runner) -> Option<&'static str> {
+    (runner.state == State::Restarting).then(|| if runner.building.is_some() { "Restarts after this item" } else { "Restarting" })
+}
+
 /// A runner's state word, its tone, and whether a session of its own runs. `lane` is the runner's lane key in the read
 /// (queue, bugs, testfix, tools, refactor); `runner` is what the reader made of it: one it could not read says why, in red
 pub fn state(r: &Value, lane: &str, runner: &Result<Runner, String>) -> (String, Tone, bool) {
@@ -43,7 +48,7 @@ pub fn state(r: &Value, lane: &str, runner: &Result<Runner, String>) -> (String,
         None => {}
     }
     match runner.state {
-        State::Restarting => ("Restarting".into(), Tone::Warn, false),
+        State::Restarting => (restart(runner).unwrap_or("Restarting").into(), Tone::Warn, false),
         State::Stopping => ("Stopping".into(), Tone::Warn, false),
         State::Building => ("Building".into(), Tone::Good, true),
         State::Shipping => ("Shipping".into(), Tone::Good, false),

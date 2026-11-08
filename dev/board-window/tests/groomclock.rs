@@ -123,3 +123,38 @@ fn a_paused_model_sweep_says_so_in_the_hover() {
     let (_, _, tip) = groomclock::words(&json!({}), &local("2026-11-06T02:50:00").unwrap());
     assert!(!tip.contains("are off"), "{tip}");
 }
+
+fn log_with(sweep: &str) -> String {
+    format!("2026-11-08 12:00 [tools]   groom session: READY groom · 2.42 M units (17 replies) · opus\n{sweep}\n2026-11-08 12:40 [tools] other\n")
+}
+
+fn asks() -> (Value, Value) {
+    let ask = |t: &str| json!({"list": "tools", "title": t, "why": "w"});
+    (json!({"asks": [ask("a"), ask("b"), ask("c")]}), json!({"flagged": ["tools|b|w"]}))
+}
+
+#[test]
+fn the_last_run_is_the_last_sweep() {
+    let (a, c) = asks();
+    let log = log_with("2026-11-08 12:32 [tools] groom: 0 to later · 0 deleted · 3 asked: a (x); b (y); c (z)");
+    let got = groomclock::sweep(&log, &a, &c, &local("2026-11-08T13:00:00").unwrap());
+    assert_eq!(got.as_deref(), Some("12:32 sweep · moved 0 · asked 2 new · 2.42 M units"));
+}
+
+#[test]
+fn moved_adds_later_queued_deleted_cut() {
+    let (a, c) = asks();
+    let log = log_with("2026-11-08 12:32 [tools] groom: 2 to later · 1 to queued: t (r · 3 deleted) · 4 deleted · 5 cut · 3 asked: a");
+    let got = groomclock::sweep(&log, &a, &c, &local("2026-11-08T13:00:00").unwrap()).unwrap();
+    assert!(got.starts_with("12:32 sweep · moved 12 · "), "{got}");
+}
+
+#[test]
+fn no_sweep_line_keeps_the_code_check_time() {
+    let (a, c) = asks();
+    assert_eq!(groomclock::sweep("2026-11-08 12:32 [tools] groom: 2 added to the tools' queue", &a, &c, &local("2026-11-08T13:00:00").unwrap()), None);
+    let t = Tools::new("clock-nosweep");
+    t.file("state/groom-check.json", &state("2026-11-08T02:32:00", "2026-11-08T02:32:00", "2026-11-02T08:00:00").to_string());
+    let clock = groomclock::read(&mut Kept::default(), t.path(), &local("2026-11-08T02:50:00").unwrap(), &[]);
+    assert_eq!(clock.last, "02:32");
+}

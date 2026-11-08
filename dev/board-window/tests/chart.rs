@@ -60,7 +60,11 @@ fn the_chart_s_numbers_agree_with_the_typescript_model() {
         }
         read["usage"] = json!(usage);
         fill_in(&mut read, &tz);
-        let chart = &read["usage"]["chart"];
+        let mut chart = read["usage"]["chart"].clone();
+        // Made after the terminal board's model, so not in its saved reads; tests/usagecalendar.rs checks it
+        for day in chart["days"].as_array_mut().into_iter().flatten() {
+            day.as_object_mut().map(|d| d.remove("calendar_up"));
+        }
         for key in ["room", "steps", "plan", "days"] {
             if let Some(why) = differs(&format!("{name} {key}"), &chart[key], &case[key]) {
                 panic!("{why}");

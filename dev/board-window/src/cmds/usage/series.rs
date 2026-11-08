@@ -13,7 +13,7 @@ use std::collections::HashSet;
 const STEP: i64 = 15 * MINUTE; // a point every 15 minutes: a spike within an hour shows
 const FREE_HOURS: i64 = 12; // no pause in the week's last 12 h: what is left is used
 const BEFORE: i64 = 12 * HOUR; // a session started up to 12 h before the week may reply in it
-const PR_WATCH: &str = "pr-watch-checkouts"; // PR Watch's own checkouts: its reviews, fixes and channels
+const PR_WATCH: [&str; 2] = ["pr-watch-checkouts", "-pr-watch-jobs-review-"]; // PR Watch's own folders: its checkouts (fixes, channels) and its review jobs
 
 /// The week's course: [moment, % of the week used], 15 minutes apart from `begin`, the last one `now` at `used`: the
 /// replies' units since `begin` added up, scaled so they end at `used`
@@ -65,7 +65,7 @@ pub(super) fn is_runner(path: &str, root: &str, ids: &HashSet<String>) -> bool {
 /// The runners' replies and PR Watch's among `rows`
 pub(super) fn parts<'a>(rows: &'a [Row], root: &str, ids: &HashSet<String>) -> (Vec<&'a Row>, Vec<&'a Row>) {
     let mine = rows.iter().filter(|r| is_runner(&r.path, root, ids)).collect();
-    let theirs = rows.iter().filter(|r| !is_runner(&r.path, root, ids) && parts_of(&r.path, root)[0].contains(PR_WATCH)).collect();
+    let theirs = rows.iter().filter(|r| !is_runner(&r.path, root, ids) && PR_WATCH.iter().any(|p| parts_of(&r.path, root)[0].contains(p))).collect();
     (mine, theirs)
 }
 

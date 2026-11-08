@@ -29,8 +29,10 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
     let set = settings_of(&b.read);
     // adaptive: one row for a runner when the card is as wide as that row needs (measured from the faces of the
     // dropdowns as last drawn, not a fixed width), else two as before
-    let one = one_row_width(ui).is_some_and(|need| need + INSET <= ui.available_width());
+    let need = one_row_width(ui);
     let room = ui.available_width();
+    let one = need.is_some_and(|need| need + INSET <= room);
+    let why = two_rows_why(need, room);
     egui::ScrollArea::horizontal()
         .id_salt(("settings scroll", one))
         .show(ui, |ui| {
@@ -42,9 +44,18 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                     two_rows(ui, b, &set);
                 }
                 by_size(ui, b, &set);
+                if let Some(why) = why {
+                    ui.label(RichText::new(why).color(TEXT3)); // why the card shows two lines a runner
+                }
             })
         });
     sources::foot(ui, b, &set);
+}
+
+/// The foot line that says why a runner takes two lines: what one line needs and what the card has; none when one fits
+pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
+    let need = need.filter(|need| need + INSET > room)?;
+    Some(format!("Two lines a runner. One line needs {:.0} pt, this card has {room:.0}. Drag the border to Usage.", need + INSET))
 }
 
 /// The widths the one-row layout needs, side by side: each column as wide as its widest cell (a dropdown's face as it

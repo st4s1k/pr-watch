@@ -222,3 +222,11 @@ fn a_model_id_in_words() {
     assert_eq!(name("some model"), "some model");
     assert_eq!(name(""), "");
 }
+
+#[test]
+fn the_foot_line_shows_at_600_not_at_700() {
+    let why = prw_dev::settings::two_rows_why(Some(617.0), 600.0).unwrap();
+    assert!(why.contains("623 pt") && why.contains("has 600"), "{why}");
+    assert_eq!(prw_dev::settings::two_rows_why(Some(623.0), 700.0), None);
+    assert_eq!(prw_dev::settings::two_rows_why(None, 600.0), None);
+}

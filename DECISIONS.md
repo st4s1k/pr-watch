@@ -2755,6 +2755,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   `dashboard_bytes` raised by that alone.
   Why: the maintainer (2026-10-13), "I think your picks are reasonable": putting the approval back over findings that
   stand would be a false "approved".
+  Then (2026-11-08 20:40): a finding on code the PR did not change carries the tag "Already there". It shows on the
+  card (and in a comment on others' PRs) but holds neither the dropped approval nor Ready to merge, because the bug is
+  already on main. Why: the post "How the Claude Code team does code review" tags findings that were there before; the
+  maintainer's "yes" to [review-lessons-1].
 - **A finding about the PR's description or title alone never holds the approval.** On others' PRs the description
   is not reviewed at all: no ask about it, empty or not, in a thread, the triage note or the record (also on a
   recheck). What it should have warned about is raised as itself when it is a real merge risk: a thread on the line

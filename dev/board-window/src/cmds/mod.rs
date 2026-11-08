@@ -47,7 +47,7 @@ pub fn moved(name: &str) -> bool {
 pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, String>> {
     let (name, rest) = args.split_first()?;
     Some(match name.as_str() {
-        "gate-set" => gateset::run(tools, rest),
+        "gate-set" => gateset::run(tools, rest, board),
         "lane-mark" => lanemark::run(tools, rest),
         "endsession" => endsession::run(rest),
         "set-setting" => setsetting::run(tools, rest, board),

@@ -99,6 +99,11 @@ pub fn update_record(path: &Path, change: impl FnOnce(&mut Map<String, Value>)) 
     })?
 }
 
+/// Who made a change, in the words of queue.log: the board's press or a shell's command
+pub fn who(board: bool) -> &'static str {
+    if board { "by you, on the board" } else { "by Claude, from the command line" }
+}
+
 /// A line in state/queue.log as the runners write it: "YYYY-MM-DD HH:MM <line>", this Mac's time, no lane tag
 pub fn say(tools: &Path, line: &str) {
     let at = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M");

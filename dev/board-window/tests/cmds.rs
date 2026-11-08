@@ -332,3 +332,17 @@ fn overlap_names_the_queued_items_that_share_files() {
     assert_eq!(run(&["overlap", "nope"]).0, Some(1));
     assert_eq!(run(&["overlap"]).0, Some(2));
 }
+
+#[test]
+fn gate_set_says_what_changed_and_who() {
+    let t = tools("gate-says");
+    fs::write(t.join("state/gate.json"), r#"{"mode":"share","keep":10}"#).unwrap();
+    press(&t, &["gate-set", r#"{"mode":"auto-daily"}"#]).unwrap();
+    assert!(log(&t).contains("setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board\n"), "{}", log(&t));
+    press(&t, &["gate-set", r#"{"mode":"auto-daily","keep":10}"#]).unwrap();
+    assert_eq!(log(&t).lines().count(), 1, "a call that changes nothing says nothing");
+    press(&t, &["gate-set", r#"{"keep":8,"budget":5}"#]).unwrap();
+    assert!(log(&t).contains("mode auto-daily → auto-daily, keep 10 → 8, budget unset → 5, by you"), "{}", log(&t));
+    cmds::run(&t, &words(&["gate-set", r#"{"keep":9}"#]), false).unwrap().unwrap();
+    assert!(log(&t).trim_end().ends_with("keep 8 → 9, by Claude, from the command line"), "{}", log(&t));
+}

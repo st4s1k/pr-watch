@@ -3,7 +3,7 @@
 // is kept (7 to 365); `by-size <plan|build> <S|M|L|XL> <effort>`: the effort an item of that size takes. Twin of
 // runner/ts/tools/set-setting.mjs and settingwrite.mjs. The lane changed is written whole under its id; every other
 // key stays as it is.
-use super::files::{object, pretty, put_beside, say, with_lock};
+use super::files::{object, pretty, put_beside, say, who, with_lock};
 use crate::reader::settings::{by_size, job, lane, model_ok, LaneSet, Source, BY_SIZE_BUILD, BY_SIZE_PLAN, JOBS, JOB_EFFORTS, LANES, SIZE_EFFORTS};
 use serde_json::{json, Map, Value};
 use std::path::Path;
@@ -85,8 +85,7 @@ fn edit(tools: &Path, change: impl FnOnce(&mut Map<String, Value>) -> Option<(St
 /// queue.log: the setting's name, what it was and is, and who changed it
 fn tell(tools: &Path, board: bool, said: Option<(String, String, String)>) {
     let Some((name, was, now)) = said.filter(|(_, was, now)| was != now) else { return };
-    let who = if board { "by you, on the board" } else { "by Claude, from the command line" };
-    say(tools, &format!("setting: {name}: {was} → {now}, {who}"));
+    say(tools, &format!("setting: {name}: {was} → {now}, {}", who(board)));
 }
 
 fn keep_days(tools: &Path, text: &str) -> Result<Option<(String, String, String)>, String> {

@@ -356,7 +356,7 @@ edits; while it cannot, the item stays Live and the board says why. Runner files
 
 - `run-queue.sh health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
   I healthy?" itself, six rules (the sixth: log cleanup ran today or yesterday), each a function and a test (`runner/ts/tests/devhealth.test.mjs`). No AI, reads only.
-- `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change ends "by you, on the board" or "by
+- `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode share → auto-daily, keep 10 → 10, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
 - `run-queue.sh ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, WORK.md keeps
   no items). It refuses release notes with an untagged line or a sentence over 25 words, a build that adds

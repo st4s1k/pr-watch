@@ -36,6 +36,7 @@ pub mod guard;
 pub mod node;
 pub mod notetime;
 pub mod held;
+pub mod pngopen;
 pub mod pngread;
 pub mod away;
 pub mod openquestion;

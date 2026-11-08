@@ -18,6 +18,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time later than the clock: run date in a call of its own (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once: DECISIONS lines, and what the session's guard refuses (held.rs)"),
     ("quiz-png", "a quiz that names a .png the session never read is held once: read the picture and open it first (pngread.rs)"),
+    ("quiz-png-open", "a quiz that names a picture is held once when no `open <png>` ran since the maintainer's last message, or a .png path in the turn's words is not absolute (pngopen.rs)"),
 ];
 
 /// The reason to refuse this tool call, or None to allow it

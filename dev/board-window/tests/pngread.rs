@@ -22,6 +22,11 @@ fn before_the_quiz() -> Vec<Value> {
     ]
 }
 
+// The picture rule alone: pngopen.rs has its own tests, and these fixtures name a relative path and never open it
+fn unread(held: Option<String>) -> bool {
+    held.is_some_and(|h| h.contains("png-unread"))
+}
+
 // A world with a transcript of these lines; the hook for a quiz that names PNG in its question and an option
 fn quiz_after(name: &str, lines: Vec<Value>) -> (Value, World, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("dev-guard-png-test-{name}-{}", std::process::id()));
@@ -56,7 +61,7 @@ fn a_quiz_passes_when_the_picture_was_read_first() {
     let mut lines = before_the_quiz();
     lines.push(read("/Users/x/Workspace/pr-watch/dev/mockups/settings-two-columns/settings-two-columns.png"));
     let (hook, world, dir) = quiz_after("read", lines);
-    assert!(hold(&hook, &world).is_none());
+    assert!(!unread(hold(&hook, &world)));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -68,11 +73,11 @@ fn a_resized_copy_counts_only_when_the_session_made_it_from_that_picture() {
     let mut ok = before_the_quiz();
     ok.extend([made, read(copy)]);
     let (hook, world, dir) = quiz_after("copy", ok);
-    assert!(hold(&hook, &world).is_none(), "a copy made from the picture counts");
+    assert!(!unread(hold(&hook, &world)), "a copy made from the picture counts");
     let mut stray = before_the_quiz();
     stray.extend([other, read(copy)]);
     let (hook, world, dir2) = quiz_after("stray", stray);
-    assert!(hold(&hook, &world).is_some(), "a same-named copy made from another picture does not");
+    assert!(unread(hold(&hook, &world)), "a same-named copy made from another picture does not");
     let _ = (std::fs::remove_dir_all(dir), std::fs::remove_dir_all(dir2));
 }
 

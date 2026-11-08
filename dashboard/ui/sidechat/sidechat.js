@@ -57,7 +57,6 @@ const sideChat = (() => {
 
   function open(key, from) {
     const el = made();
-    sessionView.close();                                // one pane in the side column at a time
     shown = key; opener = from || null;
     render(ticketChat.pane(key, close, quotes.get(key), () => unquote(key)), el);   // keyed by the ticket: another ticket starts a fresh chat
     el.hidden = false;

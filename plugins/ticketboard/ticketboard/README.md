@@ -36,3 +36,13 @@ again or press `c`.
 A Stories row with no branch yet, or a typed key, offers Start. After you confirm, the board runs
 `/ticket-workflow start KEY` in your session. The board never starts the skill by itself, so the two never call each
 other in a loop.
+
+## 5. Pause
+
+*The board asks less when nothing changes, and stops after two quiet hours.*
+
+Jira and GitHub are asked every 30 s. Each read that finds nothing new doubles the wait, up to 15 minutes; a change, or
+any press on the pane, brings it back to 30 s. After two hours with no change the reads stop and the pane head and the
+status line say "Paused: nothing changed since HH:MM". The Pause button in the story card's head (or `p`) stops them by
+hand, and Resume (or `p`) reads once at once and starts again at 30 s. The pause is kept for every session. Opening the
+pane while paused reads once to show fresh data, then stays paused.

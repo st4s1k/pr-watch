@@ -1,6 +1,7 @@
 // What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
 // it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen".
-import type { View } from './lines.ts'
+import { fresh, observed, pausedLine, pressed, sooner } from './backoff.ts'
+import { statusLine, type View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
 import type { Io } from './reader/real.ts'
 
@@ -42,7 +43,39 @@ export const jira = {
   seen: {} as Record<string, string>,  // the person's own "seen": ticket key → Jira updated; in $.store, for every session
   inflight: null as Promise<void> | null,
   again: false,                        // as board.again, for the Jira read
+  fullAt: 0,                           // clock time the last full read began: the backstop and a failed card's retry count from it
   stamps: null as Record<string, string> | null,   // the keys and `updated` the change probe last saw when it asked for the read now on the card; none: compare with the card
+}
+
+// The pace of the reads (backoff.ts) and the pause (pause.ts). The numbers are the pure file's; `paused` and `since` mirror
+// what $.store keeps for every session
+export const pace = {
+  ...fresh(0),
+  paused: false,
+  since: 0,                            // the time of the last change when the pause began: what the pause line says
+  busy: false,                         // a press on Pause or Resume is being kept in $.store: the timer waits
+  jiraDue: 0,                          // clock time of the next Jira probe
+  closedDue: 0,                        // clock time of the next read while the pane is closed
+  kept: 0,                             // the last change as $.store has it
+}
+
+// A scheduled read of `who` ended at `now`. Paused: it was a person's read, it changes nothing. A change goes back to 30 s
+// for both and pulls the next reads in; else the wait doubles
+export function observe(who: 'github' | 'jira', changed: boolean, now: number) {
+  if (pace.paused) return
+  Object.assign(pace, observed(pace, who, changed, now))
+  if (changed) pull(now)
+}
+// A press: the waits go back to 30 s and the next reads come at most that soon
+export function press(now: number) {
+  if (pace.paused) return
+  Object.assign(pace, pressed(pace))
+  pull(now)
+}
+function pull(now: number) {
+  board.nextCheck = sooner(board.nextCheck, now, pace.github)
+  pace.closedDue = sooner(pace.closedDue, now, pace.github)
+  pace.jiraDue = sooner(pace.jiraDue, now, pace.jira)
 }
 
 // The URLs WORK.md's checks wait on (checks.ts): each one's last status code; in $.store under checks:<session id>
@@ -72,7 +105,7 @@ export const talk = {
 // buttons and fields reach it through its own ui.press and ui.input hooks, matched by element key.
 export const wire = {
   io: null as Io | null,                                   // facts.ts: the reader's way out, through $
-  refresh: (): void => {},                                 // register.tsx: read the board again (a planning step was seen)
+  refresh: (_fresh?: boolean): void => {},                 // register.tsx: read the board again (a planning step was seen; fresh: past gh's cache)
   pick: async (key: string): Promise<void> => {},          // register.tsx: show this story, as a press in the Stories view
   keepPick: async (): Promise<void> => {},                 // register.tsx: keep the story shown now as the pick, name the session
   refreshJira: (_now?: boolean): void => {},               // jira.ts: read Jira again (a story was picked; now: Refresh, past the cache)
@@ -87,12 +120,16 @@ export const sessionsView = {
   top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0, bodyRows: 40,
 }
 
+// The few words under the prompt: the pause, else the story's
+export const shown = () => (pace.paused ? pausedLine(pace.since) : board.problem || statusLine(board.data, jira.last))
+
 // Why the board shows no story; and this session's id, once a read has found it
 export const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'The board has not been read yet. Press Refresh.'
 export const sessionOf = () => (board.data && board.data.me ? board.data.me.sessionId : '')
 
 // What the pane draws besides the board's data, from the state above
 export const viewNow = (): View => ({
+  paused: pace.paused ? pace.since : null,
   left: board.left, checking: board.checking, jira: jira.last, checks: checks.codes, view: board.view, showClosed: board.showClosed,
   opening: board.opening, starting: board.starting, offer: board.offer, fold: board.fold,
   talk: { convo: talk.convo, open: talk.open, composing: talk.composing, draft: talk.draft,

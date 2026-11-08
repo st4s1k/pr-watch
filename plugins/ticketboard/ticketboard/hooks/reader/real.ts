@@ -44,7 +44,7 @@ async function sha1(text: string) {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-export function makeFacts(io: Io, fresh = false): Facts {
+export function makeFacts(io: Io, fresh = false, ghCacheS = GH_CACHE_S): Facts {
   const ran = async (argv: string[], cwd?: string, timeoutMs = 30000): Promise<string | null> => {
     try {
       const r = await io.run(argv, cwd, timeoutMs)
@@ -80,7 +80,7 @@ export function makeFacts(io: Io, fresh = false): Facts {
     if (value !== null) await io.write(path, JSON.stringify(value)).catch(() => {})
     return value
   }
-  const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), GH_CACHE_S, () => {
+  const gh = <T>(argv: string[], repo: string) => cached<T>(JSON.stringify([repo, ...argv]), ghCacheS, () => {
     return ghSlot(() => ran(['gh', ...argv], repo, 60000)).then((out) => (out ? JSON.parse(out) as T : null))
   })
   const config = async (key: string) => (await ran([join(await home(), '.local/bin/prw'), 'config', key], undefined, 20000))?.trim() || ''

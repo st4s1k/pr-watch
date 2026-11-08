@@ -24,7 +24,7 @@ test('every card folds to its heading, a ▸ before its title, and the heading s
   const shut = cards(board(DATA, 95, [], '', FOLDED))
   expect(shut.map((n) => [n.key, n.rows.length, folds(n.rows[0])])).toEqual(CARDS.map((k) => [k, 1, false]))
   const head = (key: string) => said(shut.find((n) => n.key === key)!.rows[0])
-  expect(head('story')).toMatch(/^▸ ABC-100 .* \d+% · \d+ of \d+ steps +\S+$/)
+  expect(head('story')).toMatch(/^▸ ABC-100 .* \d+% · \d+ of \d+ steps +\S+ +Pause$/)
   expect(head('next')).toMatch(/^▸ Next +Wait for CI on PR #152/)
   expect(head('planning')).toMatch(/^▸ Planning +1 of 3 done$/)
   expect(head('subtasks')).toMatch(/^ ▸ Subtasks +1 running · 1 waiting · 1 approved$/)

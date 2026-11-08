@@ -8,7 +8,6 @@ import { FIXTURE, settle, start, stubs, told } from './kit.ts'
 import { HOME } from './engine.ts'
 import type { World } from './engine.ts'
 
-const TICK = 30 * 1000
 const JIRA = FIXTURE.f.jira!
 const ISSUES = JIRA.issues!
 const probes = (world: World) => world.fetched!.filter((u) => u.includes('fields=updated'))
@@ -27,12 +26,11 @@ async function warm($: Engine, on: On, opts: Parameters<typeof stubs>[1] = {}) {
   world.fetched = []
   return { clock, world, calls }
 }
-// The clock moved one probe at a time, `n` times, each probe finished
+// The clock moved until `n` more probes were made and finished: each quiet one doubles the wait (30 s, 1 min, 2 min ...),
+// a change brings it back to 30 s (backoff.ts)
 async function ticks(clock: Awaited<ReturnType<typeof warm>>['clock'], world: World, n: number) {
-  for (let i = 1; i <= n; i++) {
-    await clock.advance(TICK)
-    await settle(clock, () => probes(world).length >= i)
-  }
+  const target = probes(world).length + n
+  for (let t = 0; t < 20 * 60 * 1000 && probes(world).length < target; t += 1000) await clock.advance(1000)
   await settle(clock, () => false, 500)                                     // a full read it started, finished
 }
 
@@ -73,19 +71,20 @@ test('a subtask gone from Jira makes a full read, once', async ($, on) => {
 test('the probe never reads the cache, nor writes one', async ($, on) => {
   const { clock, world } = await warm($, on)
   const before = new Set(world.written.keys())
-  await ticks(clock, world, 3)                                              // three probes inside the 2 minutes a cached answer would live
-  expect(probes(world).length).toBe(3)
+  await ticks(clock, world, 2)                                              // two probes inside the 2 minutes a cached answer would live
+  expect(probes(world).length).toBe(2)
   expect([...world.written.keys()].filter((k) => !before.has(k))).toEqual([])
   const sent = probes(world)
   expect(sent.every((u) => u.includes('/search/jql') && !u.includes('/myself'))).toBe(true)
 })
 
-test('with nothing changed, one full read every 4 minutes, for what the probe cannot see: a linked ticket\'s PRs', async ($, on) => {
+test('with nothing changed, a full read at the first probe 4 minutes after the last, for what the probe cannot see: a linked ticket\'s PRs', async ($, on) => {
   const { clock, world } = await warm($, on)
-  await ticks(clock, world, 7)
+  await ticks(clock, world, 3)                                              // probes at 30 s, 1.5 min and 3.5 min
   expect(fullReads(world)).toBe(0)
-  await ticks(clock, world, 1)
-  expect(probes(world).length).toBe(7)                                       // the 8th tick reads in full instead of asking
+  for (let t = 0; t < 5 * 60 * 1000 && !fullReads(world); t += 1000) await clock.advance(1000)
+  await settle(clock, () => false, 500)
+  expect(probes(world).length).toBe(3)                                      // the probe 4 minutes on reads in full instead of asking
   expect(fullReads(world)).toBe(1)
 })
 

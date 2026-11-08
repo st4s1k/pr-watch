@@ -1,23 +1,30 @@
 // The story card (key and title with the countdown, its facts, the bar with its share, the legend) and the planning
 // card (steps 1–6, while they are not all done). Folded, each is its heading with its share. Pure.
+import { pausedLine } from '../backoff.ts'
 import type { BarPart, BoardData, StepState, Tone } from '../model.ts'
 import { blank, card, fit, heading, mark, pad, spin, spread, T, tone, widthOf, wrap, type CardNode, type Row, type Seg, type TextSeg } from './text.ts'
 
 export const STEP_MARK: Record<StepState, [string, Tone | null]> = { done: ['✓', 'green'], now: ['◐', 'blue'], failed: ['✗', 'red'], todo: ['○', null] }
 
-// What the story card's corner says: a refresh running, the countdown to the next GitHub check, or the read's time
-export type Corner = { checking?: boolean; left?: number | null }
+// What the story card's corner says: a refresh running, the countdown to the next GitHub check, or the read's time, and
+// the Pause / Resume button; paused, the time of the last change (pause.ts) instead
+export type Corner = { checking?: boolean; left?: number | null; paused?: number | null }
+
+export const pauseButton = (paused: boolean): Seg => ({ btn: { key: 'pause', label: paused ? 'Resume' : 'Pause', press: 'pause', plain: true, hotkey: 'p' } })
 
 export function storyCard(data: BoardData, w: number, problem: string, corner: Corner, open = true): CardNode {
   const st = data.story
   const story: Row[] = []
   const b = data.bar
   const pct = `${Math.round((b.done / Math.max(1, b.total)) * 100)}%`
-  const when: Seg[] = [...(open ? [] : [T(`${pct} · ${b.done} of ${b.total} steps   `, { d: true })]),
-    ...(corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })])]
+  const paused = corner.paused != null
+  const time: Seg[] = paused ? (open ? [] : [T('paused', { c: 'amber' })])
+    : corner.checking ? [spin('spin-refresh'), T(' refreshing', { d: true })] : corner.left != null ? [T(`↻ ${corner.left}s`, { d: true })] : [T(data.now || '', { d: true })]
+  const when: Seg[] = [...(open ? [] : [T(`${pct} · ${b.done} of ${b.total} steps   `, { d: true })]), ...time, ...(time.length ? [T('   ')] : []), pauseButton(paused)]
   const titleW = w - 2 - st.key.length - 2 - widthOf(when) - 2
   story.push({ key: 'title', segs: spread([mark(open), T(st.key, { b: true, c: 'blue' }), T('  '), T(fit(st.title, titleW), { b: true })], when, w) })
   if (!open) return card('story', story)
+  if (paused) story.push({ key: 'paused', segs: [T(fit(pausedLine(corner.paused!), w), { c: 'amber' })] })
   const n = data.subtasks.every((s) => s.key === st.key) ? 0 : new Set(data.subtasks.map((s) => s.key)).size   // 0: its own one
   const meta = [st.code, st.kind, n ? n + (n === 1 ? ' subtask' : ' subtasks') : 'no subtasks', data.branch ? (data.away ? data.service + ' on ' : 'on ') + data.branch : '',
     data.pinned ? 'picked' : ''].filter(Boolean).join('  ·  ')

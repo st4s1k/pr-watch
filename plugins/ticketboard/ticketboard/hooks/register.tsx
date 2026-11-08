@@ -3,24 +3,26 @@
 // lines.ts lays out, components/ draw. The board's own events are here (validate follows $ within one file); features have theirs.
 import type { Elements, EngineInterface, Register } from 'claude-code'
 import { registerChecks } from './checks.ts'
+import { cacheSeconds, signature } from './backoff.ts'
 import { registerFacts } from './facts.ts'
 import { registerFold } from './fold.ts'
 import { registerJira } from './jira.ts'
 import { registerNotices } from './notices.ts'
+import { registerPause } from './pause.ts'
 import { registerPlanning } from './planning.ts'
 import { registerRename, sessionName } from './rename.ts'
 import { registerScroll } from './scroll.ts'
 import { registerStart, unstarted } from './start.ts'
 import { Pane } from './components/Pane.tsx'
-import { board as layout, height, statusLine } from './lines.ts'
+import { board as layout, height } from './lines.ts'
 import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, jira, look, PANE, sessionOf, sessionsView, talk, viewNow, viewPress, why, wire } from './state.ts'
+import { board, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, shown, viewNow, viewPress, why, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
-import { CHECK_EVERY_MS, CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
+import { CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
 import { KEY, OPEN_TOOL } from './tool.ts'
 import { drawWith, type Drawing } from './ui/context.ts'
 
@@ -31,7 +33,7 @@ async function read($: EngineInterface, fresh: boolean) {
   const theme = await $.config.list().then((rows) => rows.find((r) => r.key === 'theme'), () => null)   // else as it was
   if (theme) look.theme = String(theme.value)
   try {
-    const data = await build(makeFacts(wire.io!, fresh), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
+    const data = await build(makeFacts(wire.io!, fresh, cacheSeconds(pace.github)), { cwd: board.cwd, key: board.pinned, tickets: board.tickets, state: board.stateDir,
       jiraSeen: null, planned: board.planned })
     if (asked !== board.pinned) return                      // started before a new pin: its story is not the one asked for
     board.data = data
@@ -44,7 +46,7 @@ async function read($: EngineInterface, fresh: boolean) {
   board.checking = false
   if (await restorePick($)) return read($, fresh)
   for (const after of Object.values(wire.afterRead)) await after()
-  $.ui.status(board.problem || statusLine(board.data, jira.last))
+  $.ui.status(shown())
   $.ui.invalidate('ui.render')
 }
 
@@ -56,22 +58,38 @@ function refresh($: EngineInterface, fresh = false) {
   return board.inflight
 }
 
-// The next GitHub check is CHECK_EVERY_MS from now
+// The next GitHub check is one wait from now: 30 s, or longer while nothing changes (backoff.ts)
 async function schedule($: EngineInterface) {
-  board.nextCheck = (await $.clock.now()) + CHECK_EVERY_MS
-  board.left = Math.round(CHECK_EVERY_MS / 1000)
+  board.nextCheck = (await $.clock.now()) + pace.github
+  board.left = Math.round(pace.github / 1000)
 }
 
-// Every second while the pane is open: the countdown, a local read every 10 s, a GitHub read when it reaches 0
+// A read a timer asks for. A scheduled one (it asks GitHub) that finds nothing new doubles the wait, one that finds a
+// change brings it back to 30 s; the local read between them only counts when it finds a change. The next one is a wait
+// after this one ends
+async function watch($: EngineInterface, fresh: boolean, scheduled: boolean) {
+  const before = signature(board.data)
+  await refresh($, fresh)
+  const changed = signature(board.data) !== before
+  const now = await $.clock.now()
+  if (changed || scheduled) observe('github', changed, now)
+  if (scheduled && !pace.paused) {
+    board.nextCheck = now + pace.github
+    pace.closedDue = now + pace.github - 5000      // the closed pane's timer comes once a minute: a little early still counts
+  }
+}
+
+// Every second while the pane is open: the countdown, a local read every 10 s, a GitHub read when it reaches 0. Paused:
+// nothing, until Resume
 async function tick($: EngineInterface) {
-  if (!board.isOpen) return
+  if (!board.isOpen || pace.paused) return
   const now = await $.clock.now()
   board.nowMs = now
   board.ticks += 1
   if (now >= board.nextCheck && !board.inflight) {
-    board.nextCheck = now + CHECK_EVERY_MS
-    void refresh($, true)
-  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) void refresh($)
+    board.nextCheck = now + pace.github
+    void watch($, true, true).catch(() => {})
+  } else if (board.ticks % LOCAL_EVERY_TICKS === 0 && !board.inflight) void watch($, false, false).catch(() => {})
   board.left = Math.max(0, Math.ceil((board.nextCheck - now) / 1000))
   $.ui.invalidate('ui.render')
 }
@@ -176,6 +194,7 @@ export const register: Register = (on) => {
   registerFacts(on)                          // first: its start hands the reader its Io before the others run
   registerTalk(on)
   registerJira(on)
+  registerPause(on)
   registerRename(on)
   registerPlanning(on)
   registerNotices(on)
@@ -195,13 +214,16 @@ export const register: Register = (on) => {
     board.stateDir = await facts.config('state_dir')
     board.cwd = e.cwd
     board.known = Boolean(found.key)
-    wire.refresh = () => { if (board.known) void refresh($) }
+    wire.refresh = (fresh = false) => { if (board.known && !pace.paused) void refresh($, fresh) }
     wire.pick = (key) => pick($, key)
     wire.keepPick = () => keepPick($)
     // One set of timers per loaded module; a reload stops them and the new module starts its own
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
-    $.clock.every(CLOSED_EVERY_MS, async () => { if (!board.isOpen && board.known) await refresh($) })
+    $.clock.every(CLOSED_EVERY_MS, async () => {
+      if (board.isOpen || !board.known || pace.paused || (await $.clock.now()) < pace.closedDue) return
+      await watch($, false, true)
+    })
     $.clock.after(1000, () => refresh($))       // with no story too: the stories, and the session's name (rename.ts)
     try {
       if (!board.away) await $.tool.register(OPEN_TOOL)   // the ticket-workflow skill's, which works in a service repo
@@ -229,8 +251,9 @@ export const register: Register = (on) => {
     }
     const before = board.pinned
     if (key) board.pinned = key
-    await read($, false)                       // its own read: a timer's, awaited here, would count against the hook's 10 s
-    if (key) wire.refreshJira()
+    pressed(await $.clock.now())               // opening is a press: 30 s again. Paused: one fresh read, then paused still
+    await read($, pace.paused)                 // its own read: a timer's, awaited here, would count against the hook's 10 s
+    if (key || pace.paused) wire.refreshJira(pace.paused)
     const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
     const asked = Boolean(key) && (none || (!board.away && unstarted(board.data!.stories || [], key)))
     const said = why()
@@ -257,8 +280,9 @@ export const register: Register = (on) => {
     if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
     const before = board.pinned
     board.pinned = key
-    await read($, false)                       // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
-    wire.refreshJira()
+    pressed(await $.clock.now())
+    await read($, pace.paused)                 // its own read (2026-10-06: awaiting a cold timer read ran past 10 s)
+    wire.refreshJira(pace.paused)
     if (!board.data || !board.data.ok) {
       board.pinned = before
       return { result: 'No ticket board for ' + key + '. ' + why() + ' It needs the story folder with the Jira export ' +

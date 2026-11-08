@@ -60,13 +60,22 @@ fn two_touches_a_moment_apart_are_one_read() {
 
 #[test]
 fn a_change_just_after_a_read_waits_until_the_gap_has_passed() {
+    use std::sync::{Arc, Mutex};
     let w = World::new("gap");
-    let live = live::start_with(w.path(), None, counting(w.path().join("fail")));
-    let _ = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
-    let first = Instant::now();
+    // each read carries its own time: a late-waking test thread cannot shorten the gap it measures
+    let times = Arc::new(Mutex::new(Vec::<Instant>::new()));
+    let seen = times.clone();
+    let timed = move |_: &Path, _: &mut Kept| -> Reading {
+        let mut all = seen.lock().unwrap();
+        all.push(Instant::now());
+        Ok(json!({"n": all.len()}))
+    };
+    let live = live::start_with(w.path(), None, timed);
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap()), 1);
     w.touch("soon");
-    let _ = live.rx.recv_timeout(Duration::from_secs(4)).unwrap();
-    assert!(first.elapsed() >= live::MIN_GAP, "{:?}", first.elapsed());
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(4)).unwrap()), 2);
+    let times = times.lock().unwrap();
+    assert!(times[1] - times[0] >= live::MIN_GAP, "{:?}", times[1] - times[0]);
 }
 
 /// The real read of a temp folder, past its first read and its idle gap, then one line added to the log: the time from the

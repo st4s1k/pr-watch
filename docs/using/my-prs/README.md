@@ -265,7 +265,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
 - With automatic review on, every PR of yours is reviewed by itself (a draft too), and again after each push or
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
-  once, within the size and daily limits.
+  once, within the size and daily limits. An edit gets its pass whatever state the PR is in, once no session works
+  on it.
 - **Review**, the flow's first step (Private review; on by default; also in Settings → Automation, and
   in the menu-bar panel), turns that off for your PRs alone: no private review starts by
   itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.

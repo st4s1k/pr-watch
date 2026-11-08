@@ -662,6 +662,29 @@ fn a_pr_in_fixing_with_nothing_open_is_freed_once_its_fix_session_is_idle_or_gon
     }
 }
 
+/// With Auto-fix off (global on, the PR's own switch never set), a PR of yours in Fixing whose findings are all
+/// answered leaves Fixing at the next check, and no fix session starts.
+#[test]
+fn a_pr_of_yours_in_fixing_with_auto_fix_off_leaves_fixing_once_nothing_is_open() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    let check = |now| {
+        let run = prw(&w, now, &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    };
+    check(T0);
+    assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+
+    github(&w, &remote, json!({"reviewThreads": {"nodes": []}}));
+    check(T20);
+    assert_ne!(kept(&w.s, "orders#167")["state"], "fixing");
+    assert!(w.session(FIX).is_none(), "Auto-fix is off: no fix session");
+    let log =
+        std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default();
+    assert!(log.contains("nothing to fix"), "{log}");
+}
+
 /// A PR of yours met for the first time has Auto-fix and Auto-push off: no fix session starts, however long it waits,
 /// and its card shows both off. Turned on by hand, the fix session starts.
 #[test]

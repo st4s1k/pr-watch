@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR of yours in Fixing with Auto-fix off leaves Fixing when nothing is open
+
+- **Fixed** A PR of yours in Fixing with Auto-fix off now leaves Fixing at the next check once nothing is open.
+  Before, it sat in Fixing until the app parked it at 70 minutes.
+- **Fixed** An edit of the title, description, ticket or references on a PR of yours now gets its pass in any
+  state. It starts at the next check. Before, a PR whose head was already reviewed got no pass.
+
 ## v1.320.1 · 2026-11-08
 
 ### Late moves rows name the real fix, and say when checks are Manual or the PR is parked

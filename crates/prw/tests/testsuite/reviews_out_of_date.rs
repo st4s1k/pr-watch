@@ -6,7 +6,8 @@
 //! reference repo, the next check says "architecture changed" on the card and un-reviews the head; the recheck is told
 //! the `prw read refs diff` command and, when it ends, the mark is gone; (3) the title or the description alone is
 //! edited at the head that was reviewed: the card says "title or description edited" and the next pass is a short pass
-//! on the text, which keeps the code's findings and refuses a finding with a file.
+//! on the text, which keeps the code's findings and refuses a finding with a file; (4) with the private review of your
+//! PRs on, an edit of the text or the ticket on a PR already reviewed starts its pass at the next check.
 use crate::common;
 
 use common::ghworld::{answer, node, world_for};
@@ -479,4 +480,89 @@ fn an_edit_of_only_the_title_or_description_gets_a_short_pass_on_the_text() {
     // the new text is the print: the next check marks nothing
     check(&w, T5);
     assert_eq!(card(&w, T5)["changedSince"], Value::Null);
+}
+
+/// The world of `config`, with the private review of your PRs on: a pass starts by itself.
+fn config_mine(site: &str) -> String {
+    json!({"me": "me", "check_interval": 0, "jira_site": site,
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "auto_review": {"on": true, "mine": {"on": true}, "quiet_minutes": 0, "at_once": {"prs": 1, "mine": 1}}})
+    .to_string()
+}
+
+/// The pass that starts by itself reviews the head and finds nothing; its session quits and the PR waits for GitHub.
+fn reviewed_by_itself(w: &World, head: &str) {
+    check(w, T0);
+    check(w, T1);
+    assert_eq!(
+        w.state_of(REVIEW),
+        "working",
+        "the second look starts the review"
+    );
+    let start = session(w, &["review", "self-start", "orders", "167"]);
+    assert_eq!(start.code, 0, "{}", start.err);
+    let file = start
+        .out
+        .lines()
+        .find_map(|line| line.strip_prefix("findings file: "))
+        .unwrap()
+        .to_string();
+    let text = json!({"head": head, "summary": "fine", "findings": []});
+    std::fs::write(&file, text.to_string()).unwrap();
+    let end = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
+    assert_eq!(end.code, 0, "{}", end.err);
+    w.s.prw(&["send", REVIEW, "quit"]);
+    assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
+    check(w, T2);
+    assert_eq!(state(w), "waits_for_github");
+    assert!(w.sessions().is_empty(), "the head is reviewed: no pass");
+}
+
+/// A PR of yours at Waits for GitHub, its head already reviewed: an edit of the description queues the short pass on
+/// the text at the next check, though the head did not move.
+#[test]
+fn a_text_edit_on_a_reviewed_pr_of_yours_gets_a_pass_at_the_next_check() {
+    let w = World::new(&config_mine("http://unused.test"));
+    let remote = remote(&w.s);
+    github_text(&w, &remote.head, (TITLE, "Adds the thing."));
+    reviewed_by_itself(&w, &remote.head);
+
+    github_text(
+        &w,
+        &remote.head,
+        (TITLE, "Adds the thing. Tests: in a_test."),
+    );
+    check(&w, T3);
+    assert_eq!(
+        w.state_of(REVIEW),
+        "working",
+        "the edit starts the short pass"
+    );
+    let start = session(&w, &["review", "self-start", "orders", "167"]);
+    assert!(
+        start
+            .out
+            .contains("pass: a short pass on the title and description"),
+        "{}",
+        start.out
+    );
+}
+
+/// The same for an edit of the ticket in Jira: the next check starts the pass. Refs are left out: a reference repo
+/// needs a world of its own, and the mark is read in the same line of `discover` as the ticket's.
+#[test]
+fn a_ticket_edit_on_a_reviewed_pr_of_yours_gets_a_pass_at_the_next_check() {
+    let w = World::new(&config_mine("http://unused.test"));
+    w.s.jira_login();
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    let before = jira("Add the thing", 0);
+    w.s.config(&config_mine(&before.url));
+    reviewed_by_itself(&w, &remote.head);
+
+    let after = jira("Add the thing, with a flag", 0);
+    w.s.config(&config_mine(&after.url));
+    check(&w, T3);
+    assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
+    assert_eq!(w.state_of(REVIEW), "working", "the edit starts the pass");
 }

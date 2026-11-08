@@ -179,6 +179,8 @@ you don't know", with the Console's real "Remaining balance $132.51 of $200.00" 
 **How to apply:** numbers on spend come only from what this Mac counted (each session's total_cost_usd) or a screenshot
 or page the maintainer gives, with its time.
 
+Again 2026-11-08. At 20:01 I wrote "Your $20 is used up", because the spend since the purchase passed $20. At 20:36 the maintainer wrote "$11.16 left". Spend since a purchase is not the balance. Only the billing page, or the maintainer, gives it.
+
 ## Teach the options before the quiz
 
 When a pick is between tools or terms the maintainer may not know, explain them first, in text above the quiz: what

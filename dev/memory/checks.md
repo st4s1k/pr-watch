@@ -164,3 +164,6 @@
 | A question about what a screen does gets an answer from that screen's code | dev/memory/talking-to-the-maintainer.md | answered why a VIP unpauses a lane with the runner's VIP rule twice, while the devboard had lost the pause line |
 | tag every open question [topic-N]; ask which set when a reply has no tag | dev/memory/talking-to-the-maintainer.md | read the maintainer's untagged (1)/(2) answer as the newer chart questions |
 | An open choice goes in a quiz, never in prose. | dev/board-window/src/openquestion.rs | Two replies ended with an open question in prose. |
+| The settle sweep keeps follow-up topics. | dev/memory/settle-reminder.md | It deleted fixing-not-freed, whose state starts "settled (follow-up". |
+| A check that cannot tell whether a target/ folder is in use counts it as in use. | dev/queue/tools/target-sweep.json | 2026-11-08 19:31: the cleanup agent deleted groom-no-ask/dev/board-window/target while nextest ran there, after a failed cd. |
+| A queue brief says who picked the item. | dev/memory/queuing.md | 2026-11-08 20:48: the target-sweep item said the maintainer asked, though the dev chat took the pick while they were away. |

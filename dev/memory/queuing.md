@@ -201,3 +201,9 @@ An item for a bug in rows already stored gives their exact key shape, with made-
 **Why:** on 2026-11-02 the item for the old long-name rows wrote them as `<long name>#171`. The real rows had no owner part. The build folded only the owner/name form, its test passed, and the real rows stayed open. On 2026-11-05 v1.300.0 queued passes for them, and their sessions' `checks-start` was refused. The fix shipped in v1.301.1.
 
 **How to apply:** before writing such an item, read one real key from `~/.pr-watch/pr-watch.db`. Put its shape in the item with made-up names, such as `acme-orders#171` for the repo `acme/acme-orders`.
+
+A brief to a queue agent says who picked the item. That is the maintainer in their words, or the dev chat while the maintainer was away.
+
+**Why:** on 2026-11-08 the brief for target-sweep did not say. The agent wrote that the maintainer asked for it, though the dev chat had taken its own pick at 20:47.
+
+**How to apply:** put a "Confirmed:" line in every queue brief, with the words and time, or "dev chat pick, maintainer away".

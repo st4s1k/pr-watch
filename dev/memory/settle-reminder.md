@@ -60,3 +60,5 @@ hooks yet, then told me to change whatever made me ask. The size hook in dev/hoo
 Settle after every settled topic, at once. On the night of 2026-11-07 to 11-08 this chat settled about fifteen topics
 without one /settle. The week split then found the dev chat's own replies cost 22.6 % of the week, mostly
 context reread. The maintainer, 2026-11-08 01:32: "settle should happen after every settled topic". No size cap is wanted.
+
+On 2026-11-08 at 20:46 the sweep of old topics deleted fixing-not-freed. Its state read "settled (follow-up ...)", and the sweep matched "settled" first. A state that holds "follow-up" stays, whatever word comes first.

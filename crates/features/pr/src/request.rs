@@ -1,6 +1,6 @@
 //! A PR as prw holds it: its key, the row the door kept for it and the state that row names. Its actions are methods:
 //! callers ask the PR, they do not read the row and name states.
-use prw_core::door::{self, Call, Kept, Moved};
+use prw_core::door::{self, Call, Kept, Machine, Moved};
 use prw_core::keep;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
@@ -16,6 +16,18 @@ pub struct PullRequest {
     key: String,
     kept: Kept,
     state: Pr,
+}
+
+impl Machine for PullRequest {
+    const TABLE: &'static str = PR;
+
+    fn key(&self) -> &str {
+        &self.key
+    }
+
+    fn row(&self) -> Option<&Kept> {
+        Some(&self.kept)
+    }
 }
 
 impl PullRequest {
@@ -54,10 +66,6 @@ impl PullRequest {
 
     pub fn state(&self) -> Pr {
         self.state
-    }
-
-    pub fn key(&self) -> &str {
-        &self.key
     }
 
     pub fn kept(&self) -> &Kept {
@@ -105,13 +113,10 @@ impl PullRequest {
         let event = flow::event(ctx.table()?, &self.kept.state, to.id(), who)
             .unwrap_or_else(|| PrEvent::entering(to));
         let call = Call {
-            tbl: PR,
-            key: &self.key,
-            event: event.as_str(),
-            by: who.word(),
             version: Some(self.kept.version),
             why: Some(why),
             job_kind: Job::kind_in(to),
+            ..self.call(event.as_str(), who.word())
         };
         let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
         let mut answer = Answer::new(&self.key, to.id());

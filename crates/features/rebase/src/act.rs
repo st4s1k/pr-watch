@@ -2,6 +2,7 @@
 //! sessions of PRs in Conflicts with main. One line in the actions log for each thing it did.
 use std::path::Path;
 
+use prw_core::door::Machine;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{checkouts, keep, log, settings};

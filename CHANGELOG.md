@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A PR and a ticket share one machine trait
+
+- **Changed** Nothing changes for you, only the code. A new `Machine` trait in `prw_core::door` holds what `PullRequest` and `Ticket` share. That is the table, the key, the kept row, the version and the door's call.
+- **Changed** The two hand-built door calls of a PR and of a ticket are one `Machine::call`. A generic function would have saved no lines, since only these two types share the call.
+
 ## v1.327.0 · 2026-11-08
 
 ### A ticket is a type, part 2: Ticket holds a ticket's step and its moves as methods

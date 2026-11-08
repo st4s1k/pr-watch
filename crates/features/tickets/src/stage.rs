@@ -3,7 +3,7 @@
 //! merged or closed and the ticket is finishing).
 use std::path::Path;
 
-use prw_core::door;
+use prw_core::door::{self, Machine};
 use prw_core::store::Connection;
 use prw_core::table::Owner;
 use serde_json::{json, Value};

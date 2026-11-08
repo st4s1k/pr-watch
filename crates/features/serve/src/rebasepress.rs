@@ -19,6 +19,7 @@ fn pressed(app: &App, press: impl FnOnce(&mut Ctx) -> (bool, Value)) -> Response
             reg: &shared.registry,
             now: clock::now(),
             auto_push: settings::auto_push(&shared.state_dir),
+            auto_fix: settings::auto_fix(&shared.state_dir),
             auto_merge: settings::auto_merge(&shared.state_dir),
         };
         press(&mut ctx)

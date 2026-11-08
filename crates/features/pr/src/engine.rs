@@ -7,6 +7,7 @@ use prw_core::table::{Registry, TableDef, Who};
 use prw_core::wire::{refused, usage, Failure};
 use serde_json::{json, Value};
 
+use crate::autofix;
 use crate::flow::{self, entering, job_kind};
 use crate::picture::{Mark, Picture};
 use crate::pr::{self, Pr};
@@ -48,6 +49,8 @@ pub struct Ctx<'a> {
     pub conn: &'a mut Connection,
     pub reg: &'a Registry,
     pub now: i64,
+    /// The global Auto-fix switch (`auto_fix.on`, on by default); each PR's own switch comes on top.
+    pub auto_fix: bool,
     /// The global Auto-push switch (`auto_push.on`, on by default); each PR's own switch comes on top.
     pub auto_push: bool,
     /// The global Auto-merge switch (`auto_merge.on`, off by default); each PR's own switch comes on top.
@@ -273,6 +276,7 @@ impl Ctx<'_> {
             return Ok(false);
         };
         let state = self.table()?.state(&kept.state).copied();
+        let state = state.map(|def| autofix::lived(self.conn, self.auto_fix, PR, key, def));
         match state {
             Some(def) if !kept.parked && def.overdue(kept.since, self.now) => {
                 let minutes = def.limit.unwrap_or(0);

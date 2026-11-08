@@ -1,5 +1,5 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
-use prw_core::table::Registry;
+use prw_core::table::{Owner, Registry};
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
 use prw_pr::engine::{PASS_ENDED, PASS_ENDED_AT, PASS_MARK, PRIVATE, QUESTIONS};
@@ -276,6 +276,10 @@ pub fn all_in(
     for card in &mut cards {
         card.not_reviewed =
             prw_settings::level::of(state_dir, &card.repo, &card.pic.author).level == "none";
+        let auto_fix = prw_core::settings::auto_fix(state_dir);
+        if prw_pr::autofix::yours(conn, auto_fix, &card.key, &card.state) {
+            card.owner = Owner::You.word();
+        }
     }
     Ok(cards)
 }

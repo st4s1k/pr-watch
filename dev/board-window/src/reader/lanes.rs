@@ -26,7 +26,7 @@ static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^Build (paused|waits f
 static STOP: LazyLock<Regex> = LazyLock::new(|| re(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"));
 static STOP_WORDS: LazyLock<Regex> = LazyLock::new(|| re(r" stopping|no progress on|the queue is empty|stopped \(STOP"));
 static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result line \(see (\S+)\)"));
-static PAUSE_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(start|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)"));
+static PAUSE_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(started|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)"));
 static ROOM: LazyLock<Regex> = LazyLock::new(|| re(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)"));
 static LOOK: LazyLock<Regex> = LazyLock::new(|| re(r"looking again about (\d\d:\d\d)"));
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
@@ -125,8 +125,9 @@ fn look_at(line: &str) -> String {
     (at + SignedDuration::from_mins(30)).to_zoned(TimeZone::system()).strftime("%H:%M").to_string()
 }
 
-/// The usage gate's pause, from a runner's own lines: its newest line says "paused by the usage gate" and no start, resume,
-/// "goes on", "gate open" or Bugs wait came after it (other lines may: a release, a groom)
+/// The usage gate's pause, from a runner's own lines: its newest line says "paused by the usage gate" and no "started:", resume,
+/// "goes on", "gate open" or Bugs wait came after it (other lines may: a release, a groom). A "start: " does not end it: only
+/// a VIP item builds past the shut gate, so the gate is shut until one of those lines says it is not
 pub fn paused(lines: &[String]) -> Option<GatePause> {
     let paused_line = |l: &String| l.contains("paused by the usage gate");
     let edge = lines.iter().rposition(|l| paused_line(l) || PAUSE_EDGE.is_match(l))?;

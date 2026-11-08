@@ -1,10 +1,10 @@
 // The pace of the reads (backoff.ts, pause.ts): GitHub and Jira are asked after a wait that doubles for each read that
 // finds nothing changed, 30 s up to 15 min, and goes back to 30 s on a change or a press; two quiet hours, or the Pause
-// button, stop every read until Resume; the pause is kept in $.store for every session (the maintainer, 2026-11-08: "button
-// plus circuitbreaker-like backoff then auto-pause, if nothing changes").
+// button, stop every read until Resume; the pause is kept in $.store for the board's own session (the maintainer, 2026-11-08: "button
+// plus circuitbreaker-like backoff then auto-pause, if nothing changes"; "its per ticket board backoff and pause").
 import { expect, test } from 'claude-code/testing'
 import { pausedLine } from '../hooks/backoff.ts'
-import { FIXTURE, ghAsked, has, hasNot, mount, opened, settle, start, stubs, command } from './kit.ts'
+import { FIXTURE, ghAsked, has, hasNot, mount, opened, picked, settle, start, stubs, command } from './kit.ts'
 import type { Calls } from './kit.ts'
 import type { World } from './engine.ts'
 
@@ -80,7 +80,7 @@ test('a press on the pane goes back to 30 s', async ($, on) => {
 })
 
 test('Jira is probed after 30 s, then 1 min, then 2 min; a change goes back to 30 s', LONG, async ($, on) => {
-  const { clock, world, calls } = stubs(on)
+  const { clock, world, calls } = stubs(on, { store: picked() })
   world.fetched = []
   await start($)
   await pass(clock, 4 * S)
@@ -105,7 +105,7 @@ test('Jira is probed after 30 s, then 1 min, then 2 min; a change goes back to 3
 })
 
 test('two hours with nothing changed pause: no reads, the status line says since when', LONG, async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+  const { calls, clock, world } = stubs(on, { store: picked() })
   world.fetched = []
   await start($)
   const t0 = clock.now()
@@ -129,14 +129,14 @@ test('Pause stops every read at once, Resume reads once at once and goes on at 3
   const t = clock.now()
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Resume')
   await has(ui, pausedLine(t))
-  expect(store.get('paused')).toMatchObject({ on: true })
+  expect(store.get('paused:s-own')).toMatchObject({ on: true })
   expect(calls.status.at(-1)).toBe(pausedLine(t))
   const before = asked(calls, world)
   await pass(clock, 600 * S)                                  // ten minutes, pane open
   expect(asked(calls, world)).toBe(before)
   await ui.press({ key: 'pause' })
   expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')
-  expect(store.get('paused')).toMatchObject({ on: false })
+  expect(store.get('paused:s-own')).toMatchObject({ on: false })
   await settle(clock, () => asked(calls, world) > before, 3000)
   expect(asked(calls, world)).toBeGreaterThan(before)         // read once, right away
   await hasNot(ui, /^Paused:/)
@@ -147,7 +147,7 @@ test('Pause stops every read at once, Resume reads once at once and goes on at 3
 })
 
 test('opening the pane while paused reads once, then stays paused', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused', { on: true, since: 1000 }]])
+  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']], ['paused:s-own', { on: true, since: 1000 }]])
   const { calls, clock, world } = stubs(on, { store })
   world.fetched = []
   await start($)
@@ -162,21 +162,4 @@ test('opening the pane while paused reads once, then stays paused', async ($, on
   const shown = asked(calls, world)
   await pass(clock, 300 * S)
   expect(asked(calls, world)).toBe(shown)
-})
-
-test('another session pauses it through $.store, and resumes it', async ($, on) => {
-  const store = new Map<string, unknown>([['comments:s-own', ['jira:ABC-102:0']]])
-  const { calls, clock, world } = stubs(on, { store })
-  world.fetched = []
-  const ui = await opened($)
-  await pass(clock, 5 * S)
-  store.set('paused', { on: true, since: clock.now() })
-  await pass(clock, 6 * S)
-  expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Resume')
-  expect(calls.status.at(-1)).toMatch(/^Paused: /)
-  const before = asked(calls, world)
-  store.set('paused', { on: false, since: 0 })
-  await pass(clock, 6 * S)
-  expect((await ui.find({ key: 'pause' }))?.props.label).toBe('Pause')
-  expect(asked(calls, world)).toBeGreaterThan(before)
 })

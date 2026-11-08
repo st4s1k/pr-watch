@@ -1,6 +1,6 @@
 // What the module keeps between hooks, in one place. A reload (each save under --plugin-dir, /reload-plugins) starts
 // it over; session.start sets it again. What must outlive a reload is in $.store: the conversations, Jira's "seen".
-import { fresh, observed, pausedLine, pressed, sooner } from './backoff.ts'
+import { BASE_MS, fresh, observed, pausedLine, pressed, sooner } from './backoff.ts'
 import { statusLine, type View } from './lines.ts'
 import type { Convos, Data, Jira, Tone } from './model.ts'
 import type { Io } from './reader/real.ts'
@@ -20,6 +20,7 @@ export const board = {
   restored: false,                     // the pick this session kept ($.store pick:<session id>) was looked for
   known: false,                        // a story was found: only then do the timers read
   isOpen: false,
+  active: false,                       // the board was opened in this session (the pane, or a pick kept for it): only then a status line and timed reads
   data: null as Data | null,           // the reader's last answer
   problem: '',                         // why the last read failed, if it did
   inflight: null as Promise<void> | null,   // the read that runs now: one at a time
@@ -49,15 +50,15 @@ export const jira = {
 }
 
 // The pace of the reads (backoff.ts) and the pause (pause.ts). The numbers are the pure file's; `paused` and `since` mirror
-// what $.store keeps for every session
+// what $.store keeps for this session's board
 export const pace = {
   ...fresh(0),
   paused: false,
   since: 0,                            // the time of the last change when the pause began: what the pause line says
   busy: false,                         // a press on Pause or Resume is being kept in $.store: the timer waits
+  loadedFor: '',                       // the session id whose kept pause was read
   jiraDue: 0,                          // clock time of the next Jira probe
   closedDue: 0,                        // clock time of the next read while the pane is closed
-  kept: 0,                             // the last change as $.store has it
 }
 
 // A scheduled read of `who` ended at `now`. Paused: it was a person's read, it changes nothing. A change goes back to 30 s
@@ -121,8 +122,18 @@ export const sessionsView = {
   top: 0, showEnded: false, selected: false, selectedAt: 0, lastWheel: -Infinity, cols: 0, offset: 0, bodyRows: 40,
 }
 
-// The few words under the prompt: the pause, else the story's
-export const shown = () => (pace.paused ? pausedLine(pace.since) : board.problem || statusLine(board.data, jira.last))
+// This session's board was opened: its status line shows and its timers read, with the quiet time starting now. True when
+// it was not open before: the caller reads Jira then.
+export function activate(now: number): boolean {
+  if (board.active) return false
+  board.active = true
+  Object.assign(pace, fresh(now))
+  pace.jiraDue = pace.closedDue = now + BASE_MS
+  return true
+}
+
+// The few words under the prompt: the pause, else the story's; none in a session whose board was never opened
+export const shown = () => (!board.active ? undefined : pace.paused ? pausedLine(pace.since) : board.problem || statusLine(board.data, jira.last))
 
 // Why the board shows no story; and this session's id, once a read has found it
 export const why = () => board.problem || (board.data && !board.data.ok && board.data.why) || 'The board has not been read yet. Press Refresh.'

@@ -1,16 +1,18 @@
 // The pause: the Pause / Resume button in the story card's head, and the same stop by itself after two hours with nothing
 // changed (backoff.ts). Paused, the board makes no Jira, GitHub, URL or local read: the timers in register.tsx, jira.ts and
 // checks.ts look at pace.paused. Resume reads once at once and starts again at 30 s; opening the pane while paused reads
-// once to show fresh data (register.tsx). The pause is kept in $.store, for every session, and a session takes up a change
-// another one made within 5 seconds. The time of the last change is kept there too, so that a session that saw none does not
-// pause the ones that did.
+// once to show fresh data (register.tsx). The pause belongs to this session's board: it is kept in $.store under
+// paused:<session id>, for a reload or a resume (the maintainer, 2026-11-08: "its per ticket board backoff and pause").
+// A session whose board was never opened (board.active) has no pause and no quiet time.
 import type { EngineInterface, On } from 'claude-code'
 import { BASE_MS, fresh, parsePause, quiet } from './backoff.ts'
-import { board, pace, PANE, press, shown, wire } from './state.ts'
+import { board, pace, PANE, press, sessionOf, shown, wire } from './state.ts'
 import { PACE_EVERY_MS } from './timing.ts'
 
-const PAUSED_KEY = 'paused'
-const CHANGED_KEY = 'changedAt'
+const PAUSED_KEY = 'paused:'                 // + the session id
+
+// Kept for this board, once the session's id is known
+const keep = ($: EngineInterface, on: boolean, since: number) => (sessionOf() ? $.store.set(PAUSED_KEY + sessionOf(), { on, since }).catch(() => {}) : Promise.resolve())
 
 // Paused or resumed here: the pace starts over, the pane and the status line say so
 function apply(now: number, paused: boolean, since: number) {
@@ -26,7 +28,7 @@ async function stop($: EngineInterface, now: number) {
     apply(now, true, pace.changedAt)
     $.ui.status(shown())
     $.ui.invalidate('ui.render')
-    await $.store.set(PAUSED_KEY, { on: true, since: pace.since }).catch(() => {})
+    await keep($, true, pace.since)
   } finally {
     pace.busy = false
   }
@@ -36,9 +38,7 @@ async function go($: EngineInterface, now: number) {
   pace.busy = true
   try {
     apply(now, false, 0)
-    await $.store.set(PAUSED_KEY, { on: false, since: 0 }).catch(() => {})
-    await $.store.set(CHANGED_KEY, now).catch(() => {})
-    pace.kept = now
+    await keep($, false, 0)
     $.ui.status(shown())
     $.ui.invalidate('ui.render')
   } finally {
@@ -48,26 +48,18 @@ async function go($: EngineInterface, now: number) {
   wire.refreshJira(true)
 }
 
-// Every 5 seconds: what another session did, a change of this one's kept, and two quiet hours
+// Every 5 seconds: the pause this session's board kept, once its id is known; then, for an opened board, two quiet hours
 async function look($: EngineInterface) {
   if (pace.busy) return
+  const id = sessionOf()
   const now = await $.clock.now()
-  const stored = parsePause(await $.store.get(PAUSED_KEY).catch(() => null))
-  const changed = await $.store.get(CHANGED_KEY).catch(() => null)
-  if (typeof changed === 'number' && changed > pace.changedAt) pace.changedAt = changed
-  if (stored.on !== pace.paused) {
-    if (stored.on) {
-      apply(now, true, stored.since)
-      $.ui.status(shown())
-      $.ui.invalidate('ui.render')
-    } else await go($, now)
+  if (id && pace.loadedFor !== id) {
+    pace.loadedFor = id
+    const stored = parsePause(await $.store.get(PAUSED_KEY + id).catch(() => null))
+    if (stored.on) apply(now, true, stored.since)
     return
   }
-  if (pace.paused) return
-  if (pace.changedAt > pace.kept && !pace.busy) {
-    pace.kept = pace.changedAt
-    await $.store.set(CHANGED_KEY, pace.changedAt).catch(() => {})
-  }
+  if (!board.active || pace.paused) return
   if (quiet(now, pace.changedAt)) await stop($, now)
 }
 
@@ -76,10 +68,7 @@ export function registerPause(on: On) {
     const result = await next(e)
     if (!board.service) return result
     const now = await $.clock.now()
-    Object.assign(pace, fresh(now), { busy: false, kept: 0, closedDue: 0 })      // a session start begins the quiet time
-    const stored = parsePause(await $.store.get(PAUSED_KEY).catch(() => null))
-    pace.paused = stored.on
-    pace.since = stored.since
+    Object.assign(pace, fresh(now), { busy: false, loadedFor: '', closedDue: 0 })
     $.clock.every(PACE_EVERY_MS, () => { void look($).catch(() => {}) })
     return result
   })

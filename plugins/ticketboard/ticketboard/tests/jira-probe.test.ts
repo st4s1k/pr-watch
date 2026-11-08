@@ -4,7 +4,7 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import { FIXTURE, settle, start, stubs, told } from './kit.ts'
+import { FIXTURE, picked, settle, start, stubs } from './kit.ts'
 import { HOME } from './engine.ts'
 import type { World } from './engine.ts'
 
@@ -18,7 +18,7 @@ const fullReads = (world: World) => world.fetched!.filter((u) => u.includes('fie
 
 // A board whose first Jira read is done and counted out
 async function warm($: Engine, on: On, opts: Parameters<typeof stubs>[1] = {}) {
-  const { calls, clock, world } = stubs(on, opts)
+  const { calls, clock, world } = stubs(on, { store: picked(), ...opts })
   world.fetched = []
   await start($)
   await clock.advance(3000)
@@ -70,6 +70,9 @@ test('a subtask gone from Jira makes a full read, once', async ($, on) => {
 
 test('the probe never reads the cache, nor writes one', async ($, on) => {
   const { clock, world } = await warm($, on)
+  await clock.advance(60000)                                                // the closed board's own read, at the first minute, writes gh's cache
+  await settle(clock, () => false, 500)
+  world.fetched = []
   const before = new Set(world.written.keys())
   await ticks(clock, world, 2)                                              // two probes inside the 2 minutes a cached answer would live
   expect(probes(world).length).toBe(2)
@@ -89,7 +92,7 @@ test('with nothing changed, a full read at the first probe 4 minutes after the l
 })
 
 test('a changed subtask runs one prw jira sync for the story, and the next probe runs none', async ($, on) => {
-  const store = told()
+  const store = picked()
   const { clock, world, calls } = await warm($, on, { store })
   world.fake = moved('ABC-102')
   await ticks(clock, world, 3)
@@ -120,7 +123,7 @@ test('a new subtask in Jira runs one sync', async ($, on) => {
 })
 
 test('a kept time from an earlier session that differs runs one sync at the first probe', async ($, on) => {
-  const store = told()
+  const store = picked()
   const kept = Object.fromEntries(Object.entries(ISSUES).filter(([, v]) => v).map(([k, v]) => [k, v.updated]))
   kept['ABC-101'] = '2026-01-01T00:00:00+0000'
   store.set('jiraSynced:ABC-100', kept)
@@ -130,7 +133,7 @@ test('a kept time from an earlier session that differs runs one sync at the firs
 })
 
 test('a failed sync is not retried until a ticket changes again', async ($, on) => {
-  const store = told()
+  const store = picked()
   const { clock, world, calls } = await warm($, on, { store })
   world.syncFails = true
   world.fake = moved('ABC-102')

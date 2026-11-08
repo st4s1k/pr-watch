@@ -558,3 +558,13 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   old-style name) the timer's `/rename` stays, and everything the plugin says to the session (comments, CI news,
   WORK.md checks, merges) waits for it: rename.ts `renameFirst`, and nothing is told while a pick, `/ticketboard KEY` or
   the open tool is under way.
+- **0.44.0 The status line and the pause belong to a board that was opened** (the dev chat, 2026-11-08; the maintainer: "this
+  message should be visible only in the session with a ticketboard open. Its per ticket board backoff and pause, yet it
+  shows the same message on every claude session"). The mod loads in every session, and every one backed off to the pause
+  and showed "Paused: nothing changed since 03:47". Now `board.active` (state.ts `activate`) is false until the pane is shown
+  (`/ticketboard`, the open tool, a drawn Pane) or a story is kept as the session's pick (`pick:<session id>`, found again
+  after a resume). Until then: no status line, no closed-pane read, no Jira probe, no URL checks, no Jira read at start.
+  Left on in every session: the first read (it finds the session's id and name) and the news it makes. Opening starts the
+  quiet time and the Jira read. The pause is kept in $.store `paused:<session id>`, one per board; the shared `paused` and
+  `changedAt` keys are not read any more, and another session's Pause no longer pauses this one. One message now holds a
+  thread comment and a Jira comment that were first told together on opening, not two.

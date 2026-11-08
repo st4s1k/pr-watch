@@ -107,7 +107,7 @@ async function probe($: EngineInterface, now: number): Promise<boolean | null> {
 // Every 5 seconds: the probe when its time has come, then the next one a wait after this one (30 s, or longer while nothing
 // changes). Paused: nothing
 async function probeWhenDue($: EngineInterface) {
-  if (pace.paused || pace.busy) return
+  if (!board.active || pace.paused || pace.busy) return
   const now = await $.clock.now()
   if (now < pace.jiraDue) return
   pace.jiraDue = now + pace.jira
@@ -139,7 +139,6 @@ export function registerJira(on: On) {
     wire.refreshJira = (now = false) => { void refreshJira($, now) }
     pace.jiraDue = (await $.clock.now()) + BASE_MS
     $.clock.every(PACE_EVERY_MS, () => { void probeWhenDue($).catch(() => {}) })
-    if (board.known) $.clock.after(3000, () => refreshJira($))
     return result
   })
 

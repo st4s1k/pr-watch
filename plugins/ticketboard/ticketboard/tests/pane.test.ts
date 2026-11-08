@@ -1,7 +1,7 @@
 // The mod as a session runs it: where it starts, the command, the tool, the pane's presses, its clock and its spinners
 import { expect, test } from 'claude-code/testing'
 import { allRows, board, cardWidth } from '../hooks/lines.ts'
-import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, said, sees, settle, start, stubs } from './kit.ts'
+import { BOARD, callTool, command, FIXTURE, ghAsked, has, hasNot, mount, opened, opens, picked, said, sees, settle, start, stubs } from './kit.ts'
 import { HOME } from './engine.ts'
 import { STORY, WORK } from './readkit.ts'
 
@@ -20,14 +20,14 @@ test('it asks prw for the folders, never config.sh, so the session is not away',
   expect(calls.tools).toEqual(['open'])
 })
 
-test('in a service repo it adds the command and the tool, and a status line', async ($, on) => {
-  const { calls, clock } = stubs(on)
+test('in a service repo it adds the command and the tool, and a status line once the board is open (active.test.ts: not before)', async ($, on) => {
+  const { calls, clock } = stubs(on, { store: picked() })
   await start($)
   expect(calls.registered).toEqual(['ticketboard'])
   expect(calls.tools).toEqual(['open'])
   await clock.advance(1000)
-  await settle(clock, () => calls.status.length > 0)
-  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353')
+  await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''), 10000)
+  expect(calls.status.at(-1)).toBe('ABC-100 · 11/18 · 101 approved · 102 CI running · 103 waits for #353 · 5 new on Jira')
 })
 
 test('/ticketboard opens the pane, collapsed, at 80 and 95 columns', async ($, on) => {

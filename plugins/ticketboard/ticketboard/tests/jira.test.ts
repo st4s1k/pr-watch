@@ -3,10 +3,10 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board, innerWidth, rowWidth } from '../hooks/lines.ts'
 import type { JiraTicket } from '../hooks/model.ts'
 import { statusTone } from '../hooks/rows/jira.ts'
-import { BOARD, cardOf, clickHead, command, FIXTURE, fits, has, hasNot, mount, said, settle, start, stubs, told } from './kit.ts'
+import { BOARD, cardOf, clickHead, command, FIXTURE, fits, has, hasNot, mount, picked, said, settle, start, stubs, told } from './kit.ts'
 
 test('jira: its own read, what is new on the card and in the status line, seen kept for every session', async ($, on) => {
-  const saved = told()
+  const saved = picked()
   const { calls, clock } = stubs(on, { store: saved })
   await start($)
   await clock.advance(3000)                                                 // the first Jira read, a moment after start
@@ -143,7 +143,7 @@ test('a ticket\'s status in the board\'s colours: red blocked, blue doing, amber
 })
 
 test('a linked ticket\'s PRs in any repo hang under it with where each stands; one that only mentions the key is not its', { timeoutMs: 40000 }, async ($, on) => {
-  const { calls, clock, world } = stubs(on)
+  const { calls, clock, world } = stubs(on, { store: picked() })
   await start($)
   await clock.advance(3000)
   await settle(clock, () => /new on Jira$/.test(calls.status.at(-1) || ''))

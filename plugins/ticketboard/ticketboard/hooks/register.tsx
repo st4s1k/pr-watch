@@ -19,7 +19,7 @@ import { build } from './reader/build.ts'
 import { probe } from './reader/locate.ts'
 import { makeFacts } from './reader/real.ts'
 import { encode, paletteFor, spinCells } from './paint.ts'
-import { board, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, shown, viewNow, viewPress, why, wire } from './state.ts'
+import { activate, board, jira, look, observe, PANE, pace, press as pressed, sessionOf, sessionsView, shown, viewNow, viewPress, why, wire } from './state.ts'
 import { registerTalk } from './talk.ts'
 import { message } from './text.ts'
 import { CLOSED_EVERY_MS, FRAME_MS, LOCAL_EVERY_TICKS, TICK_MS } from './timing.ts'
@@ -56,6 +56,13 @@ function refresh($: EngineInterface, fresh = false) {
   if (board.inflight) board.again = true
   else board.inflight = (async () => { do { board.again = false; await read($, fresh) } while (board.again) })().catch(() => {}).finally(() => { board.inflight = null })
   return board.inflight
+}
+
+// The board is open in this session from now (state.ts activate): its status line shows. True the first time
+async function open($: EngineInterface) {
+  const first = activate(await $.clock.now())
+  if (first) $.ui.status(shown())
+  return first
 }
 
 // The next GitHub check is one wait from now: 30 s, or longer while nothing changes (backoff.ts)
@@ -127,6 +134,7 @@ async function restorePick($: EngineInterface) {
   }
   if (board.pinned || typeof saved !== 'string' || !saved) return false
   board.pinned = saved
+  if (await open($)) wire.refreshJira()    // a story kept for this session: its board is open again
   return true
 }
 
@@ -166,6 +174,7 @@ async function picked($: EngineInterface, key: string) {
 }
 
 async function show($: EngineInterface, unasked: boolean) {
+  await open($)                                // from here the status line shows and the timers read
   const rows = height(layout(board.data, 95, board.opened, board.problem, { view: board.view, showClosed: board.showClosed })) + 2
   const placed = await $.ui.open({ id: PANE, title: 'Ticket board', closeOnEscape: true, rows: Math.min(48, rows) })
   board.isOpen = !placed || placed.isPlaced !== false
@@ -230,7 +239,7 @@ export const register: Register = (on) => {
     $.clock.every(TICK_MS, () => tick($))
     $.clock.every(FRAME_MS, () => spinFrame($))
     $.clock.every(CLOSED_EVERY_MS, async () => {
-      if (board.isOpen || !board.known || pace.paused || (await $.clock.now()) < pace.closedDue) return
+      if (board.isOpen || !board.active || !board.known || pace.paused || (await $.clock.now()) < pace.closedDue) return
       await watch($, false, true)
     })
     $.clock.after(1000, () => refresh($))       // with no story too: the stories, and the session's name (rename.ts)
@@ -255,6 +264,7 @@ export const register: Register = (on) => {
     board.picking += 1                         // nothing is told to the session until a pick has named it (notices.ts)
     try {
       if (!board.service) return {}
+      const cold = !board.active                 // the first time here: Jira has not been read for this board
       const key = String(e.args || '').trim().toUpperCase()
       if (key && !KEY.test(key)) {
         $.ui.toast('Type a ticket key after /ticketboard, such as ABC-123.')
@@ -264,7 +274,7 @@ export const register: Register = (on) => {
       if (key) board.pinned = key
       pressed(await $.clock.now())               // opening is a press: 30 s again. Paused: one fresh read, then paused still
       await read($, pace.paused)                 // its own read: a timer's, awaited here, would count against the hook's 10 s
-      if (key || pace.paused) wire.refreshJira(pace.paused)
+      if (key || cold || pace.paused) wire.refreshJira(pace.paused)
       const none = !board.data || !board.data.ok                // no board for the key, or with none given for the branch
       const asked = Boolean(key) && (none || (!board.away && unstarted(board.data!.stories || [], key)))
       const said = why()
@@ -327,6 +337,7 @@ export const register: Register = (on) => {
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PANE) return next(e)
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
+    if (await open($)) wire.refreshJira()
     look.surface = e.surface
     const cols = Math.max(60, e.props?.bodyColumns || e.viewport?.columns || 80)
     Object.assign(sessionsView, { cols, offset: e.props?.scroll?.offset || 0, bodyRows: e.props?.scroll?.bodyRows || sessionsView.bodyRows })   // scroll.ts

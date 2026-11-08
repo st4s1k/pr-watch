@@ -340,6 +340,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   still run on their own schedule.
   Why: Manual is for people who want the watcher quiet until they ask; a check at login or on Power on would send
   notifications nobody asked for.
+  Then (2026-11-08): the flow watch raises nothing while Manual is on (the maintainer, 2026-11-08 14:35, topic
+  fixing-again-146). It counts no lateness for a PR state then; after Manual ends the whole time in the state counts.
 - **One way to stop the automatic checks: Manual. Pause is gone.** Manual is the picker's "manual", no button of its
   own; going back is picking an interval, which checks at once. Its status reads like every mode's: the last
   check's result and age ("OK · 14 h ago", "no check yet"), a still hand in place of the ring, the picker says

@@ -8,7 +8,7 @@ import { readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DEV } from './flow.ts'
-import { alive, firstLine, folders, PRW, prwJson, readText } from './world.mjs'
+import { alive, appConfig, firstLine, folders, PRW, prwJson, readText } from './world.mjs'
 
 const STATES_LIMIT = 60                             // seconds a prw read has
 const SEND_LIMIT = 120                              // seconds a send has
@@ -62,9 +62,11 @@ export function tellSession(name, text, folder, dir = join(homedir(), '.claude',
   return { status: 'failed', why: why.slice(0, 200) }
 }
 
-// The FlowWorld of runner/ts/flowlook.ts; <f>: the folders (world.mjs's), <prw>: PR Watch's command
-export function flowWorld(f, prw = PRW) {
+// The FlowWorld of runner/ts/flowlook.ts; <f>: the folders (world.mjs's), <prw>: PR Watch's command, <home>: whose
+// app settings say whether checks are Manual
+export function flowWorld(f, prw = PRW, home = process.env.HOME ?? '') {
   return {
+    manualChecks: () => appConfig(home)?.check_interval === 0,
     tables: () => prwJson(['tables', '--json'], STATES_LIMIT, prw),
     moves: (since) => prwJson(['state', 'moves', '--since', since, '--json'], STATES_LIMIT, prw),
     tell: (name, text) => tellSession(name, text, f.s),

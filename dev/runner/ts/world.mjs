@@ -266,9 +266,11 @@ export function folders(env = process.env) {
 
 // PR Watch's own state folder, as the installed app's settings name it (state_dir; none named: the app's own), where
 // it keeps the edits other sessions made to its skills (runner/prompt.md, step 0)
+export const appConfig = (home = process.env.HOME ?? '') =>
+  readJson(join(home, 'Library', 'Application Support', 'PR Watch', 'config.json'))
 export function appStateDir(home = process.env.HOME ?? '') {
   const app = join(home, 'Library', 'Application Support', 'PR Watch')
-  const named = readJson(join(app, 'config.json'))?.state_dir
+  const named = appConfig(home)?.state_dir
   return typeof named === 'string' && named ? named.replace(/^~(?=\/|$)/, home) : join(app, 'state')
 }
 

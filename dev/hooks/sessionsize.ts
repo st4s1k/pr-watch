@@ -1,11 +1,11 @@
 // run-queue.sh session-size-reminder: a UserPromptSubmit hook for sessions opened in the pr-watch clone. When this
-// session's transcript passes 15 MB it adds one reminder to Claude's context: save progress first (the open topic's file in dev/topics/,
-// memory), then Claude runs /settle itself and never asks the maintainer to type it. Again only after 5 MB more. Never blocks,
+// session's transcript passes 5 MB it adds one reminder to Claude's context: save progress first (the open topic's file in dev/topics/,
+// memory), then Claude runs /handover itself and never asks the maintainer to type it. Again only after 5 MB more. Never blocks,
 // always exit 0. The maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some
 // kind ... but before suggesting always save progress somewhere, so that info isn't lost". Pure: sessionsize.mjs reads
 // the hook's JSON, the transcript's size and what was said before (state/.session-size-reminded.json).
 
-export const FIRST_MB = 15
+export const FIRST_MB = 5
 export const STEP_MB = 5
 
 // Python's "{:.0f}": to the nearest whole number, a half to the even one
@@ -20,8 +20,9 @@ export function reminder(sizeMb: number, last: number | undefined, topics: strin
   return `This session's transcript is ${whole(sizeMb)} MB (the limit is ${FIRST_MB} MB, then every ${STEP_MB} MB more): ` +
     'every reply rereads it. Before answering, save progress so nothing is lost: what is in flight and what ' +
     `waits for the maintainer into the open topic's file ${topics}/<name>.md, ` +
-    'and memory for anything settled. Then, once the open topic waits only on agents, run /settle ' +
-    'yourself (never ask the maintainer to type it) and say in one line where the notes are.'
+    'and memory for anything settled. Then, at the first point where the open topic waits only on agents or ' +
+    'on the maintainer, run /handover yourself (never ask the maintainer to type it) and say in one line where ' +
+    'the notes are.'
 }
 
 // What the hook prints: the reminder as context for Claude

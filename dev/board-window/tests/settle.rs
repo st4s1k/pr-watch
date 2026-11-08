@@ -137,7 +137,9 @@ fn handover_holds_paths_only() {
     assert_eq!(said.len(), 1);
     assert!(said[0].contains("not a path"), "{said:?}");
     assert_eq!(refusals(&settle(&["dev/topics/none.md"], "", vec![]), &repo.0).len(), 1); // no such file
-    let text = handover(&settle(&["DECISIONS.md:6160"], "and the rows?", vec![]));
+    let mut done = settle(&["DECISIONS.md:6160"], "and the rows?", vec![]);
+    done.done = true;
+    let text = handover(&done);
     let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
     assert_eq!(
         lines,
@@ -149,6 +151,15 @@ fn handover_holds_paths_only() {
             "and the rows?"
         ]
     );
+}
+
+#[test]
+fn handover_of_an_open_topic_says_still_open() {
+    let text = handover(&settle(&["dev/topics/build-rows.md"], "", vec![]));
+    let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+    assert_eq!(lines[0], "# Handed over: build-rows (still open)");
+    assert!(lines.iter().any(|l| l.contains("dev/topics/build-rows.md") && l.contains("first")), "{lines:?}");
+    assert!(!text.contains("Settled"));
 }
 
 #[test]

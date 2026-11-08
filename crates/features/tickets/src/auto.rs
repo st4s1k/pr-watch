@@ -7,14 +7,13 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{clock, log, settings};
 use serde_json::Value;
 
 use crate::event::StepEvent;
-use crate::flow::{move_step, steps_of, TABLE};
+use crate::ticket::Ticket;
 use crate::{branches, button, claims, order, prs, read, who, work};
 
 /// The steps whose session plans or builds: they count against Sessions at once.
@@ -48,22 +47,6 @@ fn plannable(row: &Value, heads: &HashSet<&str>) -> bool {
         && !row["key"].as_str().is_some_and(|key| heads.contains(key))
 }
 
-/// A subtask whose sibling is not done waits for it: the check starts its plan when the sibling ends.
-fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<String> {
-    let call = Call {
-        tbl: TABLE,
-        key,
-        event: StepEvent::Wait.as_str(),
-        by: "app",
-        version: None,
-        why: Some("its sibling is not done"),
-        job_kind: None,
-    };
-    door::move_key(conn, reg, &call, now)
-        .ok()
-        .map(|_| format!("{key}: waits for its sibling"))
-}
-
 /// True when nothing is on the In Progress ticket: no PR of yours, no open PR of a teammate's that names it, no session
 /// of PR Watch's, no branch on origin that names its key. A branch that cannot be looked up is not nothing.
 fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
@@ -74,7 +57,7 @@ fn idle(state_dir: &Path, conn: &Connection, key: &str) -> bool {
 }
 
 /// True when nothing has started on `key` yet: no step, no claim, no PR in any state.
-fn fresh(conn: &Connection, steps: &HashMap<String, (String, i64)>, key: &str) -> bool {
+fn fresh(conn: &Connection, steps: &HashMap<String, Ticket>, key: &str) -> bool {
     !steps.contains_key(key) && claims::held(conn, key).is_none() && !prs::has_any(conn, key)
 }
 
@@ -86,7 +69,7 @@ pub fn queue(state_dir: &Path, conn: &Connection, data: &Value) -> Vec<String> {
         return Vec::new();
     }
     let rows = read::all(data);
-    let steps = steps_of(conn, &rows);
+    let steps = Ticket::with_steps(conn, &rows);
     let needs = order::needs(conn, &rows);
     let heads: HashSet<&str> = rows
         .iter()
@@ -117,7 +100,7 @@ fn plan(
     now: i64,
 ) -> Vec<String> {
     let rows = read::all(data);
-    let steps = steps_of(conn, &rows);
+    let steps = Ticket::with_steps(conn, &rows);
     let needs = order::needs(conn, &rows);
     let heads: HashSet<&str> = rows
         .iter()
@@ -125,7 +108,7 @@ fn plan(
         .collect();
     let busy = steps
         .values()
-        .filter(|(step, _)| BUSY.contains(&step.as_str()))
+        .filter(|ticket| BUSY.contains(&ticket.id()))
         .count();
     let mut room = at_once(state_dir).saturating_sub(busy);
     let mut lines = Vec::new();
@@ -137,7 +120,7 @@ fn plan(
         let started_by_hand = row["category"] == read::PROGRESS;
         if order::blocker(&rows, (&steps, &needs), key).is_some() {
             if !started_by_hand {
-                lines.extend(wait(conn, reg, key, now));
+                lines.extend(Ticket::of(conn, key).wait((conn, reg), now));
             }
         } else if room > 0 && (!started_by_hand || idle(state_dir, conn, key)) {
             match work::start_by(state_dir, reg, conn, (key, "app"), &Value::Null, now) {
@@ -163,24 +146,24 @@ fn build(
     now: i64,
 ) -> Vec<String> {
     let mut lines = Vec::new();
-    let mut ready: Vec<String> = steps_of(conn, &read::all(data))
-        .into_iter()
-        .filter(|(_, (step, _))| step == "plan_ready")
-        .map(|(key, _)| key)
+    let mut ready: Vec<Ticket> = Ticket::with_steps(conn, &read::all(data))
+        .into_values()
+        .filter(|ticket| ticket.id() == "plan_ready")
         .collect();
-    ready.sort();
-    for key in ready {
-        if claims::held(conn, &key).is_some() {
+    ready.sort_by(|one, other| one.key().cmp(other.key()));
+    for ticket in ready {
+        let key = ticket.key();
+        if claims::held(conn, key).is_some() {
             continue;
         }
-        let built = move_step(
-            conn,
-            reg,
-            (&key, StepEvent::BuildIt, "Build by itself"),
-            "app",
-            now,
-        )
-        .and_then(|_| work::build_session(state_dir, conn, &key));
+        let built = ticket
+            .advance(
+                (conn, reg),
+                (StepEvent::BuildIt, "Build by itself"),
+                "app",
+                now,
+            )
+            .and_then(|_| work::build_session(state_dir, conn, key));
         lines.push(match built {
             Ok(said) => format!("{key}: Build by itself: {said}"),
             Err(why) => format!("{key}: Build by itself did not build it: {why}"),

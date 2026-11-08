@@ -18,7 +18,7 @@ use prw_errors::Report;
 use prw_guard::Kind;
 use serde_json::{json, Value};
 
-use crate::flow::steps_of;
+use crate::ticket::Ticket;
 use crate::{button, claims, instructions, prs, read};
 
 const KEY: &str = "tickets-triage";
@@ -79,7 +79,7 @@ fn put(conn: &mut Connection, answers: &Value) {
 /// The stories of yours, open, that nobody has worked on: no step, claim, session, PR or branch on the story or one of
 /// its subtasks, and no subtask in progress.
 fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
-    let steps = steps_of(conn, rows);
+    let steps = Ticket::with_steps(conn, rows);
     let nobody = |row: &Value| {
         let one = key(row);
         !steps.contains_key(one)

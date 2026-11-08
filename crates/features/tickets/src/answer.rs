@@ -10,8 +10,9 @@ use prw_core::table::Registry;
 use serde_json::Value;
 
 use crate::repomove::{move_repo, Restart};
+use crate::ticket::Ticket;
 use crate::work;
-use crate::{click, longanswer, unsent, words};
+use crate::{longanswer, unsent, words};
 
 const YES: [&str; 4] = ["yes", "y", "ok", "yes please"];
 /// A longer answer, in the ticket's folder.
@@ -49,7 +50,7 @@ pub fn send(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    click::pinned(conn, key, version)?;
+    Ticket::of(conn, key).pinned(version)?;
     if text.trim().is_empty() {
         return Err("Write your answer".into());
     }

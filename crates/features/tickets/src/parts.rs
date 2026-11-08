@@ -19,9 +19,9 @@ use prw_sessions::record::{self, Record};
 use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
-use crate::flow::live_sessions_of;
 use crate::prs::{self, Pr};
-use crate::work::{checkout, keep_work, step_of, work_of, Work};
+use crate::ticket::Ticket;
+use crate::work::{checkout, keep_work, work_of, Work};
 use crate::{plan, read};
 
 const NOTE: &str = "ticket-part";
@@ -101,7 +101,7 @@ fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> Str
 
 /// Why the part's session ends now, "" while it goes on.
 fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
-    let step = step_of(conn, ticket).unwrap_or_default();
+    let step = Ticket::of(conn, ticket).step_word().unwrap_or_default();
     if !GO_ON.contains(&step.as_str()) {
         return format!(
             "its ticket stopped before the push ({})",
@@ -211,11 +211,11 @@ fn begin_parts(state_dir: &Path, conn: &mut Connection, data: &Value) -> Vec<Str
     let mut lines = Vec::new();
     for row in read::all(data) {
         let key = row["key"].as_str().unwrap_or_default();
-        let step = step_of(conn, key).unwrap_or_default();
+        let step = Ticket::of(conn, key).step_word().unwrap_or_default();
         let Some(first) = work_of(conn, key).filter(|work| !work.repo.is_empty()) else {
             continue;
         };
-        if !START.contains(&step.as_str()) || live_sessions_of(conn, key).is_empty() {
+        if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {
             continue;
         }
         let found = all.get(key).map_or(&[][..], Vec::as_slice);
@@ -240,7 +240,7 @@ fn tell_parts(state_dir: &Path, conn: &mut Connection) -> Vec<String> {
     let mut lines = Vec::new();
     for (ticket, repo, session) in live_parts(conn) {
         let mut now = kept(conn, &session.key).unwrap_or_default();
-        let step = step_of(conn, &ticket).unwrap_or_default();
+        let step = Ticket::of(conn, &ticket).step_word().unwrap_or_default();
         if now.built || !BUILDING.contains(&step.as_str()) {
             continue;
         }

@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 use crate::event::StepEvent;
-use crate::flow::{move_step, TABLE};
+use crate::ticket::Ticket;
 use crate::{asks, mirror, prs, unsent, work};
 
 /// A step word: the event it is on the step table, and the state it reaches.
@@ -55,22 +55,20 @@ pub fn step(
             let names: Vec<&str> = STEPS.iter().map(|(name, ..)| *name).collect();
             format!("{word} is not a step: {}", names.join(", "))
         })?;
-    let at = door::read(conn, TABLE, key)
-        .ok()
-        .flatten()
-        .map(|kept| kept.state);
+    let ticket = Ticket::of(conn, key);
+    let at = ticket.kept_state().map(String::from);
     if at.as_deref() == Some(target) {
         return Ok(format!("{key}: step {word}"));
     }
     let why = format!("its session reports {word}");
-    move_step(conn, reg, (key, *event, &why), &by(session), now).map_err(|line| {
-        match at.as_deref() {
+    ticket
+        .advance((conn, reg), (*event, &why), &by(session), now)
+        .map_err(|line| match at.as_deref() {
             Some(from) if !line.contains("is in ") => {
                 format!("{key} is in {from}: {word} is not a step from there ({line})")
             }
             _ => line,
-        }
-    })?;
+        })?;
     match word {
         "planned" => {
             let repo = work::work_of(conn, key)

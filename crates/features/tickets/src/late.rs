@@ -12,7 +12,7 @@ use prw_errors::Report;
 use prw_sessions::end;
 
 use crate::finish::{finishes, merged_number};
-use crate::flow::live_sessions_of;
+use crate::ticket::Ticket;
 
 const KIND: &str = "finish late";
 const LIMIT: i64 = 2 * 3600;
@@ -57,7 +57,7 @@ pub fn run(state_dir: &Path, reg: &Registry, conn: &mut Connection, now: i64) ->
         ));
         prw_errors::report(state_dir, &error);
         let _ = keep::note_put(conn, KIND, &one.key, &since.to_string());
-        for session in live_sessions_of(conn, &one.key) {
+        for session in Ticket::of(conn, &one.key).sessions(conn) {
             if let Err(why) = end::close(conn, state_dir, &session) {
                 lines.push(format!(
                     "{}: session {} did not end: {why}",

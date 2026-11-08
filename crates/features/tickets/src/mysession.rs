@@ -13,7 +13,7 @@ use prw_sessions::mine::{open_ticket, KIND};
 use prw_sessions::record;
 use serde_json::{json, Value};
 
-use crate::flow::live_sessions_of;
+use crate::ticket::Ticket;
 use crate::{claims, mine, read, work};
 
 const BY: &str = "Start in my session";
@@ -48,7 +48,7 @@ pub fn menu(state_dir: &Path, conn: &Connection, row: &Value, nested: bool) -> V
 /// Why PR Watch's own session being on the ticket (or its story) keeps Start in my session away; none when it is not.
 fn refusal(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
     [Some(key), story].into_iter().flatten().find_map(|one| {
-        (!live_sessions_of(conn, one).is_empty())
+        (!Ticket::of(conn, one).sessions(conn).is_empty())
             .then(|| format!("PR Watch's session is on {one}: Stop it on its card first"))
     })
 }

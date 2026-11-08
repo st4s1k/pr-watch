@@ -191,6 +191,7 @@ mod table_senders;
 mod teammates_closed;
 mod teammates_comments;
 mod teammates_post;
+mod ticket_type;
 mod tickets_assignee;
 mod tickets_auto;
 mod tickets_branch_errors;

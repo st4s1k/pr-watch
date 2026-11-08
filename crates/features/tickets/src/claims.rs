@@ -11,7 +11,7 @@ use prw_core::{claimed, clock, keep};
 use serde_json::{json, Value};
 
 use crate::event::StepEvent;
-use crate::flow::{live_sessions_of, move_step, steps_of};
+use crate::ticket::Ticket;
 use crate::{read, work};
 
 const BY: &str = "you";
@@ -78,14 +78,14 @@ pub fn claim(
     let reached = reach(conn, key);
     let rows = read::kept(conn);
     let rows = read::all(&rows);
-    let steps = steps_of(conn, &rows);
-    for one in reached.iter().filter(|one| steps.contains_key(*one)) {
+    let steps = Ticket::with_steps(conn, &rows);
+    for ticket in reached.iter().filter_map(|one| steps.get(one)) {
         // a step that has no way to Not yours (done, over, stopped) stays as it is
         let why = format!("you claimed {key}");
         if let Ok(Moved::Moved { .. }) =
-            move_step(conn, reg, (one, StepEvent::Claimed, &why), BY, now)
+            ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
         {
-            for session in live_sessions_of(conn, one) {
+            for session in ticket.sessions(conn) {
                 let _ = prw_sessions::end::close(conn, state_dir, &session);
             }
         }
@@ -111,9 +111,14 @@ pub fn unclaim(
     }
     let data = read::kept(conn);
     let rows = read::all(&data);
-    let steps = steps_of(conn, &rows);
+    let steps = Ticket::with_steps(conn, &rows);
+    let at_not_yours = |one: &str| {
+        steps
+            .get(one)
+            .is_some_and(|ticket| ticket.id() == "not_yours")
+    };
     for one in reach(conn, key) {
-        if steps.get(&one).is_some_and(|(step, _)| step == "not_yours") {
+        if at_not_yours(&one) {
             if let Some(line) = work::found(state_dir, conn, &one)? {
                 return Err(line);
             }
@@ -121,16 +126,19 @@ pub fn unclaim(
     }
     keep::note_del(conn, claimed::NOTE, key).map_err(|failure| failure.line)?;
     for one in reach(conn, key) {
-        let at_not_yours = steps.get(&one).is_some_and(|(step, _)| step == "not_yours");
         let row = rows
             .iter()
             .find(|row| row["key"] == one.as_str() && row["mine"] == true);
-        let (Some(row), true) = (row, at_not_yours && held(conn, &one).is_none()) else {
+        let (Some(row), Some(ticket), true) = (
+            row,
+            steps.get(&one),
+            at_not_yours(&one) && held(conn, &one).is_none(),
+        ) else {
             continue;
         };
         let why = format!("you let {key} go");
         if let Ok(Moved::Moved { .. }) =
-            move_step(conn, reg, (&one, StepEvent::BackOnIt, &why), BY, now)
+            ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), BY, now)
         {
             let _ = work::begin_plan(state_dir, conn, row);
         }

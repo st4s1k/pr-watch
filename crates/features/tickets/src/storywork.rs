@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use prw_core::store::Connection;
 use serde_json::{json, Value};
 
-use crate::{words, work};
+use crate::ticket::Ticket;
+use crate::words;
 
 /// {story: its subtasks' keys}, for each story that has any, in the read's order.
 pub fn families(rows: &[&Value]) -> HashMap<String, Vec<String>> {
@@ -77,5 +78,5 @@ pub fn stage(
 pub fn has_steps(conn: &Connection, key: &str, family: &[String]) -> bool {
     keys(key, family)
         .iter()
-        .any(|one| work::step_of(conn, one).is_some())
+        .any(|one| Ticket::of(conn, one).step_word().is_some())
 }

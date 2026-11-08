@@ -160,3 +160,4 @@
 | A mod probe never runs /model or another command that saves a setting | ~/.claude/skills/create-mod/SKILL.md | the ticket-settle probe ran /model haiku and saved it as the default |
 | Say only what I checked or started: read each topic's open questions before saying nothing needs the maintainer, and name a job as running only after starting it | dev/memory/talking-to-the-maintainer.md | said neither topic needs the maintainer from State lines only, and said a /topics check was running that was never started |
 | No timers or holds for a start date: queue it last and let the usage gate pace it | dev/memory/fast-and-cheap.md | held effort-trial in later with a Monday cron; the maintainer said no need for crons |
+| A skill that runs cargo calls ~/.cargo/bin/cargo, since cargo is not on the shell's PATH | dev/memory/machine-and-tools.md | /devboard failed with cargo: command not found on 2026-11-08 03:50 |

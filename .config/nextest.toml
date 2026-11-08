@@ -10,9 +10,10 @@ retries = 0
 slow-timeout = { period = "60s", terminate-after = 3 }
 leak-timeout = "200ms"
 
-# A timing test runs with no other test beside it: under the full suite's load a process start alone can pass 20 ms.
+# The timing tests run with no other test beside them: a refusal is timed against a plain start of prw, and the full
+# suite's load can pass the margin between the two.
 [[profile.default.overrides]]
-filter = 'test(=guard::a_refusal_answers_in_under_twenty_milliseconds)'
+filter = 'test(=guard::a_refusal_costs_no_more_than_starting_prw_does) | test(=guard::a_guard_that_sleeps_twenty_milliseconds_on_a_refusal_is_caught)'
 threads-required = "num-cpus"
 
 # Every page test (each module that starts headless Chrome; session_view timed out at 60 s under load on 2026-11-08) runs the page in headless Chrome (crates/prw/tests/testsuite/common/browser.rs): two at a time, and a longer limit,

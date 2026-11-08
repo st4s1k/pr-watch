@@ -186,6 +186,7 @@ fn a_session_with_one_entry_or_under_a_minute_logs_nothing() {
     let id = start(&w, "b", "build", "API-2", None);
     log_at(&w, &id, &["10:00"]);
     ends(&w, &id);
+    w.sheet();
     assert!(logged(&jira).is_empty());
 }
 

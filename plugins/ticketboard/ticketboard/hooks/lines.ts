@@ -18,7 +18,7 @@ export { cardWidth, CARD_PAD, EDGE_X, EDGE_Y, innerWidth, rowWidth, segWidth } f
 // What the board shows besides the reader's answer: the countdown, a refresh running, the last Jira read, the view
 // (board or stories), the closed stories folded or not, the talks, the cards the person opened or shut
 export type View = {
-  left?: number | null; checking?: boolean; jira?: Jira | null; checks?: Record<string, string>
+  left?: number | null; checking?: boolean; paused?: number | null; jira?: Jira | null; checks?: Record<string, string>
   view?: string; showClosed?: boolean; offer?: string; talk?: Partial<Talk>; opening?: { key: string; title: string } | null; starting?: string
   fold?: Record<string, boolean>
 }

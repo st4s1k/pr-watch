@@ -197,7 +197,7 @@ parks and the queue goes on. Shipping never waits for the full suite.
 `run-queue.sh queue-add` puts an item in its queue at the place the queue rule gives it; a file in `inbox/` is taken
 in by `inbox-take` at the next pass (no stop needed). Found 2026-10-07: an item failed while the removal beside it went
 through and the queue lost an item, so a count that differs removes what was written and nothing moves. A new item has
-the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`).
+the personal and company strings of `tests/strings.sh` put out of it (`runner/ts/stringscrub.ts`). `--lane refactor` refuses an item with no `Gain:` line holding a number (`--force` passes it).
 
 `run-queue.sh overlap <item>` lists the queued items that name the same files. The groom session runs it for each new
 item and asks about each one it names. For a shared file it only asks; it never folds that itself. `queue-add` asks for no `Speeds:` line; the comfort check ended on 2026-11-07 (DECISIONS: "the hold has ended, so queue-add asks for no \"Speeds:\" line and comfort no longer goes to `later/` by default").

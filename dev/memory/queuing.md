@@ -177,6 +177,7 @@ that way, and the item was queued a second time.
 
 The kind in the size tag is one of bug, parity, behaviour, feature, docs, polish (`dev/devboard/hooks/reader/order.ts:17`). The lane is not a kind. On 2026-11-03 I wrote `*(M · tools)*`, and queue-add refused it.
 On 2026-11-04 00:33 I wrote a tools item by hand with "kind": "port". The queue sync refused it and committed nothing written by hand for 35 minutes (error-runner-3476e121e160). Queue through queue-add, never a hand-made JSON; a port is "parity".
+A refactor item names its gain as a number: a `Gain: 40 lines deleted` line (ms saved, lints cleared). queue-add --lane refactor refuses one without it (`--force` passes). On 2026-11-08 at 18:21 to 18:28 four behaviour items with no number sat in the refactor lane; the refactor build refused them and the runner stopped. Behaviour items go to the app lane.
 Before a quiz asks about another topic, read its queued item first. On 2026-11-04 18:09 I asked whether the Week chart's "The week allows" line goes day by day. week-chart-allows-today was already queued as "today only", and the answer clashed with it.
 Before I call a queued item comfort, I read its Confirmed line and the DECISIONS line it names. On 2026-11-04 at 20:00 I called queue-overlap-command polish. DECISIONS (2026-11-03 22:30) names it a speed item for the port, and the maintainer caught it.
 

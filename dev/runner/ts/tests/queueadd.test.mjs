@@ -153,7 +153,7 @@ test('--lane refactor writes the pair in dev/queue/refactor/, said as refactor p
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
-  const got = add('piece', item('Move one piece into prw.'), '--lane', 'refactor')
+  const got = add('piece', item('Move one piece into prw.', 'S', 'bug', 'Gain: 40 lines deleted\n'), '--lane', 'refactor')
   assert.equal(got.status, 0, got.stderr)
   assert.match(got.stdout, /^refactor place 1 of 1: after '\(top\)', before '\(end\)'\nwrote dev\/queue\/refactor\/piece\.json\n$/)
   assert.equal(JSON.parse(k.read(k.tools, 'queue', 'refactor', 'piece.json')).lane, 'refactor')
@@ -161,11 +161,28 @@ test('--lane refactor writes the pair in dev/queue/refactor/, said as refactor p
   assert.deepEqual(k.onOrigin('app'), [])
 })
 
+test('a refactor item names its gain as a number; --force passes; other lanes need none (DECISIONS: The Refactor lane, 2026-11-08)', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
+  const want = 'not queued: a refactor item names its gain as a number (lines deleted, ms saved, lints cleared)\n'
+  for (const extra of ['', 'Gain: a lot\n', 'Why: 3 lines.\n']) {
+    const none = add('r', item('Tidy one piece.', 'S', 'bug', extra), '--lane', 'refactor')
+    assert.equal(none.status, 1)
+    assert.equal(none.stderr, want)
+  }
+  assert.deepEqual(k.folder('refactor'), [])
+  assert.equal(add('r', item('Tidy one piece.', 'S', 'bug'), '--lane', 'refactor', '--force').status, 0)
+  assert.equal(add('r2', item('Tidy two.', 'S', 'bug', 'Gain: 12 ms saved\n'), '--lane', 'refactor').status, 0)
+  assert.equal(add('a1', item('No gain in app.'), '--lane', 'app').status, 0)
+  assert.deepEqual(k.folder('refactor'), ['r.json', 'r2.json'])
+})
+
 test('a tools or app item with no Speeds line is queued while the Refactor lane has an item (comfort check ended 2026-11-07)', (t) => {
   const k = queueClone(t)
   k.run('queuedir', ['ensure'])
   const add = (name, text, ...flags) => k.run('queue-add', [name, k.write('item.txt', text), ...flags])
-  assert.equal(add('piece', item('Move one piece into prw.'), '--lane', 'refactor').status, 0)
+  assert.equal(add('piece', item('Move one piece into prw.', 'S', 'bug', 'Gain: 40 lines deleted\n'), '--lane', 'refactor').status, 0)
   assert.equal(add('c1', item('Comfort one.'), '--lane', 'tools').status, 0)
   assert.equal(add('c2', item('Comfort two.', 'S', 'feature', 'Confirmed: the maintainer, 2026-11-05: "yes".\n')).status, 0)   // an app item too
   assert.equal(add('l1', item('Last.', 'S', 'bug', 'Placed: last\n'), '--lane', 'tools').status, 0)

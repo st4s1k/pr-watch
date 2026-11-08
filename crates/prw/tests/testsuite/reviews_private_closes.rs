@@ -318,3 +318,42 @@ fn a_private_review_pass_ends_with_self_end_while_its_session_is_open() {
     assert_eq!(queued, 0, "the pass does not start again for this head");
     assert!(alive(&w), "the session stays as it is");
 }
+
+/// A finding settled as agreed before a pass, and not found by that pass, is fixed: the pass ends with none open.
+#[test]
+fn a_later_pass_that_finds_nothing_closes_an_agreed_finding() {
+    let w = World::new(CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote.head);
+    pass(&w, &remote.head, 0, json!([finding("Rename it", "")]));
+
+    let settle = |min: i64| {
+        *w.now.borrow_mut() = at(min).into();
+        w.run(
+            &[("PR_WATCH_BACKGROUND", REVIEW)],
+            "",
+            &[
+                "review",
+                "settle",
+                "orders",
+                "167",
+                "orders-167-f1",
+                "agreed",
+                "fix the description",
+            ],
+        )
+    };
+    let settled = settle(1);
+    assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
+
+    pass(&w, &remote.head, 5, json!([]));
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let state: String = db
+        .query_row(
+            "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(state, "done");
+}

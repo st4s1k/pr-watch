@@ -83,6 +83,8 @@ fn moves() -> Vec<Move<Item>> {
         (Item::Agreed, "mark_done", Item::Done, YOU),
         // A finding about the description is closed by the edit of the description: it is not in the commit.
         (Item::Agreed, "edited", Item::Done, SESSION),
+        // A later pass that no longer finds an agreed finding: its fix is in (a description edit leaves no commit).
+        (Item::Agreed, "not_found", Item::Done, SESSION),
         (Item::FixedLocally, "stage", Item::Staged, SESSION),
         // A fix that is no commit (a file outside the repo): there is nothing to stage and push.
         (Item::FixedLocally, "applied", Item::Done, SESSION),

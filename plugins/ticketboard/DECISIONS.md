@@ -517,7 +517,7 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   and its reviews (reader/says.ts sorts them), and the Jira comments are the card's events. Four kinds: review thread,
   conversation comment, review (asks for changes, or text over PR Watch's word limits: 4 for a comment review, 8 for an
   approval), Jira comment by someone else on the story or a subtask. Once per comment: the key of the last comment of a
-  thread, so a reply is news again, kept in $.store `comments:<session id>` (500 at most). Left out: the PR author's own
+  thread, so a reply is news again, kept in $.store `comments:<story>:<repo>` (500 at most; 0.43.0, was the session id). Left out: the PR author's own
   (PR Watch's posts carry that login), bots, hidden and resolved ones, one the author answered since, a replaced review, a
   closed or merged PR, a linked ticket's comment. The first read of a session with no store tells the open ones once, 8 at
   most, then "and N more"; the PR read and the Jira card come apart, so that is one message each. A session named plan- or
@@ -547,3 +547,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   plan- or build- is told nothing (PR Watch's check session answers there), a board that only looks tells nothing, a closed
   or merged PR is told no checks. The board only tells; whether to rebase is the session's, and PR Watch's Auto-rebase can
   still race it on a ticket nobody claimed (`prw claim-ticket`).
+- **0.43.0 A /clear tells nothing again, and the name goes first** (the dev chat, 2026-11-08; the maintainer: "the rename
+  should always be the utmost first operation executed"). In the ticket session ORD-028-orders a comment told on 11-05 came
+  again after a /clear, and a plain `/rename` line ran after the comment turn. Comments and CI news are kept in $.store
+  under `comments:<story key>:<repo>` and `ci:<story key>:<repo>`, not the session id (a /clear gives a new id); a list
+  kept under the old session id moves over once. Two sessions on one story in one repo share the list. The name: a
+  session already named right is not renamed (a lost `board.named` after a /clear or a reload ran `/rename` for nothing);
+  the last name given is kept in $.store `title:<folder>`, and a /clear's SessionStart returns it as `sessionTitle` when
+  the session has no title, so no `/rename` line shows up. When the board is not read yet at start (a first pick, an
+  old-style name) the timer's `/rename` stays, and everything the plugin says to the session (comments, CI news,
+  WORK.md checks, merges) waits for it: rename.ts `renameFirst`, and nothing is told while a pick, `/ticketboard KEY` or
+  the open tool is under way.

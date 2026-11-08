@@ -1,0 +1,40 @@
+// A VIP item builds past the usage gate (the maintainer, 2026-11-08), and the gate stays shut for the rest: while the
+// runner builds the VIP item the first item that is not VIP still waits for the gate. The board shows it paused: the
+// amber pause mark ("Builds go on about 11:40") and the grey "waits for the usage gate" note. The runner says only
+// "paused by the usage gate" and then "start: <the VIP item>", so the read must not drop the pause at that start.
+mod common;
+use common::saved;
+use prw_dev::reader::runner::State;
+use prw_dev::Board;
+use common::*;
+use egui_kittest::kittest::Queryable;
+use serde_json::json;
+
+/// The feature runner's loop (pane 200)
+const LOOP: &str = "  200     1    10:00 /bin/bash /x/run-queue.sh loop\n";
+
+#[test]
+fn while_a_vip_builds_past_the_shut_gate_the_next_item_shows_the_pause() {
+    let world = Lanes::new("vipgate", LOOP);
+    let all = world.runners(&[
+        "Build paused: 80 % of the window used. Room about 11:40",
+        "09:50 paused by the usage gate; looking again about 10:20", // the made-up log adds the day
+        "10:05 start: Vip item",
+    ]);
+    let runner = all.iter().find(|(k, _)| *k == "queue").unwrap().1.clone().expect("the feature runner is read");
+    let mut r = saved();
+    r["runners"]["queue"] = json!(Ok::<_, String>(runner.clone()));
+    queue(&mut r, "queue", |q| {
+        let row = q.rows.first().cloned().expect("a queue row to copy");
+        let mut vip = row.clone();
+        (vip.title, vip.building, vip.vip, vip.after, vip.waits) = ("Vip item".into(), true, true, vec![], String::new());
+        let mut next = row;
+        (next.title, next.building, next.vip, next.after, next.waits) = ("Plain next item".into(), false, false, vec![], String::new());
+        q.rows = vec![vip, next];
+    });
+    let h = drawn_from(Board::new(r), WIDE);
+    let shows = |words: &str| h.query_all_by_label_contains(words).count() > 0;
+    assert_eq!(runner.state, State::Building, "the runner builds the VIP item");
+    assert!(shows("Builds go on about 11:40"), "the first item that is not VIP carries no pause mark while a VIP builds");
+    assert!(shows("waits for the usage gate, goes on 11:40"), "and no gate note");
+}

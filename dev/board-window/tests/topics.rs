@@ -155,21 +155,41 @@ fn listed(w: &World) -> String {
 }
 
 #[test]
-fn the_list_command_puts_waiting_first_then_the_rest_then_one_settled_line() {
+fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_one_settled_line() {
     let w = World::new("listcmd");
     fs::write(w.tools().join("topics/d.md"), "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n").unwrap();
+    fs::write(w.tools().join("topics/g.md"), "# g\n\nA follow up.\n\nState: follow-up (dug; a mockup is owed). Opened: 2026-11-03\n").unwrap();
     fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled 2026-11-04. Opened: 2026-11-01\n").unwrap();
-    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: settled. Opened: 2026-11-01\n").unwrap();
+    fs::write(w.tools().join("topics/f.md"), "# f\n\nSixth.\n\nState: settled (built). Opened: 2026-11-01\n").unwrap();
     assert_eq!(
         listed(&w),
-        "b: Second thing. (waiting)\nd: Fourth. (waiting)\na: First thing. (open)\nSettled (2): e, f\n"
+        "Open (4)\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\na \u{b7} open\nFirst thing.\n\ng \u{b7} follow-up\nA follow up.\n\nSettled (2): e, f\n"
     );
 }
 
 #[test]
 fn the_list_command_with_no_settled_topic_prints_no_settled_line() {
     let w = World::new("listnosettled");
-    assert_eq!(listed(&w), "b: Second thing. (waiting)\na: First thing. (open)\n");
+    assert_eq!(listed(&w), "Open (2)\n\nb \u{b7} waiting\nSecond thing.\n\na \u{b7} open\nFirst thing.\n");
+}
+
+#[test]
+fn the_list_command_cuts_a_long_line_near_90_characters_with_an_ellipsis() {
+    let w = World::new("listcut");
+    let long = "word ".repeat(40);
+    fs::write(w.tools().join("topics/a.md"), format!("# a\n\n{long}\n\nState: open. Opened: 2026-11-01\n")).unwrap();
+    let text = listed(&w);
+    let line = text.lines().find(|l| l.starts_with("word")).unwrap();
+    assert!(line.ends_with('\u{2026}') && line.chars().count() <= 91, "{line}");
+}
+
+#[test]
+fn the_list_command_with_only_settled_topics_prints_just_the_settled_line() {
+    let w = World::new("listonlysettled");
+    fs::remove_file(w.tools().join("topics/a.md")).unwrap();
+    fs::remove_file(w.tools().join("topics/b.md")).unwrap();
+    fs::write(w.tools().join("topics/e.md"), "# e\n\nFifth.\n\nState: settled. Opened: 2026-11-01\n").unwrap();
+    assert_eq!(listed(&w), "Settled (1): e\n");
 }
 
 #[test]
@@ -178,4 +198,13 @@ fn the_list_command_with_no_topics_says_so() {
     fs::remove_file(w.tools().join("topics/a.md")).unwrap();
     fs::remove_file(w.tools().join("topics/b.md")).unwrap();
     assert_eq!(listed(&w), "No open topics.\n");
+}
+
+#[test]
+fn a_waiting_topic_with_a_reason_still_comes_first() {
+    let w = World::new("listwaitreason");
+    fs::write(w.tools().join("topics/z.md"), "# z\n\nLast by name.\n\nState: waiting (for the maintainer's yes). Opened: 2026-11-03\n").unwrap();
+    let text = listed(&w);
+    let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("no {s} in {text}"));
+    assert!(at("z \u{b7} waiting") < at("a \u{b7} open"), "{text}");
 }

@@ -5,7 +5,7 @@
 use crate::cards::{part, section, Head};
 use crate::parts::fact;
 use crate::theme::{regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3};
-use crate::topics::{grouped, open, Topic};
+use crate::topics::{grouped, open, state_word, Topic};
 use crate::Board;
 use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
@@ -53,8 +53,9 @@ fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
     let mut inner = ui.new_child(UiBuilder::new().max_rect(rect.shrink2(vec2(6.0, 0.0))).layout(Layout::left_to_right(Align::Center)));
     inner.spacing_mut().item_spacing.x = 10.0;
     inner.add(Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT)).wrap_mode(TextWrapMode::Extend));
-    let waiting = t.state == "waiting";
-    let state = RichText::new(&t.state).font(regular(BODY)).color(if waiting { Tone::Warn.colour() } else { TEXT3 });
+    let word = state_word(&t.state); // the whole state is long ("follow-up (dug; next a picture ...)"): its word, as /topics shows
+    let waiting = word == "waiting";
+    let state = RichText::new(word).font(regular(BODY)).color(if waiting { Tone::Warn.colour() } else { TEXT3 });
     inner.add(Label::new(state).wrap_mode(TextWrapMode::Extend));
     inner.add(Label::new(RichText::new(&t.line).font(regular(BODY)).color(TEXT2)).truncate());
     if res.clicked() {

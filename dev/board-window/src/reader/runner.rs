@@ -148,10 +148,10 @@ fn one(kept: &mut Kept, w: &World, i: usize, lines: &[String], whole: bool) -> R
         if stopped.is_some() { State::Stopped } else { State::Off }
     } else if stop_file {
         State::Stopping
+    } else if building_now {
+        State::Building // a VIP item builds past the shut gate: the pause stays in `paused`
     } else if paused.is_some() {
         State::Paused
-    } else if building_now {
-        State::Building
     } else if shipping_now {
         State::Shipping
     } else if lanes::lock_wait(lines) || !idle {

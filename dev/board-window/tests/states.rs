@@ -17,7 +17,7 @@ const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
 const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
 
 const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
-const NAMES: [&str; 5] = ["Runner", "Bug runner", "Tests runner", "Tools runner", "Refactor runner"];
+const NAMES: [&str; 5] = ["Features", "Bugs", "Tests", "Tools", "Refactor"];
 
 fn read() -> Value {
     saved()
@@ -33,7 +33,9 @@ struct Row {
 
 fn row(h: &H, name: &str) -> Row {
     let (texts, dots) = texts_and_dots(h);
-    let at = texts.iter().rev().find(|t| t.words == name).unwrap_or_else(|| panic!("no {name} row"));
+    // the lanes' titles and Settings' rows carry the same names: the Runners card's own
+    let card = card(h, "RUNNERS").frame;
+    let at = texts.iter().find(|t| t.words == name && card.contains(t.rect.center())).unwrap_or_else(|| panic!("no {name} row"));
     let y = at.rect.center().y;
     let same = |t: &&Text| (t.rect.center().y - y).abs() < 3.0 && t.rect.min.x > at.rect.max.x;
     let state = texts
@@ -68,9 +70,9 @@ fn the_maintainers_case_reads_paused_by_you_in_amber() {
         common::runner(&mut r, lane, |x| (x.state, x.paused) = (State::Stopping, None));
     }
     let h = rows(r, WIDE);
-    says(&h, "Runner", "Paused by you · 17:48", AMBER);
-    says(&h, "Bug runner", "Paused by you · 00:37", AMBER);
-    says(&h, "Tests runner", "Paused by you · 00:37", AMBER);
+    says(&h, "Features", "Paused by you · 17:48", AMBER);
+    says(&h, "Bugs", "Paused by you · 00:37", AMBER);
+    says(&h, "Tests", "Paused by you · 00:37", AMBER);
     assert!(h.query_by_label("Waiting for an item").is_none());
     assert!(h.query_by_label("Stopping").is_none());
 }
@@ -81,8 +83,8 @@ fn without_its_pause_a_stopping_runner_reads_stopping() {
     common::runner(&mut r, "bugs", |x| x.state = State::Stopping);
     common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Stopping, None));
     let h = rows(r, WIDE);
-    says(&h, "Bug runner", "Stopping", AMBER);
-    says(&h, "Runner", "Stopping", AMBER);
+    says(&h, "Bugs", "Stopping", AMBER);
+    says(&h, "Features", "Stopping", AMBER);
 }
 
 #[test]
@@ -91,10 +93,10 @@ fn the_top_pause_pauses_every_row_and_a_rows_own_time_wins() {
     set_top_pause(&mut r, "09:00");
     set_lane_pauses(&mut r, &[("tools", "08:15")]);
     let h = rows(r, WIDE);
-    for name in ["Runner", "Bug runner", "Tests runner", "Refactor runner"] {
+    for name in ["Features", "Bugs", "Tests", "Refactor"] {
         says(&h, name, "Paused by you · 09:00", AMBER);
     }
-    says(&h, "Tools runner", "Paused by you · 08:15", AMBER);
+    says(&h, "Tools", "Paused by you · 08:15", AMBER);
     let frame = card(&h, "RUNNERS").frame;
     let count = |label: &str| {
         h.query_all(By::new().label(label).role(Role::Button))
@@ -119,27 +121,27 @@ fn each_state_has_one_colour() {
     for (state, words, colour) in cases {
         let mut r = read();
         common::runner(&mut r, "bugs", |x| (x.state, x.paused) = (state, None));
-        says(&rows(r, WIDE), "Bug runner", words, colour);
+        says(&rows(r, WIDE), "Bugs", words, colour);
     }
     // the usage gate holds
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.state = State::Paused);
-    says(&rows(r, WIDE), "Bug runner", "Waits for room", TEXT2);
+    says(&rows(r, WIDE), "Bugs", "Waits for room", TEXT2);
     // the main runner waits for an item, or the gate holds it
     let mut r = read();
     common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Waiting, None));
-    says(&rows(r, WIDE), "Runner", "Waiting for an item", TEXT2);
-    says(&rows(read(), WIDE), "Runner", "Waits for room", TEXT2);
+    says(&rows(r, WIDE), "Features", "Waiting for an item", TEXT2);
+    says(&rows(read(), WIDE), "Features", "Waits for room", TEXT2);
     let mut r = read();
     common::runner(&mut r, "queue", |x| (x.state, x.paused) = (State::Restarting, None));
-    says(&rows(r, WIDE), "Runner", "Restarting", AMBER);
+    says(&rows(r, WIDE), "Features", "Restarting", AMBER);
     // not running, and paused by you
     let mut r = read();
     common::runner(&mut r, "bugs", |x| x.running = false);
-    says(&rows(r, WIDE), "Bug runner", "Not running", AMBER);
+    says(&rows(r, WIDE), "Bugs", "Not running", AMBER);
     let mut r = read();
     set_lane_pauses(&mut r, &[("bugs", "10:00")]);
-    says(&rows(r, WIDE), "Bug runner", "Paused by you · 10:00", AMBER);
+    says(&rows(r, WIDE), "Bugs", "Paused by you · 10:00", AMBER);
 }
 
 #[test]
@@ -162,8 +164,8 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
     let mut r = read();
     r["runners"]["refactor"] = json!({ "Err": "state/queue.log is not there" });
     let h = rows(r, WIDE);
-    says(&h, "Refactor runner", "state/queue.log is not there", red);
-    says(&h, "Bug runner", "Waits for room", TEXT2);
+    says(&h, "Refactor", "state/queue.log is not there", red);
+    says(&h, "Bugs", "Waits for room", TEXT2);
     h.get_by_label_contains("Not read"); // the lane's pill, where nothing is in flight
 }
 
@@ -232,7 +234,7 @@ fn a_press_shows_its_time() {
     wait_for(&mut h, &rec, 1);
     let after = minute();
     assert_eq!(rec.calls(), ["pause testfix"]);
-    let words = row(&h, "Tests runner").words;
+    let words = row(&h, "Tests").words;
     assert!(
         [before, after].iter().any(|t| words == format!("Paused by you · {t}")),
         "the row reads {words}"
@@ -299,7 +301,7 @@ fn a_rows_resume_under_the_top_pause_shows_the_others_paused_on_their_own() {
     click(&mut h, "Resume", 1); // the bug runner's row
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["resume bugs"]);
-    says(&h, "Bug runner", "Waits for room", TEXT2);
-    says(&h, "Tests runner", "Paused by you · 09:00", AMBER);
-    says(&h, "Tools runner", "Paused by you · 08:15", AMBER);
+    says(&h, "Bugs", "Waits for room", TEXT2);
+    says(&h, "Tests", "Paused by you · 09:00", AMBER);
+    says(&h, "Tools", "Paused by you · 08:15", AMBER);
 }

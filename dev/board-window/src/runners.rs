@@ -24,13 +24,13 @@ use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 
-/// The runners in Now's and Settings' order: their key in the read, their name on the board
+/// The runners in Now's and Settings' order: their key in the read, their name on the board (the lane's, as Settings names them)
 pub const RUNNERS: [(&str, &str); 5] = [
-    ("", "Runner"),
-    ("bugs", "Bug runner"),
-    ("testfix", "Tests runner"),
-    ("tools", "Tools runner"),
-    ("refactor", "Refactor runner"),
+    ("", "Features"),
+    ("bugs", "Bugs"),
+    ("testfix", "Tests"),
+    ("tools", "Tools"),
+    ("refactor", "Refactor"),
 ];
 
 pub fn runners(ui: &mut Ui, b: &mut Board) {

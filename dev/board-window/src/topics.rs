@@ -9,7 +9,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// One open topic: its file name, its one line and its state
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Topic {
+    pub stem: String, // the file's name without .md: dev/topics/<stem>.md
     pub name: String,
     pub line: String,
     pub state: String,
@@ -36,7 +38,7 @@ fn parse(stem: &str, text: &str) -> Topic {
             line = l.to_string();
         }
     }
-    Topic { name, line, state }
+    Topic { stem: stem.to_string(), name, line, state }
 }
 
 /// The open topics: dev/topics/*.md, never done/ nor the notes files of the modes, sorted by name
@@ -58,6 +60,34 @@ pub fn list(topics: &[Topic]) -> String {
         return "No open topics.".to_string();
     }
     let lines: Vec<String> = topics.iter().map(|t| format!("- {}: {} ({})", t.name, t.line, t.state)).collect();
+    lines.join("\n")
+}
+
+impl Topic {
+    pub fn settled(&self) -> bool {
+        self.state.starts_with("settled")
+    }
+}
+
+/// The topics told apart as /topics and the devboard show them: the unsettled ones, waiting first and the rest after
+/// (name order kept inside each group), then the settled ones. `open` gives the name order.
+pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
+    let (settled, mut live): (Vec<Topic>, Vec<Topic>) = topics.into_iter().partition(Topic::settled);
+    live.sort_by_key(|t| t.state != "waiting"); // stable: name order stays inside each group
+    (live, settled)
+}
+
+/// `prw-dev topics list`: one line per unsettled topic, then one line naming the settled ones
+pub fn overview(topics: Vec<Topic>) -> String {
+    if topics.is_empty() {
+        return "No open topics.".to_string();
+    }
+    let (live, settled) = grouped(topics);
+    let mut lines: Vec<String> = live.iter().map(|t| format!("{}: {} ({})", t.name, t.line, t.state)).collect();
+    if !settled.is_empty() {
+        let names: Vec<&str> = settled.iter().map(|t| t.name.as_str()).collect();
+        lines.push(format!("Settled ({}): {}", settled.len(), names.join(", ")));
+    }
     lines.join("\n")
 }
 
@@ -104,8 +134,10 @@ fn start(tools: &Path) -> Option<()> {
 pub fn main(args: &[String]) -> i32 {
     if let (Some("start"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
         let _ = start(Path::new(tools));
+    } else if let (Some("list"), Some(tools)) = (args.first().map(String::as_str), args.get(1)) {
+        println!("{}", overview(open(Path::new(tools))));
     } else {
-        eprintln!("usage: prw-dev topics start <tools>");
+        eprintln!("usage: prw-dev topics start|list <tools>");
         return 2;
     }
     0

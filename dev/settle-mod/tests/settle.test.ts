@@ -14,7 +14,10 @@ const started = (source: string, id = 's') => ({ session_id: id, source }) as ne
 // The mod, interactive, with its engine stubs: what `prw-dev settle stop` prints (in order), the /clear and submit counts.
 // `settle resume <tools> <id>` answers as the program does: resume for the first ask of an id, nothing for the next.
 function world(on: On, prints: string[]) {
-  const seen = { argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[] }
+  const seen = {
+    argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[],
+    logs: [] as string[], registered: [] as string[], refuse: false, noProgram: false,
+  }
   const resumed = new Set<string>()
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
@@ -22,12 +25,19 @@ function world(on: On, prints: string[]) {
   on('process.run', (_$, e) => {
     seen.argv.push([...e.argv])
     seen.process++
+    if (seen.noProgram) throw new Error('spawn failed')
     if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
     const id = e.argv[4] ?? ''
     return ran(resumed.has(id) ? '' : (resumed.add(id), 'resume\n'))
   })
   on('command.run', (_$, e) => (seen.clears.push(e.command), {}))
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))
+  on('command.register', (_$, e) => {
+    if (seen.refuse) throw new Error('taken')
+    seen.registered.push(JSON.stringify(e))
+    return { value: { command: e.name } }
+  })
+  on('ui.log', (_$, e) => (seen.logs.push(e.text), { value: undefined }))
   return { seen, clock: mock.clock(on) }
 }
 
@@ -105,4 +115,43 @@ test('it runs the built prw-dev of the clone, and a subagent turn or an Esc runs
   await clock.advance(500)
   expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'settle', 'stop', '/clone/dev']])
   expect(seen.clears).toEqual(['clear'])
+})
+
+test('an interactive start registers /topics, immediate, after the rest', async ($, on) => {
+  const { seen } = world(on, [])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  expect(seen.registered).toEqual([
+    JSON.stringify({ name: 'topics', description: 'List the topics in dev/topics', immediate: true }),
+  ])
+})
+
+test('a taken name for /topics does not break the start', async ($, on) => {
+  const { seen } = world(on, ['clear\n'])
+  seen.refuse = true
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'settle', 'stop', '/clone/dev']])
+})
+
+test('not interactive registers no /topics', async ($, on) => {
+  const { seen } = world(on, [])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: false })
+  expect(seen.registered).toEqual([])
+})
+
+test('/topics logs each line of the list, sends nothing to the model and returns {}', async ($, on) => {
+  const { seen } = world(on, ['b: Second. (waiting)\na: First. (open)\nSettled (1): c\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({})
+  expect(seen.argv).toEqual([['/clone/dev/board-window/target/release/prw-dev', 'topics', 'list', '/clone/dev']])
+  expect(seen.logs).toEqual(['b: Second. (waiting)', 'a: First. (open)', 'Settled (1): c'])
+  expect(seen.clears).toEqual([])
+})
+
+test('/topics with no built program logs one line and still returns {}', async ($, on) => {
+  const { seen } = world(on, [])
+  seen.noProgram = true
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  expect(await $.command.run({ command: 'topics', args: '' } as never)).toEqual({})
+  expect(seen.logs).toEqual(['topics: prw-dev is not built (run dev/setup.sh board)'])
 })

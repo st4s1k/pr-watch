@@ -260,6 +260,9 @@ fn a_tickets_own_map_runs_blue_only_while_a_session_is_on_it() {
     vanishes(&w);
     check_with(&w, AT, ID.1);
     assert!(wait(|| w.state_of(ID.0) == "working"), "started again");
+    // the start is not instant: quitting before it registered would leave the new session alive after "ending"
+    w.launches(ID.1, 2);
+    assert!(wait(|| w.sessions().iter().any(|one| one["id"] == ID.0)));
     assert_eq!(running(&server), true, "started again, so alive");
     vanishes(&w);
     check_with(&w, LATER, ID.1);

@@ -141,7 +141,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   what it opens.
 - The **Not ready · N left before merge** fold is open with the card. It has one row for each thing that is not
   green, and **N** counts them, the approval's row too. Each row has a mark, its words and, at the right, who acts: a
-  session's name (its menu, with what it does now and when it was told in its hover), **GitHub**, a teammate, or
+  session's name (a link to its screen, view only; its menu is a small **⌄** beside it, with what it does now and when it was told in its hover), **GitHub**, a teammate, or
   **You** (its hover says what you do). A finding is one row each, a teammate's comment one row, a required check that
   fails one row, a conflict one row, your calls one row each, a change a session handed to the fix session one row,
   and a merge GitHub refused or blocks one row. A criterion a finding names is that finding's row only. A green dot
@@ -160,7 +160,7 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now*, *Mark it
   ready on GitHub* or *Answer it in its box*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
   the next review confirms"*, grey: it is nobody's move.
-- A session's name in the fold is a menu: pick another session there, or **Stop telling** or **Tell again**. Its hover
+- A session's name in the fold opens its screen, view only. Its menu is the small **⌄** beside it: pick another session there, or **Stop telling** or **Tell again**. Its hover
   says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
   `prw now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
   API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*; on a phone *"pushed ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
@@ -463,13 +463,13 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   in a clone of it is on the ticket. A session that claimed the PR, or one you gave it, stays. With the PR's Auto-fix
   on, it is told the open findings with no press, then each new review's result, a mark you set on the card, and each
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
-  name. The card's sentence names it, *"**API-12 ⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
+  name. The card's sentence names it, *"**API-12** **⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
   under it, the session's latest request in its name's hover. Another session on the ticket gets nothing, and the
-  card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name is its own
-  menu (**API-12 ⌄**, **ABC-123 ⌄**'s session, or **a session ⌄** while nobody is told) when you have another session to
-  switch to. Under **Switch to:** it lists only your own sessions in a clone of the PR's repo, the ticket's first, then
-  the others, the most recent first. A session PR Watch started is never listed, nor one in another repo. With none, the
-  name is plain text, and **Stop telling**, **Tell again** and **Start a new fix session** are in the card's **⋯** menu.
+  card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name opens its
+  screen, view only, wherever a card names it. Its menu is the small **⌄** beside it (**API-12 ⌄**, **ABC-123's session ⌄**,
+  or **a session ⌄** while nobody is told) when you have another session to switch to. Under **Switch to:** it lists only your own sessions in a clone of the PR's repo, the ticket's first, then
+  the others, the most recent first. A session PR Watch started is never listed, nor one in another repo. With none, there is
+  no **⌄**, and **Stop telling**, **Tell again** and **Start a new fix session** are in the card's **⋯** menu.
   A pick asks first: *"Send #199's 2 findings to API-7 instead of API-12?"*, **Send** or **Cancel**. The one you pick is
   told by every PR of the ticket in that repo from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under
   it). The menu's last row is **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to

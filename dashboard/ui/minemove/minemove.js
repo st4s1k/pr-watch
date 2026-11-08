@@ -1,7 +1,7 @@
 // ---------- My PRs: whose move it is, one sentence under an opened card's row ----------
 // The maintainer (2026-10-10, on #195's card): "need to improve the visual on my pr cards, hard to read, a lot of
 // text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
-// extra.css: .rv-say, .rv-who). One sentence says whose move it is, the owner's name its menu (ui/telling/), the
+// extra.css: .rv-say, .rv-who). One sentence says whose move it is, the owner's name its link and menu (ui/telling/), the
 // one action right after it: "API-12 ⌄ has not answered 4 findings for 49 min. Open terminal" (Stop telling and
 // Tell again stay in the name's menu while another session can be switched to, else in the card's ⋯ menu); "Your move: the check test failed. ·
 // API-12 is on the other 2"; with nobody's move, the state's words (ui/minesay/). It takes the place of the state
@@ -36,12 +36,12 @@ const mineMove = (() => {
       calls: needsYouUi.count(pr), name: t ? mineSay.short(t.name, pr.repo) : "",
       of: kinds => owners.filter(([, o]) => kinds.includes(o.kind))};   // [[id, owner]] of these kinds
   }
-  const who = c => ({pick: c.name});                    // the session's name, its menu
+  const who = c => ({pick: c.name, id: c.t && c.t.session});   // the session's name: its link, then its menu
   const what = list => count(list.length, list.every(([id]) => /^f\d/.test(id)) ? "finding" : "item");
   const longest = (c, list) => Math.max(...list.map(([, o]) => ownerUi.minutes(c.view, o.since)));
   const since = c => (on => on.length ? ` for ${c.view.span(c.view.seconds(on[0][1].since))}` : "")(c.of(["on it"]));
   const onOthers = (c, n) => !!c.t && n > 0 && (tellingUi.onIt(c.t) || c.t.state === "started");   // the session told is on the rest
-  const busy = (c, n) => onOthers(c, n) ? `${c.name} is on the other ${n === 1 ? "one" : n}` : "";   // "API-12 is on the other 2"
+  const busy = (c, n) => onOthers(c, n) ? [who(c), ` is on the other ${n === 1 ? "one" : n}`] : "";   // "API-12 is on the other 2": its link
   const busyRow = (c, n) => onOthers(c, n) ? `${c.name} on ${count(n, c.word)}` : "";   // the row's: "API-12 on 2 items"
   const nobodys = (c, check) => (o => !o || o.kind === "waits")(((c.pr.thread || {}).owners || {})[ownerUi.checkId(check)]);
   const checkYours = c => (c.pr.ci || {}).state === "red" && !!ciUi.first(c.pr) && nobodys(c, ciUi.first(c.pr)) && mineReady.yours(c.pr);   // a required one, nobody on it
@@ -49,7 +49,7 @@ const mineMove = (() => {
 
   // row: {what, line}, the closed row's words (row()); a move of yours says its open items unless it names its own
   const yourOpen = (c, line) => ({what: c.open ? count(c.open, c.word) : "", line});
-  const own = c => c.t.ticket ? [{pick: c.t.ticket}, "'s session"] : [{pick: "this PR's session"}];
+  const own = c => [{pick: c.t.ticket ? `${c.t.ticket}'s session` : "this PR's session"}];
   const fixer = c => c.t.name ? [who(c)] : own(c);      // the session PR Watch told (the fix session), not an ended story's
   const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu, or the card's ⋯
     act: ownerUi.started(c.t) && TERM,
@@ -77,8 +77,10 @@ const mineMove = (() => {
       row: yourOpen(c, "Auto-fix could not start the session")}),
   };
 
-  const stuckName = c => (said => c.t && c.t.name ? c.name : said)(late(c, "stuck")[0][1].who);   // as its owner lines say it
-  const stuckBy = c => c.t ? {pick: stuckName(c)} : stuckName(c);   // the session stuck: its menu while one is told
+  const stuckOwner = c => late(c, "stuck")[0][1].who;  // as its owner lines say it
+  const named = c => !!c.t && !!c.t.name;
+  const stuckName = c => named(c) ? c.name : stuckOwner(c);
+  const stuckBy = c => ({pick: stuckName(c), id: named(c) ? c.t.session : stuckOwner(c)});   // the session stuck: its link, and its menu while one is told
   function stuckMove(c, kind, who, by) {                // red: who has not answered what, for how long; the row's "waits for" by
     const n = what(late(c, kind)), min = longest(c, late(c, kind));
     return {tone: "red", words: [who, ` has not answered ${n} for ${min} min.`], row: {what: ownerUi.stuckWord(n, min), line: `waits for ${by}`}};
@@ -127,19 +129,19 @@ const mineMove = (() => {
   function Move({pr, s, view = ownerUi.view(), onTell = () => {}, onTerm = () => {}}) {
     const said = move(pr, s, view), t = (pr.thread || {}).tell || null, one = nowOf(pr), act = view.local && !one && said.act;
     const flip = itemWords.useFold(), items = (said.words.find(w => w.items) || {}).items;   // its rows go under the sentence
-    const pick = t ? tellingUi.picker(t, view.local, onTell) : words => words;
+    const pick = t ? tellingUi.picker(t, view.local, onTell) : tellingUi.named;   // no session told: its link alone, no menu
     const part = w => typeof w === "string" ? w
       : w.items ? html`<${itemWords.Line} pr=${pr} ids=${w.items} k=${keyOf(pr) + FIXING} flip=${flip}/>`   // what it fixes, in words
-      : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick(w.pick, t ? tellingUi.hover(t) : "")}</b>`;
+      : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick({name: w.pick, id: w.id, title: t ? tellingUi.hover(t) : ""})}</b>`;
     const under = !!t && said.words.some(picked) && !mineOwners.told(pr, view);   // else in its group
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
-    const now = one && html`<div class="mmnow"><p class="mmdoing"><b>${one.name}</b> · ${one.doing || nowWaits(one)}${view.local && html` <button
+    const now = one && html`<div class="mmnow"><p class="mmdoing"><${sessionLink.link} id=${one.who} name=${one.name} words=${one.doing || nowWaits(one)}/>${view.local && html` <button
       type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${
       one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}</div>`;
     const text = said.words.some(Boolean) || act || said.aside;   // nothing to say: the checklist above has said it
     return html`${now}${text && html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
-      act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>`}${
+      act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside.map(part)}</span>`}</p>`}${
       items && html`<${itemWords.Rows} pr=${pr} ids=${items} k=${keyOf(pr) + FIXING} flip=${flip}/>`}${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${
       also && html`<details class="mmalso" open=${opened.has(key)} onToggle=${e => e.currentTarget.open ? opened.add(key) : opened.delete(key)}><summary>${
@@ -161,23 +163,24 @@ const mineMove = (() => {
   const FINDINGS = {kind: "findings"};
   const card = (thread, more = {}, s = FINDINGS) => ({view, s, pr: Object.assign({repo: "api", number: 195, current: true,
     review: {findings: ["f1", "f2", "f3", "f4"].map(id => finding(id))}, calls: [], ci: null, thread}, more)});
+  const SESSION_ID = "ABC-123-api-195-fix";             // a session's id is its name, as the server gives it (bin/devsession)
   const tell = more => Object.assign({state: "telling", number: 195, branch: "feature/ABC-123", ticket: "ABC-123",
-    name: "API-12-api", session: "s1", told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"},
-    claimed: {by: "session", at: ago(52)}, also: [], menu: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
-  const stuck = id => [id, {kind: "stuck", who: "API-12", since: ago(49)}];
+    name: SESSION_ID, session: SESSION_ID, told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"},
+    claimed: {by: "session", at: ago(52)}, also: [], menu: [{session: "api-195-mine", name: "api-195-mine", branch: "main"}]}, more);
+  const stuck = id => [id, {kind: "stuck", who: SESSION_ID, since: ago(49)}];
   const LONG = "Wrap the whole import in one transaction, so a row that fails leaves nothing half written behind. ";
   const SIX = [[701, "Rename the amount field to total"], [702, "Why a new clock here?"], [703, "This loop reads the file twice"],
     [704, "Use the shared retry helper"], [705, "A test for the empty month, please"], [706, LONG.repeat(4).slice(0, 299) + "."]];   // one of 300
   return Object.assign(part("minemove", {draw, frame: "panel minemove-frame", states: {
     "one owner, stuck": card({tell: tell({state: "started"}), owners: Object.fromEntries(["f1", "f2", "f3", "f4"].map(stuck))}),
-    "three owners": card({tell: tell({name: "API-7-api"}), owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}}},
+    "three owners": card({tell: tell(), owners: {f2: {kind: "on it", who: SESSION_ID, since: ago(3)}}},
       {review: {findings: [finding("f1", {mark: "done"}), finding("f2"), finding("f3")]},
         ci: {state: "red", failing: [{name: "build (ubuntu-latest)", required: true}]}}),   // your move: the check; a session on the rest
     "a review running": card(null, {review: null, current: false, background: {phase: "reviewing", startedAt: ago(4)}}, {kind: "reviewing"}),
     "clean and approved": card(null, {review: {findings: [finding("f1", {mark: "fixed"}), finding("f2", {mark: "not relevant"})]},
       reviewDecision: "APPROVED"}, {kind: "clean"}),
     "conflicts": card(null, {review: {findings: []}, behindMain: {branch: "main", conflicts: true}}, {kind: "behind"}),
-    "on it": card({tell: tell(), owners: {f1: {kind: "on it", who: "API-12", since: ago(3)}}}),
+    "on it": card({tell: tell(), owners: {f1: {kind: "on it", who: SESSION_ID, since: ago(3)}}}),
     "picked by PR Watch, told": card({tell: tell({claimed: null})}),
     "not delivered": card({tell: tell({told: {at: ago(5), what: "f1", status: "not delivered"}})}),
     "nobody claimed it": card({tell: tell({state: "none", name: null, session: null, told: null, waits: 4})}),

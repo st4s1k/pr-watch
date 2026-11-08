@@ -1,9 +1,10 @@
 // ---------- Telling: which Claude session pr-watch tells about a PR, and its name as the one place to switch ----------
 // The PR's ticket's own session (bin/devtell.py), the same for every PR of it in the repo (bin/ticketsession.py). Its
-// name is its own menu (the maintainer, 2026-10-10: "y" to the name being the dropdown): "Switch to:" and your own
+// name is the session's link (ui/sessionlink/) with its menu in a small ⌄ beside it (the maintainer, 2026-10-10: "y" to
+// the name being the dropdown; part 3 of the page watching a session): "Switch to:" and your own
 // sessions in a clone of the PR's repo, the ticket's first (t.menu: devsession.switchable()), never one PR Watch
-// started, then its moves (moves()); its latest request in the name's hover. With none to switch to the name is plain
-// text and the moves are in the card's ⋯ menu (items(), bound by bind()). A pick asks first (switchTo()): what goes
+// started, then its moves (moves()); its latest request in the name's hover. With none to switch to the name is its link
+// alone, no ⌄, and the moves are in the card's ⋯ menu (items(), bound by bind()). A pick asks first (switchTo()): what goes
 // to it instead of whom; Send then sends the items owned (ownerUi.movable()) to the session picked at once. The card's
 // sentence (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the
 // session (how it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request
@@ -16,7 +17,7 @@ const tellingUi = (() => {
   const {html} = htmPreact;
   const STATUS = {held: t => `waiting for your approval in ${t.name}`, "not delivered": () => "not delivered",
     failed: t => `not sent: ${t.told.notice}`,         // what came of the last message
-    "not reached": t => `${t.told.name || t.name} no longer runs`};
+    "not reached": () => "it no longer runs"};
   const why = t => t.told && t.told.status === "not reached" && t.told.notice || "";   // its reason, in the hover
   const status = t => t.told && STATUS[t.told.status] ? STATUS[t.told.status](t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
@@ -54,11 +55,14 @@ const tellingUi = (() => {
     again: {label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}};
   const moves = t => [leftovers(t).length && "keep", leftovers(t).length && "throw", t.state === "ended" && !leftovers(t).length && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
 
-  // a name as its menu (title: its hover); the phone, and a name with nobody to switch to: the words alone
+  const named = ({name, words = "", id = ""}) => id ? html`<${sessionLink.link} id=${id} name=${name} words=${words}/>` : words ? `${name} · ${words}` : name;   // its link; no id: its words
+  // a name as the session's link, then its menu as a small ⌄ beside it (title: the menu's hover); a name with no id
+  // (a ticket's session, "a session") is plain words; the phone, and a name with nobody to switch to: no ⌄
   function picker(t, local, onTell) {
-    return (words, title = "") => {
+    return ({name, words = "", title = "", id = ""}) => {
       const list = ownerUi.candidates(t);
-      if (!local || !list.length) return words;
+      const shown = named({name, words, id});
+      if (!local || !list.length) return shown;
       const picked = e => {
         const value = e.target.value;
         e.target.value = "";
@@ -68,9 +72,9 @@ const tellingUi = (() => {
       const rows = [{value: "", label: "Switch to:", off: true},
         ...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
         ...moves(t).map(what => ({value: `do:${what}`, label: MOVES[what].label, title: MOVES[what].title}))];
-      return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(rows)}
+      return html`${shown}<button type="button" class="ddbox plain tpick tcaret" value="" ...${dropdown.props(rows)}
         data-dd-menu="" data-tell-do="change" title=${title || undefined} aria-label=${`The session ${whose(t)} tells: ${
-        t.name || "nobody yet"}`} onChange=${picked}>${words}</button>`;   // a menu: ui/dropdown/
+        t.name || "nobody yet"}`} onChange=${picked}></button>`;   // a menu: ui/dropdown/
     };
   }
   const tellOf = pr => (pr.thread || {}).tell || {};
@@ -111,5 +115,5 @@ const tellingUi = (() => {
   }
   const tell = (pr, what, one) => what === "switch" ? switchTo(pr, one) : what === "throw" ? setAside(pr, one) : send(pr, what, one);
 
-  return {picker, items, bind, note, tell, untold, onIt, status, hover, about, also, facts};
+  return {picker, named, items, bind, note, tell, untold, onIt, status, hover, about, also, facts};
 })();

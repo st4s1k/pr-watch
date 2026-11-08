@@ -19,11 +19,12 @@ const findingsUi = (() => {
   };
   const settleOf = (pr, f) => ((pr.settle || {}).findings || {})[f.id];   // bin/settle/words.py line()
   const isCall = (pr, f) => (settleOf(pr, f) || {}).kind === "call";   // gone to you: its row starts open, under You
+  const sessionBy = pr => (t => t.name && t.session ? sessionLink.text({id: t.session, name: t.name}) : esc(threadUi.sessionName(pr)))((pr.thread || {}).tell || {});   // the told session's link
   function settleLine(pr, f) {                          // its state; "your call": both positions, one line each
     const s = settleOf(pr, f);
     if (!s) return f.why ? `<span class="fwhy">${esc(f.why)}</span>` : "";
     return `<span class="fsettle fs-${esc(s.kind)}">${esc(s.text)}</span>${s.kind === "call" ? `<span class="fpos">review: ${
-      esc(s.review)}</span><span class="fpos">${esc(threadUi.sessionName(pr))}: ${esc(s.session)}</span>` : ""}`;
+      esc(s.review)}</span><span class="fpos">${sessionBy(pr)}: ${esc(s.session)}</span>` : ""}`;
   }
   const SETTLES = ["done", "not relevant", "left as is"];   // the marks the box always lists; another one the finding holds (fixed locally) is listed too
   const marks = (pr, f) => {                            // the box (ui/dropdown/): a finding gone to you also takes either side's fix

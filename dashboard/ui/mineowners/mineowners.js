@@ -36,16 +36,16 @@ const mineOwners = (() => {
 
   const WORK = ["finding", "comment", "change"];       // what a session takes
   const YOU = () => ({key: "you", who: "You", tone: "amber"});
-  const session = (who, c) => ({key: `s:${who}`, who, told: who === c.name});
+  const session = (who, c, id = who) => ({key: `s:${who}`, who, id, told: who === c.name});   // id: the session's own, for its link
   const GROUPS = [                                      // [holds(item, owner, c), its group(item, owner, c)]: the first that holds
     [i => i.call, YOU],
     [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
     [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "No session"})],
-    [(i, o, c) => !o && c.live && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => session(c.live, c)],
+    [(i, o, c) => !o && c.live && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), (i, o, c) => session(c.live, c, c.liveId)],
     [(i, o, c) => !o && c.none && (WORK.includes(i.kind) || i.kind === "conflict" && c.solver), () => ({key: "nobody", who: "No session", tone: "amber"})],
-    [(i, o, c) => !o && c.takes && WORK.includes(i.kind), (i, o, c) => session(c.name, c)],
-    [(i, o, c) => !o && i.kind === "conflict" && c.solver, (i, o, c) => session(c.solver, c)],   // handed, its session not up yet
+    [(i, o, c) => !o && c.takes && WORK.includes(i.kind), (i, o, c) => session(c.name, c, c.id)],
+    [(i, o, c) => !o && i.kind === "conflict" && c.solver, (i, o, c) => session(c.solver, c, c.solverId)],   // handed, its session not up yet
     [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "No session", tone: "amber"})],   // as one that waits
     [(i, o, c) => !o && i.kind === "conflict" && c.watch, () => ({key: "prwatch", who: "PR Watch", tone: "blue"})],   // its base PR merged: PR Watch's move
     [() => true, YOU],
@@ -72,10 +72,11 @@ const mineOwners = (() => {
 
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
-    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
+    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", id: t && t.session, takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
       watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr)};
     const line = (pr.live || []).find(l => l.fix);
-    Object.assign(c, {live: line && line.who ? mineSay.short(line.who, pr.repo) : "", solver: pr.solve ? mineSay.short(pr.solve.who, pr.repo) : ""});
+    Object.assign(c, {live: line && line.who ? mineSay.short(line.who, pr.repo) : "", liveId: line && line.who,
+      solver: pr.solve ? mineSay.short(pr.solve.who, pr.repo) : "", solverId: pr.solve && pr.solve.who});
     const found = new Map();
     for (const i of mineItems.open(pr).filter(i => !i.soft)) {
       const o = owners[i.id] || null, g = GROUPS.find(([holds]) => holds(i, o, c))[1](i, o, c);

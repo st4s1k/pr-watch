@@ -24,14 +24,14 @@ const ownerUi = (() => {
     root.querySelectorAll("[data-tick]").forEach(el => textTo(el, v.span(v.seconds(el.dataset.tick))));
   }
   const nudged = (v, o) => o.nudged ? ` · nudged at ${v.when(o.nudged)}` : "";
-  const WORDS = {                                       // each owner kind: its words and its tone
-    "sent": (o, v) => [`Sent to ${o.who} at ${v.when(o.at)}`, ""],
-    "on it": (o, v) => [`${o.who} is on it · ${v.span(v.seconds(o.since))}`, ""],
-    "not mine": (o, v) => [`${o.who} says not mine, ${v.when(o.at)}${(o.acts || o.comment) && o.why ? `: "${o.why}"` : ""}`, "amber"],
-    "approval": () => ["Waits for your approval in its window", "amber"],
-    "stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: ${o.who} has not answered${nudged(v, o)}`, "red"],
-    "review stuck": (o, v) => [`Stuck ${minutes(v, o.since)} min: the review has not answered${nudged(v, o)}`, "red"],
-    "waits": () => ["Waits for a session", ""],
+  const WORDS = {                                       // each owner kind: its pieces (a string, or {session} drawn as its link) and its tone
+    "sent": (o, v) => [["Sent to ", {session: o.who}, ` at ${v.when(o.at)}`], ""],
+    "on it": (o, v) => [[{session: o.who}, ` is on it · ${v.span(v.seconds(o.since))}`], ""],
+    "not mine": (o, v) => [[{session: o.who}, ` says not mine, ${v.when(o.at)}${(o.acts || o.comment) && o.why ? `: "${o.why}"` : ""}`], "amber"],
+    "approval": () => [["Waits for your approval in its window"], "amber"],
+    "stuck": (o, v) => [[`Stuck ${minutes(v, o.since)} min: `, {session: o.who}, ` has not answered${nudged(v, o)}`], "red"],
+    "review stuck": (o, v) => [[`Stuck ${minutes(v, o.since)} min: the review has not answered${nudged(v, o)}`], "red"],
+    "waits": () => [["Waits for a session"], ""],
   };
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const CHECK = "check:";                               // a check's item id: "check:<name>" (bin/thread/)
@@ -68,11 +68,13 @@ const ownerUi = (() => {
   const WHERE = {stuck: pr => candidates(tellOf(pr)).length ? "switch the session above" : ""};
 
   function line(pr, o, v) {                             // an owner's line, and its moves on the Mac
-    const [words, tone] = (WORDS[o.kind] || (() => ["", ""]))(o, v);
-    if (!words) return "";
+    const [pieces, tone] = (WORDS[o.kind] || (() => [[], ""]))(o, v);
+    if (!pieces.length) return "";
     const asks = v.local && o.acts, where = asks && WHERE[o.acts] ? WHERE[o.acts](pr) : "";
+    const words = [...pieces, where && ` · ${where}`].filter(Boolean).map(piece => typeof piece === "string" ? esc(piece)
+      : sessionLink.text({id: piece.session, name: piece.session})).join("");
     const moves = asks && ACTS[o.acts] ? ACTS[o.acts](pr, o) : "";
-    return `<div class="ownerline${tone ? " " + tone : ""}">${ticking(esc(where ? `${words} · ${where}` : words), o.since)}</div>${
+    return `<div class="ownerline${tone ? " " + tone : ""}">${ticking(words, o.since)}</div>${
       moves ? `<div class="owneracts">${moves}</div>` : ""}`;
   }
   const html = (pr, id, view) => {                      // under a finding (its id) or a check ("check:<name>")
@@ -114,24 +116,24 @@ const ownerUi = (() => {
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
   const card = (owners, tell = {}) => ({repo: "web", number: 199, thread: {owners, tell: Object.assign({state: "telling",
-    session: "s12", name: "API-12-web", also: [], menu: [{session: "s7", name: "API-7-web", branch: "main"}]}, tell)}});
+    session: "s12", name: "API-12-web-199-fix", also: [], menu: [{session: "s7", name: "API-7-web-mine", branch: "main"}]}, tell)}});
   const view = {when: () => "15:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const shown = (pr, ids) => ids.map(id => `<div class="finding">${html(pr, id, view)}</div>`).join("");
-  const stuck = {kind: "stuck", who: "API-12", since: ago(22), nudged: ago(12)};
-  const refused = {kind: "not mine", who: "API-7", at: ago(40), why: "#199 is API-12's PR"};
-  const prompted = {kind: "approval", who: "API-12", since: ago(30)};
+  const stuck = {kind: "stuck", who: "API-12-web-199-fix", since: ago(22), nudged: ago(12)};
+  const refused = {kind: "not mine", who: "API-7-web-mine", at: ago(40), why: "#199 is API-12's PR"};
+  const prompted = {kind: "approval", who: "API-12-web-199-fix", since: ago(30)};
   return Object.assign(part("owner", {frame: "panel", draw: (el, {pr, ids}) => { el.innerHTML = shown(pr, ids); }, states: {
-    "sent, then on it": {pr: card({f5: {kind: "sent", who: "API-12", at: ago(3)}, f6: {kind: "on it", who: "API-12", since: ago(3)}}),
+    "sent, then on it": {pr: card({f5: {kind: "sent", who: "API-12-web-199-fix", at: ago(3)}, f6: {kind: "on it", who: "API-12-web-199-fix", since: ago(3)}}),
       ids: ["f5", "f6"]},
     "stuck: its window, and where to switch": {pr: card({f5: Object.assign({}, stuck, {acts: "stuck", ids: ["f5", "f6"]}), f6: stuck}, {state: "started"}),
       ids: ["f5", "f6"]},
     "waits for your approval": {pr: card({f5: Object.assign({}, prompted, {acts: "approval", ids: ["f5", "f6"]}), f6: prompted},
       {state: "started"}), ids: ["f5", "f6"]},
     "not mine, asks where": {pr: card({f1: Object.assign({}, refused, {acts: "not mine", ids: ["f1", "f5", "f6"]}), f5: refused, f6: refused},
-      {name: "API-7-web", session: "s7", state: "not mine", menu: [{session: "s12", name: "API-12-web", branch: "main"},
-        {session: "s9", name: "API-9-web", branch: "main"}]}), ids: ["f1", "f5", "f6"]},
+      {name: "API-7-web-mine", session: "s7", state: "not mine", menu: [{session: "s12", name: "API-12-web-199-fix", branch: "main"},
+        {session: "s9", name: "API-9-web-mine", branch: "main"}]}), ids: ["f1", "f5", "f6"]},
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
-      name: null, menu: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
+      name: null, menu: [{session: "s12", name: "API-12-web-199-fix", branch: "main"}, {session: "s7", name: "API-7-web-mine",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
   }}), {html, check, checkId, isCheck, bind, begin, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});

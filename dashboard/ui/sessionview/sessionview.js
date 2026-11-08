@@ -35,16 +35,21 @@ const sessionView = (() => {
     catch (failure) { return '<div class="screen none">The dashboard did not answer.</div>'; }
   }
 
-  function made() {                                     // the viewer, made once, the grid's last child
-    let el = pane();
-    if (el) return el;
-    el = document.createElement("aside");
-    el.className = "sview"; el.id = "sessionView"; el.hidden = true;
+  function shell() {                                    // the viewer's parts, touching no grid: the page's one, and the gallery's figures
+    const el = document.createElement("aside");
+    el.className = "sview";
     el.innerHTML = `<div class="svhead"><b class="svname"></b><span class="svlab"><i class="svdot"></i><span class="svlabt"></span></span>
       <span class="svg"></span><button type="button" class="svx" aria-label="Close"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
       <div class="svscreen" aria-live="off"></div><div class="svfoot"></div>`;
     el.querySelector(".svx").onclick = close;
     new MutationObserver(() => mark(el)).observe(el.querySelector(".svscreen"), {childList: true});   // htmx swaps the card: its state is read again
+    return el;
+  }
+  function made() {                                     // the viewer, made once, the grid's last child
+    let el = pane();
+    if (el) return el;
+    el = shell();
+    el.id = "sessionView"; el.hidden = true;
     grid().appendChild(el);
     return el;
   }
@@ -102,5 +107,20 @@ const sessionView = (() => {
   });
   window.matchMedia(SHEET).addEventListener("change", e => { if (shown) document.body.classList.toggle("viewsheet", e.matches); });
 
-  return {open, close, shown: () => shown};
+  // the gallery: the viewer with a card in it, as the server answers (crates/features/pages/templates/session_screen.html), no fetch
+  const SCREEN = '<pre class="screen-text"><span class="fg2 bold">● running tests</span>\n  <span class="fg1">1 failed</span>, <span class="dim">42 passed</span>\n</pre>';
+  const draw = (el, {name, card}) => {
+    const view = shell();
+    view.querySelector(".svname").textContent = name;
+    view.querySelector(".svscreen").innerHTML = card;
+    mark(view);
+    el.innerHTML = `<p class="svopener">${sessionLink.text({id: name, name})}</p>`;   // the link that opens it, above the viewer
+    el.append(view);
+  };
+  const states = {
+    "a session mid-step": {name: "ABC-123-api-195-fix", card: `<div class="screen" data-session="x">${SCREEN}</div>`},
+    "an ended session": {name: "ABC-123-api-195-review", card: `<div class="screen ended"><div class="screen-note">Ended 14:02 · last screen</div>${SCREEN}</div>`},
+    "a session with no screen": {name: "ABC-123-api-195-plan", card: '<div class="screen none">No screen for this session.</div>'},
+  };
+  return Object.assign(part("sessionview", {draw, frame: "panel sessionview-frame", states}), {open, close, shown: () => shown});
 })();

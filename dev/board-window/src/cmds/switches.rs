@@ -45,7 +45,7 @@ pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, String> {
         return Ok(String::new());
     }
     fs::write(state.join("antigravity.on"), "x").map_err(|e| e.to_string())?;
-    for wait in ["antigravity-until", "antigravity-misses", "antigravity-gemini-until", "antigravity-gemini-misses"] {
+    for wait in ["antigravity-until", "antigravity-misses", "antigravity-gemini-until", "antigravity-gemini-misses", "antigravity-flash-until", "antigravity-flash-misses"] {
         let _ = fs::remove_file(state.join(wait));
     }
     Ok(String::new())

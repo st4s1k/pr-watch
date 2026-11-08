@@ -34,9 +34,9 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
     charter, lane, pauses, held: '', guard: GUARD, mcp: MCP, said: [], slept: [], calls: [], begun: [], refusals: [], skipped: [], oks: 0,
     // 'antigravity' is Antigravity's Claude pool on (a build's Argon pool off); 'both' has the two
     source: (pool) => (typeof source === 'function' ? source(pool) : source === 'both' ? 'antigravity'
-      : source === 'antigravity' && pool === 'gemini' ? 'subscription' : source),
+      : source === 'antigravity' && pool !== 'claude' ? 'subscription' : source),
     agyNote: 'AGY NOTE',
-    agyRefused: (words, until, pool) => w.refusals.push(pool === 'gemini' ? [words, until, pool] : [words, until]),
+    agyRefused: (words, until, pool) => w.refusals.push(pool !== 'claude' ? [words, until, pool] : [words, until]),
     agyQuota: quota,
     agySkipped: (pool, q) => { w.skipped.push([pool, q.percent]) },
     agyMissed: () => ++misses,
@@ -573,7 +573,7 @@ test('a resting Claude pool is passed over: a build starts on Argon; a plan neve
 })
 
 test('a docs sweep or triage whose setting is a Gemini model runs it on the Gemini pool alone, at its effort (nothing above high)', async () => {
-  const geminiOnly = (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription')
+  const geminiOnly = (pool) => (pool === 'flash' ? 'antigravity' : 'subscription')   // Flash's own pool; Argon off
   for (const [label, effort, id] of [['docsweep', 'medium', 'medium'], ['triage', 'max', 'high']]) {
     const w = world({ source: geminiOnly, said: `gemini-3.8-flash ${effort} off`, runs: [{ answer: 'READY x\n', tokens: 7 }] })
     await session(w, 'Sweep.', label)
@@ -585,20 +585,20 @@ test('a docs sweep or triage whose setting is a Gemini model runs it on the Gemi
 })
 
 test('Argon nearly spent does not skip Flash: the quota asked for a Gemini model setting is that model\'s (2026-11-08)', async () => {
-  const quota = (pool, model) => ({ percent: model ? 98 : 1, of: 'the week', until: 1793000000 })
-  const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off', quota,
+  const quota = (pool) => ({ percent: pool === 'flash' ? 98 : 1, of: 'the week', until: 1793000000 })
+  const w = world({ source: (pool) => (pool === 'flash' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off', quota,
     runs: [{ answer: 'READY x\n', tokens: 1 }] })
   await session(w, 'Sweep.', 'docsweep')
   assert.deepEqual([w.skipped, argonRun(w, 0)], [[], 'gemini-3.8-flash-high'])
 })
 
 test('Flash refused: the docs sweep goes on at once on the subscription with no Gemini model, and the log names what ran', async () => {
-  const w = world({ source: (pool) => (pool === 'gemini' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off',
+  const w = world({ source: (pool) => (pool === 'flash' ? 'antigravity' : 'subscription'), said: 'gemini-3.8-flash high off',
     runs: [{ answer: '', err: QUOTA }, { answer: 'READY x\n' }] })
   await session(w, 'Sweep.', 'docsweep')
   assert.deepEqual(w.calls.map((c) => c.bin), ['agy', 'claude'])
   assert.equal(w.calls[1].args.includes('--model'), false)
-  assert.deepEqual(w.refusals.map((r) => r[2]), ['gemini'])
+  assert.deepEqual(w.refusals.map((r) => r[2]), ['flash'])   // its own pool rests, not Argon's
   assert.match(w.said.at(-1), /default · high · workflows off$/)
 })
 

@@ -1,6 +1,6 @@
 // A refusal wait that a live quota read has made stale (2026-11-07: state/antigravity-gemini-until said "wait until Wed 11 Nov
 // 02:17" while the quota read showed Gemini 4 Argon at 100 % left, and builds stayed on Claude Sonnet). Each pool has one wait
-// file (runner/ts/antigravity.mjs): antigravity-until for the Claude models, antigravity-gemini-until for Gemini 4 Argon. After
+// file (runner/ts/antigravity.mjs): antigravity-until for the Claude models, antigravity-gemini-until for Gemini 4 Argon, antigravity-flash-until for Gemini 3.8 Flash. After
 // each quota read (slow.rs) a pool's file is removed when every limit the read gives for that pool is above 0 % left, the
 // wait is still ahead of the read, and the file is older than the read (a refusal written after the read is newer news).
 // A pool at 0 %, or one the read has no line for, keeps its wait.
@@ -8,8 +8,12 @@ use crate::reader::quota::Quota;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-/// A pool's wait file in state/ and the family the quota read names it by (the same two as quotaOf in runner/ts/agy.ts)
-const POOLS: [(&str, &str); 2] = [("antigravity-until", "Claude and GPT models"), ("antigravity-gemini-until", "Gemini 4 Argon")];
+/// A pool's wait file in state/ and the family the quota read names it by (the same three as quotaOf in runner/ts/agy.ts)
+const POOLS: [(&str, &str); 3] = [
+    ("antigravity-until", "Claude and GPT models"),
+    ("antigravity-gemini-until", "Gemini 4 Argon"),
+    ("antigravity-flash-until", "Gemini Models"),
+];
 
 /// Removes each pool's wait that `quota` shows is over
 pub fn clear(state: &Path, quota: &Quota) {

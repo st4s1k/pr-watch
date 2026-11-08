@@ -6,15 +6,15 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:
 import { join } from 'node:path'
 import { quotaOf } from './agy.ts'
 
-// <name>'s file in state/; the Gemini pool's has "gemini-" before its last word (antigravity-gemini-until)
-const file = (stateDir, name, pool = 'claude') => join(stateDir, pool === 'gemini' ? name.replace('antigravity-', 'antigravity-gemini-') : name)
+// <name>'s file in state/; a pool's other than Claude's has its name before its last word (antigravity-gemini-until, antigravity-flash-until)
+const file = (stateDir, name, pool = 'claude') => join(stateDir, pool === 'claude' ? name : name.replace('antigravity-', `antigravity-${pool}-`))
 const secondsOf = (stateDir, pool) => Number(readFileSync(file(stateDir, 'antigravity-until', pool), 'utf8').trim()) || 0
 
 // The switch on (the flag, and no wait: a press means try now) or off (no flag)
 export function setAntigravity(stateDir, on) {
   if (on) {
     writeFileSync(file(stateDir, 'antigravity.on'), 'x')
-    for (const pool of ['claude', 'gemini']) {
+    for (const pool of ['claude', 'gemini', 'flash']) {
       rmSync(file(stateDir, 'antigravity-until', pool), { force: true })
       noMiss(stateDir, pool)
     }

@@ -44,7 +44,7 @@ export type SessionWorld = WaitsWorld & {
   source(pool: Pool, stage?: string): string        // what this lane's or job's sessions run on now (settings --source), read each run
   agyNote: string                                   // runner/prompt-agy.md: what an Antigravity session is told more
   agyRefused(words: string, until: number, pool: Pool, left?: number): void   // a pool of Antigravity refused (at <left> % when the last read said): it rests until then (seconds since 1970), said once
-  agyQuota(pool: Pool, model?: string): Quota | null   // the pool's last quota read (agy.ts quotaOf); a Gemini model reads its own family
+  agyQuota(pool: Pool): Quota | null                // the pool's last quota read (agy.ts quotaOf)
   agySkipped(pool: Pool, q: Quota): void            // a pool with under TOO_LOW % left: it rests until its refill, said once
   agyMissed(pool: Pool): number                     // a session on it ended with no result and no refusal: how many in a row
   agyOk(pool: Pool): void                           // a session on it answered
@@ -248,7 +248,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     sidAgy = false                                  // both go on as Claude
   }
   const lowPool = (p: Pool) => {                    // under TOO_LOW % left: it rests (the next look finds it resting)
-    const q = w.agyQuota(p, s.model)
+    const q = w.agyQuota(p)
     if (q && q.percent < TOO_LOW) w.agySkipped(p, q)
     return !!q && q.percent < TOO_LOW
   }
@@ -306,7 +306,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     if (refused(err) || w.agyMissed(pool) >= 2) {       // a refusal, or two ends in a row with none: it rests
       const line = refusalLine(err) || 'two sessions in a row ended with no result'
       outTill = refusalUntil(line, w.now())
-      w.agyRefused(line, outTill, pool, w.agyQuota(pool, s.model)?.percent)
+      w.agyRefused(line, outTill, pool, w.agyQuota(pool)?.percent)
     }
     at++                                            // the next pool, else Claude Code: this pool's rest holds only itself
     let next = at                                   // what runs next, as the top of the loop will pick it
@@ -316,7 +316,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     cuts = 0                                        // Claude's cut-offs are counted from none
   }
   const used = onAgy ? tokensLine(Number(w.read(answer + '.tokens')) || 0) : w.usage(sids)
-  const shown = onAgy && pool === 'gemini' ? ran.replace(s.model || 'default', agyModel(s, pool)) : onAgy ? ran : ranOf(cs.model)   // the log names the model that ran
+  const shown = onAgy && pool !== 'claude' ? ran.replace(s.model || 'default', agyModel(s, pool)) : onAgy ? ran : ranOf(cs.model)   // the log names the model that ran
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${used} · ${stage === label ? shown : `${stage} · ${shown}`}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err), login: !result && loginEnd(text, err),

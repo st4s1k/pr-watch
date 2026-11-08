@@ -4,6 +4,7 @@ use prw_core::door::{self, Call};
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 
+use crate::event::StepEvent;
 use crate::flow::TABLE;
 
 pub const STALE: &str = "This ticket changed: reload";
@@ -40,7 +41,7 @@ pub fn pinned(
 pub fn press(
     reg: &Registry,
     conn: &mut Connection,
-    (key, event): (&str, &str),
+    (key, event): (&str, StepEvent),
     version: &serde_json::Value,
     now: i64,
 ) -> (bool, String) {
@@ -51,7 +52,7 @@ pub fn press(
     let call = Call {
         tbl: TABLE,
         key,
-        event,
+        event: event.as_str(),
         by: "you",
         version: pinned,
         why: Some("pressed on My tickets"),
@@ -59,7 +60,7 @@ pub fn press(
     };
     match door::move_key(conn, reg, &call, now) {
         Ok(_) => {
-            if event == "build_it" {
+            if event == StepEvent::BuildIt {
                 crate::mirror::built(conn, key, "you", now);
             }
             (true, String::new())

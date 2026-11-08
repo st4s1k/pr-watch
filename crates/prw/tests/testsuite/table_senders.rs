@@ -6,11 +6,11 @@
 //! How a sender is found (a future sender is found by the same rule):
 //! - A sender file is a source file under `crates/` outside its tests that calls the door: `move_key(`,
 //!   `move_step(`, `move_as(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
-//!   not one. The body of `fn entering` is left out of its text: the lookup below stands for it.
+//!   not one. A `PrEvent::Word` or `StepEvent::Word` stands in its text for the quoted word it keeps.
 //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
 //!   word, a move by name), or, for the `pr` table, when the lookup of `Ctx::advance` picks it: for each `who` of
 //!   the row that some `.advance(` file sends as (a `Who::You`, `Who::App`, `Who::Check` or `Who::Session` in a file
-//!   that calls `.advance(`), `flow::event(from, to, who)` or else `entering(to)` is the row's event.
+//!   that calls `.advance(`), `flow::event(from, to, who)` or else `PrEvent::entering(to)` is the row's event.
 //! - A sender names a word when it is the quoted event of a `Call { tbl, event: "word" }` or the first quoted word
 //!   of a `move_step(`, `move_by_you(` or `question_move(` tuple, or the fourth argument of `mov(`; the table is the `tbl` of the Call
 //!   or the table of the function.
@@ -19,7 +19,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::table::{Registry, TableDef, Who};
+use prw_pr::event::PrEvent;
 use prw_pr::{flow, pr};
+use prw_tickets::event::StepEvent;
 
 const TABLES: [&str; 4] = ["pr", "item", "step", "question"];
 
@@ -82,23 +84,31 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The text of a source file before its tests, comment lines out, `fn entering` out.
+/// The text of a source file before its tests, comment lines out, each `PrEvent::Word` and `StepEvent::Word` as the quoted word it keeps.
 fn code_of(path: &Path) -> String {
     let text = fs::read_to_string(path).unwrap();
     let text = text.split("#[cfg(test)]").next().unwrap_or_default();
     let mut code = String::new();
-    let mut in_entering = false;
-    for line in text.lines() {
-        if line.starts_with("pub fn entering") {
-            in_entering = true;
-        }
-        if !in_entering && !line.trim_start().starts_with("//") {
-            code.push_str(line);
-            code.push('\n');
-        }
-        if in_entering && line == "}" {
-            in_entering = false;
-        }
+    for line in text
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+    {
+        code.push_str(line);
+        code.push('\n');
+    }
+    // the longer names first: `PrEvent::FixesStagedPush` before `PrEvent::FixesStaged`
+    let mut events: Vec<(String, &str)> = PrEvent::ALL
+        .iter()
+        .map(|event| (format!("PrEvent::{event:?}"), event.as_str()))
+        .chain(
+            StepEvent::ALL
+                .iter()
+                .map(|event| (format!("StepEvent::{event:?}"), event.as_str())),
+        )
+        .collect();
+    events.sort_by_key(|(name, _)| std::cmp::Reverse(name.len()));
+    for (name, word) in events {
+        code = code.replace(&name, &format!("\"{word}\""));
     }
     code
 }
@@ -210,12 +220,15 @@ fn picked_by_lookup(
     by: &[Who],
     sent_as: &[Who],
 ) -> bool {
-    let Some(entering) = pr::parse(to).map(flow::entering) else {
+    let Some(entering) = pr::parse(to).map(PrEvent::entering) else {
         return false;
     };
-    by.iter()
-        .filter(|who| sent_as.contains(who))
-        .any(|&who| flow::event(table, from, to, who).unwrap_or(entering) == event)
+    by.iter().filter(|who| sent_as.contains(who)).any(|&who| {
+        flow::event(table, from, to, who)
+            .unwrap_or(entering)
+            .as_str()
+            == event
+    })
 }
 
 fn registry() -> Registry {

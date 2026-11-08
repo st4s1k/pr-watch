@@ -10,6 +10,7 @@ use prw_core::table::Registry;
 use prw_core::{claimed, clock, keep};
 use serde_json::{json, Value};
 
+use crate::event::StepEvent;
 use crate::flow::{live_sessions_of, move_step, steps_of};
 use crate::{read, work};
 
@@ -81,7 +82,9 @@ pub fn claim(
     for one in reached.iter().filter(|one| steps.contains_key(*one)) {
         // a step that has no way to Not yours (done, over, stopped) stays as it is
         let why = format!("you claimed {key}");
-        if let Ok(Moved::Moved { .. }) = move_step(conn, reg, (one, "claimed", &why), BY, now) {
+        if let Ok(Moved::Moved { .. }) =
+            move_step(conn, reg, (one, StepEvent::Claimed, &why), BY, now)
+        {
             for session in live_sessions_of(conn, one) {
                 let _ = prw_sessions::end::close(conn, state_dir, &session);
             }
@@ -126,7 +129,9 @@ pub fn unclaim(
             continue;
         };
         let why = format!("you let {key} go");
-        if let Ok(Moved::Moved { .. }) = move_step(conn, reg, (&one, "back_on_it", &why), BY, now) {
+        if let Ok(Moved::Moved { .. }) =
+            move_step(conn, reg, (&one, StepEvent::BackOnIt, &why), BY, now)
+        {
             let _ = work::begin_plan(state_dir, conn, row);
         }
     }

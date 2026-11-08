@@ -19,6 +19,7 @@ mod dialog;
 mod draft;
 mod drafts;
 mod ended;
+pub mod event;
 mod finish;
 mod firstpr;
 mod flow;
@@ -118,7 +119,7 @@ pub fn build_it(
     version: &Value,
     now: i64,
 ) -> Result<String, String> {
-    let (ok, line) = press(reg, conn, (key, "build_it"), version, now);
+    let (ok, line) = press(reg, conn, (key, event::StepEvent::BuildIt), version, now);
     if !ok {
         return Err(line);
     }

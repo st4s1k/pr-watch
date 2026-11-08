@@ -6,7 +6,8 @@ use prw_core::wire::Failure;
 use prw_core::{door, keep};
 
 use crate::engine::{Answer, Ctx, PR};
-use crate::flow::{entering, job_kind, takes};
+use crate::event::PrEvent;
+use crate::flow::{job_kind, takes};
 use crate::picture::Picture;
 use crate::pr::{self, Pr};
 
@@ -97,7 +98,7 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         None => takes(state, &derived).map(|to| (to, Who::App)),
     };
     if let Some((to, who)) = step {
-        let why = format!("{} read in the picture", entering(to));
+        let why = format!("{} read in the picture", PrEvent::entering(to).as_str());
         let moved = ctx.advance(key, &kept, to, who, &why)?;
         answer.state = moved.state;
         answer.moved = answer.moved || moved.moved;
@@ -126,19 +127,19 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
         return Ok(None);
     }
     let (first, to) = if picture.draft {
-        ("seen_draft", Pr::Draft)
+        (PrEvent::SeenDraft, Pr::Draft)
     } else if picture.reviewed() || picture.mine {
-        ("seen_reviewed", Pr::WaitsForGitHub)
+        (PrEvent::SeenReviewed, Pr::WaitsForGitHub)
     } else {
-        ("seen_open", Pr::WaitsForGitHub)
+        (PrEvent::SeenOpen, Pr::WaitsForGitHub)
     };
     let call = prw_core::door::Call {
         tbl: PR,
         key: &picture.key,
-        event: first,
+        event: first.as_str(),
         by: Who::Check.word(),
         version: Some(0),
-        why: Some(first),
+        why: Some(first.as_str()),
         job_kind: job_kind(to),
     };
     let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;

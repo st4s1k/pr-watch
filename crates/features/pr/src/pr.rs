@@ -1,8 +1,9 @@
 //! A PR is in one state at a time, and that state owns it (dev/specs/state-machine.md). A check sends only Merged and
 //! Closed as moves, and Draft's way out once GitHub says ready; every other fact it reads is for the owner.
-use crate::flow::{entering, PICKS};
+use crate::event::PrEvent;
+use crate::flow::PICKS;
 use prw_core::states;
-use prw_core::table::{build, Expect, First, Move, Owner, StateDef, TableDef, Who};
+use prw_core::table::{build, Expect, Move, Owner, StateDef, TableDef, Who};
 
 states!(Pr {
     Draft,
@@ -116,78 +117,106 @@ const APP_OR_SESSION: &[Who] = &[Who::App, Who::Session];
 const YOU_OR_APP: &[Who] = &[Who::You, Who::App];
 
 /// A PR prw sees for the first time gets its first state from its facts, once.
-const FIRST: [First<Pr>; 3] = [
-    ("seen_draft", Pr::Draft, CHECK),
-    ("seen_open", Pr::WaitsForGitHub, CHECK),
-    ("seen_reviewed", Pr::WaitsForGitHub, CHECK),
+const FIRST: [(PrEvent, Pr, &[Who]); 3] = [
+    (PrEvent::SeenDraft, Pr::Draft, CHECK),
+    (PrEvent::SeenOpen, Pr::WaitsForGitHub, CHECK),
+    (PrEvent::SeenReviewed, Pr::WaitsForGitHub, CHECK),
 ];
 
+/// A move: (from, event, to, who may send it).
+type Row = (Pr, PrEvent, Pr, &'static [Who]);
+
 /// The moves, and apart from them those the picture leaves out.
-fn moves() -> (Vec<Move<Pr>>, Vec<Move<Pr>>) {
-    let mut rows: Vec<Move<Pr>> = vec![
-        (Pr::Draft, "marked_ready", Pr::InReview, CHECK),
+fn moves() -> (Vec<Row>, Vec<Row>) {
+    let mut rows: Vec<Row> = vec![
+        (Pr::Draft, PrEvent::MarkedReady, Pr::InReview, CHECK),
         (
             Pr::Draft,
-            "marked_ready_reviewed",
+            PrEvent::MarkedReadyReviewed,
             Pr::WaitsForGitHub,
             CHECK,
         ),
-        (Pr::InReview, "findings", Pr::Fixing, APP_OR_SESSION),
-        (Pr::InReview, "fixes_staged", Pr::Pushing, SESSION),
+        (Pr::InReview, PrEvent::Findings, Pr::Fixing, APP_OR_SESSION),
+        (Pr::InReview, PrEvent::FixesStaged, Pr::Pushing, SESSION),
         (
             Pr::InReview,
-            "nothing_open",
+            PrEvent::NothingOpen,
             Pr::WaitsForGitHub,
             APP_OR_SESSION,
         ),
-        (Pr::Fixing, "fixes_staged", Pr::Staged, SESSION),
-        (Pr::Fixing, "fixes_staged_push", Pr::Pushing, SESSION),
+        (Pr::Fixing, PrEvent::FixesStaged, Pr::Staged, SESSION),
+        (Pr::Fixing, PrEvent::FixesStagedPush, Pr::Pushing, SESSION),
         (
             Pr::Fixing,
-            "nothing_open",
+            PrEvent::NothingOpen,
             Pr::WaitsForGitHub,
             APP_OR_SESSION,
         ),
-        (Pr::Fixing, "your_call", Pr::YourCall, APP_OR_SESSION),
-        (Pr::Staged, "push", Pr::Pushing, YOU_OR_APP),
-        (Pr::Staged, "review_again", Pr::InReview, YOU),
-        (Pr::Pushing, "newer_fix", Pr::Staged, APP),
-        (Pr::Pushing, "pushed", Pr::InReview, APP),
-        (Pr::Pushing, "push_refused", Pr::YourCall, APP),
-        (Pr::YourCall, "fix_again", Pr::Fixing, YOU),
-        (Pr::YourCall, "review_again", Pr::InReview, YOU),
-        (Pr::YourCall, "rebase_again", Pr::BehindMain, YOU),
-        (Pr::Held, "release", Pr::InReview, YOU),
-        (Pr::BehindMain, "rebased", Pr::InReview, APP),
-        (Pr::BehindMain, "conflicts", Pr::ConflictsWithMain, APP),
-        (Pr::BehindMain, "your_call", Pr::YourCall, APP),
-        (Pr::BehindMain, "hold", Pr::Held, YOU),
-        (Pr::ConflictsWithMain, "solved", Pr::InReview, SESSION),
+        (Pr::Fixing, PrEvent::YourCall, Pr::YourCall, APP_OR_SESSION),
+        (Pr::Staged, PrEvent::Push, Pr::Pushing, YOU_OR_APP),
+        (Pr::Staged, PrEvent::ReviewAgain, Pr::InReview, YOU),
+        (Pr::Pushing, PrEvent::NewerFix, Pr::Staged, APP),
+        (Pr::Pushing, PrEvent::Pushed, Pr::InReview, APP),
+        (Pr::Pushing, PrEvent::PushRefused, Pr::YourCall, APP),
+        (Pr::YourCall, PrEvent::FixAgain, Pr::Fixing, YOU),
+        (Pr::YourCall, PrEvent::ReviewAgain, Pr::InReview, YOU),
+        (Pr::YourCall, PrEvent::RebaseAgain, Pr::BehindMain, YOU),
+        (Pr::Held, PrEvent::Release, Pr::InReview, YOU),
+        (Pr::BehindMain, PrEvent::Rebased, Pr::InReview, APP),
+        (
+            Pr::BehindMain,
+            PrEvent::Conflicts,
+            Pr::ConflictsWithMain,
+            APP,
+        ),
+        (Pr::BehindMain, PrEvent::YourCall, Pr::YourCall, APP),
+        (Pr::BehindMain, PrEvent::Hold, Pr::Held, YOU),
         (
             Pr::ConflictsWithMain,
-            "your_call",
+            PrEvent::Solved,
+            Pr::InReview,
+            SESSION,
+        ),
+        (
+            Pr::ConflictsWithMain,
+            PrEvent::YourCall,
             Pr::YourCall,
             APP_OR_SESSION,
         ),
-        (Pr::ConflictsWithMain, "hold", Pr::Held, YOU),
-        (Pr::CheckFailing, "fixed", Pr::InReview, APP_OR_SESSION),
-        (Pr::CheckFailing, "your_call", Pr::YourCall, APP_OR_SESSION),
-        (Pr::CheckFailing, "hold", Pr::Held, YOU),
-        (Pr::Reworking, "fixes_staged", Pr::Pushing, SESSION),
-        (Pr::Reworking, "your_call", Pr::YourCall, APP_OR_SESSION),
-        (Pr::Merging, "squashed", Pr::Merged, APP),
-        (Pr::Merging, "refused", Pr::MergeRefused, APP),
-        (Pr::MergeRefused, "retry", Pr::Merging, YOU_OR_APP),
+        (Pr::ConflictsWithMain, PrEvent::Hold, Pr::Held, YOU),
+        (
+            Pr::CheckFailing,
+            PrEvent::Fixed,
+            Pr::InReview,
+            APP_OR_SESSION,
+        ),
+        (
+            Pr::CheckFailing,
+            PrEvent::YourCall,
+            Pr::YourCall,
+            APP_OR_SESSION,
+        ),
+        (Pr::CheckFailing, PrEvent::Hold, Pr::Held, YOU),
+        (Pr::Reworking, PrEvent::FixesStaged, Pr::Pushing, SESSION),
+        (
+            Pr::Reworking,
+            PrEvent::YourCall,
+            Pr::YourCall,
+            APP_OR_SESSION,
+        ),
+        (Pr::Merging, PrEvent::Squashed, Pr::Merged, APP),
+        (Pr::Merging, PrEvent::Refused, Pr::MergeRefused, APP),
+        (Pr::MergeRefused, PrEvent::Retry, Pr::Merging, YOU_OR_APP),
     ];
     for state in OPEN {
-        rows.push((state, "hold", Pr::Held, YOU));
+        rows.push((state, PrEvent::Hold, Pr::Held, YOU));
     }
     // The app picks the next state from the picture: from a state that runs a job (its done) or waits for GitHub,
     // any state the priority can pick.
     let mut quiet = Vec::new();
     for from in WAITS_OR_RUNS {
         for to in PICKS {
-            let event = entering(to);
+            let event = PrEvent::entering(to);
             if from != to && !rows.iter().any(|row| row.0 == from && row.1 == event) {
                 let row = (from, event, to, APP);
                 if DRAWN_PICKS.contains(&(from, to)) {
@@ -199,12 +228,24 @@ fn moves() -> (Vec<Move<Pr>>, Vec<Move<Pr>>) {
         }
     }
     // a draft of yours is reviewed in private too: its review starts from Draft (the picture draws no way out of it)
-    quiet.push((Pr::Draft, entering(Pr::InReview), Pr::InReview, APP));
+    quiet.push((
+        Pr::Draft,
+        PrEvent::entering(Pr::InReview),
+        Pr::InReview,
+        APP,
+    ));
     for state in Pr::ALL.iter().filter(|state| !def(**state).end) {
-        quiet.push((*state, "merged", Pr::Merged, CHECK));
-        quiet.push((*state, "closed", Pr::Closed, CHECK));
+        quiet.push((*state, PrEvent::Merged, Pr::Merged, CHECK));
+        quiet.push((*state, PrEvent::Closed, Pr::Closed, CHECK));
     }
     (rows, quiet)
+}
+
+/// The rows with the words the table keeps.
+fn worded(rows: &[Row]) -> Vec<Move<Pr>> {
+    rows.iter()
+        .map(|&(from, event, to, by)| (from, event.as_str(), to, by))
+        .collect()
 }
 
 /// The word the db keeps for a state.
@@ -229,8 +270,9 @@ const THEN_FINISHING: Expect = Expect {
 
 pub fn table() -> TableDef {
     let (told, quiet) = moves();
-    let table = build("pr", Pr::ALL, def, &FIRST, &told)
-        .quiet(def, &quiet)
+    let first = FIRST.map(|(event, to, by)| (event.as_str(), to, by));
+    let table = build("pr", Pr::ALL, def, &first, &worded(&told))
+        .quiet(def, &worded(&quiet))
         .undraw(|row| row.from.is_none())
         .expecting(id(Pr::Merged), THEN_FINISHING)
         .true_while(&[id(Pr::Merging)], &["open", "merged", "gone"])

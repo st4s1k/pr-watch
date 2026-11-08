@@ -13,6 +13,7 @@ use prw_core::table::Registry;
 use prw_core::{clock, log, settings};
 use serde_json::Value;
 
+use crate::event::StepEvent;
 use crate::flow::{move_step, steps_of, TABLE};
 use crate::{branches, button, claims, order, prs, read, who, work};
 
@@ -52,7 +53,7 @@ fn wait(conn: &mut Connection, reg: &Registry, key: &str, now: i64) -> Option<St
     let call = Call {
         tbl: TABLE,
         key,
-        event: "wait",
+        event: StepEvent::Wait.as_str(),
         by: "app",
         version: None,
         why: Some("its sibling is not done"),
@@ -172,8 +173,14 @@ fn build(
         if claims::held(conn, &key).is_some() {
             continue;
         }
-        let built = move_step(conn, reg, (&key, "build_it", "Build by itself"), "app", now)
-            .and_then(|_| work::build_session(state_dir, conn, &key));
+        let built = move_step(
+            conn,
+            reg,
+            (&key, StepEvent::BuildIt, "Build by itself"),
+            "app",
+            now,
+        )
+        .and_then(|_| work::build_session(state_dir, conn, &key));
         lines.push(match built {
             Ok(said) => format!("{key}: Build by itself: {said}"),
             Err(why) => format!("{key}: Build by itself did not build it: {why}"),

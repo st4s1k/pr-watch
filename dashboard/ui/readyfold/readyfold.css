@@ -11,6 +11,10 @@
   .rfreview { color: var(--blue); font-weight: 700; }
   .rfok { color: var(--green); font-weight: 700; }
   .rfrest, .rfwho { color: var(--muted); font-weight: 400; }
+  .rfold .rfwho .mmwho { display: inline-flex; max-width: 100%; min-width: 0; }   /* the cut is in the name, so the ⌄ after it stays */
+  .rfold .rfwho .seslink { min-width: 0; overflow: hidden; }
+  .rfold .rfwho .slname, .rfold .rfwho .sllive { overflow: hidden; text-overflow: ellipsis; }
+  .rfold .rfwho .tcaret { flex: none; }
   .rfold .rfwho { max-width: 45cqw; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* at most half the row, cut with "…"; the title keeps the full text */
   .rfgreen { margin: 6px 0 0; color: var(--muted); font-size: var(--size-body); }
   .rfsoft { margin-top: 6px; }

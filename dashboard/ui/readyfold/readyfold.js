@@ -60,15 +60,17 @@ const readyFold = (() => {
   }
 
   function who(pr, row, view, ctx) {                    // the right column: a session's name is its menu, You has its move for a tooltip; Ask › before either
-    const name = row.g ? (row.g.live ? `${row.g.who} · ${row.g.live}` : row.g.who) : row.owner, you = row.g ? row.g.key === "you" : row.owner === "you", t = ctx.t;
+    const name = row.g ? row.g.who : row.owner, live = row.g ? row.g.live : "", you = row.g ? row.g.key === "you" : row.owner === "you", t = ctx.t;
+    const said = live ? `${name} · ${live}` : name;
     const told = row.g ? row.g.told : !!t && !!t.name && row.owner === mineSay.short(t.name, pr.repo);
     const clock = ((row.item.clock || {}).text);
     if (told && t) {
       const title = [tellingUi.hover(t), ...(ctx.told ? ctx.told.facts : []), clock, ...(pr.live || []).map(one => one.text)].filter(Boolean).join(" · ");
-      return `<span class="mostate rfwho" title="${esc(name)}">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" title="${esc(title)}">${esc(name)}</b></span>`;
+      return `<span class="mostate rfwho" title="${esc(said)}">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" data-fold-name="${esc(name)}" data-fold-id="${esc(t.session || "")}" data-fold-words="${esc(live)}" title="${esc(title)}">${esc(name)}</b></span>`;
     }
     const why = you ? mineMove.why(pr, mineState(pr), view) : "";
-    return `<span class="mostate rfwho" title="${esc(why || name)}">${you ? ask(pr, row.item) + "You" : esc(name)}</span>`;
+    const other = row.g && row.g.key.startsWith("s:");   // another session: its link
+    return `<span class="mostate rfwho" title="${esc(why || said)}">${you ? ask(pr, row.item) + "You" : other ? sessionLink.text({id: row.g.id, name, words: live}) : esc(name)}</span>`;
   }
   function green(pr, list) {                            // the points with nothing open, named once
     const open = new Set([...list.map(x => x.point), ...pr.ready.missing.map(m => m.point)]);
@@ -96,9 +98,9 @@ const readyFold = (() => {
     root.querySelectorAll("[data-fold-pick]").forEach(el => {
       const pr = prs.find(p => keyOf(p) === el.dataset.foldPick), t = pr && (pr.thread || {}).tell;
       if (!t) return;
-      const text = el.textContent, title = el.title;
+      const {foldId: id, foldWords: words, foldName: name} = el.dataset, title = el.title;   // the name from its attribute: the text is the drawn link, redrawn in place
       el.textContent = "";
-      htmPreact.render(tellingUi.picker(t, view.local, (what, one) => tellingUi.tell(pr, what, one))(text, title), el);
+      htmPreact.render(tellingUi.picker(t, view.local, (what, one) => tellingUi.tell(pr, what, one))({name, words, title, id}), el);
     });
   }
   const bind = root => root.querySelectorAll("details[data-rfold]").forEach(d =>   // a closed fold stays closed through a redraw

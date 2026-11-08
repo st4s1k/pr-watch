@@ -16,6 +16,8 @@
   .svscreen { flex: 1; min-height: 0; overflow: auto; }
   .sview .screen { border: 0; border-radius: 0; }
   .svfoot { padding: 7px 14px; font-size: var(--size-small); color: var(--muted); border-top: 1px solid var(--hair); }
+  .sessionview-frame > .sview { position: static; height: auto; max-height: none; box-shadow: none; border-radius: var(--radius-l); }   /* the gallery's figure */
+  .sessionview-frame > .svopener { margin: 0 0 var(--space-s); }
   @media (min-width: 821px) {
     .grid.viewing > .side { display: none; }
     .grid > .sview { grid-area: side; position: sticky; top: var(--cols-gap); align-self: start; max-height: calc(100vh - 2 * var(--cols-gap)); }

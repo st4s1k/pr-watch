@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Session names start with the ticket
+
+- **Changed** A new session is named from the widest scope to the narrowest, `<ticket>-<repo>-<PR>-<stage>`, such as
+  `API-4790-accounts-171-fix` or `orders-202-mine`. Sessions sort by ticket, then repo and PR. Old sessions keep their names.
+- **Changed** Build it starts a session of its own, `API-4934-trading-build`. It goes on in the plan's conversation, so it
+  knows what the plan read. The plan's session stays, ended.
+
+### Session names start with the ticket
+
+- **Changed** A new session is named from the widest scope to the narrowest, `<ticket>-<repo>-<PR>-<stage>`, such as
+  `API-4790-accounts-171-fix` or `orders-202-mine`. Sessions sort by ticket, then repo and PR. Old sessions keep their names.
+- **Changed** Build it starts a session of its own, `API-4934-trading-build`. It goes on in the plan's conversation, so it
+  knows what the plan read. The plan's session stays, ended.
+
 ## v1.323.0 · 2026-11-08
 
 ### A review that waits for its PR's session no longer parks the PR

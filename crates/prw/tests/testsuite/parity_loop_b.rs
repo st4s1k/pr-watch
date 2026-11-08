@@ -338,14 +338,14 @@ fn a_session_name_has_no_character_tmux_refuses() {
         "--folder",
         folder.to_str().unwrap(),
     ];
-    assert_eq!(w.start("a", "fix", &flags)["id"], "fix-API-1-api-v2-121");
+    assert_eq!(w.start("a", "fix", &flags)["id"], "API-1-api-v2-121-fix");
 }
 
 /// A New ticket chat with a complete draft: its id and the draft's version.
 fn drafted(w: &common::World, server: &Server) -> (String, Value) {
     use common::chatworld::{get as read, open};
     let id = open(server, "New ticket", json!({"about": "retry"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let fields = [
         "ticket-draft",
         &id,
@@ -414,11 +414,11 @@ fn a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself() {
     save_tickets(&w, &jira, json!({"auto_plan": true, "at_once": 2}), None);
     check_with(&w, "2026-11-02T09:01:00Z", "auto");
     assert!(
-        w.session("plan-API-5121-orders").is_some(),
+        w.session("API-5121-orders-plan").is_some(),
         "the other story is planned by itself"
     );
     assert!(
-        w.session("plan-API-5300-orders").is_none(),
+        w.session("API-5300-orders-plan").is_none(),
         "the ticket the chat made is not"
     );
 }

@@ -161,9 +161,7 @@ fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
 fn menu(live: &[Record], repo: &str, told: Option<&Record>) -> Vec<Value> {
     live.iter()
         .filter(|one| YOURS.contains(&one.kind.as_str()) && Some(&one.id) != told.map(|t| &t.id))
-        .filter(|one| {
-            one.pr.starts_with(&format!("{repo}#")) || one.id.ends_with(&format!("-{repo}"))
-        })
+        .filter(|one| one.repo() == repo)
         .map(|one| json!({"session": one.id, "name": one.id}))
         .collect()
 }

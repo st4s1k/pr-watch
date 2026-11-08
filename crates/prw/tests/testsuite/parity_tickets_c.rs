@@ -93,7 +93,7 @@ fn asked() -> (World, Server, FakeJira) {
     std::fs::write(&parts, one.to_string()).unwrap();
     let said = say(
         &w,
-        ("plan-API-5121-orders", "t"),
+        ("API-5121-orders-plan", "t"),
         &[
             "question",
             "API-5121",
@@ -166,7 +166,7 @@ fn the_questions_list_gives_each_its_kind_title_and_who_decides() {
 #[test]
 fn a_question_the_session_has_read_the_answer_of_leaves_the_list() {
     let (w, server, _jira) = asked();
-    let id = ("plan-API-5121-orders", "t");
+    let id = ("API-5121-orders-plan", "t");
     let answered = post(
         &server,
         "/api/tickets/question",

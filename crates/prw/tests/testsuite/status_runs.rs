@@ -9,7 +9,7 @@ use common::shape::reads;
 use common::{tag_env, World};
 use serde_json::{json, Value};
 
-const SESSION: &str = "review-orders-201";
+const SESSION: &str = "orders-201-review";
 const BOOK: &str = "to keep the lock and the status current";
 
 fn serve(w: &World, now: &str) -> Server {

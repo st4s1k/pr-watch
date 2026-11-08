@@ -24,7 +24,7 @@ const T2: &str = "2026-11-02T10:02:00Z";
 const T3: &str = "2026-11-02T10:03:00Z";
 const T4: &str = "2026-11-02T10:04:00Z";
 const T5: &str = "2026-11-02T10:05:00Z";
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 
 fn config(site: &str) -> String {
     json!({"me": "me", "check_interval": 0, "jira_site": site,

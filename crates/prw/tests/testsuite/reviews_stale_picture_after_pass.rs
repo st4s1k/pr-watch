@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 const NOW: &str = "2026-11-02T10:00:00Z";
 
 /// GitHub's world: your PR 167 at head h1, and GitHub still says it is behind main.

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::parity_reviews::{card, running, serve, status};
 
-const ID: &str = "review-orders-201";
+const ID: &str = "orders-201-review";
 const MIN_31: &str = "2026-11-02T10:31:00Z";
 const MIN_62: &str = "2026-11-02T11:02:00Z";
 const MIN_5: &str = "2026-11-02T10:05:00Z";
@@ -40,7 +40,7 @@ fn a_pass_whose_session_went_idle_ends_and_frees_its_worker() {
     check(&w, MIN_5);
     assert_eq!(pass_state(&w), "ended");
     // the next PR in line has the worker
-    assert_eq!(running(&w), ["review-orders-202"]);
+    assert_eq!(running(&w), ["orders-202-review"]);
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn a_pass_past_its_time_limit_ends_even_with_no_events_and_is_tried_once_more() 
     let queued = card(&status(&server), 201)["queued"].clone();
     server.stop();
     assert_eq!(queued["retried"], true, "{queued}");
-    assert_eq!(running(&w), ["review-orders-202"]);
+    assert_eq!(running(&w), ["orders-202-review"]);
     // 202 and 204 are done with: the retry gets its turn
     for number in ["202", "204"] {
         let stop = prw(&w, MIN_31, &["review-stop", "orders", number]);

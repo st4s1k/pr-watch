@@ -15,7 +15,7 @@ use testkit::Sandbox;
 const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
-pub(crate) const CONFLICT_SESSION: &str = "conflict-ORD-5-orders-167";
+pub(crate) const CONFLICT_SESSION: &str = "ORD-5-orders-167-conflict";
 
 fn check(s: &Sandbox) {
     let run = s.prw(&["check", "--once"]);

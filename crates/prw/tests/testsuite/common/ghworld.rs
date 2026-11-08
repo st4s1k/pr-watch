@@ -134,7 +134,7 @@ pub fn ticket_session(s: &testkit::Sandbox, ticket: &str) {
     db.execute(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, 'plan', ?2, '', '', '', '', 1, 'ended')",
-        [&format!("plan-{ticket}"), ticket],
+        [&format!("{ticket}-plan"), ticket],
     )
     .unwrap();
 }

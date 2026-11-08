@@ -10,7 +10,7 @@ use common::ticketworld::{check, github, post, row_in, say, serve, setup_with_re
 use common::wait;
 use serde_json::{json, Value};
 
-const REVIEW: &str = "review-ORD-5-orders-167";
+const REVIEW: &str = "ORD-5-orders-167-review";
 const LINK: &str = "https://chat.example.test/thread/7";
 const ADR: &str = "https://arch.example.test/adr/7";
 const FLAG: &str = "Ship the thing behind a flag.\nA flag per tenant.";

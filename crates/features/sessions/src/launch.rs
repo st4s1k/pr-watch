@@ -25,20 +25,34 @@ pub enum Started {
 /// Starts the session of `job`, or says why none started. A session of this PR (or ticket) and kind that ended is
 /// taken up again with `claude --resume`, unless the kind's table says it does not (a review pass is a new session).
 pub fn start(state_dir: &Path, job: &Job) -> Result<Started, String> {
-    start_as(state_dir, job, job.kind.spec().resumes)
+    start_as(state_dir, job, job.kind.spec().resumes, None)
 }
 
 /// `start`, and the PR's ended session of the kind is taken up again whatever the kind says: the review of your own
 /// PR is one conversation with its memory.
 pub fn start_resuming(state_dir: &Path, job: &Job) -> Result<Started, String> {
-    start_as(state_dir, job, true)
+    start_as(state_dir, job, true, None)
 }
 
-fn start_as(state_dir: &Path, job: &Job, resumes: bool) -> Result<Started, String> {
+/// `start`, and the new session goes on in the Claude conversation `claude` (`claude --resume`): a plan's build knows
+/// what the plan read.
+pub fn start_from(state_dir: &Path, job: &Job, claude: &str) -> Result<Started, String> {
+    start_as(state_dir, job, false, Some(claude))
+}
+
+fn start_as(
+    state_dir: &Path,
+    job: &Job,
+    resumes: bool,
+    from: Option<&str>,
+) -> Result<Started, String> {
     let mut conn = store::open(&paths::db(state_dir))?;
     end::reap(&mut conn, state_dir)?;
-    if let Some(why) = crate::usage::held(&mut conn, state_dir, job.kind, clock::now())? {
-        return Err(why);
+    // a session that goes on in a conversation is a resume, which no limit held before
+    if from.is_none() {
+        if let Some(why) = crate::usage::held(&mut conn, state_dir, job.kind, clock::now())? {
+            return Err(why);
+        }
     }
     let claude = env::claude()?;
     let wanted = Record {
@@ -47,7 +61,10 @@ fn start_as(state_dir: &Path, job: &Job, resumes: bool) -> Result<Started, Strin
         key: job.ticket.into(),
         pr: job.pr_key(),
         job: job.kind.spec().name.into(),
-        claude: env::new_claude_id()?,
+        claude: match from {
+            Some(claude) => claude.into(),
+            None => env::new_claude_id()?,
+        },
         since: clock::now(),
         began: clock::now(),
         state: "starting".into(),
@@ -59,7 +76,7 @@ fn start_as(state_dir: &Path, job: &Job, resumes: bool) -> Result<Started, Strin
     };
     let (id, resume) = match record::claim(&mut conn, &wanted, resumes)? {
         Claim::Has(id) => return Ok(Started::Has(id)),
-        Claim::Placed(id) => (id, false),
+        Claim::Placed(id) => (id, from.is_some()),
         Claim::Resumed(id) => (id, true),
     };
     let session = record::get(&conn, &id)?.ok_or_else(|| format!("{id} is not kept"))?;
@@ -79,13 +96,8 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     let session = record::get(&conn, id)?.ok_or_else(|| format!("no session {id} is kept"))?;
     let kind = Kind::parse(&session.kind)
         .ok_or_else(|| format!("{} is no kind of session", session.kind))?;
-    let (repo, pr) = session.pr.split_once('#').unwrap_or((&session.pr, ""));
-    // a ticket's session has no PR yet: its repo is the one its folder is made for
-    let repo = if repo.is_empty() {
-        repo_of_ticket_folder(&session.folder, paths::ticket_of(&session.key))
-    } else {
-        repo
-    };
+    let (_, pr) = session.pr.split_once('#').unwrap_or(("", ""));
+    let repo = session.repo();
     let job = Job {
         kind,
         repo,
@@ -99,15 +111,6 @@ pub fn resume_with(state_dir: &Path, id: &str, input: &str) -> Result<(), String
     let claude = env::claude()?;
     record::restart(&mut conn, id, clock::now())?;
     go(&mut conn, state_dir, &job, &session, &claude, true)
-}
-
-/// The repo a ticket's checkout (`checkouts/tickets/<repo>-<KEY>`) is of; empty for any other folder.
-pub(crate) fn repo_of_ticket_folder<'a>(folder: &'a str, key: &str) -> &'a str {
-    Path::new(folder)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_suffix(key)?.strip_suffix('-'))
-        .unwrap_or("")
 }
 
 /// Runs the claimed session's program in its host; the record is Working once the host answers, ended if it cannot.
@@ -371,13 +374,5 @@ mod tests {
             ["~/.claude/skills", "/s/skills"]
         );
         assert!(read_folders(state, Kind::Review, false).is_empty());
-    }
-
-    #[test]
-    fn a_resumed_ticket_session_knows_its_repo_from_its_folder() {
-        let folder = "/s/checkouts/tickets/orders-ABC-7";
-        assert_eq!(repo_of_ticket_folder(folder, "ABC-7"), "orders");
-        assert_eq!(repo_of_ticket_folder("/s/other", "ABC-7"), "");
-        assert_eq!(repo_of_ticket_folder("", "ABC-7"), "");
     }
 }

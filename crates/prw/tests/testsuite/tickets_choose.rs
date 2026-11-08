@@ -7,7 +7,7 @@ use common::ticketworld::{post, row, say, serve, setup, ticket};
 use serde_json::{json, Value};
 
 const KEY: &str = "API-5121";
-const ID: &str = "plan-API-5121-orders";
+const ID: &str = "API-5121-orders-plan";
 
 fn asking(id: &str, multi: bool) -> String {
     json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": id, "name": "AskUserQuestion",

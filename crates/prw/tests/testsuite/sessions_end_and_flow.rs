@@ -9,7 +9,7 @@ use common::{wait, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const SESSION: &str = "fix-API-2-orders-121";
+const SESSION: &str = "API-2-orders-121-fix";
 
 fn stray(w: &common::World, now: &str) {
     *w.now.borrow_mut() = now.into();

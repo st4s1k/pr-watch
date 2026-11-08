@@ -24,10 +24,10 @@ fn the_plan_limit_is_said_once_per_reset_holds_review_now_and_lets_go_at_the_res
     let w = World::new(CONFIG);
     github(&w);
     check(&w, T1);
-    w.s.prw(&["send", "review-orders-201", LIMIT]);
+    w.s.prw(&["send", "orders-201-review", LIMIT]);
     std::thread::sleep(std::time::Duration::from_millis(500));
     check(&w, T1_5);
-    assert!(wait(|| w.state_of("review-orders-201") == "ended"));
+    assert!(wait(|| w.state_of("orders-201-review") == "ended"));
 
     // the next check reads the same answer nowhere: one line, not two
     check(&w, T1_5);

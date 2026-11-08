@@ -83,7 +83,7 @@ fn a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_co
     let server = serve_at(&w, "nt", T0);
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let session = "plan-API-5121-orders";
+    let session = "API-5121-orders-plan";
     let asked = say(
         &w,
         (session, "nt"),
@@ -111,7 +111,7 @@ fn a_created_ticket_is_told_to_its_session_with_where_to_put_it_in_the_status_co
     );
     assert_eq!(opened["ok"], true, "{opened}");
     let chat = opened["chat"]["id"].as_str().unwrap().to_string();
-    let mine = format!("chat-{chat}");
+    let mine = format!("{chat}-chat");
     assert!(wait(|| w.session(&mine).is_some()), "the chat's session");
     let draft = |words: &[&str]| {
         let mut all = vec!["ticket-draft", chat.as_str()];

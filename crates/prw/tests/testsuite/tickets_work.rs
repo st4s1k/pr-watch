@@ -13,6 +13,8 @@ use common::ticketworld::{
 use common::{flag, tag_env, wait};
 use serde_json::{json, Value};
 
+const BUILD: &str = "API-5121-orders-build";
+
 #[test]
 fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_and_back_from_a_stop(
 ) {
@@ -39,7 +41,7 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
     // Start: orders, not ops; a checkout of its own; the plan session hears the ticket and your rules for that repo
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-5121-orders", "work");
+    let id = ("API-5121-orders-plan", "work");
     assert_eq!(kept(&w, "API-5121")["state"], "read");
     let session = w.session(id.0).expect("the plan session");
     let folder = session["folder"].as_str().unwrap().to_string();
@@ -150,13 +152,22 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
         .iter()
         .filter(|one| one["key"] == "API-5121")
         .collect();
-    assert_eq!(mine.len(), 1, "plan and build are one record");
-    assert_eq!(mine[0]["kind"], "build");
-    assert_eq!(mine[0]["claude"], claude);
-    assert!(wait(|| w.state_of(id.0) == "working"));
+    assert_eq!(
+        mine.len(),
+        2,
+        "the plan's record stays, the build has its own"
+    );
+    let plan = mine.iter().find(|one| one["id"] == id.0).unwrap();
+    assert_eq!(plan["kind"], "plan");
+    assert_eq!(plan["state"], "ended");
+    let build = mine.iter().find(|one| one["id"] == BUILD).unwrap();
+    assert_eq!(build["kind"], "build");
+    assert_eq!(build["claude"], claude);
+    assert!(wait(|| w.state_of(BUILD) == "working"));
     let second = w.launches("work", 2).remove(1);
     let args = second["args"].as_array().unwrap();
     assert_eq!(flag(args, "--resume"), claude.as_str().unwrap());
+    assert_eq!(flag(args, "--name"), BUILD);
     assert!(args.last().unwrap().as_str().unwrap().contains("Build it"));
 
     // Stop ends the session; Resume brings it back with the same id and memory
@@ -168,7 +179,7 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
     );
     assert_eq!(stopped["ok"], true, "{stopped}");
     assert_eq!(kept(&w, "API-5121")["state"], "stopped");
-    assert!(wait(|| w.state_of(id.0) == "ended"));
+    assert!(wait(|| w.state_of(BUILD) == "ended"));
     let version = stage(&w, "API-5121")["version"].clone();
     let resumed = post(
         &server,
@@ -177,7 +188,7 @@ fn start_picks_the_repo_the_title_names_and_the_session_goes_from_plan_to_build_
     );
     assert_eq!(resumed["ok"], true, "{resumed}");
     assert_eq!(kept(&w, "API-5121")["state"], "read");
-    assert!(wait(|| w.state_of(id.0) == "working"));
+    assert!(wait(|| w.state_of(BUILD) == "working"));
     let third = w.launches("work", 3).remove(2);
     assert_eq!(
         flag(third["args"].as_array().unwrap(), "--resume"),
@@ -192,7 +203,7 @@ fn a_reply_that_is_a_question_to_move_to_orders_moves_nothing_and_a_yes_moves_it
     let server = serve(&w, "move");
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-7"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-7", "move");
+    let id = ("API-7-plan", "move");
     assert_eq!(
         stage(&w, "API-7")["repo"],
         "",
@@ -247,7 +258,7 @@ fn the_session_moves_its_own_work_with_prw_repo_only_to_a_watched_other_repo() {
     let said = post(&server, "/api/tickets/start", &json!({"key": "API-8"}));
     assert_eq!(said["ok"], true, "{said}");
     w.launches("repo", 1);
-    let id = ("plan-API-8", "repo");
+    let id = ("API-8-plan", "repo");
     let nowhere = say(&w, id, &["repo", "API-8", "nowhere"]);
     assert_eq!(nowhere.code, 2);
     assert!(
@@ -337,7 +348,7 @@ fn a_claim_stops_the_ticket_and_its_session_is_refused_with_exit_3_until_you_let
     // a claim on a ticket at work: Not yours, its session ends, its words are refused with exit 3
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-5121-orders", "claim");
+    let id = ("API-5121-orders-plan", "claim");
     let claude = w.session(id.0).unwrap()["claude"].clone();
     w.launches("claim", 1);
     assert_eq!(say(&w, id, &["step", "API-5121", "plan"]).code, 0);
@@ -404,8 +415,8 @@ fn a_subtask_that_goes_to_plan_when_its_sibling_ends_starts_its_plan_session_onc
 
     check(&w, LATER);
     assert_eq!(kept(&w, "API-3")["state"], "plan");
-    assert!(wait(|| w.state_of("plan-API-3-orders") == "working"));
-    let session = w.session("plan-API-3-orders").unwrap();
+    assert!(wait(|| w.state_of("API-3-orders-plan") == "working"));
+    let session = w.session("API-3-orders-plan").unwrap();
     assert!(session["folder"].as_str().unwrap().contains("orders-API-3"));
     check(&w, "2026-11-02T09:06:00Z");
     let of_it = |w: &common::World| {
@@ -434,24 +445,25 @@ fn to_pr(
 ) -> ((&'static str, &'static str), std::path::PathBuf) {
     let started = post(server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let id = ("plan-API-5121-orders", "gone");
+    let id = ("API-5121-orders-plan", "gone");
     let folder = std::path::PathBuf::from(w.session(id.0).unwrap()["folder"].as_str().unwrap());
     assert_eq!(say(w, id, &["step", "API-5121", "plan"]).code, 0);
     assert_eq!(say(w, id, &["step", "API-5121", "planned"]).code, 0);
+    let build = (BUILD, "gone");
     let version = stage(w, "API-5121")["version"].clone();
     post(
         server,
         "/api/tickets/build",
         &json!({"key": "API-5121", "version": version}),
     );
-    assert!(wait(|| w.state_of(id.0) == "working"));
-    assert_eq!(say(w, id, &["step", "API-5121", "test"]).code, 0);
-    assert_eq!(say(w, id, &["step", "API-5121", "pr"]).code, 0);
+    assert!(wait(|| w.state_of(build.0) == "working"));
+    assert_eq!(say(w, build, &["step", "API-5121", "test"]).code, 0);
+    assert_eq!(say(w, build, &["step", "API-5121", "pr"]).code, 0);
     github(w, &[(167, "API-5121", "open")]);
     check(w, LATER);
-    assert_ne!(w.state_of(id.0), "ended", "its PR is open: it runs on");
-    quit(w, id);
-    (id, folder)
+    assert_ne!(w.state_of(build.0), "ended", "its PR is open: it runs on");
+    quit(w, build);
+    (build, folder)
 }
 
 #[test]

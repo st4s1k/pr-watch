@@ -69,7 +69,7 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
 
     // inside the hours the smallest PR starts; the next waits; the one over the limit says why
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201"]);
+    assert_eq!(running(&w), ["orders-201-review"]);
     assert_eq!(card(&w, "orders#201")["background"]["phase"], "reviewing");
     let waiting = card(&w, "orders#202");
     assert_eq!(waiting["queued"]["place"], 1);
@@ -96,12 +96,12 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
 
     // Stop ends the pass and frees its worker; the stopped head does not start again by itself
     one_line(&prw(&w, T1, &["review-stop", "orders", "201"]));
-    assert_eq!(w.state_of("review-orders-201"), "ended");
+    assert_eq!(w.state_of("orders-201-review"), "ended");
     assert!(card(&w, "orders#201")["background"].is_null());
     check(&w, T1_5);
     assert_eq!(
         running(&w),
-        ["review-orders-204"],
+        ["orders-204-review"],
         "yours first, 201 not again"
     );
 
@@ -133,7 +133,7 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
     assert_eq!(queued["held"]["reason"], "hours");
     assert_eq!(queued["held"]["until"], "2026-11-03T09:00:00Z");
     one_line(&prw(&w, T3, &["review-now", "orders", "202"]));
-    assert_eq!(running(&w), ["review-orders-202"]);
+    assert_eq!(running(&w), ["orders-202-review"]);
 
     // the page's presses
     let (args, log) = (w.log("rev-args"), w.log("rev"));
@@ -212,7 +212,7 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
     assert_eq!(asked["wait"]["title"], "Wait at the front");
     assert_eq!(asked["wait"]["text"], "It starts when a worker is free.");
     assert!(asked["kept"].is_null(), "{busy}");
-    assert_eq!(running(&w), ["review-orders-202"]);
+    assert_eq!(running(&w), ["orders-202-review"]);
     let (_, how) = press(
         &server,
         json!({"action": "review-busy", "repo": "orders", "pr": 204, "how": "pause"}),
@@ -241,7 +241,7 @@ fn reviews_part_one_when_passes_start_and_in_what_order() {
     w.s.config(&CONFIG.replace("\"max_per_day\": 2", "\"max_per_day\": 5"));
     one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
     one_line(&prw(&w, T3, &["review-now", "orders", "205"]));
-    assert_eq!(running(&w), ["review-orders-205"]);
+    assert_eq!(running(&w), ["orders-205-review"]);
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn a_pr_held_by_its_fix_session_waits_and_asks_nothing_while_a_worker_is_free() 
         .map(|one| one["id"].as_str().unwrap().to_string())
         .expect("the fix session");
     check(&w, T1);
-    assert_eq!(running(&w), ["review-orders-201", "review-orders-204"]);
+    assert_eq!(running(&w), ["orders-201-review", "orders-204-review"]);
     let (args, log) = (w.log("rev-args"), w.log("rev"));
     let mut env = tag_env(&args, &log).to_vec();
     env.extend([("PRW_NOW", T1), ("PRW_ZONE_OFFSET_MINUTES", "0")]);

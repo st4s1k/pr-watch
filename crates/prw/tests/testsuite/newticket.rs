@@ -40,7 +40,7 @@ fn the_draft_is_kept_and_jira_sees_nothing_until_you_press_create_which_sends_th
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
     let id = open(&server, "New ticket", json!({"about": "retry"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let run = |words: &[&str]| say(&w, (&session, "nt"), words);
 
     let set = run(&[
@@ -183,7 +183,7 @@ fn a_field_jira_requires_is_asked_never_guessed() {
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
     let id = open(&server, "New ticket", json!({"about": "a task"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let run = |words: &[&str]| say(&w, (&session, "nt"), words);
     assert_eq!(
         run(&[
@@ -213,7 +213,7 @@ fn the_ticket_chat_edits_only_its_own_ticket_and_its_subtasks_and_jira_changes_o
     let (w, jira) = setup_new();
     let server = serve_at(&w, "nt", T0);
     let id = open(&server, "Ticket", json!({"key": "API-5121"}));
-    let session = format!("chat-{id}");
+    let session = format!("{id}-chat");
     let run = |words: &[&str]| say(&w, (&session, "nt"), words);
 
     assert_eq!(
@@ -290,7 +290,7 @@ fn a_story_session_closes_its_own_ask_for_a_ticket_and_another_story_cannot() {
     let server = serve_at(&w, "nt", T0);
     let started = post(&server, "/api/tickets/start", &json!({"key": "API-5121"}));
     assert_eq!(started["ok"], true, "{started}");
-    let session = "plan-API-5121-orders";
+    let session = "API-5121-orders-plan";
     let first = asked(&w, session, "Add the audit line");
     let second = asked(&w, session, "Add the export");
     assert_eq!(stage(&w, "API-5121")["needed"], "Add the audit line");

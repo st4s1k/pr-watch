@@ -7,8 +7,8 @@ use common::World;
 use serde_json::json;
 
 const CONFIG: &str = r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
-const REVIEW: &str = "review-orders-121";
-const FIX: &str = "fix-API-1-orders-121";
+const REVIEW: &str = "orders-121-review";
+const FIX: &str = "API-1-orders-121-fix";
 
 #[test]
 fn a_row_opens_and_exports_its_own_session_by_its_id() {
@@ -158,7 +158,7 @@ fn each_button_of_a_row_sends_its_own_id_and_a_plan_row_is_named_and_has_both() 
         &plan,
         &["--ticket", "ABC-5012"],
     );
-    assert_eq!(id, "plan-ABC-5012");
+    assert_eq!(id, "ABC-5012-plan");
     let server = Server::start(&w.s, &common::tag_env(&w.log("p-args"), &w.log("p")));
     // the page's origin is not the server's, so the page is handed the list
     let sheet = common::browser::body_of(server.api("GET", "/api/sessions", &json!({})));
@@ -180,7 +180,7 @@ fn each_button_of_a_row_sends_its_own_id_and_a_plan_row_is_named_and_has_both() 
     for (part, id) in [
         ("review", REVIEW),
         ("fix session", FIX),
-        ("plan session", "plan-ABC-5012"),
+        ("plan session", "ABC-5012-plan"),
     ] {
         assert_eq!(
             by(part)["sent"],

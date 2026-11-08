@@ -69,7 +69,7 @@ fn a_plan_session_writes_its_ticket_folder_and_reads_the_skills_and_nothing_else
         first.contains(&format!("($WORK): {}", work.display())),
         "{first}"
     );
-    let folder = w.session("plan-API-5121-orders").unwrap()["folder"]
+    let folder = w.session("API-5121-orders-plan").unwrap()["folder"]
         .as_str()
         .unwrap()
         .to_string();

@@ -12,7 +12,7 @@ use common::{tag_env, World};
 use serde_json::{json, Value};
 use testkit::Run;
 
-const REVIEW: &str = "review-orders-167";
+const REVIEW: &str = "orders-167-review";
 const COMMENTS: &str = "repos/acme/orders/issues/167/comments";
 
 /// Only when you ask (so no full review starts by itself), one repo; `top` is more of the config's top level (a switch,

@@ -7,7 +7,7 @@ use crate::common;
 use common::ticketworld::{post, row, say, serve, setup, ticket};
 use serde_json::{json, Value};
 
-const ID: (&str, &str) = ("plan-API-6001-orders", "round");
+const ID: (&str, &str) = ("API-6001-orders-plan", "round");
 
 fn round(w: &common::World, extra: &[&str]) -> Vec<String> {
     let mut words = vec![

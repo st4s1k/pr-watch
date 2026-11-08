@@ -78,8 +78,13 @@ fn review_job(ctx: &Ctx, key: &str, session: &str) -> Result<String, Failure> {
     }
     if kept.job.starts_with("review-") {
         Ok(kept.job)
-    } else if session.starts_with("review-") {
-        Ok(session.to_string())
+    } else if record::get(ctx.conn, session)
+        .ok()
+        .flatten()
+        .is_some_and(|one| one.kind == "review")
+    {
+        // a job id starts with its kind (`done` reads it); a session's name no longer does
+        Ok(format!("review-{session}"))
     } else {
         Err(refused(format!(
             "no review runs on {key}: it is {}",

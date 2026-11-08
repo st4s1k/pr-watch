@@ -192,7 +192,7 @@ fn a_red_check_runs_again_once_and_then_the_check_session_starts() {
     check(&w.s);
     assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
     assert!(reruns(&w).is_empty(), "{:?}", w.s.gh_calls());
-    assert!(session(&w, "check-ORD-5-orders-167").is_none());
+    assert!(session(&w, "ORD-5-orders-167-check").is_none());
 
     // main is green: the red required check runs again, once
     let main_green = main_checks("success");
@@ -202,14 +202,14 @@ fn a_red_check_runs_again_once_and_then_the_check_session_starts() {
     assert!(reruns(&w)[0].contains("-R acme/orders") && reruns(&w)[0].contains("--failed"));
     assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
     assert!(
-        session(&w, "check-ORD-5-orders-167").is_none(),
+        session(&w, "ORD-5-orders-167-check").is_none(),
         "not before it ran again"
     );
 
     // still red at the next check: the check session starts in the PR's worktree, nothing runs a third time
     check(&w.s);
     assert_eq!(state(&w.s, "orders#167"), "check_failing");
-    let started = session(&w, "check-ORD-5-orders-167").expect("the check session");
+    let started = session(&w, "ORD-5-orders-167-check").expect("the check session");
     assert_eq!(started["pr"], "orders#167");
     assert_eq!(reruns(&w).len(), 1);
     check(&w.s);
@@ -242,7 +242,7 @@ fn a_red_stale_main_alone_is_no_failing_check_no_rerun_and_no_session() {
     check(&w.s);
     assert_ne!(state(&w.s, "orders#167"), "check_failing");
     assert!(calls(&w.s, "run rerun").is_empty(), "{:?}", w.s.gh_calls());
-    assert!(session(&w, "check-ORD-5-orders-167").is_none());
+    assert!(session(&w, "ORD-5-orders-167-check").is_none());
     let server = Server::start(&w.s, &[]);
     let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
     assert_eq!(card["staleMain"]["state"], "red");

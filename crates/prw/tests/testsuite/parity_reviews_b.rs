@@ -16,7 +16,7 @@ pub const T2: &str = "2026-11-02T10:02:00Z";
 pub const T3: &str = "2026-11-02T10:03:00Z";
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"on": true, "mine": {"on": false}, "at_once": {"prs": 1, "mine": 1}}}"#;
-pub const REVIEW: &str = "review-ORD-5-orders-167";
+pub const REVIEW: &str = "ORD-5-orders-167-review";
 
 /// GitHub's world: your PR 167 at `head`, called `title`.
 pub fn github(w: &World, head: &str, title: &str) {

@@ -1,7 +1,7 @@
 //! Ticket work: Start (the repo pick, a checkout of its own, the plan session), Stop, Resume and Build it's session.
 //! Plan and build are one conversation: Build it takes the plan session's Claude id up again as the build kind. Every
 //! click is one move of the ticket's step by you, with the version the page showed, written before anything starts.
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prw_core::door::{self, Call};
 use prw_core::git::Git;
@@ -11,9 +11,10 @@ use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{checkouts, keep, log, paths, settings};
 use prw_guard::Kind;
+use prw_sessions::end;
+use prw_sessions::launch::{self, Started};
 use prw_sessions::options::Job;
 use prw_sessions::record::{self, Record};
-use prw_sessions::{end, launch};
 use serde_json::{json, Value};
 
 use crate::flow::{live_sessions_of, TABLE};
@@ -428,13 +429,14 @@ pub fn stop(
     Ok(format!("{key}: stopped, {} session(s) ended", ended.len()))
 }
 
-/// The session of `key` that ran last: its plan and build are one record.
+/// The session of `key` that goes on: its build once Build it started one (the plan's record stays, ended), else its
+/// plan; the newest of the kind.
 pub fn last_session(conn: &Connection, key: &str) -> Option<Record> {
     record::all(conn)
         .ok()?
         .into_iter()
         .filter(|one| one.key == key && (one.kind == "plan" || one.kind == "build"))
-        .max_by_key(|one| one.began)
+        .max_by_key(|one| (one.kind == "build", one.began))
 }
 
 /// Resume on a stopped `key`: the step reads again, its conversation goes on (`claude --resume`, the same id).
@@ -475,9 +477,27 @@ pub fn build_session(state_dir: &Path, conn: &mut Connection, key: &str) -> Resu
     for live in live_sessions_of(conn, key) {
         end::close(conn, state_dir, &live)?;
     }
-    record::retarget(conn, &session.id, "build", &session.folder)?;
-    launch::resume_with(state_dir, &session.id, input)?;
-    Ok(format!("{key}: building, session {} goes on", session.id))
+    if session.kind == "build" {
+        launch::resume_with(state_dir, &session.id, input)?;
+        return Ok(format!("{key}: building, session {} goes on", session.id));
+    }
+    // the plan's conversation goes on in a session of its own, named for what it is; the plan's record stays ended
+    let job = Job {
+        kind: Kind::Build,
+        repo: session.repo(),
+        pr: "",
+        ticket: &session.key,
+        folder: Some(session.folder.clone())
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from),
+        input,
+    };
+    let (Started::Started(id) | Started::Has(id)) =
+        launch::start_from(state_dir, &job, &session.claude)?;
+    Ok(format!(
+        "{key}: building, session {id} goes on from {}",
+        session.id
+    ))
 }
 
 /// Tell the ticket's session (live: the text goes in; ended: its conversation is taken up again with it). A subtask

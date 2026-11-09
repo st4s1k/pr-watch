@@ -45,6 +45,11 @@ fn num(x: f64) -> String {
     ((x * 1e4).round() / 1e4 + 0.0).to_string()
 }
 
+/// A whole number; a hair under 0 is "0", never "-0"
+pub fn whole(x: f64) -> String {
+    format!("{:.0}", x + 0.0).replace("-0", "0")
+}
+
 /// A number with one decimal; a hair under 0 is "0.0", never "-0.0"
 fn tenth(x: f64) -> String {
     let said = format!("{x:.1}");

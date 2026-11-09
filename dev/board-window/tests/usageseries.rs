@@ -148,3 +148,16 @@ fn the_reviews_count_to_pr_watch() {
     let (builds, prwatch) = (last(&got["builds"]), last(&got["prwatch"]));
     assert_eq!((builds.1, prwatch.1), (20.0, 10.0), "the review is PR Watch's, the other folder nobody's");
 }
+
+#[test]
+fn pr_watch_with_no_replies_is_0_never_minus_0() {
+    let c = Case::new("nozero");
+    let reset = now() + 7 * DAY / 2;
+    c.runner("b1", now() - 2 * DAY, "build");
+    c.log("-Users-x-pr-watch", "b1", &[(now() - 2 * DAY, 20000.0)]);
+    c.reading(40.0, reset, Value::Null);
+    let got = c.series();
+    let p = last(&got["prwatch"]).1;
+    assert_eq!((p, p.is_sign_negative()), (0.0, false));
+    assert!(!got["prwatch"].to_string().contains("-0"), "{}", got["prwatch"]);
+}

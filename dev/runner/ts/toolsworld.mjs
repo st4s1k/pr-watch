@@ -206,7 +206,9 @@ export function toolsWorld(f) {
         pass.say(`  check part(s) ${parts.join(' ')} failed, then passed alone: named in flaky.log`)
       }
       const first = runWithRerun(run, ['tests', 'types', 'plugin', 'readers', 'runner', 'strings'], log, 'w', flaky)
+      runner('tools-flight', 'check', '--if', 'check', '--note', 'waits for the cargo lock')   // the board says the wait
       const free = takeCargoLock(f, 'devboard window tests', log)
+      runner('tools-flight', 'check', '--if', 'check', '--note', "the runner's own check")
       try {
         return runWithRerun(run, ['window'], log, 'a', flaky) && first
       } finally {

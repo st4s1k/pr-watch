@@ -55,6 +55,15 @@ pub struct Flight {
     /// The item is VIP (a mark lifts its id, vipneeds.rs): the card draws its pill and a violet bar
     #[serde(default)]
     pub vip: bool,
+    /// The logs of the check, each a step's word and its path under the tools folder: the Check opens them (checklog.rs)
+    #[serde(default)]
+    pub check_logs: Vec<(String, String)>,
+}
+
+/// The logs a lane's check writes for the commit `commit` (7 letters), in the order its steps run
+pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
+    let steps = [("scripts", "syntax"), ("docs", "docs"), ("cargo tests", "cargo"), ("changed files' tests", "tests")];
+    steps.iter().filter(|_| !commit.is_empty()).map(|(step, file)| (step.to_string(), format!("sessions/{file}-{commit}.log"))).collect()
 }
 
 /// What a lane has in flight: an item, the last release (nothing else is on its way), or nothing
@@ -239,5 +248,6 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Result<F
         by: None,
         release_eta: hm(c.now + SignedDuration::from_secs_f64(((expected - b.minutes as f64).max(0.0) + u.push + u.release) * 60.0)),
         vip,
+        check_logs: vec![],
     })
 }

@@ -107,11 +107,13 @@ fn checking(repo: &Path, run: &ShipRun) -> Result<Ship, String> {
     Ok(Ship { step: "scripts".into(), secs: Some(run.1), ..Ship::begun(commit, title(&subject), StageState::Running) })
 }
 
-/// The step a running check is on, from the last of its step lines: cargo, the changed files' tests, or between steps ("")
+/// The step a running check is on, from the last of its step lines: cargo, the cargo lock wait, the changed files' tests, or between steps ("")
 fn step_of(rest: &[String], sha: &str) -> String {
-    let step = re(&format!("  {} (?:runs|passes|fails|parses)", regex::escape(sha)));
+    let step = re(&format!("  {} (?:runs|passes|fails|parses|waits)", regex::escape(sha)));
     let Some(line) = rest.iter().rev().find(|l| step.is_match(l)) else { return String::new() };
-    if line.contains(" runs cargo") {
+    if line.contains(" waits for the cargo lock") {
+        "lock".into()
+    } else if line.contains(" runs cargo") {
         "cargo".into()
     } else if line.contains("runs its changed files' tests") {
         "tests".into()

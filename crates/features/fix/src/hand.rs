@@ -150,26 +150,22 @@ pub fn done(
     if !no_code {
         crate::staged(&place(folder)?)?;
     }
-    fixes::fixed(ctx, &key, id, &job)?;
+    // a change with no code is Agreed then Done (`edited`); one with code is fixed locally, and waits for the push
+    let close = |ctx: &mut Ctx, item: &str| {
+        if no_code {
+            fixes::edited(ctx, &key, item, &job)
+        } else {
+            fixes::fixed(ctx, &key, item, &job)
+        }
+    };
+    close(ctx, id)?;
     if let Some(finding) = keep::note_get(ctx.conn, RIDES, &format!("{key}/{id}"))? {
         let waits = items::list(ctx, &key)?
             .iter()
             .any(|row| row.item == finding && fixes::ANSWERABLE.contains(&row.state.as_str()));
         if waits {
-            fixes::fixed(ctx, &key, &finding, &job)?;
+            close(ctx, &finding)?;
         }
-    }
-    if no_code {
-        // nothing is staged, so nothing waits for a push: the change is done (the move `nopush` makes)
-        items::mov(
-            ctx,
-            &key,
-            id,
-            "applied",
-            &format!("session:{job}"),
-            &job,
-            None,
-        )?;
     }
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
     lend(ctx, state_dir, (repo, number))?;

@@ -69,6 +69,13 @@ pub fn run(
     let Some(head) = head_of(&git, &folder)? else {
         return nopush::run(ctx, state_dir, (&key, &job), &folder);
     };
+    let origin = ctx.picture(&key)?;
+    if !origin.head.is_empty() && origin.head != head {
+        return Err(refused(format!(
+            "your branch and origin have diverged: rebase onto origin/{} and stage again",
+            origin.branch
+        )));
+    }
     keep::put_staged(ctx.conn, &key, &folder.to_string_lossy(), &head, ctx.now)?;
     if let Some(text) = note {
         note::keep_for(ctx, &key, text)?;

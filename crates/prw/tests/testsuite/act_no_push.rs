@@ -30,9 +30,8 @@ fn item_state(s: &Sandbox, id: &str) -> String {
         .map_or(String::new(), |item| item["state"].as_str().unwrap().into())
 }
 
-/// The sandbox with PR 167 in Fixing, a finding f1 that the session answers with a diff of a file on this Mac (not of
-/// the repo), a draft reply to Ann's comment, and the PR's worktree with nothing staged.
-fn world() -> (Sandbox, common::gitworld::Remote) {
+/// The sandbox with PR 167 in Fixing and its worktree with nothing staged.
+fn base() -> (Sandbox, common::gitworld::Remote) {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     s.world(
@@ -44,6 +43,14 @@ fn world() -> (Sandbox, common::gitworld::Remote) {
     );
     let remote = remote(&s);
     send(&s, vec![picture(&remote.head, json!({}))]);
+    assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
+    (s, remote)
+}
+
+/// The base, a finding f1 that the session answers with a diff of a file on this Mac (not of the repo), and a draft
+/// reply to Ann's comment.
+fn world() -> (Sandbox, common::gitworld::Remote) {
+    let (s, remote) = base();
     let job = kept(&s, "orders#167")["job"].as_str().unwrap().to_string();
     let found = [
         "state",
@@ -83,12 +90,11 @@ fn world() -> (Sandbox, common::gitworld::Remote) {
     assert_eq!(said.code, 0, "{}", said.err);
     let draft = s.prw(&["reply", "orders", "167", "t-1", "Done in the notes."]);
     assert_eq!(draft.code, 0, "{}", draft.err);
-    assert_eq!(s.prw(&["checkout", "orders", "167"]).code, 0);
     (s, remote)
 }
 
 #[test]
-fn a_fix_with_no_commit_posts_its_replies_once_and_pushes_nothing() {
+fn a_fix_outside_the_repo_with_nothing_staged_keeps_posting_its_replies_once() {
     let (s, remote) = world();
     assert!(
         posts(&s).is_empty(),
@@ -161,4 +167,55 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
     assert!(run.err.contains("nothing is staged"), "{}", run.err);
     assert!(posts(&s).is_empty());
     assert_eq!(item_state(&s, "f1"), "fixed_locally", "nothing was settled");
+}
+
+#[test]
+fn a_reply_that_speaks_of_a_change_with_nothing_staged_in_the_worktree_is_refused() {
+    let (s, remote) = base();
+    let own = s.home().join("own");
+    std::fs::create_dir_all(&own).unwrap();
+    let git = |args: &[&str]| {
+        let run = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&own)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{args:?}");
+    };
+    git(&["init", "-q"]);
+    std::fs::write(own.join("t.txt"), "x\n").unwrap();
+    git(&["add", "t.txt"]);
+    let said = s.prw(&["reply", "orders", "167", "t-1", "Fair point, added."]);
+    assert_eq!(said.code, 0, "{}", said.err);
+
+    let run = s.prw(&["fixes-staged", "orders", "167"]);
+    assert_ne!(run.code, 0, "{}", run.out);
+    assert!(run.err.contains("speaks of a change"), "{}", run.err);
+    assert!(run.err.contains("checkouts"), "{}", run.err);
+    assert!(posts(&s).is_empty());
+    assert_eq!(s.prw(&["check", "--once"]).code, 0);
+    assert!(posts(&s).is_empty(), "the reply is not due");
+    assert_eq!(remote.branch_head(&s), remote.head);
+}
+
+#[test]
+fn a_not_changed_reply_with_nothing_staged_is_posted_and_pushes_nothing() {
+    let (s, remote) = base();
+    let said = s.prw(&[
+        "comment",
+        "orders",
+        "167",
+        "t-1",
+        "not changed",
+        "the test needs it",
+        "--reply",
+        "Left as it is.",
+    ]);
+    assert_eq!(said.code, 0, "{}", said.err);
+    let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.json()["outcome"], "no_push");
+    assert_eq!(posts(&s).len(), 1);
+    assert_eq!(remote.branch_head(&s), remote.head);
 }

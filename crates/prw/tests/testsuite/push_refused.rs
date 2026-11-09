@@ -31,6 +31,18 @@ fn staged_rows(w: &World) -> i64 {
     .unwrap()
 }
 
+fn replies_posted(w: &World) -> usize {
+    w.s.gh_calls()
+        .iter()
+        .filter(|call| call.join(" ").contains("addPullRequestReviewThreadReply"))
+        .count()
+}
+
+fn write_reply(w: &World) {
+    let said = w.s.prw(&["reply", "orders", "167", "t-1", "Fixed."]);
+    assert_eq!(said.code, 0, "{}", said.err);
+}
+
 #[test]
 fn a_push_github_refuses_stops_at_once_keeps_the_staged_row_and_is_your_call_with_the_whole_line() {
     let w = World::new(CONFIG);
@@ -39,11 +51,13 @@ fn a_push_github_refuses_stops_at_once_keeps_the_staged_row_and_is_your_call_wit
     assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
     assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
     refuse_pushes(&remote.dir);
+    write_reply(&w);
     stage(&w.s, "fix.txt", "the fix\n");
 
     let run = prw(&w, T10, &["fixes-staged", "orders", "167", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
     assert_eq!(run.json()["outcome"], "push_refused");
+    assert_eq!(replies_posted(&w), 0, "no reply of a fix that is not up");
 
     let pr = kept(&w.s, "orders#167");
     assert_eq!(pr["state"], "your_call");
@@ -67,6 +81,7 @@ fn a_push_that_fails_on_the_network_stays_pushing_and_goes_up_at_the_next_check(
     let remote = remote(&w.s);
     github(&w, &remote, json!({}));
     assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+    write_reply(&w);
     let folder = stage(&w.s, "fix.txt", "the fix\n");
     git(
         &w.s,
@@ -89,6 +104,7 @@ fn a_push_that_fails_on_the_network_stays_pushing_and_goes_up_at_the_next_check(
 
     let run = prw(&w, T10, &["fixes-staged", "orders", "167", "--json"]);
     assert_ne!(run.code, 0, "the push failed");
+    assert_eq!(replies_posted(&w), 0, "no reply of a fix that is not up");
     assert_eq!(kept(&w.s, "orders#167")["state"], "pushing");
 
     git(

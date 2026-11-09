@@ -6720,6 +6720,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   said "final status pushed" when GitHub refused it and ran past the 120 s Bash limit. Known gaps: the lock's stepper and
   "What the review checked" fold, approving again after the dismissal dropped an earlier approval, no approval on a PR that
   conflicts with main, and a stacked PR never approved.
+  Then (2026-11-09 20:06), PR Watch writes the whole frame, the triage note's first line too. It cleans the
+  session's progress and waiting lines like its questions. The lock's words stay in Rust, with no template file. The
+  maintainer said "rebuild means no template". A built-in template still needs a rebuild to reword. Item bugs
+  pr-lock-frame.
   Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
   Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the lock holds one row per step
   from step 1, and "How this review works" is no fold. Was: "How this review works" as its own closed fold, from step 1.

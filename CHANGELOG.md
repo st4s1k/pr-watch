@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.331.23 · 2026-11-09
 
 ### Fixed a reopened PR staying Closed and a lock dismissed by hand failing every sweep
 - **Fixed** A PR you closed and reopened on GitHub comes back in its card at the next check, In review (Draft for a

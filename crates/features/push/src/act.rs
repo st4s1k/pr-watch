@@ -4,14 +4,17 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::{checkouts, door, keep, log, settings};
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::{Ctx, PR, PUSH_NOTE_DUE};
 use prw_pr::pictures::open_keys;
+use prw_pr::unsent;
 use prw_sessions::record;
 
-use crate::{post, push, reply};
+use crate::{note, post, push, reply};
 
 pub fn run(ctx: &mut Ctx, state_dir: &Path) {
-    if let Err(why) = pushes(ctx, state_dir)
+    if let Err(why) = unsent::sweep(ctx)
+        .and_then(|()| pushes(ctx, state_dir))
+        .and_then(|()| notes(ctx, state_dir))
         .and_then(|()| reply::not_changed_due(ctx, state_dir))
         .and_then(|()| replies(ctx, state_dir))
     {
@@ -42,6 +45,19 @@ fn pushes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure
                 Ok((outcome, _)) => log::action(&format!("{key}: {}", outcome.word())),
                 Err(why) => log::action(&why.line),
             }
+        }
+    }
+    Ok(())
+}
+
+/// Push notes that a push left and GitHub did not take: posted now.
+fn notes(ctx: &mut Ctx, state_dir: &Path) -> Result<(), prw_core::wire::Failure> {
+    for (key, _) in keep::notes(ctx.conn, PUSH_NOTE_DUE)? {
+        if let Some(repo) = crate::split(&key)
+            .ok()
+            .and_then(|(name, _)| settings::repo(state_dir, name))
+        {
+            note::post_kept(ctx, &repo, &key);
         }
     }
     Ok(())

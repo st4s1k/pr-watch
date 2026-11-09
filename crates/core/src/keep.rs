@@ -403,6 +403,29 @@ pub fn replies_drop(conn: &mut Connection, key: &str) -> Result<(), Failure> {
     .map_err(broken)
 }
 
+/// A PR ended: its replies that never went up are gone.
+pub fn drop_unposted_replies(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    conn.execute(
+        "DELETE FROM replies WHERE key = ?1 AND status != ?2",
+        params![key, POSTED],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+/// The PRs with a reply not posted yet or fixes staged.
+pub fn keys_with_unsent(conn: &Connection) -> Result<Vec<String>, Failure> {
+    let mut query = conn
+        .prepare(
+            "SELECT key FROM replies WHERE status != ?1 UNION SELECT key FROM staged ORDER BY key",
+        )
+        .map_err(broken)?;
+    let rows = query
+        .query_map([POSTED], |row| row.get(0))
+        .map_err(broken)?;
+    rows.collect::<Result<_, _>>().map_err(broken)
+}
+
 /// The replies of a PR due and not posted yet, in the order they were written.
 pub fn due_replies(conn: &Connection, key: &str) -> Result<Vec<Reply>, Failure> {
     replies_in(conn, key, DUE)

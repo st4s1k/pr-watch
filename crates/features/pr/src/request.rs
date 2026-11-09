@@ -143,11 +143,15 @@ impl PullRequest {
         self.advance(ctx, Pr::BehindMain, who, why)
     }
 
-    /// What follows from the PR entering `to`: a change asked is taken by Reworking; a PR that ended closes its items.
+    /// What follows from the PR entering `to`: a change asked is taken by Reworking; a PR that ended closes its items
+    /// and forgets what it had unsent.
     fn entered(&self, ctx: &mut Ctx, to: Pr) -> Result<(), Failure> {
         match to {
             Pr::Reworking => keep::clear_change(ctx.conn, &self.key),
-            Pr::Merged | Pr::Closed => crate::items::close(ctx, &self.key),
+            Pr::Merged | Pr::Closed => {
+                crate::items::close(ctx, &self.key)?;
+                crate::unsent::forget(ctx, &self.key)
+            }
             Pr::Draft
             | Pr::InReview
             | Pr::Fixing

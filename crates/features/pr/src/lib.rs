@@ -23,6 +23,7 @@ pub mod pictures;
 pub mod pr;
 pub mod request;
 pub mod seen;
+pub mod unsent;
 pub mod waits;
 
 use prw_core::table::Registry;

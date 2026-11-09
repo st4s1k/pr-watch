@@ -123,3 +123,82 @@ fn a_stopped_rebase_from_leftover_files_names_the_same_menu() {
     assert_eq!(call[0]["act"], "Set aside or Keep, in the ⋯ menu");
     assert_eq!(call[0]["owner"], "you");
 }
+
+/// PR 167 of the fix world (two teammates' comments open), moved to Your call; `starts` is the note of how many fix
+/// sessions PR Watch started for its job.
+fn your_call_card(starts: Option<u32>) -> Value {
+    use crate::pr_fix::{github, prw, CONFIG as FIX_CONFIG, T0};
+    use common::gitworld::{kept, remote};
+    let w = common::World::new(FIX_CONFIG);
+    let remote = remote(&w.s);
+    github(&w, &remote, json!({}));
+    assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+    let job = kept(&w.s, "orders#167")["job"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let moved = w.s.prw(&[
+        "state",
+        "move",
+        "pr",
+        "orders#167",
+        "your_call",
+        "--by",
+        "app",
+    ]);
+    assert_eq!(moved.code, 0, "{}", moved.err);
+    if let Some(count) = starts {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+            rusqlite::params![format!("note:fixstarts:{job}"), count.to_string()],
+        )
+        .unwrap();
+    }
+    let server = Server::start(&w.s, &[("PRW_NOW", T0)]);
+    let status = server.api("GET", "/api/status", &json!({})).json();
+    status["myPrs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|card| card["number"] == 167)
+        .unwrap_or_else(|| panic!("no card 167 in {status:#}"))
+        .clone()
+}
+
+fn call_says(card: &Value) -> String {
+    let call: Vec<&Value> = card["ready"]["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|point| point["point"] == 7)
+        .collect();
+    assert_eq!(call.len(), 1, "{call:?}");
+    assert!(
+        call[0].get("act").is_none(),
+        "no box to answer in: {call:?}"
+    );
+    call[0]["say"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_card_in_your_call_with_comments_open_says_the_call_once_with_the_fix_sessions_ended() {
+    let card = your_call_card(Some(2));
+    assert_eq!(card["state"], "your_call");
+    assert_eq!(
+        call_says(&card),
+        "2 fix sessions ended, 2 comments still open"
+    );
+}
+
+#[test]
+fn the_call_row_says_one_fix_session_and_never_a_number_it_cannot_know() {
+    assert_eq!(
+        call_says(&your_call_card(Some(1))),
+        "1 fix session ended, 2 comments still open"
+    );
+    assert_eq!(
+        call_says(&your_call_card(None)),
+        "Fix sessions ended, 2 comments still open"
+    );
+}

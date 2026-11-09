@@ -3,7 +3,7 @@
 //! and tells it that GitHub answers again after a step failed on the network.
 use std::path::Path;
 
-use prw_core::checkouts::FIX_STOPPED;
+use prw_core::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_core::door::{self, Kept};
 use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
@@ -136,8 +136,6 @@ fn off_once(ctx: &mut Ctx, key: &str, job: &str) -> Result<(), Failure> {
 
 /// How many fix sessions PR Watch starts by itself for one fix job; after that it is your call which is next.
 const STARTS: u32 = 2;
-/// The note of how many were started (key: the fix job).
-const STARTED: &str = "fixstarts";
 /// How many starts in a row may fail before the PR is your call.
 const FAILS: u32 = 3;
 /// The note of how many starts in a row failed (key: the fix job); a start that works clears it.

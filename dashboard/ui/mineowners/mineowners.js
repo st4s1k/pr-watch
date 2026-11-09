@@ -73,7 +73,7 @@ const mineOwners = (() => {
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
     const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", id: t && t.session, takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t)),
-      watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr)};
+      watch: mineSay.watchMoves(pr), none: ownerUi.noSession(pr) && !ownerUi.yours(pr)};   // in Your call the call is yours, not "No session"
     const line = (pr.live || []).find(l => l.fix);
     Object.assign(c, {live: line && line.who ? mineSay.short(line.who, pr.repo) : "", liveId: line && line.who,
       solver: pr.solve ? mineSay.short(pr.solve.who, pr.repo) : "", solverId: pr.solve && pr.solve.who});

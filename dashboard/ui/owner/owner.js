@@ -57,12 +57,14 @@ const ownerUi = (() => {
     },
   };
   const noSession = pr => !(pr.live || []).some(l => l.fix) && ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost, and no fix session lives on it
-  function begin(pr, view = PAGE()) {                   // a PR with no session: "Start a fix session" (Auto-fix, in the PR's worktree, staged work and all), and the sessions to give it to
+  const yours = pr => pr.state === "your_call" && teamUi.open(pr).length > 0;   // in Your call with a comment open: its row says the call once and carries begin()
+  function start(pr, view = PAGE()) {                   // a PR with no session: "Start a fix session" (Auto-fix, in the PR's worktree, staged work and all), and the sessions to give it to
     if (!view.local || !noSession(pr)) return "";
     const choose = pick(pr, [], "The session to give it to");
-    return `<div class="owneracts">${link("start", pr, [], "Start a fix session", "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work")}${
-      choose ? choose + link("give", pr, [], `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : ""}</div>`;
+    return link("start", pr, [], "Start a fix session", "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work")
+      + (choose ? choose + link("give", pr, [], `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : "");
   }
+  const begin = (pr, view) => (html => html && `<div class="owneracts">${html}</div>`)(yours(pr) ? "" : start(pr, view));   // under the fold; in Your call the row has it
 
   // the end of a first item's line, on the Mac: where its move is. The session's name is in the card's sentence, over every part
   const WHERE = {stuck: pr => candidates(tellOf(pr)).length ? "switch the session above" : ""};
@@ -136,5 +138,5 @@ const ownerUi = (() => {
       name: null, menu: [{session: "s12", name: "API-12-web-199-fix", branch: "main"}, {session: "s7", name: "API-7-web-mine",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, begin, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, begin, start, yours, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

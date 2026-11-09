@@ -20,7 +20,7 @@
 // page's esc, api, toast, threadUi, findingsUi and ownerUi; Copy as prompt is the page's (data-copy); threadUi.bind()
 // opens the older replies' folds as a finding's; when, the prompt's icon and a view are props.
 const teamUi = (() => {
-  const MARKS = [["", "Open"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
+  const MARKS = [["", "Mark"], ["done", "Done"], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const threads = pr => (pr.fromReviewers || {}).threads || [];
   const wordOf = t => t.mark || (t.resolved ? "resolved" : t.noted ? "not changed" : t.answered ? "answered" : "");   // "": open

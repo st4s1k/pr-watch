@@ -173,6 +173,10 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   (an approval, changes asked) is a still hollow amber dot. The "on it" times tick each second, with no redraw. With
   reduced motion on, nothing moves and the times still tick. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
+  A PR in Your call reads *"3 of 4 · your call"* in **Fix**; its Not ready row says *"2 fix sessions ended, 1 comment
+  still open"* once, opens to the comment, and carries **Start a fix session** beside the ›. While your own session
+  holds the ticket, **Fix** reads *"3 of 5 · with ORD-012-orders"*, your session's full name; hover on it names the fix
+  session that waits for the hold to end.
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
   first open point (*"after #109"*, then *"an approval"* once #109 has merged); the fold has a row for every open
   point (*"Waits for #109 to merge"*, then *"an approval"*).

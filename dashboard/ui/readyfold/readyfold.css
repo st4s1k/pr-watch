@@ -15,6 +15,8 @@
   .rfold .rfwho .seslink { min-width: 0; overflow: hidden; }
   .rfold .rfwho .slname, .rfold .rfwho .sllive { overflow: hidden; text-overflow: ellipsis; }
   .rfold .rfwho .tcaret { flex: none; }
+  .rfold .rfwho.rfcall { max-width: none; overflow: visible; }
+  .rfold .rfwho .owneracts { display: inline-flex; margin: 0 10px 0 0; }
   .rfold .rfwho { max-width: 45cqw; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* at most half the row, cut with "…"; the title keeps the full text */
   .rfgreen { margin: 6px 0 0; color: var(--muted); font-size: var(--size-body); }
   .rfsoft { margin-top: 6px; }

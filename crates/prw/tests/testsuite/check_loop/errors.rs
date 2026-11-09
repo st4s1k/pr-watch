@@ -5,9 +5,7 @@ use crate::common;
 use std::time::Duration;
 
 use common::ghworld::answer;
-use common::loopworld::{
-    check_once, get, lines, log, open_errors, pause, serve, world, CONFIG, INSIDE,
-};
+use common::loopworld::{check_once, get, log, open_errors, pause, serve, world, CONFIG};
 use common::{wait, PRW};
 use serde_json::json;
 use testkit::Sandbox;

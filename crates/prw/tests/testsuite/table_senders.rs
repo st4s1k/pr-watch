@@ -4,7 +4,7 @@
 //! Fixing over an hour), and a sender with no row is a parked key at run time.
 //!
 //! How a sender is found (a future sender is found by the same rule):
-//! - A sender file is a source file under `crates/` outside its tests that calls the door: `move_key(`,
+//! - A sender file is a source file under `crates/` outside its tests that calls the door: `call.send(`,
 //!   `move_as(`, `.press(`, `question_move(`, `mov(` (an item's move) or `.advance(`. A file that defines a table (`pub fn table()`) is
 //!   not one. A `PrEvent::Word` or `StepEvent::Word` stands in its text for the quoted word it keeps.
 //! - A row has a sender when its event is a quoted word in a sender file (a `Call` with `event: "word"`, a step
@@ -56,6 +56,11 @@ const KEPT: &[(&str, &str, &str)] = &[
         "pr",
         "push_held",
         "Pushing to Staged loses the lookup to `newer_fix`, the row before it in the same from and to",
+    ),
+    (
+        "step",
+        "changes",
+        "Plan ready to Planning by a session: no code sends it; it only looked sent while door.rs, which quotes the word \"changes\" for its fold, counted as a sender file",
     ),
     (
         "step",
@@ -132,10 +137,16 @@ fn senders() -> Vec<(String, String)> {
         .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
         .filter(|(_, code)| {
             !code.contains("pub fn table() -> TableDef")
-                && ["move_key(", ".press(", "move_as(", "question_move(", "mov("]
-                    .iter()
-                    .chain(ADVANCES.iter())
-                    .any(|call| code.contains(call))
+                && [
+                    "call.send(",
+                    ".press(",
+                    "move_as(",
+                    "question_move(",
+                    "mov(",
+                ]
+                .iter()
+                .chain(ADVANCES.iter())
+                .any(|call| code.contains(call))
         })
         .map(|(path, code)| (path.display().to_string(), code))
         .collect()

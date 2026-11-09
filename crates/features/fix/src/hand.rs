@@ -2,7 +2,7 @@
 //! (`prw change-done`). The change is an item of the PR; the merge waits for it.
 use std::path::Path;
 
-use prw_core::door::{self, Call};
+use prw_core::door::Call;
 use prw_core::table::Who;
 use prw_core::wire::{refused, Failure};
 use prw_core::{checkouts, clock, keep, lent};
@@ -69,7 +69,7 @@ pub fn change(
         why: Some(what),
         job_kind: None,
     };
-    door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+    call.send(ctx.conn, ctx.reg, ctx.now)?;
     keep::note_put(ctx.conn, WHAT, &format!("{key}/{id}"), what)?;
     let by = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_else(|_| "a terminal".into());
     let why = why.map(|why| why.split_whitespace().collect::<Vec<_>>().join(" "));

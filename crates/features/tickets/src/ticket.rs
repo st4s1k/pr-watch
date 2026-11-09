@@ -138,7 +138,7 @@ impl Ticket {
         call: &Call,
         now: i64,
     ) -> Result<Moved, String> {
-        let moved = door::move_key(conn, reg, call, now).map_err(|failure| failure.line)?;
+        let moved = call.send(conn, reg, now).map_err(|failure| failure.line)?;
         if call.event == StepEvent::BuildIt.as_str() {
             crate::mirror::built(conn, &self.key, call.by, now);
         }

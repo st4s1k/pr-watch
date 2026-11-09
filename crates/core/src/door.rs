@@ -1,7 +1,7 @@
 //! The door every state is written through. One `BEGIN IMMEDIATE` transaction per move, in this order: read the key's
 //! row; refuse a sender that read another version as stale; ask the table, which gives a row for the state, the event
 //! and the sender, or none; with no row the key parks with one line on its row and in state-machine.log, and nothing
-//! moves; else write the state, the version plus one, since, by and why, and add the move; log one line. The same event
+//! moves; a rule of the state it leads to that the key fails parks it the same, with the rule named; else write the state, the version plus one, since, by and why, and add the move; log one line. The same event
 //! twice changes nothing. A refusal is a line, never a panic and never a silent drop.
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
@@ -74,8 +74,14 @@ fn broken(why: rusqlite::Error) -> Failure {
     usage(format!("pr-watch.db: {why}"))
 }
 
-/// Move the key as `call` says, or refuse with one line.
-pub fn move_key(
+impl Call<'_> {
+    /// The only way in: move the key as the call says, or refuse with one line.
+    pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
+        move_key(conn, reg, self, now)
+    }
+}
+
+fn move_key(
     conn: &mut Connection,
     reg: &Registry,
     call: &Call,
@@ -116,6 +122,17 @@ pub fn move_key(
         return Err(refused(line));
     }
     if let Some(row) = table.row(current, call.event, who) {
+        if let Some((rule, why)) = table.broken_rule(&tx, row.to, call.key) {
+            let line = format!(
+                "{} is {}: {} by {} may not go into {}: {rule}: {why}",
+                call.key,
+                current.map_or("without a state".into(), shown),
+                call.event,
+                call.by,
+                shown(row.to)
+            );
+            return park_refused(tx, call, (&state, version), &line, now);
+        }
         let why = call.why.unwrap_or(call.event);
         let next = version + 1;
         let job = call
@@ -159,7 +176,18 @@ pub fn move_key(
         call.event,
         call.by
     );
-    refuse(&tx, call, &state, version, &line, now, true).map_err(broken)?;
+    park_refused(tx, call, (&state, version), &line, now)
+}
+
+/// A move with no row, or one that fails a rule: the key is parked with the line, and the refusal is the answer.
+fn park_refused(
+    tx: Transaction,
+    call: &Call,
+    (state, version): (&str, i64),
+    line: &str,
+    now: i64,
+) -> Result<Moved, Failure> {
+    refuse(&tx, call, state, version, line, now, true).map_err(broken)?;
     tx.commit().map_err(broken)?;
     tracing::info!(target: log::STATE_MACHINE, "{} {}: refused, parked: {line}", call.tbl, call.key);
     Err(refused(line))

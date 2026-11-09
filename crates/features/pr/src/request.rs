@@ -118,7 +118,7 @@ impl PullRequest {
             job_kind: Job::kind_in(to),
             ..self.call(event.as_str(), who.word())
         };
-        let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+        let moved = call.send(ctx.conn, ctx.reg, ctx.now)?;
         let mut answer = Answer::new(&self.key, to.id());
         if let Moved::Moved { job, .. } = moved {
             answer.moved = true;

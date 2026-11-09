@@ -79,7 +79,7 @@ pub fn mov(
         why: None,
         job_kind: None,
     };
-    door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
+    call.send(ctx.conn, ctx.reg, ctx.now)
 }
 
 /// The states of a finding that still wait for a fix: the review's, the fix session's and yours. Debating is the
@@ -113,7 +113,7 @@ pub fn close(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
                 why: Some(&format!("{PR} {pr} ended")),
                 job_kind: None,
             };
-            door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+            call.send(ctx.conn, ctx.reg, ctx.now)?;
         }
     }
     Ok(())

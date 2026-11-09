@@ -149,7 +149,7 @@ fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failu
         why: Some(first.as_str()),
         job_kind: Job::kind_in(to),
     };
-    let moved = door::move_key(ctx.conn, ctx.reg, &call, ctx.now)?;
+    let moved = call.send(ctx.conn, ctx.reg, ctx.now)?;
     let mut answer = Answer::new(&picture.key, to.id());
     if let door::Moved::Moved { job, .. } = moved {
         answer.moved = true;

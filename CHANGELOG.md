@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket someone is on never gets a plan session, by any move
+
+- **Changed** A ticket with a PR on it can no longer be moved into Reading or Planning. That holds for Start, the wait, a click and `prw state move`. The move is parked, and `actions.log` names the step and the rule. Before, only some senders checked.
+- **Changed** `door::move_key` is private to core. Every move goes through `Call::send`, and a step can carry a rule that the door asks on each move into it.
+
 ## v1.328.0 · 2026-11-09
 
 ### The review lock shows one row per step, and PR Watch's own texts pass the writing check

@@ -33,7 +33,7 @@ pub fn go(ctx: &mut Ctx, key: &str, event: &str, by: &str) -> Result<Moved, Fail
         why: Some(event),
         job_kind: (event == "start").then_some(Job::Review.kind()),
     };
-    door::move_key(ctx.conn, ctx.reg, &call, ctx.now)
+    call.send(ctx.conn, ctx.reg, ctx.now)
 }
 
 /// A pass for a head again: what was kept of the one before goes, the pass is queued.

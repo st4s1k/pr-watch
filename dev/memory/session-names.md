@@ -1,22 +1,12 @@
 ---
 name: session-names
-description: "How the maintainer's Claude sessions get their names (ticket board: story title number + repo) and the agreed rule for which sessions are live"
+description: "How sessions get their names: this chat is always pr-watch-dev; the ticket board names ticket sessions <title number>-<repo>; the agreed live-session rule"
 metadata:
-  node_type: memory
   type: reference
-  originSessionId: c7cdd110-a014-4fda-b157-4295ea080e34
-  modified: 2026-10-09T22:00:23.061Z
 ---
 
-The ticket board renames the session it runs in to the story's title number plus the repo ("API-023-api" for
-API-3937, whose Jira title starts "API-023:"); with no number, the Jira key ("API-4546-api"). It renames on a pick
-on the board, "Start the workflow", or a typed "/ticket-workflow KEY"; never when a session moves on by words, PR
-Watch's messages, a branch switch or a resume (ticket-board-cc, 2026-10-10; ticketboard/hooks/rename.ts).
+This chat is pr-watch-dev, always. Nothing renames it, no topic, no hook, no /rename by me. A hook that sets `sessionTitle` for it is a bug, remove it. A topic is named in replies and its file only. **Why:** 2026-11-06 a topic hook renamed it "away", "never rename this session".
 
-Live session rule, agreed by the ticket board, the dev board and PR Watch (2026-10-10): the pid runs, its start
-matches the session file, its ps state has no E and does not start with Z (one `ps -o pid=,lstart=,stat=` call,
-LC_ALL=C); one row per session id, the one updated last; when live names repeat, add the folder ("API-013 ·
-svc-jobs"), and with the same folder, when each opened. Ticket board 0.31.0/0.31.1 has it; PR Watch's is a
-queued bug.
+The ticket board renames its session to the story's title number plus repo ("API-023-api"). With no number it uses the Jira key. It renames on a board pick, "Start the workflow" or a typed "/ticket-workflow KEY". It never renames on messages, a branch switch or a resume (ticketboard/hooks/rename.ts, 2026-10-10).
 
-Related: [[machine-and-tools]] (terminals).
+Live session rule (agreed 2026-10-10 by ticket board, dev board, PR Watch). The pid runs. Its start matches the session file. Its `ps` state has no E and does not start with Z (one `ps -o pid=,lstart=,stat=` call, LC_ALL=C). One row per session id, the one updated last. Repeated live names add the folder, then the open time.

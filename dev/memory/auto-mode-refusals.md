@@ -1,28 +1,16 @@
 ---
 name: auto-mode-refusals
-description: "What this repo's auto mode refuses (Jira writes for ticket sessions; an agent's push to main) and allows (landed commits to main, remote cloud branch deletes)"
+description: "What this repo's auto mode refuses and allows (Jira writes for sessions, an agent's push to main, ref deletes on origin, prw serve, forced reset); the maintainer gives a ! line"
 metadata:
   type: reference
 ---
 
-In this repo's auto mode (2026-10-16):
-- Jira writes on a ticket session's behalf (`prw jira comment ABC-123 <file>`) are refused, even on the maintainer's yes: give the
-  maintainer the `! prw jira comment ...` line to run.
-- Pushing a landed commit to main (`git push origin <branch>:main`) is allowed. An agent's push to main may be refused
-  by auto mode (2026-10-23); the dev chat pushes it only on the maintainer's word.
-- `git push personal --delete cloud/...` goes through (refused in the morning of 2026-10-16).
-- Releases are cut through `./dev/run-queue.sh release` (AGENTS.md), never by hand.
-- Deleting a ref on origin is refused ([Git Destructive], 2026-11-02): freeing a stale build lock with
-  `git push origin --force-with-lease=refs/runner/lock:<sha> :refs/runner/lock`. Give the maintainer that line with
-  `!`, or wait: a lock not renewed for 30 min is free by itself (dev/runner/ts/originlock.ts).
-- Ending a runner's fix session and its test run (`kill <pid>`) together with parking its in-flight item is refused
-  ([Interfere With Workloads], 2026-11-02 18:15, the Rust fix session crawling on macOS's first-start check). Ask the
-  maintainer for a yes first (their "yes" let the same command through a minute later), or leave it to the runner:
-  two failed fix sessions park the item by themselves.
-- `prw serve`, run to read the live page's address and key, is refused as [Irreversible Local Destruction]
-  (2026-11-05). With the maintainer's yes it ran. While PR Watch runs it only prints the address
-  (`crates/features/serve/src/once.rs`). Run the app's own binary by its full path. The `~/.local/bin/prw` link cannot
-  find the page files.
-- A forced reset of PR Watch's own checkout is refused as [Irreversible Local Destruction] (2026-11-05 23:52), even
-  with the leftover files saved as a patch first. That is `git checkout --force --detach <head>` and `git clean -fd` in
-  ~/.pr-watch/checkouts/<repo>-<n>, what the card's Throw away does. Ask the maintainer to press Throw away on the card.
+In this repo's auto mode a refusal ends the whole Bash call. Write files with the Write tool first. Then give the maintainer the `!` line.
+
+- Jira writes for a ticket session (`prw jira comment ABC-123 <file>`) are refused even on a yes (2026-10-16).
+- An agent's push to main may be refused (2026-10-23). The dev chat pushes it only on the maintainer's word. A landed commit pushed `origin <branch>:main` and `git push personal --delete cloud/...` go through.
+- Deleting a ref on origin is refused as [Git Destructive] (2026-11-02, the stale build lock `refs/runner/lock`). Give the `!` line or wait 30 min, an unrenewed lock frees itself.
+- `kill <pid>` of a runner's fix session together with parking its item is refused as [Interfere With Workloads] (2026-11-02). Ask for a yes, or leave it to the runner.
+- `prw serve` is refused as [Irreversible Local Destruction] (2026-11-05). With a yes, run the app's own binary by full path, since the `~/.local/bin/prw` link cannot find the page files.
+- A forced reset of a PR checkout (`git checkout --force --detach`, `git clean -fd` in ~/.pr-watch/checkouts/) is refused even with a patch saved (2026-11-05). Ask the maintainer to press Throw away.
+- Editing a posted comment on a job PR (`gh api -X PATCH`) was refused as [External System Writes] (2026-11-09 15:49). Since 15:58 ~/.claude/settings.json allows `Bash(gh *)` and `Bash(GH_HOST=* gh *)` with an autoMode.allow line. So gh writes go through and the dev chat runs them itself (the maintainer 15:54 "that's the reason I installed gh"). Changing my own settings is refused as [Self-Modification], give the `!` line.

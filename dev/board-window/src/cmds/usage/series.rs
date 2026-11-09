@@ -71,7 +71,7 @@ pub(super) fn parts<'a>(rows: &'a [Row], root: &str, ids: &HashSet<String>) -> (
 
 /// What `part` used of the week from `begin` to `now`, in %: its units' share of all of `rows`' there, of `used`
 pub(super) fn share(part: &[&Row], rows: &[Row], used: f64, begin: i64, now: i64) -> f64 {
-    let units = |rs: &mut dyn Iterator<Item = &Row>| rs.filter(|r| begin <= r.at && r.at <= now).map(|r| r.units).sum::<f64>();
+    let units = |rs: &mut dyn Iterator<Item = &Row>| rs.filter(|r| begin <= r.at && r.at <= now).map(|r| r.units).sum::<f64>() + 0.0; // the sum of none is -0.0
     let total = units(&mut rows.iter());
     if total != 0.0 { used * units(&mut part.iter().copied()) / total } else { 0.0 }
 }

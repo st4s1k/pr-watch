@@ -72,17 +72,35 @@ impl Failed {
 }
 
 /// Run `command` (its program, arguments and environment set by the adapter), killed after `limit`.
-pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<Reply, Failed> {
+pub fn run(command: Command, name: &str, limit: Duration) -> Result<Reply, Failed> {
+    run_with_input(command, name, limit, "")
+}
+
+/// `run`, with `input` on the program's stdin.
+pub fn run_with_input(
+    mut command: Command,
+    name: &str,
+    limit: Duration,
+    input: &str,
+) -> Result<Reply, Failed> {
     if is_halted() {
         return Err(halted(name));
     }
     let began = Instant::now();
     let mut child = command
-        .stdin(Stdio::null())
+        .stdin(if input.is_empty() {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|why| Failed::Said(format!("{name} cannot run: {why}")))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let input = input.to_string();
+        thread::spawn(move || std::io::Write::write_all(&mut stdin, input.as_bytes()));
+    }
     let out = drain(child.stdout.take());
     let err = drain(child.stderr.take());
     let status = loop {

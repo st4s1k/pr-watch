@@ -1,5 +1,5 @@
 // The node that runs .ts files (22.18 or newer), the twin of runner/ts.sh's find_node: the first on PATH, else Homebrew's,
-// else nvm's newest. Used by the SonarQube scan (cmds/sonarscan.rs).
+// else nvm's newest. Used by the SonarQube scan (cmds/sonarscan.rs) and setup (cmds/devsetup/). `on_path` finds any program.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -19,8 +19,9 @@ fn runs_ts(node: &Path) -> bool {
     out.is_ok_and(|o| matches!(String::from_utf8_lossy(&o.stdout).trim(), "strip" | "transform"))
 }
 
-fn on_path() -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join("node")).find(|p| p.is_file())
+/// The first program of that name on PATH
+pub fn on_path(name: &str) -> Option<PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(name)).find(|p| p.is_file())
 }
 
 fn nvm_nodes() -> Vec<String> {
@@ -33,7 +34,7 @@ fn nvm_nodes() -> Vec<String> {
 /// The first node that runs .ts files; none when there is no such node
 pub fn find() -> Option<PathBuf> {
     let fixed = ["/opt/homebrew/bin/node", "/usr/local/bin/node"].map(PathBuf::from);
-    let found = on_path().into_iter().chain(fixed).chain(nvm_nodes().into_iter().map(PathBuf::from));
+    let found = on_path("node").into_iter().chain(fixed).chain(nvm_nodes().into_iter().map(PathBuf::from));
     found.filter(|p| p.is_file()).find(|p| runs_ts(p))
 }
 

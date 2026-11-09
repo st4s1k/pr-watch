@@ -1,0 +1,114 @@
+// The parts `board` (node, tsc, the skill links, the window built) and `githooks`.
+use super::{executable, home, output, quiet, Setup};
+use crate::node;
+use std::fs;
+use std::io::Write;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// $REPO/.claude/skills/<name> a link to <target>; a link already right is said so. A real folder of a skill is moved
+/// into dev/skills/ when it has none of that name, else its newer or missing files are merged there (rsync -u) and the
+/// link replaces it (the maintainer, 2026-10-27: "yes, both"); any other folder is left as it is
+fn link_skill(s: &Setup, name: &str, target: &Path) {
+    let link = s.repo.join(".claude/skills").join(name);
+    let (l, t) = (link.display(), target.display());
+    if link.is_symlink() && fs::read_link(&link).is_ok_and(|to| to == target) {
+        s.say(format!("skill: {l} -> {t}"));
+        return;
+    }
+    if link.exists() && !link.is_symlink() {
+        if !target.exists() {
+            if fs::rename(&link, target).is_ok() {
+                s.say(format!("skill: {l} moved into {t}"));
+            }
+        } else {
+            let (from, to) = (format!("{l}/"), format!("{t}/"));
+            if quiet(Command::new("rsync").args(["-au", &from, &to])) && fs::remove_dir_all(&link).is_ok() {
+                s.say(format!("skill: {l} merged into {t}"));
+            }
+            if link.symlink_metadata().is_ok() {
+                s.say(format!("skill: {l} not merged: left as it is"));
+                return;
+            }
+        }
+    }
+    let _ = fs::create_dir_all(link.parent().unwrap_or(&link));
+    if link.is_symlink() {
+        s.say(format!("skill: {l} pointed at {}", fs::read_link(&link).unwrap_or_default().display()));
+        let _ = fs::remove_file(&link);
+    }
+    if symlink(target, &link).is_ok() {
+        s.say(format!("skill: {l} -> {t} (a new Claude Code session in the clone loads it)"));
+    }
+}
+
+/// The clone's own skills: ux-check and progress first, then the other folders of dev/skills/, sorted
+fn skill_names(tools: &Path) -> Vec<String> {
+    let mut found: Vec<String> = fs::read_dir(tools.join("skills")).map(|d| d.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default();
+    found.sort();
+    let mut names: Vec<String> = ["ux-check", "progress"].map(String::from).to_vec();
+    let others: Vec<String> = found.into_iter().filter(|n| !names.contains(n)).collect();
+    names.extend(others);
+    names
+}
+
+pub fn board(s: &mut Setup) {
+    println!("Dev board");
+    match node::find() {
+        Some(n) => s.say(format!("node: {} ({})", n.display(), output(Command::new(&n).arg("--version")).unwrap_or_default())),
+        None => {
+            s.say("node: none that runs .ts files (22.18 or newer)");
+            s.need("brew install node");
+        }
+    }
+    match node::on_path("tsc") {
+        Some(tsc) => s.say(format!("tsc: {}", output(Command::new(tsc).arg("--version")).unwrap_or_default())),
+        None => {
+            s.say("tsc: none (the board's type check needs it)");
+            s.need("npm install -g typescript");
+        }
+    }
+    // the old plugin's links go, because /devboard is now a skill
+    for old in [home().join(".claude/skills/devboard"), s.repo.join(".claude/skills/devboard")] {
+        if old.is_symlink() && fs::read_link(&old).is_ok_and(|l| l == s.t.join("devboard")) {
+            let _ = fs::remove_file(&old);
+            s.say(format!("plugin: {} removed (/devboard is gone)", old.display()));
+        }
+    }
+    // the clone's own skills (ux-check, progress) live in dev/skills/, in git (the maintainer, 2026-10-23: "you're the boss")
+    // (a real folder of ux-check or progress in the clone moves there first, when dev/skills has none of its name)
+    for name in skill_names(&s.t) {
+        if s.t.join("skills").join(&name).is_dir() || s.repo.join(".claude/skills").join(&name).is_dir() {
+            link_skill(s, &name, &s.t.join("skills").join(&name));
+        }
+    }
+    let _ = fs::create_dir_all(s.repo.join(".git/info"));
+    let exclude = s.repo.join(".git/info/exclude");
+    if !fs::read_to_string(&exclude).is_ok_and(|text| text.lines().any(|l| l == "/.claude/skills/")) {
+        let _ = fs::OpenOptions::new().create(true).append(true).open(&exclude).and_then(|mut f| writeln!(f, "/.claude/skills/")); // not for git
+    }
+    // the board's window, the Rust program the Devboard app opens (board-window/, never shipped): built here, so it starts at once
+    let cargo: PathBuf = home().join(".cargo/bin/cargo");
+    let manifest = s.t.join("board-window/Cargo.toml");
+    if !executable(&cargo) {
+        s.say("window: no cargo yet");
+        s.need("dev/setup.sh rust, then dev/setup.sh board");
+    } else if quiet(Command::new(&cargo).args(["build", "--release", "--manifest-path"]).arg(&manifest)) {
+        s.say("window: prw-dev built");
+    } else {
+        s.say("window: the build failed");
+        s.need(format!("{} build --release --manifest-path {}", cargo.display(), manifest.display()));
+    }
+}
+
+pub fn githooks(s: &mut Setup) {
+    println!("Git hooks, core.hooksPath");
+    match crate::githooks::install(&s.t) {
+        Ok(said) => s.say(said),
+        Err(said) => {
+            s.say(said);
+            s.need("dev/setup.sh board, then dev/setup.sh githooks");
+        }
+    }
+}

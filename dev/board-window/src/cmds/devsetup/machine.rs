@@ -1,0 +1,130 @@
+// The parts `rust`, `sonar` and `check`: what this Mac has installed and logged in. The sudo and the login are the
+// maintainer's: a sudo asks for a password and the login opens a browser (README.md, "SonarQube").
+use super::{executable, git, home, output, quiet, Setup};
+use crate::cmds::sonar::{Real, Up};
+use crate::node::on_path;
+use regex::Regex;
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::process::Command;
+
+const NEXTEST: &str = "0.9.150"; // the pinned cargo-nextest, a prebuilt binary
+
+pub fn rust(s: &mut Setup) {
+    println!("Rust");
+    let from_env = std::env::var_os("CARGO").map(std::path::PathBuf::from);
+    let cargo = from_env.or_else(|| on_path("cargo")).unwrap_or_else(|| home().join(".cargo/bin/cargo"));
+    if !executable(&cargo) {
+        s.say("cargo: none"); // dev/setup.sh installs rustup before it hands over, so this part names it only
+        s.need("dev/setup.sh rust");
+        return;
+    }
+    s.say("cargo: there");
+    let bin = cargo.parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+    if output(Command::new(bin.join("cargo-nextest")).arg("--version")).is_some_and(|v| v.contains(NEXTEST)) {
+        s.say(format!("nextest: {NEXTEST}"));
+    } else {
+        let fetch = format!("curl -LsSf https://get.nexte.st/{NEXTEST}/mac | tar zxf - -C {}", bin.display());
+        if quiet(Command::new("bash").args(["-c", &fetch])) {
+            s.say(format!("nextest: {NEXTEST}, in {}", bin.display()));
+        } else {
+            s.say("nextest: not installed");
+            s.need(fetch);
+        }
+    }
+    if quiet(Command::new(bin.join("rustup")).args(["target", "add", "aarch64-apple-darwin", "x86_64-apple-darwin"])) {
+        s.say("targets: aarch64-apple-darwin and x86_64-apple-darwin");
+    } else {
+        s.say("targets: not added");
+        s.need(format!("{}/rustup target add aarch64-apple-darwin x86_64-apple-darwin", bin.display()));
+    }
+}
+
+pub fn sonar(s: &mut Setup) {
+    println!("SonarQube");
+    let cli = home().join(".local/share/sonarqube-cli/bin/sonar");
+    let link = home().join(".local/bin/sonar");
+    if !executable(&cli) {
+        s.say("sonar CLI: not installed");
+        s.need("install the sonar CLI (README.md, SonarQube), then dev/setup.sh sonar");
+        return;
+    }
+    if !fs::read_link(&link).is_ok_and(|l| l == cli) {
+        let _ = fs::create_dir_all(link.parent().unwrap_or(&link));
+        let _ = fs::remove_file(&link);
+        if symlink(&cli, &link).is_ok() {
+            s.say("sonar CLI: linked in ~/.local/bin");
+        }
+    } else {
+        s.say("sonar CLI: linked in ~/.local/bin");
+    }
+    if fs::read_to_string("/etc/hosts").is_ok_and(|hosts| hosts.contains("host.docker.internal")) {
+        s.say("host.docker.internal: in /etc/hosts");
+    } else {
+        s.say("host.docker.internal: not in /etc/hosts");
+        s.need("echo '127.0.0.1 host.docker.internal' | sudo tee -a /etc/hosts");
+    }
+    if on_path("docker").is_none() {
+        s.say("Docker: not installed");
+        s.need("install Docker Desktop, then dev/setup.sh sonar");
+        return;
+    }
+    if Real.status_up() {
+        s.say("server: up at localhost:9000");
+    } else {
+        s.say("server: not up at localhost:9000");
+        s.need("docker run -d --name sonarqube --restart unless-stopped -p 9000:9000 sonarqube:community");
+        return;
+    }
+    if quiet(Command::new(&cli).args(["auth", "status"])) {
+        s.say("login: ok");
+    } else {
+        s.say("login: not logged in");
+        s.need("sonar auth login --server http://host.docker.internal:9000 && sonar integrate claude --non-interactive");
+    }
+}
+
+/// The host of a git address: the part between the scheme or `user@` and the first `:` or `/`
+fn host_of(address: &str) -> String {
+    let steps = [r"^[a-z+]+://([^@/]*@)?", r"^[^@/]*@", r"[:/].*"];
+    steps.iter().fold(address.to_string(), |text, step| Regex::new(step).expect("a pattern").replace(&text, "").into_owned())
+}
+
+pub fn check(s: &mut Setup) {
+    println!("Logins");
+    let host = host_of(&git(&s.repo, &["remote", "get-url", "origin"]).unwrap_or_default());
+    if host.is_empty() {
+        s.say("gh: no origin to log in to");
+    } else if on_path("gh").is_none() {
+        s.say("gh: not installed");
+        s.need("brew install gh");
+    } else if quiet(Command::new("gh").args(["auth", "status", "--hostname", &host])) {
+        s.say(format!("gh: logged in to {host}"));
+    } else {
+        s.say(format!("gh: not logged in to {host}"));
+        s.need(format!("gh auth login --hostname {host}"));
+    }
+    let logged_in = Regex::new(r#""loggedIn": *true"#).expect("a pattern");
+    if on_path("claude").is_none() {
+        s.say("Claude Code: not installed");
+        s.need("curl -fsSL https://claude.ai/install.sh | bash");
+    } else if output(Command::new("claude").args(["auth", "status"])).is_some_and(|text| logged_in.is_match(&text)) {
+        s.say("Claude Code: logged in");
+    } else {
+        s.say("Claude Code: not logged in");
+        s.need("claude auth login");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::host_of;
+
+    #[test]
+    fn the_host_of_each_kind_of_address() {
+        assert_eq!(host_of("https://github.com/a/b.git"), "github.com");
+        assert_eq!(host_of("https://user@git.example.com/a/b"), "git.example.com");
+        assert_eq!(host_of("git@github.com:a/b.git"), "github.com");
+        assert_eq!(host_of("ssh://git@host.io:22/a/b"), "host.io");
+    }
+}

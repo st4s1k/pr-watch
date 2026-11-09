@@ -1,0 +1,156 @@
+// `prw-dev run setup <part>` (src/cmds/devsetup/), the Rust twin of dev/setup.sh's parts: a temp clone and a temp HOME,
+// never the real ~/.claude. They were runner/ts/tests/setup.test.mjs. The parts that act on this Mac (work, agent, githooks,
+// rust, mirror, sonar, ci, check) are not run here.
+use serde_json::{json, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A temp clone (its .git is a folder) with a tools folder dev/; the clone's top folder is returned too
+fn clone(name: &str) -> (PathBuf, PathBuf) {
+    let top = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("devsetup-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&top);
+    fs::create_dir_all(&top).unwrap();
+    let top = fs::canonicalize(top).unwrap();
+    let repo = top.join("src/pr-watch");
+    fs::create_dir_all(repo.join(".git")).unwrap();
+    fs::create_dir_all(repo.join("dev")).unwrap();
+    (top, repo)
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn read(path: &Path) -> String {
+    fs::read_to_string(path).unwrap()
+}
+
+/// `prw-dev run setup <part>` in that clone, with a HOME of its own and no GIT_* variable (a hook's would point git elsewhere)
+fn setup(top: &Path, repo: &Path, part: &str, env: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_prw-dev"));
+    cmd.args(["run", "setup", part]).env("PR_WATCH_TOOLS", repo.join("dev")).env("HOME", top.join("home"));
+    for (key, _) in std::env::vars() {
+        if key.starts_with("GIT_") {
+            cmd.env_remove(key);
+        }
+    }
+    cmd.envs(env.iter().copied()).output().unwrap()
+}
+
+fn said(out: &Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+}
+
+#[test]
+fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
+    let (top, repo) = clone("hooks");
+    let t = repo.join("dev");
+    let t = t.to_str().unwrap();
+    let file = repo.join(".claude/settings.local.json");
+    let old = "/somewhere/old/pr-watch/dev";
+    let before = json!({
+        "hooks": {
+            "PreToolUse": [{"matcher": "Workflow", "hooks": [{"type": "command", "command": format!("/usr/bin/python3 {old}/usage/usage.py --gate"), "timeout": 60}]}],
+            "UserPromptSubmit": [
+                {"hooks": [{"type": "command", "command": "echo mine"}]},
+                {"hooks": [{"type": "command", "command": format!("/usr/bin/python3 {old}/hooks/session-size-reminder.py"), "timeout": 10}]},
+                {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/prw-dev topics prompt {old}"), "timeout": 5}]},
+            ],
+            "Stop": [{"hooks": [{"type": "command", "command": format!("SETTLE_SENT=/x {old}/board-window/target/release/prw-dev settle stop {old}"), "timeout": 10}]}],
+            "SessionStart": [{"matcher": "clear", "hooks": [{"type": "command", "command": format!("{old}/run-queue.sh resume-after-clear"), "timeout": 10}]}],
+        },
+        "permissions": {"allow": [format!("Bash({t}/run-queue.sh:*)")]},
+    });
+    write(&file, &serde_json::to_string_pretty(&before).unwrap());
+    let ran = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(ran.status.code(), Some(0), "{}", said(&ran));
+    let settings: Value = serde_json::from_str(&read(&file)).unwrap();
+    let hook = |event: &str, i: usize| settings["hooks"][event][i].clone();
+    assert_eq!(hook("PreToolUse", 0), json!({"matcher": "Workflow", "hooks": [{"type": "command", "command": format!("{t}/run-queue.sh usage --gate"), "timeout": 120}]}));
+    assert_eq!(hook("PreToolUse", 1), json!({"matcher": "Bash|Glob|Edit|Write|Agent|AskUserQuestion|SendMessage", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-guard"), "timeout": 10}]}));
+    let prompt: Vec<String> = settings["hooks"]["UserPromptSubmit"].as_array().unwrap().iter().map(|e| e["hooks"][0]["command"].as_str().unwrap().to_string()).collect();
+    assert_eq!(prompt[..2], ["echo mine".to_string(), format!("{t}/run-queue.sh session-size-reminder")]); // yours kept, ours in the old one's place
+    assert!(prompt[2].starts_with("echo 'Topic check:") && prompt.len() == 3, "{prompt:?}"); // no topics prompt hook: a prompt never renames the chat
+    assert_eq!(hook("SessionStart", 0), json!({"matcher": "startup|clear", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev topics start {t}"), "timeout": 10}]}));
+    assert_eq!(settings["hooks"]["Stop"], json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/dev-open-question"), "timeout": 10}]}])); // the old settle Stop hook is gone
+    assert_eq!(settings["enabledPlugins"], json!({"settle-mod@pr-watch-tools": true}));
+    assert_eq!(settings["extraKnownMarketplaces"]["pr-watch-tools"], json!({"source": {"source": "directory", "path": t}}));
+    assert_eq!(settings["permissions"]["allow"], json!([format!("Bash({t}/run-queue.sh:*)"), format!("Edit({t}/**)")]));
+    let bytes = read(&file);
+    let again = setup(&top, &repo, "hooks", &[]);
+    assert_eq!(again.status.code(), Some(0), "{}", said(&again));
+    assert!(said(&again).contains("\n  there\n"), "{}", said(&again));
+    assert_eq!(read(&file), bytes);
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn board_links_each_skill_and_merges_a_stale_copy() {
+    let (top, repo) = clone("skills");
+    let t = repo.join("dev");
+    fs::create_dir_all(t.join("devboard")).unwrap();
+    for name in ["ux-check", "progress"] {
+        write(&t.join("skills").join(name).join("SKILL.md"), name);
+    }
+    let skills = repo.join(".claude/skills");
+    write(&skills.join("mine/SKILL.md"), "a folder of its own, not in dev/skills");
+    write(&skills.join("progress/SKILL.md"), "a stale copy");
+    let stale = fs::File::options().write(true).open(skills.join("progress/SKILL.md")).unwrap();
+    stale.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)).unwrap(); // older than dev/skills' file
+    write(&skills.join("progress/extra.md"), "only in the copy: kept");
+    let ran = setup(&top, &repo, "board", &[]);
+    assert_eq!(fs::read_link(skills.join("ux-check")).unwrap(), t.join("skills/ux-check"), "{}", said(&ran));
+    assert_eq!(fs::read_link(skills.join("progress")).unwrap(), t.join("skills/progress"), "{}", said(&ran)); // the copy is now a link
+    assert_eq!(read(&t.join("skills/progress/SKILL.md")), "progress"); // dev/skills' newer text stays
+    assert_eq!(read(&t.join("skills/progress/extra.md")), "only in the copy: kept");
+    assert_eq!(read(&skills.join("mine/SKILL.md")), "a folder of its own, not in dev/skills");
+    let second = said(&setup(&top, &repo, "board", &[]));
+    assert_eq!(fs::read_link(skills.join("progress")).unwrap(), t.join("skills/progress"), "{second}");
+    assert!(second.contains(&format!("skill: {} -> ", skills.join("ux-check").display())), "{second}"); // already right: said so
+    assert!(second.contains(&format!("skill: {} -> {}\n", skills.join("progress").display(), t.join("skills/progress").display())), "{second}");
+    assert!(!second.contains("merged"), "{second}"); // a second run changes nothing
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn board_moves_a_real_skill_folder_into_dev_skills() {
+    let (top, repo) = clone("move");
+    let t = repo.join("dev");
+    fs::create_dir_all(t.join("devboard")).unwrap();
+    fs::create_dir_all(t.join("skills")).unwrap();
+    write(&repo.join(".claude/skills/ux-check/SKILL.md"), "mine");
+    setup(&top, &repo, "board", &[]);
+    assert_eq!(read(&t.join("skills/ux-check/SKILL.md")), "mine");
+    assert_eq!(fs::read_link(repo.join(".claude/skills/ux-check")).unwrap(), t.join("skills/ux-check"));
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn macos_names_developer_tools_only_when_a_first_start_is_slow() {
+    let (top, repo) = clone("macos");
+    let run = |ms: &str, tmux: &str| setup(&top, &repo, "macos", &[("PRW_FIRST_START_MS", ms), ("PRW_FIRST_START_TMUX_MS", tmux)]);
+    let slow = run("4200", "50");
+    assert_eq!(slow.status.code(), Some(0), "{}", said(&slow));
+    assert!(said(&slow).contains("before it starts (4 s): add your terminal under System Settings › Privacy & Security › Developer Tools"), "{}", said(&slow));
+    let fast = run("130", "50");
+    assert_eq!(fast.status.code(), Some(0));
+    assert!(!said(&fast).contains("Developer Tools"), "{}", said(&fast));
+    let slow_tmux = said(&run("100", "3000"));
+    assert!(slow_tmux.contains("runners' tmux waits 3 s for a new program: list /bin/bash and the tmux program under System Settings › Privacy & Security › Developer Tools"), "{slow_tmux}");
+    assert!(said(&run("100", "90")).contains("start at once in the runners' tmux"));
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
+fn a_wrong_part_prints_the_parts_and_exits_2() {
+    let (top, repo) = clone("wrong");
+    let out = setup(&top, &repo, "nonsense", &[]);
+    assert_eq!(out.status.code(), Some(2), "{}", said(&out));
+    let text = said(&out);
+    for part in ["work", "state", "agent", "board", "hooks", "memory", "githooks", "rust", "mirror", "sonar", "ci", "macos", "check"] {
+        assert!(text.contains(&format!("\n{part} ")) || text.starts_with(&format!("{part} ")), "{part} missing in: {text}");
+    }
+    let _ = fs::remove_dir_all(&top);
+}

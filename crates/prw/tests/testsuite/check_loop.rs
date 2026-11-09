@@ -4,6 +4,12 @@
 //! steps, Manual with Check now, the hours, GitHub unreachable, and the power.
 use crate::common;
 
+mod errors;
+mod mainred;
+mod page;
+mod refs;
+mod sessions;
+
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;

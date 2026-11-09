@@ -5278,6 +5278,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "Next build about 18:12"; the callout keeps it too (the tools item devboard-goes-on). Why: the maintainer, with both
   lanes paused: "still unclear from devboard when builds resume, cause they're paused rn", then "yes" to the item,
   and, asked about the clash with "Once, in the callout": "Keep it, update 10-29".
+  Then (2026-11-09): both Usage charts draw the limits of the mode picked in "Builds may use", and each of the eight
+  modes has its own: pick another mode and the charts show its lines and marks. Each line's name, value and setting
+  show on hover. The green go-on ring is back on the Week chart, its time on hover only. Why: the maintainer,
+  2026-11-09 14:42, on the chart-limits dig: "picked mode but for every mode, I pick another, I see different stuff
+  in the chart", and "ok" to the ring.
 
 - **The dev board reads the state in Rust, inside the window (2026-10-29).** The window reads dev/state, the queue
   folder and the logs itself (serde_json), keeps the read in memory and reads a file again only when it changes.

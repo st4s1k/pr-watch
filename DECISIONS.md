@@ -6443,6 +6443,11 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   files and decisions that disagree.
   Then (2026-11-08, 19:30, the dev chat). A shared file alone is no reason to fold. On 2026-11-08 at 19:21 the overlap
   listed four unrelated items that only name dev/run-queue.sh. It folds only when both items change the same code for the same goal, or ask the same thing.
+  Then (2026-11-09, 17:51). The groom finds a lane with queued items and none it can build. It pins the item that
+  blocks the chain first in that item's own lane. It says so in one queue.log line and one dev chat line. It also
+  names a lane that finished nothing for 3 h with ready items. A named hold, such as the Bugs-first wait or the usage
+  gate, is given as the reason and not flagged. Why: on 2026-11-09 the refactor lane sat idle from 09:13, all 20
+  items behind tools code-shape-guard, and the groom did not see it. The maintainer kept the Bugs-first wait at 17:51.
 - **Background Claude jobs are jobs, not runners. One Jobs table shows when each runs, and each has its own cron line,
   model, effort and source (2026-11-07).** The groom, the docs sweep, the doctors and the errors triage have no lane
   and no items. The

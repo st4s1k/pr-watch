@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Ask for reviewers asks the repo's whole group
+
+- **Fixed** A new PR of yours now asks every member of its repo's reviewer group at once. You are left out. The
+  Activity line says "asked the group <name>, N people". Set `reviewer_group` on a repo entry, or
+  `default_reviewer_group` at the top, to a name from `groups`.
+- **Changed** With no group set, nothing changes. One recent reviewer is asked in turn.
+
 ## v1.331.18 · 2026-11-09
 
 ### The devboard's Next build time comes from the runner's own pause

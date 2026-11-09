@@ -165,6 +165,32 @@ pub fn ask_reviewers(state_dir: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// The reviewer group of the repo `name` (its `reviewer_group`, else the config's `default_reviewer_group`): its name
+/// and logins from `groups`; none when no group is set or it has no logins.
+pub fn reviewer_group(state_dir: &Path, name: &str) -> Option<(String, Vec<String>)> {
+    let config = config(state_dir);
+    let own = config["repos"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|entry| {
+            entry["name"].as_str() == Some(name)
+                || entry["repo"].as_str().and_then(|r| r.rsplit('/').next()) == Some(name)
+        })
+        .find_map(|entry| entry["reviewer_group"].as_str().filter(|g| !g.is_empty()));
+    let group = own.or_else(|| {
+        config["default_reviewer_group"]
+            .as_str()
+            .filter(|g| !g.is_empty())
+    })?;
+    let logins: Vec<String> = config["groups"][group]
+        .as_array()?
+        .iter()
+        .filter_map(|login| login.as_str().map(String::from))
+        .collect();
+    (!logins.is_empty()).then(|| (group.to_string(), logins))
+}
+
 /// Ask again after fixes (`ask_again.on`): on unless the config says off.
 pub fn ask_again(state_dir: &Path) -> bool {
     config(state_dir)["ask_again"]["on"]

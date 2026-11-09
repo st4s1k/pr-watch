@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed closing a change that only redrafts a reply
+
+- **Fixed** A fix session can now close a handed change that stages no code. `prw change-done <id> "<what you did>" --no-code`
+  marks it done without a staged diff. It was refused with "nothing is staged" when the change only redrafted a reply
+  with `prw comment`, so the change stayed open.
+
 ## v1.331.20 · 2026-11-09
 
 ### A review pass cannot mark a head it did not read

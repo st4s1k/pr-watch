@@ -393,6 +393,34 @@ fn what_prw_does_to_a_pr_part_two() {
         ],
     ));
     assert_eq!(state_of(&w, "h1"), "fixed_locally");
+    one_line(&prw(
+        &w,
+        T20,
+        &["change", "orders", "167", "redraft the reply"],
+    ));
+    refused(&prw(
+        &w,
+        T20,
+        &["change-done", "orders", "167", "h3", "redrafted"],
+    ));
+    assert_eq!(
+        state_of(&w, "h3"),
+        "open",
+        "nothing staged, no --no-code: refused"
+    );
+    one_line(&prw(
+        &w,
+        T20,
+        &[
+            "change-done",
+            "orders",
+            "167",
+            "h3",
+            "redrafted",
+            "--no-code",
+        ],
+    ));
+    assert_eq!(state_of(&w, "h3"), "fixed_locally");
     let now = w.run(
         &[("PR_WATCH_BACKGROUND", FIX)],
         "",

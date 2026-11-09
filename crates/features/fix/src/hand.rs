@@ -130,14 +130,14 @@ fn lend(ctx: &Ctx, state_dir: &Path, (repo, number): (&str, u64)) -> Result<(), 
     })
 }
 
-/// `prw change-done <id> <what you did> [--folder <path>]`: the change is made and staged in the worktree.
+/// `prw change-done <id> <what you did> [--folder <path> | --no-code]`: the change is made and staged in the worktree;
+/// `--no-code` is for a change that stages nothing (a reply redrafted with `prw comment`).
 pub fn done(
     ctx: &mut Ctx,
     state_dir: &Path,
     (repo, number): (&str, u64),
-    id: &str,
-    did: &str,
-    folder: Option<&str>,
+    (id, did): (&str, &str),
+    (folder, no_code): (Option<&str>, bool),
 ) -> Result<String, Failure> {
     let key = key_of(repo, number);
     let job = fix_job(ctx, &key)?;
@@ -147,7 +147,9 @@ pub fn done(
     if !is_change {
         return Err(refused(format!("{key} has no change {id}")));
     }
-    crate::staged(&place(folder)?)?;
+    if !no_code {
+        crate::staged(&place(folder)?)?;
+    }
     fixes::fixed(ctx, &key, id, &job)?;
     if let Some(finding) = keep::note_get(ctx.conn, RIDES, &format!("{key}/{id}"))? {
         let waits = items::list(ctx, &key)?

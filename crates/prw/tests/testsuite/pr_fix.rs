@@ -420,7 +420,11 @@ fn what_prw_does_to_a_pr_part_two() {
             "--no-code",
         ],
     ));
-    assert_eq!(state_of(&w, "h3"), "fixed_locally");
+    assert_eq!(
+        state_of(&w, "h3"),
+        "done",
+        "a change closed with --no-code has nothing to push"
+    );
     let now = w.run(
         &[("PR_WATCH_BACKGROUND", FIX)],
         "",
@@ -525,6 +529,7 @@ fn what_prw_does_to_a_pr_part_two() {
         "{posted:?}"
     );
     assert_eq!(state_of(&w, "f1"), "pushed");
+    assert_eq!(state_of(&w, "h3"), "done", "the push leaves it done");
     assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
 
     // the card's presses: Send reaches the fix session that holds the PR (never the ticket's), Auto-fix is the PR's switch

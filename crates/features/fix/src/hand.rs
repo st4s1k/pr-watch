@@ -159,7 +159,24 @@ pub fn done(
             fixes::fixed(ctx, &key, &finding, &job)?;
         }
     }
+    if no_code {
+        // nothing is staged, so nothing waits for a push: the change is done (the move `nopush` makes)
+        items::mov(
+            ctx,
+            &key,
+            id,
+            "applied",
+            &format!("session:{job}"),
+            &job,
+            None,
+        )?;
+    }
     keep::note_put(ctx.conn, "said", &format!("{key}/{id}"), did)?;
     lend(ctx, state_dir, (repo, number))?;
-    Ok(format!("{key}: {id} done, fixed locally\n"))
+    let end = if no_code {
+        "done"
+    } else {
+        "done, fixed locally"
+    };
+    Ok(format!("{key}: {id} {end}\n"))
 }

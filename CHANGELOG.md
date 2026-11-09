@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Approved teammate PRs go to Quiet again
+- **Fixed** A teammate's PR that is approved on GitHub, with nothing owed by the author, sits in Quiet again. So does a PR
+  whose Comments-only pass left nothing open. A new push or a reply puts it back in Your turn.
+- **Fixed** A PR that a rule in Settings leaves out sits in Not reviewed again, folded, and is never in Your turn.
+
 ## v1.331.7 · 2026-11-09
 
 ### The Stages map draws every arrow straight across or down

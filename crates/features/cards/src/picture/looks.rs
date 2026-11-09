@@ -22,15 +22,6 @@ fn faults(name: &str, layout: &Layout) -> Vec<String> {
         .collect()
 }
 
-fn slanted(name: &str, layout: &Layout) -> Vec<String> {
-    let table = kept(name);
-    Map::from_config(name, name, &table, layout)
-        .slanted()
-        .iter()
-        .map(ToString::to_string)
-        .collect()
-}
-
 fn kept(name: &str) -> TableDef {
     registry()
         .table(name)
@@ -44,14 +35,8 @@ fn the_prs_layout_gets_nothing_wrong() {
 }
 
 #[test]
-fn no_arrow_of_the_prs_layout_runs_on_a_slant() {
-    assert_eq!(slanted("pr", &PR), Vec::<String>::new());
-}
-
-#[test]
 fn the_review_passs_layout_gets_nothing_wrong_and_nothing_slants() {
     assert_eq!(faults("pass", &PASS), Vec::<String>::new());
-    assert_eq!(slanted("pass", &PASS), Vec::<String>::new());
     let table = kept("pass");
     let svg = Map::from_config("review", "A review's states", &table, &PASS).svg();
     // seven pairs of states and the start, each on its own line
@@ -203,19 +188,28 @@ fn two_arrows_on_one_line_are_refused() {
 }
 #[test]
 fn an_arrow_on_a_slant_is_refused() {
-    let layout = Layout {
-        routes: &[],
-        boxes: PR.boxes,
-        groups: PR.groups,
-        starts: PR.starts,
-        sides: PR.sides,
-        lands: PR.lands,
-        says: PR.says,
-        view: PR.view,
-    };
-    let found = slanted("pr", &layout);
+    let found = changed(|layout| layout.routes = &[]);
     assert!(
         found.contains(&"the arrow fixing to your_call runs on a slant".to_string()),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_ticket_move_with_no_route_is_refused() {
+    let bare = Layout {
+        routes: &[],
+        boxes: STEP.boxes,
+        groups: STEP.groups,
+        starts: STEP.starts,
+        sides: STEP.sides,
+        lands: STEP.lands,
+        says: STEP.says,
+        view: STEP.view,
+    };
+    let found = faults("step", &bare);
+    assert!(
+        found.contains(&"the arrow stopped to read runs on a slant".to_string()),
         "{found:?}"
     );
 }

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The tickets' Stages map draws every arrow straight across or down
+
+- **Fixed** In a ticket's Stages popup, every arrow now runs straight across or down. Eight ran on a slant.
+- **Changed** The layout check refuses an arrow on a slant on every map, the tickets' map included.
+
 ## v1.331.27 · 2026-11-09
 
 ### Fixed `prw review threads` hiding replies

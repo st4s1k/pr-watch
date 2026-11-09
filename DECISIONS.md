@@ -4532,6 +4532,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   ticket-workflow joined Your instructions when part 4 shipped (v1.150.0, v1.151.0); a skill taken as rules only adds
   checks ("add extra checks only ok"), and there is no "replace pr-implement" option: Start in my session is the
   full-workflow path.
+  Then (2026-11-09 11:08) a move never goes back. Before it asks, and at each check of an open question, the ticket's
+  status is compared with the target by the board's column order. At or past the target, or in Jira's done category,
+  there is no question and no line, and an open question is withdrawn. A status on no column asks as before. Why:
+  API-4668 sat at Verified on Dev and the app asked to move it to Ready to Test. The maintainer: "it was already tested,
+  and there should't have been a move there, app's gotta read the jira status lifecycle and adapt", then "Queue it" and
+  "Nothing" for what such a row says.
 - **PR Watch logs the time worked on each subtask in Jira by itself (2026-11-04).** Every session on a subtask (plan,
   build, fix, check, conflict) logs its time on the subtask's key when it ends, never on the story's. The time is the
   session's span minus each stretch of over 15 minutes with no turn, so a night waiting for Build it or days waiting

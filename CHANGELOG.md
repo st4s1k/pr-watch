@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed the day's line after a mid-day switch to auto (daily)
+- **Fixed** Nothing changes for the app, only the dev board's Usage card. After a mid-day switch to auto (daily), the
+  day's line now starts at what the builds used by then. Builds go on within about an hour, not the next morning.
+
 ## v1.331.12 · 2026-11-09
 
 ### The review pass map draws each arrow on its own line

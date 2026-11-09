@@ -36,7 +36,7 @@ const readyFold = (() => {
   function callRow(m, found) {                          // Your call with comments open: one row says it, owner You, and opens to the comments (ui/owner/ yours())
     const parts = found.map(x => x.item);
     return {owner: "you", point: m.point, item: {kind: "ended", id: "ended", ref: NAMES[m.point - 1], mark: "act", glyph: "", severity: "", title: bare(m), fresh: false,
-      where: "", call: true, word: "", parts, begin: true}};
+      where: "", call: true, word: "", parts, begin: true, link: m.link}};   // link: the open comment on GitHub {text, url}
   }
   function rows(pr, view = ownerUi.view()) {            // [{owner (a ready row's), g (an item's group), point, item}], in the points' order
     const r = pr.ready;

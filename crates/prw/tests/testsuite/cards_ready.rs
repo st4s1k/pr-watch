@@ -202,3 +202,19 @@ fn the_call_row_says_one_fix_session_and_never_a_number_it_cannot_know() {
         "Fix sessions ended, 2 comments still open"
     );
 }
+
+#[test]
+fn the_call_row_links_the_first_open_comment_with_and_more_for_the_rest() {
+    let card = your_call_card(Some(2));
+    let call = card["ready"]["missing"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|point| point["point"] == 7)
+        .unwrap();
+    assert_eq!(
+        call["link"],
+        json!({"text": "ANN's comment and 1 more", "url": "https://github.com/acme/orders/pull/167#t-1"}),
+        "{call}"
+    );
+}

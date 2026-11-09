@@ -211,12 +211,13 @@ impl Map<'_> {
             self.routes(),
             self.arrows_and_words(),
             self.covered(),
+            self.slanted(),
         ]
         .concat()
     }
 
-    /// The arrows that run on a slant. Not part of `faults`: the tickets' map still has some.
-    pub fn slanted(&self) -> Vec<Fault> {
+    /// The arrows that run on a slant.
+    fn slanted(&self) -> Vec<Fault> {
         self.arrows
             .iter()
             .filter(|arrow| slants(&arrow.points))

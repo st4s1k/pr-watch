@@ -6313,6 +6313,20 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   the session is idle; a working one gets it after its turn, one held by a prompt gets nothing, and 10 minutes without a
   reply say "<name> has not answered yet". The story's `ticket-needed-done <id>` takes its own ask back; another
   story's is refused. A change asked through the door waits for rust-pr-flow.
+  Then (2026-11-09 14:04) each My PRs card and each opened My tickets row has a chat of its own, with your authority.
+  It unblocks its card and tells you the state of the card's sessions. Its head lists those sessions with their live
+  state, your own session first. A switch that can be flipped back flips at once, with Undo in the thread. A rebase,
+  a push, or a session start or stop is a step you press first. It shows the same rows as the card's dialog, plus
+  Scope and Undo. The chat may message your own session, and each message shows in the thread. While your session
+  holds the ticket, a pressed rebase runs as Rebase now does. The chat then tells your session to pull before its
+  next push. It may edit PR Watch's own comment on its PR, keeping the old body for Undo, never anyone else's. It
+  never merges without approval, never force pushes over the lease, and never acts on another card. Each action is an
+  Activity line, "you via chat". Chat shows only on an opened My tickets row. For card chats, the
+  sentences above no longer hold where they keep a chat from starting or stopping sessions, pushing, or messaging yours.
+  Why: the maintainer, 13:09: "I wanted a chat interface for the user to be able to chat with each PR or ticket, and
+  perform actions via chat, to unblock stuff like we are unblocking now". Then on mockup dev/mockups/card-chat/:
+  "One chat per card", "Switches at once, rest waits", "Yes, shown in the thread", "Rebase, then tell your session",
+  "Only on the opened row" and "Yes, with Undo" (topic card-chat).
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

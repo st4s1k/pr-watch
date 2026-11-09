@@ -140,3 +140,66 @@ fn right_after_its_own_rebase_a_reviewer_with_an_open_comment_is_asked_again_as_
     assert_eq!(sent.len(), 1, "{sent:?}");
     assert!(sent[0].contains("reviewers[]=ann"), "{sent:?}");
 }
+
+/// PR 167 of ticket ORD-5, ann already asked or not, then one check.
+fn group_check(s: &Sandbox, already: bool) {
+    ticket_session(s, "ORD-5");
+    let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
+    if already {
+        node["reviewRequests"] = json!({"nodes": [{"requestedReviewer": {"login": "ann"}}]});
+    }
+    open_prs_with(s, &[(number, node)], vec![search(), post()]);
+    check(s);
+}
+
+fn who(s: &Sandbox) -> Vec<String> {
+    let mut who: Vec<String> = asked(s)
+        .iter()
+        .filter_map(|call| call.rsplit("reviewers[]=").next().map(String::from))
+        .collect();
+    who.sort();
+    who
+}
+
+#[test]
+fn a_repos_group_is_asked_whole_and_you_are_left_out() {
+    let s = Sandbox::new(common::PRW);
+    s.config(&group_config(r#""reviewer_group": "team""#, ""));
+    group_check(&s, false);
+    assert_eq!(who(&s), ["ann", "bob", "dee", "eve"], "{:?}", asked(&s));
+    check(&s);
+    assert_eq!(asked(&s).len(), 4, "once per PR");
+}
+
+#[test]
+fn a_pr_with_someone_already_asked_asks_no_one_from_the_group() {
+    let s = Sandbox::new(common::PRW);
+    s.config(&group_config(r#""reviewer_group": "team""#, ""));
+    group_check(&s, true);
+    assert!(asked(&s).is_empty(), "{:?}", asked(&s));
+}
+
+fn group_config(repo_extra: &str, top: &str) -> String {
+    format!(
+        r#"{{"me": "me", "repos": [{{"repo": "acme/orders", "name": "orders", {repo_extra}}}], "auto_merge": {{"on": true}}, "groups": {{"team": ["ann", "bob", "me", "dee", "eve"]}}{top}}}"#
+    )
+}
+
+#[test]
+fn a_repo_with_no_group_of_its_own_asks_the_default_group() {
+    let s = Sandbox::new(common::PRW);
+    s.config(&group_config(
+        r#""folder": """#,
+        r#", "default_reviewer_group": "team""#,
+    ));
+    group_check(&s, false);
+    assert_eq!(who(&s), ["ann", "bob", "dee", "eve"], "{:?}", asked(&s));
+}
+
+#[test]
+fn with_no_group_at_all_one_reviewer_is_asked_in_turn() {
+    let s = Sandbox::new(common::PRW);
+    s.config(&group_config(r#""folder": """#, ""));
+    group_check(&s, false);
+    assert_eq!(who(&s).len(), 1, "{:?}", asked(&s));
+}

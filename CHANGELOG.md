@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.331.10 · 2026-11-09
 
 ### A plan or build session hands back a subtask with nothing to code
 - **Fixed** A subtask that is only a walk or a check by hand is handed back with `prw own <KEY> "<why>"`. My tickets says

@@ -858,8 +858,8 @@ A push, a reply, or a new PR in the same story can change an old comment's truth
 "`<author> resolved your comment on <path>`" is the author overruling that finding: never raise it
 again (the table below), then check whether anything else of ours is still open, and approve when
 nothing is. List your threads and check each against the **new** head — `outdated` only says the line
-moved. Each thread: its id, `open` or `resolved by <login>`, `outdated`, path:line and its first comment's id,
-then each comment (`<author>: <text>`):
+moved. Each thread: its id, `open` or `resolved by <login>`, `outdated`, path:line and its first comment's first line,
+then one indented line per reply (`<author>: <text>`), so a reply is never missed:
 
 <!-- one plain command per Bash call -->
 ```bash

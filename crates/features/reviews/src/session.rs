@@ -204,10 +204,14 @@ pub fn threads(repo: &Repo, number: u64) -> Said {
             .resolved_by
             .map_or("open".to_string(), |by| format!("resolved by {by}"));
         let outdated = if thread.outdated { " outdated" } else { "" };
+        let first = thread.comments.first().map_or("", |(_, body)| body);
         out.push_str(&format!(
-            "{} {state}{outdated} {} {}\n",
-            thread.id, thread.place, thread.first
+            "{} {state}{outdated} {} {first}\n",
+            thread.id, thread.place
         ));
+        for (author, body) in thread.comments.iter().skip(1) {
+            out.push_str(&format!("  {author}: {body}\n"));
+        }
     }
     Ok(out)
 }

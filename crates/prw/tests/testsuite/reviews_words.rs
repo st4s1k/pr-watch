@@ -35,7 +35,8 @@ fn world(s: &Sandbox, more: Vec<Value>) {
             &["reviewThreads"],
             json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": [
                 {"id": "t-1", "isResolved": false, "isOutdated": false, "path": "src/a.rs", "line": 4,
-                 "comments": {"nodes": [{"author": {"login": "me"}, "body": "Rename it."}]}},
+                 "comments": {"nodes": [{"author": {"login": "me"}, "body": "Rename it."},
+                    {"author": {"login": "vic"}, "body": "Done, see 15978.\nSecond line."}]}},
                 {"id": "t-2", "isResolved": true, "resolvedBy": {"login": "ann"}, "isOutdated": false,
                  "path": "src/b.rs", "line": 9,
                  "comments": {"nodes": [{"author": {"login": "me"}, "body": "Drop it."}]}},
@@ -191,6 +192,11 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
         threads.out
     );
     assert!(threads.out.contains("resolved by ann"), "{}", threads.out);
+    assert!(
+        threads.out.contains("\n  vic: Done, see 15978.\n"),
+        "a reply is missing: {}",
+        threads.out
+    );
     one_line(&prw(&s, "s1", &["review", "resolve", "orders", "t-1"]));
     one_line(&prw(&s, "s1", &["review", "hide", "orders", "301", "9002"]));
 

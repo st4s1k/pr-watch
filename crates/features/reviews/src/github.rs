@@ -30,7 +30,8 @@ pub struct Thread {
     pub resolved_by: Option<String>,
     pub outdated: bool,
     pub place: String,
-    pub first: String,
+    /// Every comment of the thread, oldest first: author and first line.
+    pub comments: Vec<(String, String)>,
 }
 
 fn say(failed: Failed) -> String {
@@ -172,7 +173,7 @@ pub fn delete_comment(repo: &Repo, id: &str) -> Result<(), String> {
     call(repo, &["api", &path, "-X", "DELETE"]).map(|_| ())
 }
 
-const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 1) { nodes { author { login } body } } } } } } }";
+const THREADS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id isResolved isOutdated path line resolvedBy { login } comments(first: 50) { nodes { author { login } body } } } } } } }";
 const RESOLVE: &str =
     "mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }";
 
@@ -213,13 +214,26 @@ pub fn threads(repo: &Repo, number: u64) -> Result<Vec<Thread>, String> {
                 node["path"].as_str().unwrap_or_default(),
                 node["line"].as_u64().unwrap_or(0)
             ),
-            first: node["comments"]["nodes"][0]["body"]
-                .as_str()
-                .unwrap_or_default()
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .into(),
+            comments: node["comments"]["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|comment| {
+                    (
+                        comment["author"]["login"]
+                            .as_str()
+                            .unwrap_or("someone")
+                            .into(),
+                        comment["body"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .lines()
+                            .next()
+                            .unwrap_or_default()
+                            .into(),
+                    )
+                })
+                .collect(),
         })
         .collect())
 }

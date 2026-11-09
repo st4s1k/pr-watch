@@ -1,6 +1,6 @@
 //! Ask for reviewers. Once per PR PR Watch's own session opened on a ticket, when prw first sees it with nobody asked:
-//! one person who reviewed the repo's PRs merged in the last 30 days, in turn by login (the switch `Ask for
-//! reviewers`). Again after a push: whoever's review the push left behind, once per push, once each of their comments
+//! the repo's reviewer group (`reviewer_group`, else `default_reviewer_group`), all at once; with no group, one
+//! person who reviewed the repo's PRs merged in the last 30 days, in turn by login (the switch `Ask for reviewers`). Again after a push: whoever's review the push left behind, once per push, once each of their comments
 //! is answered, inside the working hours (the switch `Ask again after fixes`); a push that only rebased leaves nobody
 //! behind. Never a bot, you or a draft. A request GitHub refuses (no
 //! collaborator, someone gone) counts as asked: the next in turn is tried.
@@ -151,6 +151,9 @@ fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Res
     if !picture.requested.is_empty() || reviewed {
         return keep::note_put(ctx.conn, ASKED, key, "seen");
     }
+    if let Some((group, logins)) = settings::reviewer_group(state_dir, &repo.name) {
+        return ask_group(ctx, state_dir, repo, key, (&group, logins));
+    }
     let since = clock::stamp(ctx.now - DAYS * clock::DAY);
     let names = match reviewers(repo, &since[..10]) {
         Ok(names) => names,
@@ -177,6 +180,35 @@ fn first(ctx: &mut Ctx, state_dir: &Path, repo: &Repo, picture: &Picture) -> Res
         }
     }
     keep::note_put(ctx.conn, ASKED, key, "nobody")
+}
+
+/// The whole reviewer group, once: every login in it but you and a bot. A login GitHub refuses counts as asked.
+fn ask_group(
+    ctx: &mut Ctx,
+    state_dir: &Path,
+    repo: &Repo,
+    key: &str,
+    (group, logins): (&str, Vec<String>),
+) -> Result<(), Failure> {
+    let mut asked = Vec::new();
+    for login in logins.into_iter().filter(|login| person(login, &repo.me)) {
+        match request(repo, number(key), &login) {
+            Ok(true) => asked.push(login),
+            Ok(false) => {}
+            Err(why) => {
+                not_asked(state_dir, key, &why);
+                return Ok(());
+            }
+        }
+    }
+    prw_errors::recovered(state_dir, &source(key));
+    keep::note_put(ctx.conn, ASKED, key, group)?;
+    let people = asked.len();
+    log::action(&format!(
+        "{key}: asked the group {group}, {people} {}",
+        if people == 1 { "person" } else { "people" }
+    ));
+    Ok(())
 }
 
 /// Each person's last review: a verdict or a comment, in the order GitHub gave them.

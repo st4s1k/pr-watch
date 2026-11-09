@@ -231,6 +231,7 @@ mod tickets_unsent;
 mod tickets_waiting;
 mod tickets_work;
 mod title_rename;
+mod trial_fills_base;
 mod update_branch;
 mod updates;
 mod usage;

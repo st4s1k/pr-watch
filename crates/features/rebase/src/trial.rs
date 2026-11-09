@@ -10,6 +10,8 @@ use prw_pr::picture::Picture;
 
 use crate::retarget::default_branch;
 
+type BaseFacts = (String, u32, String);
+
 /// Set `behind_main` and `conflicts` of each of your open PRs that the clone can judge.
 pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
     let Ok(git) = Git::find() else { return };
@@ -25,9 +27,14 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
             continue;
         };
         match look(&git, state_dir, &repo, picture) {
-            Ok(Some((behind, conflicts))) => {
+            Ok(Some((behind, conflicts, base_facts))) => {
                 picture.behind_main = behind;
                 picture.conflicts = conflicts;
+                if let Some((tip, behind_by, forked)) =
+                    base_facts.filter(|_| picture.tip.is_empty())
+                {
+                    (picture.tip, picture.behind_by, picture.forked) = (tip, behind_by, forked);
+                }
             }
             Ok(None) => {}
             Err(why) => log::action(&format!("{}: no trial merge: {why}", picture.key)),
@@ -35,14 +42,15 @@ pub fn run(state_dir: &Path, pictures: &mut [Picture]) {
     }
 }
 
-/// (behind its base, conflicts with it) for the picture's head. None: it is not on the default branch (a PR on another
-/// branch keeps GitHub's facts).
+/// (behind its base, conflicts with it, and when behind: the base's short head, how many commits it lacks, the short
+/// fork point) for the picture's head. None: it is not on the default branch (a PR on another branch keeps GitHub's
+/// facts).
 fn look(
     git: &Git,
     state_dir: &Path,
     repo: &Repo,
     picture: &Picture,
-) -> Result<Option<(bool, bool)>, String> {
+) -> Result<Option<(bool, bool, Option<BaseFacts>)>, String> {
     let clone = checkouts::clone_fetch(git, state_dir, repo, &[&picture.base, &picture.branch])?;
     if picture.base != default_branch(git, &clone) {
         return Ok(None);
@@ -59,5 +67,22 @@ fn look(
         )
         .is_err();
     let merges = git.merges(&clone, &base, &picture.head)?;
-    Ok(Some((behind, !merges)))
+    let facts = if behind {
+        base_facts(git, &clone, &base, &picture.head)
+    } else {
+        None
+    };
+    Ok(Some((behind, !merges, facts)))
+}
+
+/// The base's short head, how many of its commits `head` lacks and the short fork point, from the clone.
+fn base_facts(git: &Git, clone: &Path, base: &str, head: &str) -> Option<BaseFacts> {
+    let short = |what: &str| git.run(clone, &["rev-parse", "--short=7", what]).ok();
+    let lacks = git
+        .run(clone, &["rev-list", "--count", &format!("{head}..{base}")])
+        .ok()?
+        .parse()
+        .ok()?;
+    let forked = git.run(clone, &["merge-base", base, head]).ok()?;
+    Some((short(base)?, lacks, short(&forked)?))
 }

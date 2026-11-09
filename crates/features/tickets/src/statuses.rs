@@ -34,7 +34,7 @@ fn kept(conn: &Connection) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
-/// {"names", "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
+/// {"names", "ids": {status id: name}, "projects", "at"}: as kept; read again when `fresh`, a day old, or another site's or projects'.
 fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now: i64) -> Value {
     let site = settings::setting(state_dir, "jira_site")
         .as_str()
@@ -45,7 +45,8 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
     let projects = projects(&read::kept(conn));
     let was = kept(conn);
     let same = was["site"] == site.as_str() && was["projects"] == json!(projects);
-    let young = was["at"].as_i64().is_some_and(|at| now - at < clock::DAY);
+    let young =
+        was["at"].as_i64().is_some_and(|at| now - at < clock::DAY) && was["ids"].is_object();
     if same && !fresh && young {
         return was;
     }
@@ -57,6 +58,7 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
         return nothing;
     }
     let mut names: Vec<String> = Vec::new();
+    let mut ids = serde_json::Map::new();
     for project in &projects {
         match jira.get(&format!("/rest/api/3/project/{project}/statuses")) {
             Ok(listed) => {
@@ -66,10 +68,13 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
                     .flatten()
                     .flat_map(|kind| kind["statuses"].as_array().into_iter().flatten())
                 {
-                    if let Some(name) = status["name"]
-                        .as_str()
-                        .filter(|name| !names.iter().any(|seen| seen == name))
-                    {
+                    let Some(name) = status["name"].as_str() else {
+                        continue;
+                    };
+                    if let Some(id) = status["id"].as_str() {
+                        ids.insert(id.to_string(), json!(name));
+                    }
+                    if !names.iter().any(|seen| seen == name) {
                         names.push(name.to_string());
                     }
                 }
@@ -81,9 +86,21 @@ fn statuses(state_dir: &std::path::Path, conn: &mut Connection, fresh: bool, now
             }
         }
     }
-    let found = json!({"at": now, "site": site, "projects": projects, "names": names});
+    let found = json!({"at": now, "site": site, "projects": projects, "names": names, "ids": ids});
     let _ = keep::serve_put(conn, KEY, &found.to_string());
     found
+}
+
+/// {status id: name} of the kept statuses: how the board's columns, which list ids, are read.
+pub(crate) fn names_by_id(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    now: i64,
+) -> serde_json::Map<String, Value> {
+    statuses(state_dir, conn, false, now)["ids"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// The part's answer: {"names", "projects", "at", "rows": {point: {"status": a name or "—", "how"}}}.

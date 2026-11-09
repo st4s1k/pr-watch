@@ -12,6 +12,7 @@ mod card;
 mod changes;
 mod claims;
 mod cleanup;
+mod columns;
 mod comments;
 mod decisions;
 mod dialog;

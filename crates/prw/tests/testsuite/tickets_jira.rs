@@ -6,7 +6,7 @@
 use crate::common;
 
 use common::ghworld::{node, open_prs};
-use common::jiraworld::{base, check, issue, page, sandbox, start, SEARCH};
+use common::jiraworld::{base, board, check, issue, page, sandbox, start, SEARCH};
 use common::server::Server;
 use common::shape::reads;
 use common::PRW;
@@ -280,7 +280,15 @@ fn my_tickets_list_the_sprint_and_its_pr_opens_moves_a_ticket_by_two_transitions
         .json();
     assert_eq!(
         shown["names"],
-        json!(["To Do", "In Progress", "Pending", "Closed"])
+        json!([
+            "To Do",
+            "In Progress",
+            "Pending",
+            "Ready to Test",
+            "Verified on Dev",
+            "Closed",
+            "Blocked"
+        ])
     );
     assert_eq!(
         shown["rows"]["pr"],
@@ -604,4 +612,199 @@ fn with_no_login_the_tab_asks_to_connect_jira_and_no_check_reads_jira() {
     assert_eq!(shown["login"], false);
     assert_eq!(shown["note"], "Connect Jira to see your tickets.");
     assert!(jira.seen().is_empty());
+}
+
+/// API-2, a Task in sprint 42 at `status`, with a merged PR and the story point asked; the read says `read` (a status).
+fn story_world(
+    read: &[(&str, &str)],
+    live: (&str, &str),
+    qa: &[&str],
+    with_board: bool,
+) -> (FakeJira, Sandbox) {
+    let mut routes = base(&[issue(
+        "API-2",
+        "Add the thing",
+        "Task",
+        read[0],
+        Some("active"),
+    )]);
+    for later in &read[1..] {
+        routes.extend([
+            (
+                SEARCH.into(),
+                page(&[issue(
+                    "API-2",
+                    "Add the thing",
+                    "Task",
+                    *later,
+                    Some("active"),
+                )]),
+            ),
+            (SEARCH.into(), page(&[])),
+        ]);
+    }
+    routes.push((
+        "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+        ticket_status(live.0, live.1),
+    ));
+    for says in qa {
+        let body = if *says == "fail" {
+            "500 {}".to_string()
+        } else {
+            status_comment(says)
+        };
+        routes.push((
+            "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created".into(),
+            body,
+        ));
+    }
+    routes.extend([
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[
+                ("41", "Test", "Ready to Test", "indeterminate"),
+                ("31", "Close", "Closed", "done"),
+            ]),
+        ),
+        (
+            "POST /rest/api/3/issue/API-2/transitions".into(),
+            String::new(),
+        ),
+    ]);
+    if with_board {
+        routes.extend(board());
+    }
+    let jira = start(&routes);
+    let s = sandbox(
+        &jira,
+        moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "ask")),
+    );
+    pr(&s, true);
+    (jira, s)
+}
+
+#[test]
+fn a_ticket_at_or_past_its_target_is_not_asked() {
+    for (at, category, board, asks) in [
+        ("Verified on Dev", "indeterminate", true, false),
+        ("Ready to Test", "indeterminate", true, false),
+        ("Pending", "indeterminate", true, true),
+        ("Blocked", "indeterminate", true, true),
+        ("Verified on Dev", "indeterminate", false, true),
+    ] {
+        let (jira, s) = story_world(&[(at, category)], (at, category), &["Yes"], board);
+        check(&s);
+        let shown = tab(&s);
+        let said = &row(&shown, "API-2")["jira"];
+        assert_eq!(
+            said["ask"]["point"] == "story",
+            asks,
+            "{at}, board {board}: {shown:#}"
+        );
+        if asks {
+            assert!(said["text"]
+                .as_str()
+                .unwrap()
+                .ends_with("Move it to Ready to Test?"));
+        } else {
+            assert!(
+                said.is_null() || said["text"].as_str().unwrap_or("").is_empty(),
+                "{at}: {said}"
+            );
+        }
+        assert!(jira.writes().is_empty());
+    }
+}
+
+#[test]
+fn an_open_question_goes_when_the_ticket_is_done() {
+    let (jira, s) = story_world(
+        &[("Pending", "indeterminate"), ("Closed", "done")],
+        ("Closed", "done"),
+        &["Yes"],
+        true,
+    );
+    check(&s);
+    assert_eq!(row(&tab(&s), "API-2")["jira"]["ask"]["point"], "story");
+    check(&s);
+    let shown = tab(&s);
+    let said = &row(&shown, "API-2")["jira"];
+    assert!(
+        said.is_null() || (said["ask"].is_null() && said["text"].as_str().unwrap_or("").is_empty()),
+        "{shown:#}"
+    );
+    assert!(jira.writes().is_empty());
+}
+
+#[test]
+fn move_on_a_ticket_past_its_target_moves_nothing() {
+    let (jira, s) = story_world(
+        &[("Pending", "indeterminate")],
+        ("Verified on Dev", "indeterminate"),
+        &["Yes"],
+        true,
+    );
+    check(&s);
+    let server = Server::start(&s, &[]);
+    let said = server
+        .api(
+            "POST",
+            "/api/tickets/jiramove",
+            &json!({"key": "API-2", "point": "story", "yes": true}),
+        )
+        .json();
+    server.stop();
+    assert_eq!(said["ok"], true, "{said}");
+    assert!(jira.writes().is_empty(), "nothing sent");
+    assert!(row(&tab(&s), "API-2")["jira"]["ask"].is_null());
+}
+
+#[test]
+fn an_asked_move_asks_again_when_qa_cannot_test_it() {
+    let at = ("Pending", "indeterminate");
+    let (_jira, s) = story_world(&[at, at], at, &["Yes", "No"], true);
+    check(&s);
+    assert!(row(&tab(&s), "API-2")["jira"]["text"]
+        .as_str()
+        .unwrap()
+        .ends_with("Move it to Ready to Test?"));
+    let second = check(&s);
+    assert!(
+        second.to_string().contains("asks to move to Closed"),
+        "{second}"
+    );
+    let shown = tab(&s);
+    assert!(
+        row(&shown, "API-2")["jira"]["text"]
+            .as_str()
+            .unwrap()
+            .ends_with("Move it to Closed?"),
+        "{shown:#}"
+    );
+}
+
+#[test]
+fn an_asked_move_is_left_alone_when_the_qa_note_is_unchanged_or_unread() {
+    let at = ("Pending", "indeterminate");
+    for (qa, line) in [
+        (["Yes", "Yes"], "asks to move"),
+        (["Yes", "fail"], "its status comment was not read"),
+    ] {
+        let (_jira, s) = story_world(&[at, at], at, &qa, true);
+        check(&s);
+        let second = check(&s).to_string();
+        assert_eq!(
+            second.contains(line),
+            line != "asks to move",
+            "{qa:?}: {second}"
+        );
+        let shown = tab(&s);
+        assert!(
+            row(&shown, "API-2")["jira"]["text"]
+                .as_str()
+                .unwrap()
+                .ends_with("Move it to Ready to Test?"),
+            "{shown:#}"
+        );
+    }
 }

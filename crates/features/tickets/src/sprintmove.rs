@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 use crate::read;
 use crate::ticket::Ticket;
 
-const AGILE: &str = "/rest/agile/1.0";
+pub(crate) const AGILE: &str = "/rest/agile/1.0";
 const SOURCE: &str = "tickets";
 
 fn what(key: &str) -> String {
@@ -20,7 +20,7 @@ fn what(key: &str) -> String {
 }
 
 /// The row that moves: a subtask's story (its own row when the read has none), else the ticket.
-fn target<'a>(row: &'a Value, rows: &[&'a Value]) -> &'a Value {
+pub(crate) fn target<'a>(row: &'a Value, rows: &[&'a Value]) -> &'a Value {
     match row["parent"]["key"].as_str() {
         Some(story) => rows.iter().find(|one| one["key"] == story).unwrap_or(&row),
         None => row,

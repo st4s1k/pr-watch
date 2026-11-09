@@ -240,7 +240,11 @@ pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<Stri
     let git = Git::find().map_err(usage)?;
     let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
     let (_, out) = git
-        .read(&clone, &["show", &format!("refs/remotes/pr/{n}:{path}")], &[])
+        .read(
+            &clone,
+            &["show", &format!("refs/remotes/pr/{n}:{path}")],
+            &[],
+        )
         .map_err(|why| usage(said(why)))?;
     Ok(out)
 }

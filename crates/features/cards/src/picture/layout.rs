@@ -75,8 +75,8 @@ pub struct Say {
     pub words: &'static str,
 }
 
-/// A move into a state of a group, drawn to the group's frame: it comes back to where the PR was, or to its first
-/// state. `from`, `to` (a state of the group) and the group's name.
+/// A move between a state and a state of a group, drawn to or from the group's frame: it comes back to where the PR
+/// was, or to its first state. `from`, `to` (one of them a state of the group) and the group's name.
 pub struct Land {
     pub from: &'static str,
     pub to: &'static str,
@@ -116,6 +116,12 @@ impl Layout {
             .iter()
             .find(|land| land.from == from && land.to == to)
             .map(|land| land.group)
+    }
+
+    pub fn in_group(&self, group: &str, state: &str) -> bool {
+        self.groups
+            .iter()
+            .any(|one| one.name == group && one.members.contains(&state))
     }
 
     pub fn say(&self, from: &str, to: &str) -> Option<&'static str> {

@@ -46,8 +46,9 @@ const before = (line: string, start: number) => (stamp(line)?.getTime() ?? 0) < 
 
 // The step a running check is on, from the last of its step lines: cargo, the changed files' tests, or between steps
 function stepOf(rest: string[], sha: string): string {
-  const line = [...rest].reverse().find((l) => new RegExp(`  ${sha} (?:runs|passes|fails|parses)`).test(l))
+  const line = [...rest].reverse().find((l) => new RegExp(`  ${sha} (?:runs|passes|fails|parses|waits)`).test(l))
   if (!line) return ''
+  if (line.includes(' waits for the cargo lock')) return 'lock'
   return line.includes(' runs cargo') ? 'cargo' : line.includes("runs its changed files' tests") ? 'tests' : ''
 }
 

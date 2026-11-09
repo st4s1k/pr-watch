@@ -284,6 +284,7 @@ fn the_lane_line_is_below_the_top_bar() {
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
+        check_logs: vec![],
         vip: false,
     };
     common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));
@@ -359,6 +360,7 @@ fn running(vip: bool) -> H {
         since: "10:00".into(),
         by: None,
         release_eta: String::new(),
+        check_logs: vec![],
         vip,
     };
     common::flight(&mut r, "refactor", |f| *f = InFlight::Item(flight));

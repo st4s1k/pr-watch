@@ -76,6 +76,7 @@ pub fn step(flight: &Flight) -> Option<String> {
         (StageName::Build, _, "") => "Building".into(),
         (StageName::Build, _, since) => format!("Building · since {since}"),
         (StageName::Check, "", _) => "Checking".into(),
+        (StageName::Check, "lock", _) => "Checking · waits for the cargo lock".into(),
         (StageName::Check, on, _) => format!("Checking · {on}"),
         (StageName::Push, ..) => "Pushing".into(),
         (StageName::Merge, ..) => "Merging".into(),

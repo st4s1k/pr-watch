@@ -184,6 +184,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
 - The last run of the tests job is in Test runs (since v1.265.28), not in the Tests heading. The lane's title row holds only the pill and the counts. In flight is the tests runner (Session, Pause runner);
   a part Test runs under it holds Last run, SonarQube, and Start job, Pause job, Resume job and Log in its title row. The running bar and the list of failed test names went with the card; the suite log has
   them.
+- In flight's Check is a link (a flat button, 22 pt high) once it runs: a press opens its Check log under the card (`checklog.rs`), read on a thread of its own, read again every 2 s while the check runs (a "live" pill), with a step dropdown when the check has more than one log, the failures first and the last 30 lines, or "log removed" when the file is gone; Close log shuts it. Push and Live stay plain and say on hover that they open nothing. While the runner waits for the cargo lock, the Check says "waits for the cargo lock", not "cargo runs".
 - Built in 3 parts (2026-10-24: "every section with a queue should have in flight, queue, done (forever until mark all
   as seen), parked (with un park on hover, and park on hover from queue somehow)"). Part 1: the headings, the top
   group, the Tests heading. Part 2: Done in every lane, Mark all seen, "N done" on every heading. Part 3 (built): Parked

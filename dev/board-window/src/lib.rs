@@ -9,6 +9,7 @@ mod area;
 mod budget;
 pub mod bundle;
 pub mod cmds;
+mod checklog;
 pub mod seen;
 pub mod cards;
 mod cells;
@@ -147,6 +148,7 @@ pub struct Board {
     pub tools: Option<PathBuf>, // the tools folder: the suite log is read from there, on a thread of its own
     pub web: String, // pr-watch's web address, for the links to a release's page and a commit's (links.rs); "" when unknown
     pub suite: Option<Result<SuiteLog, String>>, // the tests job's log, opened under its card, or why it cannot be
+    pub check: Option<checklog::Open>, // the check's log, opened under In flight by a press on Check (checklog.rs)
     pub session: Option<sessionview::View>, // the session whose steps show under a card (sessionview.rs)
     pub later_seen: HashSet<String>, // the Later tables met: each starts folded once
     pub read_failed: bool,           // the last read failed: the board shows the one before
@@ -218,6 +220,7 @@ impl Board {
             tools: None,
             web: String::new(),
             suite: None,
+            check: None,
             session: None,
             later_seen: HashSet::new(),
             read_failed: false,

@@ -46,6 +46,8 @@ pub struct Record {
     /// How long a pause held each stage, seconds
     pub held: BTreeMap<String, u64>,
     pub failed: Option<Failed>,
+    /// The branch the item is built on ("tools/<name>"); none when the record names none
+    pub branch: String,
 }
 
 const FILE: &str = "state/tools-flight.json";
@@ -96,7 +98,7 @@ fn parse(said: &str) -> Result<Option<Record>, String> {
         Value::Object(_) => Some(Failed { what: text(&v["failed"], "what"), at: time("failed.at", &v["failed"]["at"])? }),
         _ => None,
     };
-    Ok(Some(Record { item: dots_off(&item), size, kind, by, stage, since, note: text(&v, "note"), at, held, failed }))
+    Ok(Some(Record { item: dots_off(&item), size, kind, by, stage, since, note: text(&v, "note"), at, held, failed, branch: text(&v, "branch") }))
 }
 
 /// The record whoever builds wrote: none when there is none or its stage is done; why it cannot be read otherwise
@@ -212,5 +214,6 @@ pub fn read(kept: &mut Kept, tools: &Path, record: &Result<Option<Record>, Strin
         by: Some(r.by),
         release_eta: String::new(),
         vip: is_vip(kept, tools, &r.item),
+        check_logs: Some(r.branch.trim_start_matches("tools/")).filter(|b| !b.is_empty()).map(|b| ("check".to_string(), format!("sessions/tools-check-{b}.log"))).into_iter().collect(),
     }))
 }

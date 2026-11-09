@@ -837,6 +837,7 @@ fn a_column_is_as_wide_as_its_widest_cell() {
     let row = h.get_by_label("yesterday 23:52").rect().center().y;
     let what = h // the nearest words to its right on the same row: the title
         .query_all(By::new().label_contains(""))
+        .filter(|n| egui_kittest::kittest::NodeT::accesskit_node(n).bounding_box().is_some()) // a node with no box (a hover-only cell) has no place
         .map(|n| n.rect())
         .filter(|r| (r.center().y - row).abs() < 4.0 && r.min.x > when + 5.0)
         .map(|r| r.min.x)

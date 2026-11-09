@@ -118,6 +118,7 @@ fn step_words(step: &str) -> &'static str {
     match step {
         "scripts" => "scripts being parsed",
         "cargo" => "cargo runs",
+        "lock" => "waits for the cargo lock",
         "tests" => "the changed files' tests run",
         _ => "checking",
     }

@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "The dev board's TypeScript reader and its tests",
   "author": {
     "name": "pr-watch maintainer"

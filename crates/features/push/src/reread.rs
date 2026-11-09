@@ -15,7 +15,7 @@ const LIMIT: Duration = Duration::from_secs(30);
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt author { login } } } } } }";
 const GONE: &str = "it is no longer on GitHub";
-pub(crate) const THERE: &str = "a reply of yours is there already";
+const THERE: &str = "a reply of yours is there already";
 
 /// What a thread has now: (who, when, yours) of each comment, oldest first.
 type Said = Vec<(String, i64, bool)>;
@@ -103,6 +103,12 @@ fn conversation(
         .collect()))
 }
 
+/// Why nothing is to be posted: the reply is no longer wanted (`Drop`), or it waits for a new word (`Hold`).
+pub enum Refusal {
+    Drop(String),
+    Hold(String),
+}
+
 /// Why nothing is to be posted on the reply's thread as GitHub has it now, or None. Err: GitHub was not read.
 pub fn refusal(
     gh: &Gh,
@@ -110,7 +116,7 @@ pub fn refusal(
     key: &str,
     reply: &Reply,
     thread: Option<&Thread>,
-) -> Result<Option<String>, String> {
+) -> Result<Option<Refusal>, String> {
     let number = key.rsplit_once('#').map_or("0", |(_, number)| number);
     let now = match thread.filter(|thread| !thread.kind.is_empty()) {
         Some(thread) => conversation(gh, repo, number, thread)?,
@@ -118,18 +124,20 @@ pub fn refusal(
     };
     let said = match now {
         Ok(said) => said,
-        Err(why) => return Ok(Some(why.into())),
+        Err(why) => return Ok(Some(Refusal::Drop(why.into()))),
     };
     if said.last().is_some_and(|(.., mine)| *mine)
         || said.iter().any(|(_, at, mine)| *mine && *at > reply.at)
     {
-        return Ok(Some(THERE.into()));
+        return Ok(Some(Refusal::Drop(THERE.into())));
     }
     Ok(said
         .iter()
         .rev()
         .find(|(_, at, mine)| !mine && *at > reply.at)
         .map(|(by, ..)| {
-            format!("{by} commented after your session's word, so it waits for a new one")
+            Refusal::Hold(format!(
+                "{by} commented after your session's word, so it waits for a new one"
+            ))
         }))
 }

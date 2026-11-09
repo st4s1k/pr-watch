@@ -38,6 +38,10 @@ pub const PASS_MARK: &str = "pass-mark";
 /// both kept at `<PR>/<thread>` for the card.
 pub const REPLY_POSTED_AT: &str = "reply-posted-at";
 pub const REPLY_UNSURE: &str = "reply-unsure";
+/// What a fix session says its push fixes (key: the PR), kept for the push; and that a push landed and the note's post
+/// did not, so the next check posts it.
+pub const PUSH_NOTE: &str = "push_note";
+pub const PUSH_NOTE_DUE: &str = "push_note_due";
 /// A ticket's questions for others (the tickets crate writes them; the cards read the ones that block).
 pub const QUESTIONS: &str = "ticket-questions";
 /// The note of the head a red required check was run again at (key: the PR).

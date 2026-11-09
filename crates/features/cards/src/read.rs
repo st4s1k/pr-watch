@@ -105,8 +105,11 @@ pub struct Card {
     pub pass_head: String,
     /// The author as people read them: the name GitHub gave, else the login.
     pub author_name: String,
-    /// A rule says this author's PRs are not reviewed here (Settings, level `none`): nothing waits for you on it.
-    pub not_reviewed: bool,
+    /// What a pass of it runs at (`full`, `comments` or `none`: a rule says this author's PRs are not reviewed here,
+    /// nothing waits for you on it); empty before `all_in` read it.
+    pub level: &'static str,
+    /// What decided the level, as the card's tooltip says it.
+    pub level_why: String,
     /// How many fix sessions PR Watch started for the PR's fix job; none known before it started one.
     pub fix_starts: Option<u32>,
 }
@@ -237,7 +240,8 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
                 .unwrap_or_default(),
             pass_head: keep::note_get(conn, PASS_ENDED, &kept.key)?.unwrap_or_default(),
             author_name,
-            not_reviewed: false,
+            level: "",
+            level_why: String::new(),
             fix_starts: fix_starts(conn, &kept_key)?,
             repo: repo.into(),
             number: number.parse().unwrap_or(0),
@@ -294,8 +298,9 @@ pub fn all_in(
 ) -> Result<Vec<Card>, Failure> {
     let mut cards = all(conn, reg)?;
     for card in &mut cards {
-        card.not_reviewed =
-            prw_settings::level::of(state_dir, &card.repo, &card.pic.author).level == "none";
+        let level = prw_settings::level::of(state_dir, &card.repo, &card.pic.author);
+        card.level = level.pass();
+        card.level_why = level.why;
         let auto_fix = prw_core::settings::auto_fix(state_dir);
         let stay = (card.key.as_str(), card.state.as_str(), card.since);
         if let Some(who) = prw_pr::autofix::waits_on(conn, auto_fix, stay) {

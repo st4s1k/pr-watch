@@ -123,6 +123,7 @@ mod release_cut;
 mod reply_answered;
 mod reply_drop;
 mod reply_in_old_thread;
+mod review_bands;
 mod review_card_look;
 mod review_wait_no_park;
 mod review_words;

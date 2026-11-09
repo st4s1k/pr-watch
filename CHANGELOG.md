@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review recheck reads only what changed since the last review
+
+- **Fixed** A private review that checks a PR again now reads only the new commits. Its `range:` line names
+  `prw read pr <repo> <n> range <old> <new>`, which prints the changes between the two heads. Before, the session
+  had no way to diff them and read the whole PR again.
+- **Added** `prw read pr <repo> <n> range <old> <new>` prints the changes between two heads of a PR.
+
 ## v1.331.25 · 2026-11-09
 
 ### Fixed the review pass naming only the short repo to `gh -R`

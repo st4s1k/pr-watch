@@ -80,7 +80,7 @@ user is leaving themselves comments".
   ticket, as PR Watch's session on it had them: a finding never asks for what they rule out, such as a title, a PR
   state or a layout they set) and `the story's decisions:` (below).
 - **Later reviews:** after the first private review, self-start lists the earlier findings. Read what changed since
-  (`git log`, `git diff <old>..<new>` of the head you reviewed, or `git range-diff --creation-factor=100 origin/<base>
+  (`prw read pr <repo> <n> range <old> <new>` for the head you reviewed, or `git range-diff --creation-factor=100 origin/<base>
   <old> <new>` after a rebase or a rewrite: each commit paired with its old self, however much its patch changed) and
   the code those lines call and that calls them (a fix that breaks its neighbour is found); check each earlier
   finding: fixed, still there, or no longer true; one marked done or not relevant is settled, never raised again. A new
@@ -160,7 +160,7 @@ user is leaving themselves comments".
   the rows the change touches, and leave out `acs_from`, `acs_key` and `acs_numbered`. A fetch that failed: leave out
   `acs` and `acs_from`; the next pass reads the ticket again.
 - **The pass:** self-start's `pass:` line says what this pass is. A recheck names the head the last review read and
-  prints the `range:` to read (`git diff <old>..<new>`, or `git range-diff` after a rebase or a rewrite). A full
+  prints the `range:` to read (`prw read pr <repo> <n> range <old> <new>`, or `git range-diff` after a rebase or a rewrite). A full
   review says why: the first one of the PR, or Review now at a head reviewed before. Review it all then.
 - **Settling a finding with your session:** your session may answer a finding with a better fix or with evidence.
   Give your verdict on its answer with one command: `prw review settle <repo> <pr> <id> agreed "<the fix in a few

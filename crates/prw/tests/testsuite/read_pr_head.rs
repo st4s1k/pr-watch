@@ -82,3 +82,41 @@ fn a_file_only_on_the_pr_head_is_read_there_and_a_long_diff_is_paged_with_its_ne
         2
     );
 }
+
+#[test]
+fn a_recheck_reads_only_what_changed_between_the_last_reviewed_head_and_the_new_one() {
+    let jira = jira_with_create(&[story("API-5121", "Add the void flag to orders")]);
+    let w = world_of(&jira, &[("acme/orders", "orders")]);
+    let remote = common::gitworld::remote(&w.s);
+    let old = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
+    std::fs::write(
+        remote.teammate.join("later.txt"),
+        "pushed after the review\n",
+    )
+    .unwrap();
+    git(&w.s, &remote.teammate, &["add", "later.txt"]);
+    git(&w.s, &remote.teammate, &["commit", "-q", "-m", "later"]);
+    let new = git(&w.s, &remote.teammate, &["rev-parse", "HEAD"]);
+    git(
+        &w.s,
+        &remote.teammate,
+        &["push", "-q", "origin", "HEAD:refs/pull/190/head"],
+    );
+
+    let range =
+        w.s.prw(&["read", "pr", "orders", "190", "range", &old, &new]);
+    assert_eq!(range.code, 0, "{}", range.err);
+    assert!(
+        range.out.contains("+pushed after the review"),
+        "{}",
+        range.out
+    );
+    assert!(
+        !range.out.contains("the thing"),
+        "only the new commit: {}",
+        range.out
+    );
+    let bad =
+        w.s.prw(&["read", "pr", "orders", "190", "range", "--output=x", &new]);
+    assert_eq!(bad.code, 2, "{}", bad.out);
+}

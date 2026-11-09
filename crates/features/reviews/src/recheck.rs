@@ -18,7 +18,7 @@ fn short(sha: &str) -> &str {
 
 /// The `pass:` line, and a recheck's `range:` line. `since`: the head the last private review read (none: the PR was
 /// never reviewed here); `head`: the head now; `base`: the PR's base branch.
-pub fn lines(repo: &Repo, base: &str, (since, head): (&str, &str)) -> Vec<String> {
+pub fn lines(repo: &Repo, number: u64, base: &str, (since, head): (&str, &str)) -> Vec<String> {
     if since.is_empty() {
         return vec!["pass: a full review: the first private review of this PR".into()];
     }
@@ -32,7 +32,10 @@ pub fn lines(repo: &Repo, base: &str, (since, head): (&str, &str)) -> Vec<String
     let ahead = github::compare(repo, since, head)
         .is_ok_and(|status| status == "ahead" || status == "identical");
     let range = if ahead {
-        format!("range: git diff {since}..{head} (what changed since the last review; git log {since}..{head} lists its commits; a bad revision: git fetch origin first)")
+        format!(
+            "range: `prw read pr {} {number} range {since} {head}` (what changed since the last review)",
+            repo.name
+        )
     } else {
         format!("range: git range-diff {PAIRED} origin/{base} {since} {head} (the PR's commits at the last review against its commits now, each paired with its old self however much its patch changed: rebased or rewritten since; a bad revision: git fetch origin first)")
     };

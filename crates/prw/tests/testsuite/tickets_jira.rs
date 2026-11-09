@@ -6,7 +6,7 @@
 use crate::common;
 
 use common::ghworld::{node, open_prs};
-use common::jiraworld::{base, board, check, issue, page, sandbox, start, SEARCH};
+use common::jiraworld::{base, board, check, issue, page, sandbox, sandbox_full, start, SEARCH};
 use common::server::Server;
 use common::shape::reads;
 use common::PRW;
@@ -807,4 +807,130 @@ fn an_asked_move_is_left_alone_when_the_qa_note_is_unchanged_or_unread() {
             "{shown:#}"
         );
     }
+}
+
+const ASK: (&str, &str) = ("Ready to Test", "ask");
+
+/// A merged PR on API-2, a lone Task (story row) or a subtask of API-1 (merge row), whose rows say `how`; the QA note
+/// of the Task, or of its story, says `qa`; `full` is the top Fully automatic switch.
+fn full_world(subtask: bool, row: (&str, &str), qa: &str, full: bool) -> (FakeJira, Sandbox) {
+    let mut mine = vec![issue(
+        "API-2",
+        "Add the thing",
+        if subtask { "Sub-task" } else { "Task" },
+        ("Pending", "indeterminate"),
+        Some("active"),
+    )];
+    let comments = if subtask {
+        mine[0]["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The story"}});
+        mine.push(issue(
+            "API-1",
+            "The story",
+            "Story",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        ));
+        "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created"
+    } else {
+        "GET /rest/api/3/issue/API-2/comment?startAt=0&maxResults=100&orderBy=-created"
+    };
+    let mut routes = base(&mine);
+    routes.extend([(SEARCH.into(), page(&mine)), (SEARCH.into(), page(&[]))]);
+    routes.extend([
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("Pending", "indeterminate"),
+        ),
+        (comments.into(), status_comment(qa)),
+        // a second check reads the same again
+        (
+            "GET /rest/api/3/issue/API-2?fields=status,issuetype,project".into(),
+            ticket_status("Pending", "indeterminate"),
+        ),
+        (comments.into(), status_comment(qa)),
+        (
+            "GET /rest/api/3/issue/API-2/transitions".into(),
+            transitions(&[
+                ("41", "Test", "Ready to Test", "indeterminate"),
+                ("31", "Close", "Closed", "done"),
+            ]),
+        ),
+        (
+            "POST /rest/api/3/issue/API-2/transitions".into(),
+            String::new(),
+        ),
+    ]);
+    routes.extend(board());
+    let jira = start(&routes);
+    let (merge, story) = if subtask {
+        (row, ("—", "auto"))
+    } else {
+        (("—", "auto"), row)
+    };
+    let s = sandbox_full(&jira, moves(("—", "auto"), merge, story), full);
+    pr(&s, true);
+    (jira, s)
+}
+
+fn asked_on_row(s: &Sandbox) -> bool {
+    tab(s).to_string().contains("Move it to")
+}
+
+#[test]
+fn fully_automatic_moves_a_merged_ticket_with_no_ask_whatever_its_row_says() {
+    // (subtask, QA says, the transition made)
+    for (subtask, qa, moved) in [
+        (false, "Yes", "41"),
+        (true, "Yes", "41"),
+        (false, "No", "31"),
+    ] {
+        let (jira, s) = full_world(subtask, ASK, qa, true);
+        check(&s);
+        assert_eq!(
+            sent(&jira),
+            [(
+                "/rest/api/3/issue/API-2/transitions".to_string(),
+                moved.to_string()
+            )],
+            "subtask {subtask}, QA says {qa}"
+        );
+        assert!(!asked_on_row(&s), "subtask {subtask}, QA says {qa}");
+    }
+}
+
+#[test]
+fn with_fully_automatic_off_the_row_still_asks() {
+    let (jira, s) = full_world(false, ASK, "Yes", false);
+    check(&s);
+    assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+    assert!(asked_on_row(&s));
+}
+
+#[test]
+fn fully_automatic_leaves_a_row_with_no_move_alone() {
+    let (jira, s) = full_world(false, ("—", "ask"), "Yes", true);
+    check(&s);
+    assert!(jira.writes().is_empty(), "{:?}", jira.writes());
+}
+
+#[test]
+fn a_move_asked_before_fully_automatic_was_turned_on_is_made_at_the_next_check() {
+    let (jira, s) = full_world(false, ASK, "Yes", false);
+    check(&s);
+    assert!(asked_on_row(&s));
+    s.config(
+        &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "tickets": {"auto_full": true,
+                "jira_moves": moves(("—", "auto"), ("—", "auto"), ("Ready to Test", "ask"))}})
+        .to_string(),
+    );
+    check(&s);
+    assert_eq!(
+        sent(&jira),
+        [(
+            "/rest/api/3/issue/API-2/transitions".to_string(),
+            "41".to_string()
+        )]
+    );
+    assert!(!asked_on_row(&s));
 }

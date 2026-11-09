@@ -38,16 +38,17 @@ pub fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
     !r.building && list.iter().any(|(_, w)| !act(w, r).is_empty())
 }
 
-/// A row's actions; a VIP row's VIP takes it back, in the terminal board's word (the maintainer, 2026-10-27;
+/// A row's actions; a VIP row's VIP takes it back (a lifted row's takes back the mark that lifts it, and names it), in the terminal board's word (the maintainer, 2026-10-27;
 /// 2026-10-29: "VIP item has a VIP button?"), and the paused row's Pause here takes the pause away (Unpause)
 pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
     for &(icon, orig) in list.iter().filter(|(_, w)| !act(w, r).is_empty()) {
-        let (icon, words) = match orig {
-            "VIP" if r.vip => (Icon::Unvip, "un-VIP"),
-            "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Unpause"),
-            _ => (icon, orig),
+        let (icon, words) = match (orig, &r.lifter) {
+            ("VIP", Some(by)) if r.vip => (Icon::Unvip, format!("un-VIP {}", by.title)),
+            ("VIP", None) if r.vip => (Icon::Unvip, "un-VIP".to_string()),
+            ("Pause here", _) if r.pause == PauseMark::Yours => (Icon::Close, "Unpause".to_string()),
+            _ => (icon, orig.to_string()),
         };
-        row_action(ui, b, icon, words, &r.title, act(orig, r));
+        row_action(ui, b, icon, &words, &r.title, act(orig, r));
     }
 }
 
@@ -86,9 +87,21 @@ pub fn tint(ui: &Ui, r: &Row, first: bool) {
         p.rect_filled(strip, 0.0, VIOLET.gamma_multiply(0.10));
         if first {
             p.rect_filled(Rect::from_min_size(strip.min, vec2(2.0, strip.height())), 0.0, VIOLET);
+            if let Some(by) = &r.lifter {
+                why_vip(ui, strip, &by.title);
+            }
         }
     }
     if r.pause != PauseMark::None {
         p.rect_filled(strip, 0.0, AMBER.gamma_multiply(0.12));
     }
+}
+
+/// The hover of a lifted row's violet bar: which marked item needs it. The bar stays as it is drawn; only its place answers
+fn why_vip(ui: &Ui, strip: Rect, marked: &str) {
+    let hover = format!("VIP because {marked} needs it");
+    let place = Rect::from_min_size(strip.min, vec2(8.0, strip.height()));
+    let mark = ui.interact(place, ui.scope_id().with("vip-why"), egui::Sense::hover()).on_hover_text(&hover);
+    mark.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &hover));
+    own_tip(&mark);
 }

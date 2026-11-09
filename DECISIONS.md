@@ -3772,6 +3772,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   still release. This reverses "features never wait for bug fixes". Why: the maintainer (2026-10-26): "bugs are more
   important than new features btw", then "no release and new feature untill bug queue is empty"; asked whether the one
   feature in its last tests (the tinted Stages button, 4e87457) may still ship: "Let Stages ship, rule from now".
+  Then (2026-11-09 19:41) the feature runner waits only for the bugs above the release mark, not for bugs queued
+  after it. Why: the maintainer said yes at 19:41, since new bugs kept the feature lane shut (topic bug-freeze-line).
 - **The tests job's failures have their own queue and runner.** Each test that fails in a release and again in its
   rerun, and each flaky test, is queued in `dev/tests-work.md` (`queue-add.py --lane tests`, `inbox/tests/`), not in the
   Bugs; a fourth runner, the tests runner (tmux pr-watch-testfix, LANE=testfix), works it with the bug runner's loop, in
@@ -3845,6 +3847,13 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   should've waited for the next actual app changes, bugs queue are for the patch version, feature queue is for the
   minor version, tests queue just fixes tests as many as possible until the next release, but shouldn't be visible for
   the user popup card"; then chose "Lane rule + cut check" (2026-10-26).
+  Then (2026-11-09 19:41) a release waits for the bugs queued at the last release, not for newer ones. At each
+  release PR Watch notes the bugs queued then. The next release waits until those are done, and then the note moves
+  to everything queued at that moment. A release mark sits on the first Bugs row that is not in the release. That row
+  and all under it wait, as the pause mark marks the row where the pause starts. When the usage gate holds the
+  builds, a release goes out anyway 3 hours after the last one. Why: the maintainer, 19:15, wanted releases to wait
+  for the bugs already queued, but not for new bugs. At 19:41 the maintainer said yes to all three questions. The mark
+  moves by itself, a release goes out after 3 hours, and features wait as below. Both marks mark a row, not a line.
 - **One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.** The
   picture scripts live in `docs/development/`. Settings has a folder per section (`docs/configuration/<section>/`),
   the dashboard one per part (`docs/using/<part>/`: what it is for first, then each control); an item that adds or

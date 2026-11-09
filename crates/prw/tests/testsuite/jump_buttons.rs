@@ -46,5 +46,8 @@ fn the_my_tickets_jump_on_a_group_card_is_the_same_button_as_my_prs_on_my_ticket
     assert_eq!(got["border"], "1px", "a bordered button: {got}");
     assert_eq!(got["chevron"], true, "the chevron comes from CSS: {got}");
     assert_eq!(got["same"], true, "the look and height of My PRs': {got}");
-    assert_eq!(got["unlisted"], true, "none when the tab does not list it: {got}");
+    assert_eq!(
+        got["unlisted"], true,
+        "none when the tab does not list it: {got}"
+    );
 }

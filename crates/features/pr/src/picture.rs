@@ -145,6 +145,11 @@ pub struct Thread {
 }
 
 impl Thread {
+    /// Work for a session: the comment's last word is not ours and you did not close it here.
+    pub fn open(&self) -> bool {
+        !self.answered && !self.closed
+    }
+
     /// The id of the newest comment of a teammate in the last three (0: none, or ids not read).
     pub fn newest(&self) -> u64 {
         self.comments

@@ -11,7 +11,7 @@ use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::{self, Press};
 use prw_push::key_of;
-use prw_sessions::{owner, record};
+use prw_sessions::owner;
 use serde_json::Value;
 
 use crate::message::{self, Open};
@@ -266,7 +266,7 @@ fn moved_on(
     }
 }
 
-/// The telling row: `start` the fix session now, `give`/`switch` the work to the session picked.
+/// The telling row: `start` the fix session now, `stop`/`again` telling the one told, `keep`/`throw` the unsaved changes.
 pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
     let (key, _, _, toast) = match pr_of(ctx, state_dir, request) {
         Ok(found) => found,
@@ -292,41 +292,6 @@ pub fn tell_row(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> Said {
             Ok(said) => (true, format!("{toast}: {said}")),
             Err(why) => (false, format!("{toast}: {why}")),
         },
-        "give" | "switch" => {
-            let id = request["session"].as_str().unwrap_or_default();
-            let Some(session) = record::get(ctx.conn, id)
-                .ok()
-                .flatten()
-                .filter(|s| s.state != "ended")
-            else {
-                return (false, format!("{toast}: {id} is not a session that runs"));
-            };
-            let ids = ids_of(request);
-            let open = if ids.is_empty() {
-                open
-            } else {
-                open.only(&ids, &picture)
-            };
-            let text = message::work(
-                ctx,
-                &key,
-                &picture,
-                &open,
-                Some(&session.folder)
-                    .filter(|f| !f.is_empty())
-                    .map(String::as_str),
-            );
-            match tell::send(state_dir, &session, &text) {
-                Ok(()) => {
-                    let _ = tell::heard(ctx.conn, (&session.id, &key), &open.heard(), ctx.now);
-                    (true, format!("{toast}: given to {}", session.id))
-                }
-                Err(why) => (
-                    false,
-                    format!("{toast}: {} did not take it: {why}", session.id),
-                ),
-            }
-        }
         "stop" | "again" => {
             let id = request["session"].as_str().unwrap_or_default();
             if id.is_empty() {

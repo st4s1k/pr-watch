@@ -80,7 +80,7 @@ impl Open {
 fn unanswered(threads: &[Thread]) -> Vec<Thread> {
     threads
         .iter()
-        .filter(|thread| !thread.answered && !thread.closed)
+        .filter(|thread| thread.open())
         .cloned()
         .collect()
 }

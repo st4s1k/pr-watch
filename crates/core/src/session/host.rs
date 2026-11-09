@@ -193,16 +193,14 @@ async fn host(state_dir: &std::path::Path, meta: Meta) -> Result<u8, String> {
             }
         }
     }
-    let code = exit_code(child.as_mut());
-    super::last::keep(state_dir, &meta.id, &screen(&terminal), clock::now());
+    let status = child.wait().ok();
+    let code = status.as_ref().map_or(1, |status| status.exit_code());
+    let how = status.map_or_else(|| "its end could not be read".to_string(), |s| s.to_string());
+    super::last::keep(state_dir, &meta.id, &screen(&terminal), &how, clock::now());
     lock(&terminal).tell(&Frame::new(Kind::Exit, code.to_string()));
     tokio::time::sleep(Duration::from_millis(200)).await;
     listener.close();
     Ok(u8::try_from(code).unwrap_or(1))
-}
-
-fn exit_code(child: &mut (dyn Child + Send + Sync)) -> u32 {
-    child.wait().map_or(1, |status| status.exit_code())
 }
 
 /// One connection: the hello, then requests until it closes; an attach keeps it for the live output.

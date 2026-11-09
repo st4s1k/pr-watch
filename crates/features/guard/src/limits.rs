@@ -107,12 +107,15 @@ impl Limits {
 }
 
 impl Limits {
-    /// True when `path` is in a folder Claude Code keeps for this session's output, to read and never to write: the
+    /// True when `path` is in a folder Claude Code keeps for this session's output to read: the
     /// `tool-results` folder, `~/.claude/projects/<project>/<session>/tool-results/` (where a big output is saved and
     /// the Read tool is pointed), and the `tasks` folder, `/tmp/claude-<uid>/<project>/<session>/tasks/` (where a
-    /// background command's output is). Nothing else under `~/.claude` is, and no sibling session's folder.
+    /// background command's output is), and its own scratchpad (see `is_own_scratchpad`, which also may be written).
+    /// Nothing else under `~/.claude` is, and no sibling session's folder.
     pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
-        in_saved_results(path, cwd, session) || in_own_temp_folder(path, cwd, session, "tasks")
+        in_saved_results(path, cwd, session)
+            || in_own_temp_folder(path, cwd, session, "tasks")
+            || self.is_own_scratchpad(path, cwd, session)
     }
 
     /// True when `path` is in the scratchpad Claude Code keeps for this session, `/tmp/claude-<uid>/<project>/<session>/scratchpad/`:

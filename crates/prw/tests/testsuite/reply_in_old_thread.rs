@@ -33,6 +33,30 @@ fn told(w: &World, text: &str) -> usize {
         .count()
 }
 
+/// A start can fail and only be logged; the watcher checks again at each interval, up to three times. So does this.
+fn fix_session_runs_after_checks(w: &World) -> bool {
+    (0..3).any(|_| {
+        then_check(w, T10);
+        let ends = std::time::Instant::now() + std::time::Duration::from_secs(40);
+        while std::time::Instant::now() < ends {
+            if w.session(FIX).is_some() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        false
+    })
+}
+
+fn fix_session_lines(w: &World) -> String {
+    std::fs::read_to_string(w.s.state().join("actions.log"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.contains("fix session"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn answered_world() -> (World, crate::common::gitworld::Remote) {
     let w = World::new(CONFIG);
     let remote = remote(&w.s);
@@ -40,8 +64,11 @@ fn answered_world() -> (World, crate::common::gitworld::Remote) {
     then_check(&w, T0);
     let on = prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
     assert_eq!(on.code, 0, "{}", on.err);
-    then_check(&w, T10);
-    assert!(wait(|| w.session(FIX).is_some()), "the fix session runs");
+    assert!(
+        fix_session_runs_after_checks(&w),
+        "the fix session runs; actions.log: {}",
+        fix_session_lines(&w)
+    );
     (w, remote)
 }
 

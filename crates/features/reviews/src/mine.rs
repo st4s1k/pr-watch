@@ -30,9 +30,10 @@ pub fn first_words(repo: &str, number: &str) -> String {
     format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
          write the findings file it names, then end with `prw review self-end {repo} {number}`. \
-         Your folder is not a git repo, so `git show` and `git diff` fail there: read the change and the code with `prw read code`. \
-         A file only the PR has: `prw read pr {repo} {number} file <path>`. The PR's diff is read 400 lines at a time: \
-         `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`."
+         {} \
+         The PR's diff is read 400 lines at a time: \
+         `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`.",
+        crate::start::not_a_checkout(repo, number)
     )
 }
 

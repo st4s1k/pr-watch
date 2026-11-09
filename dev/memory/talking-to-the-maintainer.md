@@ -15,6 +15,7 @@ Dialogue, not yes. Debate first, then a quiz.
 - Debate one point at a time, my claim, the argument, the cost, then ask. Lead with disagreement and my pick. Offer the simpler version first. Challenge my own earlier picks.
 - Once the options are settled, every decision goes in one AskUserQuestion (2026-10-24, Pocock rounds 2026-11-03). My pick first, marked Recommended, with its reason in its own text. Each other option says what it costs. One quiz holds every decision that is unblocked now. A fact is mine to find, never a question.
 - Options say what the maintainer sees happen, never code words or a dig's letters (2026-11-05 "dont understand", 2026-11-09 "what A B C D means"). Before the quiz, say in steps what happens today, with one real case.
+- Print a list (outcomes, items, steps) plain in the chat first, as a table or numbered lines. Then quiz on it. The quiz box shows only short text (2026-11-10 00:22, "could you first print the list normally, so it would be readable, and then quiz?").
 - A pick between tools or terms they may not know gets a text above the quiz. Plain words, a Java peer, plus and minus, why my pick (2026-10-30 minijinja or askama).
 - A rare case gets the cheapest path. Count how often it comes before recommending a lasting change (2026-11-05, SSH push for one workflow-file PR).
 - An open choice at the end of a reply is a quiz, never prose. A quiz needs a real doubt, with a strong argument, act and say the cons ([[initiative]]).

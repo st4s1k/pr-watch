@@ -19,3 +19,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A DECISIONS line that changes a setting is checked live the same hour, in the setting or the code that applies it. | DECISIONS said docs sweep and triage run on Gemini Flash again, but the code allowed Gemini only for builds and fixes. |
 | The pause and release marks sit on a row, never a line (dev-board-instrument-look). | 2026-11-09 called the pause mark a line and proposed a release line row. |
 | A diff that only moves a timestamp or a newline is committed without asking (initiative). | 2026-11-09 asked the maintainer to keep or drop a timestamp-only diff. |
+| Before saying a fix is or is not released, find its main commit and run `git tag --contains` on that, not on the runner's fix hash. | 2026-11-09 23:26 said the jira-move-past fix was in no release; it was in v1.331.2. |
+| When a session waits on an item, tell it the moment the item ships. | 2026-11-09 API-5109's plan session waited for the own-task word, shipped 17:39, was never told and was closed idle. |
+| Name a `prw` word only after grepping its dispatch. | 2026-11-10 00:12 named a `prw fixed` word that does not exist. |

@@ -162,6 +162,32 @@ fn a_subtask_that_waits_for_a_sibling_says_so_and_is_not_in_plan() {
 }
 
 #[test]
+fn a_task_and_a_story_under_one_epic_never_wait_for_each_other() {
+    let under = |key: &str, kind: &str| {
+        let mut one = issue(key, "Part", kind, ("To Do", "new"), Some("active"));
+        one["fields"]["parent"] = json!({"key": "API-1", "fields": {"summary": "The epic"}});
+        one
+    };
+    let mine = [
+        issue(
+            "API-1",
+            "The epic",
+            "Epic",
+            ("In Progress", "indeterminate"),
+            Some("active"),
+        ),
+        under("API-2", "Story"),
+        under("API-3", "Task"),
+    ];
+    let jira = jira_of(&mine);
+    let w = world(&jira);
+    github(&w, &[(167, "API-9", "merged")]);
+    step(&w, "API-3", "wait");
+    check(&w, "2026-11-02T09:01:00Z");
+    assert_eq!(kept(&w, "API-3")["state"], "plan", "no sibling to wait for");
+}
+
+#[test]
 fn the_row_reads_the_open_pr_while_any_pr_is_open_and_the_steps_word_for_a_build() {
     let jira = jira_of(&one_task(("In Progress", "indeterminate")));
     let w = world(&jira);

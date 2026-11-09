@@ -2,6 +2,7 @@
 // its files, the ids done, the repo's tracked files and the files git shows deleted, and DECISIONS.md's titles.
 use crate::reader::donegit::git;
 use crate::reader::items::{self, Item};
+use crate::reader::parts;
 use crate::reader::Kept;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -49,6 +50,14 @@ pub struct World {
     pub tracked: HashSet<String>,
     pub gone: HashSet<String>, // files git shows deleted and the repo no longer tracks
     pub decisions: Vec<String>, // each title in bold, as DECISIONS.md writes it
+}
+
+impl World {
+    /// The needs not met yet: an item's needs by id and part (reader/parts.rs `unmet`), a live item's own text for its parts
+    pub fn unmet(&self, needs: &[String]) -> Vec<String> {
+        let done = |id: &str| matches!(self.fates.get(id), Some((_, Fate::Done)));
+        parts::unmet(needs, done, |id| self.live.iter().find(|e| e.item.id == id).map(|e| e.text.clone()))
+    }
 }
 
 /// The repo around the tools folder: PR_WATCH_REPO, else its parent (overlap's rule)

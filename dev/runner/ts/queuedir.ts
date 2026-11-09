@@ -14,9 +14,9 @@ export { noDots, titleOf }                          // read in devboard/hooks/re
 
 // The first file by the queue rule (<turn>: the lane's saved slot of the six, <now> for the 3-day jump), with its title
 // and its whole text on one line (what the runner counts its builds by); a file it cannot read is passed over; null
-// when no file can be read. A file with a need not in <done> (ids in any lane's done/) is passed over too.
-export function firstOf(files: ItemFile[], turn: number, now: Date, done = new Set<string>()): First | null {
-  const readable = files.filter((f) => inboxItem(f.text) && unmet(f.text, done).length === 0)
+// when no file can be read. A file with a need not in <done> (ids in any lane's done/) is passed over too; a part need (id#N) is met by <texts> too (item texts by id).
+export function firstOf(files: ItemFile[], turn: number, now: Date, done = new Set<string>(), texts = new Map<string, string>()): First | null {
+  const readable = files.filter((f) => inboxItem(f.text) && unmet(f.text, done, texts).length === 0)
   const [at] = order(readable.map((f) => f.text.split('\n')), turn, now)
   const file = at === undefined ? undefined : readable[at]
   return file ? { name: file.name, title: titleOf(file.text), text: words(file.text) } : null

@@ -2,13 +2,14 @@
 // B needs C with A marked builds C, B, A; a need in another lane is lifted in that lane; unmarking drops them back.
 //   node --test runner/ts/tests/vipneeds.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { filesIn } from '../item.mjs'
 import { vipWorld } from '../waitsworld.mjs'
 import { vipFile } from '../vip.ts'
+import { unmet } from '../../../devboard/hooks/reader/needwait.ts'
 import { lifted } from '../vipneeds.ts'
 
 const put = (t, folder, id, needs = []) => {       // a queued pair: its JSON and its prose
@@ -56,4 +57,15 @@ test('a need in another lane is lifted in that lane, and the VIP waits in its ow
     assert.equal(pick(f, 'queue', 'app'), null)      // a's need d is not done: a is not offered
     assert.equal(pick(f, 'tools', 'tools'), 'd')          // the tools lane builds d as a VIP
   } finally { rmSync(f.t, { recursive: true, force: true }) }
+})
+
+test('the shared need cases', () => {
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/needs-on-parts.json', import.meta.url), 'utf8'))
+  for (const c of cases.unmet) {
+    const text = c.needs.map((n) => `Needs: item ${n} done`).join('\n')
+    assert.deepEqual(unmet(text, new Set(c.done), new Map(Object.entries(c.texts))), c.unmet, c.name)
+  }
+  for (const c of cases.lifted) {
+    assert.deepEqual(lifted(c.marked, new Map(Object.entries(c.texts)), new Set(c.done)), c.lifted, c.name)
+  }
 })

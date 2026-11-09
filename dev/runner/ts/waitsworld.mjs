@@ -19,7 +19,7 @@ import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
 import { laneMark } from './lanestate.mjs'
-import { doneIds, filesIn } from './item.mjs'
+import { doneIds, filesIn, partTexts } from './item.mjs'
 import { titleOf } from '../../devboard/hooks/reader/item.ts'
 import { unmet } from '../../devboard/hooks/reader/needwait.ts'
 import { liveVip, marks, VIP_LANES, vipDone, vipFile } from './vip.ts'
@@ -71,7 +71,7 @@ export function vipWorld(f, queued, shipping) {
     const done = doneIds(root)
     for (const id of lifted(marked, texts, done)) {
       const item = mine.find((i) => i.name === id)
-      if (!item || unmet(item.text, done).length || shipping(titleOf(item.text))) continue
+      if (!item || unmet(item.text, done, partTexts(root, [item])).length || shipping(titleOf(item.text))) continue
       return own.find((m) => m.item === id) ?? { item: id, title: titleOf(item.text), who: 'a VIP needs it', at: '' }
     }
     return null

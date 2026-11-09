@@ -87,7 +87,7 @@ fn is_line(t: &str) -> bool {
     !t.trim().is_empty() && !t.contains('\n')
 }
 
-fn is_id(t: &str) -> bool {
+pub(super) fn is_id(t: &str) -> bool {
     let mut chars = t.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
@@ -132,6 +132,10 @@ fn ids(name: &str, v: &[String]) -> Option<String> {
     v.iter().find(|x| !is_id(x)).map(|x| format!("{name} \"{x}\" is not an item id"))
 }
 
+fn needs_fault(v: &[String]) -> Option<String> {
+    v.iter().find(|x| !super::parts::is_need(x)).map(|x| format!("needs \"{x}\" is not an item id"))
+}
+
 /// A list of at least one path items/….md
 fn paths(name: &str, v: &[String]) -> Option<String> {
     if v.is_empty() {
@@ -170,7 +174,7 @@ fn fault(item: &Item, stem: &str, folder: &str) -> Option<String> {
         .or_else(|| item.retry.as_deref().and_then(|v| line("retry", v)))
         .or_else(|| lines("confirmed", &item.confirmed))
         .or_else(|| lines("waits", &item.waits))
-        .or_else(|| ids("needs", &item.needs))
+        .or_else(|| needs_fault(&item.needs))
         .or_else(|| item.group.as_deref().and_then(|g| ids("group", &[g.to_string()])))
         .or_else(|| item.steps.iter().find_map(step_fault))
         .or_else(|| item.valuable.as_deref().and_then(|v| line("valuable", v)))

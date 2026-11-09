@@ -27,7 +27,7 @@ import { load, update } from './records.mjs'
 import { bugsWorld } from './bugswait.mjs'
 import * as queuedir from './queuedir.mjs'
 import { unmet } from '../../devboard/hooks/reader/needwait.ts'
-import { doneIds } from './item.mjs'
+import { doneIds, partTexts } from './item.mjs'
 import { added as addedFiles, titleOf } from './queuedir.ts'
 import { replay } from './rebase.ts'
 import { rustRoot } from './rustroot.mjs'
@@ -172,7 +172,9 @@ export function buildWorld(f, shipHow = undefined) {
       const inFlight = sha !== gitOut(f.repo, 'rev-parse', 'origin/main')
         ? splitLines(gitOut(f.repo, 'log', '--format=%s', `origin/main..${sha}`)) : []
       const done = doneIds(queuedir.ROOT)           // a need is met when its item is in any lane's done/
-      const files = queuedir.items(fl).filter((i) => inboxItem(i.text) && unmet(i.text, done).length === 0 &&
+      const mine = queuedir.items(fl)
+      const texts = partTexts(queuedir.ROOT, mine)
+      const files = mine.filter((i) => inboxItem(i.text) && unmet(i.text, done, texts).length === 0 &&
         !inFlight.some((s) => sameTitle(titleOf(i.text), s)) && ![...shipTitles].some((s) => sameTitle(titleOf(i.text), s)) &&
         !theirs(titleOf(i.text)))
       const sorted = order(files.map((i) => i.text.trim().split('\n')), turnNow(), new Date())

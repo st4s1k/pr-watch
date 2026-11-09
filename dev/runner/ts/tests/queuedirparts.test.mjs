@@ -90,3 +90,24 @@ test('replace and replace-part reach a done item and keep its done mark', (t) =>
   ok(k.run('queuedir', ['replace-part', 'tools', 'fold', 'second-part.md', part]))
   assert.equal(md(k, 'second-part.md'), 'Second, fixed.\n')
 })
+
+test('a part need above the total or on an item with no parts is refused', (t) => {
+  const k = fold(t)
+  const root = join(k.tools, 'queue')
+  const pair = (id, md) => writePair(root, 'queued', { id, title: `Item ${id}.`, size: 'S', kind: 'feature', lane: 'tools',
+    content: [`items/${id}.md`], confirmed: [], waits: [], needs: [], steps: [] }, md)
+  pair('eight', 'Built in 8 parts\nPart 1 built 2026-11-07: one\n')
+  pair('plain', 'Just words.\n')
+  const text = (n, need) => `**Waits ${n}.** *(S · feature)* Why.\nNeeds: item ${need} done\n`
+  const add = (n, need) => JSON.parse(k.node(`console.log(JSON.stringify(q.add('tools', 'w${n}', ${JSON.stringify(text(n, need))})))`))
+  assert.match(add(1, 'eight#9').refused, /needs eight#9: eight has 8 parts/)
+  assert.match(add(2, 'plain#2').refused, /needs plain#2: plain has no parts/)
+  assert.match(add(3, 'fold#4').refused, /needs fold#4: fold has 3 parts/)
+  assert.equal(add(4, 'eight#8'), 'w4')
+  assert.equal(add(5, 'fold#3'), 'w5', 'a fold has its part files for parts')
+  assert.equal(add(6, 'nowhere#3'), 'w6', 'an item that is not there is kept as written')
+  const file = k.write('plain.item', text(7, 'plain#2'))
+  const ran = k.run('queuedir', ['replace', 'tools', 'plain', file])
+  assert.notEqual(ran.status, 0)
+  assert.match(ran.stderr, /needs plain#2: plain has no parts/)
+})

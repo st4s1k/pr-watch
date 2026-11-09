@@ -1,7 +1,7 @@
 // An item built in parts: how many parts, which one is built and which is next, from the item's own text, and the title the
 // In flight card shows for it (the read in Rust, part 7). A part's build writes "Part N built <date>: <what>" and "Next, part
 // N: <what it does>" in the item's file; a part's commit says "<title before its colon>, part N: <what>". Rust only.
-use super::items::dots_off;
+use super::items::{dots_off, is_id};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -65,6 +65,37 @@ pub fn parts_of(md: &str) -> Option<Parts> {
     Some(Parts { total, built, next })
 }
 
+/// A need's item id and its part: "x#5" is ("x", Some(5)), "x" is ("x", None)
+pub fn need_of(need: &str) -> (&str, Option<u32>) {
+    need.split_once('#').map_or((need, None), |(id, n)| (id, n.parse().ok()))
+}
+
+/// A need is an item id, or an item id, "#" and a part number from 1 (no leading zero)
+pub fn is_need(t: &str) -> bool {
+    t.split_once('#').map_or_else(|| is_id(t), |(id, n)| is_id(id) && !n.starts_with('0') && n.bytes().all(|c| c.is_ascii_digit()) && n.parse::<u32>().is_ok())
+}
+
+/// The needs not met yet (as written): a need is met when its item is `done`, a part need also when the item's text (`text_of`:
+/// queued, later or parked items) says that part is built. A part need beside a need of the whole item is left out: the whole
+/// one waits
+pub fn unmet(needs: &[String], done: impl Fn(&str) -> bool, mut text_of: impl FnMut(&str) -> Option<String>) -> Vec<String> {
+    let waits = |need: &&String| {
+        let (id, part) = need_of(need);
+        match part {
+            _ if done(id) => false,
+            None => true,
+            Some(_) if needs.iter().any(|n| n == id) => false,
+            Some(n) => text_of(id).and_then(|md| parts_of(&md)).is_none_or(|p| p.built < n),
+        }
+    };
+    needs.iter().filter(waits).cloned().collect()
+}
+
+/// How many parts an item has: its part files when 2 or more, else the "Built in <n> parts" of its text
+pub fn total_of_item(content_len: usize, md: &str) -> Option<u32> {
+    if content_len >= 2 { Some(content_len as u32) } else { parts_of(md).and_then(|p| p.total) }
+}
+
 /// "One look across the app, part 2 of 5: the main page's rows"; without a total "…, part 2: …"
 pub fn part_title(head: &str, n: u32, total: Option<u32>, words: &str) -> String {
     let of = total.map_or(String::new(), |t| format!(" of {t}"));
@@ -91,4 +122,45 @@ pub fn in_flight(item: &str, md: &str, said: Option<&str>) -> String {
     let Some((head, n, words)) = part_said(subject) else { return item.to_string() };
     let total = parts.and_then(|p| p.total).filter(|_| head_of(item) == head); // else `item` is the commit's own title: no total
     part_title(&head, n, total, &words)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::vipneeds::lifted_of;
+    use super::*;
+    use serde_json::Value;
+    use std::collections::HashMap;
+
+    fn strings(v: &Value) -> Vec<String> {
+        v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()
+    }
+
+    fn texts(v: &Value) -> HashMap<String, String> {
+        v.as_object().unwrap().iter().map(|(k, t)| (k.clone(), t.as_str().unwrap().to_string())).collect()
+    }
+
+    #[test]
+    fn the_shared_need_cases() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../runner/ts/tests/fixtures/needs-on-parts.json");
+        let all: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for c in all["unmet"].as_array().unwrap() {
+            let (done, texts) = (strings(&c["done"]), texts(&c["texts"]));
+            let got = unmet(&strings(&c["needs"]), |id| done.iter().any(|d| d == id), |id| texts.get(id).cloned());
+            assert_eq!(got, strings(&c["unmet"]), "{}", c["name"]);
+        }
+        for c in all["lifted"].as_array().unwrap() {
+            let items = texts(&c["texts"]).into_iter().map(|(id, md)| {
+                let needs = md.lines().filter_map(|l| l.strip_prefix("Needs: item ")?.strip_suffix(" done")).map(String::from).collect();
+                (id, (needs, md))
+            });
+            assert_eq!(lifted_of(&strings(&c["marked"]), &items.collect()), strings(&c["lifted"]), "{}", c["name"]);
+        }
+    }
+
+    #[test]
+    fn a_need_reads_as_an_id_and_a_part() {
+        assert_eq!(need_of("x#5"), ("x", Some(5)));
+        assert_eq!(need_of("x"), ("x", None));
+        assert!(is_need("x#5") && is_need("x-1") && !is_need("x#05") && !is_need("x#0") && !is_need("x#") && !is_need("#5"));
+    }
 }

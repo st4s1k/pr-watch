@@ -33,7 +33,7 @@ fn freed(w: &World, e: &Entry) -> bool {
     matches!(e.place, Place::Later | Place::Parked)
         && e.item.cut.is_none()
         && !e.item.needs.is_empty()
-        && e.item.needs.iter().all(|n| matches!(w.fates.get(n), Some((_, Fate::Done))))
+        && w.unmet(&e.item.needs).is_empty()
 }
 
 fn plan(w: &World, holds: &Holds, up: &HashSet<String>, planned: impl Fn(&str) -> bool, now: Timestamp) -> Vec<Move> {

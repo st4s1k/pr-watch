@@ -5,7 +5,7 @@ import { asRecord, readJson, type Io } from './io.ts'
 import { checkItem, isRefused, textOf, type Item as ItemFile, type State } from './item.ts'
 import { inboxItem, sameTitle, type Item } from './items.ts'
 import { keyed, laneBy, RUNNERS, type RunnerFolder } from './lanetable.ts'
-import { needsOf, unmet, type Known } from './needwait.ts'
+import { needOf, needsOf, unmet, type Known } from './needwait.ts'
 import { order } from './order.ts'
 import type { Files } from './paths.ts'
 
@@ -52,6 +52,15 @@ async function known(io: Io, f: Files): Promise<Known> {
   return all
 }
 
+// The texts of every lane's queued, later and parked items by id: what a part need (id#N) reads
+async function partTexts(io: Io, f: Files): Promise<Map<string, string>> {
+  const texts = new Map<string, string>()
+  for (const lane of LANES) {
+    for (const sub of [lane, 'later/' + lane, 'parked/' + lane]) for (const x of await folderFiles(io, f, sub)) texts.set(x.name, x.text)
+  }
+  return texts
+}
+
 // The lane's items, each with its own file's text, in the list's order; none when its folder has no item. A file
 // whose bold title never closes is skipped (the runner cannot read it either).
 export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]> {
@@ -61,10 +70,11 @@ export async function folderItems(io: Io, f: Files, lane: Lane): Promise<Found[]
   const found: Found[] = []
   const all = texts.some((t) => needsOf(t).length > 0) ? await known(io, f) : null   // a lane with no needs reads nothing more
   const done = new Set([...(all ?? [])].filter(([, k]) => k.state === 'done').map(([id]) => id))
+  const parts = texts.some((t) => needsOf(t).some((n) => n.includes('#'))) ? await partTexts(io, f) : new Map<string, string>()
   for (const i of order(texts.map((t) => t.split('\n')), turn, io.now)) {
     const item = inboxItem(texts[i]!)
     if (!item) continue
-    const ids = all ? unmet(texts[i]!, done) : []
+    const ids = all ? [...new Set(unmet(texts[i]!, done, parts).map((n) => needOf(n).id))] : []
     found.push({ id: files[i]!.name, item, text: texts[i]!, ...(ids.length > 0 ? { after: ids } : {}) })
   }
   return found

@@ -415,3 +415,9 @@ test('Retry alone round-trips through textOf and fromText', () => {
   assert.equal(back.item.retry, 'its batch build made no commit for it')
   assert.ok(!back.md.includes('Retry alone'))
 })
+
+test('a need is an id or an id and a part number from 1', () => {
+  const item = (needs) => checkItem({ id: 'a', title: 'A.', size: 'S', kind: 'feature', lane: 'tools', content: ['items/a.md'], needs }, 'tools/a.json')
+  assert.ok(!isRefused(item(['x', 'x#5', 'x.y-1#12'])))
+  for (const bad of ['x#05', 'x#0', 'x#', '#5', 'x#5#6']) assert.ok(isRefused(item([bad])), bad)
+})

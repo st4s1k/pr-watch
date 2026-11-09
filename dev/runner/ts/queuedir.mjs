@@ -44,6 +44,7 @@ import { slug as slugOf } from './records.ts'
 import { withLock } from './records.mjs'
 import { checkItem, fromText, isRefused, isVersion, LANES, textOf, toJson } from '../../devboard/hooks/reader/item.ts'
 import { startItem } from '../../devboard/hooks/reader/lanes.ts'
+import { builtOf, needOf, partFault } from '../../devboard/hooks/reader/needwait.ts'
 import { RUNNERS } from '../../devboard/hooks/reader/lanetable.ts'
 import { convertAll, deletePair, FOLDERS, filesIn, filesOf, moveItem, notQueuedTo, oldIds, onceTo, pairsIn, readAll, readItem, relOf, sayTo,
   writeAtomic, writeItem, writePair } from './item.mjs'
@@ -200,12 +201,35 @@ function freshId(name) {
   return id
 }
 
+// Why a part need (id#N) of <needs> cannot be: its item (any lane, any state) has fewer parts, or none; '' when each can. A
+// need on an item not in the queue folders is kept as written, as a bare need is
+function partFaultOf(needs) {
+  const total = (id) => {
+    for (const lane of LANES) {
+      for (const dir of ['', 'later', 'parked', 'done']) {
+        const own = pairsIn(ROOT, join(ROOT, dir, lane)).find((p) => p.item.id === id)
+        if (own) return { found: true, total: own.item.content.length >= 2 ? own.item.content.length : builtOf(own.md).total }
+      }
+    }
+    return { found: false }
+  }
+  for (const need of needs) {
+    const { id, part } = needOf(need)
+    const of = part === undefined ? { found: false } : total(id)
+    const fault = of.found ? partFault(need, of.total) : ''
+    if (fault) return fault
+  }
+  return ''
+}
+
 // <text> (the old "**title** *(S · kind)*" text) as a new pair in the lane's queue, or in later/ when it is Placed last;
 // the id it got (<name>, or <name>-2, -3 … when taken), or Refused (nothing written)
 export function add(lane, name, text) {
   const id = freshId(name)
   const got = fromText(id, lane, text, titlesOf(lane))
   if (isRefused(got)) return got
+  const fault = partFaultOf(got.item.needs)
+  if (fault) return { refused: `${id}: ${fault}` }
   const wrote = writePair(ROOT, got.later ? 'later' : 'queued', got.item, got.md)
   return isRefused(wrote) ? wrote : id
 }
@@ -285,6 +309,8 @@ export function replace(lane, name, text, state = 'queued') {
   const old = isRefused(pair) ? pair : readItem(ROOT, pair)
   const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
   const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
+  const fault = isRefused(got) ? '' : partFaultOf(got.item.needs)
+  if (fault) throw new Error(`${name}: ${fault}`)
   const kept = isRefused(got) ? {} : Object.fromEntries(     // a queued item keeps its queued time too when the new text has none
     ['queued', 'valuable', 'parked', 'cut', 'done'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
   const wrote = isRefused(got) ? got : writePair(ROOT, state,

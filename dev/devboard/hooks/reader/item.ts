@@ -42,6 +42,7 @@ export type State = 'queued' | 'parked' | 'later' | 'done'
 const isLane = oneOf(LANES)
 
 const isId = matches(/^\w[\w.-]*$/)
+const isNeed = matches(/^\w[\w.-]*(?:#[1-9]\d*)?$/)   // an id, or <id>#<part number>
 const isLine = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '' && !v.includes('\n')
 const isPath = (v: unknown): v is string => matches(/^items\/.+\.md$/)(v) && !String(v).split('/').includes('..')
 const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every(isPath)
@@ -78,7 +79,7 @@ const FIELDS = {
   retry: maybe(isLine, 'one non-empty line'),
   confirmed: list(isLine, 'one non-empty line'),
   waits: list(isLine, 'one non-empty line'),
-  needs: list(isId, 'an item id'),
+  needs: list(isNeed, 'an item id'),
   group: maybe(isId, 'an id'),
   steps: list(isStep, 'a step {id, title, content?, done?}'),
   valuable: maybe(isLine, 'one non-empty line'),

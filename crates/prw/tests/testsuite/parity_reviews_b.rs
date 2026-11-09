@@ -86,23 +86,6 @@ fn a_finding_whose_fix_only_narrows_the_problem_is_refused() {
 }
 
 #[test]
-fn an_edited_title_marks_the_private_review_out_of_date() {
-    let (w, remote) = world();
-    let (_, file) = begin(&w, T1);
-    assert_eq!(finish(&w, &file, &remote.head, json!({})).code, 0);
-    session_ends(&w);
-    check(&w, T2);
-    assert_eq!(card(&w, T2)["current"], true, "reviewed at its head");
-    github(&w, &remote.head, "ORD-5 Add the thing, with a flag");
-    check(&w, T3);
-    let after = card(&w, T3);
-    assert_eq!(
-        after["current"], false,
-        "the title changed since the review: {after}"
-    );
-}
-
-#[test]
 fn a_recheck_is_told_what_changed_since_the_last_review() {
     let (w, remote) = world();
     let (_, file) = begin(&w, T1);

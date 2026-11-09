@@ -62,7 +62,7 @@ fn a_conflict_solved_once_is_replayed_when_the_same_conflict_comes_again() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-short-passes: a failing required check of someone else's PR starts no investigation pass, only the review"]
+#[ignore = "gap, item parity-short-pass: a failing required check of someone else's PR starts no investigation pass, only the review"]
 fn a_failing_required_check_of_anothers_pr_gets_an_investigation_pass() {
     let w = World::new(REVIEWING);
     let mut pr = node(201, "ann", "Fix a thing", json!({}));

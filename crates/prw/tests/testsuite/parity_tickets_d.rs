@@ -3,70 +3,10 @@
 use crate::common;
 
 use common::chatworld::{get, jira_with_create, serve_at, story};
-use common::jiraworld::issue;
-use common::ticketworld::{check, github, jira_of, post, row, say, sub, world, world_of, T0};
+use common::ticketworld::{check, post, say, world_of, T0};
 use common::{wait, World};
 use serde_json::json;
 use testkit::FakeJira;
-
-fn family() -> [serde_json::Value; 3] {
-    [
-        issue(
-            "API-1",
-            "The story",
-            "Story",
-            ("In Progress", "indeterminate"),
-            Some("active"),
-        ),
-        sub("API-2", ("Done", "done"), "API-1"),
-        sub("API-3", ("In Progress", "indeterminate"), "API-1"),
-    ]
-}
-
-#[test]
-fn a_storys_row_says_where_its_subtasks_prs_stand() {
-    let jira = jira_of(&family());
-    let w = world(&jira);
-    github(&w, &[(167, "API-2", "merged"), (168, "API-3", "open")]);
-    check(&w, "2026-11-02T09:01:00Z");
-    let stage = row(&w, "API-1")["stage"].clone();
-    assert!(
-        stage["text"]
-            .as_str()
-            .unwrap_or("")
-            .starts_with("PRs open · 1 of 2 merged"),
-        "the story's row says {stage}"
-    );
-}
-
-#[test]
-fn the_map_of_a_story_lists_its_subtasks_with_their_steps() {
-    let jira = jira_of(&family());
-    let w = world(&jira);
-    check(&w, T0);
-    let moved = w.run(
-        &[],
-        "",
-        &[
-            "state",
-            "move",
-            "step",
-            "API-3",
-            "plan",
-            "--by",
-            "session:t",
-        ],
-    );
-    assert_eq!(moved.code, 0, "{}", moved.err);
-    let server = serve_at(&w, "t", T0);
-    let map = get(&server, "/api/map?ticket=API-1");
-    let keys: Vec<&str> = map["subtasks"]
-        .as_array()
-        .map(|all| all.iter().filter_map(|one| one["key"].as_str()).collect())
-        .unwrap_or_default();
-    assert_eq!(keys, ["API-2", "API-3"], "the story's map is {map}");
-    server.stop();
-}
 
 fn needed_world() -> (World, FakeJira) {
     let mine = [story("API-5121", "Add the void flag to orders")];

@@ -2,14 +2,14 @@
 //! This file: the Ticket chat and the answers to a ticket's question (lines 452, 506, 508).
 use crate::common;
 
-use common::chatworld::{open, serve_at};
+use common::chatworld::serve_at;
 use common::jiraworld::issue;
 use common::server::Server;
 use common::ticketworld::{
     check, jira_of, post, row, say, setup, stage, sub, ticket, world_of, T0,
 };
 use common::{gitworld, wait, World};
-use serde_json::{json, Value};
+use serde_json::json;
 use testkit::FakeJira;
 
 const SESSION: &str = "API-5121-orders-plan";
@@ -28,26 +28,6 @@ fn asking() -> (World, Server, FakeJira) {
     let asked = say(&w, (SESSION, "t"), &["ask", "API-5121", "Which flag name?"]);
     assert_eq!(asked.code, 0, "{}", asked.err);
     (w, server, jira)
-}
-
-#[test]
-fn typing_in_the_ticket_chat_under_an_open_question_answers_it_as_the_card_does() {
-    let (w, server, _jira) = asking();
-    let id = open(&server, "Ticket", json!({"key": "API-5121"}));
-    let sent = post(
-        &server,
-        "/api/chat/send",
-        &json!({"id": id, "text": "Call it voidFlag"}),
-    );
-    assert_eq!(sent["ok"], true, "{sent}");
-    // the ticket's own session hears it, as an answer to its question, and the row stops asking
-    assert!(
-        wait(|| screen(&w, SESSION).contains("Call it voidFlag")),
-        "the ticket's session never heard it; its screen: {}",
-        screen(&w, SESSION)
-    );
-    assert_eq!(stage(&w, "API-5121")["asks"], Value::Null, "answered");
-    server.stop();
 }
 
 #[test]

@@ -246,7 +246,7 @@ pub static SETTINGS: &[Setting] = &[
     // Automation
     grouped(switch!("Plan by itself", "automation", false, "tickets.auto_plan", "Your To Do tickets get a session that writes a plan."), "Your tickets", true),
     grouped(switch!("Build by itself", "automation", false, "tickets.auto_build", "A ready plan is built, with a test per criterion and a PR."), "", true),
-    grouped(switch!("Fully automatic", "automation", false, "tickets.auto_full", "PRs of started tickets get Auto-fix and Auto-push at once."), "", true),
+    grouped(switch!("Fully automatic", "automation", false, "tickets.auto_full", "Started tickets' PRs get Auto-fix and Auto-push; their Jira moves ask nothing."), "", true),
     grouped(switch!("Private review", "automation", false, "auto_review.mine.on", "Each new PR and push of yours gets a private review."), "Your PRs", false),
     switch!("Auto-fix", "automation", false, "auto_fix.on", "Findings, comments and failing checks go to the PR's session to fix."),
     switch!("Auto-push", "automation", false, "auto_push.on", "The fixes go up once the review has read them."),
@@ -339,7 +339,7 @@ pub static SETTINGS: &[Setting] = &[
         advanced: false,
         group: "",
         jira: true,
-        help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you.",
+        help: "The status a ticket moves to at each step, and whether PR Watch moves it or asks you. With Fully automatic on, every move is made by itself.",
         parts: jira_moves!("start" "Start", "pr" "PR opened", "merge" "Merged", "story" "Story done"; part("", "tools.statuses", Kind::Tool("statuses"))),
     },
     one!("Testing statuses", "tickets", true, "tickets.testing_statuses", Kind::Text, "A ticket of yours in testing stays yours, whoever tests it. Name other statuses here, split by commas."),

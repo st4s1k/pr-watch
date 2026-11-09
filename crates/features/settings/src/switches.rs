@@ -76,7 +76,7 @@ pub const SWITCHES: [Switch; 10] = [
         id: "ticket-full",
         path: &["tickets", "auto_full"],
         name: "Fully automatic",
-        short: "PRs of started tickets get Auto-fix and Auto-push at once.",
+        short: "Started tickets' PRs get Auto-fix and Auto-push; their Jira moves ask nothing.",
     },
 ];
 

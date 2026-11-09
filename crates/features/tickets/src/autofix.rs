@@ -17,7 +17,7 @@ const TOP: &str = "ticket-auto-top";
 const NAMES: [&str; 2] = ["auto_fix", "auto_push"];
 
 /// The top Fully automatic switch.
-fn top(state_dir: &Path) -> bool {
+pub(crate) fn top(state_dir: &Path) -> bool {
     settings::setting(state_dir, "tickets")["auto_full"] == true
 }
 

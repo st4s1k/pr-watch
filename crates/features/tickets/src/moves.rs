@@ -324,7 +324,8 @@ fn withdraw_done(conn: &mut Connection, read: &Value) {
     }
 }
 
-/// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says.
+/// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says;
+/// with Fully automatic on, every row that has a move moves it, an asked one too.
 /// A ticket at or past the target by the board's column order, or done, gets neither, and its open question goes. The
 /// QA note is read again for each merge and story point, an asked one too: when QA cannot test it, the question is asked
 /// again for Closed. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
@@ -336,6 +337,8 @@ pub fn follow(
     now: i64,
 ) -> Vec<String> {
     let wanted = rows(state_dir);
+    // Fully automatic: a row that says "ask" moves by itself
+    let full = crate::autofix::top(state_dir);
     let theirs = points::foreign(read);
     let story_of = |key: &str| {
         read::all(read)
@@ -384,9 +387,9 @@ pub fn follow(
         if columns::passed(columns.as_deref(), &at, &category, &status) {
             prw_errors::recovered(state_dir, &source(key, point));
             keep_record(conn, now, (key, point), &status, "declined", "", words);
-        } else if asked && before.is_some_and(|one| one["status"] == status.as_str()) {
+        } else if asked && !full && before.is_some_and(|one| one["status"] == status.as_str()) {
             // the question stands as it is
-        } else if how == "ask" {
+        } else if how == "ask" && !full {
             let said = format!("{}. Move it to {status}?", lowered(words));
             keep_record(conn, now, (key, point), &status, "asked", &said, words);
             lines.push(format!("{key}: asks to move to {status}"));

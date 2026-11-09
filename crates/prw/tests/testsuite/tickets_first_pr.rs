@@ -26,6 +26,9 @@ fn the_staged_word_opens_the_first_pr_from_the_plans_base_and_a_second_opens_non
     let server = serve(&w, "first");
     let started = post(&server, "/api/tickets/start", &json!({"key": KEY}));
     assert_eq!(started["ok"], true, "{started}");
+    // the start made the folder and the session: the server's own checks must not touch the folder or the store while
+    // the test stages and says its words (a lock held under load failed the word)
+    server.stop();
     let me = (ID, "first");
     for word in ["plan", "planned"] {
         assert_eq!(say(&w, me, &["step", KEY, word]).code, 0, "{word}");

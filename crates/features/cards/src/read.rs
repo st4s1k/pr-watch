@@ -1,4 +1,5 @@
 //! The kept PRs: each one's state with its owner, its latest picture and its items.
+use prw_core::checkouts::FIX_STARTED;
 use prw_core::table::Registry;
 use prw_core::wire::Failure;
 use prw_core::{clock, door, keep};
@@ -106,6 +107,8 @@ pub struct Card {
     pub author_name: String,
     /// A rule says this author's PRs are not reviewed here (Settings, level `none`): nothing waits for you on it.
     pub not_reviewed: bool,
+    /// How many fix sessions PR Watch started for the PR's fix job; none known before it started one.
+    pub fix_starts: Option<u32>,
 }
 
 impl Card {
@@ -165,6 +168,22 @@ impl Card {
     }
 }
 
+/// How many fix sessions PR Watch started for the PR's latest fix job (its id is `fix-<key>-<version>`; Your call runs
+/// no job, so the note is found by the key); None before it started one.
+fn fix_starts(conn: &prw_core::store::Connection, key: &str) -> Result<Option<u32>, Failure> {
+    let under = format!("fix-{key}-");
+    Ok(keep::notes_under(conn, FIX_STARTED, &under)?
+        .into_iter()
+        .filter_map(|(job, count)| {
+            Some((
+                job.strip_prefix(&under)?.parse::<u64>().ok()?,
+                count.parse().ok()?,
+            ))
+        })
+        .max_by_key(|(version, _)| *version)
+        .map(|(_, count)| count))
+}
+
 /// Every PR prw keeps, by key.
 pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
     let table = reg.table(PR);
@@ -219,6 +238,7 @@ pub fn all(conn: &prw_core::store::Connection, reg: &Registry) -> Result<Vec<Car
             pass_head: keep::note_get(conn, PASS_ENDED, &kept.key)?.unwrap_or_default(),
             author_name,
             not_reviewed: false,
+            fix_starts: fix_starts(conn, &kept_key)?,
             repo: repo.into(),
             number: number.parse().unwrap_or(0),
             ended: table

@@ -112,7 +112,10 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   (back to In review).
 - Three moves to Your call are the app's own (the maintainer, 2026-11-05, "Starts and pushes"). Behind main to Your
   call comes at once when the checkout holds unsaved changes left from an earlier session. Fixing to Your call
-  comes when a fix session did not start 3 times in a row. A start that works clears the count. The card says why, for
+  comes when a fix session did not start 3 times in a row. A start that works clears the count. Fixing to Your call also
+  comes, by the app, when two fix sessions PR Watch started have ended with work still open (`fixstarts`, `STARTS = 2`);
+  the card says it once, "2 fix sessions ended, 1 comment still open", with Start a fix session on that row (the
+  maintainer, 2026-11-08: "Yes, queue B"). The card says why, for
   example "Unsaved changes left from an earlier session. Keep or Set aside". Pushing to Your call comes when git or
   GitHub refuses the push for a reason that is not the network. The staged row stays and the card shows git's text. A
   push that fails on the network (offline, down, rate limit, login) is tried again at the next check.

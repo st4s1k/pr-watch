@@ -17,6 +17,7 @@ const readyFold = (() => {
   const WAITING = ["wait", "after", "base", "readers", "fixed", "reviewing", "approval"];   // nobody to act yet: a muted ring
   const SAID = ["go", "afterClosed"];                   // their act is in their body (ui/waitmark/)
   const BODIES = Object.assign({}, mineGroups.BODIES, {
+    ended: (pr, i, v) => i.parts.map(part => mineGroups.BODIES.comment(pr, part, v)).join(""),   // the one call row opens to its comments
     wait: pr => waitMark.part(pr), go: pr => waitMark.part(pr), afterClosed: pr => waitMark.part(pr),
     behind: pr => rebaseUi.line(pr) + oneCommit.line(pr), merge: pr => mergeLine.html(pr.merge),
   });
@@ -32,12 +33,20 @@ const readyFold = (() => {
       mark: kind, glyph: kind === "run" ? SPINNER : "", severity: "", title: m.owner === "you" && m.act && !SAID.includes(m.kind) ? `${said}: ${m.act}` : said,
       fresh: false, where: "", call: false, word: ""}};
   }
+  function callRow(m, found) {                          // Your call with comments open: one row says it, owner You, and opens to the comments (ui/owner/ yours())
+    const parts = found.map(x => x.item);
+    return {owner: "you", point: m.point, item: {kind: "ended", id: "ended", ref: NAMES[m.point - 1], mark: "act", glyph: "", severity: "", title: bare(m), fresh: false,
+      where: "", call: true, word: "", parts, begin: true}};
+  }
   function rows(pr, view = ownerUi.view()) {            // [{owner (a ready row's), g (an item's group), point, item}], in the points' order
     const r = pr.ready;
     if (!r) return [];
     const groups = mineOwners.groups(pr, view);
     const own = (kind, keep) => groups.flatMap(g => g.items.filter(i => (!kind || i.kind === kind) && keep(i)).map(item => ({g, item})));
+    const yours = ownerUi.yours(pr);
     const sorted = r.line.items.flatMap(m => {
+      if (yours && m.kind === "comments") return [];
+      if (yours && m.kind === "calls") return [callRow(m, own("comment", i => !i.call))];
       const by = m.kind === "gap" ? own("finding", i => String(i.item.ac) === String(m.ac) && !i.item.where) : [];   // a criterion a finding names is that finding's row only
       const found = by.length ? by.filter(x => !x.item.call) : OWN[m.kind] ? own(...OWN[m.kind]) : [];
       return by.length || found.length ? found.map(x => Object.assign({}, x, {point: m.point})) : [readyRow(m)];
@@ -69,6 +78,7 @@ const readyFold = (() => {
       return `<span class="mostate rfwho" title="${esc(said)}">${ask(pr, row.item)}<b class="mmwho blue" data-fold-pick="${esc(keyOf(pr))}" data-fold-name="${esc(name)}" data-fold-id="${esc(t.session || "")}" data-fold-words="${esc(live)}" title="${esc(title)}">${esc(name)}</b></span>`;
     }
     const why = you ? mineMove.why(pr, mineState(pr), view) : "";
+    if (row.item.begin) return `<span class="mostate rfwho rfcall" title="${esc(why || said)}"><span class="owneracts">${ownerUi.start(pr, view)}</span>${ask(pr, row.item)}You</span>`;   // Start a fix session beside the ›
     const other = row.g && row.g.key.startsWith("s:");   // another session: its link
     return `<span class="mostate rfwho" title="${esc(why || said)}">${you ? ask(pr, row.item) + "You" : other ? sessionLink.text({id: row.g.id, name, words: live}) : esc(name)}</span>`;
   }

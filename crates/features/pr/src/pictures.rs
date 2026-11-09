@@ -102,6 +102,7 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         }
         Some(_) => None,
         None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
+        None if state == Pr::Closed => Some((reopened(&derived), Who::Check)),
         None => pr.takes(&derived).map(|to| (to, Who::App)),
     };
     if let Some((to, who)) = step {
@@ -113,6 +114,15 @@ fn settle(ctx: &mut Ctx, picture: &Picture) -> Result<Answer, Failure> {
         crate::done::take_waiting(ctx, key, &mut answer)?;
     }
     Ok(answer)
+}
+
+/// A PR GitHub shows open again, closed by hand before, takes the state its picture gives: Draft or In review.
+fn reopened(picture: &Picture) -> Pr {
+    if picture.draft {
+        Pr::Draft
+    } else {
+        Pr::InReview
+    }
 }
 
 /// A draft GitHub now says is ready leaves Draft: yours never reviewed is reviewed, the rest waits for GitHub.

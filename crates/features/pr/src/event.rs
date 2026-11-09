@@ -39,6 +39,8 @@ events!(PrEvent {
     Retry = "retry",
     Merged = "merged",
     Closed = "closed",
+    Reopened = "reopened",
+    ReopenedDraft = "reopened_draft",
 });
 
 impl PrEvent {

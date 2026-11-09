@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed a reopened PR staying Closed and a lock dismissed by hand failing every sweep
+- **Fixed** A PR you closed and reopened on GitHub comes back in its card at the next check, In review (Draft for a
+  draft). A merged PR stays Merged.
+- **Fixed** A review lock dismissed by hand, or with its review or PR gone, comes off the record at the next sweep.
+  It logs one line. The sweep no longer fails on it, and PR Watch never edits a dismissed lock.
+
 ## v1.331.22 · 2026-11-09
 
 ### Fixed a waiting reply that never ended

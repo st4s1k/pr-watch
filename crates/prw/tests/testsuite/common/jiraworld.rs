@@ -33,9 +33,35 @@ pub fn base(mine: &[Value]) -> Vec<(String, String)> {
     vec![
         ("GET /rest/api/3/myself".into(), r#"{"accountId": "me-id", "displayName": "Me"}"#.into()),
         ("GET /rest/api/3/field".into(), r#"[{"id": "customfield_10020", "name": "Sprint"}, {"id": "customfield_10016", "name": "Story Points"}]"#.into()),
-        ("GET /rest/api/3/project/api/statuses".into(), r#"[{"statuses": [{"name": "To Do"}, {"name": "In Progress"}, {"name": "Pending"}, {"name": "Closed"}]}]"#.into()),
+        ("GET /rest/api/3/project/api/statuses".into(), r#"[{"statuses": [{"id": "1", "name": "To Do"}, {"id": "2", "name": "In Progress"}, {"id": "3", "name": "Pending"}, {"id": "4", "name": "Ready to Test"}, {"id": "5", "name": "Verified on Dev"}, {"id": "6", "name": "Closed"}, {"id": "9", "name": "Blocked"}]}]"#.into()),
         (SEARCH.into(), page(mine)),
         (SEARCH.into(), page(&[])),
+    ]
+}
+
+/// The board of sprint 42: its columns To Do | In Progress | Pending | Ready to Test | Verified on Dev | Closed, one
+/// status each; "Blocked" is on no column.
+pub fn board() -> Vec<(String, String)> {
+    let columns: Vec<Value> = [
+        ("To Do", "1"),
+        ("In Progress", "2"),
+        ("Pending", "3"),
+        ("Ready to Test", "4"),
+        ("Verified on Dev", "5"),
+        ("Closed", "6"),
+    ]
+    .iter()
+    .map(|(name, id)| json!({"name": name, "statuses": [{"id": id}]}))
+    .collect();
+    vec![
+        (
+            "GET /rest/agile/1.0/sprint/42".into(),
+            r#"{"originBoardId": 7}"#.into(),
+        ),
+        (
+            "GET /rest/agile/1.0/board/7/configuration".into(),
+            json!({"columnConfig": {"columns": columns}}).to_string(),
+        ),
     ]
 }
 

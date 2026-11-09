@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Jira moves skip a ticket already at or past the target
+
+- **Fixed** A ticket already at or past a move's target is no longer asked to move back. The board's column order
+  decides. An open question goes away once the ticket moves on. A status the board does not list asks as before.
+- **Fixed** An asked move reads the QA note again at each check and asks for Closed when QA cannot test it.
+
 ## v1.331.1 · 2026-11-09
 
 ### Rebase now works from Your call, and says the true state

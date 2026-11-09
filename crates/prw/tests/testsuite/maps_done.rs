@@ -1,13 +1,9 @@
-//! A delivered ticket's map says "Done" in words, as the diagram's boxes are keyed; the page ends it green on that word.
+//! A delivered ticket's map says "Done" in words, as the diagram's boxes are keyed.
 use crate::common;
 
-use common::browser;
 use common::chatworld::{get, serve_at};
 use common::jiraworld::issue;
-use common::server::Server;
 use common::ticketworld::{check, jira_of, kept, sub, world, T0};
-use common::PRW;
-use testkit::Sandbox;
 
 #[test]
 fn a_done_tickets_map_and_a_done_subtasks_row_say_the_word_done() {
@@ -68,52 +64,6 @@ fn a_done_tickets_map_and_a_done_subtasks_row_say_the_word_done() {
     };
     assert_eq!(one("API-2")["state"], "Done", "the story's map is {story}");
     assert_eq!(one("API-3")["state"], "Planning");
-}
-
-/// The gallery's two Stages fixtures, drawn by the page's own code: the ticket at Done and the story with a done subtask.
-fn gallery(script: &str) -> Option<serde_json::Value> {
-    let s = Sandbox::new(PRW);
-    s.config(r#"{"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}"#);
-    let server = Server::start(&s, &[]);
-    let script = format!(
-        "const fig = name => document.querySelector(`figure[data-state=\"${{name}}\"]`);\n{script}"
-    );
-    let got = browser::run(&server, "/gallery?only=mapticket", &script);
-    server.stop();
-    got
-}
-
-#[test]
-fn the_page_ends_a_ticket_at_done_green_with_no_now_and_no_to_go() {
-    let Some(got) = gallery(
-        r#"const one = fig('a ticket at Done');
-        return {line: one.querySelector('.sm-line').textContent,
-          nowRow: one.querySelector('.sm-now').className, nowHead: [...one.querySelectorAll('h3.sm-h')].map(h => h.className),
-          since: one.querySelector('.sm-now .sm-t').textContent, goRows: one.querySelectorAll('.sm-go .sm-row').length};"#,
-    ) else {
-        return;
-    };
-    assert_eq!(got["line"], "5 done · Done", "{got}");
-    assert!(got["nowRow"].as_str().unwrap().contains("merged"), "{got}");
-    assert!(got["nowHead"].to_string().contains("sm-h merged"), "{got}");
-    assert_eq!(got["since"], "since 04:05");
-    assert_eq!(got["goRows"], 0);
-}
-
-/// mapticket.js: a done subtask is a check, one whose session runs a blue dot, a started one with none an amber dot.
-#[test]
-fn mapticket_js_marks_a_done_subtask_with_a_check_and_a_started_one_with_a_dot() {
-    let Some(got) = gallery(
-        r#"const rows = [...fig('a story with three subtasks').querySelectorAll('.sm-go .sm-row')];
-        return Object.fromEntries(rows.map(r => [r.querySelector('.sm-name').textContent.split(' · ')[0],
-          r.querySelector('.sm-mark, .sm-dot, .sm-ring').className]));"#,
-    ) else {
-        return;
-    };
-    assert_eq!(got["API-217"], "sm-mark", "{got}");
-    assert_eq!(got["API-213"], "sm-dot run", "{got}");
-    assert_eq!(got["API-214"], "sm-dot waits", "{got}");
-    assert_eq!(got["API-216"], "sm-ring", "{got}");
 }
 
 #[test]

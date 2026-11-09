@@ -75,6 +75,17 @@ export function doneIds(root) {
   return ids
 }
 
+// The texts of every lane's queued, later and parked items by id, for the part needs (id#N) of <files>' texts; none when none
+// of them has one
+export function partTexts(root, files) {
+  const texts = new Map()
+  if (!files.some((i) => /^Needs: item \S+#\d+ done$/m.test(i.text))) return texts
+  for (const lane of LANES) {
+    for (const sub of [lane, `later/${lane}`, `parked/${lane}`]) for (const i of filesIn(root, join(root, sub))) texts.set(i.name, i.text)
+  }
+  return texts
+}
+
 // The shas of the items in done/<lane>/ whose title is <title> (a full stop at its end or not); none when it is not there
 export function doneShas(root, lane, title) {
   const bare = (s) => String(s).trim().replace(/\.$/, '')

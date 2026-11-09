@@ -95,6 +95,18 @@ fn the_four_waits_that_were_done_are_flagged_in_every_lane_and_place() {
 }
 
 #[test]
+fn a_part_need_is_no_missing_item_and_counts_met_when_built() {
+    let t = Tools::new("gc-parts");
+    t.item("refactor", "x", json!({"title": "Eight steps."}));
+    t.file("queue/items/x.md", "Built in 8 parts\nPart 5 built 2026-11-01: five\n");
+    t.item("parked/refactor", "met", json!({"title": "Needs part 5.", "needs": ["x#5"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    t.item("parked/refactor", "unmet", json!({"title": "Needs part 6.", "needs": ["x#6"], "parked": {"at": "2026-11-01 09:00", "why": "w"}}));
+    check(&t, &[], T0);
+    assert_eq!(why_of(&t, "Needs part 5"), ["parked, and its needs are all done: is it still waiting?"]);
+    assert!(why_of(&t, "Needs part 6").is_empty());
+}
+
+#[test]
 fn a_resolved_flag_goes_and_the_check_writes_no_ask() {
     let t = Tools::new("gc-board");
     stale_waits(&t);

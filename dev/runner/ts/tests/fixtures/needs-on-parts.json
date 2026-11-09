@@ -1,0 +1,19 @@
+{
+  "unmet": [
+    { "name": "part 6 waits while only part 5 is built", "needs": ["x#6"], "done": [], "texts": { "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "unmet": ["x#6"] },
+    { "name": "part 6 is met once part 6 is built", "needs": ["x#6"], "done": [], "texts": { "x": "Built in 8 parts\nPart 5 built 2026-11-01: five\nPart 6 built 2026-11-02: six" }, "unmet": [] },
+    { "name": "part 5 is met when part 5 is built", "needs": ["x#5"], "done": [], "texts": { "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "unmet": [] },
+    { "name": "a bare id waits though every part is built in its text", "needs": ["x"], "done": [], "texts": { "x": "Built in 2 parts\nPart 1 built a\nPart 2 built b" }, "unmet": ["x"] },
+    { "name": "a bare id is met when the item is done", "needs": ["x"], "done": ["x"], "texts": {}, "unmet": [] },
+    { "name": "x and x#5 wait for x", "needs": ["x", "x#5"], "done": [], "texts": { "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "unmet": ["x"] },
+    { "name": "x and x#5 are met when x is done", "needs": ["x", "x#5"], "done": ["x"], "texts": {}, "unmet": [] },
+    { "name": "a fold's part need waits whatever its part lines say", "needs": ["f#2"], "done": [], "texts": { "f": "Why: a fold.\npart 2 of 3 built: the second" }, "unmet": ["f#2"] },
+    { "name": "a part need of a done item is met", "needs": ["x#6"], "done": ["x"], "texts": {}, "unmet": [] },
+    { "name": "a part need of an unknown item waits", "needs": ["z#2"], "done": [], "texts": {}, "unmet": ["z#2"] }
+  ],
+  "lifted": [
+    { "name": "a VIP lifts the item whose part it needs while that part is unbuilt", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 5 built 2026-11-01: five" }, "lifted": ["x", "a"] },
+    { "name": "a VIP lifts no item once the part it needs is built", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x#6 done", "x": "Built in 8 parts\nPart 6 built 2026-11-02: six" }, "lifted": ["a"] },
+    { "name": "a bare need lifts the item whatever its parts", "marked": ["a"], "done": [], "texts": { "a": "Needs: item x done", "x": "Built in 2 parts\nPart 1 built a\nPart 2 built b" }, "lifted": ["x", "a"] }
+  ]
+}

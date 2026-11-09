@@ -136,6 +136,24 @@ fn a_need_waits_and_one_in_no_queue_says_so() {
 }
 
 #[test]
+fn a_part_need_says_its_part_and_a_bare_need_its_title() {
+    let t = Tools::new("part-needs");
+    t.item("app", "x", json!({"title": "The dev tools move to Rust: eight steps.", "queued": hours_ago(1)}));
+    t.file("queue/items/x.md", "Built in 8 parts\nPart 5 built 2026-11-01: five\n");
+    t.item("app", "p6", json!({"queued": hours_ago(1), "needs": ["x#6"]}));
+    t.item("app", "p5", json!({"queued": hours_ago(1), "needs": ["x#5"]}));
+    t.item("app", "bare", json!({"queued": hours_ago(1), "needs": ["x"]}));
+    t.item("app", "both", json!({"queued": hours_ago(1), "needs": ["x#5", "x"]}));
+    let rows = lane(&t, "queue", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!((by("p6").waits.as_str(), by("p6").after.clone()), ("waits for The dev tools move to Rust, part 6 of 8", vec!["x".to_string()]));
+    assert_eq!(by("p5").waits, "", "part 5 is built");
+    assert_eq!(by("bare").waits, "waits for The dev tools move to Rust: eight steps.");
+    assert_eq!(by("both").waits, "waits for The dev tools move to Rust: eight steps.", "the whole item waits, the part need is left out");
+}
+
+#[test]
 fn a_vip_sits_right_after_the_building_item() {
     let t = Tools::new("vip");
     for id in ["a", "b", "c", "d"] {

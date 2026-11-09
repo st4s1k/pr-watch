@@ -18,7 +18,7 @@ import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
-import { doneIds, filesIn, onceTo } from './item.mjs'
+import { doneIds, filesIn, onceTo, partTexts } from './item.mjs'
 import { liveWaitWorld } from './livewait.mjs'
 import { lockWorld } from './lockworld.mjs'
 import { partFile } from './names.ts'
@@ -111,13 +111,14 @@ export function toolsWorld(f) {
     fetch,
     // the queue: the item files of dev/queue/tools/, the first by the queue rule
     firstItem: () => {
-      const first = firstOf(files(), turnNow(), new Date(), doneIds(join(t, 'queue')))
+      const mine = files()
+      const first = firstOf(mine, turnNow(), new Date(), doneIds(join(t, 'queue')), partTexts(join(t, 'queue'), mine))
       return first ?? { name: '', title: '', text: '' }
     },
     vipItem: () => {                                // the first mark's file as firstItem gives it, null when none
       const mark = vip.vipItem()
       const file = mark && files().find((x) => stem(x.name) === mark.item)
-      return file ? firstOf([file], 0, new Date(), doneIds(join(t, 'queue'))) : null   // a need not done still holds it
+      return file ? firstOf([file], 0, new Date(), doneIds(join(t, 'queue')), partTexts(join(t, 'queue'), [file])) : null   // a need not done still holds it
     },
     vipDone: (name) => vip.vipDone(stem(name)),
     unreadLine: () => unreadable(files()),

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## Unreleased
+## v1.331.20 · 2026-11-09
 
 ### A review pass cannot mark a head it did not read
 - **Fixed** A review pass now ends only at the head it started on. `prw review end-pass` refuses another `--head` and says

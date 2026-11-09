@@ -3,10 +3,12 @@
 //! the next check, or Ask me, a question on the ticket's row that Move answers and Not now drops. A move is the
 //! transition Jira offers whose target is that status, else the shortest path of transitions (path.rs); none is no
 //! move, and the row says so: "Jira has no way from Pending to Ready to Test." Nothing leaves Jira's done category, and a
-//! start moves only from To Do. What each point did is kept as the note `jira-move` `KEY:point`: "asked", "declined",
-//! "done" (it moved, or was there) and "unreachable" are final; a failed Jira call is "failed", one line in Errors,
+//! start moves only from To Do. What each point did is kept as the note `jira-move` `KEY:point`: "declined",
+//! "done" (it moved, or was there) and "unreachable" are final, "asked" until the ticket passes it or QA's note changes it; a failed Jira call is "failed", one line in Errors,
 //! and is tried again at the next check. A ticket whose status comment says "Can QA test it: No" goes to Closed when
-//! its PR merges, never to Ready to Test.
+//! its PR merges, never to Ready to Test; that note is read again at each check, an asked move too. A ticket whose
+//! status is at or past a point's target by the board's column order (columns.rs), or done, is neither asked nor moved,
+//! and a question it had is taken back.
 use prw_core::jira::{Fail, Jira};
 use prw_core::store::Connection;
 use prw_core::{clock, keep, log, settings};
@@ -14,7 +16,7 @@ use prw_errors::Report;
 use serde_json::{json, Value};
 
 use crate::points::{self, POINTS};
-use crate::{path, read};
+use crate::{columns, path, read};
 
 pub const NONE: &str = "—";
 const KIND: &str = "jira-move";
@@ -26,6 +28,7 @@ const DEFAULT: [(&str, &str, &str); 4] = [
     ("story", "Ready to Test", "ask"),
 ];
 const STUCK: &str = "Jira has no way";
+const PAST: &str = "Nothing is left to move:";
 
 /// The row of one point: its Jira status (none: no move) and How ("auto" or "ask").
 pub type Row = (Option<String>, String);
@@ -135,10 +138,16 @@ fn qa_cannot(jira: &Jira, story: &str) -> Result<bool, Fail> {
     Ok(false)
 }
 
-/// Move ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Left in Y: done",
-/// "Left in Y: not To Do" for a start, "Jira has no way from Y to X." and on a second line what Jira offers). Takes
+/// Move ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Nothing is left to
+/// move: it is in Y, past X." for a ticket at or past `status` by `columns` or done, "Left in Y: not To Do" for a start, "Jira has no way from Y to X." and on a second line what Jira offers). Takes
 /// the one transition to `status` when Jira offers it, else the shortest path.
-fn to_status(jira: &Jira, key: &str, status: &str, point: &str, why: &str) -> Result<String, Fail> {
+fn to_status(
+    jira: &Jira,
+    key: &str,
+    status: &str,
+    (point, why): (&str, &str),
+    columns: Option<&[Vec<String>]>,
+) -> Result<String, Fail> {
     let ticket = jira.get(&format!("{}?fields=status,issuetype,project", issue(key)))?;
     let fields = &ticket["fields"];
     let name = fields["status"]["name"]
@@ -151,8 +160,8 @@ fn to_status(jira: &Jira, key: &str, status: &str, point: &str, why: &str) -> Re
     if path::plain(&name) == path::plain(status) {
         return Ok(format!("Already in {status}"));
     }
-    if category == read::DONE {
-        return Ok(format!("Left in {name}: done"));
+    if columns::passed(columns, &name, category, status) {
+        return Ok(format!("{PAST} it is in {name}, past {status}."));
     }
     if point == "start" && category != read::TODO {
         return Ok(format!("Left in {name}: not To Do"));
@@ -248,17 +257,21 @@ fn make(
     jira: &Jira,
     now: i64,
     one: (&str, &str, &str),
-    status: &str,
-) -> String {
+    (status, columns): (&str, Option<&[Vec<String>]>),
+) -> Option<String> {
     let (key, point, words) = one;
     let what = format!("{key}: its move to {status} in Jira failed");
     if point == "pr" {
         // Jira refuses Pending on a subtask with no time: log what the live sessions worked so far first
         prw_sessions::worked::log_live(conn, state_dir, jira, key);
     }
-    match to_status(jira, key, status, point, words) {
+    match to_status(jira, key, status, (point, words), columns) {
         Ok(said) => {
             prw_errors::recovered(state_dir, &source(key, point));
+            if said.starts_with(PAST) {
+                keep_record(conn, now, (key, point), status, "declined", "", words);
+                return None;
+            }
             keep_record(
                 conn,
                 now,
@@ -268,7 +281,7 @@ fn make(
                 &said,
                 words,
             );
-            format!("{key}: {}", said.lines().next().unwrap_or(""))
+            Some(format!("{key}: {}", said.lines().next().unwrap_or("")))
         }
         Err(fail) => {
             let mut error = Report::new(&source(key, point), "error", &what);
@@ -280,13 +293,41 @@ fn make(
                 fail.to_string().chars().take(200).collect::<String>()
             );
             keep_record(conn, now, (key, point), status, "failed", &said, words);
-            format!("{key}: {what}")
+            Some(format!("{key}: {what}"))
+        }
+    }
+}
+
+/// The status and category the kept read gives `key`.
+fn standing(read: &Value, key: &str) -> (String, String) {
+    let text = |row: &Value, field: &str| row[field].as_str().unwrap_or("").to_string();
+    read::all(read)
+        .into_iter()
+        .find(|row| row["key"] == key)
+        .map(|row| (text(row, "status"), text(row, "category")))
+        .unwrap_or_default()
+}
+
+/// A question on a ticket that is done is taken back: nothing is left to move.
+fn withdraw_done(conn: &mut Connection, read: &Value) {
+    let done: Vec<&str> = read::all(read)
+        .into_iter()
+        .filter(|row| read::done(row))
+        .filter_map(|row| row["key"].as_str())
+        .collect();
+    for (slot, mut record) in records(conn) {
+        if record["state"] == "asked" && done.iter().any(|key| record["key"] == *key) {
+            record["state"] = json!("declined");
+            record["said"] = json!("");
+            let _ = keep::note_put(conn, KIND, &slot, &record.to_string());
         }
     }
 }
 
 /// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says.
-/// A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
+/// A ticket at or past the target by the board's column order, or done, gets neither, and its open question goes. The
+/// QA note is read again for each merge and story point, an asked one too: when QA cannot test it, the question is asked
+/// again for Closed. A failed Jira call goes to Errors and is tried again at the next check. The lines say what was done.
 pub fn follow(
     state_dir: &std::path::Path,
     conn: &mut Connection,
@@ -300,39 +341,36 @@ pub fn follow(
         read::all(read)
             .into_iter()
             .find(|row| row["key"] == key)
-            .and_then(|row| points::story_of(row))
-            .unwrap_or("")
-            .to_string()
+            .and_then(|row| points::story_of(row).map(String::from))
     };
     // nothing for a story that is not yours or its subtasks: a Jira write cannot be taken back
     let reached: Vec<_> = points::found(conn, read)
         .into_iter()
-        .filter(|(key, ..)| !theirs.contains(key) && !theirs.contains(&story_of(key)))
+        .filter(|(key, ..)| {
+            !theirs.contains(key) && !theirs.contains(&story_of(key).unwrap_or_default())
+        })
         .collect();
     forget_failures(state_dir, conn, &reached, &wanted);
+    withdraw_done(conn, read);
     let mut lines = Vec::new();
     for (key, point, words) in &reached {
         let Some((_, (status, how))) = wanted.iter().find(|(name, _)| name == point) else {
             continue;
         };
-        let before =
-            record_of(conn, key, point).map(|one| one["state"].as_str().unwrap_or("").to_string());
-        if before.is_some_and(|state| state != "failed") {
+        let before = record_of(conn, key, point);
+        let state = before.as_ref().and_then(|one| one["state"].as_str());
+        let asked = state == Some("asked");
+        if state.is_some_and(|state| state != "failed" && state != "asked") {
             continue;
         }
         let Some(mut status) = status.clone() else {
-            if *point == "merge" {
+            if *point == "merge" && !asked {
                 keep_record(conn, now, (key, point), "", "none", "", words);
             }
             continue;
         };
         if *point == "merge" || *point == "story" {
-            let story = read::all(read)
-                .into_iter()
-                .find(|row| row["key"] == key.as_str())
-                .and_then(|row| points::story_of(row).map(String::from))
-                .unwrap_or_else(|| key.clone());
-            match qa_cannot(jira, &story) {
+            match qa_cannot(jira, &story_of(key).unwrap_or_else(|| key.clone())) {
                 Ok(true) => status = "Closed".into(),
                 Ok(false) => {}
                 Err(fail) => {
@@ -341,19 +379,27 @@ pub fn follow(
                 }
             }
         }
-        if how == "ask" {
+        let (at, category) = standing(read, key);
+        let columns = columns::for_key(state_dir, conn, jira, read, key, now);
+        if columns::passed(columns.as_deref(), &at, &category, &status) {
+            prw_errors::recovered(state_dir, &source(key, point));
+            keep_record(conn, now, (key, point), &status, "declined", "", words);
+        } else if asked && before.is_some_and(|one| one["status"] == status.as_str()) {
+            // the question stands as it is
+        } else if how == "ask" {
             let said = format!("{}. Move it to {status}?", lowered(words));
             keep_record(conn, now, (key, point), &status, "asked", &said, words);
             lines.push(format!("{key}: asks to move to {status}"));
         } else {
-            lines.push(make(
+            let made = make(
                 state_dir,
                 conn,
                 jira,
                 now,
                 (key, point, words),
-                &status,
-            ));
+                (&status, columns.as_deref()),
+            );
+            lines.extend(made);
         }
     }
     lines
@@ -408,7 +454,13 @@ pub fn answer(
         Ok(jira) => jira,
         Err(fail) => return (false, fail.to_string()),
     };
-    match to_status(&jira, key, &status, point, &why) {
+    let read = read::kept(conn);
+    let columns = columns::for_key(state_dir, conn, &jira, &read, key, now);
+    match to_status(&jira, key, &status, (point, &why), columns.as_deref()) {
+        Ok(said) if said.starts_with(PAST) => {
+            keep_record(conn, now, (key, point), &status, "declined", "", &why);
+            (true, said)
+        }
         Ok(said) => {
             keep_record(
                 conn,

@@ -26,7 +26,7 @@ static GATE_NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"^Build (paused|waits f
 static STOP: LazyLock<Regex> = LazyLock::new(|| re(r"stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on"));
 static STOP_WORDS: LazyLock<Regex> = LazyLock::new(|| re(r" stopping|no progress on|the queue is empty|stopped \(STOP"));
 static NO_RESULT: LazyLock<Regex> = LazyLock::new(|| re(r"session: no result line \(see (\S+)\)"));
-static PAUSE_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(started|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)"));
+static PAUSE_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17} *(started|resume pressed|goes on|gate open|gate changed|waits: \d+ bugs)"));
 static ROOM: LazyLock<Regex> = LazyLock::new(|| re(r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)"));
 static LOOK: LazyLock<Regex> = LazyLock::new(|| re(r"looking again about (\d\d:\d\d)"));
 static NOT_A_LANE: LazyLock<Regex> = LazyLock::new(|| re(r"^.{17}(watchdog|groom|docs sweep): "));
@@ -137,7 +137,8 @@ pub fn paused(lines: &[String]) -> Option<GatePause> {
     if !shut_line(last) {
         return None;
     }
-    let note = lines[..edge].iter().rev().find(|l| GATE_NOTE.is_match(l));
+    let began = lines[..edge].iter().rposition(|l| PAUSE_EDGE.is_match(l)).map_or(0, |i| i + 1); // a note before it belongs to an earlier pause
+    let note = lines[began..edge].iter().rev().find(|l| GATE_NOTE.is_match(l));
     let look = lines[..=edge].iter().rev().find(|l| l.contains("paused by the usage gate")).unwrap_or(last); // its own look time, else a VIP line's stamp
     Some(GatePause { until: room_at(note.map_or("", String::as_str)), next_look: look_at(look) })
 }

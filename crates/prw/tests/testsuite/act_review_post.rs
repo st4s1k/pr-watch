@@ -180,7 +180,7 @@ fn an_inline_comment_goes_up_without_a_side_field_so_an_enterprise_schema_accept
         .into_iter()
         .find(|call| call.contains("Rename this."))
         .unwrap();
-    assert!(review.contains("comments[][line]=4"), "{review}");
+    assert!(review.contains("comments[0][line]=4"), "{review}");
     assert!(!review.contains("side"), "{review}");
 }
 
@@ -300,4 +300,37 @@ fn the_switch_of_these_tests_is_the_shape_settings_saves() {
     let saved: Value = serde_json::from_str(&saved).unwrap();
     let used: Value = serde_json::from_str(FULL_AUTO).unwrap();
     assert_eq!(saved["auto_approve"], used["auto_approve"]);
+}
+
+#[test]
+fn two_inline_comments_with_helm_braces_go_up_each_whole() {
+    let s = Sandbox::new(PRW);
+    s.config(COMMENTS_ONLY);
+    world(&s);
+    started(&s);
+    let file = s.home().join("findings.json");
+    let review = json!({"body": "", "comments": [
+        {"path": "chart/a.yaml", "line": 4, "body": "Quote {{ .Values.name }} here."},
+        {"path": "chart/b.yaml", "line": 9, "body": "Drop this."},
+    ]});
+    std::fs::write(&file, review.to_string()).unwrap();
+    let done = prw(
+        &s,
+        &["review", "post", "orders", "301", file.to_str().unwrap()],
+    );
+    assert_eq!(done.code, 0, "{}", done.err);
+    let post = posts(&s)
+        .into_iter()
+        .find(|call| call.contains("Quote"))
+        .unwrap();
+    for want in [
+        "comments[0][path]=chart/a.yaml",
+        "comments[0][line]=4",
+        "comments[0][body]=Quote {{ .Values.name }} here.",
+        "comments[1][path]=chart/b.yaml",
+        "comments[1][line]=9",
+        "comments[1][body]=Drop this.",
+    ] {
+        assert!(post.contains(want), "{want} missing in {post}");
+    }
 }

@@ -5,7 +5,7 @@ use std::time::Duration;
 use prw_core::footer;
 use prw_core::gh::{Failed, Gh};
 use prw_core::settings::Repo;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 const LIMIT: Duration = Duration::from_secs(60);
 
@@ -67,6 +67,8 @@ pub fn facts(repo: &Repo, number: u64) -> Result<Facts, String> {
 }
 
 /// A review: `event` (REQUEST_CHANGES, COMMENT or APPROVE) with a body and inline comments; the id GitHub gave it.
+/// The body goes up as JSON on stdin: gh's `-f comments[][path]` fields mix up the comments (and drop fields) when
+/// there is more than one.
 pub fn review(
     repo: &Repo,
     number: u64,
@@ -76,35 +78,29 @@ pub fn review(
     inline: &[Inline],
 ) -> Result<String, String> {
     let path = format!("repos/{}/pulls/{number}/reviews", repo.repo);
-    let mut args = vec![
-        "api".to_string(),
-        path,
-        "--jq".into(),
-        ".id".into(),
-        "-f".into(),
-        field("event", event),
-    ];
+    let mut payload = json!({"event": event});
     if !head.is_empty() {
-        args.extend(["-f".into(), field("commit_id", head)]);
+        payload["commit_id"] = head.into();
     }
-    for one in inline {
-        args.extend([
-            "-f".into(),
-            field("comments[][path]", &one.path),
-            "-F".into(),
-            field("comments[][line]", &one.line.to_string()),
-            "-f".into(),
-            field("comments[][body]", &footer::add(&one.body, footer::INLINE)),
-        ]);
+    if !inline.is_empty() {
+        payload["comments"] = inline
+            .iter()
+            .map(|one| {
+                let text = footer::add(&one.body, footer::INLINE);
+                json!({"path": one.path, "line": one.line, "body": text})
+            })
+            .collect();
     }
     if !body.is_empty() {
-        args.extend([
-            "-f".into(),
-            field("body", &footer::add(body, footer::SHORT)),
-        ]);
+        payload["body"] = footer::add(body, footer::SHORT).into();
     }
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    call(repo, &args).map(|out| out.trim().to_string())
+    let args: Vec<String> = ["api", &path, "--jq", ".id", "--input", "-"]
+        .map(String::from)
+        .into();
+    Gh::find()?
+        .call_with_input(&repo.host, &args, LIMIT, &payload.to_string())
+        .map(|reply| reply.out.trim().to_string())
+        .map_err(say)
 }
 
 /// The body of a review of ours, replaced.

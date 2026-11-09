@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review with several inline comments posts each whole
+
+- **Fixed** A review post with more than one inline comment, such as one holding Helm braces `{{ }}`, no longer fails
+  with HTTP 422. `gh api` mixed the `-f comments[][…]` fields of the comments up, so GitHub got a comment with no
+  `position` or `body`. The review now goes up as one JSON body.
+
 ## v1.331.15 · 2026-11-09
 
 ### With Fully automatic on, the Jira move after a merge is made with no ask

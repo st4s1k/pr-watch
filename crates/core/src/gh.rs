@@ -35,11 +35,22 @@ impl Gh {
 
     /// `gh <args>` for `host` (github.com when empty), killed after `limit` (`PRW_GH_LIMIT_MS` shortens it for tests).
     pub fn call(&self, host: &str, args: &[String], limit: Duration) -> Result<Reply, Failed> {
+        self.call_with_input(host, args, limit, "")
+    }
+
+    /// `call`, with `input` on stdin (for `--input -`: a JSON body, which `-f` fields cannot build for arrays).
+    pub fn call_with_input(
+        &self,
+        host: &str,
+        args: &[String],
+        limit: Duration,
+        input: &str,
+    ) -> Result<Reply, Failed> {
         let limit = std::env::var("PRW_GH_LIMIT_MS")
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(limit, Duration::from_millis);
-        crate::process::run(self.command(host, args), "gh", limit)
+        crate::process::run_with_input(self.command(host, args), "gh", limit, input)
     }
 
     /// The command for `host`. Only `gh api` and `gh auth` take `--hostname`; every other command (`release download`

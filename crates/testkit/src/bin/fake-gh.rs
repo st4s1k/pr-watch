@@ -14,7 +14,15 @@ use std::process::ExitCode;
 use serde_json::Value;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args
+        .windows(2)
+        .any(|pair| pair[0] == "--input" && pair[1] == "-")
+    {
+        let mut body = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut body);
+        args.extend(flatten(&body));
+    }
     if let Some(log) = std::env::var_os("FAKE_GH_LOG") {
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
             let _ = file.write_all(format!("{}\n", Value::from(args.clone())).as_bytes());
@@ -100,4 +108,33 @@ fn clone(args: &[String], world: &Value) -> ExitCode {
     } else {
         1
     })
+}
+
+/// A JSON body read from stdin, as the `-f key=value` words it would have made: `event=COMMENT`, `comments[0][line]=4`.
+fn flatten(body: &str) -> Vec<String> {
+    fn walk(prefix: &str, value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::Object(map) => map.iter().for_each(|(key, one)| {
+                let name = if prefix.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{prefix}[{key}]")
+                };
+                walk(&name, one, out);
+            }),
+            Value::Array(items) => items
+                .iter()
+                .enumerate()
+                .for_each(|(at, one)| walk(&format!("{prefix}[{at}]"), one, out)),
+            Value::String(text) => out.extend(["-f".into(), format!("{prefix}={text}")]),
+            other => out.extend(["-f".into(), format!("{prefix}={other}")]),
+        }
+    }
+    let mut out = Vec::new();
+    walk(
+        "",
+        &serde_json::from_str(body).unwrap_or(Value::Null),
+        &mut out,
+    );
+    out
 }

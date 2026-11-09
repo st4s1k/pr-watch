@@ -322,6 +322,37 @@ fn a_finished_note_with_comments_and_no_plan_has_the_count_and_no_fold() {
 }
 
 #[test]
+fn a_finding_posted_in_the_review_body_is_not_nothing_to_fix() {
+    let s = sandbox();
+    ok(&prw(&s, &["start-pass", "orders", "301"]));
+    let file = s.home().join("findings.json");
+    std::fs::write(
+        &file,
+        json!({"body": "The retry loop never stops.", "comments": []}).to_string(),
+    )
+    .unwrap();
+    ok(&prw(&s, &["post", "orders", "301", file.to_str().unwrap()]));
+    ok(&prw(
+        &s,
+        &[
+            "end-pass",
+            "orders",
+            "301",
+            "--head",
+            HEAD,
+            "--verdict",
+            "comment",
+        ],
+    ));
+    let body = last_body(&s);
+    assert!(!body.contains("nothing to fix"), "{body}");
+    assert!(
+        body.starts_with("**Reviewed** 206fde1 · 1 comment"),
+        "{body}"
+    );
+}
+
+#[test]
 fn the_plan_words_refuse_what_does_not_fit() {
     let s = sandbox();
     ok(&prw(&s, &["start-pass", "orders", "301"]));

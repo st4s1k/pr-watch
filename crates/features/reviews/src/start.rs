@@ -31,6 +31,10 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
     }
 }
 
+/// Said in every review's first words: its folder is no checkout, so the plain git and `gh` forms of the skill fail.
+pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
+Name the repo in each `gh` call (`-R {repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`.";
+
 /// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
 /// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not
 /// taken for a duplicate.
@@ -45,9 +49,17 @@ fn first_words(repo: &str, number: &str, head: &str, (by_hand, news): (bool, &[S
         )
     };
     format!(
-        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since}",
-        if by_hand { " --full" } else { "" }
+        "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since} {}",
+        if by_hand { " --full" } else { "" },
+        not_a_checkout(repo, number)
     )
+}
+
+/// `NOT_A_CHECKOUT` for one PR.
+pub fn not_a_checkout(repo: &str, number: &str) -> String {
+    NOT_A_CHECKOUT
+        .replace("{repo}", repo)
+        .replace("{number}", number)
 }
 
 /// Why `entry` cannot start now: Claude's plan limit, outside the working hours (a Review now ignores them), the day's
@@ -316,4 +328,18 @@ pub fn next(ctx: &mut Ctx, state_dir: &Path) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
+        let words = first_words("acme/api", "7", "abcdef0123", (false, &[]));
+        assert!(words.contains("not a git repo"));
+        assert!(words.contains("-R acme/api"));
+        assert!(words.contains("prw read pr acme/api 7 file <path>"));
+        assert!(!words.contains("{repo}"));
+    }
 }

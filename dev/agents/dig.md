@@ -20,6 +20,10 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
 - Before you name where a value comes from, grep every place that sets it. Name the last one.
   For something the Rust app lacks, grep the old app's entries too. If the old app did it, the fix is to do it again,
   not a question.
-- Layout: Facts (paths and times), Cause, Queued items, Options, Pick, Questions for the maintainer.
+- Pick by who owns the action, not by what refused it. Find the DECISIONS entry that owns this kind of action. Pick the
+  option that is correct, consistent and organic. That owner does it, like its other actions, through the code that
+  already does such actions. Widening a guard or a relay is a workaround. Example, 2026-11-09: a chat
+  ask to add reviewers belongs to the card chat (DECISIONS 73d4f29c0), not to the build session's guard.
+- Layout: Facts (paths and times), Cause, Queued items, Options, Pick (it names the owning DECISIONS entry), Questions for the maintainer.
 - Write by the writing-std skill. Short plain sentences under 25 words, no colon in mid-sentence, items by title. Then run `prw writing check dev/topics/<name>.md` and fix what it flags in your section.
 - End with a short report of the pick and the questions.

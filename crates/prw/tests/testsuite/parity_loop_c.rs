@@ -1,11 +1,12 @@
 //! Parity check, part 2 (dev/specs/rust-parity.md): more unsure lines of the loop group: the reference repos, the state folder, updates and skill edits.
 use crate::common;
 
+use common::gitworld::git_in;
 use common::{wait, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-use super::parity_loop::{get, lines, open_errors, serve, CONFIG};
+use common::loopworld::{get, lines, open_errors, serve, CONFIG};
 
 fn refs_config(folder: &std::path::Path) -> String {
     json!({"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -200,24 +201,6 @@ fn a_release_published_minutes_after_the_last_look_is_found_by_a_quick_look() {
         wait(found),
         "the quick look found it: {}",
         get(&server, "/api/status")["update"]
-    );
-}
-
-pub(crate) fn git_in(dir: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_AUTHOR_NAME", "A")
-        .env("GIT_AUTHOR_EMAIL", "a@example.test")
-        .env("GIT_COMMITTER_NAME", "A")
-        .env("GIT_COMMITTER_EMAIL", "a@example.test")
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
     );
 }
 

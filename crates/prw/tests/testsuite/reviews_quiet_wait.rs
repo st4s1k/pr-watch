@@ -8,7 +8,7 @@ use common::reviewsworld::{check, CONFIG, T1, T1_5};
 use common::World;
 use serde_json::{json, Value};
 
-use crate::parity_reviews::{card, running, serve, status};
+use crate::common::reviewsworld::{card, running, serve, status};
 
 /// GitHub's world: PR 206 of eve, reviewed by you at an older head with one thread of yours, last answered by
 /// `last` (you: nobody answered; eve: she did).

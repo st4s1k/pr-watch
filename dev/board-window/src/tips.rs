@@ -60,6 +60,7 @@ pub fn switch_tip<'a>(name: &'a str) -> &'a str {
 }
 
 fn find(words: &str, owner: &str) -> Option<&'static str> {
+    let words = if words.starts_with("un-VIP ") { "un-VIP" } else { words }; // a lifted row's names the marked item
     let row = |o: &str| BUTTONS.iter().find(|b| b.0 == words && b.1 == o);
     row(owner).or_else(|| row("")).map(|b| b.2)
 }

@@ -82,7 +82,11 @@ pub fn queue_command(lane: &str, what: &str, row: &Row) -> Cmd {
         ),
         "Pause here" if row.pause == PauseMark::Yours => cmd(&["pause-at", lane]), // Unpause
         "Pause here" => cmd(&["pause-at", lane, title]),
-        "VIP" => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
+        // a lifted row has no mark of its own: un-VIP takes off the marked item's, in that item's lane
+        "VIP" => match &row.lifter {
+            Some(by) if row.vip => cmd(&["unvip", &by.lane, &by.title]),
+            _ => cmd(&[if row.vip { "unvip" } else { "vip" }, lane, title]),
+        },
         _ => vec![],
     }
 }

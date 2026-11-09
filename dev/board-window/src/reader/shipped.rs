@@ -142,5 +142,6 @@ pub(super) fn shipped(kept: &mut Kept, c: &Ctx, u: &hang::Usual, ship: Option<&S
         by: None,
         release_eta,
         vip,
+        check_logs: super::flight::ship_logs(&commit),
     })
 }

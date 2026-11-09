@@ -38,7 +38,7 @@ export function failedTests(log: string): string[] {
 export type CargoWorld = {
   changed(sha: string): string[]                    // the files <sha> changed since its fork from main
   fixTree(sha: string): boolean                     // the fix folder, clean, at <sha>; false: it could not
-  cargo(sha: string, log: string): string[]         // fmt, clippy, test in the fix folder's Rust workspace, into <log>; the failing steps
+  cargo(sha: string, log: string, locked: (held: boolean) => void): string[]   // fmt, clippy, test in the fix folder's Rust workspace, into <log>; the failing steps; locked(false) before it waits for the cargo lock, locked(true) once it holds it
   cargoLog(sha: string): string                     // sessions/cargo-<sha>.log
   say(line: string): void                           // a queue.log line
 }
@@ -53,7 +53,8 @@ export function cargoCheck(w: CargoWorld, sha: string): { bad: string[]; log: st
   }
   const log = w.cargoLog(sha)
   w.say(`  ${short(sha)} runs cargo`)                      // the board names the step Check is on
-  const bad = w.cargo(sha, log)
+  const s = short(sha)
+  const bad = w.cargo(sha, log, (held) => w.say(held ? `  ${s} runs cargo tests` : `  ${s} waits for the cargo lock`))   // fmt and clippy run before the lock
   if (bad[0] === CARGO_MISSING) {                   // no fix session can mend that: the ship stops, the watchdog's doctor looks
     w.say(`  cargo is not installed for ${short(sha)}: stopping`)
     return null

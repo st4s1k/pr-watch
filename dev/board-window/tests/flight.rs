@@ -322,3 +322,23 @@ fn a_folds_check_names_the_part_that_failed() {
     assert_eq!(item("passes its changed files' tests"), "The item, 3 of 3 pass");
     assert_eq!(item("fails cargo: fmt"), "The item");
 }
+
+#[test]
+fn a_check_waiting_for_the_cargo_lock_says_so() {
+    let mut w = Lanes::new("lock", LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    let s7 = &sha[..7];
+    w.table = ps_lines(&format!("{LOOPS}  210   200     2:00 node /x/cli.mjs ship {sha}\n"));
+    let head = ["09:40 start: The item.".to_string(), format!("10:10   build session: READY {s7} The item."), format!("10:28   {s7} parses"), format!("10:29   {s7} runs cargo")];
+    let mut log: Vec<String> = head.to_vec();
+    log.push("10:30  waits for the Refactor runner's cargo tests of 7966db8 (since 10:30), then runs cargo tests of ".to_string() + s7);
+    log.push(format!("10:30   {s7} waits for the cargo lock"));
+    let lines: Vec<&str> = log.iter().map(String::as_str).collect();
+    let check = stage(&item_of(&w.flights(&lines), "queue"), StageName::Check);
+    assert_eq!((check.step.as_str(), check.detail.as_str()), ("lock", "waits for the cargo lock · since 10:28"));
+    log.push(format!("10:35   {s7} runs cargo tests"));
+    let lines: Vec<&str> = log.iter().map(String::as_str).collect();
+    let check = stage(&item_of(&w.flights(&lines), "queue"), StageName::Check);
+    assert_eq!(check.step, "cargo");
+    assert!(check.detail.starts_with("cargo runs"), "{}", check.detail);
+}

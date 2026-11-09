@@ -19,8 +19,10 @@ function world(files, failing = [], tree = true) {
     changed: () => files,
     fixTree: () => tree,
     cargoLog: (sha) => `/t/sessions/cargo-${sha.slice(0, 7)}.log`,
-    cargo: (sha, log) => {
+    cargo: (sha, log, locked = () => {}) => {
       w.ran.push([sha, log])
+      locked(false)
+      locked(true)
       return failing
     },
     say: (line) => w.said.push(line),
@@ -224,4 +226,13 @@ test('nextestFailures names each failed test with the line after its panic; ranO
     'FAIL prw-core::a::b: (no error line)'])
   assert.equal(ranOf(log), 925)
   assert.equal(ranOf('nothing'), null)
+})
+
+test('the cargo lock wait is said before the tests, and runs cargo tests only once it is held', () => {
+  const w = world(['crates/prw/src/main.rs'])
+  cargoCheck(w, SHA)
+  const at = (t) => w.said.findIndex((l) => l.includes(t))
+  assert.ok(at('abcdef1 runs cargo') >= 0)
+  assert.ok(at('abcdef1 waits for the cargo lock') > at('abcdef1 runs cargo'))
+  assert.ok(at('abcdef1 runs cargo tests') > at('abcdef1 waits for the cargo lock'))
 })

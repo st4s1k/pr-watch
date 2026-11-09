@@ -2,6 +2,7 @@
 // pill, its counts as facts): In flight (flight.rs), then its Queue, Done and Parked tables; an empty Done or Parked
 // is not drawn. As the terminal board's LaneGroup.tsx, Lane.tsx, Done.tsx and Parked.tsx.
 use crate::cards::{part, section, Head};
+use crate::checklog;
 use crate::controls::{action, Kind};
 use crate::run::Then;
 use crate::sessionview;
@@ -48,6 +49,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
             ui.add_space(6.0); // a little air under the title row
             flight(ui, b, l, unit);
             sessionview::under(ui, b, l.key);
+            checklog::under(ui, b, l.key);
             if l.key == "refactor" {
                 let second = second_refactor(&b.read);
                 // builder 2 shows while it runs or builds; off, nothing is drawn
@@ -55,6 +57,7 @@ fn lane(ui: &mut Ui, b: &mut Board, l: &Lane, first: bool, unit: Option<f64>) {
                     flight(ui, b, &second, unit);
                 }
                 sessionview::under(ui, b, "refactor2");
+                checklog::under(ui, b, "refactor2");
             }
             if l.key == "testfix" {
                 testruns::test_runs(ui, b);

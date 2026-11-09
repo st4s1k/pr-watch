@@ -216,3 +216,11 @@ fn no_record_or_one_that_says_done_is_no_item_in_flight() {
     assert_eq!(flight_of(&t, &Sessions::default(), &[]), Ok(InFlight::Nothing));
     assert_eq!(queue_of(&t).len(), 2);
 }
+
+#[test]
+fn the_tools_record_names_its_check_log_by_its_branch() {
+    let t = world("branch", json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00", "branch": "tools/oak-and-elm"}));
+    assert_eq!(item_of(&t).check_logs, [("check".to_string(), "sessions/tools-check-oak-and-elm.log".to_string())]);
+    let t = world("nobranch", json!({"item": "The tool.", "stage": "check", "since": "2026-10-30T10:00:00"}));
+    assert!(item_of(&t).check_logs.is_empty());
+}

@@ -79,6 +79,7 @@ mod sizes;
 pub mod stages;
 pub mod stuck;
 mod stuckstage;
+pub mod checklog;
 pub mod suitelog;
 pub mod systems;
 pub mod testsjob;

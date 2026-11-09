@@ -16,13 +16,17 @@ use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::queue::QueueRow;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
-use crate::reader::stages::Stage;
+use crate::reader::stages::{Stage, StageName};
 use crate::run::cmd;
 use crate::sessionview::Target;
 use crate::widths::width;
 use crate::theme::{regular, semibold, Tone, AMBER, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
+
+/// What the Push and Live cells say on hover: they open nothing (cards are calm, one click opens one thing)
+const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
+const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
 use jiff::{tz::TimeZone, Timestamp};
 
 pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
@@ -30,6 +34,11 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
     let owner = l.name.to_lowercase();
     let second = l.key == "refactor2";
     let lane = if second { "refactor" } else { l.key }; // both Refactor builder share the lane's Pause
+    let (logs, running) = match &l.flight {
+        Ok(InFlight::Item(f)) => (f.check_logs.as_slice(), f.stages.iter().any(|s| s.name == StageName::Check && s.state == StageState::Running)),
+        _ => (&[][..], false),
+    };
+    b.sync_check(l.key, logs, running); // a log of another item shuts; a check that ended is read no more
     part(
         ui,
         b,
@@ -72,7 +81,14 @@ pub fn flight(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
                 // not "nothing runs": what runs is not known
                 (Err(why), _) | (_, Err(why)) => quiet(ui, why.as_str(), RED),
                 (_, Ok(InFlight::Item(f))) => {
-                    item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), f.vip);
+                    let pressed = item(ui, l.key, f, unit, &b.web, runner_session(r, l.key), f.vip);
+                    if pressed == Some(StageName::Check) {
+                        if b.check_open(l.key) {
+                            b.check = None; // a second press shuts it
+                        } else {
+                            b.open_check(l.key, &f.check_logs, running);
+                        }
+                    }
                     if let Some(x) = building.filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item)) {
                         building_row(ui, l.key, x, x.vip);
                     }
@@ -135,8 +151,8 @@ fn this_build(f: &Flight, unit: Option<f64>) -> String {
 
 /// The item in flight, straight in its part: its title, its facts in a grid, the progress bar, then its stages side by side;
 /// `session` is the runner's session that builds it, whose row says where it runs and on which model; a `vip` item has a VIP
-/// pill right of its title and a violet bar
-fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>, vip: bool) {
+/// pill right of its title and a violet bar; gives the stage whose name was pressed (the Check, once it has a log)
+fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, session: Option<RunnerSession>, vip: bool) -> Option<StageName> {
     ui.horizontal_wrapped(|ui| {
         ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(TEXT)).wrap());
         if vip {
@@ -172,12 +188,20 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
         });
     });
     ui.add(egui::ProgressBar::new(progress(&f.stages)).desired_height(4.0).fill(if vip { VIOLET } else { GREEN }));
+    let mut pressed = None;
     if f.stages.is_empty() {
-        return;
+        return pressed;
     }
     ui.columns(f.stages.len(), |c| {
         for (s, ui) in f.stages.iter().zip(c.iter_mut()) {
             let (mark, colour) = mark(s);
+            let hover = match s.name {
+                StageName::Push => Some(PUSH_HOVER),
+                StageName::Live => Some(LIVE_HOVER),
+                _ => None,
+            };
+            let linked = s.name == StageName::Check && s.state != StageState::Waits && !f.check_logs.is_empty();
+            let cell = ui.scope(|ui| {
             ui.horizontal(|ui| {
                 match mark {
                     Some(icon) => {
@@ -187,7 +211,12 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
                         crate::spin::spinner(ui, 13.0, colour);
                     }
                 }
-                ui.label(RichText::new(s.name.word()).font(semibold(BODY)).color(if colour == TEXT3 { TEXT2 } else { TEXT }));
+                let name = RichText::new(s.name.word()).font(semibold(BODY)).color(if colour == TEXT3 { TEXT2 } else { TEXT });
+                if !linked {
+                    ui.label(name);
+                } else if ui.add(egui::Button::new(name).frame_when_inactive(false).corner_radius(3.0).min_size(egui::vec2(0.0, 22.0))).clicked() {
+                    pressed = Some(s.name);
+                }
             });
             let value = format!("{} {}", s.value, s.unit);
             if !value.trim().is_empty() {
@@ -199,8 +228,13 @@ fn item(ui: &mut Ui, key: &str, f: &Flight, unit: Option<f64>, web: &str, sessio
                 _ => TEXT3,
             };
             cut(ui, &s.detail, regular(SMALL), say);
+            });
+            if let Some(words) = hover {
+                cell.response.on_hover_text(words);
+            }
         }
     });
+    pressed
 }
 
 /// A stage's mark and its colour: done a green check, running a spinner (amber when stuck), waiting a grey dashed circle, failed

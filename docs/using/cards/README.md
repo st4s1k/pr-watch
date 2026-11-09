@@ -48,7 +48,7 @@ row makes it a row again. There is no switch for this.
   one at the front. Your turn keeps only what you move on.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
-- **Quiet**, folded at first: approved by you, drafts, and a Comments-only review that left nothing open
+- **Quiet**, folded at first: approved on GitHub with nothing owed by the author, drafts, and a Comments-only review that left nothing open
   (*Reviewed · comments only · nothing open*).
 - **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out of automatic review. Review now on one runs Comments only. Never hidden.
 - **Merged today**, last: the PRs merged within the last day, one line each (below).

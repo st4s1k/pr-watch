@@ -64,37 +64,28 @@ pub fn github(w: &World) {
 
 /// What ending a pass on PR 201 reads and posts.
 pub fn pass_201() -> Vec<serde_json::Value> {
+    pass_answers("orders", 201, "ann")
+}
+
+/// What ending a pass on PR `number` of `repo` (by `author`) reads and posts.
+pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Value> {
+    let pr = format!("repos/acme/{repo}/pulls/{number}");
+    let reviews = format!("{pr}/reviews");
+    let issue_comments = format!("repos/acme/{repo}/issues/{number}/comments");
+    let dismissals = format!("{reviews}/9001/dismissals");
+    let dismissed = format!("{reviews}/9001");
+    let open = format!("open\th{number}\t{author}\tmain\n");
     vec![
+        answer(&["api", &pr], &[], open),
         answer(
-            &["api", "repos/acme/orders/pulls/201"],
-            &[],
-            "open\th201\tann\tmain\n".into(),
-        ),
-        answer(
-            &["api", "repos/acme/orders/pulls/201/reviews"],
+            &["api", &reviews],
             &["event=REQUEST_CHANGES"],
             "9001\n".into(),
         ),
-        answer(
-            &["api", "repos/acme/orders/pulls/201/reviews"],
-            &["event=COMMENT"],
-            "9002\n".into(),
-        ),
-        answer(
-            &["api", "repos/acme/orders/pulls/201/reviews/9001"],
-            &[],
-            "{}".into(),
-        ),
-        answer(
-            &["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"],
-            &[],
-            "{}".into(),
-        ),
-        answer(
-            &["api", "repos/acme/orders/issues/201/comments"],
-            &[],
-            "7001\n".into(),
-        ),
+        answer(&["api", &reviews], &["event=COMMENT"], "9002\n".into()),
+        answer(&["api", &dismissed], &[], "{}".into()),
+        answer(&["api", &dismissals], &[], "{}".into()),
+        answer(&["api", &issue_comments], &[], "7001\n".into()),
     ]
 }
 

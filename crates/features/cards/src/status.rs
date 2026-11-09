@@ -6,7 +6,6 @@ use prw_core::wire::Failure;
 use prw_core::{clock, door, paths, settings};
 use prw_pr::picture::Picture;
 use prw_settings::actions::interval_text;
-use prw_settings::level;
 use serde_json::{json, Value};
 
 use crate::read::{self, Card};
@@ -226,13 +225,12 @@ fn mine(
 }
 
 /// A PR of someone else, in the review bands (Your turn, Reviewing now and the rest).
-fn to_review(card: &Card, host: &str, (repo, state_dir): (&str, &Path)) -> Value {
+fn to_review(card: &Card, host: &str, repo: &str) -> Value {
     let mut card_json = facts(card, host, repo);
     let turn = turn::of(card);
     let dropped = card.dropped.as_ref().filter(|head| {
         **head == card.pic.head && !card.pic.approved_by_me() && !card.pic.asks_changes_by_me()
     });
-    let level = level::of(state_dir, &card.repo, &card.pic.author);
     let ready_at = card
         .offered
         .as_deref()
@@ -240,7 +238,7 @@ fn to_review(card: &Card, host: &str, (repo, state_dir): (&str, &Path)) -> Value
         .map(|_| &card.offered_at);
     let extra = json!({
         "turn": turn, "reason": turn::reason(card, turn), "waitingForReview": turn::base(card) == "me", "lock": null,
-        "liveLock": card.lock_live || turn::lock(card).is_some(), "readyAt": ready_at, "level": level.pass(), "levelWhy": level.why,
+        "liveLock": card.lock_live || turn::lock(card).is_some(), "readyAt": ready_at, "level": card.level, "levelWhy": card.level_why,
         "approvalDropped": dropped,
     });
     card_json
@@ -295,7 +293,7 @@ pub fn status(
         let prs: Vec<Value> = own
             .iter()
             .filter(|card| !card.pic.mine)
-            .map(|card| to_review(card, host, (&repo.repo, state_dir)))
+            .map(|card| to_review(card, host, &repo.repo))
             .collect();
         repos.push(json!({
             "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_mainred::BRANCH, "prs": prs, "stale": false,
@@ -413,7 +411,7 @@ pub fn public(
                     ),
                 )
             } else {
-                to_review(card, host, (name, state_dir))
+                to_review(card, host, name)
             };
             one["key"] = json!(card.key);
             Ok(one)

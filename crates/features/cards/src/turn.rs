@@ -1,6 +1,7 @@
 //! Whose turn a PR of someone else is, as the page's bands read it: `reviewing` (a pass runs or is paused), `queued`
 //! (it waits for a worker), `ready` (a pass found nothing outstanding and left the approval to you), `me` (it waits for
-//! your review), `author`, or `done` (a draft, held). The state says the last three; the review's note the rest.
+//! your review), `author`, `done` (a draft, held, or settled: approved on GitHub, or a Comments-only pass left nothing open) or `skipped`
+//! (a rule leaves the author out: Not reviewed). The state says the last four; the review's note the rest.
 //! What waits for you reads as the old app read it (`waiting_for_review` of dashboard/server.py): a PR no pass of yours
 //! has ended on is "New PR by <name>", a push after the last pass "<name> pushed new commits", words after it
 //! "<names> replied". The old app kept a mark per PR for that; here the mark is the pass's end (`pass-ended`, `pass-mark`).
@@ -22,7 +23,7 @@ fn news(card: &Card) -> Option<String> {
     let pic = &card.pic;
     if pic.mine
         || pic.draft
-        || card.not_reviewed
+        || card.level == "none"
         || lock(card).is_some()
         || !matches!(card.state.as_str(), "waits_for_github" | "in_review")
     {
@@ -45,12 +46,39 @@ fn news(card: &Card) -> Option<String> {
     (!replied.is_empty()).then(|| format!("{} replied", replied.join(", ")))
 }
 
-/// The turn the PR's state says: `me`, `author` or `done`.
+/// Why a PR of someone else is settled (Quiet) though nothing is new: the author owes nothing, and you approved or a
+/// Comments-only pass left nothing open. The words are the card's. None for your own PR or while the author owes something.
+fn settled(card: &Card) -> Option<&'static str> {
+    let pic = &card.pic;
+    let red = pic
+        .stale_main
+        .as_ref()
+        .is_some_and(|stale| stale.state == "red");
+    if pic.mine
+        || pic.checks.failing > 0
+        || pic.conflicts
+        || !pic.changes_url.is_empty()
+        || pic.findings > 0
+        || red
+    {
+        None
+    } else if pic.approvals > 0 {
+        Some("Approved")
+    } else if card.level == "comments" && !pic.head.is_empty() && card.pass_head == pic.head {
+        Some("Reviewed · comments only · nothing open")
+    } else {
+        None
+    }
+}
+
+/// The turn the PR's state says: `skipped` (a rule leaves it out), `me`, `author` or `done`.
 pub fn base(card: &Card) -> &'static str {
     match card.state.as_str() {
+        _ if card.level == "none" => "skipped",
         "in_review" => "me",
         "draft" | "held" => "done",
         _ if news(card).is_some() => "me",
+        _ if settled(card).is_some() => "done",
         _ => "author",
     }
 }
@@ -58,21 +86,27 @@ pub fn base(card: &Card) -> &'static str {
 /// The turn the page draws the card under.
 pub fn of(card: &Card) -> &'static str {
     let base = base(card);
-    if base == "done" {
-        "done"
+    if base == "skipped" || matches!(card.state.as_str(), "draft" | "held") {
+        base
     } else if card.review["background"]["phase"] == "reviewing" || lock(card).is_some() {
         "reviewing"
     } else if !card.review["queued"].is_null() {
         "queued"
-    } else if card
-        .offered
-        .as_deref()
-        .is_some_and(|head| head == card.pic.head)
+    } else if base != "done"
+        && card
+            .offered
+            .as_deref()
+            .is_some_and(|head| head == card.pic.head)
     {
         "ready"
     } else {
         base
     }
+}
+
+/// The line of a pass that runs on the PR.
+fn reviewing(card: &Card) -> String {
+    lock(card).map_or_else(|| "Reviewing now".into(), Lock::line)
 }
 
 /// The card's one sentence for its `turn`.
@@ -83,7 +117,14 @@ pub fn reason(card: &Card, turn: &str) -> String {
         card.author_name.as_str()
     };
     match turn {
-        "reviewing" => lock(card).map_or_else(|| "Reviewing now".into(), Lock::line),
+        "reviewing" => reviewing(card),
+        "skipped" if card.review["background"]["phase"] == "reviewing" || lock(card).is_some() => {
+            reviewing(card)
+        }
+        "skipped" => match card.level_why.as_str() {
+            "" => "Not reviewed (global)".into(),
+            why => format!("Not reviewed ({why})"),
+        },
         "ready" => format!(
             "Reviewed at {}: nothing outstanding, ready for your approval",
             card.pic.head.get(..7).unwrap_or(&card.pic.head)
@@ -94,7 +135,8 @@ pub fn reason(card: &Card, turn: &str) -> String {
         "queued" | "me" if base(card) == "me" => {
             news(card).unwrap_or_else(|| format!("Needs your review · {who}"))
         }
-        "done" => card.word.clone(),
+        "done" if matches!(card.state.as_str(), "draft" | "held") => card.word.clone(),
+        "done" => settled(card).map_or_else(|| card.word.clone(), str::to_string),
         _ => card.say(),
     }
 }

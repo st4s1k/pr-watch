@@ -74,7 +74,23 @@ fn world(more: &[(String, String)], pending: bool) -> (World, FakeJira) {
         ),
         sub("API-2", ("To Do", "new"), "API-1"),
     ];
-    let routes: Vec<(&str, &str)> = more.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    // every ticket that takes a worklog also lists its worklogs (empty unless the test says so): the post reads first
+    let lists: Vec<(String, String)> = more
+        .iter()
+        .filter_map(|(route, _)| route.strip_suffix("/worklog")?.strip_prefix("POST "))
+        .map(|issue| {
+            (
+                format!("GET {issue}/worklog"),
+                r#"{"worklogs": []}"#.to_string(),
+            )
+        })
+        .filter(|(list, _)| !more.iter().any(|(route, _)| route == list))
+        .collect();
+    let routes: Vec<(&str, &str)> = more
+        .iter()
+        .chain(&lists)
+        .map(|(a, b)| (a.as_str(), b.as_str()))
+        .collect();
     let jira = jira_with(&mine, &routes);
     let moves = json!({"start": {"status": "—", "how": "auto"},
         "pr": {"status": if pending { "Pending" } else { "—" }, "how": "auto"},
@@ -423,4 +439,63 @@ fn a_move_jira_refuses_with_a_400_names_the_fields_it_needs() {
         "only the required fields: {}",
         run.err
     );
+}
+
+#[test]
+fn time_jira_already_has_is_not_posted_again_when_the_mark_was_lost() {
+    // the post went through, then the mark was not kept (a kill, a failed write): Jira lists the worklog already
+    let there = json!({"worklogs": [{"id": "5", "started": "2026-11-04T10:00:00.000+0000",
+        "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
+            "content": [{"type": "text", "text": format!("Worked by {BUILD} (build)")}]}]}}]});
+    let (w, jira) = world(
+        &[
+            parent("API-2"),
+            (
+                "GET /rest/api/3/issue/API-2/worklog".into(),
+                there.to_string(),
+            ),
+            (WORKLOG.into(), r#"{"id": "6"}"#.into()),
+        ],
+        false,
+    );
+    let id = start(&w, "b", "build", "API-2", None);
+    log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
+    ends(&w, &id);
+    assert!(
+        logged(&jira).is_empty(),
+        "the time is there: nothing posted"
+    );
+    // the mark was written, so the next sheet reads and posts nothing either
+    w.sheet();
+    assert!(logged(&jira).is_empty());
+    let marks: String = db(&w)
+        .query_row(
+            "select value from serve where name like 'note:worklog:%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap_or_default();
+    assert!(marks.contains("\"upto\""), "the mark is kept: {marks}");
+}
+
+#[test]
+fn a_worklog_of_another_start_is_posted_even_when_jira_lists_others() {
+    let other = json!({"worklogs": [{"id": "5", "started": "2026-11-04T08:00:00.000+0000",
+        "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
+            "content": [{"type": "text", "text": format!("Worked by {BUILD} (build)")}]}]}}]});
+    let (w, jira) = world(
+        &[
+            parent("API-2"),
+            (
+                "GET /rest/api/3/issue/API-2/worklog".into(),
+                other.to_string(),
+            ),
+            (WORKLOG.into(), r#"{"id": "6"}"#.into()),
+        ],
+        false,
+    );
+    let id = start(&w, "b", "build", "API-2", None);
+    log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
+    ends(&w, &id);
+    assert_eq!(logged(&jira).len(), 1);
 }

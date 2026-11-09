@@ -7,6 +7,7 @@ mod act_base_change;
 mod act_hide_notes;
 mod act_jira_comment;
 mod act_jira_create;
+mod act_jira_create_once;
 mod act_jira_foreign;
 mod act_jira_move;
 mod act_jira_qa;

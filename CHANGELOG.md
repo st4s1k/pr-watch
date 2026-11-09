@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A ticket session may make a script executable, list processes and check a script's syntax
+- **Fixed** A ticket session may run `git update-index --chmod=+x <path>`, `pgrep -fl <pattern>` and `bash -n <script>`
+  in its own folder. The guard refused them before, and each refusal left an Errors record.
+
 ## v1.331.8 · 2026-11-09
 
 ### Approved teammate PRs go to Quiet again

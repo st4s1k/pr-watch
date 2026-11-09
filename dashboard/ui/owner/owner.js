@@ -4,8 +4,8 @@
 // (bin/promptwait.py), red when stuck (no answer in 20 min: bin/answerclock.py). The first item of a kind that asks
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
-// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: begin(), under the card ("Start a fix session"
-// and a box with "Give #199 to it", only while no session is on it); boxes are ui/dropdown/'s. A red required check also says PR Watch's re-run
+// ui/minemove/) while another session runs; nobody: begin(), under the card, only while something is open and no
+// session is on it: "<name> holds it" while your own session holds the ticket, else the one "Start a fix session". A red required check also says PR Watch's re-run
 // (bin/checksession/checktell.py), then its check session is "on it". candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (over()).
@@ -39,30 +39,20 @@ const ownerUi = (() => {
   const isCheck = id => id.startsWith(CHECK);
   const tellOf = pr => (pr.thread || {}).tell || {};
   const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession/devsession.py switchable())
-  const sessions = list => list.map(one => ({value: one.session, label: one.name}));
-  const owned = (pr, ids, label) => `data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}"`;
-  const pick = (pr, ids, label) => {                    // a box of the candidates; none: nothing to pick
-    const list = candidates(tellOf(pr));
-    return list.length ? dropdown.box(sessions(list), list[0].session, owned(pr, ids, label), "plain") : "";
-  };
   const link = (what, pr, ids, text, title) => `<button class="olink" data-owner-do="${what}" data-owner="${esc(keyOf(pr))}" data-ids="${
     esc(ids.join(","))}" title="${esc(title)}">${esc(text)}</button>`;
   const started = t => t.state === "started" || t.ours;   // a window PR Watch started (bin/sessions/ says so: ours)
   const ACTS = {                                        // the moves under the first item of a kind
     approval: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open terminal", "Its window here: answer what it asks") : "",
     stuck: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : "",
-    "not mine": (pr, o) => {
-      const choose = pick(pr, o.ids, "The session they go to");
-      return choose ? choose + link("give", pr, o.ids, o.ids.length === 1 ? "Send it there" : `Send these ${o.ids.length} there`, "That session runs the PR from now on, and gets these now") : "";
-    },
   };
   const noSession = pr => !(pr.live || []).some(l => l.fix) && ["ended", "none"].includes(tellOf(pr).state);   // nobody to tell: never started, ended or lost, and no fix session lives on it
   const yours = pr => pr.state === "your_call" && teamUi.open(pr).length > 0;   // in Your call with a comment open: its row says the call once and carries begin()
-  function start(pr, view = PAGE()) {                   // a PR with no session: "Start a fix session" (Auto-fix, in the PR's worktree, staged work and all), and the sessions to give it to
+  function start(pr, view = PAGE()) {                   // a PR with no session and work open: who holds the ticket, else "Start a fix session" (in the PR's worktree, staged work and all)
     if (!view.local || !noSession(pr)) return "";
-    const choose = pick(pr, [], "The session to give it to");
-    return link("start", pr, [], "Start a fix session", "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work")
-      + (choose ? choose + link("give", pr, [], `Give #${pr.number} to it`, "That session runs the PR from now on, and gets its findings now") : "");
+    const holds = tellOf(pr).holds;
+    return holds ? `<span>${esc(holds)} holds it</span>`
+      : link("start", pr, [], "Start a fix session", "PR Watch starts a fix session for this PR now");
   }
   const begin = (pr, view) => (html => html && `<div class="owneracts">${html}</div>`)(yours(pr) ? "" : start(pr, view));   // under the fold; in Your call the row has it
 
@@ -103,22 +93,17 @@ const ownerUi = (() => {
 
   function bind(root, prs) {                            // the moves, after the cards are drawn
     const prOf = key => prs.find(p => keyOf(p) === key);
-    const give = (pr, box, ids) => {                    // to the session its box holds
-      const one = candidates(tellOf(pr)).find(s => s.session === box.value);
-      if (one) act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: "give", session: one.session, name: one.name, ids});
-    };
     root.querySelectorAll("[data-owner-do]").forEach(button => button.onclick = () => {
-      const pr = prOf(button.dataset.owner), ids = button.dataset.ids.split(",").filter(Boolean);
+      const pr = prOf(button.dataset.owner);
       if (!pr) return;
       if (button.dataset.ownerDo === "term") openTerminal({dataset: {term: keyOf(pr), dev: "1"}, textContent: "Open its window"});
       else if (button.dataset.ownerDo === "start") act("thread-tell", button, {repo: pr.repo, pr: pr.number, do: "start"});
-      else give(pr, button.parentElement.querySelector("[data-owner-pick]"), ids);
     });
   }
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
   const card = (owners, tell = {}) => ({repo: "web", number: 199, thread: {owners, tell: Object.assign({state: "telling",
-    session: "s12", name: "API-12-web-199-fix", also: [], menu: [{session: "s7", name: "API-7-web-mine", branch: "main"}]}, tell)}});
+    session: "s12", name: "API-12-web-199-fix", also: []}, tell)}});
   const view = {when: () => "15:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const shown = (pr, ids) => ids.map(id => `<div class="finding">${html(pr, id, view)}</div>`).join("");
   const stuck = {kind: "stuck", who: "API-12-web-199-fix", since: ago(22), nudged: ago(12)};
@@ -131,12 +116,9 @@ const ownerUi = (() => {
       ids: ["f5", "f6"]},
     "waits for your approval": {pr: card({f5: Object.assign({}, prompted, {acts: "approval", ids: ["f5", "f6"]}), f6: prompted},
       {state: "started"}), ids: ["f5", "f6"]},
-    "not mine, asks where": {pr: card({f1: Object.assign({}, refused, {acts: "not mine", ids: ["f1", "f5", "f6"]}), f5: refused, f6: refused},
-      {name: "API-7-web-mine", session: "s7", state: "not mine", menu: [{session: "s12", name: "API-12-web-199-fix", branch: "main"},
-        {session: "s9", name: "API-9-web-mine", branch: "main"}]}), ids: ["f1", "f5", "f6"]},
+    "not mine": {pr: card({f1: refused, f5: refused, f6: refused}, {name: "API-7-web-mine", session: "s7", state: "not mine"}), ids: ["f1", "f5", "f6"]},
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
-      name: null, menu: [{session: "s12", name: "API-12-web-199-fix", branch: "main"}, {session: "s7", name: "API-7-web-mine",
-        branch: "main"}]}), ids: ["f1", "f5"]},
+      name: null}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
   }}), {html, check, checkId, isCheck, bind, begin, start, yours, noSession, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

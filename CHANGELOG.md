@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Not ready row shows only when something is open and names who holds the ticket
+
+- **Fixed** A My PRs card with nothing open no longer shows the Not ready row. A comment you closed or answered was
+  still counted as open work, so the row offered a fix session with nothing to fix.
+- **Changed** While your own session holds the ticket, the row is one line, "<name> holds it", with no button.
+  Otherwise it has one button, "Start a fix session", which starts one now.
+- **Changed** The row no longer lists your sessions or offers "Give #N to it". That list held another ticket's build
+  session. The "Send it there" move of a "not mine" comment is gone with it.
+
 ## v1.331.13 · 2026-11-09
 
 ### Fixed the day's line after a mid-day switch to auto (daily)

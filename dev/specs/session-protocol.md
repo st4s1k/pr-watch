@@ -19,10 +19,10 @@ answer or turns red, and every open item has an owner." Mockup: `mockups/session
    - after 20 min: red "Stuck N min: X has not answered · nudged at hh:mm", Open its window (a window PR Watch
      started), Send to another session, and one notification.
    The same clock runs on the review's side: your session's question with no answer from the review.
-4. **Not mine.** `not-mine` puts the session's words on its items in amber. The first item gets a select of the
-   other sessions and "Send these 3 there". Nothing more goes to the session that said no.
-5. **Nobody claimed.** "No session has claimed #N". The first item: "Waits for a session", a select, "Give #N to it"
-   and "Start a new one". A note gives the claim command. With Auto-fix on and no session for 10 min, PR Watch
+4. **Not mine.** `not-mine` puts the session's words on its items in amber. Nothing more goes to the session that said no.
+5. **Nobody claimed.** "No session has claimed #N". The first item: "Waits for a session". The row
+   under the card shows only while something is open: "<name> holds it" while your own session holds the ticket, else
+   "Start a fix session". A note gives the claim command. With Auto-fix on and no session for 10 min, PR Watch
    starts one (bin/devstart.py).
 6. **An owner on every open item.** Findings and failing checks: "Sent to X at hh:mm", "X is on it · 3 min", "X says
    not mine", "Stuck …", "Waits for a session", "Judged flaky · PR Watch ran it again at 14:50 · running".

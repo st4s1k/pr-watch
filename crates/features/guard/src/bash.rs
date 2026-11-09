@@ -15,7 +15,7 @@ use crate::Pass;
 fn not_yours(program: &str, limits: &Limits) -> String {
     format!(
         "{program} is not one of this session's commands. Use `prw` with the words of your list, git reads, `gh` reads \
-         ({}), grep, rg, find, ls, cat{}.",
+         ({}), grep, rg, find, ls, cat, pgrep -fl, bash -n{}.",
         limits.spec.gh.join(", "),
         if limits.spec.builds {
             " and the repo's own build and test commands"
@@ -44,6 +44,8 @@ pub fn check(
     match name {
         "git" => gitcall::check(args, cwd, limits),
         "gh" => ghcall::check(args, limits).map(|()| Pass::Plain),
+        "pgrep" => reads::pgrep(args).map(|()| Pass::Plain),
+        "bash" => reads::syntax(args, cwd, limits).map(|()| Pass::Plain),
         _ if reads::is_read(name) => {
             reads::check(name, args, (cwd, session), limits).map(|()| Pass::Plain)
         }

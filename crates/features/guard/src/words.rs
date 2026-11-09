@@ -5,12 +5,9 @@ use serde_json::{json, Value};
 use prw_core::paths;
 
 use crate::kinds::{Kind, Word};
+use crate::reads;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
-/// The commands every kind has besides its words.
-const READS: [&str; 11] = [
-    "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
-];
 
 /// Each way to run a word: `prw read pr`, or `prw ack` where it runs bare.
 pub fn commands(word: &Word) -> Vec<String> {
@@ -43,7 +40,8 @@ pub fn permissions(kind: Kind) -> Vec<String> {
         .map(|command| format!("Bash({command}:*)"))
         .collect();
     rules.extend(spec.gh.iter().map(|read| format!("Bash(gh {read}:*)")));
-    rules.extend(READS.iter().map(|read| format!("Bash({read}:*)")));
+    rules.extend(reads::READS.iter().map(|read| format!("Bash({read}:*)")));
+    rules.extend(reads::CHECKS.iter().map(|check| format!("Bash({check}:*)")));
     rules.extend(
         ["git diff", "git log", "git show", "git status"]
             .iter()

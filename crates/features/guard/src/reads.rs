@@ -3,7 +3,7 @@ use std::path::Path;
 
 use crate::limits::Limits;
 
-const READS: [&str; 11] = [
+pub const READS: [&str; 11] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "find", "diff", "stat", "tree",
 ];
 /// Options that run a command, write a file or read another config.
@@ -23,6 +23,36 @@ const DENIED: [&str; 14] = [
     "-fprint",
     "-fls",
 ];
+
+/// The permission rules of the two checks, `pgrep` and `bash -n`.
+pub const CHECKS: [&str; 2] = ["pgrep", "bash -n"];
+
+/// `pgrep` only lists: the flags f, l and a and one pattern.
+pub fn pgrep(args: &[String]) -> Result<(), String> {
+    let flags_ok = args
+        .iter()
+        .filter_map(|arg| arg.strip_prefix('-'))
+        .all(|flags| !flags.is_empty() && flags.chars().all(|flag| "fla".contains(flag)));
+    if flags_ok && args.iter().filter(|arg| !arg.starts_with('-')).count() == 1 {
+        Ok(())
+    } else {
+        Err("pgrep runs only with -f, -l, -a and one pattern".into())
+    }
+}
+
+/// `bash -n <script>` only parses a script of the session's own folder; it runs nothing.
+pub fn syntax(args: &[String], cwd: &Path, limits: &Limits) -> Result<(), String> {
+    match args {
+        [flag, path]
+            if flag == "-n"
+                && !path.split(['/', '\\']).any(|part| part == "..")
+                && limits.may_write(path, cwd) =>
+        {
+            Ok(())
+        }
+        _ => Err("bash runs only as bash -n <script> in your folder".into()),
+    }
+}
 
 pub fn is_read(program: &str) -> bool {
     READS.contains(&program)

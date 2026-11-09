@@ -315,6 +315,16 @@ fn the_word_block_lists_exactly_the_kinds_table() {
             );
         }
     }
+    for kind in KINDS {
+        let rules = words(&s, kind)["permissions"].to_string();
+        assert!(
+            rules.contains("Bash(pgrep:*)") && rules.contains("Bash(bash -n:*)"),
+            "{kind}"
+        );
+    }
+    assert!(words(&s, "build")["permissions"]
+        .to_string()
+        .contains("Bash(git update-index:*)"));
     let fix = words(&s, "fix")["block"].to_string();
     let review = words(&s, "review")["block"].to_string();
     assert!(fix.contains("prw fixes-staged") && !review.contains("prw fixes-staged"));
@@ -577,4 +587,89 @@ fn a_fix_session_reads_the_code_style_rules_skill_and_no_other_skill() {
         "Write",
         json!({"file_path": at("code-style-rules/SKILL.md")})
     )));
+}
+
+#[test]
+fn a_build_session_makes_a_script_executable_in_its_folder_and_nothing_else() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    assert_eq!(run("git update-index --chmod=+x a.txt").code, 0);
+    assert_eq!(
+        run(&format!("git -C {folder} update-index --chmod=+x a.txt")).code,
+        0
+    );
+    for command in [
+        "git update-index --chmod=-x a.txt",
+        "git update-index --cacheinfo 100755,abc,a.txt",
+        "git update-index --index-info",
+        "git update-index --assume-unchanged a.txt",
+        "git update-index --add a.txt",
+        "git update-index a.txt",
+        "git update-index --chmod=+x",
+        "git update-index --chmod=+x ../x.sh",
+        "git update-index --chmod=+x /etc/hosts",
+        "git -C /etc update-index --chmod=+x a.txt",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+    let review = limits("review", &folder, &[]);
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "git update-index --chmod=+x a.txt"
+    )));
+}
+
+#[test]
+fn a_session_may_list_processes_with_pgrep_f_l_a_only() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let limits = limits(kind, &folder, &[]);
+        let run = |command: &str| bash(&s, &limits, &folder, command);
+        for command in [
+            "pgrep -f plexus.classworlds.launcher.Launcher",
+            "pgrep -fl x",
+            "pgrep -fla x",
+            "pgrep -f -l x",
+        ] {
+            assert_eq!(run(command).code, 0, "{kind}: {command}");
+        }
+        for command in [
+            "pgrep",
+            "pgrep -fl",
+            "pgrep -u me x",
+            "pgrep -x x",
+            "pgrep -n x",
+            "pgrep -P 1 x",
+            "pgrep -9 x",
+            "pgrep -fl x y",
+            "pgrep -fl x | xargs kill",
+            "while pgrep x; do sleep 1; done",
+        ] {
+            assert!(refused(&run(command)), "{kind}: {command}");
+        }
+    }
+}
+
+#[test]
+fn a_session_checks_a_scripts_syntax_with_bash_n_in_its_folder() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+    let run = |command: &str| bash(&s, &build, &folder, command);
+    assert_eq!(run("bash -n a.txt").code, 0);
+    assert_eq!(run(&format!("bash -n {folder}/a.txt")).code, 0);
+    for command in [
+        "bash a.txt",
+        "bash -c ls",
+        "bash -x a.txt",
+        "bash -n",
+        "bash -n a.txt b.txt",
+        "bash -n ../x.sh",
+        "bash -n /etc/profile",
+        "bash",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
 }

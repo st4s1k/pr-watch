@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Words whose DECISIONS lines the maintainer has already settled, found plain in a quiz or a message
-const WORDS: &[&str] = &["draft", "ready", "repo", "merge", "rebase", "approve", "park"];
+const WORDS: &[&str] = &["draft", "ready", "merge", "rebase", "approve", "park"];
 const MOST_LINES: usize = 6;
 
 /// Where things are; the binary fills it from the machine, a test from a made-up world

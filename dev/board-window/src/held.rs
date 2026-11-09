@@ -41,6 +41,9 @@ pub fn hold(hook: &Value, world: &World) -> Option<String> {
         _ => return None,
     };
     let mut lines = decisions_lines(&text, &world.decisions);
+    if hook["tool_name"] == "AskUserQuestion" {
+        lines.extend(letters(input));
+    }
     if session.is_none() {
         let transcript = hook["transcript_path"].as_str().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
         if text.to_lowercase().contains(".png") {
@@ -151,4 +154,16 @@ fn already_held(hook: &Value, dir: &Path) -> bool {
         let _ = std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&mark, ""));
     }
     seen
+}
+
+// Option labels named by a dig's letters ("A+D", "B: hide button", "Option C"): the maintainer reads none of them
+// (2026-11-09 12:28: "I don't know what A B C D means"). Each option says what the press does.
+fn letters(input: &Value) -> Vec<String> {
+    let named = regex::Regex::new(r"^(Option )?[A-F]\d?(\+[A-F]\d?)*([:)]| \(|$)").expect("pattern");
+    let labels = input["questions"].as_array().into_iter().flatten().flat_map(|q| q["options"].as_array().into_iter().flatten());
+    labels
+        .filter_map(|o| o["label"].as_str())
+        .filter(|l| named.is_match(l))
+        .map(|l| format!("option \"{l}\" is named by a letter: say what the press does instead"))
+        .collect()
 }

@@ -79,3 +79,18 @@ fn a_message_to_no_session_or_a_clean_one_passes() {
     let other = json!({"tool_name": "SendMessage", "tool_input": {"to": "uds:someone-else", "message": "a draft `prw repo`"}});
     assert!(hold(&other, &w).is_none());
 }
+
+// The maintainer, 2026-11-09 12:28, to options "A+D (Recommended)", "B: hide button", "D: words only": "I don't know
+// what A B C D means". A dig's option letters never reach a quiz.
+#[test]
+fn a_quiz_with_a_digs_option_letters_is_held_once() {
+    let w = world("letters");
+    let q = |label: &str| json!({"tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Fix?", "options": [{"label": label, "description": ""}, {"label": "Leave it", "description": ""}]}]}});
+    for label in ["A+D (Recommended)", "B: hide button", "D: words only", "Option C"] {
+        let held = hold(&q(label), &w).unwrap_or_else(|| panic!("{label} not held"));
+        assert!(held.contains("letter"), "{held}");
+    }
+    for label in ["Rebase it (Recommended)", "Hide the button", "A teammate approves"] {
+        assert!(hold(&q(label), &w).is_none(), "{label} held");
+    }
+}

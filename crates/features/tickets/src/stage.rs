@@ -46,7 +46,10 @@ pub fn of(
         _ if ended::of(state_dir, conn, key).is_some() => "yours".to_string(),
         _ => owner_word(known.owner).to_string(),
     };
-    let text = if state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
+    let own = claimed.then(|| claims::own_task(conn, key)).flatten();
+    let text = if let Some(why) = own {
+        format!("Your own task · {why}")
+    } else if state == "plan_ready" && by_itself && claims::held(conn, key).is_none() {
         waiting::builds_by_itself(since)
     } else if whose.is_empty() {
         known.word.to_string()

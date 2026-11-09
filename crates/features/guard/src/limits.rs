@@ -84,11 +84,11 @@ impl Limits {
         inside(&resolve(&expand(path), cwd), &self.folders)
     }
 
-    /// The session was let run `gh pr edit`: leave the mark that its description was edited (in its first folder).
-    pub fn edited_body(&self) {
+    /// The session was let run `gh pr edit`: leave the mark that its description was edited (in its first folder and under the PR number `pr`).
+    pub fn edited_body(&self, pr: Option<&str>) {
         if let (Some(work), Ok(state_dir)) = (self.folders.first(), prw_core::home::state_dir(None))
         {
-            prw_core::bodyedit::mark(&state_dir, work);
+            prw_core::bodyedit::mark(&state_dir, work, pr);
         }
     }
 

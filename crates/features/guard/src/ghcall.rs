@@ -132,7 +132,11 @@ fn edit(rest: &[String], limits: &Limits) -> Result<(), String> {
     if flags.is_empty() || !others.is_empty() {
         return Err("gh pr edit may only change the description (--body-file <file>) or the title (--title <text>)".into());
     }
-    limits.edited_body();
+    limits.edited_body(
+        rest.iter()
+            .map(String::as_str)
+            .find(|arg| !arg.starts_with('-')),
+    );
     Ok(())
 }
 

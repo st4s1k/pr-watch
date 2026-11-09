@@ -57,8 +57,11 @@ pub fn lane_head(l: &Lane, r: &serde_json::Value) -> Head<'static> {
             None => state(l),
         },
     };
+    // a pill with a short wait on it: the full words are its hover
+    let tip = idle_words(l).filter(|_| idle_tag(l).as_deref() == Some(words.as_str())).filter(|full| *full != words);
     Head::new(l.title, l.name)
         .pill(words, tone, busy)
+        .pill_tip(tip.unwrap_or_default())
         .facts(vec![
             fact(l.queue.rows.iter().filter(|x| !x.building).count(), "waiting", Tone::Plain),
             done_fact(l),
@@ -94,14 +97,25 @@ fn item(l: &Lane) -> Option<&Flight> {
     }
 }
 
-/// Why a lane that builds nothing is idle: its next item waits for a need, or only Later holds items; none when nothing says
-pub fn idle_words(l: &Lane) -> Option<String> {
+/// Why a lane that builds nothing is idle: its next item waits for a need, or only Later holds items; none when nothing says.
+/// `short`: the wait in the header's short words (a read saved before them has the full ones)
+fn idle(l: &Lane, short: bool) -> Option<String> {
     match l.queue.rows.iter().find(|x| !x.building) {
-        Some(x) if !x.waits.is_empty() => Some(format!("Idle · {}", x.waits)),
+        Some(x) if !x.waits.is_empty() => Some(format!("Idle · {}", if short && !x.waits_short.is_empty() { &x.waits_short } else { &x.waits })),
         Some(_) => None,
         None if l.later.rows.is_empty() => None,
         None => Some(format!("Idle · {} in Later", l.later.rows.len())),
     }
+}
+
+/// The idle words in full
+pub fn idle_words(l: &Lane) -> Option<String> {
+    idle(l, false)
+}
+
+/// The idle words for the header's pill: the wait named short
+fn idle_tag(l: &Lane) -> Option<String> {
+    idle(l, true)
 }
 
 /// The header's state: the step it is on, what it waits for, or idle; and whether it builds
@@ -118,7 +132,7 @@ fn state(l: &Lane) -> (String, Tone, bool) {
     // no count after "Waits for Bugs": the runner's own count (36 in the saved read) is older than the Bugs lane's (24)
     match runner.bugs_wait {
         0 if gate_wait(l).is_some() => (format!("Paused for usage · {}", gate_wait(l).unwrap_or_default()), Tone::Warn, false),
-        0 => (idle_words(l).unwrap_or_else(|| "Idle".into()), Tone::Plain, false),
+        0 => (idle_tag(l).unwrap_or_else(|| "Idle".into()), Tone::Plain, false),
         _ => ("Waits for Bugs".into(), Tone::Plain, false),
     }
 }

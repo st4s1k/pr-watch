@@ -10,6 +10,7 @@ use prw_core::wire::{usage, Args, Reply};
 use prw_core::{keep, paths, store};
 use serde_json::{json, Value};
 
+use crate::status::comments;
 use crate::{adf, failure, open, states};
 
 pub const OWN: &str = "jira-own";
@@ -21,7 +22,7 @@ fn pretty(value: &Value) -> String {
     )
 }
 
-/// Jira threads comments one level deep: a reply goes under the thread's first comment.
+/// Jira threads comments .find(|one| me["accountId"].is_string() && one["author"]["accountId"] == me["accountId"] && level deep: a reply goes under the thread's first comment.
 fn thread_root(jira: &Jira, key: &str, id: &str) -> Result<i64, prw_core::wire::Failure> {
     let target = jira
         .get(&format!("/rest/api/3/issue/{key}/comment/{id}"))
@@ -35,6 +36,24 @@ fn thread_root(jira: &Jira, key: &str, id: &str) -> Result<i64, prw_core::wire::
     number(&target["parentId"])
         .or_else(|| number(&target["id"]))
         .ok_or_else(|| usage(format!("Jira did not say which comment {id} is")))
+}
+
+/// The id of a comment of yours on `key` with the same words as `body`: a repeat posts nothing.
+fn posted_already(
+    jira: &Jira,
+    key: &str,
+    body: &Value,
+) -> Result<Option<String>, prw_core::wire::Failure> {
+    let me = jira.get("/rest/api/3/myself").map_err(failure)?;
+    let words = adf::plain(body);
+    Ok(comments(jira, key)
+        .map_err(failure)?
+        .iter()
+        .find(|one| {
+            one["author"]["accountId"] == me["accountId"]
+                && adf::plain(&one["body"]).trim() == words.trim()
+        })
+        .and_then(|one| one["id"].as_str().map(String::from)))
 }
 
 pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
@@ -51,6 +70,14 @@ pub fn run(state_dir: &Path, args: &Args, key: &str, file: &str) -> Reply {
     }
     if args.has("--dry-run") {
         return Ok(pretty(&payload));
+    }
+    if update.is_none() {
+        if let Some(id) = posted_already(&jira, key, &body)? {
+            return Ok(format!(
+                "Already there {id} {}/browse/{key}?focusedCommentId={id}\n",
+                jira.site()
+            ));
+        }
     }
     let path = format!(
         "/rest/api/3/issue/{key}/comment{}",

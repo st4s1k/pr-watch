@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::jira::{Fail, Jira};
 use prw_core::wire::{usage, Args, Failure, Reply};
 use serde_json::{json, Value};
 
@@ -119,10 +120,7 @@ fn pick_labels(sibling: &Value, text: &str, chosen: Option<&str>) -> (Vec<String
 }
 
 /// The user's account when the parent story is assigned to them; the draft line says which case it is.
-fn story_assignee(
-    jira: &prw_core::jira::Jira,
-    parent: Option<&str>,
-) -> (Option<String>, &'static str) {
+fn story_assignee(jira: &Jira, parent: Option<&str>) -> (Option<String>, &'static str) {
     let Some(parent) = parent else {
         return (None, "assignee: nobody (no story)");
     };
@@ -206,6 +204,38 @@ fn needed(args: &Args, name: &str) -> Result<String, Failure> {
         .ok_or_else(|| usage(format!("prw jira create needs {name}")))
 }
 
+/// The key of an issue you made in the last  minutes under `parent` (else in `project`) with this summary:
+/// the run before this one made it, so a repeat creates nothing.
+fn made_already(
+    jira: &Jira,
+    project: &str,
+    parent: Option<&str>,
+    summary: &str,
+) -> Result<Option<String>, Fail> {
+    let place = parent.map_or_else(
+        || format!("project = {project}"),
+        |key| format!("parent = {key}"),
+    );
+    let found = jira.search(&json!({
+        "jql": format!("{place} AND creator = currentUser() AND created >= -10m"),
+        "fields": ["summary", "parent"],
+        "maxResults": 50,
+    }))?;
+    Ok(found["issues"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|one| {
+            one["fields"]["summary"] == summary
+                && parent.is_none_or(|key| {
+                    one["fields"]["parent"]["key"]
+                        .as_str()
+                        .is_none_or(|got| got == key)
+                })
+        })
+        .and_then(|one| one["key"].as_str().map(String::from)))
+}
+
 pub fn run(state_dir: &Path, args: &Args, file: &str) -> Reply {
     let (project, kind, sibling) = (
         needed(args, "--project")?,
@@ -281,6 +311,15 @@ pub fn run(state_dir: &Path, args: &Args, file: &str) -> Reply {
         out.push_str(&format!(
             "{}\n",
             shown.chars().take(4000).collect::<String>()
+        ));
+        return Ok(out);
+    }
+    if let Some(key) =
+        made_already(&jira, &project, parent.as_deref(), &summary).map_err(failure)?
+    {
+        out.push_str(&format!(
+            "Already there {key} {}/browse/{key}\n",
+            jira.site()
         ));
         return Ok(out);
     }

@@ -414,6 +414,11 @@ fn texts(node: &Value, out: &mut Vec<String>) {
 #[test]
 fn comment_posts_a_markdown_file_as_adf_with_the_state_column_read_from_github() {
     let jira = FakeJira::start(&[
+        ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+        (
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            r#"{"comments": [], "total": 0}"#,
+        ),
         ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
         ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
         (
@@ -531,6 +536,7 @@ fn create_copies_the_siblings_fields_but_none_of_its_planning() {
         ),
         ("GET /rest/api/3/issue/API-5", &like),
         ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
+        ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
         ("POST /rest/api/3/issueLink", ""),
     ]);
     let s = sandbox(&jira);
@@ -600,6 +606,7 @@ fn create_under_a_story(
         ("GET /rest/api/3/issue/API-5", &like),
         ("GET /rest/api/3/issue/API-100?fields=assignee", &story),
         ("GET /rest/api/3/myself", r#"{"accountId": "me-1"}"#),
+        ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
         ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
     ]);
     let s = sandbox(&jira);

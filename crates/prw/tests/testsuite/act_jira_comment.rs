@@ -11,6 +11,11 @@ use testkit::{FakeJira, Sandbox};
 #[test]
 fn a_comment_is_sent_once_edited_in_place_and_never_by_a_dry_run_or_outside_the_family() {
     let jira = FakeJira::start(&[
+        ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+        (
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            r#"{"comments": [], "total": 0}"#,
+        ),
         ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
         ("PUT /rest/api/3/issue/API-1/comment/77", r#"{"id": "77"}"#),
     ]);
@@ -68,4 +73,52 @@ fn a_comment_is_sent_once_edited_in_place_and_never_by_a_dry_run_or_outside_the_
         2,
         "the refused comment never reached Jira"
     );
+}
+
+fn comment_world(there: &str) -> (FakeJira, Sandbox, String) {
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/myself", r#"{"accountId": "me-id"}"#),
+        (
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            r#"{"comments": [], "total": 0}"#,
+        ),
+        (
+            "GET /rest/api/3/issue/API-1/comment?startAt=0&maxResults=100&orderBy=-created",
+            &json!({"comments": [
+                {"id": "5", "author": {"accountId": "other-id"}, "body": body_of("A note")},
+                {"id": "77", "author": {"accountId": "me-id"}, "body": body_of(there)}], "total": 2})
+            .to_string(),
+        ),
+        ("POST /rest/api/3/issue/API-1/comment", r#"{"id": "77"}"#),
+    ]);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"jira_site": jira.url}).to_string());
+    s.jira_login();
+    let file = s.home().join("note.md");
+    std::fs::write(&file, "A note\n").unwrap();
+    let path = file.to_str().unwrap().to_string();
+    (jira, s, path)
+}
+
+fn body_of(text: &str) -> Value {
+    json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]})
+}
+
+#[test]
+fn a_comment_run_twice_is_posted_once_and_the_repeat_names_the_comment() {
+    let (jira, s, path) = comment_world("A note");
+    assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+    let again = s.prw(&["jira", "comment", "API-1", &path]);
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.starts_with("Already there 77 "), "{}", again.out);
+    assert_eq!(jira.writes().len(), 1, "the repeat posts nothing");
+}
+
+#[test]
+fn a_comment_with_changed_text_is_posted() {
+    let (jira, s, path) = comment_world("A note");
+    assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+    std::fs::write(&path, "A changed note\n").unwrap();
+    assert_eq!(s.prw(&["jira", "comment", "API-1", &path]).code, 0);
+    assert_eq!(jira.writes().len(), 2, "other words are a new comment");
 }

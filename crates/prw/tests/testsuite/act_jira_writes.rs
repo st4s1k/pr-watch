@@ -22,6 +22,7 @@ fn create_and_description_put_each_send_one_write_and_none_from_any_session() {
             r#"{"fields": []}"#,
         ),
         ("GET /rest/api/3/issue/API-5", r#"{"fields": {}}"#),
+        ("POST /rest/api/3/search/jql", r#"{"issues": []}"#),
         ("POST /rest/api/3/issue", r#"{"key": "API-9"}"#),
         ("PUT /rest/api/3/issue/API-1", ""),
     ]);

@@ -9,6 +9,7 @@ use prw_core::jira::{Fail, Jira};
 use prw_core::store::Connection;
 use prw_core::{keep, log};
 use prw_errors::Report;
+use prw_jira::Wrote;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_usage::units::log_of;
@@ -144,11 +145,23 @@ fn post(
     }
     let comment = format!("Worked by {} ({})", session.id, session.kind);
     let request = prw_jira::worklog_body(share, began, &comment);
-    prw_jira::post_worklog(jira, key, &request)?;
+    // the post reads the worklogs first: time Jira has already (a mark that failed, a kill) is not posted again
+    if let Wrote::AlreadyThere(id) = prw_jira::post_worklog(jira, key, &request)? {
+        log::action(&format!(
+            "{}: the {share}s on {key} are in Jira already (worklog {id})",
+            session.id
+        ));
+    }
     Ok(true)
 }
 
-fn keep_mark(conn: &mut Connection, session: &Record, key: &str, share: i64, last: i64) {
+fn keep_mark(
+    conn: &mut Connection,
+    session: &Record,
+    key: &str,
+    share: i64,
+    last: i64,
+) -> Result<(), String> {
     let before = keep::note_get(conn, NOTE, &note_key(session, key))
         .ok()
         .flatten()
@@ -156,7 +169,7 @@ fn keep_mark(conn: &mut Connection, session: &Record, key: &str, share: i64, las
         .and_then(|note| note["seconds"].as_i64())
         .unwrap_or(0);
     let note = json!({"seconds": before + share, "upto": last}).to_string();
-    let _ = keep::note_put(conn, NOTE, &note_key(session, key), &note);
+    keep::note_put(conn, NOTE, &note_key(session, key), &note).map_err(|why| why.line)
 }
 
 /// Logs the time the session worked since its last mark, with `jira`, on its tickets (or on `only`, one of them, as
@@ -191,7 +204,12 @@ pub fn log_with(
             Ok(logged) => {
                 if logged {
                     log::action(&format!("{}: {share}s logged on {key}", session.id));
-                    keep_mark(conn, session, key, share, stretch.last);
+                    if let Err(why) = keep_mark(conn, session, key, share, stretch.last) {
+                        log::action(&format!(
+                            "{}: the mark of {key} was not kept ({why}); the next try reads Jira first",
+                            session.id
+                        ));
+                    }
                 }
                 prw_errors::recovered(state_dir, &name);
             }

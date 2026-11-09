@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A Jira worklog, comment or new ticket is read first
+
+- **Fixed** A repeat no longer posts twice to Jira. Logged time, a comment and a new ticket are read first, and
+  only a missing one is sent.
+- **Fixed** `prw jira comment` and `prw jira create` answer "Already there" with the comment's id or the ticket's
+  key when a repeat finds it, and post nothing.
+- **Fixed** A mark of logged time that fails to save is now a line in the actions log, not silent.
+
 ## v1.331.23 · 2026-11-09
 
 ### Fixed a reopened PR staying Closed and a lock dismissed by hand failing every sweep

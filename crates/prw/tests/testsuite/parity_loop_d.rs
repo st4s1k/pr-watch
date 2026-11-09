@@ -6,7 +6,7 @@ use common::PRW;
 use serde_json::json;
 use testkit::Sandbox;
 
-use super::parity_loop::{check_once, get, serve, world, CONFIG};
+use common::loopworld::{check_once, get, serve, world, CONFIG};
 
 #[test]
 #[ignore = "gap, item rust-parity-page-fields: the status has no github block (kind, hosts, asOf, triedAt) for the cover"]

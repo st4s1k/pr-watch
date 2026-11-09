@@ -7,7 +7,7 @@ use common::reviewsworld::{check, github, prw, CONFIG, T1};
 use common::World;
 use serde_json::Value;
 
-use crate::parity_reviews::{card, running, serve, status};
+use crate::common::reviewsworld::{card, running, serve, status};
 
 const ID: &str = "orders-201-review";
 const MIN_31: &str = "2026-11-02T10:31:00Z";

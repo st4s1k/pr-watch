@@ -7,7 +7,7 @@ use common::reviewsworld::{pass_answers, prw, T1, T1_5};
 use common::World;
 use serde_json::{json, Value};
 
-use crate::parity_reviews::{card, serve, status};
+use crate::common::reviewsworld::{card, serve, status};
 
 const SESSION: &str = "acme-orders-171-review";
 const CONFIG: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/acme-orders", "name": "acme-orders"}],

@@ -6,7 +6,7 @@ use common::reviewsworld::{check, github, CONFIG, T1, T1_5};
 use common::World;
 use serde_json::{json, Value};
 
-use crate::parity_reviews::serve;
+use crate::common::reviewsworld::serve;
 
 const ID: &str = "orders-201-review";
 

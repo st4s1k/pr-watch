@@ -3,7 +3,7 @@
 //! the fake gh and the fake claude.
 use crate::common;
 
-use crate::parity_reviews_c::{at, item_state, mine_github_with, my_card, thread, told_on, B};
+use crate::common::fixworld::{at, item_state, mine_github_with, my_card, thread, told_on, B};
 use common::World;
 use serde_json::Value;
 

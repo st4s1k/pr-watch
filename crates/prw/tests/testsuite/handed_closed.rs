@@ -2,7 +2,7 @@
 //! head is the commit it names: the card shows it closed, "replaced by h3" or "done in <sha>", and it no longer holds
 //! the PR in Fixing. `prw` runs as a program with the fake gh (spec dev/specs/rust-parity.md, the `handed` rows).
 use crate::common;
-use crate::parity_reviews_c::{at, my_card, thread, told_on, B};
+use crate::common::fixworld::{at, my_card, thread, told_on, B};
 
 use common::ghworld::{answer, node, world_for};
 use common::World;

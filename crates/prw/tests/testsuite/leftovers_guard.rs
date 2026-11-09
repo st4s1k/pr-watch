@@ -5,10 +5,10 @@ use std::fs;
 
 use serde_json::json;
 
+use crate::common::fixworld::{at, thread, told_on, B};
 use crate::common::ghworld::{answer, node, world_for};
 use crate::common::guardworld::{bash, limits, refused, world};
 use crate::common::World;
-use crate::parity_reviews_c::{at, thread, told_on, B};
 
 /// GitHub's world: PR 167 of yours with a finding of yours open.
 fn github(w: &World) {

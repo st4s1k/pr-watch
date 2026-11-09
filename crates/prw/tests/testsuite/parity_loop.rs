@@ -2,71 +2,15 @@
 //! small test per behaviour of the old app; a test that fails is ignored and names the item that un-ignores it.
 use crate::common;
 
-use std::path::PathBuf;
 use std::time::Duration;
 
-use common::ghworld::{answer, node, world_for};
-use common::server::Server;
+use common::ghworld::answer;
+use common::loopworld::{
+    check_once, get, lines, log, open_errors, pause, serve, world, CONFIG, INSIDE,
+};
 use common::{wait, PRW};
-use serde_json::{json, Value};
+use serde_json::json;
 use testkit::Sandbox;
-
-pub(crate) const INSIDE: &str = "2026-11-02T10:00:00Z";
-pub(crate) const CONFIG: &str =
-    r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 60}"#;
-
-pub(crate) fn lines(path: PathBuf) -> Vec<String> {
-    std::fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .map(String::from)
-        .collect()
-}
-
-pub(crate) fn log(s: &Sandbox, name: &str) -> Vec<String> {
-    lines(s.state().join("logs").join(format!("{name}.log")))
-}
-
-pub(crate) fn serve(s: &Sandbox, extra: &[(&str, &str)]) -> Server {
-    let notified = s.home().join("notified.log");
-    let mut env = vec![
-        ("PRW_NOW", INSIDE),
-        ("PRW_ZONE_OFFSET_MINUTES", "0"),
-        ("PRW_NOTIFY_LOG", notified.to_str().unwrap()),
-    ];
-    env.extend_from_slice(extra);
-    Server::start(s, &env)
-}
-
-pub(crate) fn get(server: &Server, path: &str) -> Value {
-    server.api("GET", path, &json!({})).json()
-}
-
-pub(crate) fn pause(s: &Sandbox) {
-    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]});
-    s.world(&down.to_string());
-}
-
-/// The fake gh's world of one PR of orders; the list of open PRs answers after `slow_ms`, the PR itself fails with `bad`.
-pub(crate) fn world(slow_ms: u64, bad: Option<&str>) -> String {
-    let mut list = answer(
-        &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-        &[],
-        "167\n".into(),
-    );
-    list["sleep_ms"] = json!(slow_ms);
-    let pr = node(167, "me", "ORD-5 Add the thing", json!({}));
-    let mut read = answer(
-        &["api", "graphql"],
-        &["name=orders"],
-        world_for(&[(167, pr)]).to_string(),
-    );
-    if let Some(why) = bad {
-        read =
-            json!({"args": ["api", "graphql"], "has": ["name=orders"], "stderr": why, "code": 1});
-    }
-    json!({"answers": [list, read]}).to_string()
-}
 
 #[test]
 fn a_drop_under_a_minute_shows_no_pause() {
@@ -209,18 +153,6 @@ fn a_failing_step_is_logged_once_in_half_an_hour() {
         log(&s, "actions")
     );
     server.stop();
-}
-
-/// The open errors as `prw errors --json` gives them.
-pub(crate) fn open_errors(s: &Sandbox) -> Vec<Value> {
-    let run = s.prw(&["errors", "--json"]);
-    assert_eq!(run.code, 0, "{}", run.err);
-    run.json()["errors"].as_array().unwrap().clone()
-}
-
-pub(crate) fn check_once(s: &Sandbox) {
-    let run = s.prw(&["check", "--once"]);
-    assert_eq!(run.code, 0, "{}", run.err);
 }
 
 #[test]

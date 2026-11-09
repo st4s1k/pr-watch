@@ -3,46 +3,12 @@
 //! the old app; a test that fails is ignored and names the item that un-ignores it.
 use crate::common;
 
-use common::ghworld::{answer, node, world_for};
-use common::reviewsworld::{check, github, CONFIG, T1, T1_5};
-use common::server::Server;
-use common::{tag_env, wait, World};
+use common::reviewsworld::{
+    bash, card, check, github, reviewed_pr, running, serve, status, CONFIG, T1, T1_5,
+};
+use common::{wait, World};
 use serde_json::{json, Value};
 use testkit::Sandbox;
-
-/// The ids of the review sessions that run.
-pub fn running(w: &World) -> Vec<String> {
-    let mut ids: Vec<String> = w
-        .sessions()
-        .iter()
-        .filter(|one| one["kind"] == "review")
-        .map(|one| one["id"].as_str().unwrap().to_string())
-        .collect();
-    ids.sort();
-    ids
-}
-
-pub fn serve(w: &World, now: &str) -> Server {
-    let (args, log) = (w.log("rev-args"), w.log("rev"));
-    let mut env = tag_env(&args, &log).to_vec();
-    env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
-    Server::start(&w.s, &env)
-}
-
-pub fn status(server: &Server) -> Value {
-    server.api("GET", "/api/status", &json!({})).json()
-}
-
-/// The card of PR `number` of orders in the repo list.
-pub fn card(state: &Value, number: u64) -> Value {
-    state["repos"][0]["prs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|one| one["number"] == number)
-        .cloned()
-        .unwrap_or_else(|| panic!("no PR {number} in {state:#}"))
-}
 
 #[test]
 fn a_pr_held_by_the_switch_is_taken_again_when_the_switch_goes_on() {
@@ -70,24 +36,6 @@ fn a_pr_held_by_the_size_limit_is_taken_again_when_the_limit_is_raised() {
     w.s.config(CONFIG);
     check(&w, T1_5);
     assert_eq!(running(&w), ["orders-201-review"], "taken again");
-}
-
-/// GitHub's world: PR 205 of eve, reviewed by you at its head at 09:00, as `extra` changes it.
-pub fn reviewed_pr(w: &World, extra: Value) {
-    let mut fields = json!({"additions": 8, "deletions": 0, "reviews": {"nodes": [
-        {"id": "r1", "state": "COMMENTED", "body": "Looks fine, one thing to watch.", "submittedAt": "2026-11-02T09:00:00Z",
-         "createdAt": "2026-11-02T09:00:00Z", "author": {"login": "me"}, "commit": {"oid": "h205"}}]}});
-    for (name, value) in extra.as_object().expect("extra") {
-        fields[name] = value.clone();
-    }
-    let prs = [(205, node(205, "eve", "Fix a thing", fields))];
-    w.s.world(
-        &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "205\n".into()),
-            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
 }
 
 fn turn_of_205(w: &World) -> String {
@@ -147,28 +95,6 @@ fn a_thread_the_author_resolved_after_your_review_is_news() {
         turn == "me" || turn == "queued" || turn == "reviewing",
         "eve resolved your thread: that is news, but the turn is {turn}"
     );
-}
-
-fn guard(s: &Sandbox, kind: &str, call: Value) -> testkit::Run {
-    let folder = s.home().join("work");
-    std::fs::create_dir_all(&folder).unwrap();
-    let limits =
-        json!({"kind": kind, "folders": [folder.to_str().unwrap()], "jira_keys": []}).to_string();
-    let mut call = call;
-    call["cwd"] = json!(folder.to_str().unwrap());
-    s.prw_with(
-        &[("PR_WATCH_BACKGROUND", "orders-201-review")],
-        &call.to_string(),
-        &["guard", &limits],
-    )
-}
-
-pub fn bash(s: &Sandbox, command: &str) -> testkit::Run {
-    guard(
-        s,
-        "review",
-        json!({"tool_name": "Bash", "tool_input": {"command": command}}),
-    )
 }
 
 #[test]

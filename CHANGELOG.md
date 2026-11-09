@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The shared helpers of the parity tests move to common
+- **Changed** Nothing changes for you, only the tests. The helpers of the parity tests now live in `common/`. Each test can then move next to its part. This is part 1 of 4, and no test moved yet.
+
 ## v1.331.31 · 2026-11-10
 
 ### A change closed with --no-code is done

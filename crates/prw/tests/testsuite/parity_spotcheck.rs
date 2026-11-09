@@ -9,7 +9,7 @@ use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-use super::parity_loop::{get, serve};
+use common::loopworld::{get, serve};
 
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 

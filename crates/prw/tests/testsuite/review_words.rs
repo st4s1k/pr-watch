@@ -1,8 +1,8 @@
 //! Review words: what the review says on the debate of a finding and on a report, as `prw` runs with the fake gh and the
 //! fake claude. The gaps of the parity check are in `parity_reviews_b` and `parity_reviews_c`; these are their edges.
 use crate::common;
-use crate::parity_reviews_b as private;
-use crate::parity_reviews_c::{at, item_state, told, B};
+use crate::common::fixworld::{at, item_state, told, B};
+use crate::common::privateworld as private;
 
 use serde_json::json;
 

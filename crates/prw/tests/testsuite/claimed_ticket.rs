@@ -295,7 +295,12 @@ fn a_session_of_yours_on_the_ticket_holds_the_check_session_until_it_ends() {
     red(&w, &remote, vec![main.clone()]);
     check(&w); // the red check runs again
     check(&w);
-    assert_eq!(kept(&w.s, "orders#167")["state"], "check_failing");
+    assert_eq!(
+        kept(&w.s, "orders#167")["state"],
+        "check_failing",
+        "{}",
+        actions(&w.s)
+    );
     assert!(w.sessions().is_empty(), "{:?}", w.sessions());
     assert!(actions(&w.s).contains("left alone: ORD-5 is held by your session"));
     std::fs::remove_file(session).unwrap();

@@ -38,6 +38,9 @@ settles it, with its reason, when it passes the bar at the top of that file). Wh
 - The item's text is the spec: its Where, its Fix steps, its Test.
 - Code reads like the code around it: its naming, its comment density, its idiom. Files stay small (the dev board:
   300 lines at most). Shared tokens for sizes and colours, shared components (`dashboard/ui/...`), no raw values.
+- The code is a joy to read: types with methods, one job per module, each change in the place that already owns that
+  job (DECISIONS "The code is types with methods"). A new side door, a widened guard or a relay to another session is
+  a workaround: stop and say which owner should do it (the maintainer, 2026-11-09).
 - Remove before you add: first delete the code, file or step the item makes unneeded, then build the rest. Same
   features, less code.
 - Every step gives the same result when run twice: a runner step, a `prw` command, a write to saved state. A rerun

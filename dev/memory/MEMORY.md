@@ -26,3 +26,4 @@
 - [Judging a layout](judging-a-layout.md) — look before measuring: alignment and boxes before distance; compare pictures in one theme
 - [Separate baskets](separate-baskets.md) — a tool for ticket sessions is its own skill or mod, never an extension of the dev chat's
 - [Checks](checks.md) — table of each rule, what enforces it, and the past mistake; add a row when a mistake teaches a rule
+- [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays

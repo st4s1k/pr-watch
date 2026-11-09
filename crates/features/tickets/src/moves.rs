@@ -324,6 +324,38 @@ fn withdraw_done(conn: &mut Connection, read: &Value) {
     }
 }
 
+/// A "Jira has no way" line is read again like an open question: once its ticket is done, or at or past the move's
+/// target by the board's column order, the line is taken back. Before the target, on no column, with no board or with
+/// a failed column read, it stays.
+fn withdraw_unreachable(
+    state_dir: &std::path::Path,
+    conn: &mut Connection,
+    jira: &Jira,
+    read: &Value,
+    now: i64,
+) {
+    for (_, record) in records(conn) {
+        let text = |field: &str| record[field].as_str().unwrap_or("").to_string();
+        if text("state") != "unreachable" {
+            continue;
+        }
+        let (key, point, target) = (text("key"), text("point"), text("status"));
+        let (at, category) = standing(read, &key);
+        let columns = columns::for_key(state_dir, conn, jira, read, &key, now);
+        if columns::passed(columns.as_deref(), &at, &category, &target) {
+            keep_record(
+                conn,
+                now,
+                (&key, &point),
+                &target,
+                "declined",
+                "",
+                &text("why"),
+            );
+        }
+    }
+}
+
 /// After each check: each point reached and not handled yet moves its ticket, or is asked on its row, as Settings says;
 /// with Fully automatic on, every row that has a move moves it, an asked one too.
 /// A ticket at or past the target by the board's column order, or done, gets neither, and its open question goes. The
@@ -355,6 +387,7 @@ pub fn follow(
         .collect();
     forget_failures(state_dir, conn, &reached, &wanted);
     withdraw_done(conn, read);
+    withdraw_unreachable(state_dir, conn, jira, read, now);
     let mut lines = Vec::new();
     for (key, point, words) in &reached {
         let Some((_, (status, how))) = wanted.iter().find(|(name, _)| name == point) else {

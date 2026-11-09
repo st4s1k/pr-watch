@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A "Jira has no way" line goes once its ticket is done or past the move's target
+
+- **Fixed** A "Jira has no way from Verified on Dev to Ready to Test." line no longer stays on My tickets after the
+  ticket is closed or has moved past the target. It goes at the next check.
+- **Fixed** A line on a ticket still before the target stays as it was.
+
 ## v1.331.28 · 2026-11-09
 
 ### The tickets' Stages map draws every arrow straight across or down

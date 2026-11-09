@@ -934,3 +934,42 @@ fn a_move_asked_before_fully_automatic_was_turned_on_is_made_at_the_next_check()
     );
     assert!(!asked_on_row(&s));
 }
+
+#[test]
+fn a_no_way_line_goes_once_the_ticket_is_done_or_at_or_past_the_target() {
+    for (at, category, board, stays) in [
+        ("Closed", "done", true, false),
+        ("Verified on Dev", "indeterminate", true, false),
+        ("Pending", "indeterminate", true, true),
+        ("Blocked", "indeterminate", true, true),
+        ("Verified on Dev", "indeterminate", false, true),
+    ] {
+        let one = (at, category);
+        let (jira, s) = story_world(&[one], one, &["Yes"], board);
+        s.prw(&["errors", "--json"]);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let note = json!({"key": "API-2", "point": "story", "status": "Ready to Test", "state": "unreachable",
+            "said": "Jira has no way from Verified on Dev to Ready to Test.", "why": "", "at": now});
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:API-2:story', ?1)",
+            rusqlite::params![note.to_string()],
+        )
+        .unwrap();
+        check(&s);
+        let state: String = db
+            .query_row(
+                "SELECT value FROM serve WHERE name = 'note:jira-move:API-2:story'",
+                [],
+                |one| one.get(0),
+            )
+            .unwrap();
+        let state = serde_json::from_str::<Value>(&state).unwrap()["state"].clone();
+        let want = if stays { "unreachable" } else { "declined" };
+        assert_eq!(state, want, "{at}, board {board}");
+        assert!(jira.writes().is_empty());
+    }
+}

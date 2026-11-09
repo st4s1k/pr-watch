@@ -18,3 +18,7 @@ Look before measuring. Check alignment on a shared edge. Switches at the end of 
 ## Name
 
 Say "the devboard", never "the board window" or "the window". The program is `prw-dev`, the folder `board-window` stays a code path (2026-10-30, 2026-11-04).
+
+## Marks, not lines
+
+The pause mark and the release mark sit on the row where the hold starts. That row and all under it are held. Never call them a line or draw a line row (2026-11-09 19:41).

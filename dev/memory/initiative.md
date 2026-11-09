@@ -50,3 +50,7 @@ When my own facts settle a question, act and say what I did. Ask only what is th
 ## A correction is saved at once
 
 A correction, or a question that shows I chose wrong, is a lesson. Save it the same turn in the note it belongs to (DECISIONS if it passes the bar), say so in one line, run `prw writing check`, push. Never wait for "learn from this" (2026-11-05).
+
+## No ask on a change that changes nothing
+
+A diff that only moves a timestamp or a newline is committed without asking. Asking made the maintainer say "idk what I'm keeping" (2026-11-09 19:09).

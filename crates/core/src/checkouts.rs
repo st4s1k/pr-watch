@@ -150,7 +150,7 @@ pub fn ensure(
         let wanted = git.run(&clone, &["rev-parse", &target]).map_err(broken)?;
         if at != wanted {
             let dirty = git
-                .run(&place, &["status", "--porcelain"])
+                .run(&place, &["--no-optional-locks", "status", "--porcelain"])
                 .map_err(broken)?;
             if !dirty.is_empty() {
                 return Err(if live {
@@ -188,7 +188,13 @@ pub fn leftovers(git: &Git, state_dir: &Path, repo: &str, number: u64, head: &st
     {
         return Vec::new();
     }
-    let all = ["status", "--porcelain", "--untracked-files=all"];
+    // a reader: git must not lock the index to save refreshed file data, a press of Throw away needs that lock
+    let all = [
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+    ];
     // the answer as it is: its lines start with two status letters, which a trim would eat
     let Ok((_, out)) = git.read(&place, &all, &[]) else {
         return Vec::new();

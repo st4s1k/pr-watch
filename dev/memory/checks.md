@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
-  modified: 2026-11-09T16:12:56.673Z
+  modified: 2026-11-09T16:13:27.497Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.

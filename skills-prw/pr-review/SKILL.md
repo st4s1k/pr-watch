@@ -354,6 +354,9 @@ prw review hide <repo> <pr> <review-id>
 The end, in one call, after the findings' review is up: `end-pass` pushes the finished body, dismisses the lock (kept
 shown: the record of what the review did), posts the verdict and the triage note (a file you wrote; it goes up last
 and your older notes are deleted), marks `<head>` and frees the claim (§5, "The verdict").
+A push during the pass does not change what you read: `--head` is always the head self-start printed, and your comment
+links name that head too. `end-pass` refuses another head. The new head gets its own pass. Why: a mark for a head the
+pass did not read says its lines were checked there when they were not.
 
 **The tools PR Watch gives a pass are its words.** `prw report "<what went wrong>" --pr <repo> <number>` tells the
 maintainer of a problem you cannot solve; `prw read refs` reads the reference repos; `prw libfile` reads a pinned

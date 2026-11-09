@@ -52,12 +52,12 @@ export function blockOf(itemText: string): Block {
   return ['0. ' + lines[0], ...lines.slice(1).map((line) => '   ' + line.trim())]
 }
 
-// True for an item that changes what the maintainer sees or what runs by itself (not a bug, not a move-out) and carries
+// True for an item that changes what the maintainer sees or what runs by itself (not a bug, a refactor or a move-out) and carries
 // no Confirmed: line (the maintainer, 2026-10-06: "yes" to queue-add refusing it, after four builds were stopped or
 // redone in one evening on items queued before the look or behaviour was settled)
 export function unconfirmed(text: string): boolean {
   const m = TAG.exec(text)
-  if (!m || m[2] === 'bug' || unbulleted(text).trimStart().startsWith('**Move-out:')) return false
+  if (!m || m[2] === 'bug' || m[2] === 'refactor' || unbulleted(text).trimStart().startsWith('**Move-out:')) return false
   return !text.includes('Confirmed:')
 }
 

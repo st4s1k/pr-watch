@@ -19,6 +19,7 @@
 //   remove <lane> <name> <word>     <word> starts the commit's line; parked: the item deleted (queued, later or parked);
 //                                   any other word cuts it as drop does
 //   later <lane> <name> <why>       the item (queued or parked) to later/<lane>/ with "Valuable: <why>"
+//   move <lane> <name> <to lane>    the item to another lane, every field kept (queued time, needs, confirmed, pins)
 //   queue-it <lane> <name>          a later item back in <lane>/, its queued time new
 //   replace <lane> <name> <file> [sha]  the item's whole text replaced by <file>'s (a part built; with its commit); queued, later,
 //                                   parked or done; a fold's first part goes to its own file
@@ -284,11 +285,25 @@ export function replace(lane, name, text, state = 'queued') {
   const old = isRefused(pair) ? pair : readItem(ROOT, pair)
   const headed = isRefused(old) || /^\s*(?:- |\d+\. )?\*\*/.test(text) ? text : textOf(old, '') + text
   const got = isRefused(old) ? old : fromText(name, lane, headed, titlesOf(lane))
-  const kept = isRefused(got) || state === 'queued' ? {} : Object.fromEntries(
+  const kept = isRefused(got) ? {} : Object.fromEntries(     // a queued item keeps its queued time too when the new text has none
     ['queued', 'valuable', 'parked', 'cut', 'done'].filter((k) => got.item[k] === undefined && old[k] !== undefined).map((k) => [k, old[k]]))
   const wrote = isRefused(got) ? got : writePair(ROOT, state,
     { ...got.item, ...kept, group: old.group, steps: old.steps, content: old.content }, got.md)
   if (isRefused(wrote)) throw new Error(wrote.refused)
+}
+
+// The item <name> of <lane> (in <state>) moved to the lane <to>, every field kept: queued time, needs, confirmed, pins. Its .md
+// stays where it is (items/ holds no lane). The new path or Refused
+export function moveLane(lane, name, to, state = 'queued') {
+  const pair = pairAt(state, lane, name)
+  if (isRefused(pair)) return pair
+  if (!LANES.includes(to) || to === lane) return { refused: `${pair}: no other lane '${to}'` }
+  const at = relOf(state, to, name)
+  if (existsSync(join(ROOT, at))) return { refused: `${at}: already there` }
+  const title = titleIn(lane, name, state)
+  const went = moveItem(ROOT, pair, state, (i) => ({ ...i, lane: to }))
+  if (!isRefused(went)) say(`${lane}: ${title}: moved to the ${to} lane by ${process.env.QUEUE_BY || 'hand'}`)
+  return went
 }
 
 // The item's part file named <part> (its path under items/, or that file's name), else throws
@@ -604,11 +619,12 @@ export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<
   run-queue.sh queuedir retry <lane> <name> <why>      the item stays queued, pinned first, marked 'Retry alone: <why>'
   run-queue.sh queuedir unpark <lane> <name>          a parked item back in the lane, parked and cut off, its queued time new
   run-queue.sh queuedir later <lane> <name> <why>     the item (queued or parked) to later/<lane>/ with 'Valuable: <why>'
+  run-queue.sh queuedir move <lane> <name> <to lane>  the item to another lane, queued time, needs, confirmed and pins kept
   run-queue.sh queuedir queue-it <lane> <name>        a later item back in the lane, its queued time new
 <lane>: ${LANES.join(', ')}`
 
 // Where a verb looks for its item, in this order; the others: queued
-const WHERE = { unpark: ['parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'],
+const WHERE = { unpark: ['parked'], move: ['queued', 'later', 'parked'], later: ['queued', 'parked'], 'queue-it': ['later'], remove: ['queued', 'later', 'parked'],
   replace: ['queued', 'later', 'parked', 'done'], 'replace-part': ['queued', 'later', 'parked', 'done'], 'drop-part': ['queued', 'later', 'parked'] }
 const SHORT = ['unpark', 'queue-it']                // verbs with no word after the name
 const TEXT = ['replace', 'replace-part', 'drop-part']   // the verbs that rewrite an item's text: refused on one that is building
@@ -633,7 +649,7 @@ export function run(args) {
   }
   const wanted = SHORT.includes(args[0]) ? 3 : ['replace-part', 'drop-part'].includes(args[0]) || (args[0] === 'replace' && args.length === 5) ? 5 : 4   // replace may name its commit
   if (args.length !== wanted || !LANES.includes(args[1]) ||
-    !['done', 'drop', 'remove', 'park', 'retry', 'later', ...TEXT, ...SHORT].includes(args[0])) wrong(USAGE)
+    !['done', 'drop', 'remove', 'park', 'retry', 'later', 'move', ...TEXT, ...SHORT].includes(args[0])) wrong(USAGE)
   const [how, lane, start, last, sha] = args       // replace-part: last is the part, sha its text file; drop-part: sha is why
   const went = locked(() => {
     const states = WHERE[how] ?? ['queued']
@@ -652,6 +668,7 @@ export function run(args) {
     if (how === 'park') return saved(park(lane, name, last), `parked: ${title}`)
     if (how === 'retry') return saved(retry(lane, name, last), `retry alone: ${title}`)
     if (how === 'later') return saved(later(lane, name, last), `later: ${title}`)
+    if (how === 'move') return saved(moveLane(lane, name, last, state), `moved: ${title} (${lane} to ${last})`)
     if (how === 'queue-it') return saved(queueIt(lane, name), `queued again: ${title}`)
     if (how === 'drop') return saved(drop(lane, name, last), `cut: ${title}`)
     if (how === 'remove') return saved(last === 'parked' || state !== 'queued' ? remove(lane, name) : drop(lane, name, last), `${last}: ${title}`)

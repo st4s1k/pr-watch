@@ -233,5 +233,6 @@ mod updates;
 mod usage;
 mod usage_chart;
 mod usage_plans;
+mod waiting_reply_ends;
 mod writing_tells;
 mod your_call_card;

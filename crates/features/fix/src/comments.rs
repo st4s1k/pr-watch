@@ -8,6 +8,7 @@ use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_pr::seen;
 use prw_push::key_of;
+use prw_push::post::Sent;
 
 use crate::place;
 
@@ -99,7 +100,10 @@ pub fn post(
         .ok_or_else(|| refused(format!("{repo} is not a watched repo")))?;
     let draft = keep::draft_reply(ctx.conn, &key, thread)?
         .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
-    prw_push::post::one(ctx, &watched, &key, &draft)
-        .map_err(|why| refused(format!("{key}: not posted: {why}")))?;
-    Ok(format!("{key}: posted in {thread}\n"))
+    match prw_push::post::one(ctx, &watched, &key, &draft) {
+        Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
+        Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {
+            Err(refused(format!("{key}: not posted: {why}")))
+        }
+    }
 }

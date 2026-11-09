@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed a waiting reply that never ended
+
+- **Fixed** A reply waiting to be posted now ends when its thread is gone or resolved. The replies after it go up in
+  the same check. A reply behind a newer teammate comment still waits for a new word, but holds no other reply.
+- **Fixed** A PR that merges or closes no longer keeps an unposted reply, staged fixes or a push note. The daily
+  clean-up forgets them with the PR.
+- **Fixed** A push note that GitHub did not take stays kept, and the next check posts it. It was lost before.
+
 ## v1.331.21 · 2026-11-09
 
 ### Fixed closing a change that only redrafts a reply

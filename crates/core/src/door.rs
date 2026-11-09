@@ -421,7 +421,7 @@ pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Re
                 [&items],
             )?;
         }
-        for table in ["dones", "changes"] {
+        for table in ["dones", "changes", "replies", "staged"] {
             tx.execute(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
         }
         tx.execute("DELETE FROM items WHERE pr = ?1", [key])?;

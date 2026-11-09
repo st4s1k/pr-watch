@@ -2,15 +2,33 @@
 use prw_core::table::{Registry, TableDef};
 
 use super::arrows::moves;
-use super::check::{faults, slanted};
 use super::layout::{Layout, Pt, Route};
-use super::{PR, STEP};
+use super::{Map, PASS, PR, STEP};
 
 fn registry() -> Registry {
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     prw_tickets::register(&mut reg);
+    prw_reviews::register(&mut reg);
     reg
+}
+
+fn faults(name: &str, layout: &Layout) -> Vec<String> {
+    let table = kept(name);
+    Map::from_config(name, name, &table, layout)
+        .faults()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+fn slanted(name: &str, layout: &Layout) -> Vec<String> {
+    let table = kept(name);
+    Map::from_config(name, name, &table, layout)
+        .slanted()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
 }
 
 fn kept(name: &str) -> TableDef {
@@ -22,17 +40,49 @@ fn kept(name: &str) -> TableDef {
 
 #[test]
 fn the_prs_layout_gets_nothing_wrong() {
-    assert_eq!(faults(&kept("pr"), &PR), Vec::<String>::new());
+    assert_eq!(faults("pr", &PR), Vec::<String>::new());
 }
 
 #[test]
 fn no_arrow_of_the_prs_layout_runs_on_a_slant() {
-    assert_eq!(slanted(&kept("pr"), &PR), Vec::<String>::new());
+    assert_eq!(slanted("pr", &PR), Vec::<String>::new());
+}
+
+#[test]
+fn the_review_passs_layout_gets_nothing_wrong_and_nothing_slants() {
+    assert_eq!(faults("pass", &PASS), Vec::<String>::new());
+    assert_eq!(slanted("pass", &PASS), Vec::<String>::new());
+    let table = kept("pass");
+    let svg = Map::from_config("review", "A review's states", &table, &PASS).svg();
+    // seven pairs of states and the start, each on its own line
+    assert_eq!(svg.matches("<path class=\"e\"").count(), 8);
+    assert!(svg.contains("data-state=\"review:Queued\""));
+    assert!(svg.contains("data-moves=\"Running&gt;Ended\""));
+    assert!(svg.contains("class=\"dot\""));
+}
+
+#[test]
+fn the_review_pass_with_its_routes_gone_has_arrows_through_boxes_and_words_on_words() {
+    let bare = Layout {
+        routes: &[],
+        boxes: PASS.boxes,
+        groups: PASS.groups,
+        starts: PASS.starts,
+        sides: PASS.sides,
+        lands: PASS.lands,
+        says: PASS.says,
+        view: PASS.view,
+    };
+    let found = faults("pass", &bare);
+    assert!(
+        found.iter().any(|f| f.contains("runs through")),
+        "{found:?}"
+    );
 }
 
 #[test]
 fn the_tickets_layout_gets_nothing_wrong() {
-    assert_eq!(faults(&kept("step"), &STEP), Vec::<String>::new());
+    assert_eq!(faults("step", &STEP), Vec::<String>::new());
 }
 
 /// Where `bin/tickets/statelayout.py` placed each box of a PR (its states Rust has), as (id, x, y, w, h).
@@ -93,7 +143,7 @@ fn changed(change: impl FnOnce(&mut Layout)) -> Vec<String> {
         view: PR.view,
     };
     change(&mut layout);
-    faults(&kept("pr"), &layout)
+    faults("pr", &layout)
 }
 
 #[test]
@@ -163,7 +213,7 @@ fn an_arrow_on_a_slant_is_refused() {
         says: PR.says,
         view: PR.view,
     };
-    let found = slanted(&kept("pr"), &layout);
+    let found = slanted("pr", &layout);
     assert!(
         found.contains(&"the arrow fixing to your_call runs on a slant".to_string()),
         "{found:?}"

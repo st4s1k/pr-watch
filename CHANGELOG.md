@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review pass map draws each arrow on its own line
+
+- **Fixed** In a teammate PR's Stages popup, the review pass map no longer tangles. Start, pause, resume and "stop, drop"
+  are short straight arrows between next-door boxes. Drop goes over the top, "done, stop, hung" under the row and "again"
+  under that. Every label sits on its own arrow. Queued has a start dot.
+- **Changed** The pass map is placed by hand in `crates/features/cards/src/picture/pass_layout.rs`, drawn and checked like
+  the PR and ticket maps through one `Map`. The PR and ticket maps look the same.
+
 ## v1.331.11 · 2026-11-09
 
 ### A session reads from its own scratchpad folder

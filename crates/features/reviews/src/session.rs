@@ -245,10 +245,15 @@ pub fn post(ctx: &mut Ctx, repo: &Repo, number: u64, session: &str, file: &str) 
     let body = review["body"].as_str().unwrap_or_default();
     let id =
         github::review(repo, number, "COMMENT", &claim.head, body, &inline).map_err(refused)?;
-    let _ = runs::commented(ctx, &key, inline.len());
-    Ok(format!(
-        "{key}: {} comments posted in review {id}\n",
+    // a finding written in the review body, with no inline comment, is one finding too
+    let findings = if inline.is_empty() && !body.trim().is_empty() {
+        1
+    } else {
         inline.len()
+    };
+    let _ = runs::commented(ctx, &key, findings);
+    Ok(format!(
+        "{key}: {findings} comments posted in review {id}\n"
     ))
 }
 

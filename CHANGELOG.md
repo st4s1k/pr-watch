@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A My PRs card in Your call says the call once, and its Fix step names who holds the ticket
+
+- **Changed** A card in Your call reads "3 of 4 · your call" in its Fix step. The Not ready fold has one row, "2 fix
+  sessions ended, 1 comment still open", owner You, that opens to the comment and carries Start a fix session beside the
+  ›. "no session", "No session ›" and "Answer it in its box" are gone.
+- **Changed** The status box of a teammate's comment reads "Mark", not "Open".
+- **Changed** While your own session holds the ticket, the Fix step reads "3 of 5 · with ORD-012-orders", your
+  session's full name. Hover on it says which fix session waits: "fix-ORD-012-orders-182 waits; it starts when your
+  session lets go".
+
 ## v1.328.1 · 2026-11-09
 
 ### A ticket someone is on never gets a plan session, by any move

@@ -106,6 +106,8 @@ pub const UNSAVED: &str = "Unsaved changes left from an earlier session";
 /// Throw away reads them to know where the PR goes on.
 pub const FIX_STOPPED: &str = "The fix session did not start";
 pub const REBASE_STOPPED: &str = "Auto-rebase stopped";
+/// The note of how many fix sessions PR Watch started for one fix job (key: the fix job); the card in Your call says it.
+pub const FIX_STARTED: &str = "fixstarts";
 
 /// The worktree of the PR at `head` on `branch`: the clone made and fetched first, the worktree added (or, when it
 /// is there and clean, moved to `head`). A worktree with changes that is not at `head` is left as it is: with a

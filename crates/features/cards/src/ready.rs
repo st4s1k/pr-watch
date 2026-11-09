@@ -236,15 +236,28 @@ fn missing(card: &Card) -> Vec<Value> {
     } else if ["your_call", "merge_refused"].contains(&card.state.as_str())
         || card.finding_for_you()
     {
-        found.push(point(
-            7,
-            "calls",
-            "Waits for your call",
-            "you",
-            Some("Answer it in its box"),
-        ));
+        found.push(call(card));
     }
     found
+}
+
+/// Point 7: what waits for your call. A card in Your call with a teammate's comment open says how many fix sessions
+/// ended and how many comments are still open, once; any other call says only that it is yours.
+fn call(card: &Card) -> Value {
+    let comments = card.pic.teammate_comments;
+    if card.state != "your_call" || comments == 0 {
+        return plain(7, "calls", "Waits for your call · you", "you");
+    }
+    let ended = match card.fix_starts {
+        Some(count) => format!("{} ended", plural(count, "fix session")),
+        None => "Fix sessions ended".to_string(),
+    };
+    plain(
+        7,
+        "calls",
+        &format!("{ended}, {} still open", plural(comments, "comment")),
+        "you",
+    )
 }
 
 /// The card's one line: its state (`ready`; `review`: only a teammate's approval left, with or without checks still

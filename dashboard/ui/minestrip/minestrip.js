@@ -32,18 +32,15 @@ const mineStrip = (() => {
   const tellOf = pr => (pr.thread || {}).tell || {};
   const named = pr => (t => t.name ? `with ${mineSay.short(t.name, pr.repo)}` : "Auto-fix")(tellOf(pr));
   const session = pr => (t => t.name ? {link: {id: t.session, name: mineSay.short(t.name, pr.repo)}} : {})(tellOf(pr));   // its fact's name is drawn as the session's link
-  function waiting(pr) {                               // what waits for a session, as the fact says it
-    const left = findingsUi.left(pr), team = teamUi.open(pr).length, n = left + team;
-    if ((pr.review.findings || []).some(f => f.mark === "fixed locally")) return "staged fix waits";
-    return `${mineSay.count(n, left && team ? "item" : team ? "comment" : "finding")} ${n === 1 ? "waits" : "wait"}`;
-  }
+  const held = (pr, o) => kind(o, "holds");             // your own session holds the ticket: its round has every open item
+  const hinted = pr => (t => t.name ? {hint: `${t.name} waits; it starts when your session lets go`} : {})(tellOf(pr));   // the fix session told, by its full name
   const FIX = [                                         // with something open: who has it, as the sentence says it
     [(pr, o) => o.some(one => ownerUi.STUCK.includes(one.kind)), "stuck", () => "stuck"],
-    [pr => needsYouUi.count(pr), "you", () => "your call"],
+    [pr => pr.state === "your_call" || needsYouUi.count(pr), "you", () => "your call"],
     [(pr, o) => kind(o, "on it"), "run", (pr, o, v) => `on it ${v.span(v.seconds(kind(o, "on it").since))}`],
     [(pr, o) => kind(o, "sent"), "run", (pr, o, v) => `told ${v.when(kind(o, "sent").at)}`],
+    [held, "run", (pr, o) => `with ${held(pr, o).who}`, hinted],   // the maintainer, 2026-11-08: the full name, not the idle fix session's
     [(pr, o, v) => mineMove.sessionTone(pr, v) === "blue", "run", named, session],
-    [pr => ownerUi.noSession(pr), "waits", pr => `${waiting(pr)} · no session`],   // the maintainer, 2026-10-27, #121: "so I have to hope and pray"
     [() => true, "you", () => "yours"],
   ];
   function fix(pr, v) {                                 // the review's findings and the teammates' comments
@@ -112,7 +109,7 @@ const mineStrip = (() => {
     const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "", key = esc(`${pr.repo}#${pr.number}`);
     const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${st.push ? ` · fixed ${st.push}` : ""}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
     return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
-      st.name}</b><span class="mfact">${factHtml(st)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing" title="${esc(now)}">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
+      st.name}</b><span class="mfact"${st.hint ? ` title="${esc(st.hint)}"` : ""}>${factHtml(st)}${st.push ? ` <span class="nb">· ${slot("fix", key)}</span>` : ""}</span>${now ? `<span class="mdoing" title="${esc(now)}">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword"${
       st.push ? `>${slot("word", key)}` : ` aria-hidden="true">${SAID[st.state]}`}</span></div>`;   // a push's word is its button: it stays out of aria-hidden
   }
   const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open

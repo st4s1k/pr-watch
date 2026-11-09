@@ -52,8 +52,8 @@ parts of a PR's card, so its text sizes are the same.
 
 - The title is *"[KEY] its title"* on one line, cut with *"…"* when long. Beside it, who is up, with a line under it: when a
   PR row under the card is amber, it says so, *"You"* and *"2 findings"* or *"Nothing for you now"* and *"Waits for Lena."*.
-- Under the title, one line of plain links and words: the repo, the ticket's key (opens Jira), how many PRs it holds,
-  *"fully automatic"* when that is on, and **My tickets ›**, a link to the ticket's row there (it lights it).
+- Under the title, one line of plain links and words: the repo, the ticket's key (opens Jira), the **My tickets** button (a jump to the
+  ticket's row there, it lights it), how many PRs it holds and *"fully automatic"* when that is on.
 - With no PR yet, five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the steps go: on the PR's
   card **Built** is its first step. A step done is green with *"done"* under it (**Plan** says how many criteria its
   plan has); the current one is amber with *"yours"* or blue with *"working"*.

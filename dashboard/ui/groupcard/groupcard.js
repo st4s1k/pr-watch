@@ -4,7 +4,7 @@
 // group whose PR Watch session runs (ui/ticketgroups/ passes it: info.running and info.card, bin/tickets/card.py's words) is
 // one card on the band's surface, in the ticket's tint: the PR card's row (ui/prrow/), its title "[KEY] title" on one line
 // and the card's state beside it (who acts, its words under it); the byline: the repo, the key's link to Jira, the count
-// of its PRs, "fully automatic" and "My tickets ›" (a plain link to its row there, when the tab lists the ticket); then
+// of its PRs, "fully automatic" and "My tickets" (the button of ui/tabjump/, right after the key, a jump to its row there when the tab lists the ticket); then
 // the Read-Plan-Build-Test-PR steps (ui/minestrip/; only with no PR yet), then its parts: In its window (Claude Code's
 // question, answered there), the PRs' cards (a story's, under its subtask lines, no label), Plan (its criteria; with no PR
 // yet) as a Review row's line; and the bar (ui/cardbar/): Chat (the placeholder ui/ticketchat/ fills; it opens the chat
@@ -38,8 +38,8 @@ const groupCard = (() => {
   // Mac}. With PRs (a story) its subtask lines and their cards are the card; without, the steps and the plan
   function html(g, info, p) {
     const c = info.card, key = g.key, repo = (c.repo || {}).name, prs = g.xs.length > 0, sep = ' <span class="msep">·</span> ';
-    const notes = [p.jira, p.count, (c.prs || {}).full && "fully automatic",
-      info.listed && `<a class="tglink" href="#my-tickets/${esc(key)}">My tickets ›</a>`].filter(Boolean).join(sep);
+    const notes = [p.jira, info.listed && `<a class="small tabjump" href="#my-tickets/${esc(key)}">My tickets</a>`, p.count,
+      (c.prs || {}).full && "fully automatic"].filter(Boolean).join(sep);
     const state = prRow.why(`<span class="state">${esc(p.state.owner.replace(/:$/, ""))}</span>`) + (p.state.say ? `<div class="mwhen">${esc(p.state.say)}</div>` : "");
     const row = prRow.html({title: info.title ? `[${key}] ${info.title}` : key, repo: repo || ""}, {kind: KIND[p.state.tone] || "idle", state, number: "",
       notes: repo ? sep + notes : " " + notes});

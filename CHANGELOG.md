@@ -6,12 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
-## v1.330.1 · 2026-11-09
+## Unreleased
 
 ### A ticket on pr with no PR gets its PR
 
 - **Fixed** `prw pr-staged` now opens the PR for a ticket whose step says pr while no PR is open, instead of answering "its PR is open, no second PR". It still opens none where a PR is open.
 - **Fixed** `prw step <KEY> pr` is refused while the ticket has no open PR: "no PR is open; `prw pr-staged` opens it and moves the step".
+
+## v1.330.1 · 2026-11-09
 
 ### A description edit is found by its PR number
 

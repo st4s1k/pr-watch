@@ -1,6 +1,6 @@
 //! What a hand-made layout gets wrong, as words, so a test can fail on it: a state with no box, a start dot no move
 //! needs, a text wider than its box, notes taller than it, a member outside its group, a route or side naming no arrow,
-//! a route that does not start and end at its boxes, an arrow through a box, two arrows on one line, words over a box,
+//! a route that does not start and end at its boxes, an arrow on a slant, an arrow through a box, two arrows on one line, words over a box,
 //! an arrow or other words, a group arrow whose moves have different words, and a drawn move with no arrow.
 use prw_core::table::{Owner, TableDef};
 
@@ -65,6 +65,13 @@ fn same_line(a: &[Pt], b: &[Pt]) -> bool {
     let near = |p: Pt, q: Pt| (p.0 - q.0).abs() <= 1.0 && (p.1 - q.1).abs() <= 1.0;
     let (a0, a1, b0, b1) = (a[0], a[a.len() - 1], b[0], b[b.len() - 1]);
     (near(a0, b0) && near(a1, b1)) || (near(a0, b1) && near(a1, b0))
+}
+
+/// True when a stretch of the line is neither straight across nor straight down (1 px of give).
+fn slants(points: &[Pt]) -> bool {
+    points
+        .windows(2)
+        .any(|pair| (pair[0].0 - pair[1].0).abs() > 1.0 && (pair[0].1 - pair[1].1).abs() > 1.0)
 }
 
 /// The words of an arrow, on one line.
@@ -226,8 +233,23 @@ fn arrows_and_words(layout: &Layout, drawn: &[Arrow]) -> Vec<String> {
     faults
 }
 
-/// The words of every move a group arrow stands for are the same, and every drawn move has an arrow.
-fn covered(table: &TableDef, drawn: &[Arrow]) -> Vec<String> {
+/// The arrows that run on a slant. Not part of `faults`: the tickets' map still has some.
+pub fn slanted(table: &TableDef, layout: &Layout) -> Vec<String> {
+    arrows(table, layout)
+        .iter()
+        .filter(|arrow| slants(&arrow.points))
+        .map(|arrow| {
+            format!(
+                "the arrow {} to {} runs on a slant",
+                name(arrow.ends.0),
+                arrow.ends.1
+            )
+        })
+        .collect()
+}
+
+/// The words of every move an arrow stands for are the same (unless the layout says which),  and every drawn move has an arrow.
+fn covered(table: &TableDef, layout: &Layout, drawn: &[Arrow]) -> Vec<String> {
     let all = moves(table);
     let mut faults = Vec::new();
     for arrow in drawn {
@@ -237,7 +259,11 @@ fn covered(table: &TableDef, drawn: &[Arrow]) -> Vec<String> {
             .filter_map(|pair| all.iter().find(|m| (m.0, m.1) == *pair))
             .map(|m| &m.2)
             .collect();
-        if said.windows(2).any(|two| two[0] != two[1]) {
+        let chosen = arrow
+            .ends
+            .0
+            .is_some_and(|from| layout.say(from, arrow.ends.1).is_some());
+        if !chosen && said.windows(2).any(|two| two[0] != two[1]) {
             faults.push(format!(
                 "the moves of the arrow {} to {} have different words",
                 name(arrow.ends.0),
@@ -263,7 +289,7 @@ pub fn faults(table: &TableDef, layout: &Layout) -> Vec<String> {
         boxes(table, layout),
         routes(layout, &drawn),
         arrows_and_words(layout, &drawn),
-        covered(table, &drawn),
+        covered(table, layout, &drawn),
     ]
     .concat()
 }

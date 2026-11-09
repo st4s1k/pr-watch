@@ -2,7 +2,7 @@
 use prw_core::table::{Registry, TableDef};
 
 use super::arrows::moves;
-use super::check::faults;
+use super::check::{faults, slanted};
 use super::layout::{Layout, Pt, Route};
 use super::{PR, STEP};
 
@@ -23,6 +23,11 @@ fn kept(name: &str) -> TableDef {
 #[test]
 fn the_prs_layout_gets_nothing_wrong() {
     assert_eq!(faults(&kept("pr"), &PR), Vec::<String>::new());
+}
+
+#[test]
+fn no_arrow_of_the_prs_layout_runs_on_a_slant() {
+    assert_eq!(slanted(&kept("pr"), &PR), Vec::<String>::new());
 }
 
 #[test]
@@ -143,6 +148,24 @@ fn two_arrows_on_one_line_are_refused() {
     });
     assert!(
         found.iter().any(|fault| fault.contains("run on one line")),
+        "{found:?}"
+    );
+}
+#[test]
+fn an_arrow_on_a_slant_is_refused() {
+    let layout = Layout {
+        routes: &[],
+        boxes: PR.boxes,
+        groups: PR.groups,
+        starts: PR.starts,
+        sides: PR.sides,
+        lands: PR.lands,
+        says: PR.says,
+        view: PR.view,
+    };
+    let found = slanted(&kept("pr"), &layout);
+    assert!(
+        found.contains(&"the arrow fixing to your_call runs on a slant".to_string()),
         "{found:?}"
     );
 }

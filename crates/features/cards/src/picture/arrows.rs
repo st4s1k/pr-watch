@@ -51,6 +51,16 @@ pub fn moves(table: &TableDef) -> Vec<(End, &'static str, String)> {
     found
 }
 
+/// The ends a move is drawn between: a move that lands on a group is drawn to (or, from a member, out of) its frame.
+fn landed(layout: &Layout, from: End, to: &'static str) -> Pair {
+    let Some(state) = from else { return (from, to) };
+    match layout.landing(state, to) {
+        Some(group) if layout.in_group(group, state) => (Some(group), to),
+        Some(group) => (from, group),
+        None => (from, to),
+    }
+}
+
 /// (from, to, the moves it covers, words): the moves that all the states of a group make to one state, or take from
 /// one (a group with `out`), are one arrow from or to the group; a move from no state into every member is the
 /// group's one start.
@@ -94,14 +104,16 @@ fn between(table: &TableDef, layout: &Layout) -> Vec<(End, &'static str, Vec<Pai
             }
         }
     }
-    found.extend(
-        all.iter()
-            .filter(|(from, to, _)| !done.contains(&(*from, *to)))
-            .map(|(from, to, words)| {
-                let end = from.and_then(|from| layout.landing(from, to)).unwrap_or(to);
-                (*from, end, vec![(*from, *to)], words.clone())
-            }),
-    );
+    for (from, to, words) in all
+        .iter()
+        .filter(|(from, to, _)| !done.contains(&(*from, *to)))
+    {
+        let ends = landed(layout, *from, to);
+        match found.iter_mut().find(|(f, t, _, _)| (*f, *t) == ends) {
+            Some((_, _, covers, _)) => covers.push((*from, *to)), // two moves to one frame: one arrow
+            None => found.push((ends.0, ends.1, vec![(*from, *to)], words.clone())),
+        }
+    }
     found
 }
 

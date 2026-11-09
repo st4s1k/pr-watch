@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The Stages map draws every arrow straight across or down
+
+- **Fixed** In the Stages popup ("Where it is"), every arrow now runs straight across or down. Five ran on a slant.
+  Fixing and Your call now have hand-drawn routes. Behind main and Conflicts with main join one arrow to the OPEN
+  frame, as the old app drew it.
+- **Added** The layout check refuses an arrow on a slant, so a new move between two boxes needs a route.
+
 ## v1.331.6 · 2026-11-09
 
 ### Fixed a pass lock saying "nothing to fix" with a finding in the review body

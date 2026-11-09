@@ -78,6 +78,21 @@ pub static PR: Layout = Layout {
             group: "OPEN",
         },
         Land {
+            from: "behind_main",
+            to: "your_call",
+            group: "OPEN",
+        },
+        Land {
+            from: "conflicts_with_main",
+            to: "your_call",
+            group: "OPEN",
+        },
+        Land {
+            from: "your_call",
+            to: "behind_main",
+            group: "OPEN",
+        },
+        Land {
             from: "check_failing",
             to: "in_review",
             group: "OPEN",
@@ -115,9 +130,19 @@ pub static PR: Layout = Layout {
             words: "",
         },
         Say {
-            from: "your_call",
+            from: "OPEN",
             to: "behind_main",
             words: "",
+        },
+        Say {
+            from: "behind_main",
+            to: "OPEN",
+            words: "rebased",
+        },
+        Say {
+            from: "conflicts_with_main",
+            to: "OPEN",
+            words: "solved",
         },
         Say {
             from: "staged",

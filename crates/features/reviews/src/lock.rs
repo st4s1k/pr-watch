@@ -8,6 +8,7 @@ use prw_core::store::Connection;
 use prw_core::wire::Failure;
 
 use crate::claim::{self, Lock};
+use crate::github::Standing;
 use crate::lockbody::{self, Ended, Running};
 use crate::passsteps::{self, Ending, Pass};
 use crate::{github, lockqa, plan, runs};
@@ -123,24 +124,41 @@ pub fn put_up(
     Ok(lock)
 }
 
-/// The running body again, with the step and the detail it is at.
+/// The lock's review as someone left it by hand: dismissed or gone. Never written on again.
+fn dismissed_by_hand(repo: &Repo, number: u64, lock: &Lock) -> bool {
+    matches!(
+        github::standing(repo, number, &lock.id),
+        Ok(Standing::Dismissed | Standing::Gone)
+    )
+}
+
+/// The running body again, with the step and the detail it is at; a lock GitHub shows dismissed is left as it is.
 pub fn refresh(
     conn: &mut Connection,
     (repo, number, key): (&Repo, u64, &str),
     lock: &mut Lock,
     (now, state_dir): (i64, &Path),
 ) -> Result<(), String> {
-    github::edit(
-        repo,
-        number,
-        &lock.id,
-        &running(conn, key, lock, now, state_dir)?,
-    )?;
+    if !dismissed_by_hand(repo, number, lock) {
+        github::edit(
+            repo,
+            number,
+            &lock.id,
+            &running(conn, key, lock, now, state_dir)?,
+        )?;
+    }
     lock.at = now;
     claim::put_lock(conn, key, lock).map_err(line)
 }
 
-/// The final body, then the dismissal; the lock's record goes only when both were taken. `early`: the pass ended
+/// The lock is off already: its review is dismissed or gone, or its PR is no longer open.
+fn off_already(repo: &Repo, number: u64, lock: &Lock) -> bool {
+    github::facts(repo, number).is_ok_and(|facts| !facts.open)
+        || dismissed_by_hand(repo, number, lock)
+}
+
+/// The final body, then the dismissal; the lock's record goes only when both were taken. A lock that is off already
+/// (dismissed by hand, gone, or on a PR that ended) is only dropped from the record. `early`: the pass ended
 /// before its end, so the body says where it stopped, never "Reviewed".
 pub fn take_off(
     conn: &mut Connection,
@@ -149,6 +167,10 @@ pub fn take_off(
     (now, state_dir): (i64, &Path),
     early: bool,
 ) -> Result<(), String> {
+    if off_already(repo, number, lock) {
+        prw_core::log::action(&format!("{key}: the lock was off already: record dropped"));
+        return claim::drop_lock(conn, key).map_err(line);
+    }
     github::edit(
         repo,
         number,

@@ -959,6 +959,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Watch started, the dev chat, #107's fix session and a session in another repo, and one pick moved the PR at once.
   The maintainer: "not sure what the use of this dropdown is, except creating a danger of switching it and god knows
   what is going to happen if I switch to the wrong session", then "ok".
+  Then (2026-11-09 12:54) the Not ready row under a My PRs card has no session list and no "Give #N to it". It shows
+  only when something is open. While your own session holds the ticket, it is one line, "ORD-028-orders holds it",
+  with no button. Otherwise it offers only "Start a fix session". Why: on orders#186 the list offered
+  API-5108-orders-build, another ticket's build session, while ORD-028-orders held the ticket and nothing was open.
+  The maintainer, 12:36: "I don't understand what this does", then "One line, no buttons" and "Drop it" (topic
+  give-to-session).
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (core/messenger.py), never to a name ListAgents may not show; PR Watch never writes to

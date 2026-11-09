@@ -33,12 +33,17 @@ pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
 
 /// Said in every review's first words: its folder is no checkout, so the plain git and `gh` forms of the skill fail.
 pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
-Name the repo in each `gh` call (`-R {repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`.";
+Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`.";
 
 /// The first words of another person's review: the head, and a new pass; `--full` when it was asked for by hand, so
 /// `start-pass` does not refuse a Not reviewed PR or a head reviewed before. A pass for news says so, so it is not
 /// taken for a duplicate.
-fn first_words(repo: &str, number: &str, head: &str, (by_hand, news): (bool, &[String])) -> String {
+fn first_words(
+    (repo, gh_repo): (&str, &str),
+    number: &str,
+    head: &str,
+    (by_hand, news): (bool, &[String]),
+) -> String {
     let since = if news.is_empty() {
         String::new()
     } else {
@@ -51,13 +56,14 @@ fn first_words(repo: &str, number: &str, head: &str, (by_hand, news): (bool, &[S
     format!(
         "The PR is at head {head}. Run a new pass: `prw review start-pass {repo} {number}{}`.{since} {}",
         if by_hand { " --full" } else { "" },
-        not_a_checkout(repo, number)
+        not_a_checkout((repo, gh_repo), number)
     )
 }
 
-/// `NOT_A_CHECKOUT` for one PR.
-pub fn not_a_checkout(repo: &str, number: &str) -> String {
+/// `NOT_A_CHECKOUT` for one PR: `repo` is its short name, `gh_repo` what `gh -R` takes.
+pub fn not_a_checkout((repo, gh_repo): (&str, &str), number: &str) -> String {
     NOT_A_CHECKOUT
+        .replace("{gh_repo}", gh_repo)
         .replace("{repo}", repo)
         .replace("{number}", number)
 }
@@ -198,13 +204,14 @@ pub fn begin(ctx: &mut Ctx, state_dir: &Path, key: &str) -> Result<Option<String
         ));
         return Ok(None);
     }
+    let gh_repo = crate::checkspass::gh_repo(state_dir, repo);
     let words = if let Some((kind, _)) = short {
         (kind.words)(repo, &number)
     } else if picture.mine {
-        crate::mine::first_words(repo, &number)
+        crate::mine::first_words((repo, &gh_repo), &number)
     } else {
         let news = pass::news(ctx, key).map_err(|why| why.line)?;
-        first_words(repo, &number, &picture.head, (by_hand, &news))
+        first_words((repo, &gh_repo), &number, &picture.head, (by_hand, &news))
     };
     let job = Job {
         kind: Kind::Review,
@@ -336,10 +343,15 @@ mod tests {
 
     #[test]
     fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
-        let words = first_words("acme/api", "7", "abcdef0123", (false, &[]));
+        let words = first_words(
+            ("api", "ghe.acme.test/acme/api"),
+            "7",
+            "abcdef0123",
+            (false, &[]),
+        );
         assert!(words.contains("not a git repo"));
-        assert!(words.contains("-R acme/api"));
-        assert!(words.contains("prw read pr acme/api 7 file <path>"));
+        assert!(words.contains("-R ghe.acme.test/acme/api"));
+        assert!(words.contains("prw read pr api 7 file <path>"));
         assert!(!words.contains("{repo}"));
     }
 }

@@ -26,14 +26,14 @@ use crate::{
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
 
 /// The first words of a private review's prompt, after the skill's.
-pub fn first_words(repo: &str, number: &str) -> String {
+pub fn first_words((repo, gh_repo): (&str, &str), number: &str) -> String {
     format!(
         "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
          write the findings file it names, then end with `prw review self-end {repo} {number}`. \
          {} \
          The PR's diff is read 400 lines at a time: \
          `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`.",
-        crate::start::not_a_checkout(repo, number)
+        crate::start::not_a_checkout((repo, gh_repo), number)
     )
 }
 

@@ -37,6 +37,14 @@ fn repo_arg(repo: &Repo) -> String {
     }
 }
 
+/// What `gh -R` takes for the watched repo named `name`; `name` itself when settings do not list it.
+pub fn gh_repo(state_dir: &Path, name: &str) -> String {
+    prw_core::settings::watched(state_dir)
+        .iter()
+        .find(|repo| repo.name == name)
+        .map_or_else(|| name.to_string(), repo_arg)
+}
+
 pub fn start(
     ctx: &mut Ctx,
     state_dir: &Path,

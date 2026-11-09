@@ -173,6 +173,7 @@ prompts-and-skills prw now
 prompts-and-skills prw now --clear
 prompts-and-skills prw now --on --waits
 prompts-and-skills prw open
+prompts-and-skills prw own
 prompts-and-skills prw post-replies
 prompts-and-skills prw pr-staged
 prompts-and-skills prw pr-staged --body-file --message-file --title

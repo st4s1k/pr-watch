@@ -1,10 +1,13 @@
 //! A fix that is no commit: its files are outside the repo (a document written in the session's own folder), or the
 //! only change is the description. Nothing is staged and no push could carry it, so the session's "fixes staged" ends
-//! its job with nothing to push: the findings it fixed that way are done, and the replies it wrote go up now.
+//! its job with nothing to push: the findings it fixed that way are done, and the replies it wrote go up now. With no
+//! finding fixed that way, only a reply that speaks of no change goes up: one that speaks of a change would point at
+//! a fix that is not on GitHub.
 use std::path::Path;
 
 use prw_core::wire::{refused, Failure};
-use prw_core::{keep, settings};
+use prw_core::{bodyedit, keep, settings};
+use prw_pr::closed::UNCHANGED;
 use prw_pr::done;
 use prw_pr::engine::Ctx;
 use prw_pr::items::{self, FIXED_AT};
@@ -47,6 +50,18 @@ pub fn run(
     if fixed.is_empty() && written.is_empty() {
         return Err(nothing());
     }
+    let (name, number) = crate::split(key)?;
+    if fixed.is_empty() && !bodyedit::edited(state_dir, name, number) {
+        for reply in &written {
+            if speaks_of_change(ctx, key, &reply.thread)? {
+                return Err(refused(format!(
+                    "nothing is staged in {}, and your reply to {} speaks of a change: `git add` it there (or pass --folder), then run this again",
+                    folder.display(),
+                    reply.thread
+                )));
+            }
+        }
+    }
     let by = format!("session:{job}");
     for id in &fixed {
         items::mov(ctx, key, id, "applied", &by, job, None)?;
@@ -54,13 +69,19 @@ pub fn run(
     for reply in &written {
         keep::reply_due(ctx.conn, reply.id)?;
     }
-    let repo = crate::split(key)
-        .ok()
-        .and_then(|(name, _)| settings::repo(state_dir, name))
+    let repo = settings::repo(state_dir, name)
         .ok_or_else(|| refused(format!("{key} is not a watched repo")))?;
     post::due(ctx, &repo, key);
     let answer = done::apply(ctx, key, "nothing_to_fix", job)?;
     Ok(Staged::new(answer, NO_PUSH))
+}
+
+/// The reply on `thread` speaks of a change: the session's word for it is no "not changed" and no "your call". A plain
+/// reply has no word.
+fn speaks_of_change(ctx: &Ctx, key: &str, thread: &str) -> Result<bool, Failure> {
+    let word =
+        keep::note_get(ctx.conn, items::SAID, &format!("{key}/{thread}"))?.unwrap_or_default();
+    Ok(!(word.starts_with(UNCHANGED) || word.starts_with("your call")))
 }
 
 /// The diff at `place` changes only files on this Mac by their absolute path, as a document written in the session's

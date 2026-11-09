@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Replies wait for their fix to be on GitHub
+
+- **Fixed** A reply that speaks of a change is no longer posted when nothing is staged where PR Watch looks. `prw
+  fixes-staged` refuses and says where to `git add`; the reply stays written.
+- **Fixed** A branch that diverged from origin is refused with the reason, and its replies stay unposted.
+
 ## v1.331.2 · 2026-11-09
 
 ### Jira moves skip a ticket already at or past the target

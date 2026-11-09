@@ -7159,6 +7159,10 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   body holds a macro GitHub refuses, such as `\phantom`. Why: new locks showed "The following macros are not allowed:
   phantom" on orders#188. The maintainer, 12:40: "I pick A" (mockup A of 2026-11-04), then "Open fold" (topic
   phantom-macro).
+  Then (2026-11-09 18:02, dev chat pick, the maintainer away). While the review runs, How is open and the checked
+  fold is closed. Once it has ended with a list, "What the review checked" is open and How is closed. With nothing
+  checked, How stays open. Why: the maintainer, 17:47, asked How to close once the checked list shows (topic
+  review-spoilers, mockup option A).
 - **The devboard's program is named prw-dev (2026-11-04).** The crate, the binary, its command `run-queue.sh prw-dev`
   and its state files carry the name, and its own commands run as `prw-dev run <command>`. The app stays "PR Watch
   (Devboard)" and the window stays "the devboard". The folder `dev/board-window/` moves to `dev/devboard/` once the

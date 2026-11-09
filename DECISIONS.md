@@ -7184,6 +7184,15 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   rules where it was written with care, and lost them where it grew fast with no check. The maintainer, 2026-11-09
   12:47: "I meant for the whole project, we have a lot of loose functions and not much composition", then 13:20
   "Allow call-line changes", "Wait for quiet lanes", "Guard first", "New and moved code" (topic code-composition).
+- **A subtask with nothing to code is your own task: `prw own <KEY> "<why>"` hands it back (2026-11-09).** A plan or
+  build session says it last, after plan.md and `prw now`. It takes a subtask or a lone ticket, never a story. It is
+  a claim marked as an own task, so the ticket stays out of Plan, its session ends and Start is blocked. My tickets
+  shows "Your own task · <why>" with no button, and the reminder after 4 hours still comes. The guard lets a ticket
+  session run `git update-index --chmod=+x <path>` in its own checkout, and a read-only `pgrep` with only the f, l
+  and a flags. Why: API-5109 is a staging walk with no code, and its plan session had no word to hand it back. Not
+  yours goes back to Plan at the next check while Jira says the ticket is yours. API-5108's build could not make a
+  script executable, and the maintainer's verify skill asks for `pgrep -fl`. The maintainer, 13:29: "Your own task
+  row", "Plan and build", "Allow both" (topic own-task-word).
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The review lock shows one row per step, and PR Watch's own texts pass the writing check
+
+- **Changed** The review lock on GitHub shows one row per step from the start. Each row has its bar, its name and what the step does. A skipped step says why.
+- **Changed** The first open question in the lock's fold says `· checking now` after its source, in place of `Checking now:` before it. The writing check flags that colon.
+- **Changed** The texts PR Watch posts itself on GitHub and Jira pass the writing check. A test fails when one has a sentence over 25 words. The search line of the fold now reads `Read all 3 changed files, 32 lines, for anything else, and found nothing new.`
+- **Changed** The Ticket chat's prompt tells its session once to write by the `writing-std` skill, as the New ticket chat's prompt does.
+
 ## v1.327.1 · 2026-11-08
 
 ### A PR and a ticket share one machine trait

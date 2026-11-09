@@ -66,6 +66,10 @@ user is leaving themselves comments".
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
   <commit>:<path>`), `prw read refs`, `prw libfile` and `prw config`, `grep`, `rg` and `find`, and the Read, Grep and Glob
   tools where there are some; it writes only its findings file (below); anything else is refused.
+- **Reading the PR where git does not work:** `prw read pr <repo> <pr> file <path>` reads a file at the PR's head
+  (`prw read code <repo> show <path>` reads main only, so a file the PR adds is not there). `prw read pr <repo> <pr>`
+  shows the diff 400 lines at a time; when it says "cut at N of M lines", run the word it names,
+  `prw read pr <repo> <pr> diff <line>`, until it says "end of the diff". Never review on the first page alone.
 - **Start:** `prw review self-start <repo> <pr>` (instead of `start-pass`). It prints the head, the base, the
   ticket (`none`: the PR names no ticket), the findings file to write, who you answer to, the earlier findings (id,
   file:line, mark, problem) and the staged work to read: the fixes PR Watch holds for the PR, as their diff. Read the

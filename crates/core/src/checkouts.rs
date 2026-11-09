@@ -44,6 +44,30 @@ pub fn clone_fetch(
     repo: &Repo,
     branches: &[&str],
 ) -> Result<PathBuf, String> {
+    let tracking: Vec<String> = branches
+        .iter()
+        .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
+        .collect();
+    clone_fetch_specs(git, state_dir, repo, &tracking)
+}
+
+/// The repo's clone with PR `number`'s head (GitHub keeps it, merged or not) fetched into `refs/remotes/pr/<number>`.
+pub fn clone_fetch_pr(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    number: &str,
+) -> Result<PathBuf, String> {
+    let spec = format!("+refs/pull/{number}/head:refs/remotes/pr/{number}");
+    clone_fetch_specs(git, state_dir, repo, &[spec])
+}
+
+fn clone_fetch_specs(
+    git: &Git,
+    state_dir: &Path,
+    repo: &Repo,
+    tracking: &[String],
+) -> Result<PathBuf, String> {
     let clone = clone_dir(state_dir, repo);
     let broken = |why| format!("{}: {}", repo.name, said(why));
     if !clone.join(".git").exists() {
@@ -69,10 +93,6 @@ pub fn clone_fetch(
             .call(repo.host_or_default(), &args, CLONE_LIMIT)
             .map_err(broken)?;
     }
-    let tracking: Vec<String> = branches
-        .iter()
-        .map(|branch| format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"))
-        .collect();
     let mut fetch = vec!["fetch", "--quiet", "origin"];
     fetch.extend(tracking.iter().map(String::as_str));
     if let Err(failure) = git.run(&clone, &fetch) {

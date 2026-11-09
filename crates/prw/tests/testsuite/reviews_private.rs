@@ -177,6 +177,12 @@ fn reviews_part_three_the_private_review_of_your_own_pr() {
         prompt.contains("not a git repo") && prompt.contains("prw read code"),
         "{prompt}"
     );
+    // a file only the PR has, and the pages of a long diff
+    assert!(
+        prompt.contains("`prw read pr orders 167 file <path>`")
+            && prompt.contains("`prw read pr orders 167 diff <line>`"),
+        "{prompt}"
+    );
 
     // its words: self-start names the head and the file; self-end keeps the findings as items
     let start = session(&w, &["review", "self-start", "orders", "167"]);

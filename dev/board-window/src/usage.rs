@@ -1,5 +1,5 @@
-// The Usage card: up to four figures (the 5-hour window, the week, the calendar, when the week runs out) in a row;
-// under 700 pt a column, "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
+// The Usage card: up to four figures (the 5-hour window, the week, the calendar, when the week runs out) in a row
+// when each fits in its cell with its name above it, else a column, "Week" or "Day" over the chart with what each line is beside it, the week as a chart (weekchart.rs)
 // or one day of it (dayview.rs; the maintainer, 2026-10-29: "there's no day view, or am I mistaken?"), then what the
 // gate lets the builds use: three blocks straight in the section, split by hairlines, none in a box (the maintainer,
 // 2026-10-30). As the terminal board's Usage.tsx, WeekChart.tsx and BuildsMay.tsx.
@@ -101,8 +101,12 @@ mod tests {
 
     /// The figures alone in a box `width` wide: where each name and its value stand
     fn drawn(width: f32) -> egui_kittest::Harness<'static> {
+        drawn_with(width, Some(45.0))
+    }
+
+    fn drawn_with(width: f32, window: Option<f64>) -> egui_kittest::Harness<'static> {
         use egui_kittest::kittest::Queryable;
-        let line = Line { window: Some(45.0), week: 80.0, week_used: Some(80.0), calendar: Some(76.9), ..Line::default() };
+        let line = Line { window, week: 80.0, week_used: Some(80.0), calendar: Some(76.9), ..Line::default() };
         let u = Usage { line: Ok(line), ..Usage::default() };
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(width, 400.0))
@@ -117,7 +121,7 @@ mod tests {
     #[test]
     fn a_name_is_never_broken_and_goes_above_its_value_where_it_cannot_stand_beside_it() {
         use egui_kittest::kittest::Queryable;
-        for (width, above) in [(900.0, false), (460.0, false), (150.0, true), (110.0, true)] {
+        for (width, above) in [(900.0, true), (460.0, false), (150.0, true), (110.0, true)] {
             let mut h = drawn(width);
             let line = h.ctx.fonts_mut(|f| f.row_height(&regular(BODY)));
             for name in ["5-hour window", "This week", "Calendar", "Runs out"] {
@@ -146,8 +150,25 @@ mod tests {
         assert!(at.iter().all(|r| r.max.x <= 1070.0), "inside the box: {at:?}");
     }
 
+    /// The maintainer, 2026-11-09: a Max plan's three figures at 550 pt stood in a column with room for a row
     #[test]
-    fn under_700_the_figures_are_one_column() {
+    fn three_figures_sit_in_one_row_where_they_fit() {
+        use egui_kittest::kittest::Queryable;
+        let h = drawn_with(550.0, None);
+        let at: Vec<_> = NAMES[1..].iter().map(|n| h.get_by_label(n).rect()).collect();
+        for pair in at.windows(2) {
+            assert!((pair[0].min.y - pair[1].min.y).abs() < 1.0, "one y: {pair:?}");
+            assert!(pair[0].min.x < pair[1].min.x, "x rises: {pair:?}");
+        }
+        assert!(at.iter().all(|r| r.max.x <= 550.0), "inside the box: {at:?}");
+        if let Ok(folder) = std::env::var("BOARD_PICTURES") {
+            let mut h = h;
+            h.render().expect("render").save(format!("{folder}/usage-three-in-a-row.png")).expect("save");
+        }
+    }
+
+    #[test]
+    fn too_narrow_for_a_row_the_figures_are_one_column() {
         use egui_kittest::kittest::Queryable;
         let h = drawn(420.0);
         let at: Vec<_> = NAMES.iter().map(|n| h.get_by_label(n).rect()).collect();
@@ -193,7 +214,8 @@ pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
 }
 
 /// The four figures (the 5-hour window, the week, the calendar, when the week runs out), each with its note under its
-/// value: in one row from 700 pt wide, in one column under it. With no usage line the reason is said in red and no
+/// value: in one row of equal cells when each figure fits its cell with the name above, else in one column (the
+/// maintainer, 2026-11-09: three figures at 550 pt stood in a column with room for a row). With no usage line the reason is said in red and no
 /// figure is drawn: a number it cannot read is never 0
 pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
     let Some(line) = u.line() else {
@@ -229,15 +251,16 @@ pub fn figures(ui: &mut Ui, u: &Usage, goes_on: &str) {
             "at this week's pace".into(),
         ),
     ]).collect();
-    // under 700 pt (a card, the top bar's popup): one column of rows, each name beside its value where both fit, else
-    // above it; from 700 pt: one row of equal cells, each cell's note and pills under its value
-    if ui.available_width() < 700.0 {
+    // too narrow for a row (a card, the top bar's popup): one column of rows, each name beside its value where both
+    // fit, else above it; else one row of equal cells, each cell's note and pills under its value
+    if ui.available_width() < row(ui, &all) {
         let above = ui.available_width() < beside(ui, &all);
         grid(ui, "figures", if above { 1 } else { 2 }, |ui| all.iter().for_each(|f| stacked(ui, f, above)));
     } else {
         ui.columns(all.len(), |cols| {
+            // one rule for every cell: names beside their values only where all of them fit so, else all above
+            let above = cols[0].available_width() < beside(&cols[0], &all);
             for (i, (ui, f)) in cols.iter_mut().zip(&all).enumerate() {
-                let above = ui.available_width() < beside(ui, std::slice::from_ref(f));
                 grid(ui, &format!("figure {i}"), if above { 1 } else { 2 }, |ui| stacked(ui, f, above));
             }
         });
@@ -283,6 +306,18 @@ fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
     let value = widest(&|f| width(ctx, &f.1, semibold(BODY)).max(width(ctx, &f.4, regular(BODY))));
     widest(&|f| width(ctx, f.0, regular(BODY))) + value + gap + 4.0
+}
+
+/// How wide one row of equal cells must be for every figure to fit its cell with its name above it: the widest of any
+/// name, value, note or single pill (the pills wrap under each other), times the cells, and the gaps between
+fn row(ui: &Ui, all: &[Figure]) -> f32 {
+    let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
+    let cell = all.iter().map(|(name, value, _, pills, note)| {
+        let pill = pills.iter().map(|p| width(ctx, &p.0, semibold(SMALL)) + 12.0).fold(0.0, f32::max);
+        width(ctx, name, regular(BODY)).max(width(ctx, value, semibold(BODY))).max(width(ctx, note, regular(BODY))).max(pill)
+    }).fold(0.0, f32::max) + 4.0;
+    let n = all.len() as f32;
+    n * cell + (n - 1.0) * gap
 }
 
 /// A legend's mark: a line, a dashed line, or a band's square, in its colour, and its name

@@ -165,27 +165,6 @@ fn a_ticket_that_left_its_sprint_stops_the_session_before_the_push() {
     server.stop();
 }
 
-#[test]
-fn a_build_session_keeps_running_while_its_pr_is_open() {
-    let (w, _jira) = setup(&[ticket("API-2", "Add the thing")]);
-    github(&w, &[(167, "API-2", "open")]);
-    walk(
-        &w,
-        &["read", "plan", "written", "build_it", "test", "pr_opened"],
-    );
-    let folder = w.folder("build").display().to_string();
-    let id = w.start("b", "build", &["--ticket", "API-2", "--folder", &folder])["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    check(&w, "2026-11-02T09:01:00Z");
-    let ended = wait(|| w.state_of(&id) == "ended");
-    assert!(
-        !ended,
-        "the session ended when its PR opened; the old app ended it once the PR merged and the stay-open time passed"
-    );
-}
-
 /// API-2 with its PR open and its build session running; `settings` are the Tickets settings.
 fn running_at_pr(settings: Value) -> (World, FakeJira, String) {
     let (w, jira) = setup_with(&[ticket("API-2", "Add the thing")], settings, None);

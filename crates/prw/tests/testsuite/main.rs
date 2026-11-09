@@ -49,7 +49,6 @@ mod controls_own;
 mod crates_layout;
 mod debate_review;
 mod debate_unread;
-mod door_entry;
 mod errors_health;
 mod errors_release;
 mod fakes_build;

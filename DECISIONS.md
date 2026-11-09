@@ -4546,8 +4546,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   and there should't have been a move there, app's gotta read the jira status lifecycle and adapt", then "Queue it" and
   "Nothing" for what such a row says.
   Then (2026-11-09 13:59) Fully automatic carries the Jira moves. With it on, the move after a merge is made with no
-  ask, whatever each move's own How says. Before a move, asked or automatic, the ticket's QA note is read again, so a
-  ticket QA cannot test goes to Closed and not to Ready to Test. An asked move whose QA note changes asks again with
+  ask, whatever each move's own How says. Before any move, the ticket's QA note is read again. So a ticket QA
+  cannot test goes to Closed and not to Ready to Test. An asked move whose QA note changes asks again with
   the new target. Why: API-5380 only changes tests, and with Fully automatic on, My tickets asked "Move it to Ready to
   Test?" 1 to 2 minutes after its merge, before any QA note. The maintainer, 13:42: "why am I being asked this in full
   auto", then "Fully automatic moves too", "Re-read it" and "Closed" for API-5380 (topic auto-move-ask).

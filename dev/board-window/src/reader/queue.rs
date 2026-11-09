@@ -43,6 +43,8 @@ pub struct QueueRow {
     pub lifted_by: Option<Lifter>,
     /// "waits for <title>" while an item it needs is not done
     pub waits: String,
+    /// The same on one short line for a header: the first need's head, its lane when it is another's, "+N more"
+    pub waits_short: String,
     /// The ids of the items it needs and are not done
     pub after: Vec<String>,
     /// The spec its text names, its full path, when the file is there
@@ -111,23 +113,33 @@ fn known(kept: &mut Kept, queue: &Path) -> Known {
     all
 }
 
-/// "waits for <title>": a need in the queue or parked says its title, one in later or in no folder "<title or id>: not in the
-/// queue"; a part need says its part ("<head>, part 5 of 8"); the parts joined by " · ". `text_of`: a queued, parked or later
-/// item's text by id
-fn wait_words(needs: &[String], known: &Known, mut text_of: impl FnMut(&str) -> Option<String>) -> String {
+/// What a row waits for, in full and short (`lane`: the row's own). Full: "waits for <title>" for a need in the queue or parked,
+/// one in later or in no folder "<title or id>: not in the queue", a part need says its part ("<head>, part 5 of 8"), the parts
+/// joined by " · ". Short: the first need's head ("Guard tests hold the code's shape"), its lane in brackets when it is another
+/// lane's, then "+N more". `text_of`: a queued, parked or later item's text by id
+fn wait_words(needs: &[String], known: &Known, lane: &str, mut text_of: impl FnMut(&str) -> Option<String>) -> (String, String) {
     let mut part = |need: &String| {
         let (id, n) = parts::need_of(need);
-        let Some((item, at)) = known.get(id) else { return format!("{need}: not in the queue") };
-        let title = match n {
+        let Some((item, at)) = known.get(id) else {
+            let said = format!("{need}: not in the queue");
+            return (said.clone(), said);
+        };
+        let (title, head) = match n {
             Some(n) => {
                 let total = parts::total_of_item(item.content.len(), &text_of(id).unwrap_or_default());
-                parts::part_title(&parts::head_of(&item.title), n, total, "")
+                let part = |head: &str| parts::part_title(head, n, total, "");
+                (part(&parts::head_of(&item.title)), part(&parts::short_head(&item.title)))
             }
-            None => item.title.clone(),
+            None => (item.title.clone(), parts::short_head(&item.title)),
         };
-        if matches!(at, At::Queued | At::Parked) { title } else { format!("{title}: not in the queue") }
+        let other = if item.lane == lane { String::new() } else { format!(" ({})", item.lane) };
+        let gone = if matches!(at, At::Queued | At::Parked) { "" } else { ": not in the queue" };
+        (format!("{title}{gone}"), format!("{head}{other}{gone}"))
     };
-    format!("waits for {}", needs.iter().map(&mut part).collect::<Vec<_>>().join(" · "))
+    let all: Vec<(String, String)> = needs.iter().map(&mut part).collect();
+    let full = all.iter().map(|(f, _)| f.as_str()).collect::<Vec<_>>().join(" · ");
+    let more = if all.len() > 1 { format!(" +{} more", all.len() - 1) } else { String::new() };
+    (format!("waits for {full}"), format!("waits for {}{more}", all.first().map_or("", |(_, s)| s)))
 }
 
 /// An item's text, the first of its files, when it is not done (a done item's needs are met whole)
@@ -218,7 +230,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
                         after.push(id);
                     }
                 }
-                (r.waits, r.after) = (wait_words(&unmet, known, |id| text_in(kept, &queue, known, id)), after);
+                ((r.waits, r.waits_short), r.after) = (wait_words(&unmet, known, ids.0, |id| text_in(kept, &queue, known, id)), after);
             }
         }
         rows.push(r);

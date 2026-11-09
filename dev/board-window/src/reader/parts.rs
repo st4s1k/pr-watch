@@ -33,6 +33,20 @@ pub fn head_of(title: &str) -> String {
     t.split(':').next().unwrap_or("").trim().to_string()
 }
 
+/// The most characters a need keeps in a short line, "Guard tests hold the code's shape" for a whole title
+const SHORT_HEAD: usize = 40;
+
+/// A title's head for a short line: what stands before its first ':' or its first full stop, cut to about 40 characters at a
+/// word with a '…'
+pub fn short_head(title: &str) -> String {
+    let one = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let stop = one.char_indices().find(|(i, c)| *c == ':' || (*c == '.' && one[i + 1..].chars().next().is_none_or(char::is_whitespace)));
+    let head = one[..stop.map_or(one.len(), |(i, _)| i)].trim();
+    let Some((cut, _)) = head.char_indices().nth(SHORT_HEAD) else { return head.to_string() };
+    let at = head[..cut].rfind(' ').filter(|at| *at >= SHORT_HEAD / 2).unwrap_or(cut);
+    format!("{}…", head[..at].trim_end())
+}
+
 /// A part's words on one line, up to its first bracket, semicolon or full stop
 pub(super) fn words_of(s: &str) -> String {
     let s = s.split_whitespace().collect::<Vec<_>>().join(" ");

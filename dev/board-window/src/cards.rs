@@ -5,7 +5,7 @@
 // part's title row sits inside a body, a hairline between parts and between the blocks of a body. Folds animate with
 // egui's own CollapsingState; the board keeps which are open.
 use crate::icons::Icon;
-use crate::parts::{facts, pill, record, Fact};
+use crate::parts::{facts, pill_within, record, Fact};
 use crate::theme::{semibold, Tone, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
@@ -36,6 +36,7 @@ pub struct Head<'a> {
     pub key: &'a str,
     pub title: &'a str,
     pub pill: Option<(String, Tone, bool)>,
+    pub pill_tip: String, // what the pill's hover says when its words are cut short; none: no hover of its own
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>, // a mark before the title (a lane's)
     pub tree: bool,         // the body sits one step in, a guide line down its left (a lane's)
@@ -48,6 +49,7 @@ impl<'a> Head<'a> {
             key,
             title,
             pill: None,
+            pill_tip: String::new(),
             facts: vec![],
             icon: None,
             tree: false,
@@ -72,6 +74,11 @@ impl<'a> Head<'a> {
 
     pub fn pill(mut self, words: impl Into<String>, tone: Tone, busy: bool) -> Self {
         self.pill = Some((words.into(), tone, busy));
+        self
+    }
+
+    pub fn pill_tip(mut self, tip: impl Into<String>) -> Self {
+        self.pill_tip = tip.into();
         self
     }
 
@@ -139,7 +146,12 @@ pub(crate) fn header(
     );
     flip |= title.clicked();
     if let Some((words, tone, busy)) = &head.pill {
-        pill(&mut inner, words, *tone, *busy);
+        // one line, at most 60 % of what is left of the row, so the facts keep their room
+        let room = inner.available_width() * 0.6;
+        let res = pill_within(&mut inner, words, *tone, *busy, room);
+        if !head.pill_tip.is_empty() {
+            res.on_hover_text(&head.pill_tip);
+        }
     }
     let after = inner.cursor().min.x;
     inner.with_layout(Layout::right_to_left(Align::Center), |ui| {

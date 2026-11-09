@@ -380,3 +380,39 @@ fn the_second_builders_item_leaves_the_refactor_queue() {
     let rows = lane(&t, "refactor", &runners, &no_prices());
     assert_eq!(ids(&rows), ["a"], "builder 2's item shows in its own part, not here");
 }
+
+const GUARD: &str = "Guard tests hold the code's shape: loose functions, the crate graph, and who may run `gh`, `git` and programs.";
+const TICKETS: &str = "Tickets: the ticket-work functions become methods of a ticket-work type (the open tickets, one state per ticket).";
+
+#[test]
+fn a_waiting_row_has_short_words_for_the_header_and_its_full_words_for_the_rest() {
+    let t = Tools::new("short-needs");
+    t.item("tools", "code-shape-guard", json!({"title": GUARD, "queued": hours_ago(1)}));
+    t.item("refactor", "tickets", json!({"title": TICKETS, "queued": hours_ago(1)}));
+    t.item("refactor", "later-one", json!({"queued": hours_ago(1), "needs": ["code-shape-guard", "tickets"]}));
+    t.item("refactor", "one", json!({"queued": hours_ago(1), "needs": ["code-shape-guard"]}));
+    t.item("refactor", "same", json!({"queued": hours_ago(1), "needs": ["tickets"]}));
+    t.item("refactor", "gone", json!({"queued": hours_ago(1), "needs": ["nowhere"]}));
+    let rows = lane(&t, "refactor", &[], &no_prices());
+    assert!(rows.bad.is_empty(), "{:?}", rows.bad);
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap();
+    let two = by("later-one");
+    assert_eq!(two.waits, format!("waits for {GUARD} · {TICKETS}"), "the full words stay as they were");
+    assert_eq!(two.waits_short, "waits for Guard tests hold the code's shape (tools) +1 more", "the first need, its lane, the rest counted");
+    assert_eq!(by("one").waits_short, "waits for Guard tests hold the code's shape (tools)");
+    assert_eq!(by("same").waits_short, "waits for Tickets", "a need of the same lane names no lane");
+    assert_eq!(by("gone").waits_short, "waits for nowhere: not in the queue");
+}
+
+#[test]
+fn a_long_head_is_cut_to_about_40_characters_and_a_part_keeps_its_number() {
+    let t = Tools::new("short-long");
+    t.item("tools", "long", json!({"title": "The dev tools move to Rust and every shell script goes away for good: eight steps.", "queued": hours_ago(1)}));
+    t.file("queue/items/long.md", "Built in 8 parts\nPart 5 built 2026-11-01: five\n");
+    t.item("tools", "w", json!({"queued": hours_ago(1), "needs": ["long"]}));
+    t.item("tools", "p", json!({"queued": hours_ago(1), "needs": ["long#6"]}));
+    let rows = lane(&t, "tools", &[], &no_prices());
+    let by = |id: &str| rows.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(by("w").waits_short, "waits for The dev tools move to Rust and every…");
+    assert_eq!(by("p").waits_short, "waits for The dev tools move to Rust and every…, part 6 of 8");
+}

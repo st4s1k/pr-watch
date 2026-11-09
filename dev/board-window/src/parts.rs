@@ -7,7 +7,7 @@ use crate::theme::{
 };
 use crate::widths::width;
 use eframe::egui::{
-    self, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
+    self, text::{LayoutJob, TextWrapping}, accesskit::Role, pos2, vec2, Color32, FontId, Id, Label, Margin, Rect, Response, RichText, Sense, Ui,
     WidgetInfo,
 };
 
@@ -86,10 +86,15 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
 /// words while it runs. One allocated box with its fill and words painted in it, so it sits in the middle of a 22 pt
 /// table row; a frame with a row inside would be as high as a control
 pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(words.to_string(), semibold(SMALL), tone.colour());
+    pill_within(ui, words, tone, busy, f32::INFINITY)
+}
+
+/// The same pill, one line at most `room` wide: words that do not fit end in "…" (the whole words are on the pill's label)
+pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) -> Response {
     let spin = if busy { SPINNER + 5.0 } else { 0.0 };
+    let mut job = LayoutJob::simple_singleline(words.to_string(), semibold(SMALL), tone.colour());
+    job.wrap = TextWrapping { max_width: (room - spin - 12.0).max(0.0), max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
+    let galley = ui.painter().layout_job(job);
     let size = vec2(galley.size().x + spin + 12.0, galley.size().y + 1.0);
     let (rect, res) = ui.allocate_exact_size(size, Sense::hover());
     res.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));

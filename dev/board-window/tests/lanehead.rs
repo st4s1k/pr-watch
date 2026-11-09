@@ -138,6 +138,19 @@ mod saved_lanes {
     }
 
     #[test]
+    fn a_long_wait_shows_its_short_words_and_the_full_ones_on_hover() {
+        let mut l = lane(State::Waiting);
+        let full = "waits for Guard tests hold the code's shape: loose functions, the crate graph · Tickets: the ticket-work functions";
+        let short = "waits for Guard tests hold the code's shape (tools) +1 more";
+        l.queue.rows = vec![QueueRow { id: "a".into(), waits: full.into(), waits_short: short.into(), ..QueueRow::default() }];
+        let head = lane_head(&l, &json!({}));
+        assert_eq!(head.pill.unwrap().0, format!("Idle · {short}"));
+        assert_eq!(head.pill_tip, format!("Idle · {full}"));
+        assert_eq!(idle_words(&l).as_deref(), Some(format!("Idle · {full}").as_str()), "the Runners card still says it in full");
+        assert_eq!(lane_head(&lane(State::Waiting), &json!({})).pill_tip, "", "a pill with nothing cut has no hover of its own");
+    }
+
+    #[test]
     fn a_held_lane_keeps_paused_for_usage() {
         let mut l = lane(State::Waiting);
         l.later.rows = vec![later("t")];
@@ -183,5 +196,55 @@ mod saved_lanes {
         let l = lane(State::Waiting);
         let r = read_with(vec![common::session("bugs", "groom", "7", 2, ""), common::session("tools", "build", "8", 2, "")]);
         assert_eq!(lane_head(&l, &r).pill.unwrap().0, "Idle");
+    }
+}
+
+mod drawn_tag {
+    use super::common::{self, drawn_from, picture, saved, WIDE};
+    use eframe::egui::{pos2, Rect};
+    use egui_kittest::kittest::Queryable;
+    use prw_dev::reader::flight::InFlight;
+    use prw_dev::reader::queue::QueueRow;
+    use prw_dev::reader::runner::State;
+    use prw_dev::Board;
+
+    const FULL: &str = "waits for Guard tests hold the code's shape: loose functions, the crate graph, and who may run `gh`, `git` and programs. · Tickets: the ticket-work functions become methods of a ticket-work type (the open tickets, one state per ticket).";
+    const SHORT: &str = "waits for Guard tests hold the code's shape (tools) +1 more";
+
+    /// The saved read with the Refactor lane idle and its next item waiting for those two needs
+    fn read() -> serde_json::Value {
+        let mut r = saved();
+        common::runner(&mut r, "refactor", |x| (x.running, x.state, x.building, x.paused, x.bugs_wait) = (true, State::Waiting, None, None, 0));
+        common::flight(&mut r, "refactor", |f| *f = InFlight::Nothing);
+        common::queue(&mut r, "refactor", |q| {
+            q.rows = vec![QueueRow { id: "a".into(), title: "A".into(), waits: FULL.into(), waits_short: SHORT.into(), ..QueueRow::default() }];
+        });
+        r
+    }
+
+    fn pill(h: &common::H) -> Rect {
+        h.get_by_label_contains(&format!("Idle · {SHORT}")).rect()
+    }
+
+    #[test]
+    fn the_lane_tag_is_one_short_line_that_keeps_the_facts_their_room() {
+        let mut h = drawn_from(Board::new(read()), WIDE);
+        let tag = pill(&h);
+        assert!(tag.height() < 22.0, "the tag is one line: {tag:?}");
+        assert!(tag.width() < WIDE * 0.6, "the tag is as wide as the header: {tag:?}");
+        picture(&mut h, "lane-tag-wide", Some(Rect::from_min_max(pos2(0.0, tag.min.y - 20.0), pos2(WIDE, tag.max.y + 20.0))));
+    }
+
+    #[test]
+    fn a_narrow_window_cuts_the_tag_and_hover_says_the_full_words() {
+        let mut h = drawn_from(Board::new(read()), 520.0);
+        let tag = pill(&h);
+        let natural = pill(&drawn_from(Board::new(read()), WIDE)).width();
+        assert!(tag.width() < natural - 10.0, "the tag was not cut: {} of {natural}", tag.width());
+        assert!(tag.height() < 22.0 && tag.max.x < 520.0 * 0.8, "the tag runs off: {tag:?}");
+        h.get_by_label_contains(&format!("Idle · {SHORT}")).hover();
+        h.run_steps(8);
+        assert!(h.query_by_label_contains(&format!("Idle · {FULL}")).is_some(), "no hover with the full words");
+        picture(&mut h, "lane-tag-narrow-hover", Some(Rect::from_min_max(pos2(0.0, tag.min.y - 20.0), pos2(520.0, tag.max.y + 120.0))));
     }
 }

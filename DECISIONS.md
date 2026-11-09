@@ -7169,6 +7169,21 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-08 03:54). The Refactor lane has one builder. The maintainer said "don't need this anymore" about the empty
   "In flight, builder 2" card. The switch is `"refactor": {"builders": 1}` in `dev/state/sessions.json`, and
   `pr-watch-refactor-2` is stopped. Set it to 2 to bring builder 2 back.
+  Then (2026-11-09 13:20) a refactor item may change a test's call line when a function becomes a method. The
+  inputs and the expected values stay the same, and nothing else in a test changes. See "The code is types with methods".
+- **The code is types with methods; a free function is for a handler, `register`, `main`, word dispatch or a pure
+  helper (2026-11-09).** A function whose first argument is a state folder, a connection, a `Ctx`, a repo or a card is
+  a method of a type. A list or a map with functions of its own is a newtype, with `Deref` and never `DerefMut` on a
+  type that keeps a rule. Settings are read once per check, request or command into a typed `Settings`. Traits stay at
+  the edge, and a closed set of kinds is an enum. One type per file and newtypes apply to new code and to code a build
+  moves. Old files are reshaped by Refactor items, about 15, in the order of `dev/topics/code-composition.md`. A guard
+  test comes first. It counts per crate the free functions on a context type, the collection aliases and the tuple
+  arguments, and its baseline only goes down. Items that touch over 100 files (`Settings`, `StateDir`, the `keep`
+  tables) build only while the app and bugs queues are empty. Why: the crates hold about 3,400 free functions and
+  about 440 methods, and 538 functions take `state_dir` first. scenario-rs, the maintainer's own project, keeps these
+  rules where it was written with care, and lost them where it grew fast with no check. The maintainer, 2026-11-09
+  12:47: "I meant for the whole project, we have a lot of loose functions and not much composition", then 13:20
+  "Allow call-line changes", "Wait for quiet lanes", "Guard first", "New and moved code" (topic code-composition).
 - **A kind is any one word (2026-11-04).** The maintainer, 2026-11-04 01:18: "kind should allow Other/Custom enum with a
   string value, so that parity isn't hardcoded, especially after rust migration is done". Then "yes" (01:19) to these
   rules. Any one word of lowercase letters and hyphens is a kind. The six known ones (bug, parity, behaviour, feature,

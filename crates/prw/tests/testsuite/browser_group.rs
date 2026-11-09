@@ -17,7 +17,12 @@ fn page_modules() -> BTreeSet<String> {
         .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
         .filter(|path| path.file_stem().is_some_and(|stem| stem != "browser_group"))
         .filter(|path| fs::read_to_string(path).is_ok_and(|text| text.contains("browser::")))
-        .map(|path| path.file_stem().expect("file has a name").to_string_lossy().into_owned())
+        .map(|path| {
+            path.file_stem()
+                .expect("file has a name")
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect()
 }
 

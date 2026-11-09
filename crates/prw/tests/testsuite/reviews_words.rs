@@ -139,7 +139,7 @@ fn a_pass_claims_locks_posts_and_ends_with_one_lock_one_verdict_and_one_note() {
     let body = body_of(locks[0]);
     assert!(body.contains("**Reviewing** · step 1 of 6"), "{body}");
     assert!(
-        !body.contains("<details"),
+        !body.contains("What the review"),
         "no question yet, no fold: {body}"
     );
     assert!(

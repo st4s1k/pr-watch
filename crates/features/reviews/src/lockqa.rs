@@ -1,6 +1,6 @@
 //! What the review checked: the questions a pass asks, the broad search it makes and what it did not check, kept in
 //! `pr-watch.db` for the PR. The session writes them with `prw review ask|answer|searched|limit`; the lock shows them as
-//! one closed fold under its line and rows (`checked_fold`). Never a finding's text beyond the one line that says what
+//! one closed fold under its line and stepper (`checked_fold`). Never a finding's text beyond the one line that says what
 //! decided a question: it is the answer, not the comment.
 use std::path::Path;
 

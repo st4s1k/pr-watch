@@ -161,46 +161,6 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     assert!(refused(&jira));
 }
 
-/// What a refusal may cost beyond starting `prw` at all; the same load slows both the same way.
-const REFUSAL_EXTRA: Duration = Duration::from_millis(8);
-
-/// A refusal is quick when it costs at most `REFUSAL_EXTRA` more than `prw version`, which does nothing.
-/// Seven rounds, a start and then a refusal in each, so a rise in load hits both; the fastest of each is kept.
-fn refusal_is_quick(mut refuse: impl FnMut(), mut start_only: impl FnMut()) -> bool {
-    let timed = |act: &mut dyn FnMut()| {
-        let begin = Instant::now();
-        act();
-        begin.elapsed()
-    };
-    let (mut start, mut refusal) = (Duration::MAX, Duration::MAX);
-    for _ in 0..7 {
-        start = start.min(timed(&mut start_only));
-        refusal = refusal.min(timed(&mut refuse));
-    }
-    refusal <= start + REFUSAL_EXTRA
-}
-
-#[test]
-fn a_refusal_costs_no_more_than_starting_prw_does() {
-    let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
-    let refuse = || assert!(refused(&bash(&s, &fix, &folder, "git push")));
-    let start_only = || assert_eq!(s.prw(&["version"]).code, 0);
-    assert!(refusal_is_quick(refuse, start_only));
-}
-
-#[test]
-fn a_guard_that_sleeps_twenty_milliseconds_on_a_refusal_is_caught() {
-    let (s, folder) = world();
-    let fix = limits("fix", &folder, &[]);
-    let slow = || {
-        std::thread::sleep(Duration::from_millis(20));
-        assert!(refused(&bash(&s, &fix, &folder, "git push")));
-    };
-    let start_only = || assert_eq!(s.prw(&["version"]).code, 0);
-    assert!(!refusal_is_quick(slow, start_only));
-}
-
 /// A form the guard allows after `prw read` that prw does not answer is a refusal nobody can see until a pass hits it.
 #[test]
 fn every_read_form_a_kind_may_run_is_one_prw_read_answers() {

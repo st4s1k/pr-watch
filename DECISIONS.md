@@ -6339,9 +6339,8 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   Then (2026-11-09 18:06) a told session may also ask you back with `chat <id> ask` while its ask is open. The
   question shows in the thread under its name and keeps the ask open. Your answer goes to that session, as `tell`
   sends it. Its `say` gives the result and closes the ask. A refused word states the real rule, and the chat words
-  its asks for that reply. Was: the told session replies only with `chat <id> say`. Why: the maintainer said "yes yes
-  yes" at 18:05 to the true refusal words, to a question back, and to keeping the ask open for it (topic
-  chat-wrong-session).
+  its asks for that reply. Was: the told session replies only with `chat <id> say`. Why: at 18:05 the maintainer said "yes
+  yes yes" to the true refusal words, a question back, and an ask kept open for it (topic chat-wrong-session).
 - **A runner resumed under the top Pause ends the top pause; the others stay paused on their own (2026-10-27).** The
   top Pause holds every runner. Resume on one runner removes it and pauses each other runner on its own button; the top
   Pause then pauses only the runners still going. Why: the maintainer, "it's not a global pause anymore, and if I press

@@ -2,7 +2,10 @@
 name: checks
 description: "Rules that no check, hook, skill or agent file enforces: only memory holds them. Add a row when a mistake teaches such a rule; drop it once a check exists"
 metadata:
+  node_type: memory
   type: feedback
+  originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
+  modified: 2026-11-09T16:12:56.673Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.
@@ -13,4 +16,5 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Before a hand edit to a spec or file, check no runner's in-flight branch touches it. Rebase that branch at once if it does. | 2026-11-04 01:15 a Clear done line in dev/specs/devboard.md made the tools runner park a large item. |
 | Never stage in a PR checkout before the PR's check result is read, a staged change can be pushed. | The leftover vacuum-analyze change was staged in a green PR checkout, the check session caught it. |
 | Before calling a line on a chart a bug, read the comment where it is cut or drawn. | 2026-11-04 the Day view's Calendar line from 00:30 was called a bug. dayscale.rs:16 says it starts under 0 on a day the week is ahead. |
+| Never put a bare `python3 -` or other stdin reader in a shell line. Edit files with Edit, not perl or Python. | 2026-11-09 18:06 a stray `python3 -` waited on stdin, so the DECISIONS edit hung 2 minutes and never ran. |
 | A DECISIONS line that changes a setting is checked live the same hour, in the setting or the code that applies it. | DECISIONS said docs sweep and triage run on Gemini Flash again, but the code allowed Gemini only for builds and fixes. |

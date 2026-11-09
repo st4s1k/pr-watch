@@ -21,8 +21,6 @@ use crate::tell::{self, TOLD, TOLD_AT};
 
 /// Seconds a session has to answer what it was told before the card calls it stuck.
 const ANSWER: i64 = 20 * 60;
-/// The kinds of session that are yours to give a PR to.
-const YOURS: [&str; 3] = ["plan", "build", "mine"];
 
 /// One open thing of the card: its id, the key the page reads it by (a finding's id; a comment's label, `c1`) and
 /// whether it is a teammate's comment.
@@ -32,7 +30,7 @@ struct Open {
     comment: bool,
 }
 
-/// The card's open work: the findings the fix session still answers, then the teammates' comments.
+/// The card's open work: the findings the fix session still answers, then the teammates' comments that are open.
 fn open_work(card: &Value) -> Vec<Open> {
     let findings = card["review"]["findings"].as_array().into_iter().flatten();
     let threads = card["fromReviewers"]["threads"]
@@ -55,7 +53,10 @@ fn open_work(card: &Value) -> Vec<Open> {
             .collect(),
         false,
     );
-    open.extend(work(threads.collect(), true));
+    open.extend(work(
+        threads.filter(|one| one["open"] == true).collect(),
+        true,
+    ));
     open
 }
 
@@ -155,15 +156,6 @@ fn moves(owners: &mut BTreeMap<String, Value>, order: &[Open]) {
             }
         }
     }
-}
-
-/// The sessions of yours the PR can go to instead of the one told: those of this repo, not the one told.
-fn menu(live: &[Record], repo: &str, told: Option<&Record>) -> Vec<Value> {
-    live.iter()
-        .filter(|one| YOURS.contains(&one.kind.as_str()) && Some(&one.id) != told.map(|t| &t.id))
-        .filter(|one| one.repo() == repo)
-        .map(|one| json!({"session": one.id, "name": one.id}))
-        .collect()
 }
 
 /// The files of the card's checkout that hold unsaved changes behind its head, with no live session working in it.
@@ -269,7 +261,7 @@ fn thread(
         "ours": session.as_ref().is_some_and(|one| one.kind == "fix"), "ticket": card["ticket"], "number": card["number"],
         "branch": card["branch"], "ids": heard,
         "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
-        "menu": menu(live, repo, session.as_ref()), "leftovers": leftovers,
+        "holds": beside, "leftovers": leftovers,
     });
     Ok(json!({"owners": owners, "tell": tell, "threads": threads}))
 }

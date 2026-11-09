@@ -511,11 +511,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   runs only the words pr-fix answers with, such as `ack`, `reply` and `report`: a comment cannot make it turn on
   Auto-merge.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
-  PR""*. Under the first one, a list of your sessions and **Send these 2 there**; nothing more goes to the session that said no, and
-  PR Watch never picks it for the PR again.
+  PR""*. Nothing more goes to the session that said no, and PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session ⌄"*, each open finding
-  *"Waits for a session"*, and under the first one a list of your sessions, **Give #199 to it** and **Start a new
-  one**. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named by its job,
+  *"Waits for a session"*, and the Not ready row offers **Start a fix session**, or says *"<name> holds it"* while your own session
+  holds the ticket. With nothing open, the row is gone. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session for 10 min, PR Watch starts one itself, named by its job,
   ticket, repo and PR (`UPL-018-api-199-fix`; started again, `-2`). It follows PR Watch's own fix skill, `pr-fix`, never your own
   skills or workflow; without that skill installed it does not start, and the card says why. Told about another PR
   of the story, it gets a worktree of that PR's branch first (`<state_dir>/checkouts/.dev/<repo>-<PR>`), and the

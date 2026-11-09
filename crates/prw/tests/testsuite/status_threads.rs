@@ -363,31 +363,6 @@ fn the_session_told_and_who_is_on_each_item_as_the_card_reads_them() {
     assert_eq!(send(json!(["c1"]))["ok"], true);
     assert_eq!(send(json!(["c9"]))["ok"], false);
 
-    // a session of yours on another ticket is one to give the PR to; giving tells it the work once
-    let other = w.folder("checkouts/tickets/orders-ORD-9");
-    let build = w.start(
-        "build",
-        "build",
-        &[
-            "--repo",
-            "orders",
-            "--ticket",
-            "ORD-9",
-            "--folder",
-            other.to_str().unwrap(),
-        ],
-    );
-    let id = build["id"].as_str().unwrap().to_string();
-    let menu = &card(&server)["thread"]["tell"]["menu"];
-    assert_eq!(menu[0]["session"], id.as_str(), "{menu}");
-    assert_eq!(
-        tell(
-            &server,
-            json!({"do": "give", "session": id, "name": id, "ids": ["f1"]})
-        )["ok"],
-        true
-    );
-
     // you stop telling it: the items wait, and Tell again goes back
     assert_eq!(
         tell(&server, json!({"do": "stop", "session": FIX, "name": FIX}))["ok"],
@@ -456,4 +431,69 @@ fn a_card_has_no_tell_while_no_session_is_told_and_no_work_waits() {
     let waiting = card(&server);
     assert_eq!(waiting["thread"]["tell"]["state"], "none", "{waiting}");
     server.stop();
+}
+
+/// GitHub's world: PR 167 with one open comment of a teammate.
+fn one_comment(w: &World) {
+    let say = |by: &str, body: &str, at: &str| {
+        json!({"author": {"login": by, "name": by}, "body": body,
+            "url": format!("https://github.com/acme/orders/pull/167#{at}"), "createdAt": "2026-11-02T09:00:00Z"})
+    };
+    let nodes = vec![say("ann", "why?", "t-1")];
+    let thread = json!({"id": "t-1", "isResolved": false, "isOutdated": false, "path": "b.txt", "line": 1,
+        "comments": {"nodes": nodes}});
+    let fields = json!({"reviewThreads": {"nodes": [thread]}});
+    let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
+    w.s.world(
+        &json!({"answers": [
+            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n".into()),
+            answer(&["api", "graphql"], &["name=orders"], world_for(&prs).to_string()),
+        ]})
+        .to_string(),
+    );
+}
+
+#[test]
+fn a_card_whose_only_comment_is_answered_has_no_not_ready_row_and_an_open_one_has() {
+    let w = World::new(FIXING);
+    one_comment(&w);
+    at(&w, T0, &["check", "--once"]);
+    at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    let server = serve(&w, T0);
+    // you closed it by hand: no work for a session
+    let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": "done"});
+    assert_eq!(
+        server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
+        true
+    );
+    let answered = card(&server);
+    assert!(answered["thread"]["tell"].is_null(), "{answered}");
+    assert!(answered["thread"]["owners"].as_object().unwrap().is_empty());
+    let mark = json!({"repo": "orders", "pr": 167, "id": "t-1", "mark": ""});
+    assert_eq!(
+        server.api("POST", "/api/teamcomments/mark", &mark).json()["ok"],
+        true
+    );
+    let open = card(&server);
+    assert_eq!(open["thread"]["tell"]["state"], "none", "{open}");
+    assert!(open["thread"]["tell"].get("menu").is_none(), "{open}");
+    assert!(open["thread"]["tell"]["holds"].is_null(), "{open}");
+    server.stop();
+}
+
+#[test]
+fn the_row_names_your_session_that_holds_the_ticket_while_a_comment_is_open() {
+    let w = World::new(FIXING);
+    one_comment(&w);
+    at(&w, T0, &["check", "--once"]);
+    at(&w, T0, &["switch", "orders#167", "auto_fix", "on"]);
+    let held = crate::claimed_ticket::yours(&w, "ORD-5 void flag", &w.folder("elsewhere"));
+    let server = serve(&w, T1);
+    let holding = card(&server);
+    assert_eq!(
+        holding["thread"]["tell"]["holds"], "ORD-5 void flag",
+        "{holding}"
+    );
+    server.stop();
+    std::fs::remove_file(held).unwrap();
 }

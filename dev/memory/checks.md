@@ -167,3 +167,5 @@
 | The settle sweep keeps follow-up topics. | dev/memory/settle-reminder.md | It deleted fixing-not-freed, whose state starts "settled (follow-up". |
 | A check that cannot tell whether a target/ folder is in use counts it as in use. | dev/queue/tools/target-sweep.json | 2026-11-08 19:31: the cleanup agent deleted groom-no-ask/dev/board-window/target while nextest ran there, after a failed cd. |
 | A queue brief says who picked the item. | dev/memory/queuing.md | 2026-11-08 20:48: the target-sweep item said the maintainer asked, though the dev chat took the pick while they were away. |
+| A quiz option says what the press does, never a dig's letter | dev/board-window/src/held.rs | Quiz options carried a dig's letters (A+D, B) and the maintainer could not read them |
+| Both tab jumps are the same tabjump button | crates/prw/tests/testsuite/jump_buttons.rs | A My PRs card drew "My tickets" as a plain link though DECISIONS of 2026-10-23 says both jumps are buttons |

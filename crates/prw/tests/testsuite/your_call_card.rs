@@ -182,3 +182,28 @@ fn a_held_ticket_rows_stay_plain_text_with_no_name_menu() {
     assert_eq!(got["switchTo"], false, "{got}");
     assert_eq!(got["stop"], false, "{got}");
 }
+
+#[test]
+fn the_call_row_shows_the_open_comment_as_a_link_and_without_a_url_reads_as_before() {
+    let Some(got) = page(
+        r#"const link = {text: "Lena's comment", url: "https://github.com/acme/orders/pull/167#r1"};
+        const withLink = card({ready: {ready: false, approval: false, missing: [], line: {state: "not", left: 2, checks: false, items: [
+          {point: 2, kind: "comments", say: "1 comment open · you", owner: "you", n: 1},
+          {point: 7, kind: "calls", say: say + " · you", owner: "you", link}]}}});
+        const a = draw(withLink).querySelector(".moitem .molink"), plain = draw(card());
+        return {text: a && a.textContent, href: a && a.getAttribute("href"), none: !plain.querySelector(".molink"),
+          title: plain.querySelector(".moitem .motitle").textContent};"#,
+    ) else {
+        return;
+    };
+    assert_eq!(got["text"], "Lena's comment", "{got}");
+    assert_eq!(
+        got["href"], "https://github.com/acme/orders/pull/167#r1",
+        "{got}"
+    );
+    assert_eq!(got["none"], true, "{got}");
+    assert_eq!(
+        got["title"], "2 fix sessions ended, 1 comment still open",
+        "{got}"
+    );
+}

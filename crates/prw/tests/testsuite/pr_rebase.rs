@@ -267,3 +267,111 @@ fn the_trial_merge_finds_a_conflict_github_has_not_seen() {
     assert_eq!(state(&w.s), "conflicts_with_main");
     assert!(w.session(CONFLICT_SESSION).is_some());
 }
+
+/// orders#167 behind main in Your call (Auto-rebase `config`): the call came from the two open comments.
+fn behind_in_your_call(config: &str) -> (World, Remote) {
+    let w = World::new(config);
+    let remote = remote(&w.s);
+    remote.main_moves(&w.s, "c.txt", "from main\n");
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    check(&w.s);
+    assert_eq!(state(&w.s), "behind_main");
+    let call = w.s.prw(&[
+        "state",
+        "move",
+        "pr",
+        "orders#167",
+        "your_call",
+        "--by",
+        "app",
+    ]);
+    assert_eq!(call.code, 0, "{}", call.err);
+    assert_eq!(state(&w.s), "your_call");
+    (w, remote)
+}
+
+fn rebase_now(s: &Sandbox, ask: bool) -> (u16, Value) {
+    let server = Server::start(s, &[]);
+    let got = server.api(
+        "POST",
+        "/api/action",
+        &json!({"action": "rebase-now", "prs": ["orders#167"], "ask": ask}),
+    );
+    server.stop();
+    (got.code, got.json())
+}
+
+#[test]
+fn rebase_now_in_your_call_behind_main_asks_then_moves_it_and_rebases() {
+    let (w, remote) = behind_in_your_call(OFF);
+    let (code, asked) = rebase_now(&w.s, true);
+    assert_eq!((code, &asked["ok"]), (200, &json!(true)), "{asked}");
+    assert_eq!(asked["prs"][0]["key"], "orders#167");
+    assert_eq!(state(&w.s), "your_call", "asking changes nothing");
+    let (code, done) = rebase_now(&w.s, false);
+    assert_eq!(code, 200, "{done}");
+    assert_eq!(done["message"], "Rebased orders #167", "{done}");
+    assert_eq!(remote.file(&w.s, "c.txt"), "from main");
+    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let by: String = db
+        .query_row(
+            "SELECT \"by\" FROM moves WHERE key = 'orders#167' AND event = 'rebase_again'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(by, "you");
+    assert_eq!(
+        state(&w.s),
+        "in_review",
+        "the table picks: the new head is read first"
+    );
+}
+
+#[test]
+fn rebase_now_in_your_call_level_with_main_names_the_state() {
+    let (w, remote) = behind_in_your_call(OFF);
+    open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    send(
+        &w.s,
+        vec![picture(&remote.head, json!({"behind_main": false}))],
+    );
+    let (code, got) = rebase_now(&w.s, true);
+    assert_eq!(code, 400, "{got}");
+    assert!(
+        got["message"].as_str().unwrap().contains("Your call"),
+        "{got}"
+    );
+    assert_eq!(state(&w.s), "your_call");
+}
+
+#[test]
+fn rebase_now_in_fixing_behind_main_says_the_card_is_fixing_never_not_behind() {
+    let s = Sandbox::new(PRW);
+    s.config(OFF);
+    let remote = remote(&s);
+    open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
+    send(&s, vec![picture(&remote.head, json!({}))]);
+    assert_eq!(state(&s), "fixing");
+    remote.main_moves(&s, "c.txt", "from main\n");
+    open_prs(&s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+    send(
+        &s,
+        vec![picture(&remote.head, json!({"behind_main": true}))],
+    );
+    assert_eq!(state(&s), "fixing");
+    let (code, got) = rebase_now(&s, true);
+    assert_eq!(code, 400, "{got}");
+    let message = got["message"].as_str().unwrap();
+    assert!(message.contains("so no rebase can start now"), "{message}");
+    assert!(!message.contains("not behind main"), "{message}");
+}
+
+#[test]
+fn auto_rebase_leaves_a_pr_in_your_call_alone() {
+    let (w, remote) = behind_in_your_call(OFF);
+    w.s.config(ON);
+    check(&w.s);
+    assert_eq!(state(&w.s), "your_call");
+    assert_eq!(remote.branch_head(&w.s), remote.head);
+}

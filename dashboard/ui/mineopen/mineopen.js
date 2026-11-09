@@ -43,7 +43,8 @@ const mineGroups = (() => {
   const startsOpen = i => i.call;
   function row(pr, i, bodies, v, right) {               // its line, then what it opens to; right (HTML) takes the place of the state
     const id = `${keyOf(pr)} ${i.id}`, open = opened.has(id) ? opened.get(id) : startsOpen(i), body = bodies[i.kind];
-    const title = (i.who ? `<span class="mowho">${esc(i.who)}:</span> ` : "") + `<span class="motitle">${esc(i.who ? i.words : i.title)}</span>`;
+    const title = (i.who ? `<span class="mowho">${esc(i.who)}:</span> ` : "") + `<span class="motitle">${esc(i.who ? i.words : i.title)}</span>`
+      + (i.link ? ` <a class="molink" href="${esc(i.link.url)}" target="_blank" rel="noopener">${esc(i.link.text)}</a>` : "");
     const state = i.word || (i.clock || {}).text || i.where;
     return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow">${mark(i)}`
       + `<span class="motext">${title}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`

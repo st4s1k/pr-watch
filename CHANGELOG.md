@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Rebase now works from Your call, and says the true state
+
+- **Changed** Rebase now works on a PR in Your call that is behind main and has no staged fixes. It asks as usual,
+  moves the PR to Behind main, and rebases it. The state table picks what follows.
+- **Fixed** Rebase now no longer says "not behind main" for a PR that is behind. It names the card's state and what to
+  wait for.
+- **Fixed** The note "Auto-rebase is on: rebased at the next check" shows only where Auto-rebase will do it, never in
+  Your call.
+- **Added** The Your call row links the first open comment on GitHub, with "and N more" when there are several.
+
 ## v1.331.0 · 2026-11-09
 
 ### A review reads the PR's own files and all of its diff

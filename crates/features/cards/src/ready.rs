@@ -252,12 +252,36 @@ fn call(card: &Card) -> Value {
         Some(count) => format!("{} ended", plural(count, "fix session")),
         None => "Fix sessions ended".to_string(),
     };
-    plain(
+    let mut item = plain(
         7,
         "calls",
         &format!("{ended}, {} still open", plural(comments, "comment")),
         "you",
-    )
+    );
+    if let Some(link) = open_comment(card) {
+        item["link"] = link;
+    }
+    item
+}
+
+/// The first open comment as a link to it on GitHub, "and N more" when several: {text, url}. None without a url.
+fn open_comment(card: &Card) -> Option<Value> {
+    let first = card
+        .pic
+        .threads
+        .iter()
+        .find(|thread| !thread.url.is_empty())?;
+    let who = if first.name.is_empty() {
+        &first.by
+    } else {
+        &first.name
+    };
+    let more = card.pic.threads.len().saturating_sub(1);
+    let text = match more {
+        0 => format!("{who}'s comment"),
+        n => format!("{who}'s comment and {n} more"),
+    };
+    Some(json!({"text": text, "url": first.url}))
 }
 
 /// The card's one line: its state (`ready`; `review`: only a teammate's approval left, with or without checks still

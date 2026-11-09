@@ -4,6 +4,8 @@
 use std::path::Path;
 
 use prw_core::checkouts;
+use prw_core::table::Who;
+use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::open_keys;
@@ -37,14 +39,18 @@ pub fn press(ctx: &mut Ctx, state_dir: &Path, request: &Value) -> (bool, Value) 
                 Ok(fact) => found.push(fact),
                 Err(why) => refused.push(format!("{nice}: {why}")),
             },
-            None => said.push(match rebase::run(ctx, state_dir, key, By::Press) {
-                Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
-                Ok(Ran::Done(_, "conflict")) => format!("{nice} conflicts with main"),
-                Ok(Ran::Done(..)) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
-                Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
-                Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
-                Err(why) => format!("{nice}: {}", why.line),
-            }),
+            None => said.push(
+                match lift(ctx, key).and_then(|()| rebase::run(ctx, state_dir, key, By::Press)) {
+                    Ok(Ran::Done(_, "rebased")) => format!("Rebased {nice}"),
+                    Ok(Ran::Done(_, "conflict")) => format!("{nice} conflicts with main"),
+                    Ok(Ran::Done(..)) => {
+                        format!("{nice}: someone pushed meanwhile, nothing pushed")
+                    }
+                    Ok(Ran::Waits(why)) => format!("{nice} waits: {why}"),
+                    Ok(Ran::Skipped(why)) => format!("{nice}: not rebased: {why}"),
+                    Err(why) => format!("{nice}: {}", why.line),
+                },
+            ),
         }
     }
     let ok = if ask {
@@ -81,11 +87,38 @@ fn refusal(ctx: &Ctx, key: &str) -> Option<String> {
     if !picture.mine || picture.merged || picture.closed {
         return Some("not one of your open PRs".into());
     }
-    match kept.state.as_str() {
+    let state = kept.state.as_str();
+    let staged = "fixes are staged: the push comes first";
+    match state {
         "behind_main" => None,
-        "staged" | "pushing" => Some("fixes are staged: the push comes first".into()),
+        "staged" | "pushing" => Some(staged.into()),
+        "your_call" if picture.staged_fixes => Some(staged.into()),
+        "your_call" if picture.behind_main => None,
+        other if picture.behind_main => Some(format!(
+            "its card is {}, so no rebase can start now: {}",
+            ctx.word(other),
+            what_to_press(other)
+        )),
         other => Some(format!("not behind main, it is {}", ctx.word(other))),
     }
+}
+
+/// What to do when a PR behind main sits in a state Rebase now does not take.
+fn what_to_press(state: &str) -> &'static str {
+    match state {
+        "fixing" => "wait for its fix session to end, or stop it",
+        "conflicts_with_main" => "its conflict session is on it",
+        _ => "wait until it leaves that state",
+    }
+}
+
+/// A PR in Your call goes to Behind main first, as you (`rebase_again`); in any other state nothing moves.
+fn lift(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+    let pr = PullRequest::load(ctx, key)?;
+    if pr.is_your_call() {
+        pr.fall_behind(ctx, Who::You, "Rebase now")?;
+    }
+    Ok(())
 }
 
 /// What Rebase now would do to one PR, for the dialog: the branch and its head, main and how far the branch is behind

@@ -57,16 +57,24 @@ fn ordered<'a>(keys: Vec<&'a str>, needs: &Needs) -> Vec<&'a str> {
 }
 
 /// The key of the sibling `key` waits for: the first in the order of its story's subtasks (yours, not Done in Jira, not
-/// ended in their step) when that is not `key` itself.
+/// ended in their step) when that is not `key` itself. Only a subtask waits: a Task or a Story under an Epic never does.
 pub fn blocker<'a>(
     rows: &[&'a Value],
     (steps, needs): (&Steps, &Needs),
     key: &str,
 ) -> Option<&'a str> {
-    let parent = rows.iter().find(|row| row["key"] == key)?["parent"]["key"].as_str()?;
+    let own = rows.iter().find(|row| row["key"] == key)?;
+    if own["subtask"] != true {
+        return None;
+    }
+    let parent = own["parent"]["key"].as_str()?;
     let waiting: Vec<&str> = rows
         .iter()
-        .filter(|row| row["parent"]["key"] == parent && (row["mine"] == true || row["key"] == key))
+        .filter(|row| {
+            row["subtask"] == true
+                && row["parent"]["key"] == parent
+                && (row["mine"] == true || row["key"] == key)
+        })
         .filter(|row| {
             let kept = steps.get(row["key"].as_str().unwrap_or(""));
             row["key"] == key

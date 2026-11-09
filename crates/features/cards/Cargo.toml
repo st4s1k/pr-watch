@@ -14,6 +14,7 @@ prw-settings.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+prw-reviews.workspace = true
 prw-tickets.workspace = true
 
 [lib]

@@ -117,8 +117,25 @@ fn between(table: &TableDef, layout: &Layout) -> Vec<(End, &'static str, Vec<Pai
     found
 }
 
-/// Every arrow of the table, as the layout places its ends; one whose end has no place is left out.
-pub fn arrows(table: &TableDef, layout: &Layout) -> Vec<Arrow> {
+/// Every arrow of a map.
+pub struct Arrows(Vec<Arrow>);
+
+impl std::ops::Deref for Arrows {
+    type Target = [Arrow];
+
+    fn deref(&self) -> &[Arrow] {
+        &self.0
+    }
+}
+
+impl Arrows {
+    /// Every arrow of the table, as the layout places its ends; one whose end has no place is left out.
+    pub fn from_config(table: &TableDef, layout: &Layout) -> Arrows {
+        Arrows(arrows(table, layout))
+    }
+}
+
+fn arrows(table: &TableDef, layout: &Layout) -> Vec<Arrow> {
     let found = between(table, layout);
     let ends: Vec<Pair> = found.iter().map(|(from, to, _, _)| (*from, *to)).collect();
     let mut drawn = Vec::new();

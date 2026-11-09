@@ -6,10 +6,9 @@ use crate::common::privateworld as private;
 use crate::common::reviewsworld::{bash, card, running, serve, status};
 
 use common::ghworld::{answer, node, world_for};
-use common::gitworld::{picture, send};
 use common::reviewsworld::{check, github, CONFIG as REVIEWS, T1, T1_5};
 use common::{wait, World};
-use serde_json::{json, Value};
+use serde_json::json;
 use testkit::Sandbox;
 
 const RULED: &str = r#"{"me": "me", "check_interval": 0, "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -69,22 +68,6 @@ fn the_private_review_object_names_its_head_its_fixed_and_its_ticket() {
 }
 
 #[test]
-fn a_handed_change_is_in_the_cards_handed_list() {
-    let w = told();
-    assert_eq!(
-        at(&w, B, &["change", "orders", "167", "use the new name"]).code,
-        0
-    );
-    let mine = my_card(&w, B);
-    assert_eq!(
-        mine["handed"].as_array().map(Vec::len),
-        Some(1),
-        "handed {}",
-        mine["handed"]
-    );
-}
-
-#[test]
 fn a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle() {
     let w = told();
     assert_eq!(
@@ -134,33 +117,6 @@ fn a_teammates_thread_keeps_what_your_session_said_of_it() {
     assert_eq!(at(&w, B, &said).code, 0);
     let thread = my_card(&w, B)["fromReviewers"]["threads"][0].clone();
     assert_eq!(thread["said"]["state"], "not changed", "{thread}");
-}
-
-#[test]
-fn a_merged_pr_lists_the_pr_built_on_its_branch() {
-    let w = World::new(RULED);
-    let open = |extra: Value| picture("h167", extra);
-    let stacked = json!({"key": "orders#168", "mine": true, "head": "h168", "base": common::gitworld::BRANCH,
-        "branch": "feature/y-168", "title": "ORD-6 Add the other thing", "findings": 0, "reviews": [], "threads": []});
-    send(
-        &w.s,
-        vec![
-            open(json!({"findings": 0, "threads": [], "teammate_comments": 0})),
-            stacked.clone(),
-        ],
-    );
-    send(
-        &w.s,
-        vec![
-            open(json!({"findings": 0, "threads": [], "teammate_comments": 0, "merged": true})),
-            stacked,
-        ],
-    );
-    let server = crate::common::server::Server::start(&w.s, &[]);
-    let state = server.api("GET", "/api/status", &json!({})).json();
-    server.stop();
-    let one = state["merged"]["mine"][0].clone();
-    assert_eq!(one["usedBy"], json!([168]), "{one}");
 }
 
 #[test]

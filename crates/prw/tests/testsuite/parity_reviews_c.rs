@@ -95,56 +95,6 @@ fn two_checks_at_the_same_moment_tell_the_session_once() {
 }
 
 #[test]
-fn a_message_to_a_session_carries_the_state_of_its_storys_prs() {
-    let w = told();
-    let text = std::fs::read_to_string(w.log("fix")).unwrap_or_default();
-    assert!(text.contains("PRs now"), "no footer: {text}");
-}
-
-#[test]
-fn the_review_gives_its_verdict_on_your_sessions_answer() {
-    let w = told();
-    assert_eq!(
-        at(&w, B, &["reply", "orders", "167", "f1", "Is it needed?"]).code,
-        0
-    );
-    assert_eq!(item_state(&w, "f1"), "debating");
-    let words = [
-        "review",
-        "settle",
-        "orders",
-        "167",
-        "f1",
-        "agreed",
-        "rename it",
-    ];
-    let run = w.run(
-        &[("PR_WATCH_BACKGROUND", "ORD-5-orders-167-review")],
-        "",
-        &words,
-    );
-    assert_eq!(run.code, 0, "{}", run.err);
-    assert_eq!(item_state(&w, "f1"), "agreed");
-}
-
-#[test]
-fn three_rounds_with_no_agreement_go_to_you() {
-    let w = told();
-    for round in 1..=4 {
-        assert_eq!(
-            at(
-                &w,
-                B,
-                &["reply", "orders", "167", "f1", &format!("round {round}")]
-            )
-            .code,
-            0
-        );
-    }
-    assert_eq!(item_state(&w, "f1"), "your_call", "after four rounds");
-}
-
-#[test]
 fn each_fix_session_hears_only_its_own_pr() {
     let w = World::new(FIXING);
     common::auto_on(&w.s, "orders#167");

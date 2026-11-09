@@ -144,7 +144,7 @@ fn set_mark(w: &World, who: &str) {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-waits: only the word \"you\" makes a mark yours; your login, your GitHub name and its first word hold the merge for someone else"]
+#[ignore = "gap, item parity-waits: only the word \"you\" makes a mark yours; your login, your GitHub name and its first word hold the merge for someone else"]
 fn a_mark_on_you_is_yours_by_login_by_name_and_by_first_word() {
     let w = World::new(CONFIG);
     github(&w, "h167", vec![]);
@@ -164,7 +164,7 @@ fn a_mark_on_you_is_yours_by_login_by_name_and_by_first_word() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-waits: a mark stays after its PR is no longer open (and one on a story after its last open PR)"]
+#[ignore = "gap, item parity-waits: a mark stays after its PR is no longer open (and one on a story after its last open PR)"]
 fn a_mark_goes_when_its_pr_is_no_longer_open() {
     let w = World::new(CONFIG);
     github(&w, "h167", vec![]);
@@ -183,7 +183,7 @@ fn a_mark_goes_when_its_pr_is_no_longer_open() {
 }
 
 #[test]
-#[ignore = "gap, item rust-parity-waits: a mark on the whole story is kept under the PR's own ticket, so a sibling subtask's PR is not held; the old app keyed it by the story"]
+#[ignore = "gap, item parity-waits: a mark on the whole story is kept under the PR's own ticket, so a sibling subtask's PR is not held; the old app keyed it by the story"]
 fn a_mark_on_the_whole_story_holds_the_pr_of_a_sibling_subtask() {
     let jira = jira_of(&[
         sub("ORD-5", ("To Do", "new"), "ORD-1"),

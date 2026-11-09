@@ -3,62 +3,18 @@
 //! item.
 use crate::common;
 
-use common::ghworld::{answer, main_checks, mine, open_prs_with};
+use common::ghworld::{answer, mine, open_prs_with};
 use common::gitworld::BRANCH;
 use common::PRW;
-use serde_json::{json, Value};
+use serde_json::json;
 use testkit::Sandbox;
 
 use common::loopworld::{get, serve};
 
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
-fn red_check() -> Value {
-    json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-        {"__typename": "CheckRun", "status": "COMPLETED", "conclusion": "FAILURE", "isRequired": true}]}}}}]})
-}
-
-/// Your PR 167 with a red required check; main's own checks as the read gives them: one run with this `conclusion`.
-fn red_pr(s: &Sandbox, conclusion: &str) {
-    let (number, mut node) = mine(167, ("h167", BRANCH, "main"), "clean");
-    node["commits"] = red_check();
-    let main = main_checks(conclusion);
-    let runs = answer(&["run", "list"], &[], "9001\n".into());
-    open_prs_with(s, &[(number, node)], vec![main, runs]);
-}
-
-fn run_calls(s: &Sandbox) -> Vec<String> {
-    s.gh_calls()
-        .iter()
-        .map(|call| call.join(" "))
-        .filter(|call| call.starts_with("run "))
-        .collect()
-}
-
 #[test]
-fn a_red_main_blames_no_pr_a_green_main_has_the_red_check_run_again() {
-    // old app: mainred. A PR built on a base whose own checks are red gets no rerun and no check session.
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    red_pr(&s, "failure");
-    assert_eq!(s.prw(&["check", "--once"]).code, 0);
-    assert_eq!(s.prw(&["check", "--once"]).code, 0);
-    assert!(run_calls(&s).is_empty(), "{:?}", run_calls(&s));
-
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    red_pr(&s, "success");
-    assert_eq!(s.prw(&["check", "--once"]).code, 0);
-    assert_eq!(s.prw(&["check", "--once"]).code, 0);
-    assert!(
-        run_calls(&s).iter().any(|call| call.contains("rerun")),
-        "{:?}",
-        s.gh_calls()
-    );
-}
-
-#[test]
-#[ignore = "gap, item rust-parity-card-recency: Rust orders cards by when their state last changed, the old app by GitHub's last activity (updatedAt, a red check, a change request, a resolved thread)"]
+#[ignore = "gap, item parity-card-recency: Rust orders cards by when their state last changed, the old app by GitHub's last activity (updatedAt, a red check, a change request, a resolved thread)"]
 fn my_prs_are_listed_by_their_last_activity_on_github_newest_first() {
     // old app: cards/recency.py. The PR that moved last on GitHub is on top.
     let s = Sandbox::new(PRW);

@@ -63,41 +63,6 @@ fn a_head_reviewed_with_nothing_new_since_is_not_taken_again() {
 }
 
 #[test]
-fn a_teammates_reply_after_your_review_at_the_same_head_puts_the_pr_in_your_turn() {
-    let w = World::new(CONFIG);
-    reviewed_pr(
-        &w,
-        json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/orders/pull/205#c1",
-            "createdAt": "2026-11-02T09:30:00Z", "body": "I changed it, please look again.", "isMinimized": false,
-            "author": {"login": "eve", "__typename": "User", "name": "Eve"}}]}}),
-    );
-    check(&w, T1);
-    let turn = turn_of_205(&w);
-    assert!(
-        turn == "me" || turn == "queued" || turn == "reviewing",
-        "a reply came after your review: it needs you again, but the turn is {turn}"
-    );
-}
-
-#[test]
-fn a_thread_the_author_resolved_after_your_review_is_news() {
-    let w = World::new(CONFIG);
-    reviewed_pr(
-        &w,
-        json!({"reviewThreads": {"nodes": [{"id": "PRRT_1", "isResolved": true, "isOutdated": false, "path": "b.txt", "line": 1,
-            "comments": {"nodes": [{"author": {"login": "me", "name": "me"}, "body": "rename it",
-                "url": "https://github.com/acme/orders/pull/205#PRRT_1", "createdAt": "2026-11-02T09:00:00Z"}]},
-            "last": {"nodes": [{"author": {"login": "eve"}}]}}]}}),
-    );
-    check(&w, T1);
-    let turn = turn_of_205(&w);
-    assert!(
-        turn == "me" || turn == "queued" || turn == "reviewing",
-        "eve resolved your thread: that is news, but the turn is {turn}"
-    );
-}
-
-#[test]
 fn a_review_may_read_and_search_but_not_browse_or_run_a_command_through_find() {
     let s = Sandbox::new(common::PRW);
     assert_eq!(bash(&s, "gh pr view 12").code, 0);

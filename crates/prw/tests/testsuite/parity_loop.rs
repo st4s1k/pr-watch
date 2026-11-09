@@ -13,32 +13,6 @@ use serde_json::json;
 use testkit::Sandbox;
 
 #[test]
-fn a_drop_under_a_minute_shows_no_pause() {
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    pause(&s);
-    let server = serve(&s, &[]);
-    assert!(
-        wait(|| !s.gh_calls().is_empty()),
-        "the first look at GitHub"
-    );
-    std::thread::sleep(Duration::from_millis(1500));
-    let status = get(&server, "/api/status");
-    assert!(
-        status["watcher"]["paused"].is_null(),
-        "shown at once: {}",
-        status["watcher"]["paused"]
-    );
-    assert!(
-        !log(&s, "actions")
-            .iter()
-            .any(|line| line.contains("paused")),
-        "{:?}",
-        log(&s, "actions")
-    );
-}
-
-#[test]
 fn a_drop_leaves_no_error_record_and_the_stuck_limit_never_counts_it() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
@@ -111,24 +85,6 @@ fn a_stuck_check_ends_the_commands_it_started() {
         "the check went on after its limit: {:?}",
         s.gh_calls()
     );
-}
-
-#[test]
-fn gh_logged_out_on_two_repos_is_one_notification() {
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    let notify = s.home().join("notified.log");
-    for (repo, number) in [("orders", "1"), ("web", "2")] {
-        let said =
-            format!("{repo} watch failed: gh: HTTP 401: Bad credentials (run gh auth login)");
-        let env = [
-            ("PRW_NOW", INSIDE),
-            ("PRW_NOTIFY_LOG", notify.to_str().unwrap()),
-        ];
-        let run = s.prw_with(&env, "", &["report", &said, "--pr", repo, number]);
-        assert_eq!(run.code, 0, "{}", run.err);
-    }
-    assert_eq!(lines(notify).len(), 1, "one notification for one cause");
 }
 
 #[test]

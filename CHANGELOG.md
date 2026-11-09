@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A session reads from its own scratchpad folder
+
+- **Fixed** A session can now read a file in its own scratchpad folder, with the Read tool or a reader command such as `cat`. Before, it wrote a file there and was refused when it read it back. A sibling session's scratchpad stays refused.
+
 ## v1.331.10 · 2026-11-09
 
 ### A plan or build session hands back a subtask with nothing to code

@@ -234,6 +234,26 @@ pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<Stri
     Ok(page(&diff, from, name, n))
 }
 
+/// `read pr <repo> <n> range <old> <new>`: what changed between two heads of the PR, fetched here, so a recheck reads
+/// only the new commits (`git diff <old>..<new>`).
+pub fn pr_range(
+    state_dir: &Path,
+    name: &str,
+    n: &str,
+    (old, new): (&str, &str),
+) -> Result<String, Failure> {
+    let (repo, n) = (repo(state_dir, name)?, number(n)?);
+    for sha in [old, new] {
+        if sha.is_empty() || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(usage(format!("{sha:?} is not a commit")));
+        }
+    }
+    let git = Git::find().map_err(usage)?;
+    let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
+    git.run(&clone, &["diff", &format!("{old}..{new}")])
+        .map_err(|why| usage(said(why)))
+}
+
 /// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
 pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<String, Failure> {
     let (repo, n, path) = (repo(state_dir, name)?, number(n)?, inside(path)?);

@@ -178,11 +178,12 @@ pub fn start(ctx: &mut Ctx, state_dir: &Path, key: &str, session: &str) -> Resul
         file_of(state_dir, session).display(),
         yours(ctx, &picture.ticket),
     );
-    let repo = prw_push::split(key)?.0;
+    let (repo, number) = prw_push::split(key)?;
     if !short {
         if let Some(watched) = settings::repo(state_dir, repo) {
             for line in recheck::lines(
                 &watched,
+                number,
                 &picture.base,
                 (&picture.private_head, &picture.head),
             ) {

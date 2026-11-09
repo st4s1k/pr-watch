@@ -117,6 +117,7 @@ mod push_local;
 mod push_refused;
 mod python_gone;
 mod read_pr_head;
+mod rebase_note;
 mod rebase_unsaved;
 mod release_cut;
 mod reply_answered;

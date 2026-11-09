@@ -200,6 +200,8 @@ pub struct Picture {
     pub title: String,
     /// When the PR was opened, as GitHub gives it ("": not read).
     pub created_at: String,
+    /// When GitHub last saw activity on the PR, as it gives it ("": not read); the page lists your PRs by it.
+    pub updated_at: String,
     /// The description, as GitHub gives it.
     pub description: String,
     /// The head branch's name.

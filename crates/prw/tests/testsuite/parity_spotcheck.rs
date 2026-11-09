@@ -14,7 +14,6 @@ use common::loopworld::{get, serve};
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
 #[test]
-#[ignore = "gap, item parity-card-recency: Rust orders cards by when their state last changed, the old app by GitHub's last activity (updatedAt, a red check, a change request, a resolved thread)"]
 fn my_prs_are_listed_by_their_last_activity_on_github_newest_first() {
     // old app: cards/recency.py. The PR that moved last on GitHub is on top.
     let s = Sandbox::new(PRW);

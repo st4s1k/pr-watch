@@ -266,7 +266,7 @@ pub fn status(
     let watched = settings::watched(state_dir);
     let setup = config(state_dir);
     let mut repos = Vec::new();
-    let mut mine_cards: Vec<(i64, Value)> = Vec::new();
+    let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
     for repo in &watched {
         let own: Vec<&Card> = cards
             .iter()
@@ -277,7 +277,7 @@ pub fn status(
         for card in own.iter().filter(|card| card.pic.mine) {
             let steps = steps::of(conn, reg, &card.pic.ticket)?;
             mine_cards.push((
-                card.since,
+                (card.pic.updated_at.clone(), card.since),
                 mine(
                     card,
                     host,
@@ -302,7 +302,7 @@ pub fn status(
             "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
         }));
     }
-    mine_cards.sort_by_key(|(since, _)| -since);
+    mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
     let merged_prs = merged::list(&cards, (now, settings::merged_keep(state_dir)), |card| {
         let repo = watched.iter().find(|repo| repo.name == card.repo);
         let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {

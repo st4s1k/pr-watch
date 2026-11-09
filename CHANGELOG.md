@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### My PRs are listed by their last activity on GitHub
+
+- **Fixed** Your PRs are listed again by when GitHub last saw activity on them, newest first. Before, they were
+  ordered by when PR Watch last changed their state. The check now reads `updatedAt`.
+
 ## v1.332.0 · 2026-11-10
 
 ### The pushes and reviews tests moved into their parts

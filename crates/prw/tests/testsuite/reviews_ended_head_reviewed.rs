@@ -77,3 +77,42 @@ fn a_head_whose_pass_ended_with_nothing_posted_stays_waits_for_github() {
     check(&w, T1);
     assert_eq!(pr_row(&w)["state"], "in_review");
 }
+
+#[test]
+fn a_pass_cannot_end_marking_a_head_it_did_not_read() {
+    let w = World::new(common::reviewsworld::CONFIG);
+    github(&w);
+    check(&w, T1);
+    let start = as_session(&w, &["review", "start-pass", "orders", "201"]);
+    assert_eq!(start.code, 0, "{}", start.err);
+    let end = as_session(
+        &w,
+        &[
+            "review",
+            "end-pass",
+            "orders",
+            "201",
+            "--head",
+            "hpushed",
+            "--verdict",
+            "comment",
+        ],
+    );
+    assert_ne!(end.code, 0, "{}", end.out);
+    assert!(end.err.contains("read h201, not hpushed"), "{}", end.err);
+    // the head it read still ends the pass
+    let end = as_session(
+        &w,
+        &[
+            "review",
+            "end-pass",
+            "orders",
+            "201",
+            "--head",
+            "h201",
+            "--verdict",
+            "comment",
+        ],
+    );
+    assert_eq!(end.code, 0, "{}", end.err);
+}

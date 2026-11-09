@@ -91,6 +91,13 @@ pub fn run(
             "--no-mark ends a pass early: it takes no verdict and no note",
         ));
     }
+    // the pass read the head it started at: a mark for another head would name content it did not read
+    if !ask.no_mark && ask.head != claim.head {
+        return Err(refused(format!(
+            "{key}: this pass read {}, not {}: end it with --head {}, or start a new pass for the new head",
+            claim.head, ask.head, claim.head
+        )));
+    }
     if !ask.no_mark {
         if let Some(why) = level::of(state_dir, &repo.name, &claim.author).refuses(ask.verdict) {
             return Err(refused(why));

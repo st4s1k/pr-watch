@@ -120,7 +120,14 @@ fn the_staged_word_opens_the_first_pr_from_the_plans_base_and_a_second_opens_non
         "HEAD"
     );
 
-    // a second word opens no second PR and pushes nothing new
+    // a second word opens no second PR and pushes nothing new, before the check has shown the PR as well
+    w.s.world(
+        &json!({"answers": [
+            answer(&["pr", "list"], &[], format!("{URL}\n")),
+            answer(&["pr", "create"], &[], format!("{URL}\n")),
+        ]})
+        .to_string(),
+    );
     let again = said("Add the void flag");
     assert_eq!(again.code, 0, "{}", again.err);
     assert!(again.out.contains("no second PR"), "{}", again.out);
@@ -192,5 +199,106 @@ fn a_word_with_nothing_staged_opens_no_pr() {
     assert_eq!(run.code, 2, "{}", run.out);
     assert!(run.err.contains("nothing is staged"), "{}", run.err);
     assert!(creates(&w).is_empty());
+    assert_eq!(kept(&w, KEY)["state"], "test");
+}
+
+/// A started ticket whose session said its steps up to test, with a change staged in its folder and the texts written.
+fn at_test(name: &str) -> (common::World, (std::path::PathBuf, std::path::PathBuf)) {
+    let (w, _jira, _remote) = setup_with_remote(&[ticket(KEY, "Add the void flag to orders")]);
+    let server = serve(&w, name);
+    assert_eq!(
+        post(&server, "/api/tickets/start", &json!({"key": KEY}))["ok"],
+        true
+    );
+    server.stop();
+    for word in ["plan", "planned"] {
+        assert_eq!(say(&w, (ID, name), &["step", KEY, word]).code, 0);
+    }
+    let built = w.run(
+        &[],
+        "",
+        &["state", "move", "step", KEY, "build_it", "--by", "you"],
+    );
+    assert_eq!(built.code, 0, "{}", built.err);
+    let work = w.s.state().join("tickets").join(KEY);
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(
+        work.join("plan.md"),
+        "# API-10\n\nRepo: orders\nBase: main\n",
+    )
+    .unwrap();
+    let folder = w.s.state().join("checkouts/tickets/orders-API-10");
+    std::fs::write(folder.join("void.txt"), "the void flag\n").unwrap();
+    git(&w.s, &folder, &["add", "void.txt"]);
+    let (message, body) = (work.join("commit.md"), work.join("description.md"));
+    std::fs::write(&message, "Add the void flag\n\nWhy: it was missing.\n").unwrap();
+    std::fs::write(&body, "What: the void flag.\nWhy: API-10.\n").unwrap();
+    (w, (message, body))
+}
+
+#[test]
+fn a_ticket_on_pr_with_no_pr_open_gets_its_pr_from_the_staged_word() {
+    let (w, (message, body)) = at_test("lost");
+    // the step word of 2026-11-09: said before any PR existed, it left the ticket on pr with nothing open
+    let lost = w.run(
+        &[],
+        "",
+        &["state", "move", "step", KEY, "test", "--by", "session:lost"],
+    );
+    assert_eq!(lost.code, 0, "{}", lost.err);
+    let lost = w.run(
+        &[],
+        "",
+        &[
+            "state",
+            "move",
+            "step",
+            KEY,
+            "pr_opened",
+            "--by",
+            "session:lost",
+        ],
+    );
+    assert_eq!(lost.code, 0, "{}", lost.err);
+    w.s.world(
+        &json!({"answers": [
+            answer(&["pr", "list"], &[], String::new()),
+            answer(&["pr", "create"], &[], format!("{URL}\n")),
+        ]})
+        .to_string(),
+    );
+    let opened = say(
+        &w,
+        (ID, "lost"),
+        &[
+            "pr-staged",
+            KEY,
+            "--title",
+            "Add the void flag",
+            "--message-file",
+            message.to_str().unwrap(),
+            "--body-file",
+            body.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(opened.code, 0, "{}", opened.err);
+    assert!(opened.out.contains(URL), "{}", opened.out);
+    assert_eq!(creates(&w).len(), 1);
+    assert_eq!(kept(&w, KEY)["state"], "pr");
+}
+
+#[test]
+fn the_step_word_pr_is_refused_while_no_pr_is_open() {
+    let (w, _texts) = at_test("early");
+    assert_eq!(say(&w, (ID, "early"), &["step", KEY, "test"]).code, 0);
+    let early = say(&w, (ID, "early"), &["step", KEY, "pr"]);
+    assert_ne!(early.code, 0, "{}", early.out);
+    assert!(
+        early
+            .err
+            .contains("API-10: no PR is open; `prw pr-staged` opens it and moves the step"),
+        "{}",
+        early.err
+    );
     assert_eq!(kept(&w, KEY)["state"], "test");
 }

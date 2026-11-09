@@ -94,3 +94,11 @@ fn a_quiz_with_a_digs_option_letters_is_held_once() {
         assert!(hold(&q(label), &w).is_none(), "{label} held");
     }
 }
+
+// 2026-11-10 00:20: a quiz on `prw settled <repo> <pr> <id>` was held three times with six unrelated "repo" lines
+#[test]
+fn a_quiz_that_only_names_a_repo_passes() {
+    let w = world("repo-word");
+    std::fs::write(&w.decisions, "- **Each repo has its own check.**\n").unwrap();
+    assert!(hold(&quiz("Can a session leave out <repo> <pr>?"), &w).is_none());
+}

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### A review reads the PR's own files and all of its diff
+
+- **Fixed** `prw read pr <repo> <n>` no longer cuts a long diff silently: it says "cut at 400 of M lines; read the rest with `prw read pr <repo> <n> diff 401`", and that word reads the next page, to "end of the diff".
+- **Added** `prw read pr <repo> <n> file <path>` reads a file at the PR's head, fetched by PR Watch, so a file only the PR has can be read. A private review's first words name both.
+
 ## v1.330.2 · 2026-11-09
 
 ### A ticket on pr with no PR gets its PR

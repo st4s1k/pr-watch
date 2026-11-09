@@ -10,7 +10,7 @@ use prw_core::settings::{self, Repo};
 use prw_core::wire::{usage, Failure};
 use serde_json::Value;
 
-/// The most lines of a PR's diff, of a log and of a search that are shown.
+/// The most lines of a page of a PR's diff, of a log and of a search that are shown.
 const DIFF_LINES: usize = 400;
 const COMMITS: &str = "30";
 const FOUND: usize = 200;
@@ -84,8 +84,8 @@ fn login(value: &Value) -> String {
         .to_string()
 }
 
-/// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the diff cut
-/// at 400 lines, each comment, review and thread, and the checks failing on it; open or merged.
+/// `read pr <repo> <n>`: title, state, author, branch, description, changed files with their line counts, the first
+/// 400 lines of the diff (the cut names the word for the rest), each comment, review and thread, and the checks failing on it; open or merged.
 pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
     let (repo, n) = (repo(state_dir, name)?, number(n)?);
     let gh = Gh::find().map_err(usage)?;
@@ -152,17 +152,8 @@ pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
         }
     ));
     if let Ok(diff) = gh_json(&gh, &repo, &["pr", "diff", n, "--repo", full]) {
-        let lines: Vec<&str> = diff.lines().collect();
         out.push_str("\ndiff:\n");
-        for line in lines.iter().take(DIFF_LINES) {
-            out.push_str(&format!("{line}\n"));
-        }
-        if lines.len() > DIFF_LINES {
-            out.push_str(&format!(
-                "[the diff is cut at {DIFF_LINES} lines of {}]\n",
-                lines.len()
-            ));
-        }
+        out.push_str(&page(&diff, 1, name, n));
     }
     out.push_str("\ncomments:\n");
     for comment in pr["comments"].as_array().into_iter().flatten() {
@@ -201,6 +192,56 @@ pub fn pr(state_dir: &Path, name: &str, n: &str) -> Result<String, Failure> {
             text(&line, "body").trim()
         ));
     }
+    Ok(out)
+}
+
+/// Lines `from` (1-based) on of `diff`, up to a page; the cut says the word for the next page, the end says it is the end.
+fn page(diff: &str, from: usize, name: &str, n: &str) -> String {
+    let lines: Vec<&str> = diff.lines().collect();
+    let mut out: String = lines
+        .iter()
+        .skip(from - 1)
+        .take(DIFF_LINES)
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let next = from + DIFF_LINES;
+    if lines.len() >= next {
+        out.push_str(&format!(
+            "[cut at {} of {} lines; read the rest with `prw read pr {name} {n} diff {next}`]\n",
+            next - 1,
+            lines.len()
+        ));
+    } else if from > 1 {
+        out.push_str(&format!("[end of the diff ({} lines)]\n", lines.len()));
+    }
+    out
+}
+
+/// `read pr <repo> <n> diff <from>`: the diff from line `from` on, one page.
+pub fn pr_diff(state_dir: &Path, name: &str, n: &str, from: &str) -> Result<String, Failure> {
+    let (repo, n) = (repo(state_dir, name)?, number(n)?);
+    let from: usize = from
+        .parse()
+        .ok()
+        .filter(|from| *from >= 1)
+        .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
+    let gh = Gh::find().map_err(usage)?;
+    let diff = gh_json(&gh, &repo, &["pr", "diff", n, "--repo", &repo.repo])?;
+    let lines = diff.lines().count();
+    if from > lines {
+        return Err(usage(format!("the diff has {lines} lines")));
+    }
+    Ok(page(&diff, from, name, n))
+}
+
+/// `read pr <repo> <n> file <path>`: one file at the PR's head, fetched here, so a file only the PR has is read.
+pub fn pr_file(state_dir: &Path, name: &str, n: &str, path: &str) -> Result<String, Failure> {
+    let (repo, n, path) = (repo(state_dir, name)?, number(n)?, inside(path)?);
+    let git = Git::find().map_err(usage)?;
+    let clone = checkouts::clone_fetch_pr(&git, state_dir, &repo, n).map_err(usage)?;
+    let (_, out) = git
+        .read(&clone, &["show", &format!("refs/remotes/pr/{n}:{path}")], &[])
+        .map_err(|why| usage(said(why)))?;
     Ok(out)
 }
 

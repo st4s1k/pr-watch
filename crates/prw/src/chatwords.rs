@@ -54,7 +54,7 @@ pub fn ticket_draft(state_dir: &Path, rest: &[&str]) -> Reply {
     )
 }
 
-/// `prw read list | <address> | pr <repo> <n> | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>]
+/// `prw read list | <address> | pr <repo> <n> [diff <from-line> | file <path>] | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>]
 /// | code <repo> <pattern> | code <repo> show <path>`; `read refs` is the settings'.
 pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
     match rest {
@@ -70,6 +70,8 @@ pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
             }
         }),
         ["pr", repo, n] => prw_reads::github::pr(state_dir, repo, n),
+        ["pr", repo, n, "diff", from] => prw_reads::github::pr_diff(state_dir, repo, n, from),
+        ["pr", repo, n, "file", path] => prw_reads::github::pr_file(state_dir, repo, n, path),
         ["prs"] => prw_reads::github::prs(state_dir, "all"),
         ["prs", which] => prw_reads::github::prs(state_dir, which),
         ["ticket", key] => prw_reads::jira::ticket(state_dir, key),
@@ -78,6 +80,6 @@ pub fn read(state_dir: &Path, rest: &[&str]) -> Reply {
         ["log", repo, path] => prw_reads::github::log(state_dir, repo, Some(path)),
         ["code", repo, "show", path] => prw_reads::github::show(state_dir, repo, path),
         ["code", repo, pattern] => prw_reads::github::code(state_dir, repo, pattern),
-        _ => Err(usage("usage: prw read list | <address> | pr <repo> <n> | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>] | code <repo> <pattern> | code <repo> show <path> | refs ...")),
+        _ => Err(usage("usage: prw read list | <address> | pr <repo> <n> [diff <from-line> | file <path>] | prs [all|<repo>] | ticket <KEY> | board [open|<words>] | log <repo> [<path>] | code <repo> <pattern> | code <repo> show <path> | refs ...")),
     }
 }

@@ -667,6 +667,15 @@ test('a Retry alone item whose lone build does not finish parks, the lane goes o
   assert.ok(!w.said.includes('stopping: the build session did not finish'))
 })
 
+test('the refactor lane: a build that does not finish parks its item, the lane goes on', async () => {
+  const w = world({ lane: 'refactor', items: [['Item.', 'body']], sessions: [{ result: 'FAILED x', model: 'opus' }] })
+  const parkTo = w.park
+  w.park = (...a) => (w.stopping = true, parkTo(...a))
+  assert.notEqual(await buildLoop(w, ''), 'stopping')
+  assert.ok(w.steps.includes('park -: the build did not finish: FAILED x'), w.steps.join('\n'))
+  assert.ok(!w.said.includes('stopping: the build session did not finish'))
+})
+
 test('the tests runner: passes that drop items are no build tries: three in a row, then the item builds', async () => {
   const body = `Alone: \`${aloneOf('t::a::test_b')}\`.`
   const w = world({ lane: 'testfix', items: [['A.', body], ['A.', body], ['A.', body], ['A.', body]],

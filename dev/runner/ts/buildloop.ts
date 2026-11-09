@@ -348,9 +348,9 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         nap(w, end.limited ? end.limitWait.seconds : end.login ? 0 : netWait, w.stop)
         if (!end.limited && !end.login) netWait = Math.min(netWait * 2, LONGEST_NET_WAIT)
         continue
-      } else if (w.lane === 'testfix' && retried(batch[0]?.text ?? '')) {   // built alone too: the second miss parks it
+      } else if (w.lane === 'refactor' || (w.lane === 'testfix' && retried(batch[0]?.text ?? ''))) {   // refactor: a miss parks it; testfix: built alone too, the second miss parks it
         if (!(await finish())) return 'stopping'
-        const why = `built alone too, its build did not finish: ${end.result || 'no result line'}`
+        const why = `${w.lane === 'refactor' ? 'the build' : 'built alone too, its build'} did not finish: ${end.result || 'no result line'}`
         if (!parkIt('-', why, item, `stopping: could not park ${item}`)) return 'stopping'
       } else {
         if (!(await finish())) return 'stopping'

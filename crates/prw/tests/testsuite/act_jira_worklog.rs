@@ -9,7 +9,10 @@ use serde_json::{json, Value};
 use testkit::{FakeJira, Sandbox};
 
 fn world() -> (FakeJira, Sandbox) {
-    let jira = FakeJira::start(&[("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#)]);
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
+        ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+    ]);
     let s = Sandbox::new(PRW);
     s.config(&json!({"jira_site": jira.url}).to_string());
     s.jira_login();
@@ -88,4 +91,60 @@ fn a_session_may_not_log_time() {
         let run = s.prw_with(&[], &call.to_string(), &["guard", &limits]);
         assert_eq!(run.code, 2, "{kind}: {}", run.err);
     }
+}
+
+fn said(text: &str) -> Value {
+    json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]})
+}
+
+/// A fake Jira whose worklog list answers empty first, then holds `there` (a worklog's start and words).
+fn world_with_a_worklog_after_the_first_post(started: &str, words: &str) -> (FakeJira, Sandbox) {
+    let listed = json!({"worklogs": [{"id": "900", "started": started, "comment": said(words)}]});
+    let jira = FakeJira::start(&[
+        ("GET /rest/api/3/issue/API-1/worklog", r#"{"worklogs": []}"#),
+        ("GET /rest/api/3/issue/API-1/worklog", &listed.to_string()),
+        ("POST /rest/api/3/issue/API-1/worklog", r#"{"id": "900"}"#),
+    ]);
+    let s = Sandbox::new(PRW);
+    s.config(&json!({"jira_site": jira.url}).to_string());
+    s.jira_login();
+    (jira, s)
+}
+
+fn by_hand(s: &Sandbox, started: &str) -> testkit::Run {
+    s.prw(&[
+        "jira",
+        "worklog",
+        "API-1",
+        "90m",
+        "--comment",
+        "Corrected by hand",
+        "--started",
+        started,
+    ])
+}
+
+#[test]
+fn a_worklog_run_twice_reaches_jira_once_and_the_repeat_says_already_there() {
+    // Jira shows the start in its own zone: 10:00 at +0100 is 09:00 at +0000
+    let (jira, s) = world_with_a_worklog_after_the_first_post(
+        "2026-11-04T10:00:00.000+0100",
+        "Corrected by hand",
+    );
+    assert_eq!(by_hand(&s, "2026-11-04T09:00:00Z").code, 0);
+    let again = by_hand(&s, "2026-11-04T09:00:00Z");
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert!(again.out.starts_with("Already there 900"), "{}", again.out);
+    assert_eq!(jira.writes().len(), 1, "the repeat posts nothing");
+}
+
+#[test]
+fn a_worklog_with_another_start_or_other_words_is_posted() {
+    let (jira, s) = world_with_a_worklog_after_the_first_post(
+        "2026-11-04T09:00:00.000+0000",
+        "Corrected by hand",
+    );
+    assert_eq!(by_hand(&s, "2026-11-04T09:00:00Z").code, 0);
+    assert_eq!(by_hand(&s, "2026-11-04T11:00:00Z").code, 0);
+    assert_eq!(jira.writes().len(), 2, "a different start is a new worklog");
 }

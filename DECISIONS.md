@@ -2627,6 +2627,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer: "can we do something beautiful there
   as well?", then "yes, A2 works, queue it" and "a6b". GitHub Enterprise strips SVG and images, but draws inline
   math. Mockups: `mockups/lockstepper` in the maintainer's tools.
+  Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
   Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the stepper is one row per step, and
   the fold has no "How this review works". Was: a stepper of six bars in one line of math, and "How this review works"
   as the fold's last part.
@@ -6662,6 +6663,7 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   said "final status pushed" when GitHub refused it and ran past the 120 s Bash limit. Known gaps: the lock's stepper and
   "What the review checked" fold, approving again after the dismissal dropped an earlier approval, no approval on a PR that
   conflicts with main, and a stacked PR never approved.
+  Then (2026-11-09): the stepper and an open "How this review works" fold are back; see that entry's Then of 12:50.
   Then (2026-11-04), see "The review lock shows its six steps as rows from step 1": the lock holds one row per step
   from step 1, and "How this review works" is no fold. Was: "How this review works" as its own closed fold, from step 1.
 - **A claim on a ticket puts it in Not yours, and a ticket's checkout goes only when nothing is lost.** `prw claim-ticket
@@ -7109,7 +7111,12 @@ the body as `Was: …`. A rule gone entirely keeps its heading as **(Retired <da
   stay, because `bin/cardread.py` reads them. Step 6 says "gives its verdict" in place of "approves or asks for
   changes". Rust item review-steps-as-rows, queued in the Rust lane now and not in `later/`. Why: the maintainer,
   2026-11-03: "how review works should always be visible, as soon as the progress message appears". Then
-  2026-11-04: "b", then "queue it now in rust lane".
+  2026-11-04: "b", then "queue it now in rust lane". Then (2026-11-09 12:50) the stepper comes back across the top.
+  Under it, an open fold "How this review works" holds the numbered list of the six steps. A skipped step keeps
+  "skipped (why)" in its item. Ticket's two lines are plain continuation lines under item 2, with no math. No lock
+  body holds a macro GitHub refuses, such as `\phantom`. Why: new locks showed "The following macros are not allowed:
+  phantom" on orders#188. The maintainer, 12:40: "I pick A" (mockup A of 2026-11-04), then "Open fold" (topic
+  phantom-macro).
 - **The devboard's program is named prw-dev (2026-11-04).** The crate, the binary, its command `run-queue.sh prw-dev`
   and its state files carry the name, and its own commands run as `prw-dev run <command>`. The app stays "PR Watch
   (Devboard)" and the window stays "the devboard". The folder `dev/board-window/` moves to `dev/devboard/` once the

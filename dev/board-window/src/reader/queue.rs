@@ -9,7 +9,7 @@ use super::buildcosts::{price, Built};
 use super::holds::{PAUSE_ROWS, RUNNERS};
 use super::items::{self, dots_off, same_title, Item, Kind, Listed, Size};
 use super::order;
-use super::vipneeds;
+use super::vipneeds::{self, Lift, Lifter};
 use super::runner::Runner;
 use super::stages::StageName;
 use super::tools::Record;
@@ -38,6 +38,8 @@ pub struct QueueRow {
     pub building: bool,
     /// Marked VIP: it builds first, past the automatic waits
     pub vip: bool,
+    /// Lifted, not marked: the marked item that needs it (a marked row has none)
+    pub lifted_by: Option<Lifter>,
     /// "waits for <title>" while an item it needs is not done
     pub waits: String,
     /// The ids of the items it needs and are not done
@@ -144,10 +146,11 @@ pub(super) fn vip_titles(kept: &mut Kept, state: &Path, moved: bool, (id, name):
 /// The rows with the VIP ones (`vip`: the ids the marks lift, needs first, vipneeds.rs) moved up to the first places after the
 /// one being built, in that order; the one being built stays first and is flagged when its id is lifted; an id that is not in
 /// the list changes nothing
-fn with_vips(rows: Vec<QueueRow>, vip: &[String]) -> Vec<QueueRow> {
-    let marked: Vec<usize> = vip.iter().filter_map(|id| rows.iter().position(|r| !r.building && r.id == *id)).collect();
-    let building = rows.iter().filter(|r| r.building).map(|r| QueueRow { vip: vip.contains(&r.id), ..r.clone() });
-    let vips = marked.iter().map(|i| QueueRow { vip: true, ..rows[*i].clone() });
+fn with_vips(rows: Vec<QueueRow>, vip: &[Lift]) -> Vec<QueueRow> {
+    let lift = |id: &str| vip.iter().find(|l| l.id == id);
+    let marked: Vec<usize> = vip.iter().filter_map(|l| rows.iter().position(|r| !r.building && r.id == l.id)).collect();
+    let building = rows.iter().filter(|r| r.building).map(|r| QueueRow { vip: lift(&r.id).is_some(), lifted_by: lift(&r.id).and_then(|l| l.by.clone()), ..r.clone() });
+    let vips = marked.iter().map(|i| QueueRow { vip: true, lifted_by: lift(&rows[*i].id).and_then(|l| l.by.clone()), ..rows[*i].clone() });
     let rest = rows.iter().enumerate().filter(|(i, r)| !r.building && !marked.contains(i)).map(|(_, r)| r.clone());
     building.chain(vips).chain(rest).collect()
 }
@@ -168,7 +171,7 @@ fn building_row(kept: &mut Kept, queue: &Path, tools: &Path, id: &str, title: &s
 /// One lane's Queue (`ids`: its folder and its state name): the item being built first, then its folder's items in the
 /// runner's order, the VIP-marked ones right after the first; `out`: an item that is no queue item any more (it waits to merge
 /// or go live)
-fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), vip: &[String], now: Timestamp) -> Listed<QueueRow> {
+fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str, &str), (building, out): (Option<&str>, Option<&str>), vip: &[Lift], now: Timestamp) -> Listed<QueueRow> {
     let (queue, state) = (tools.join("queue"), tools.join("state"));
     let mut listed = items::folder(kept, &queue, ids.0);
     let found: Vec<(Item, String)> = std::mem::take(&mut listed.rows).into_iter().map(|(i, md, _)| (i, md)).collect();
@@ -206,7 +209,7 @@ fn lane(kept: &mut Kept, tools: &Path, known_of: &mut Option<Known>, ids: (&str,
 pub fn read(kept: &mut Kept, tools: &Path, runners: &[(&'static str, Result<Runner, String>)], record: &Result<Option<Record>, String>, prices: &Prices, now: Timestamp) -> Vec<(&'static str, Listed<QueueRow>)> {
     let mut known_of = None;
     let mut out = vec![];
-    let vip = vipneeds::lifted(kept, tools);
+    let vip = vipneeds::lift(kept, tools);
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
         let usual = prices.usual.iter().find(|(key, _)| key == name).and_then(|(_, m)| *m);
         let listed = if *name == "tools" {

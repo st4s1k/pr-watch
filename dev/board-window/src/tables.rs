@@ -9,6 +9,7 @@
 // under it fade, as the terminal board fades what waits. Under a long list: its footer (pages.rs); the wheel over it moves its rows (wheel.rs).
 use crate::cells::{first_line, open_text, show_cell, ROW_HIGH, TWO_HIGH};
 use crate::tablesort::{sort_by, sorted};
+use crate::reader::vipneeds::Lifter;
 use crate::rowmenu::{actions, has_action, menu, tint};
 use crate::run::Cmd;
 use crate::icons::Icon;
@@ -71,6 +72,7 @@ pub struct Row {
     pub link: Option<(String, String)>, // a link in the open row: its words and its page
     pub building: bool,
     pub vip: bool,
+    pub lifter: Option<Lifter>, // VIP only because this marked item needs it
     pub pause: PauseMark,
     pub goes_on: String, // with PauseMark::Builds: when the builds go on ("07:26"); the mark's hover says it
 }

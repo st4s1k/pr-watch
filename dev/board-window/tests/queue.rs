@@ -8,6 +8,7 @@ use prw_dev::reader::building::{Building, Session};
 use prw_dev::reader::items::{Kind, Listed, Size};
 use prw_dev::reader::queue::{self, Prices, QueueRow};
 use prw_dev::reader::runner::{Runner, State};
+use prw_dev::reader::vipneeds::Lifter;
 use prw_dev::reader::sessions::Cost;
 use prw_dev::reader::{overlay, tools, Kept};
 use prw_dev::{Board, Recorder};
@@ -327,6 +328,29 @@ fn a_vip_lists_the_items_it_needs_first_as_vip_in_any_lane() {
     assert!(lane(&t, "tools", &[], &no_prices()).rows.iter().find(|r| r.id == "d").unwrap().vip);
     t.file("state/vip-queue.json", "[]");
     assert!(!lane(&t, "queue", &[], &no_prices()).rows.iter().any(|r| r.vip));
+}
+
+#[test]
+fn a_lifted_row_names_the_marked_item_that_lifts_it_and_a_marked_row_names_none() {
+    let t = Tools::new("vipwhy");
+    t.item("app", "a", json!({"queued": hours_ago(1), "needs": ["b"]}));
+    t.item("app", "b", json!({"queued": hours_ago(1), "needs": ["c"]}));
+    t.item("app", "c", json!({"queued": hours_ago(1)}));
+    t.item("tools", "d", json!({"queued": hours_ago(1)}));
+    t.item("app", "e", json!({"queued": hours_ago(1), "needs": ["d"]}));
+    t.file("state/vip-queue.json", r#"[{"title": "Title of a."}, {"title": "Title of e."}]"#);
+    let by = |l: &Listed<QueueRow>, id: &str| l.rows.iter().find(|r| r.id == id).unwrap().lifted_by.clone();
+    let app = lane(&t, "queue", &[], &no_prices());
+    let a = Some(Lifter { lane: "queue".into(), title: "Title of a".into() });
+    assert_eq!((by(&app, "c"), by(&app, "b")), (a.clone(), a), "the need of a need is lifted by the mark");
+    assert_eq!((by(&app, "a"), by(&app, "e")), (None, None), "a marked row names no lifter");
+    let tools = lane(&t, "tools", &[], &no_prices());
+    assert_eq!(by(&tools, "d"), Some(Lifter { lane: "queue".into(), title: "Title of e".into() }), "the lifter's own lane, not the row's");
+    // b marked as well: it has its own mark, so no lifter; a's mark reaches c first, so a is named
+    t.file("state/vip-queue.json", r#"[{"title": "Title of a."}, {"title": "Title of b."}]"#);
+    let app = lane(&t, "queue", &[], &no_prices());
+    assert_eq!((by(&app, "b"), by(&app, "a")), (None, None));
+    assert_eq!(by(&app, "c").unwrap().title, "Title of a", "the first marked item that reaches it is named");
 }
 
 #[test]

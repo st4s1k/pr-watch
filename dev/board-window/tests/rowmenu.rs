@@ -3,6 +3,7 @@
 mod common;
 use common::{next, saved};
 use prw_dev::reader::errors::Status;
+use prw_dev::reader::vipneeds::Lifter;
 use prw_dev::Recorder;
 use common::{board, first, fold, hover, right_click, running, settle, tall, title, wait_for, WIDE};
 use eframe::egui::{self, pos2};
@@ -233,5 +234,49 @@ fn an_open_menu_shows_only_its_entrys_text() {
     hover_node(&mut h, "VIP", Role::Button, 0);
     assert_eq!(tips_shown(&h), 1, "more than one hover text over VIP");
     assert_eq!(painted(&h, "Builds first in its lane, past the usage gate and the Bugs wait. A pause still holds it."), 1);
+    assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
+}
+
+/// Row 2 of the features queue is lifted by an item of the tools lane; row 1 is marked itself
+fn lifted_read() -> (Value, String, String) {
+    let mut r = read();
+    common::queue(&mut r, "queue", |q| {
+        q.rows[0].vip = true;
+        q.rows[1].vip = true;
+        q.rows[1].lifted_by = Some(Lifter { lane: "tools".into(), title: "Marked B".into() });
+    });
+    let (own, lifted) = (title(&next(&r, "queue", 0)["title"]), title(&next(&r, "queue", 1)["title"]));
+    (r, own, lifted)
+}
+
+#[test]
+fn a_lifted_row_offers_un_vip_of_the_marked_item_and_runs_it_in_its_lane() {
+    let (r, own, lifted) = lifted_read();
+    let rec = Recorder::new();
+    let mut h = running(r.clone(), &rec, WIDE);
+    right_click(&mut h, &first(&next(&r, "queue", 1)));
+    assert_eq!(buttons(&h, "un-VIP"), 0, "a plain un-VIP on a row with no mark");
+    h.get_by_label("un-VIP Marked B").click();
+    settle(&mut h);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["unvip tools Marked B".to_string()], "not the lifted row {lifted}");
+    // the marked row keeps its un-VIP and its own command
+    let mut h2 = running(r.clone(), &rec, WIDE);
+    right_click(&mut h2, &first(&next(&r, "queue", 0)));
+    h2.get_by_label("un-VIP").click();
+    settle(&mut h2);
+    wait_for(&mut h2, &rec, 2);
+    assert_eq!(rec.calls()[1], format!("unvip queue {own}"));
+}
+
+#[test]
+fn the_vip_mark_of_a_lifted_row_says_why_and_a_marked_rows_does_not() {
+    let (r, _, _) = lifted_read();
+    let rec = Recorder::new();
+    let mut h = running(r, &rec, WIDE);
+    assert_eq!(h.query_all_by_label("VIP because Marked B needs it").count(), 1, "one mark says why");
+    assert_eq!(h.query_all_by_label_contains("VIP because").count(), 1, "the marked row has none");
+    hover_node(&mut h, "VIP because Marked B needs it", Role::Image, 0);
+    assert_eq!(painted(&h, "VIP because Marked B needs it"), 1, "the hover text is shown");
     assert_eq!(painted(&h, TIP), 0, "the row's tip is shown too");
 }

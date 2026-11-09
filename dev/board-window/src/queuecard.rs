@@ -72,6 +72,7 @@ pub fn queue(ui: &mut Ui, b: &mut Board, l: &Lane) {
                 note,
                 building: x.building,
                 vip: x.vip,
+                lifter: x.lifted_by.clone(),
                 under: String::new(),
                 more: queued(x),
                 md: x.md.clone(),

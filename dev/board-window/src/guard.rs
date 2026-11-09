@@ -8,6 +8,7 @@ use serde_json::Value;
 /// (name, why): one line each for `dev-guard --list`
 pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
+    ("stdin-script", "a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the shell line: use a heredoc or a file"),
     ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
@@ -51,6 +52,9 @@ fn bash(cmd: &str) -> Option<String> {
     }
     if cmd.contains("Workspace/**") {
         return Some(wide_glob_message());
+    }
+    if stdin_script(cmd) {
+        return Some("stdin-script: a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the line. Feed it a heredoc, or edit with Edit.".into());
     }
     segments(cmd).iter().find_map(|words| {
         let first = words.iter().find(|w| !w.contains('='))?.as_str();
@@ -152,4 +156,11 @@ fn segments(cmd: &str) -> Vec<Vec<String>> {
         out.push(words);
     }
     out
+}
+
+// A stdin script (`python3 -`, `node -` …) that starts a command, not fed by a pipe, with no `<` on its own line
+fn stdin_script(cmd: &str) -> bool {
+    let re = Regex::new(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$").unwrap();
+    let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
+    !fed
 }

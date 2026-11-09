@@ -54,6 +54,8 @@ folder.
 4. **Say where you are.** `prw step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `done`. PR Watch's row and card show it. `pr-staged` (step 6) opens the PR and moves the step to `pr`
    itself: `step $KEY pr` is refused while no PR is open, so never say it before.
+   A ticket with nothing to code (a walk or a check by hand): write plan.md, `prw now`, then `prw own $KEY "<why>"`
+   last; it ends this session.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.

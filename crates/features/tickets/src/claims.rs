@@ -1,5 +1,5 @@
 //! Your claims on tickets: you are on a ticket, so PR Watch keeps off it. A claim is kept as a note (`ticket-claim`,
-//! {by, at}); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
+//! {by, at}, plus `own`: the reason, when a session handed the ticket back as your own task with `prw own`); it moves the ticket (and, for a story, its subtasks) at work to Not yours, ends their sessions, makes the
 //! session's `step`, `ask` and `question` exit 3, and holds the check back from taking the ticket on again. Letting go
 //! brings the tickets back to plan, in the conversation they had.
 use std::path::Path;
@@ -8,7 +8,7 @@ use prw_core::door::Moved;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{claimed, clock, keep};
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::event::StepEvent;
 use crate::ticket::Ticket;
@@ -26,10 +26,6 @@ pub fn is_key(key: &str) -> bool {
             && !number.is_empty()
             && number.chars().all(|one| one.is_ascii_digit())
     })
-}
-
-fn kept(conn: &Connection, key: &str) -> Option<Value> {
-    claimed::kept(conn, key)
 }
 
 /// The claim that holds `key` (its own, or its story's), as a line saying whose it is; none when nobody is on it.
@@ -58,30 +54,77 @@ pub fn claim(
     (key, by): (&str, &str),
     now: i64,
 ) -> Result<String, String> {
+    keep_claim(state_dir, reg, conn, (key, by), None, now)
+}
+
+/// A session hands `key`, a subtask or a lone ticket with nothing to code, back as your own task: a claim marked with
+/// `why`. A story is refused: a claim on a story reaches its subtasks.
+pub fn own(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    (key, by, why): (&str, &str, &str),
+    now: i64,
+) -> Result<String, String> {
     if !is_key(key) {
         return Err(format!("{key} is no Jira key"));
     }
-    if let Some(before) = kept(conn, key) {
+    if why.trim().is_empty() {
+        return Err("own needs the reason: prw own <KEY> \"<why>\"".into());
+    }
+    let data = read::kept(conn);
+    if read::all(&data)
+        .iter()
+        .any(|row| row["parent"]["key"] == key)
+    {
+        return Err("own takes a subtask or a lone ticket".into());
+    }
+    let said = keep_claim(state_dir, reg, conn, (key, by), Some(why), now)?;
+    Ok(if said.contains("claimed already") {
+        said
+    } else {
+        format!("{key}: your own task. PR Watch starts nothing on it; this session ends now.")
+    })
+}
+
+/// The reason of the own task kept on `key` itself; none for a plain claim or no claim.
+pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
+    claimed::kept(conn, key)?["own"].as_str().map(String::from)
+}
+
+fn keep_claim(
+    state_dir: &Path,
+    reg: &Registry,
+    conn: &mut Connection,
+    (key, by): (&str, &str),
+    own: Option<&str>,
+    now: i64,
+) -> Result<String, String> {
+    if !is_key(key) {
+        return Err(format!("{key} is no Jira key"));
+    }
+    if let Some(before) = claimed::kept(conn, key) {
         return Ok(format!(
             "{key}: claimed already, by {} since {}.",
             before["by"].as_str().unwrap_or(""),
             before["at"].as_str().unwrap_or("")
         ));
     }
-    keep::note_put(
-        conn,
-        claimed::NOTE,
-        key,
-        &json!({"by": by, "at": clock::stamp(now)}).to_string(),
-    )
-    .map_err(|failure| failure.line)?;
+    let mut note = json!({"by": by, "at": clock::stamp(now)});
+    if let Some(why) = own {
+        note["own"] = json!(why);
+    }
+    keep::note_put(conn, claimed::NOTE, key, &note.to_string()).map_err(|failure| failure.line)?;
     let reached = reach(conn, key);
     let rows = read::kept(conn);
     let rows = read::all(&rows);
     let steps = Ticket::with_steps(conn, &rows);
     for ticket in reached.iter().filter_map(|one| steps.get(one)) {
         // a step that has no way to Not yours (done, over, stopped) stays as it is
-        let why = format!("you claimed {key}");
+        let why = match own {
+            Some(why) => format!("{key} is your own task: {why}"),
+            None => format!("you claimed {key}"),
+        };
         if let Ok(Moved::Moved { .. }) =
             ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
         {
@@ -106,7 +149,7 @@ pub fn unclaim(
     if !is_key(key) {
         return Err(format!("{key} is no Jira key"));
     }
-    if kept(conn, key).is_none() {
+    if claimed::kept(conn, key).is_none() {
         return Ok(format!("{key}: nobody claimed it."));
     }
     let data = read::kept(conn);

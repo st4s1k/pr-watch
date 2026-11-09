@@ -85,7 +85,7 @@ pub use answer::send as send_answer;
 pub use autofix::{flip as fully_automatic, start_choice};
 pub use button::stopped;
 pub use changes::{add as add_instruction, edit as edit_instruction, remove as remove_instruction};
-pub use claims::{claim, held, unclaim};
+pub use claims::{claim, held, own, unclaim};
 pub use comments::listed as comments;
 pub use decisions::{ask_architect, standing as standing_decisions};
 pub use dialog::choose as choose_in_window;

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### The devboard's Next build time comes from the runner's own pause
+
+- **Fixed** A paused runner no longer shows the room time of an earlier pause. The Usage card said "Next build about 13:25"
+  from 13:40, a time already past. A pause with no note of its own now shows when the runner looks next.
+
 ## v1.331.17 · 2026-11-09
 
 ### The chat's refusal line draws red

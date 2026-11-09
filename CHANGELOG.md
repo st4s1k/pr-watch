@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills-prw/writing-std/`).
 
+## Unreleased
+
+### Fixed `prw review threads` hiding replies
+
+- **Fixed** A review session now sees every reply in a thread, not only the first comment. `prw review threads` printed
+  one line per thread; it now adds an indented `<author>: <text>` line for each reply.
+
 ## v1.331.26 · 2026-11-09
 
 ### A review recheck reads only what changed since the last review
